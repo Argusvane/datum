@@ -143,7 +143,11 @@ export class JourneyNavigator implements JourneyNavigation {
     const hostless = (targetId: string): boolean =>
       kernelOwn(hosts, targetId) === undefined && (drawn === undefined || kernelOwn(drawn, targetId) !== true);
     for (const alias of presentation.aliases) {
-      if (alias.pageId === pageId && hostless(alias.targetId) && this.host.orchestrator.presentationStateOf(alias.nodeId)?.effective.visible === true) {
+      if (
+        alias.pageId === pageId &&
+        hostless(alias.targetId) &&
+        this.host.orchestrator.presentationStateOf(alias.nodeId)?.effective.visible === true
+      ) {
         hosts[alias.targetId] = alias.nodeId;
       }
     }
@@ -168,7 +172,12 @@ export class JourneyNavigator implements JourneyNavigation {
    * for a form field. Absent, the message reads in the default language. `catalog` is the
    * host's, read before the map under the same tag.
    */
-  public async ownFieldErrors(state: { values: Record<string, unknown>; locale: string; translations?: FormTranslations | undefined; catalog?: TranslationCatalog | undefined }): Promise<ValidationResult["errors"]> {
+  public async ownFieldErrors(state: {
+    values: Record<string, unknown>;
+    locale: string;
+    translations?: FormTranslations | undefined;
+    catalog?: TranslationCatalog | undefined;
+  }): Promise<ValidationResult["errors"]> {
     const active = this.active();
     const presentation = active?.presentation;
     const stage = active?.ownStage;
@@ -219,7 +228,10 @@ export class JourneyNavigator implements JourneyNavigation {
     if (!state || !active || !trace || trace.pages.length === 0) {
       return;
     }
-    if (trace.pages.includes(state.pageId) && active.journey.pages.find((page) => page.id === state.pageId)?.kind === "review") {
+    if (
+      trace.pages.includes(state.pageId) &&
+      active.journey.pages.find((page) => page.id === state.pageId)?.kind === "review"
+    ) {
       return;
     }
     let earliest = -1;
@@ -299,7 +311,10 @@ export class JourneyNavigator implements JourneyNavigation {
     }
     // A Change link's return target survives the resume only on the page it was left for, and
     // while it is still a review page the path takes.
-    if (state.returnTo !== undefined && (landing.frontier !== undefined || landing.wanted !== undefined || this.view()?.returning === undefined)) {
+    if (
+      state.returnTo !== undefined &&
+      (landing.frontier !== undefined || landing.wanted !== undefined || this.view()?.returning === undefined)
+    ) {
       host.stateStore.setJourneyReturn(undefined);
     }
     if (previousJourneyId !== state.journeyId) {
@@ -531,7 +546,14 @@ export class JourneyNavigator implements JourneyNavigation {
     if (target === undefined) {
       return this.refusePageChange(journeyId, pageId, undefined, "at-end");
     }
-    return this.changePage(journeyId, pageId, target, "forward", () => this.host.stateStore.markPageCompleted(pageId), now.returning !== undefined);
+    return this.changePage(
+      journeyId,
+      pageId,
+      target,
+      "forward",
+      () => this.host.stateStore.markPageCompleted(pageId),
+      now.returning !== undefined
+    );
   }
 
   /**
@@ -552,7 +574,14 @@ export class JourneyNavigator implements JourneyNavigation {
     }
     // On the way back from a Change link, Back goes where `backPageId` says (where Continue would,
     // from a page completed before the Change) and the return target stands.
-    return this.changePage(view.journeyId, view.pageId, view.backPageId, "back", undefined, view.returning !== undefined);
+    return this.changePage(
+      view.journeyId,
+      view.pageId,
+      view.backPageId,
+      "back",
+      undefined,
+      view.returning !== undefined
+    );
   }
 
   /**
@@ -567,7 +596,10 @@ export class JourneyNavigator implements JourneyNavigation {
    * the path the person has completed or the first one they have not, with the hooks. It records the review page as the return
    * target (`JourneyState.returnTo`), which Continue and Back then follow ({@link JourneyView.returning}).
    */
-  public async goToPage(pageId: string, options: { direction?: "jump" | "error" | "change" }): Promise<JourneyNavigationResult> {
+  public async goToPage(
+    pageId: string,
+    options: { direction?: "jump" | "error" | "change" }
+  ): Promise<JourneyNavigationResult> {
     const view = this.view();
     if (!view) {
       return { ok: false, reason: "no-journey" };
@@ -589,12 +621,21 @@ export class JourneyNavigator implements JourneyNavigation {
       // A completed page, or the first one not yet completed: an answer changed while on the
       // review page can put a page on the path that the person has still to visit.
       const changeTrace = this.trace();
-      const open = view.completed.includes(pageId) || (changeTrace !== undefined && this.host.engine.reachable(changeTrace, view.completed, pageId));
+      const open =
+        view.completed.includes(pageId) ||
+        (changeTrace !== undefined && this.host.engine.reachable(changeTrace, view.completed, pageId));
       if (view.kind !== "review" || !open) {
         return this.refusePageChange(view.journeyId, view.pageId, pageId, "unreachable");
       }
       const reviewPageId = view.pageId;
-      return this.changePage(view.journeyId, reviewPageId, pageId, "change", () => this.host.stateStore.setJourneyReturn(reviewPageId), true);
+      return this.changePage(
+        view.journeyId,
+        reviewPageId,
+        pageId,
+        "change",
+        () => this.host.stateStore.setJourneyReturn(reviewPageId),
+        true
+      );
     }
     const trace = this.trace();
     if (!trace || !this.host.engine.reachable(trace, view.completed, pageId)) {
@@ -782,7 +823,9 @@ export class JourneyNavigator implements JourneyNavigation {
       host.clearInputStates();
       // The presentation that ran, as last built: its own nodes' errors go with it.
       const cached = this.activeJourneyCache;
-      host.dropPresentationErrors(cached !== undefined && cached.journey.id === state.journeyId ? cached.presentation : undefined);
+      host.dropPresentationErrors(
+        cached !== undefined && cached.journey.id === state.journeyId ? cached.presentation : undefined
+      );
       this.publishJourneyChanged(null, state.journeyId);
       return;
     }

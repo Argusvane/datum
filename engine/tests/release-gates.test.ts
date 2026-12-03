@@ -32,11 +32,9 @@ describe("release gates", () => {
 
     expect(report.passed).toBe(false);
     expect(report.checks.some((check) => check.name === "deterministic-vector-parity" && !check.passed)).toBe(true);
-    expect(
-      report.checks.some((check) => check.name === "performance:runtime-large-form" && !check.passed)
-    ).toBe(true);
-    expect(
-      report.checks.some((check) => check.name === "security:plugin-failure-isolation" && !check.passed)
-    ).toBe(true);
+    expect(report.checks.some((check) => check.name === "performance:runtime-large-form" && !check.passed)).toBe(true);
+    expect(report.checks.some((check) => check.name === "security:plugin-failure-isolation" && !check.passed)).toBe(
+      true
+    );
   });
 });

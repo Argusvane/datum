@@ -31,7 +31,11 @@ export function createForm(lit: Lit) {
   const { html, nothing } = lit;
 
   /** A heading element at `level` (clamped to what HTML has): the summary's and the page's take the level the form's place in the page gives them. */
-  const heading = (level: number, props: { id: string; className: string; page?: boolean }, content: string): TemplateResult => {
+  const heading = (
+    level: number,
+    props: { id: string; className: string; page?: boolean },
+    content: string
+  ): TemplateResult => {
     const { className } = props;
     // An empty id is none (the receipt's echo copy carries no id).
     const id = props.id === "" ? nothing : props.id;
@@ -54,7 +58,10 @@ export function createForm(lit: Lit) {
   };
 
   /** govuk-error-summary: form-level errors as text first, then one link per field error; its own alert role. */
-  const summary = (entries: readonly SummaryEntry[], state: SummaryState): TemplateResult => html`<div class="govuk-error-summary" tabindex="-1">
+  const summary = (
+    entries: readonly SummaryEntry[],
+    state: SummaryState
+  ): TemplateResult => html`<div class="govuk-error-summary" tabindex="-1">
     <div role="alert">
       ${heading(state.headingLevel, { id: state.headingId, className: "govuk-error-summary__title" }, state.heading)}
       <div class="govuk-error-summary__body">
@@ -75,7 +82,9 @@ export function createForm(lit: Lit) {
   </div>`;
 
   /** govuk-language-navigation: the current language as text, the others as links. */
-  const languageSwitcher = (state: LanguageSwitcherState): TemplateResult => html`<nav class="govuk-language-navigation" aria-label=${state.label} data-chrome-part="language-switcher">
+  const languageSwitcher = (
+    state: LanguageSwitcherState
+  ): TemplateResult => html`<nav class="govuk-language-navigation" aria-label=${state.label} data-chrome-part="language-switcher">
     <ul class="govuk-language-navigation__list">
       ${state.locales.map((entry) => {
         const primary = entry.code.split("-")[0] ?? entry.code;
@@ -101,16 +110,22 @@ export function createForm(lit: Lit) {
   const page: NonNullable<LiveBinding["page"]> = {
     heading: (p: PageState): TemplateResult =>
       html`${p.progress !== undefined && p.progress !== "" ? html`<span class="govuk-caption-l" data-journey-progress>${p.progress}<span class="govuk-visually-hidden">: </span></span>` : nothing}${
-        p.title !== "" ? heading(p.headingLevel, { id: p.headingId, className: "govuk-heading-l", page: true }, p.title) : nothing
+        p.title !== ""
+          ? heading(p.headingLevel, { id: p.headingId, className: "govuk-heading-l", page: true }, p.title)
+          : nothing
       }${p.description !== undefined && p.description !== "" ? html`<p class="govuk-body">${p.description}</p>` : nothing}`,
     // Busy is aria-disabled, never disabled: the button keeps the focus it was pressed with.
     actions: (p: PageState): TemplateResult => html`<div class="govuk-button-group">
-        ${p.next !== undefined
-          ? html`<button type="button" class="govuk-button" data-module="govuk-button" data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button>`
-          : nothing}
-        ${p.back !== undefined
-          ? html`<button type="button" class="govuk-button govuk-button--secondary" data-module="govuk-button" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button>`
-          : nothing}
+        ${
+          p.next !== undefined
+            ? html`<button type="button" class="govuk-button" data-module="govuk-button" data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button>`
+            : nothing
+        }
+        ${
+          p.back !== undefined
+            ? html`<button type="button" class="govuk-button govuk-button--secondary" data-module="govuk-button" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button>`
+            : nothing
+        }
       </div>
       ${p.checking !== undefined && p.checking !== "" ? html`<p class="govuk-body" role="status" aria-live="polite" data-journey-checking>${p.checking}</p>` : nothing}`
   };
@@ -133,12 +148,17 @@ export function createForm(lit: Lit) {
     const contentHeading = word !== "" ? n.title : undefined;
     const content = html`${contentHeading !== undefined ? html`<p class="govuk-notification-banner__heading">${contentHeading}</p>` : nothing}${
       n.message !== undefined ? html`<p class="govuk-body">${n.message}</p>` : nothing
-    }${n.details.length > 0
-      ? html`<dl class="govuk-summary-list">${n.details.map(
-          (detail) => html`<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">${detail.label}</dt><dd class="govuk-summary-list__value">${detail.value}</dd></div>`
-        )}</dl>`
-      : nothing}`;
-    const className = success ? "govuk-notification-banner govuk-notification-banner--success" : "govuk-notification-banner";
+    }${
+      n.details.length > 0
+        ? html`<dl class="govuk-summary-list">${n.details.map(
+            (detail) =>
+              html`<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">${detail.label}</dt><dd class="govuk-summary-list__value">${detail.value}</dd></div>`
+          )}</dl>`
+        : nothing
+    }`;
+    const className = success
+      ? "govuk-notification-banner govuk-notification-banner--success"
+      : "govuk-notification-banner";
     const header = html`<div class="govuk-notification-banner__header">${heading(n.headingLevel, { id: titleId ?? "", className: "govuk-notification-banner__title" }, bannerTitle)}</div>`;
     if (n.echo) {
       return html`<div class=${className} aria-hidden="true">${header}<div class="govuk-notification-banner__content">${content}</div></div>`;
@@ -160,7 +180,8 @@ export function createForm(lit: Lit) {
     >`;
 
   /** An answer's lines, as GOV.UK's summary list writes an address: a line break between each. */
-  const lines = (value: string): TemplateResult => html`${value.split("\n").map((line, at) => (at === 0 ? html`${line}` : html`<br />${line}`))}`;
+  const lines = (value: string): TemplateResult =>
+    html`${value.split("\n").map((line, at) => (at === 0 ? html`${line}` : html`<br />${line}`))}`;
 
   /** A row's errors: GOV.UK's error message, in the value cell above the answer. */
   const rowErrors = (errors: readonly string[], id: string, prefix: string): TemplateResult | typeof nothing =>
@@ -177,7 +198,9 @@ export function createForm(lit: Lit) {
     const anyActions = rows.some((row) => row.change !== undefined);
     return html`<dl class="govuk-summary-list">
       ${rows.map(
-        (row) => html`<div class=${anyActions && row.change === undefined ? "govuk-summary-list__row govuk-summary-list__row--no-actions" : "govuk-summary-list__row"} id=${row.id}>
+        (
+          row
+        ) => html`<div class=${anyActions && row.change === undefined ? "govuk-summary-list__row govuk-summary-list__row--no-actions" : "govuk-summary-list__row"} id=${row.id}>
           <dt class="govuk-summary-list__key">${row.label}</dt>
           <dd class="govuk-summary-list__value">${rowErrors(row.errors, row.errorId, prefix)}${row.enter !== undefined ? reviewLink(row.enter) : lines(row.value)}</dd>
           ${row.change !== undefined ? html`<dd class="govuk-summary-list__actions">${reviewLink(row.change)}</dd>` : nothing}
@@ -196,7 +219,10 @@ export function createForm(lit: Lit) {
     const prefix = state.errorPrefix;
     const cardLevel = state.headingLevel + 1;
     return html`${state.sections.map((section) => {
-      const runs: Array<{ rows: ReviewRowState[] } | { card: Extract<ReviewState["sections"][number]["items"][number], { kind: "card" }> }> = [];
+      const runs: Array<
+        | { rows: ReviewRowState[] }
+        | { card: Extract<ReviewState["sections"][number]["items"][number], { kind: "card" }> }
+      > = [];
       for (const item of section.items) {
         const last = runs[runs.length - 1];
         if (item.kind === "card") {
@@ -207,10 +233,11 @@ export function createForm(lit: Lit) {
           runs.push({ rows: [item] });
         }
       }
-      return html`${heading(state.headingLevel, { id: section.headingId, className: "govuk-heading-m" }, section.title)}${runs.map((run) =>
-        "rows" in run
-          ? summaryList(run.rows, prefix)
-          : html`<div class="govuk-summary-card" id=${run.card.id}>
+      return html`${heading(state.headingLevel, { id: section.headingId, className: "govuk-heading-m" }, section.title)}${runs.map(
+        (run) =>
+          "rows" in run
+            ? summaryList(run.rows, prefix)
+            : html`<div class="govuk-summary-card" id=${run.card.id}>
               <div class="govuk-summary-card__title-wrapper">
                 ${heading(cardLevel, { id: "", className: "govuk-summary-card__title" }, run.card.title)}
                 ${run.card.change !== undefined ? html`<div class="govuk-summary-card__actions">${reviewLink(run.card.change, ` (${run.card.title})`)}</div>` : nothing}

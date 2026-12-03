@@ -4,7 +4,8 @@
 // tab holding an error is marked.
 
 const TAB = '[role="tab"]';
-const selectedTab = async (t) => (await t.page.evaluate(() => window.fc.query('[role="tab"][aria-selected="true"]'))).map((d) => d.id);
+const selectedTab = async (t) =>
+  (await t.page.evaluate(() => window.fc.query('[role="tab"][aria-selected="true"]'))).map((d) => d.id);
 
 export default {
   id: "tabs",
@@ -38,11 +39,15 @@ export default {
     t.equal(await selectedTab(t), ["sections__tab-contact"], "VAL-07: the check opened the first tab holding an error");
     await t.expectFocus({ region: "summary" }, "VAL-07: focus is in the summary (Datum's errorFocus)");
     const marked = await t.page.evaluate(() => window.fc.query('[role="tab"][data-has-errors]').map((d) => d.id));
-    t.equal(marked, ["sections__tab-contact", "sections__tab-extra"], "TAB-02: the tabs holding errors are marked, the other is not");
+    t.equal(
+      marked,
+      ["sections__tab-contact", "sections__tab-extra"],
+      "TAB-02: the tabs holding errors are marked, the other is not"
+    );
     await t.shared("validated (summary focus)");
 
     // A summary link to a field in a shut tab opens the tab, then focuses the field.
-    const link = t.page.locator('[data-datum-summary] a[href]', { hasText: "Code" });
+    const link = t.page.locator("[data-datum-summary] a[href]", { hasText: "Code" });
     await link.click();
     await t.drawn();
     t.equal(await selectedTab(t), ["sections__tab-extra"], "VAL-07: the summary link opened the tab holding its field");
@@ -58,7 +63,11 @@ export default {
     // errorFocus "field": the first field in error takes focus, in a tab opened for it.
     await t.load("coverage-tabs", { binding: { controls: { errorFocus: "field" } } });
     await t.validate();
-    t.equal(await selectedTab(t), ["sections__tab-contact"], "VAL-07: errorFocus field opened the tab of the first error");
+    t.equal(
+      await selectedTab(t),
+      ["sections__tab-contact"],
+      "VAL-07: errorFocus field opened the tab of the first error"
+    );
     await t.expectFocus({ valuePath: "email", tag: "input" }, "VAL-07: and focused its field");
     await t.shared("validated (field focus)");
 
@@ -68,10 +77,22 @@ export default {
     t.equal(dir?.attributes?.dir, "rtl", "TAB-01: an Arabic form is right to left");
     await t.page.locator(TAB).first().focus();
     await t.key("ArrowLeft");
-    t.equal(await selectedTab(t), ["sections__tab-contact"], "TAB-01: in a right-to-left form ArrowLeft selects the next tab");
+    t.equal(
+      await selectedTab(t),
+      ["sections__tab-contact"],
+      "TAB-01: in a right-to-left form ArrowLeft selects the next tab"
+    );
     await t.key("ArrowRight");
-    t.equal(await selectedTab(t), ["sections__tab-general"], "TAB-01: in a right-to-left form ArrowRight selects the previous tab");
+    t.equal(
+      await selectedTab(t),
+      ["sections__tab-general"],
+      "TAB-01: in a right-to-left form ArrowRight selects the previous tab"
+    );
     await t.key("ArrowRight");
-    t.equal(await selectedTab(t), ["sections__tab-extra"], "TAB-01: in a right-to-left form ArrowRight on the first wraps to the last");
+    t.equal(
+      await selectedTab(t),
+      ["sections__tab-extra"],
+      "TAB-01: in a right-to-left form ArrowRight on the first wraps to the last"
+    );
   }
 };

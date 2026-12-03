@@ -7,10 +7,25 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFStream, StandardFonts, decodePDFRawStream } from "@cantoo/pdf-lib";
+import {
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFStream,
+  StandardFonts,
+  decodePDFRawStream
+} from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { ComponentNode } from "@argusvane/datum-engine/core";
-import { PDF_ABI_VERSION, base64ToBytes, buildPdfFillRequest, bytesToBase64, deriveDefaultPdfLayout, type PdfDocumentRequest } from "@argusvane/datum-engine/render";
+import {
+  PDF_ABI_VERSION,
+  base64ToBytes,
+  buildPdfFillRequest,
+  bytesToBase64,
+  deriveDefaultPdfLayout,
+  type PdfDocumentRequest
+} from "@argusvane/datum-engine/render";
 import { createInProcessPdfProvider } from "../src/in-process-provider.js";
 import { readEmbeddedFiles } from "../src/kernel/embedded-files.js";
 import { completeSignature, prepareSignature } from "../src/kernel/signature/sign.js";
@@ -19,12 +34,33 @@ import { ENV, extractText, fonts, widgetsShown } from "./helpers.js";
 import { hostSign, identity } from "./signing-fixtures.js";
 
 const provider = createInProcessPdfProvider();
-const ACTIVE_KEYS = ["/JS", "/JavaScript", "/Launch", "/OpenAction", "/AA", "/SubmitForm", "/GoToR", "/GoToE", "/RichMedia", "/URI", "/ImportData", "/ResetForm", "/Movie", "/Sound", "/Rendition", "/XFA"];
+const ACTIVE_KEYS = [
+  "/JS",
+  "/JavaScript",
+  "/Launch",
+  "/OpenAction",
+  "/AA",
+  "/SubmitForm",
+  "/GoToR",
+  "/GoToE",
+  "/RichMedia",
+  "/URI",
+  "/ImportData",
+  "/ResetForm",
+  "/Movie",
+  "/Sound",
+  "/Rendition",
+  "/XFA"
+];
 
 function formWith(children: unknown[]): ComponentNode {
   return { id: "f", type: "form", configuration: { title: "Audit" }, children: { content: children } } as never;
 }
-async function docRequest(form: ComponentNode, values: Record<string, unknown>, extra: Partial<PdfDocumentRequest> = {}): Promise<PdfDocumentRequest> {
+async function docRequest(
+  form: ComponentNode,
+  values: Record<string, unknown>,
+  extra: Partial<PdfDocumentRequest> = {}
+): Promise<PdfDocumentRequest> {
   return { abi: PDF_ABI_VERSION, op: "document", form, values, locale: "en", fonts: await fonts(), env: ENV, ...extra };
 }
 function activeContent(raw: string): string[] {
@@ -36,7 +72,9 @@ async function dump(bytes: Uint8Array): Promise<{ text: string; objects: number 
   const parts: string[] = [];
   const entries = pdf.context.enumerateIndirectObjects();
   for (const [ref, obj] of entries) {
-    parts.push(`${ref.toString()} ${obj instanceof PDFRawStream || obj instanceof PDFStream ? obj.dict.toString() : String(obj)}`);
+    parts.push(
+      `${ref.toString()} ${obj instanceof PDFRawStream || obj instanceof PDFStream ? obj.dict.toString() : String(obj)}`
+    );
     if (obj instanceof PDFRawStream || obj instanceof PDFStream) {
       try {
         const decoded = obj instanceof PDFRawStream ? decodePDFRawStream(obj).decode() : obj.getContents();
@@ -57,8 +95,16 @@ async function pdfjsAttachments(bytes: Uint8Array): Promise<Map<string, unknown>
     await task.destroy();
   }
 }
-const upload = (name: string, type = "text/plain", body = "hello") => ({ storage: "base64", name, type, size: body.length, data: Buffer.from(body).toString("base64") });
-const fileForm = formWith([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "base64", pdf: { attach: true } } }]);
+const upload = (name: string, type = "text/plain", body = "hello") => ({
+  storage: "base64",
+  name,
+  type,
+  size: body.length,
+  data: Buffer.from(body).toString("base64")
+});
+const fileForm = formWith([
+  { id: "doc", type: "file", configuration: { label: "Doc", storage: "base64", pdf: { attach: true } } }
+]);
 
 function findVeraPdf(): string | undefined {
   const named = process.env.VERAPDF;
@@ -68,11 +114,24 @@ function findVeraPdf(): string | undefined {
 function veraPdf(cli: string, file: string, flavour: string): { compliant: boolean; failed: string[] } {
   let xml: string;
   try {
-    xml = execFileSync(cli, ["--flavour", flavour, "--format", "xml", file], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+    xml = execFileSync(cli, ["--flavour", flavour, "--format", "xml", file], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"]
+    });
   } catch (error) {
     xml = String((error as { stdout?: string }).stdout ?? "");
   }
-  return { compliant: /isCompliant="true"/.test(xml), failed: [...new Set([...xml.matchAll(/<rule specification="[^"]+" clause="([^"]+)" testNumber="(\d+)" status="failed"/g)].map((m) => `${m[1]}-${m[2]}`))] };
+  return {
+    compliant: /isCompliant="true"/.test(xml),
+    failed: [
+      ...new Set(
+        [...xml.matchAll(/<rule specification="[^"]+" clause="([^"]+)" testNumber="(\d+)" status="failed"/g)].map(
+          (m) => `${m[1]}-${m[2]}`
+        )
+      )
+    ]
+  };
 }
 
 const HOSTILE: Record<string, string> = {
@@ -91,9 +150,15 @@ const HOSTILE: Record<string, string> = {
 describe("hostile answers stay string data", () => {
   const form = formWith(Object.keys(HOSTILE).map((id) => ({ id, type: "text", configuration: { label: id } })));
   const benign = Object.fromEntries(Object.keys(HOSTILE).map((id) => [id, "benign"]));
-  for (const [name, withFonts] of [["embedded DejaVu", true], ["standard-14", false]] as const) {
+  for (const [name, withFonts] of [
+    ["embedded DejaVu", true],
+    ["standard-14", false]
+  ] as const) {
     it(`adds no objects and no active content (${name})`, async () => {
-      const request = async (values: Record<string, unknown>) => ({ ...(await docRequest(form, values)), fonts: withFonts ? await fonts() : [] });
+      const request = async (values: Record<string, unknown>) => ({
+        ...(await docRequest(form, values)),
+        fonts: withFonts ? await fonts() : []
+      });
       const bad = await provider.document!(await request(HOSTILE));
       const good = await provider.document!(await request(benign));
       const badDump = await dump(bad.bytes);
@@ -113,10 +178,17 @@ describe("hostile answers stay string data", () => {
       { id: "ta", type: "textarea", configuration: { label: "TA" } },
       { id: "e", type: "email", configuration: { label: "E" } }
     ]);
-    const values = { u: "https://evil.example/phish?x=1", t: "javascript:alert(1)", ta: "<a href=\"https://evil.example\">click</a> file:///etc/passwd", e: "mailto:a@b.c?cc=x" };
+    const values = {
+      u: "https://evil.example/phish?x=1",
+      t: "javascript:alert(1)",
+      ta: '<a href="https://evil.example">click</a> file:///etc/passwd',
+      e: "mailto:a@b.c?cc=x"
+    };
     for (const rendition of [undefined, "field"]) {
       const request = await docRequest(urlForm, values);
-      const r = await provider.document!((rendition ? { ...request, pdf: { renditionDefaults: { "*": rendition } } } : request) as never);
+      const r = await provider.document!(
+        (rendition ? { ...request, pdf: { renditionDefaults: { "*": rendition } } } : request) as never
+      );
       const { text } = await dump(r.bytes);
       expect(activeContent(text)).toEqual([]);
       expect(text).not.toContain("/Subtype /Link");
@@ -129,10 +201,38 @@ describe("hostile answers stay string data", () => {
     const { buildPdfRenderRequest } = await import("@argusvane/datum-engine/render");
     const { document } = await import("./helpers.js");
     const blocks = [
-      { id: "w1", kind: "widget" as const, label: evil, field: { name: "t", kind: "text" as const, value: evil, tooltip: evil } },
-      { id: "w2", kind: "widget" as const, label: "r", field: { name: "r", kind: "radio" as const, value: evilOpt, options: [{ value: evilOpt, label: evil }, { value: "b", label: "B" }] } },
-      { id: "w3", kind: "widget" as const, label: "d", field: { name: "d", kind: "dropdown" as const, value: evilOpt, options: [{ value: evilOpt, label: evil }] } },
-      { id: "w4", kind: "widget" as const, label: "m", field: { name: "m", kind: "multiline" as const, value: "a\u0000b\r\n)\\\u202E" } }
+      {
+        id: "w1",
+        kind: "widget" as const,
+        label: evil,
+        field: { name: "t", kind: "text" as const, value: evil, tooltip: evil }
+      },
+      {
+        id: "w2",
+        kind: "widget" as const,
+        label: "r",
+        field: {
+          name: "r",
+          kind: "radio" as const,
+          value: evilOpt,
+          options: [
+            { value: evilOpt, label: evil },
+            { value: "b", label: "B" }
+          ]
+        }
+      },
+      {
+        id: "w3",
+        kind: "widget" as const,
+        label: "d",
+        field: { name: "d", kind: "dropdown" as const, value: evilOpt, options: [{ value: evilOpt, label: evil }] }
+      },
+      {
+        id: "w4",
+        kind: "widget" as const,
+        label: "m",
+        field: { name: "m", kind: "multiline" as const, value: "a\u0000b\r\n)\\\u202E" }
+      }
     ];
     const r = await provider.render!(buildPdfRenderRequest(document(blocks as never), await fonts(), ENV));
     expect(activeContent((await dump(r.bytes)).text)).toEqual([]);
@@ -145,7 +245,9 @@ describe("attachment names", () => {
     for (const name of ["resume (final.pdf", "resume) final.pdf", "a) (( endobj", "ok.txt"]) {
       const r = await provider.document!(await docRequest(fileForm, { doc: [upload(name)] }));
       const attachments = await pdfjsAttachments(r.bytes);
-      expect(attachments instanceof Map ? [...attachments.keys()] : Object.keys(attachments ?? {}), name).toEqual([name]);
+      expect(attachments instanceof Map ? [...attachments.keys()] : Object.keys(attachments ?? {}), name).toEqual([
+        name
+      ]);
       expect(activeContent((await dump(r.bytes)).text)).toEqual([]);
     }
   }, 60_000);
@@ -187,13 +289,26 @@ describe("attachment names", () => {
 
 describe("text layout", () => {
   const layout = {
-    id: "l", kind: "generated" as const,
-    root: { id: "d", type: "pdf-document", configuration: {}, children: { header: [], footer: [], body: [
-      { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{page}} of {{pages}} - DENIED" } }
-    ] } }
+    id: "l",
+    kind: "generated" as const,
+    root: {
+      id: "d",
+      type: "pdf-document",
+      configuration: {},
+      children: {
+        header: [],
+        footer: [],
+        body: [
+          { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{page}} of {{pages}} - DENIED" } }
+        ]
+      }
+    }
   };
   const refForm = formWith([{ id: "ref", type: "text", configuration: { label: "Ref" } }]);
-  const render = async (ref: string) => provider.document!(await docRequest(refForm, { ref }, { pdf: { layouts: [layout as never], defaultLayoutId: "l" } }));
+  const render = async (ref: string) =>
+    provider.document!(
+      await docRequest(refForm, { ref }, { pdf: { layouts: [layout as never], defaultLayoutId: "l" } })
+    );
 
   it("an override typed into one answer cannot reorder the author's text; the removal is reported", async () => {
     const good = await render("A-100");
@@ -218,7 +333,10 @@ describe("text layout", () => {
   }, 60_000);
 
   it("a long unbroken answer is broken at the column edge and stays on the page", async () => {
-    const form = formWith([{ id: "id", type: "text", configuration: { label: "Reference" } }, { id: "n", type: "text", configuration: { label: "Next" } }]);
+    const form = formWith([
+      { id: "id", type: "text", configuration: { label: "Reference" } },
+      { id: "n", type: "text", configuration: { label: "Next" } }
+    ]);
     const value = Array.from({ length: 12 }, (_, i) => `SEG${i}`.padEnd(10, "0")).join("") + "-TAIL-HIDDEN-PAST-EDGE";
     const r = await provider.document!(await docRequest(form, { id: value, n: "after" }));
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -244,7 +362,19 @@ describe("template fill with appearances left to the viewer", () => {
     pre.addToPage(page, { x: 20, y: 150, width: 300, height: 20, font });
     form.createTextField("Other").addToPage(page, { x: 20, y: 100, width: 300, height: 20, font });
     const bytes = await template.save({ useObjectStreams: false, objectsPerTick: Infinity });
-    const plan = { layoutId: "t", template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: bytes.length, data: bytesToBase64(bytes) }, values: { Pre: "NEW-VALUE" }, areas: [], options: { flatten: false, readOnly: false, appearances: "viewer" } };
+    const plan = {
+      layoutId: "t",
+      template: {
+        storage: "base64",
+        name: "t.pdf",
+        type: "application/pdf",
+        size: bytes.length,
+        data: bytesToBase64(bytes)
+      },
+      values: { Pre: "NEW-VALUE" },
+      areas: [],
+      options: { flatten: false, readOnly: false, appearances: "viewer" }
+    };
     const res = await provider.fill!(buildPdfFillRequest(plan as never, bytes, [], ENV));
     const filled = await PDFDocument.load(res.bytes, { updateMetadata: false });
     const widgetOf = (name: string) => filled.getForm().getTextField(name).acroField.getWidgets()[0]!.dict;
@@ -261,10 +391,24 @@ describe.skipIf(!findVeraPdf())("PDF/A-3b and a seal over hostile answers", () =
   it("stays veraPDF-compliant, verifies, and the data attachment round-trips the answers", async () => {
     const cli = findVeraPdf()!;
     const dir = mkdtempSync(join(tmpdir(), "datum-f8-"));
-    const values: Record<string, unknown> = { ...HOSTILE, nul: "a\u0000b\u0001\u007f\u0085", doc: [upload("resume (final.pdf")] };
-    const form = formWith([...Object.keys(HOSTILE).map((id) => ({ id, type: "text", configuration: { label: id } })), { id: "doc", type: "file", configuration: { label: "Doc", storage: "base64", pdf: { attach: true } } }]);
+    const values: Record<string, unknown> = {
+      ...HOSTILE,
+      nul: "a\u0000b\u0001\u007f\u0085",
+      doc: [upload("resume (final.pdf")]
+    };
+    const form = formWith([
+      ...Object.keys(HOSTILE).map((id) => ({ id, type: "text", configuration: { label: id } })),
+      { id: "doc", type: "file", configuration: { label: "Doc", storage: "base64", pdf: { attach: true } } }
+    ]);
     const layout = deriveDefaultPdfLayout(form, {});
-    const result = await provider.document!(await docRequest(form, values, { layout: { ...layout, conformance: { pdfa: "3b", attachData: true, attachment: { name: "answers.json" } } } as never }));
+    const result = await provider.document!(
+      await docRequest(form, values, {
+        layout: {
+          ...layout,
+          conformance: { pdfa: "3b", attachData: true, attachment: { name: "answers.json" } }
+        } as never
+      })
+    );
     const file = join(dir, "doc.pdf");
     writeFileSync(file, result.bytes);
     const verdict = veraPdf(cli, file, "3b");
@@ -273,7 +417,9 @@ describe.skipIf(!findVeraPdf())("PDF/A-3b and a seal over hostile answers", () =
 
     const pdf = await PDFDocument.load(result.bytes, { updateMetadata: false });
     const answers = readEmbeddedFiles(pdf, [], { data: true }).find((f) => f.name === "answers.json")!;
-    const parsed = JSON.parse(Buffer.from(base64ToBytes(answers.data!)).toString("utf8")) as { values: Record<string, string> };
+    const parsed = JSON.parse(Buffer.from(base64ToBytes(answers.data!)).toString("utf8")) as {
+      values: Record<string, string>;
+    };
     expect(parsed.values.dict).toBe(HOSTILE.dict);
     expect(parsed.values.nul).toBe("a\u0000b\u0001\u007f\u0085");
     expect(parsed.values.surrogate).toBe(HOSTILE.surrogate);
@@ -281,7 +427,12 @@ describe.skipIf(!findVeraPdf())("PDF/A-3b and a seal over hostile answers", () =
     const who = identity("rsa2048");
     const options = { certificates: who.certificates, certify: "noChanges", reason: "Archived" } as never;
     const prepared = await prepareSignature(result.bytes, options, await fonts(), ENV);
-    const sealed = await completeSignature(prepared.bytes, { certificates: who.certificates, certify: "noChanges", reason: "Archived", value: hostSign(who, prepared.signing.toBeSigned) } as never);
+    const sealed = await completeSignature(prepared.bytes, {
+      certificates: who.certificates,
+      certify: "noChanges",
+      reason: "Archived",
+      value: hostSign(who, prepared.signing.toBeSigned)
+    } as never);
     const report = await verifySignatures(sealed.bytes);
     expect(report.signatures[0]?.digestMatches).toBe(true);
     expect(report.signatures[0]?.coversDocument).toBe(true);

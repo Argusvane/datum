@@ -5,7 +5,11 @@ import { BuilderController } from "../form-engine/builder/controller/builder-con
 import { BuilderPreviewRuntime } from "../form-engine/builder/preview/builder-preview-runtime.js";
 import { checkAnswerErrors, createTryIt } from "../form-engine/builder/web-component/try-it.js";
 import type { BuilderTrySession } from "../form-engine/builder/web-component/builder-modes.js";
-import type { BuilderTrySubmitDetail, TryItController, TryItServerChecks } from "../form-engine/builder/web-component/try-it-types.js";
+import type {
+  BuilderTrySubmitDetail,
+  TryItController,
+  TryItServerChecks
+} from "../form-engine/builder/web-component/try-it-types.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /**
@@ -75,7 +79,9 @@ interface Made {
 }
 
 /** A canvas (a host with a shadow root holding the Try panel), the chunk made over it, and a chat box beside it on the page. */
-function made(options: { answers?: Record<string, unknown>; session?: BuilderTrySession; serverChecks?: TryItServerChecks } = {}): Made {
+function made(
+  options: { answers?: Record<string, unknown>; session?: BuilderTrySession; serverChecks?: TryItServerChecks } = {}
+): Made {
   const canvas = document.createElement("div");
   const root = canvas.attachShadow({ mode: "open" });
   root.innerHTML = `<div data-try-panel></div><input data-inside>`;
@@ -91,7 +97,9 @@ function made(options: { answers?: Record<string, unknown>; session?: BuilderTry
   }
   const renderer = rendererStub();
   const submits: BuilderTrySubmitDetail[] = [];
-  canvas.addEventListener("builder-try-submit", (event) => submits.push((event as CustomEvent<BuilderTrySubmitDetail>).detail));
+  canvas.addEventListener("builder-try-submit", (event) =>
+    submits.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+  );
   const tryIt = createTryIt({
     canvas,
     root: () => root,
@@ -125,7 +133,9 @@ async function pressCheck(made: Made): Promise<void> {
 
 /** The problems the panel draws, as the person reads them. */
 function drawnProblems(panel: HTMLElement): string[] {
-  return [...panel.querySelectorAll(".try-problems li")].map((item) => item.textContent?.replace(/\s+/g, " ").trim() ?? "");
+  return [...panel.querySelectorAll(".try-problems li")].map(
+    (item) => item.textContent?.replace(/\s+/g, " ").trim() ?? ""
+  );
 }
 
 /** Focus on the chat beside the builder: the person is not in the canvas. */
@@ -155,10 +165,20 @@ describe("check(): the panel's own Check, handed back", () => {
 
   it("draws the site's catalog wording for the person, and hands back the form's own beside it", async () => {
     const agent = made({ answers: { email: "ana@example.org" } });
-    agent.controller.setTranslationCatalog({ en: { components: { fullName: { label: "Nom (catalogue)" } }, texts: { messages: { required: "Requis (catalogue)" } } } } as never);
+    agent.controller.setTranslationCatalog({
+      en: {
+        components: { fullName: { label: "Nom (catalogue)" } },
+        texts: { messages: { required: "Requis (catalogue)" } }
+      }
+    } as never);
     const outcome = await agent.tryIt.check();
     expect(outcome.problems).toEqual([
-      { componentId: "fullName", label: "Nom (catalogue)", message: "Requis (catalogue)", own: { label: "Full name", message: expect.not.stringContaining("catalogue") } }
+      {
+        componentId: "fullName",
+        label: "Nom (catalogue)",
+        message: "Requis (catalogue)",
+        own: { label: "Full name", message: expect.not.stringContaining("catalogue") }
+      }
     ]);
     expect(drawnProblems(agent.panel)[0]).toContain("Nom (catalogue)");
     expect(drawnProblems(agent.panel)[0]).toContain("Requis (catalogue)");
@@ -176,7 +196,9 @@ describe("check(): the panel's own Check, handed back", () => {
   it("adds the server's lines when the person turned its checks on, and reports that they ran", async () => {
     const serverChecks: TryItServerChecks = {
       label: "Sandbox",
-      run: async () => ({ errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never })
+      run: async () => ({
+        errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never
+      })
     };
     const agent = made({ answers: { fullName: "Ana", email: "ana@example.org" }, serverChecks });
     expect(agent.tryIt.serverChecksOn()).toBe(false);
@@ -193,7 +215,14 @@ describe("check(): the panel's own Check, handed back", () => {
     const serverChecks: TryItServerChecks = {
       run: async ({ root, answers, locale }) => ({
         errors: [
-          ...checkAnswerErrors(root, answers, { locale, required: new Map([["fullName", true], ["email", true]]), hidden: () => false }),
+          ...checkAnswerErrors(root, answers, {
+            locale,
+            required: new Map([
+              ["fullName", true],
+              ["email", true]
+            ]),
+            hidden: () => false
+          }),
           { componentId: "email", code: "domain", message: "Use your work address.", path: "email" }
         ] as never
       })
@@ -211,7 +240,9 @@ describe("check(): the panel's own Check, handed back", () => {
     let land!: () => void;
     const landed = new Promise<void>((resolve) => (land = resolve));
     const loaded: TryItServerChecks = {
-      run: async () => ({ errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never })
+      run: async () => ({
+        errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never
+      })
     };
     const agent = made({
       answers: { fullName: "Ana", email: "ana@example.org" },
@@ -262,7 +293,12 @@ describe("check(): the panel's own Check, handed back", () => {
     const serverChecks: TryItServerChecks = {
       run: () =>
         new Promise((resolve) => {
-          answer = () => resolve({ errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never });
+          answer = () =>
+            resolve({
+              errors: [
+                { componentId: "email", code: "domain", message: "Use your work address.", path: "email" }
+              ] as never
+            });
         })
     };
     const agent = made({ answers: { fullName: "Ana", email: "ana@example.org" }, serverChecks });
@@ -281,7 +317,13 @@ describe("check(): the panel's own Check, handed back", () => {
     const serverChecks: TryItServerChecks = {
       run: () =>
         new Promise((resolve) => {
-          answers.push(() => resolve({ errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never }));
+          answers.push(() =>
+            resolve({
+              errors: [
+                { componentId: "email", code: "domain", message: "Use your work address.", path: "email" }
+              ] as never
+            })
+          );
         })
     };
     const agent = made({ answers: { fullName: "Ana", email: "ana@example.org" }, serverChecks });
@@ -402,7 +444,9 @@ describe("submitForAgent(): the panel's own Submit, quiet while the person is el
       dispose: () => undefined
     };
     const serverChecks: TryItServerChecks = {
-      run: async () => ({ errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never })
+      run: async () => ({
+        errors: [{ componentId: "email", code: "domain", message: "Use your work address.", path: "email" }] as never
+      })
     };
     const agent = made({ session, serverChecks });
     // Whether a quiet is held at each call that can move a journey's page: the session's submit,

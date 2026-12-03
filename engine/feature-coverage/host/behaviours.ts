@@ -14,7 +14,12 @@
  * Everything here reads or drives the same objects a host would: the runtime, the renderer's
  * context, the events. Nothing reaches into the renderer.
  */
-import type { DataSourceSet, ValidationContext, ValidationResult, ValidationStage } from "../../form-engine/core/schema/contracts.js";
+import type {
+  DataSourceSet,
+  ValidationContext,
+  ValidationResult,
+  ValidationStage
+} from "../../form-engine/core/schema/contracts.js";
 import type { FormEvent } from "../../form-engine/core/events/event-bus.js";
 import type { HostError } from "../../form-engine/core/errors/form-error.js";
 import type { FormNotice } from "../../form-engine/core/submission/form-notice.js";
@@ -107,7 +112,8 @@ interface Recipe {
   dataSources?(gates: Gates): Record<string, Parameters<typeof defineDataSources>[0][string]>;
 }
 
-const text = (values: Record<string, unknown>, id: string): string => (typeof values[id] === "string" ? (values[id] as string) : "");
+const text = (values: Record<string, unknown>, id: string): string =>
+  typeof values[id] === "string" ? (values[id] as string) : "";
 
 const RECIPES: Readonly<Record<string, Recipe>> = {
   "async-email": {
@@ -120,7 +126,19 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         async validate(context: ValidationContext): Promise<ValidationResult> {
           await gates.hold("email");
           return text(context.values, "email") === "taken@example.com"
-            ? { errors: [{ id: "email-taken-1", code: "email.taken", componentId: "email", path: "email", stage: "email-taken", source: "custom", parameters: { message: "That email is taken." } } as never] }
+            ? {
+                errors: [
+                  {
+                    id: "email-taken-1",
+                    code: "email.taken",
+                    componentId: "email",
+                    path: "email",
+                    stage: "email-taken",
+                    source: "custom",
+                    parameters: { message: "That email is taken." }
+                  } as never
+                ]
+              }
             : { errors: [] };
         }
       }
@@ -134,10 +152,28 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         validate: (context: ValidationContext): ValidationResult => {
           const errors: unknown[] = [];
           if (text(context.values, "nick") !== "" && text(context.values, "nick").length < 4) {
-            errors.push({ id: "advice-nick", code: "nick.short", componentId: "nick", path: "nick", severity: "warning", stage: "advice", source: "client", parameters: { message: "That nickname is short." } });
+            errors.push({
+              id: "advice-nick",
+              code: "nick.short",
+              componentId: "nick",
+              path: "nick",
+              severity: "warning",
+              stage: "advice",
+              source: "client",
+              parameters: { message: "That nickname is short." }
+            });
           }
           if (text(context.values, "tip") !== "") {
-            errors.push({ id: "advice-tip", code: "tip.saved", componentId: "tip", path: "tip", severity: "info", stage: "advice", source: "client", parameters: { message: "Tips are kept for a week." } });
+            errors.push({
+              id: "advice-tip",
+              code: "tip.saved",
+              componentId: "tip",
+              path: "tip",
+              severity: "info",
+              stage: "advice",
+              source: "client",
+              parameters: { message: "Tips are kept for a week." }
+            });
           }
           return { errors } as ValidationResult;
         }
@@ -219,16 +255,22 @@ interface Internals {
   form: { updated(): Promise<void>; ready: Promise<void>; focusField(key: string): boolean; settleInput(): void };
   context: { request(): void; fields(): ReadonlyArray<{ key: string; state: { componentId: string } }> } | undefined;
   /** The element, in the element host: the host's receipt and the input settle go through its own methods. */
-  element: { notice: FormNotice | undefined; settleInput(): void; focusNotice(): void; painted(): Promise<void> } | undefined;
+  element:
+    { notice: FormNotice | undefined; settleInput(): void; focusNotice(): void; painted(): Promise<void> } | undefined;
 }
 const internals = (): Internals => (window as unknown as { fc: { internals(): Internals } }).fc.internals();
 
-const VERSION = { form: { id: "feature-coverage", version: "1.0.0" }, client: { runtimeVersion: "0.0.0", rendererVersion: "feature-coverage", schemaVersion: "1.0.0" } };
+const VERSION = {
+  form: { id: "feature-coverage", version: "1.0.0" },
+  client: { runtimeVersion: "0.0.0", rendererVersion: "feature-coverage", schemaVersion: "1.0.0" }
+};
 
 let validating: Promise<unknown> | undefined;
 let submitting: Promise<unknown> | undefined;
 
-const outcome = async (run: Promise<unknown> | undefined): Promise<{ done: boolean; threw?: string; value?: unknown }> => {
+const outcome = async (
+  run: Promise<unknown> | undefined
+): Promise<{ done: boolean; threw?: string; value?: unknown }> => {
   if (!run) return { done: true };
   try {
     const value = await run;
@@ -245,7 +287,11 @@ function deepActiveElement(): Element | null {
 }
 
 function closestAcross(el: Element | null, selector: string): Element | null {
-  for (let at: Element | null = el; at; at = at.parentElement ?? (at.getRootNode() instanceof ShadowRoot ? (at.getRootNode() as ShadowRoot).host : null)) {
+  for (
+    let at: Element | null = el;
+    at;
+    at = at.parentElement ?? (at.getRootNode() instanceof ShadowRoot ? (at.getRootNode() as ShadowRoot).host : null)
+  ) {
     if (at.matches(selector)) return at;
   }
   return null;
@@ -322,7 +368,9 @@ const fcx = {
   // What the agent layer asks of the form (agent-host.ts)
   /** Reveals and focuses a field by component id: what `revealComponent` does. */
   focusComponent(componentId: string): boolean {
-    const field = internals().context?.fields().find((f) => f.state.componentId === componentId);
+    const field = internals()
+      .context?.fields()
+      .find((f) => f.state.componentId === componentId);
     return field ? internals().form.focusField(field.key) : false;
   },
   settleInput(): void {
@@ -337,11 +385,16 @@ const fcx = {
   focusedValuePath(): string | undefined {
     const deepest = deepActiveElement();
     if (!(deepest instanceof HTMLElement)) return undefined;
-    const caret = (deepest instanceof HTMLTextAreaElement) || (deepest instanceof HTMLInputElement && /^(text|search|url|tel|email|password|number|)$/.test(deepest.type));
+    const caret =
+      deepest instanceof HTMLTextAreaElement ||
+      (deepest instanceof HTMLInputElement && /^(text|search|url|tel|email|password|number|)$/.test(deepest.type));
     if (!caret) return undefined;
     const field = closestAcross(deepest, "[data-component-id]");
     if (!field) return undefined;
-    return (closestAcross(field, "[data-value-path]") as HTMLElement | null)?.dataset.valuePath ?? (closestAcross(field, "[data-component-id]") as HTMLElement | null)?.dataset.componentId;
+    return (
+      (closestAcross(field, "[data-value-path]") as HTMLElement | null)?.dataset.valuePath ??
+      (closestAcross(field, "[data-component-id]") as HTMLElement | null)?.dataset.componentId
+    );
   }
 };
 

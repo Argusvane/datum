@@ -18,7 +18,11 @@ import { kernelStructureLimits } from "../form-engine/core/expressions/definitio
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { FORMULA_FUNCTION_NAMES, formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { WASM_ABI_VERSION, stableStringify } from "../form-engine/validation/wasm/wasm-validation-host.js";
-import { PORTABLE_KERNEL_FUNCTIONS, kernelRunInspect, runInspect } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  PORTABLE_KERNEL_FUNCTIONS,
+  kernelRunInspect,
+  runInspect
+} from "../form-engine/validation/wasm/portable-kernel.js";
 
 /**
  * The introspection entry point (`__datum_inspect`): what a host that cannot run the
@@ -31,7 +35,12 @@ const signatures = formulaFunctionSignatures();
 const builtins = [...FORMULA_FUNCTION_NAMES];
 const parse = kernelParseFormula;
 
-function node(id: string, type: string, rules?: ComponentNode["rules"], configuration: Record<string, unknown> = {}): ComponentNode {
+function node(
+  id: string,
+  type: string,
+  rules?: ComponentNode["rules"],
+  configuration: Record<string, unknown> = {}
+): ComponentNode {
   return rules === undefined ? { id, type, configuration } : { id, type, configuration, rules };
 }
 
@@ -55,7 +64,10 @@ function definition(configuration: Record<string, unknown> = {}): FormDefinition
             visibleWhen: "not(empty(employed))"
           }),
           node("tax", "number", { value: { formula: "roundTo(regionTax(income, host.region), 2)", run: "server" } }),
-          node("note", "text", { visibleWhen: "age(dob) >= 18", defaultValue: { formula: 'upper("x")', run: "server" } }),
+          node("note", "text", {
+            visibleWhen: "age(dob) >= 18",
+            defaultValue: { formula: 'upper("x")', run: "server" }
+          }),
           node("bad", "text", { value: "roundTo(income, 2" }),
           {
             id: "box",
@@ -75,9 +87,17 @@ function definition(configuration: Record<string, unknown> = {}): FormDefinition
               id: "p1",
               components: [
                 "employed",
-                { id: "own", type: "journey-value", configuration: { value: "sum(income, 1)" }, rules: { visibleWhen: "len(reason) > 0" } }
+                {
+                  id: "own",
+                  type: "journey-value",
+                  configuration: { value: "sum(income, 1)" },
+                  rules: { visibleWhen: "len(reason) > 0" }
+                }
               ],
-              routes: [{ to: "p2", when: 'contains(reason, "x")' }, { to: "p2", when: 'today() >= @"2027-01-01"' }]
+              routes: [
+                { to: "p2", when: 'contains(reason, "x")' },
+                { to: "p2", when: 'today() >= @"2027-01-01"' }
+              ]
             },
             { id: "p2", components: ["reason"] }
           ]
@@ -92,14 +112,18 @@ function definition(configuration: Record<string, unknown> = {}): FormDefinition
           template: { storage: "base64", data: "AA==" },
           when: "isNumber(income)",
           fields: [{ target: "f1", source: { kind: "expression", expression: "text(income)" } }],
-          areas: [{ id: "a1", source: { kind: "expression", expression: "join(selected(employed), \",\")" } }]
+          areas: [{ id: "a1", source: { kind: "expression", expression: 'join(selected(employed), ",")' } }]
         }
       ]
     } as unknown as NonNullable<FormDefinition["pdf"]>
   };
 }
 
-function request(op: string, extra: Record<string, unknown> = {}, form: FormDefinition = definition()): Record<string, unknown> {
+function request(
+  op: string,
+  extra: Record<string, unknown> = {},
+  form: FormDefinition = definition()
+): Record<string, unknown> {
   return { abi: WASM_ABI_VERSION, op, definition: form, ...extra };
 }
 
@@ -124,14 +148,23 @@ describe("inspect: the ABI gate", () => {
     const missing = kernelInspectDefinition({ op: "public", definition: definition() }, parse, signatures, builtins);
     expect(missing).toEqual({ ok: false, error: { code: "abi_mismatch", message: expect.stringContaining("no ABI") } });
     const newer = kernelInspectDefinition({ abi: "1.2.0", op: "nope" }, parse, signatures, builtins);
-    expect(newer).toMatchObject({ ok: false, error: { code: "abi_mismatch", message: expect.stringContaining("1.2.0") } });
+    expect(newer).toMatchObject({
+      ok: false,
+      error: { code: "abi_mismatch", message: expect.stringContaining("1.2.0") }
+    });
   });
 });
 
 describe("inspect: the request shape", () => {
   it("refuses a request that is not an object, an unknown op, and a definition without a root", () => {
-    expect(kernelInspectDefinition("public", parse, signatures, builtins)).toMatchObject({ ok: false, error: { code: "invalid_request" } });
-    expect(kernelInspectDefinition([], parse, signatures, builtins)).toMatchObject({ ok: false, error: { code: "invalid_request" } });
+    expect(kernelInspectDefinition("public", parse, signatures, builtins)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_request" }
+    });
+    expect(kernelInspectDefinition([], parse, signatures, builtins)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_request" }
+    });
     expect(kernelInspectDefinition(request("nope"), parse, signatures, builtins)).toMatchObject({
       ok: false,
       error: { code: "invalid_request", message: expect.stringContaining('"nope"') }
@@ -140,11 +173,20 @@ describe("inspect: the request shape", () => {
       ok: false,
       error: { code: "invalid_request", message: expect.stringContaining("op") }
     });
-    expect(kernelInspectDefinition({ abi: WASM_ABI_VERSION, op: "public" }, parse, signatures, builtins)).toMatchObject({
-      ok: false,
-      error: { code: "invalid_request", message: expect.stringContaining("root") }
-    });
-    expect(kernelInspectDefinition({ abi: WASM_ABI_VERSION, op: "public", definition: { root: "form" } }, parse, signatures, builtins)).toMatchObject({
+    expect(kernelInspectDefinition({ abi: WASM_ABI_VERSION, op: "public" }, parse, signatures, builtins)).toMatchObject(
+      {
+        ok: false,
+        error: { code: "invalid_request", message: expect.stringContaining("root") }
+      }
+    );
+    expect(
+      kernelInspectDefinition(
+        { abi: WASM_ABI_VERSION, op: "public", definition: { root: "form" } },
+        parse,
+        signatures,
+        builtins
+      )
+    ).toMatchObject({
       ok: false,
       error: { code: "invalid_request" }
     });
@@ -164,7 +206,10 @@ describe("inspect: the request shape", () => {
       ok: false,
       error: { code: "invalid_request", message: expect.stringContaining("no root for you") }
     });
-    expect(runInspect(request("check"), "nope" as unknown as undefined, builtins)).toMatchObject({ ok: true, op: "check" });
+    expect(runInspect(request("check"), "nope" as unknown as undefined, builtins)).toMatchObject({
+      ok: true,
+      op: "check"
+    });
     expect(runInspect(null)).toMatchObject({ ok: false, error: { code: "invalid_request" } });
   });
 });
@@ -221,21 +266,40 @@ describe("inspect: check", () => {
     if (!answer.ok || answer.op !== "check") {
       throw new Error("not a check answer");
     }
-    expect(answer.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual(["rules:tax:value:unknownFunction", "rules:note:defaultValue:runScope", "rules:bad:value:unclosedParen"]);
+    expect(answer.problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual([
+      "rules:tax:value:unknownFunction",
+      "rules:note:defaultValue:runScope",
+      "rules:bad:value:unclosedParen"
+    ]);
   });
 
   it("resolves the policy from the request over the form's own, and the verdict from it", () => {
-    expect(kernelInspectDefinition(request("check", { formulaErrors: "fail" }), parse, signatures, builtins)).toMatchObject({ policy: "fail", verdict: "fail" });
+    expect(
+      kernelInspectDefinition(request("check", { formulaErrors: "fail" }), parse, signatures, builtins)
+    ).toMatchObject({ policy: "fail", verdict: "fail" });
     // A word that is neither is no word: the form's own, else the default.
     // (The form's `tax` rule runs on the server with a function nobody wired, which the kernel refuses under every word: the verdict says fail.)
-    expect(kernelInspectDefinition(request("check", { formulaErrors: "ignore" as never }), parse, signatures, builtins)).toMatchObject({ policy: "fail", verdict: "fail" });
-    expect(kernelInspectDefinition(request("check", {}, definition({ formulaErrors: "fail" })), parse, signatures, builtins)).toMatchObject({ policy: "fail", verdict: "fail" });
-    expect(kernelInspectDefinition(request("check", { formulaErrors: "warn" }, definition({ formulaErrors: "fail" })), parse, signatures, builtins)).toMatchObject({
+    expect(
+      kernelInspectDefinition(request("check", { formulaErrors: "ignore" as never }), parse, signatures, builtins)
+    ).toMatchObject({ policy: "fail", verdict: "fail" });
+    expect(
+      kernelInspectDefinition(request("check", {}, definition({ formulaErrors: "fail" })), parse, signatures, builtins)
+    ).toMatchObject({ policy: "fail", verdict: "fail" });
+    expect(
+      kernelInspectDefinition(
+        request("check", { formulaErrors: "warn" }, definition({ formulaErrors: "fail" })),
+        parse,
+        signatures,
+        builtins
+      )
+    ).toMatchObject({
       policy: "warn",
       verdict: "fail"
     });
     // A word that is not a policy is ignored, as the kernel's run ignores it: the default applies.
-    expect(kernelInspectDefinition(request("check", { formulaErrors: "Fail" as never }), parse, signatures, builtins)).toMatchObject({ policy: "fail", verdict: "fail" });
+    expect(
+      kernelInspectDefinition(request("check", { formulaErrors: "Fail" as never }), parse, signatures, builtins)
+    ).toMatchObject({ policy: "fail", verdict: "fail" });
   });
 
   it("says fail under warn for an unknown function on a server-run rule, warn for one the browser alone runs", () => {
@@ -246,11 +310,20 @@ describe("inspect: check", () => {
     };
     const check = (rules: ComponentNode["rules"]) =>
       kernelInspectDefinition(request("check", { formulaErrors: "warn" }, withTax(rules)), parse, signatures, builtins);
-    expect(check({ value: { formula: "regionTax(income)", run: "server" } })).toMatchObject({ policy: "warn", verdict: "fail" });
+    expect(check({ value: { formula: "regionTax(income)", run: "server" } })).toMatchObject({
+      policy: "warn",
+      verdict: "fail"
+    });
     expect(check({ value: "regionTax(income)" })).toMatchObject({ policy: "warn", verdict: "fail" });
-    expect(check({ value: { formula: "regionTax(income)", run: "browser" } })).toMatchObject({ policy: "warn", verdict: "warn" });
+    expect(check({ value: { formula: "regionTax(income)", run: "browser" } })).toMatchObject({
+      policy: "warn",
+      verdict: "warn"
+    });
     // A browser-only key is the browser's whatever its run says.
-    expect(check({ defaultValue: { formula: "regionTax(income)", run: "server" } })).toMatchObject({ policy: "warn", verdict: "warn" });
+    expect(check({ defaultValue: { formula: "regionTax(income)", run: "server" } })).toMatchObject({
+      policy: "warn",
+      verdict: "warn"
+    });
   });
 
   it("is ok under every policy when nothing is wrong, and the parser knows the plugins the host wired", () => {
@@ -291,7 +364,11 @@ describe("inspect: check", () => {
     const warnings = (answer as Extract<DefinitionInspectResponse, { op: "check" }>).warnings;
     expect(warnings).toEqual([
       expect.objectContaining({ where: "rules:count:visibleWhen", code: "condition.notBoolean", severity: "warning" }),
-      { where: "rules:hidden:requiredWhen", code: "condition.notBoolean", message: "The details of this problem are withheld." }
+      {
+        where: "rules:hidden:requiredWhen",
+        code: "condition.notBoolean",
+        message: "The details of this problem are withheld."
+      }
     ]);
   });
 });
@@ -328,14 +405,17 @@ describe("inspect: check does not echo a server-secret rule", () => {
   it.each([
     ["a formula that does not parse", `gate = "${LIT}" and (`],
     ["an unknown function over the literal", `secretFn("${LIT}")`]
-  ])("%s on a secret rule keeps where and code, and loses the text, the span, the parameters and the message", (_name, formula) => {
-    const problems = problemsOf(secretForm(formula));
-    const mine = problems.find((problem) => problem.where === "rules:r:requiredWhen");
-    expect(mine).toBeDefined();
-    expect(Object.keys(mine!).sort()).toEqual(["code", "message", "where"]);
-    expect(JSON.stringify(problems.filter((problem) => problem.where.startsWith("rules:r:")))).not.toContain(LIT);
-    expect(JSON.stringify(mine)).not.toContain("secretFn");
-  });
+  ])(
+    "%s on a secret rule keeps where and code, and loses the text, the span, the parameters and the message",
+    (_name, formula) => {
+      const problems = problemsOf(secretForm(formula));
+      const mine = problems.find((problem) => problem.where === "rules:r:requiredWhen");
+      expect(mine).toBeDefined();
+      expect(Object.keys(mine!).sort()).toEqual(["code", "message", "where"]);
+      expect(JSON.stringify(problems.filter((problem) => problem.where.startsWith("rules:r:")))).not.toContain(LIT);
+      expect(JSON.stringify(mine)).not.toContain("secretFn");
+    }
+  );
 
   it("leaves a problem on a rule that is not secret exactly as it was (text, span and message stay)", () => {
     const problems = problemsOf(secretForm(`gate = "${LIT}" and (`));
@@ -346,11 +426,15 @@ describe("inspect: check does not echo a server-secret rule", () => {
 
   it("does not redact a rule that only names the secret scope on a key the compile does not honour it on", () => {
     const form = secretForm(`gate = "${LIT}" and (`, "both");
-    expect(problemsOf(form).find((problem) => problem.where === "rules:r:requiredWhen")).toMatchObject({ text: expect.stringContaining(LIT) });
+    expect(problemsOf(form).find((problem) => problem.where === "rules:r:requiredWhen")).toMatchObject({
+      text: expect.stringContaining(LIT)
+    });
   });
 
   it("answers the same bytes through the sandbox entry point", () => {
-    const answer = JSON.stringify(runInspect(request("check", {}, secretForm(`gate = "${LIT}" and (`)), signatures, builtins));
+    const answer = JSON.stringify(
+      runInspect(request("check", {}, secretForm(`gate = "${LIT}" and (`)), signatures, builtins)
+    );
     expect(answer).not.toContain(`${LIT}"`);
     expect(answer).toContain("rules:r:requiredWhen");
   });
@@ -363,15 +447,79 @@ describe("inspect: the rules inventory", () => {
       throw new Error("not an inspect answer");
     }
     expect(answer.rules).toEqual([
-      { componentId: "reason", key: "requiredWhen", run: "server-secret", reads: ["employed", "income"], readsHost: false, readsClock: false, functions: [] },
-      { componentId: "reason", key: "visibleWhen", run: "both", reads: ["employed"], readsHost: false, readsClock: false, functions: ["empty"] },
-      { componentId: "tax", key: "value", run: "server", reads: ["income"], readsHost: true, readsClock: false, functions: ["regionTax", "roundTo"] },
-      { componentId: "note", key: "visibleWhen", run: "both", reads: ["dob"], readsHost: false, readsClock: true, functions: ["age"] },
-      { componentId: "note", key: "defaultValue", run: "browser", reads: [], readsHost: false, readsClock: false, functions: ["upper"] },
-      { componentId: "inner", key: "enabledWhen", run: "both", reads: ["income"], readsHost: false, readsClock: false, functions: ["rowIndex"] }
+      {
+        componentId: "reason",
+        key: "requiredWhen",
+        run: "server-secret",
+        reads: ["employed", "income"],
+        readsHost: false,
+        readsClock: false,
+        functions: []
+      },
+      {
+        componentId: "reason",
+        key: "visibleWhen",
+        run: "both",
+        reads: ["employed"],
+        readsHost: false,
+        readsClock: false,
+        functions: ["empty"]
+      },
+      {
+        componentId: "tax",
+        key: "value",
+        run: "server",
+        reads: ["income"],
+        readsHost: true,
+        readsClock: false,
+        functions: ["regionTax", "roundTo"]
+      },
+      {
+        componentId: "note",
+        key: "visibleWhen",
+        run: "both",
+        reads: ["dob"],
+        readsHost: false,
+        readsClock: true,
+        functions: ["age"]
+      },
+      {
+        componentId: "note",
+        key: "defaultValue",
+        run: "browser",
+        reads: [],
+        readsHost: false,
+        readsClock: false,
+        functions: ["upper"]
+      },
+      {
+        componentId: "inner",
+        key: "enabledWhen",
+        run: "both",
+        reads: ["income"],
+        readsHost: false,
+        readsClock: false,
+        functions: ["rowIndex"]
+      }
     ]);
     // `date` is the journey page's date literal (`@"2027-01-01"` parses to a `date()` call).
-    expect(answer.functionsUsed).toEqual(["age", "contains", "date", "empty", "isNumber", "join", "len", "regionTax", "roundTo", "rowIndex", "selected", "sum", "text", "today", "upper"]);
+    expect(answer.functionsUsed).toEqual([
+      "age",
+      "contains",
+      "date",
+      "empty",
+      "isNumber",
+      "join",
+      "len",
+      "regionTax",
+      "roundTo",
+      "rowIndex",
+      "selected",
+      "sum",
+      "text",
+      "today",
+      "upper"
+    ]);
     expect(answer.pluginsNeeded).toEqual(["regionTax"]);
   });
 
@@ -401,8 +549,24 @@ describe("inspect: the rules inventory", () => {
     };
     const inventory = kernelRulesInventory(form, parse, signatures, builtins);
     expect(inventory.rules).toEqual([
-      { componentId: "lines", key: "minRows", run: "both", reads: ["people"], readsHost: false, readsClock: false, functions: [] },
-      { componentId: "lines", key: "maxRows", run: "server", reads: ["people"], readsHost: true, readsClock: false, functions: ["max"] }
+      {
+        componentId: "lines",
+        key: "minRows",
+        run: "both",
+        reads: ["people"],
+        readsHost: false,
+        readsClock: false,
+        functions: []
+      },
+      {
+        componentId: "lines",
+        key: "maxRows",
+        run: "server",
+        reads: ["people"],
+        readsHost: true,
+        readsClock: false,
+        functions: ["max"]
+      }
     ]);
   });
 
@@ -433,13 +597,26 @@ describe("inspect: the rules inventory", () => {
       kind: "if",
       cases: [
         {
-          when: { kind: "logical", operator: "and", left: { kind: "path", path: "a" }, right: { kind: "call", name: "empty", args: [{ kind: "path", path: "host.b" }] } },
+          when: {
+            kind: "logical",
+            operator: "and",
+            left: { kind: "path", path: "a" },
+            right: { kind: "call", name: "empty", args: [{ kind: "path", path: "host.b" }] }
+          },
           then: { kind: "call", name: "today", args: [] }
         }
       ],
-      else: { kind: "arithmetic", operator: "add", left: { kind: "path", path: "a" }, right: { kind: "unary", operator: "not", operand: { kind: "path", path: "row.c" } } }
+      else: {
+        kind: "arithmetic",
+        operator: "add",
+        left: { kind: "path", path: "a" },
+        right: { kind: "unary", operator: "not", operand: { kind: "path", path: "row.c" } }
+      }
     };
-    expect(kernelExprInventory(expression)).toEqual({ paths: ["a", "host.b", "a", "row.c"], names: ["empty", "today"] });
+    expect(kernelExprInventory(expression)).toEqual({
+      paths: ["a", "host.b", "a", "row.c"],
+      names: ["empty", "today"]
+    });
     expect(kernelExprInventory(undefined)).toEqual({ paths: [], names: [] });
     expect(kernelExprInventory({ kind: "mystery" })).toEqual({ paths: [], names: [] });
   });
@@ -454,14 +631,29 @@ describe("inspect: the rules inventory", () => {
       ]
     };
     const inventory = kernelRulesInventory(form, parse, signatures, builtins);
-    expect(inventory.rules).toEqual([{ componentId: "x", key: "visibleWhen", run: "both", reads: ["a"], readsHost: false, readsClock: false, functions: [] }]);
+    expect(inventory.rules).toEqual([
+      {
+        componentId: "x",
+        key: "visibleWhen",
+        run: "both",
+        reads: ["a"],
+        readsHost: false,
+        readsClock: false,
+        functions: []
+      }
+    ]);
   });
 
   it("skips a rule that is not a rule key, a rules block of no shape, and a node that is not a record", () => {
     const form = definition();
     form.root.children = {
       content: [
-        { id: "x", type: "text", configuration: {}, rules: { note: "a host's own key", visibleWhen: "a = 1" } as unknown as NonNullable<ComponentNode["rules"]> },
+        {
+          id: "x",
+          type: "text",
+          configuration: {},
+          rules: { note: "a host's own key", visibleWhen: "a = 1" } as unknown as NonNullable<ComponentNode["rules"]>
+        },
         { id: "y", type: "text", configuration: {}, rules: [] as unknown as NonNullable<ComponentNode["rules"]> },
         7 as unknown as ComponentNode
       ]
@@ -529,7 +721,12 @@ describe("inspect: determinism and depth", () => {
       id: "deep",
       version: "1",
       schemaVersion: "1",
-      root: { id: "form", type: "form", configuration: {}, children: { content: [leaf, node("tall", "text", { enabledWhen: deep })] } }
+      root: {
+        id: "form",
+        type: "form",
+        configuration: {},
+        children: { content: [leaf, node("tall", "text", { enabledWhen: deep })] }
+      }
     };
     // The request is refused at the entry, before any walk; the
     // inventory itself still walks without recursion.
@@ -564,13 +761,41 @@ describe("inspect: kernel shape", () => {
 describe("inspect: a secret value where no server scope is allowed", () => {
   const MARK = "ZZ_MISPLACED_4410";
   const secret = { formula: `t = "${MARK}"`, run: "server-secret" };
-  const form = (extra: Record<string, unknown>, children: Record<string, unknown> = { content: [node("t", "text")] }): FormDefinition =>
-    ({ id: "f", version: "1", schemaVersion: "1", root: { id: "form", type: "form", configuration: {}, children }, ...extra }) as unknown as FormDefinition;
+  const form = (
+    extra: Record<string, unknown>,
+    children: Record<string, unknown> = { content: [node("t", "text")] }
+  ): FormDefinition =>
+    ({
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      root: { id: "form", type: "form", configuration: {}, children },
+      ...extra
+    }) as unknown as FormDefinition;
   const locations: Array<[string, FormDefinition]> = [
-    ["a journey page when", form({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], when: secret }] }] } })],
-    ["a journey route when", form({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }] } })],
+    [
+      "a journey page when",
+      form({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], when: secret }] }] } })
+    ],
+    [
+      "a journey route when",
+      form({
+        journey: {
+          journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }]
+        }
+      })
+    ],
     ["a PDF layout when", form({ pdf: { layouts: [{ id: "l", kind: "generated", when: secret }] } })],
-    ["a children slot that is not a list", form({}, { content: [node("t", "text")], weird: { id: "w", type: "text", configuration: {}, rules: { requiredWhen: secret } } })]
+    [
+      "a children slot that is not a list",
+      form(
+        {},
+        {
+          content: [node("t", "text")],
+          weird: { id: "w", type: "text", configuration: {}, rules: { requiredWhen: secret } }
+        }
+      )
+    ]
   ];
 
   it.each(locations)("public does not serve %s", (_name, definition) => {
@@ -578,15 +803,25 @@ describe("inspect: a secret value where no server scope is allowed", () => {
     expect(answer.ok).toBe(true);
     expect(JSON.stringify(answer)).not.toContain(MARK);
     expect(JSON.stringify(answer)).not.toContain("server-secret");
-    expect(stableStringify(answer.ok && answer.op === "public" ? answer.definition : null)).toBe(stableStringify(publicDefinition(definition)));
+    expect(stableStringify(answer.ok && answer.op === "public" ? answer.definition : null)).toBe(
+      stableStringify(publicDefinition(definition))
+    );
   });
 
   it("check names where and which code for a misplaced secret, never its text", () => {
-    const definition = form({ journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }] }, pdf: { layouts: [{ id: "l", kind: "generated", when: secret }] } });
+    const definition = form({
+      journey: {
+        journeys: [{ id: "j", pages: [{ id: "p", components: ["t"], routes: [{ to: "$end", when: secret }] }] }]
+      },
+      pdf: { layouts: [{ id: "l", kind: "generated", when: secret }] }
+    });
     const answer = kernelInspectDefinition(request("check", {}, definition), parse, signatures, builtins);
     expect(answer).toMatchObject({ ok: true, op: "check" });
     expect(JSON.stringify(answer)).not.toContain(MARK);
     const problems = (answer as Extract<DefinitionInspectResponse, { op: "check" }>).problems;
-    expect(problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual(["journey:j:page:p:route:0:runScope", "pdf:l:runScope"]);
+    expect(problems.map((problem) => `${problem.where}:${problem.code}`)).toEqual([
+      "journey:j:page:p:route:0:runScope",
+      "pdf:l:runScope"
+    ]);
   });
 });

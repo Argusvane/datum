@@ -27,7 +27,9 @@ export function createContainers(lit: Lit) {
   /** The asterisk a labelled container's legend carries when its mark is required. */
   const requiredOf = (s: Pick<GroupState, "legendMark" | "words">): View => {
     const mark = s.legendMark === "required" ? s.words("required") : "";
-    return mark === "" ? nothing : html` <abbr title=${s.words("requiredTitle")} class="datum-ns-required">${mark}</abbr>`;
+    return mark === ""
+      ? nothing
+      : html` <abbr title=${s.words("requiredTitle")} class="datum-ns-required">${mark}</abbr>`;
   };
 
   // ── Fieldset ───────────────────────────────────────────────────────────────────────────────
@@ -77,7 +79,14 @@ export function createContainers(lit: Lit) {
     template(s: GridState): TemplateResult {
       const stacked = s.layout === "stacked";
       const actions = s.offers.remove || s.offers.reorder;
-      const rowButton = (offered: boolean, press: (() => void) | undefined, caption: string, action: string, row: GridRow, variant: string): View =>
+      const rowButton = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        action: string,
+        row: GridRow,
+        variant: string
+      ): View =>
         offered
           ? html`<button
               type="button"
@@ -95,9 +104,11 @@ export function createContainers(lit: Lit) {
         return html`<tr data-row-index=${row.index}>
           ${s.showRowNumbers ? html`<th scope="row" id=${nameId}>${row.label}</th>` : nothing}
           ${row.cells.map((cell, at) => html`<td data-label=${labelOf(cell.columnId)} data-column-id=${cell.columnId}>${at === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="sr-only">${row.label}</span>` : nothing}${cell.content}</td>`)}
-          ${actions
-            ? html`<td class="datum-ns-grid-actions">${row.cells.length === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="sr-only">${row.label}</span>` : nothing}${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row, "btn-clear")}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row, "btn-clear")}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row, "btn-danger")}</td>`
-            : nothing}
+          ${
+            actions
+              ? html`<td class="datum-ns-grid-actions">${row.cells.length === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="sr-only">${row.label}</span>` : nothing}${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row, "btn-clear")}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row, "btn-clear")}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row, "btn-danger")}</td>`
+              : nothing
+          }
         </tr>`;
       });
 
@@ -109,18 +120,24 @@ export function createContainers(lit: Lit) {
           </tr></thead>`
         : nothing;
 
-      const described = [s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter((id): id is string => id !== undefined);
+      const described = [
+        s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined,
+        s.errors.length > 0 ? s.errorId : undefined
+      ].filter((id): id is string => id !== undefined);
       const invalid = s.errors.length > 0;
       // `has-error` wraps the grid's own message only: on the fieldset, saltire.css's inherited colour and its descendant rules would draw every valid cell field as an error.
       return html`<fieldset id=${s.id} class=${cls("form-group", ...s.classNames)} aria-describedby=${ifDefined(described.length > 0 ? described.join(" ") : undefined)}>
         ${s.legend !== undefined ? html`<legend id="${s.key}__group-label" class=${s.hideLegend ? "sr-only" : nothing}>${s.legend}${requiredOf(s)}</legend>` : nothing}
         ${s.legend !== undefined && s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="help-block">${s.hint}</div>` : nothing}
         ${invalid && s.errorId !== undefined ? html`<div class="has-error"><div id=${s.errorId} class="help-block datum-ns-choice-error"><i class="fa fa-exclamation-circle" aria-hidden="true"></i>${s.errors.join("; ")}</div></div>` : nothing}
-        ${s.rows.length === 0
-          ? html`<div class="help-block">${s.captions.empty}</div>`
-          : html`<div class="datum-ns-grid-box"><table class=${cls("table", "table-condensed", "datum-ns-grid", stacked && "datum-ns-grid--stacked", s.responsive && "datum-ns-grid--auto")}>${head}<tbody>${rows}</tbody></table></div>`}
-        ${s.offers.add
-          ? html`<button
+        ${
+          s.rows.length === 0
+            ? html`<div class="help-block">${s.captions.empty}</div>`
+            : html`<div class="datum-ns-grid-box"><table class=${cls("table", "table-condensed", "datum-ns-grid", stacked && "datum-ns-grid--stacked", s.responsive && "datum-ns-grid--auto")}>${head}<tbody>${rows}</tbody></table></div>`
+        }
+        ${
+          s.offers.add
+            ? html`<button
               type="button"
               id=${s.addId}
               class="btn btn-clear"
@@ -128,7 +145,8 @@ export function createContainers(lit: Lit) {
               ?disabled=${s.add === undefined}
               @click=${() => s.add?.()}
             >${s.captions.add}</button>`
-          : nothing}
+            : nothing
+        }
       </fieldset>`;
     }
   };

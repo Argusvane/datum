@@ -34,7 +34,11 @@ const DEFINITIONS = [
 ];
 
 /** A controller over `root`, with the modes' blocks lent as outside documents; `held` is what each block holds now. */
-export function harness(root: ComponentNode, blocks: { journeys?: unknown; pdf?: unknown }, options: { translations?: unknown } = {}) {
+export function harness(
+  root: ComponentNode,
+  blocks: { journeys?: unknown; pdf?: unknown },
+  options: { translations?: unknown } = {}
+) {
   const ctrl = new BuilderController({
     initialRoot: root,
     componentTypes: [{ type: "text", label: "Text" }],
@@ -63,10 +67,22 @@ export function harness(root: ComponentNode, blocks: { journeys?: unknown; pdf?:
     const formIds = new Set(collectIds(ctrl.snapshot()));
     if (rename && rename.from !== rename.to && held.pdf!.value !== undefined) {
       const dataPath = event.renamed?.dataPath;
-      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, rename.from, rename.to, dataPath ? [dataPath] : undefined, formIds).configuration;
+      held.pdf!.value = renamePdfLayoutConditions(
+        held.pdf!.value as never,
+        rename.from,
+        rename.to,
+        dataPath ? [dataPath] : undefined,
+        formIds
+      ).configuration;
     }
     if (event.dataMoved && event.dataMoved.length > 0 && held.pdf!.value !== undefined) {
-      held.pdf!.value = renamePdfLayoutConditions(held.pdf!.value as never, "", "", [...event.dataMoved], formIds).configuration;
+      held.pdf!.value = renamePdfLayoutConditions(
+        held.pdf!.value as never,
+        "",
+        "",
+        [...event.dataMoved],
+        formIds
+      ).configuration;
     }
   });
   return { ctrl, held };
@@ -84,7 +100,12 @@ const form = (): ComponentNode => ({
   }
 });
 
-const tree = (path: string): unknown => ({ kind: "binary", operator: "gt", left: { kind: "path", path }, right: { kind: "literal", value: 1 } });
+const tree = (path: string): unknown => ({
+  kind: "binary",
+  operator: "gt",
+  left: { kind: "path", path },
+  right: { kind: "literal", value: 1 }
+});
 
 describe("journey conditions: one scoping rule, trees and formulas alike", () => {
   const journeys = (): unknown => ({
@@ -97,7 +118,12 @@ describe("journey conditions: one scoping rule, trees and formulas alike", () =>
             id: "one",
             title: "Start",
             components: [
-              { id: "kept", type: "text", configuration: { label: "Kept" }, rules: { visibleWhen: tree("amount"), requiredWhen: "row.amount = 1" } },
+              {
+                id: "kept",
+                type: "text",
+                configuration: { label: "Kept" },
+                rules: { visibleWhen: tree("amount"), requiredWhen: "row.amount = 1" }
+              },
               { id: "sum", type: "journey-value", configuration: { to: "other", value: "amount + 1" } }
             ],
             routes: [{ when: tree("amount"), to: "two" }, { when: "ancestor.amount > 1", to: "two" }, { to: "two" }]
@@ -111,10 +137,14 @@ describe("journey conditions: one scoping rule, trees and formulas alike", () =>
   it("lists a condition stored as an expression tree among a delete's dependents, and clears it with one Undo", () => {
     const { ctrl, held } = harness(form(), { journeys: journeys() });
     const before = JSON.stringify(held.journeys!.value);
-    const listed = ctrl.dependentsOf("amount").map((entry) => entry.kind === "journey" && `${entry.pageId}:${entry.where}`);
+    const listed = ctrl
+      .dependentsOf("amount")
+      .map((entry) => entry.kind === "journey" && `${entry.pageId}:${entry.where}`);
     expect(listed).toEqual(["one:rule", "one:route"]);
     ctrl.remove("amount", { removeReferences: true });
-    const page = (held.journeys!.value as { journeys: Array<{ pages: Array<{ components: unknown[]; routes?: unknown[] }> }> }).journeys[0]!.pages[0]!;
+    const page = (
+      held.journeys!.value as { journeys: Array<{ pages: Array<{ components: unknown[]; routes?: unknown[] }> }> }
+    ).journeys[0]!.pages[0]!;
     // The tree's condition goes; the scoped text, which reads no answer, stays.
     expect((page.components[0] as { rules?: unknown }).rules).toEqual({ requiredWhen: "row.amount = 1" });
     expect(page.routes).toEqual([{ when: "ancestor.amount > 1", to: "two" }, { to: "two" }]);
@@ -127,44 +157,87 @@ describe("journey conditions: one scoping rule, trees and formulas alike", () =>
   it("renames neither a `row.` nor an `ancestor.` read in a condition's formula, as it never did in a tree", () => {
     const { ctrl, held } = harness(form(), { journeys: journeys() });
     ctrl.renameId("amount", "total");
-    const page = (held.journeys!.value as { journeys: Array<{ pages: Array<{ components: Array<{ rules?: unknown }>; routes: unknown[] }> }> }).journeys[0]!.pages[0]!;
+    const page = (
+      held.journeys!.value as {
+        journeys: Array<{ pages: Array<{ components: Array<{ rules?: unknown }>; routes: unknown[] }> }>;
+      }
+    ).journeys[0]!.pages[0]!;
     expect(page.components[0]!.rules).toEqual({ visibleWhen: tree("total"), requiredWhen: "row.amount = 1" });
-    expect(page.routes).toEqual([{ when: tree("total"), to: "two" }, { when: "ancestor.amount > 1", to: "two" }, { to: "two" }]);
+    expect(page.routes).toEqual([
+      { when: tree("total"), to: "two" },
+      { when: "ancestor.amount > 1", to: "two" },
+      { to: "two" }
+    ]);
   });
 
   it("keeps a worked-out value whose formula spells a form component: it reads the page's own fields, so a delete neither lists nor drops it", () => {
     const { ctrl, held } = harness(form(), { journeys: journeys() });
-    expect(ctrl.dependentsOf("amount").some((entry) => entry.kind === "journey" && entry.where === "value")).toBe(false);
+    expect(ctrl.dependentsOf("amount").some((entry) => entry.kind === "journey" && entry.where === "value")).toBe(
+      false
+    );
     ctrl.remove("amount", { removeReferences: true });
-    const components = (held.journeys!.value as { journeys: Array<{ pages: Array<{ components: Array<{ id: string }> }> }> }).journeys[0]!.pages[0]!.components;
+    const components = (
+      held.journeys!.value as { journeys: Array<{ pages: Array<{ components: Array<{ id: string }> }> }> }
+    ).journeys[0]!.pages[0]!.components;
     expect(components.map((entry) => entry.id)).toEqual(["kept", "sum"]);
     // Its target still lists it, worded as what it is.
-    expect(dependentLines(ctrl.dependentsOf("other"))).toContain("Journey “Apply”, step “Start” works out a value into it");
+    expect(dependentLines(ctrl.dependentsOf("other"))).toContain(
+      "Journey “Apply”, step “Start” works out a value into it"
+    );
   });
 });
 
-const generated = (body: unknown[]): unknown => ({ layouts: [{ id: "letter", kind: "generated", name: "Letter", root: { id: "document", type: "pdf-document", configuration: {}, children: { body } } }] });
-const bodyOf = (pdf: unknown): Array<{ id: string; configuration: Record<string, unknown> }> => (pdf as { layouts: Array<{ root: { children: { body: never[] } } }> }).layouts[0]!.root.children.body;
+const generated = (body: unknown[]): unknown => ({
+  layouts: [
+    {
+      id: "letter",
+      kind: "generated",
+      name: "Letter",
+      root: { id: "document", type: "pdf-document", configuration: {}, children: { body } }
+    }
+  ]
+});
+const bodyOf = (pdf: unknown): Array<{ id: string; configuration: Record<string, unknown> }> =>
+  (pdf as { layouts: Array<{ root: { children: { body: never[] } } }> }).layouts[0]!.root.children.body;
 
 describe("a PDF text block's computed words (its expression tree)", () => {
   const pdf = (): unknown =>
     generated([
-      { id: "sum", type: "pdf-text", configuration: { text: "Total", expression: { kind: "binary", operator: "add", left: { kind: "path", path: "amount" }, right: { kind: "literal", value: 1 } } } },
+      {
+        id: "sum",
+        type: "pdf-text",
+        configuration: {
+          text: "Total",
+          expression: {
+            kind: "binary",
+            operator: "add",
+            left: { kind: "path", path: "amount" },
+            right: { kind: "literal", value: 1 }
+          }
+        }
+      },
       { id: "keep", type: "pdf-text", configuration: { text: "Other", expression: tree("other") } }
     ]);
 
   it("is listed among a delete's dependents, worded as a computed text", () => {
     const { ctrl } = harness(form(), { pdf: pdf() });
     const found = ctrl.dependentsOf("amount");
-    expect(found).toEqual([{ kind: "pdf", layoutId: "letter", layoutName: "Letter", where: "expression", detail: "sum" }]);
-    expect(dependentLines(found)).toEqual(["PDF layout “Letter”: the computed text of sum reads it, and will print blank"]);
+    expect(found).toEqual([
+      { kind: "pdf", layoutId: "letter", layoutName: "Letter", where: "expression", detail: "sum" }
+    ]);
+    expect(dependentLines(found)).toEqual([
+      "PDF layout “Letter”: the computed text of sum reads it, and will print blank"
+    ]);
   });
 
   it("is cleared with the references, so the block prints its own text again, and comes back with one Undo", () => {
     const { ctrl, held } = harness(form(), { pdf: pdf() });
     const before = JSON.stringify(held.pdf!.value);
     ctrl.remove("amount", { removeReferences: true });
-    expect(bodyOf(held.pdf!.value).map((node) => node.configuration)).toEqual([{ text: "Total" }, { text: "Other", expression: tree("other") }]);
+    expect(bodyOf(held.pdf!.value).map((node) => node.configuration)).toEqual([
+      { text: "Total" },
+      { text: "Other", expression: tree("other") }
+    ]);
     ctrl.undo();
     expect(JSON.stringify(held.pdf!.value)).toBe(before);
     ctrl.redo();
@@ -174,20 +247,41 @@ describe("a PDF text block's computed words (its expression tree)", () => {
 
 describe("a Check answers step's wording of a row", () => {
   const journeys = (): unknown => ({
-    journeys: [{ id: "apply", name: "Apply", pages: [{ id: "start", title: "Start", components: ["other"] }, { id: "check", title: "Check", kind: "review", review: { labels: { amount: "How much", other: "Else" } } }] }]
+    journeys: [
+      {
+        id: "apply",
+        name: "Apply",
+        pages: [
+          { id: "start", title: "Start", components: ["other"] },
+          { id: "check", title: "Check", kind: "review", review: { labels: { amount: "How much", other: "Else" } } }
+        ]
+      }
+    ]
   });
   const translations = (): unknown => ({
     fr: {
       components: { amount: { label: { text: "Montant", source: "h" } } },
-      journeys: { apply: { pages: { check: { review: { labels: { amount: { text: "Combien", source: "h" }, other: { text: "Autre", source: "h" } } } } } } }
+      journeys: {
+        apply: {
+          pages: {
+            check: {
+              review: { labels: { amount: { text: "Combien", source: "h" }, other: { text: "Autre", source: "h" } } }
+            }
+          }
+        }
+      }
     }
   });
-  const labelsOf = (held: { value: unknown }): unknown => (held.value as { journeys: Array<{ pages: Array<{ review?: { labels: unknown } }> }> }).journeys[0]!.pages[1]!.review!.labels;
+  const labelsOf = (held: { value: unknown }): unknown =>
+    (held.value as { journeys: Array<{ pages: Array<{ review?: { labels: unknown } }> }> }).journeys[0]!.pages[1]!
+      .review!.labels;
 
   it("is listed among a delete's dependents", () => {
     const { ctrl } = harness(form(), { journeys: journeys() }, { translations: translations() });
     const found = ctrl.dependentsOf("amount");
-    expect(found).toEqual([{ kind: "journey", journeyId: "apply", journeyName: "Apply", pageId: "check", pageName: "Check", where: "label" }]);
+    expect(found).toEqual([
+      { kind: "journey", journeyId: "apply", journeyName: "Apply", pageId: "check", pageName: "Check", where: "label" }
+    ]);
     expect(dependentLines(found)).toEqual(["Journey “Apply”, step “Check” words its row on Check answers"]);
   });
 
@@ -197,7 +291,11 @@ describe("a Check answers step's wording of a row", () => {
     const translationsBefore = JSON.stringify(ctrl.translations());
     ctrl.remove("amount", { removeReferences: true });
     expect(labelsOf(held.journeys!)).toEqual({ other: "Else" });
-    expect(ctrl.translations()).toEqual({ fr: { journeys: { apply: { pages: { check: { review: { labels: { other: { text: "Autre", source: "h" } } } } } } } } });
+    expect(ctrl.translations()).toEqual({
+      fr: {
+        journeys: { apply: { pages: { check: { review: { labels: { other: { text: "Autre", source: "h" } } } } } } }
+      }
+    });
     ctrl.undo();
     expect(JSON.stringify(held.journeys!.value)).toBe(journeysBefore);
     expect(JSON.stringify(ctrl.translations())).toBe(translationsBefore);
@@ -210,7 +308,9 @@ describe("a Check answers step's wording of a row", () => {
     const { ctrl, held } = harness(form(), { journeys: journeys() }, { translations: translations() });
     ctrl.remove("amount");
     expect(labelsOf(held.journeys!)).toEqual({ amount: "How much", other: "Else" });
-    expect((ctrl.translations() as { fr: { journeys: unknown } }).fr.journeys).toEqual((translations() as { fr: { journeys: unknown } }).fr.journeys);
+    expect((ctrl.translations() as { fr: { journeys: unknown } }).fr.journeys).toEqual(
+      (translations() as { fr: { journeys: unknown } }).fr.journeys
+    );
   });
 });
 
@@ -227,15 +327,22 @@ describe("the printed form's header and footer", () => {
       content: [
         { id: "amount", type: "text", configuration: { label: "Amount", dataKey: "amt" } },
         { id: "other", type: "text", configuration: { label: "Other" } },
-        { id: "grp", type: "container", configuration: { label: "Group" }, children: { content: [{ id: "inner", type: "text", configuration: {} }] } }
+        {
+          id: "grp",
+          type: "container",
+          configuration: { label: "Group" },
+          children: { content: [{ id: "inner", type: "text", configuration: {} }] }
+        }
       ]
     }
   });
   // A slot reads answers by value path: `amount` stores its answer at `amt`.
   const byPath = (): ComponentNode => {
     const root = printed();
-    (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print.header.start = "Ref {{ amt }} for {{other}}";
-    (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print.footer.start = "Amount: {{amt}} {{grp.inner}}";
+    (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print.header.start =
+      "Ref {{ amt }} for {{other}}";
+    (root.configuration as { print: { header: { start: string }; footer: { start: string } } }).print.footer.start =
+      "Amount: {{amt}} {{grp.inner}}";
     return root;
   };
   const translations = (root: ComponentNode): unknown => {
@@ -255,8 +362,13 @@ describe("the printed form's header and footer", () => {
 
   it("is listed among a delete's dependents by the value paths it reads, once per band", () => {
     const { ctrl } = harness(byPath(), {});
-    expect(ctrl.dependentsOf("amount")).toEqual([{ kind: "print", band: "header" }, { kind: "print", band: "footer" }]);
-    expect(dependentLines(ctrl.dependentsOf("grp"))).toEqual(["The printed form's footer writes it as a placeholder, which will print blank"]);
+    expect(ctrl.dependentsOf("amount")).toEqual([
+      { kind: "print", band: "header" },
+      { kind: "print", band: "footer" }
+    ]);
+    expect(dependentLines(ctrl.dependentsOf("grp"))).toEqual([
+      "The printed form's footer writes it as a placeholder, which will print blank"
+    ]);
     // `{{amount}}` reads no answer: the field stores its answer at `amt`.
     expect(harness(printed(), {}).ctrl.dependentsOf("amount")).toEqual([]);
   });
@@ -267,10 +379,18 @@ describe("the printed form's header and footer", () => {
     const before = JSON.stringify({ print: printOf(ctrl), translations: ctrl.translations() });
     ctrl.remove("amount", { removeReferences: true });
     // The header keeps its other placeholder; the footer's start, with the field's alone, would print its words even with no answer: it goes.
-    expect(printOf(ctrl)).toEqual({ header: { start: "Ref  for {{other}}", end: "{{date}}" }, footer: { start: "Amount:  {{grp.inner}}", end: "{{page}}/{{pages}}" } });
-    const fr = ctrl.translations() as { fr: { form: { print: { header: { start: { text: string; source: string } }; footer?: unknown } } } };
+    expect(printOf(ctrl)).toEqual({
+      header: { start: "Ref  for {{other}}", end: "{{date}}" },
+      footer: { start: "Amount:  {{grp.inner}}", end: "{{page}}/{{pages}}" }
+    });
+    const fr = ctrl.translations() as {
+      fr: { form: { print: { header: { start: { text: string; source: string } }; footer?: unknown } } };
+    };
     // A translation as fresh as its default stays fresh.
-    expect(fr.fr.form.print.header.start).toEqual({ text: "Réf.  pour {{other}}", source: sourceHash("Ref  for {{other}}") });
+    expect(fr.fr.form.print.header.start).toEqual({
+      text: "Réf.  pour {{other}}",
+      source: sourceHash("Ref  for {{other}}")
+    });
     expect(fr.fr.form.print.footer).toBeUndefined();
     ctrl.undo();
     expect(JSON.stringify({ print: printOf(ctrl), translations: ctrl.translations() })).toBe(before);
@@ -292,17 +412,40 @@ describe("the printed form's header and footer", () => {
 });
 
 describe("a PDF text's translations", () => {
-  const pdf = (): unknown =>
-    ({
-      layouts: [
-        { id: "letter", kind: "generated", name: "Letter", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "hello", type: "pdf-text", configuration: { text: "Dear {{amount}} and {{other}}" } }] } } },
-        { id: "official", kind: "template", name: "Official", template: { kind: "inline", base64: "" }, fields: [{ pdfField: "Name", source: { kind: "template", text: "{{amount}}!" } }] }
-      ]
-    });
+  const pdf = (): unknown => ({
+    layouts: [
+      {
+        id: "letter",
+        kind: "generated",
+        name: "Letter",
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: {
+            body: [{ id: "hello", type: "pdf-text", configuration: { text: "Dear {{amount}} and {{other}}" } }]
+          }
+        }
+      },
+      {
+        id: "official",
+        kind: "template",
+        name: "Official",
+        template: { kind: "inline", base64: "" },
+        fields: [{ pdfField: "Name", source: { kind: "template", text: "{{amount}}!" } }]
+      }
+    ]
+  });
   const translations = (): unknown => ({
     fr: {
       pdf: {
-        letter: { nodes: { hello: { text: { text: "Cher {{amount}} et {{other}}", source: sourceHash("Dear {{amount}} and {{other}}") } } } },
+        letter: {
+          nodes: {
+            hello: {
+              text: { text: "Cher {{amount}} et {{other}}", source: sourceHash("Dear {{amount}} and {{other}}") }
+            }
+          }
+        },
         official: { fields: { Name: { text: { text: "{{ amount }} !", source: "stale" } } } }
       }
     }
@@ -313,19 +456,27 @@ describe("a PDF text's translations", () => {
     const { ctrl } = harness(form(), { pdf: pdf() }, { translations: translations() });
     ctrl.renameId("amount", "total");
     expect(fr(ctrl)).toEqual({
-      letter: { nodes: { hello: { text: { text: "Cher {{total}} et {{other}}", source: sourceHash("Dear {{total}} and {{other}}") } } } },
+      letter: {
+        nodes: {
+          hello: { text: { text: "Cher {{total}} et {{other}}", source: sourceHash("Dear {{total}} and {{other}}") } }
+        }
+      },
       official: { fields: { Name: { text: { text: "{{ total }} !", source: "stale" } } } }
     });
     ctrl.undo();
     expect(fr(ctrl)).toEqual((translations() as { fr: { pdf: unknown } }).fr.pdf);
     ctrl.redo();
-    expect((fr(ctrl) as { letter: { nodes: { hello: { text: { text: string } } } } }).letter.nodes.hello.text.text).toBe("Cher {{total}} et {{other}}");
+    expect(
+      (fr(ctrl) as { letter: { nodes: { hello: { text: { text: string } } } } }).letter.nodes.hello.text.text
+    ).toBe("Cher {{total}} et {{other}}");
   });
 
   it("follows a move of the field's data", () => {
     const { ctrl } = harness(form(), { pdf: pdf() }, { translations: translations() });
     ctrl.setProperty("amount", "dataKey", "amt");
-    expect((fr(ctrl) as { letter: { nodes: { hello: { text: { text: string; source: string } } } } }).letter.nodes.hello.text).toEqual({ text: "Cher {{amt}} et {{other}}", source: sourceHash("Dear {{amt}} and {{other}}") });
+    expect(
+      (fr(ctrl) as { letter: { nodes: { hello: { text: { text: string; source: string } } } } }).letter.nodes.hello.text
+    ).toEqual({ text: "Cher {{amt}} et {{other}}", source: sourceHash("Dear {{amt}} and {{other}}") });
     ctrl.undo();
     expect(fr(ctrl)).toEqual((translations() as { fr: { pdf: unknown } }).fr.pdf);
   });
@@ -346,16 +497,34 @@ describe("a journey the journeys' reader refuses", () => {
   // Two pages share an id: the reader refuses the journey until the author fixes it.
   const journeys = (): unknown => ({
     journeys: [
-      { id: "broken", name: "Broken", pages: [{ id: "p", title: "P", components: ["amount"], routes: [{ when: "amount > 1", to: "p" }] }, { id: "p", components: ["other"] }] }
+      {
+        id: "broken",
+        name: "Broken",
+        pages: [
+          { id: "p", title: "P", components: ["amount"], routes: [{ when: "amount > 1", to: "p" }] },
+          { id: "p", components: ["other"] }
+        ]
+      }
     ]
   });
 
   it("follows a rename as a delete reads it, so fixing it later finds no stale id", () => {
     const { ctrl, held } = harness(form(), { journeys: journeys() });
-    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "journey" && entry.where)).toEqual(["question", "route"]);
+    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "journey" && entry.where)).toEqual([
+      "question",
+      "route"
+    ]);
     ctrl.renameId("amount", "total");
-    expect((held.journeys!.value as { journeys: Array<{ pages: unknown[] }> }).journeys[0]!.pages[0]).toEqual({ id: "p", title: "P", components: ["total"], routes: [{ when: "total > 1", to: "p" }] });
-    expect(ctrl.dependentsOf("total").map((entry) => entry.kind === "journey" && entry.where)).toEqual(["question", "route"]);
+    expect((held.journeys!.value as { journeys: Array<{ pages: unknown[] }> }).journeys[0]!.pages[0]).toEqual({
+      id: "p",
+      title: "P",
+      components: ["total"],
+      routes: [{ when: "total > 1", to: "p" }]
+    });
+    expect(ctrl.dependentsOf("total").map((entry) => entry.kind === "journey" && entry.where)).toEqual([
+      "question",
+      "route"
+    ]);
     ctrl.undo();
     expect(held.journeys!.value).toEqual(journeys());
   });
@@ -377,7 +546,13 @@ describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
           children: {
             content: [
               { id: "ref", type: "text", configuration: {} },
-              { id: "lines", type: "repeatingSection", configuration: {}, collection: { collectionPath: "lines" }, children: { content: [{ id: "sku", type: "text", configuration: {} }] } }
+              {
+                id: "lines",
+                type: "repeatingSection",
+                configuration: {},
+                collection: { collectionPath: "lines" },
+                children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+              }
             ]
           }
         }
@@ -390,11 +565,25 @@ describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
         id: "outer",
         type: "pdf-repeat",
         configuration: { collectionPath: "orders" },
-        children: { body: [{ id: "inner", type: "pdf-repeat", configuration: { collectionPath: "lines" }, children: { body: [{ id: "t", type: "pdf-text", configuration: { text: "{{ancestor.orders.ref}}: {{row.sku}}" } }] } }] }
+        children: {
+          body: [
+            {
+              id: "inner",
+              type: "pdf-repeat",
+              configuration: { collectionPath: "lines" },
+              children: {
+                body: [{ id: "t", type: "pdf-text", configuration: { text: "{{ancestor.orders.ref}}: {{row.sku}}" } }]
+              }
+            }
+          ]
+        }
       }
     ]);
   const textOf = (held: { value: unknown }): unknown => {
-    const outer = bodyOf(held.value)[0] as unknown as { configuration: unknown; children: { body: Array<{ children: { body: Array<{ configuration: { text: unknown } }> } }> } };
+    const outer = bodyOf(held.value)[0] as unknown as {
+      configuration: unknown;
+      children: { body: Array<{ children: { body: Array<{ configuration: { text: unknown } }> } }> };
+    };
     return [outer.configuration, outer.children.body[0]!.children.body[0]!.configuration.text];
   };
 
@@ -409,12 +598,18 @@ describe("a PDF text's `{{ancestor.…}}` placeholder", () => {
   });
 
   it("follows a move of the collection's data by the move, as the repeat's binding does", () => {
-    expect(renamePlaceholderPaths("{{ancestor.orders.ref}} {{ancestor.ordersx.ref}}", "", "", [{ from: "orders", to: "bought" }])).toBe("{{ancestor.bought.ref}} {{ancestor.ordersx.ref}}");
+    expect(
+      renamePlaceholderPaths("{{ancestor.orders.ref}} {{ancestor.ordersx.ref}}", "", "", [
+        { from: "orders", to: "bought" }
+      ])
+    ).toBe("{{ancestor.bought.ref}} {{ancestor.ordersx.ref}}");
   });
 
   it("is listed by a delete of the outer collection, as it is followed by its rename", () => {
     const { ctrl } = harness(sections(), { pdf: pdf() });
-    expect(ctrl.dependentsOf("orders").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:outer", "node:inner", "text:t"]);
+    expect(
+      ctrl.dependentsOf("orders").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)
+    ).toEqual(["node:outer", "node:inner", "text:t"]);
   });
 });
 
@@ -425,7 +620,12 @@ describe("a PDF field's and a template source's component id, as the renderer re
     children: {
       content: [
         { id: "amount", type: "text", configuration: { label: "Amount" } },
-        { id: "grp", type: "container", configuration: { label: "Group" }, children: { content: [{ id: "inner", type: "text", configuration: {} }] } }
+        {
+          id: "grp",
+          type: "container",
+          configuration: { label: "Group" },
+          children: { content: [{ id: "inner", type: "text", configuration: {} }] }
+        }
       ]
     }
   });
@@ -448,7 +648,16 @@ describe("a PDF field's and a template source's component id, as the renderer re
           }
         }
       },
-      { id: "official", kind: "template", name: "Official", template: { kind: "inline", base64: "" }, fields: [{ pdfField: "A", source: { kind: "component", componentId: "amount.first" } }, { pdfField: "B", source: { kind: "component", componentId: "amount" } }] }
+      {
+        id: "official",
+        kind: "template",
+        name: "Official",
+        template: { kind: "inline", base64: "" },
+        fields: [
+          { pdfField: "A", source: { kind: "component", componentId: "amount.first" } },
+          { pdfField: "B", source: { kind: "component", componentId: "amount" } }
+        ]
+      }
     ]
   });
   const ids = (held: { value: unknown }): unknown[] => bodyOf(held.value).map((node) => node.configuration.componentId);
@@ -456,9 +665,16 @@ describe("a PDF field's and a template source's component id, as the renderer re
   it("a field's id names a component by its id or its value path, exactly: the missing check, the delete and a move of data agree", () => {
     const { ctrl, held } = harness(scoped(), { pdf: pdf() });
     // `grp.inner` resolves (a value path); `amount.first` names no component and no value path.
-    expect(missingLayoutBindings(ctrl.snapshot(), held.pdf!.value as never)).toEqual([{ layoutId: "letter", name: "amount.first" }, { layoutId: "official", name: "amount.first" }]);
-    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:byId", "field:B"]);
-    expect(ctrl.dependentsOf("inner").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(["node:byPath"]);
+    expect(missingLayoutBindings(ctrl.snapshot(), held.pdf!.value as never)).toEqual([
+      { layoutId: "letter", name: "amount.first" },
+      { layoutId: "official", name: "amount.first" }
+    ]);
+    expect(
+      ctrl.dependentsOf("amount").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)
+    ).toEqual(["node:byId", "field:B"]);
+    expect(ctrl.dependentsOf("inner").map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`)).toEqual(
+      ["node:byPath"]
+    );
     // A move of the field's data takes the value path with it.
     ctrl.setProperty("grp", "dataKey", "g");
     expect(ids(held.pdf!)).toEqual(["g.inner", "amount.first", "amount"]);
@@ -479,11 +695,13 @@ describe("a PDF field's and a template source's component id, as the renderer re
         ]
       }
     });
-    const bound = (): unknown => generated([
-      { id: "byKey", type: "pdf-field", configuration: { componentId: "amt" } },
-      { id: "byId", type: "pdf-field", configuration: { componentId: "rate" } }
-    ]);
-    const nodes = (ctrl: BuilderController, id: string): unknown[] => ctrl.dependentsOf(id).map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`);
+    const bound = (): unknown =>
+      generated([
+        { id: "byKey", type: "pdf-field", configuration: { componentId: "amt" } },
+        { id: "byId", type: "pdf-field", configuration: { componentId: "rate" } }
+      ]);
+    const nodes = (ctrl: BuilderController, id: string): unknown[] =>
+      ctrl.dependentsOf(id).map((entry) => entry.kind === "pdf" && `${entry.where}:${entry.detail}`);
     const { ctrl, held } = harness(keyed(), { pdf: bound() });
     expect(missingLayoutBindings(ctrl.snapshot(), held.pdf!.value as never)).toEqual([]);
     expect(nodes(ctrl, "price")).toEqual(["node:byKey"]);
@@ -508,13 +726,34 @@ describe("a PDF field's and a template source's component id, as the renderer re
   it("a template source's id follows a rename only as the whole id, in the catalog and in an open template designer alike", () => {
     const template = (pdf() as { layouts: Array<{ fields: unknown[] }> }).layouts[1]!.fields;
     const designer = new BuilderController({
-      initialRoot: { id: "template", type: "pdf-template", configuration: {}, children: { widgets: template.map((entry, at) => ({ id: `widget_${at}`, type: "pdf-widget", configuration: structuredClone(entry) as Record<string, unknown> })) } }
+      initialRoot: {
+        id: "template",
+        type: "pdf-template",
+        configuration: {},
+        children: {
+          widgets: template.map((entry, at) => ({
+            id: `widget_${at}`,
+            type: "pdf-widget",
+            configuration: structuredClone(entry) as Record<string, unknown>
+          }))
+        }
+      }
     });
     followRenameInTemplateTree(designer, "amount", "total");
-    expect(designer.snapshot().children!.widgets!.map((node) => (node.configuration as { source: { componentId: string } }).source.componentId)).toEqual(["amount.first", "total"]);
+    expect(
+      designer
+        .snapshot()
+        .children!.widgets!.map(
+          (node) => (node.configuration as { source: { componentId: string } }).source.componentId
+        )
+    ).toEqual(["amount.first", "total"]);
     const { ctrl, held } = harness(scoped(), { pdf: pdf() });
     ctrl.renameId("amount", "total");
-    expect((held.pdf!.value as { layouts: Array<{ fields?: Array<{ source: { componentId: string } }> }> }).layouts[1]!.fields!.map((field) => field.source.componentId)).toEqual(["amount.first", "total"]);
+    expect(
+      (
+        held.pdf!.value as { layouts: Array<{ fields?: Array<{ source: { componentId: string } }> }> }
+      ).layouts[1]!.fields!.map((field) => field.source.componentId)
+    ).toEqual(["amount.first", "total"]);
   });
 });
 
@@ -530,7 +769,13 @@ describe("a repeating section's row fields", () => {
           type: "repeatingSection",
           configuration: { label: "Items" },
           collection: { itemFields: ["sku", "qty", "note"] },
-          children: { content: [{ id: "sku", type: "text", configuration: {} }, { id: "qty", type: "text", configuration: {} }, { id: "note", type: "text", configuration: {} }] }
+          children: {
+            content: [
+              { id: "sku", type: "text", configuration: {} },
+              { id: "qty", type: "text", configuration: {} },
+              { id: "note", type: "text", configuration: {} }
+            ]
+          }
         }
       ]
     }
@@ -564,7 +809,13 @@ describe("a form test that reads a deleted field", () => {
     children: {
       content: [
         ...form().children!.content!,
-        { id: "items", type: "repeatingSection", configuration: { label: "Items" }, collection: {}, children: { content: [{ id: "sku", type: "text", configuration: { dataKey: "code" } }] } }
+        {
+          id: "items",
+          type: "repeatingSection",
+          configuration: { label: "Items" },
+          collection: {},
+          children: { content: [{ id: "sku", type: "text", configuration: { dataKey: "code" } }] }
+        }
       ]
     }
   });
@@ -602,19 +853,35 @@ describe("a form test that reads a deleted field", () => {
     expect(onlyTests).toContain("Test “reads amount” reads it and will fail (tests are never changed)");
     expect(onlyTests).not.toContain("data-confirm-also-remove");
     expect(onlyTests).toContain("Tests are never changed by a delete: edit or remove them in Tests.");
-    const mixed = deleteConfirmHtml(describeDelete(make({ journeys: [{ id: "j", name: "J", pages: [{ id: "p", title: "P", components: ["amount"] }] }] }).ctrl, "amount"));
+    const mixed = deleteConfirmHtml(
+      describeDelete(
+        make({ journeys: [{ id: "j", name: "J", pages: [{ id: "p", title: "P", components: ["amount"] }] }] }).ctrl,
+        "amount"
+      )
+    );
     expect(mixed).toContain("data-confirm-also-remove");
-    expect(mixed).toContain("Tests are never changed by a delete, even with references removed: edit or remove them in Tests.");
+    expect(mixed).toContain(
+      "Tests are never changed by a delete, even with references removed: edit or remove them in Tests."
+    );
   });
 
   it("is listed when it calls a host's plugin function, as the assistant's testsAffected lists it", () => {
     const { ctrl } = make();
-    ctrl.setTests({ scenarios: [...tests().scenarios, { id: "s5", source: 'test "plugin"\n  expect discount(amount) = 3\n' }] }, { silent: true });
+    ctrl.setTests(
+      { scenarios: [...tests().scenarios, { id: "s5", source: 'test "plugin"\n  expect discount(amount) = 3\n' }] },
+      { silent: true }
+    );
     // Without the host's signatures the scenario does not parse, so nothing of it is read.
     expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s1", "s3"]);
     ctrl.setFormulaSignatures(() => [{ name: "discount", min: 1, max: 1 }]);
-    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s1", "s3", "s5"]);
-    expect(deleteConfirmHtml(describeDelete(ctrl, "amount"))).toContain("Test “plugin” reads it and will fail (tests are never changed)");
+    expect(ctrl.dependentsOf("amount").map((entry) => entry.kind === "test" && entry.testId)).toEqual([
+      "s1",
+      "s3",
+      "s5"
+    ]);
+    expect(deleteConfirmHtml(describeDelete(ctrl, "amount"))).toContain(
+      "Test “plugin” reads it and will fail (tests are never changed)"
+    );
     expect(ctrl.dependentsOf("other").map((entry) => entry.kind === "test" && entry.testId)).toEqual(["s1", "s4"]);
   });
 

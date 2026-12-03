@@ -30,11 +30,19 @@ import {
   type TextAddress,
   type TranslationCatalog
 } from "../form-engine/core/localization/translations.js";
-import { readFormChromeConfiguration, readFormChromePart, readHostChromeConfiguration, chromePartText, resolveRegionParts } from "../form-engine/core/schema/form-chrome.js";
+import {
+  readFormChromeConfiguration,
+  readFormChromePart,
+  readHostChromeConfiguration,
+  chromePartText,
+  resolveRegionParts
+} from "../form-engine/core/schema/form-chrome.js";
 import { readInlineOptions, resolveInlineOptionItems } from "../form-engine/core/schema/inline-options.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 
-const fixture = JSON.parse(readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+) as FormDefinition;
 
 const LABEL = addressOf.component("fullName", "label");
 
@@ -42,7 +50,10 @@ const LABEL = addressOf.component("fullName", "label");
 function defaultOf(definition: FormDefinition, address: TextAddress): string | undefined {
   const root = definition.root.configuration as Record<string, unknown>;
   const at = (value: unknown, path: readonly string[]): unknown =>
-    path.reduce<unknown>((cursor, key) => (cursor && typeof cursor === "object" ? (cursor as Record<string, unknown>)[key] : undefined), value);
+    path.reduce<unknown>(
+      (cursor, key) => (cursor && typeof cursor === "object" ? (cursor as Record<string, unknown>)[key] : undefined),
+      value
+    );
   if (address.kind === "form") {
     return at(root, address.path) as string | undefined;
   }
@@ -88,7 +99,9 @@ describe("sourceHash and guards", () => {
 describe("write and read", () => {
   it("writes an entry with the default's fingerprint, and reads it back", () => {
     const map = writeTranslation(undefined, "fr-CA", LABEL, "Nom complet", "Full name");
-    expect(map).toEqual({ "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } } });
+    expect(map).toEqual({
+      "fr-CA": { components: { fullName: { label: { text: "Nom complet", source: sourceHash("Full name") } } } }
+    });
     expect(readTranslation(map, "fr-CA", LABEL)).toEqual({ text: "Nom complet", source: sourceHash("Full name") });
     expect(readTranslation(map, "fr", LABEL)).toBeUndefined();
   });
@@ -124,14 +137,18 @@ describe("write and read", () => {
   it("never reads an inherited property as a translation", () => {
     const map = writeTranslation(undefined, "fr", addressOf.option("c", "email", "label"), "Courriel", "Email");
     expect(readTranslation(map, "fr", addressOf.option("c", "toString", "label"))).toBeUndefined();
-    expect(resolveText("Fallback", addressOf.option("c", "hasOwnProperty", "label"), "fr", { translations: map })).toBe("Fallback");
+    expect(resolveText("Fallback", addressOf.option("c", "hasOwnProperty", "label"), "fr", { translations: map })).toBe(
+      "Fallback"
+    );
   });
 
   it("will not write an entry where a tree stands, nor through an entry", () => {
     const map = writeTranslation(undefined, "fr", addressOf.option("c", "email", "label"), "Courriel", "Email");
     expect(writeTranslation(map, "fr", { kind: "components", owner: "c", path: ["options"] }, "x", "y")).toBe(map);
     const withLabel = writeTranslation(undefined, "fr", LABEL, "Nom", "Name");
-    expect(writeTranslation(withLabel, "fr", { kind: "components", owner: "fullName", path: ["label", "x"] }, "x", "y")).toBe(withLabel);
+    expect(
+      writeTranslation(withLabel, "fr", { kind: "components", owner: "fullName", path: ["label", "x"] }, "x", "y")
+    ).toBe(withLabel);
   });
 
   it("writeTranslationEntry keeps the given source, so a stale clipboard entry stays stale", () => {
@@ -153,7 +170,9 @@ describe("write and read", () => {
     expect(writeTranslationEntry(map, "__proto__", LABEL, entry)).toBe(map);
     expect(writeTranslationEntry(map, "fr", addressOf.component("constructor", "label"), entry)).toBe(map);
     expect(writeTranslationEntry(map, "fr", { kind: "components", path: ["label"] }, entry)).toBe(map);
-    expect(writeTranslationEntry(map, "fr", { kind: "components", owner: "fullName", path: ["label", "x"] }, entry)).toBe(map);
+    expect(
+      writeTranslationEntry(map, "fr", { kind: "components", owner: "fullName", path: ["label", "x"] }, entry)
+    ).toBe(map);
     expect(writeTranslationEntry(map, "fr", LABEL, { text: "", source: "abc" })).toBe(map);
     expect(writeTranslationEntry(map, "fr", LABEL, { text: 4, source: "abc" } as never)).toBe(map);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -175,7 +194,9 @@ describe("resolveText", () => {
   });
 
   it("takes the map's exact locale over the catalog's primary subtag", () => {
-    expect(resolveText("Full name", LABEL, "fr-CA", { translations: map, catalog: { fr: catalog.fr! } })).toBe("map fr-CA");
+    expect(resolveText("Full name", LABEL, "fr-CA", { translations: map, catalog: { fr: catalog.fr! } })).toBe(
+      "map fr-CA"
+    );
   });
 
   it("takes the catalog's primary subtag over the map's", () => {
@@ -190,7 +211,9 @@ describe("resolveText", () => {
   it("matches fr_ca and FR-CA to fr-CA", () => {
     expect(resolveText("Full name", LABEL, "fr_ca", { translations: map })).toBe("map fr-CA");
     expect(resolveText("Full name", LABEL, "FR-CA", { translations: map })).toBe("map fr-CA");
-    expect(resolveText("Full name", LABEL, "fr-ca", { catalog: { FR_CA: { components: { fullName: { label: "cat" } } } } })).toBe("cat");
+    expect(
+      resolveText("Full name", LABEL, "fr-ca", { catalog: { FR_CA: { components: { fullName: { label: "cat" } } } } })
+    ).toBe("cat");
   });
 
   it("falls through an empty catalog string to the next candidate", () => {
@@ -240,7 +263,13 @@ describe("prune, copy and move", () => {
     for (const locale of ["fr", "es"]) {
       map = writeTranslation(map, locale, addressOf.component("contact", "label"), `${locale} contact`, "Contact");
       map = writeTranslation(map, locale, addressOf.option("contact", "email", "label"), `${locale} email`, "Email");
-      map = writeTranslation(map, locale, addressOf.option("contact", "email", "description"), `${locale} email d`, "Email d");
+      map = writeTranslation(
+        map,
+        locale,
+        addressOf.option("contact", "email", "description"),
+        `${locale} email d`,
+        "Email d"
+      );
       map = writeTranslation(map, locale, addressOf.option("contact", "phone", "label"), `${locale} phone`, "Phone");
       map = writeTranslation(map, locale, addressOf.message("contact", "required"), `${locale} required`, "Required");
       map = writeTranslation(map, locale, addressOf.component("other", "label"), `${locale} other`, "Other");
@@ -274,7 +303,11 @@ describe("prune, copy and move", () => {
   });
 
   it("moves an owner on an id rename", () => {
-    const map = moveTranslations(base(), { kind: "components", owner: "contact" }, { kind: "components", owner: "reach" });
+    const map = moveTranslations(
+      base(),
+      { kind: "components", owner: "contact" },
+      { kind: "components", owner: "reach" }
+    );
     expect(map.fr!.components!.contact).toBeUndefined();
     expect(readTranslation(map, "fr", addressOf.message("reach", "required"))?.text).toBe("fr required");
   });
@@ -325,7 +358,9 @@ describe("locales", () => {
     expect(Object.getPrototypeOf(pruned)).toBe(Object.prototype);
     expect(Object.keys(pruned)).toEqual([]);
     const moved = moveTranslations(
-      JSON.parse('{"__proto__":{"components":{"a":{"label":{"text":"x","source":"s"}}}},"fr":{"components":{"a":{"label":{"text":"A","source":"s"}}}}}') as FormTranslations,
+      JSON.parse(
+        '{"__proto__":{"components":{"a":{"label":{"text":"x","source":"s"}}}},"fr":{"components":{"a":{"label":{"text":"A","source":"s"}}}}}'
+      ) as FormTranslations,
       { kind: "components", owner: "a" },
       { kind: "components", owner: "b" }
     );
@@ -357,7 +392,10 @@ describe("locales", () => {
         { address: help, default: "Need help?" }
       ]);
       expect(translations.fr).toBeUndefined();
-      expect(readTranslation(translations, "en", title)).toEqual({ text: "Customer intake", source: sourceHash("Accueil des clients") });
+      expect(readTranslation(translations, "en", title)).toEqual({
+        text: "Customer intake",
+        source: sourceHash("Accueil des clients")
+      });
       expect(readTranslation(translations, "en", help)).toBeUndefined();
       // The Spanish label still answers the same meaning, so it stays current.
       expect(isStale(readTranslation(translations, "es", label)!, "Nom complet")).toBe(false);
@@ -403,9 +441,21 @@ describe("listTranslations", () => {
     map = writeTranslation(map, "fr", addressOf.journeyPage("apply", "start", "title"), "Début", "Start");
     map = writeTranslation(map, "es", addressOf.pdf("copy", ["name"]), "Copia", "Copy");
     expect(listTranslations(map)).toEqual([
-      { locale: "fr", address: { kind: "form", path: ["messages", "required"] }, entry: { text: "Requis", source: sourceHash("Required") } },
-      { locale: "fr", address: { kind: "journeys", owner: "apply", path: ["pages", "start", "title"] }, entry: { text: "Début", source: sourceHash("Start") } },
-      { locale: "es", address: { kind: "pdf", owner: "copy", path: ["name"] }, entry: { text: "Copia", source: sourceHash("Copy") } }
+      {
+        locale: "fr",
+        address: { kind: "form", path: ["messages", "required"] },
+        entry: { text: "Requis", source: sourceHash("Required") }
+      },
+      {
+        locale: "fr",
+        address: { kind: "journeys", owner: "apply", path: ["pages", "start", "title"] },
+        entry: { text: "Début", source: sourceHash("Start") }
+      },
+      {
+        locale: "es",
+        address: { kind: "pdf", owner: "copy", path: ["name"] },
+        entry: { text: "Copia", source: sourceHash("Copy") }
+      }
     ]);
     expect(listTranslations(map, "es")).toHaveLength(1);
     expect(listTranslations(map, "de")).toEqual([]);
@@ -416,7 +466,13 @@ describe("addressOfPropertyPath", () => {
   const node: ComponentNode = {
     id: "contact",
     type: "select",
-    configuration: { label: "Contact", options: [{ value: "email", label: "Email" }, { value: "a.b", label: "Dotted" }] }
+    configuration: {
+      label: "Contact",
+      options: [
+        { value: "email", label: "Email" },
+        { value: "a.b", label: "Dotted" }
+      ]
+    }
   };
   const root: ComponentNode = {
     id: "root",
@@ -424,8 +480,14 @@ describe("addressOfPropertyPath", () => {
     configuration: {
       title: "Intake",
       chrome: {
-        header: [{ id: "welcome", type: "heading", text: "Hi" }, { id: "row", type: "group", parts: [{ id: "logo", type: "image", src: "a.png", alt: "Logo" }] }],
-        footer: [{ id: "help", type: "text", text: "Help" }, { type: "text", text: "No id" }]
+        header: [
+          { id: "welcome", type: "heading", text: "Hi" },
+          { id: "row", type: "group", parts: [{ id: "logo", type: "image", src: "a.png", alt: "Logo" }] }
+        ],
+        footer: [
+          { id: "help", type: "text", text: "Help" },
+          { type: "text", text: "No id" }
+        ]
       }
     }
   };
@@ -435,12 +497,19 @@ describe("addressOfPropertyPath", () => {
   });
 
   it("names the note printed beside a hidden field, nested under the component's id", () => {
-    expect(addressOfPropertyPath(node, "print.note", false)).toEqual({ kind: "components", owner: "contact", path: ["print", "note"] });
+    expect(addressOfPropertyPath(node, "print.note", false)).toEqual({
+      kind: "components",
+      owner: "contact",
+      path: ["print", "note"]
+    });
     expect(addressOfPropertyPath(root, "print.note", true)).toBeUndefined();
   });
 
   it("names a printed form's header and footer slots on the root only", () => {
-    expect(addressOfPropertyPath(root, "print.header.start", true)).toEqual({ kind: "form", path: ["print", "header", "start"] });
+    expect(addressOfPropertyPath(root, "print.header.start", true)).toEqual({
+      kind: "form",
+      path: ["print", "header", "start"]
+    });
     expect(addressOfPropertyPath(root, "print.footer.end", true)).toEqual(addressOf.printSlot("footer", "end"));
     expect(addressOfPropertyPath(root, "print.margin.start", true)).toBeUndefined();
     expect(addressOfPropertyPath(root, "print.header.middle", true)).toBeUndefined();
@@ -451,9 +520,15 @@ describe("addressOfPropertyPath", () => {
     const tabs: ComponentNode = {
       id: "sections",
       type: "tabs",
-      configuration: { tabs: [{ id: "personal", label: "Personal" }, { id: "work", label: "Work" }, { label: "No id" }] }
+      configuration: {
+        tabs: [{ id: "personal", label: "Personal" }, { id: "work", label: "Work" }, { label: "No id" }]
+      }
     };
-    expect(addressOfPropertyPath(tabs, "tabs.1.label", false)).toEqual({ kind: "components", owner: "sections", path: ["tabs", "work", "label"] });
+    expect(addressOfPropertyPath(tabs, "tabs.1.label", false)).toEqual({
+      kind: "components",
+      owner: "sections",
+      path: ["tabs", "work", "label"]
+    });
     expect(addressOfPropertyPath(tabs, "tabs.2.label", false)).toBeUndefined();
     expect(addressOfPropertyPath(tabs, "tabs.5.label", false)).toBeUndefined();
     expect(addressOfPropertyPath(tabs, "tabs.0.id", false)).toBeUndefined();
@@ -463,8 +538,14 @@ describe("addressOfPropertyPath", () => {
   });
 
   it("names an option by its value, never its index, a dotted value included", () => {
-    expect(addressOfPropertyPath(node, "options.0.label", false)).toEqual(addressOf.option("contact", "email", "label"));
-    expect(addressOfPropertyPath(node, "options.1.description", false)).toEqual({ kind: "components", owner: "contact", path: ["options", "a.b", "description"] });
+    expect(addressOfPropertyPath(node, "options.0.label", false)).toEqual(
+      addressOf.option("contact", "email", "label")
+    );
+    expect(addressOfPropertyPath(node, "options.1.description", false)).toEqual({
+      kind: "components",
+      owner: "contact",
+      path: ["options", "a.b", "description"]
+    });
   });
 
   it("returns undefined for an out-of-range or malformed index, or a non-text option property", () => {
@@ -477,7 +558,9 @@ describe("addressOfPropertyPath", () => {
 
   it("names a message by its code, everything after messages. being the code", () => {
     expect(addressOfPropertyPath(node, "messages.required", false)).toEqual(addressOf.message("contact", "required"));
-    expect(addressOfPropertyPath(node, "messages.option.tooMany", false)).toEqual(addressOf.message("contact", "option.tooMany"));
+    expect(addressOfPropertyPath(node, "messages.option.tooMany", false)).toEqual(
+      addressOf.message("contact", "option.tooMany")
+    );
     expect(addressOfPropertyPath(node, "messages.", false)).toBeUndefined();
   });
 
@@ -512,13 +595,19 @@ describe("addressOfPropertyPath", () => {
     expect(Object.keys(map.fr!)).toEqual(["components"]);
     expect(resolveText("form", addressOf.component("form", "label"), "fr", { translations: map })).toBe("fr form");
     expect(resolveText("Title", addressOf.form("title"), "fr", { translations: map })).toBe("Title");
-    expect(addressOfPropertyPath({ id: "constructor", type: "text", configuration: {} }, "label", false)).toBeUndefined();
+    expect(
+      addressOfPropertyPath({ id: "constructor", type: "text", configuration: {} }, "label", false)
+    ).toBeUndefined();
   });
 
   it("keeps an option value with a dot as one segment", () => {
     const map = writeTranslation(undefined, "fr", addressOf.option("contact", "a.b", "label"), "Pointé", "Dotted");
-    expect(map.fr!.components!.contact).toEqual({ options: { "a.b": { label: { text: "Pointé", source: sourceHash("Dotted") } } } });
-    const items = resolveInlineOptionItems(readInlineOptions(node.configuration), "contact", "fr-CA", { translations: map });
+    expect(map.fr!.components!.contact).toEqual({
+      options: { "a.b": { label: { text: "Pointé", source: sourceHash("Dotted") } } }
+    });
+    const items = resolveInlineOptionItems(readInlineOptions(node.configuration), "contact", "fr-CA", {
+      translations: map
+    });
     expect(items).toEqual([
       { value: "email", label: "Email" },
       { value: "a.b", label: "Pointé" }
@@ -583,7 +672,11 @@ describe("tolerant readers", () => {
   });
 
   it("reads a host catalog with string leaves", () => {
-    expect(readTranslationCatalog({ fr: { components: { a: { label: "Nom", hint: "", x: 3 } }, chrome: { welcome: { text: "Bonjour" } } } })).toEqual({
+    expect(
+      readTranslationCatalog({
+        fr: { components: { a: { label: "Nom", hint: "", x: 3 } }, chrome: { welcome: { text: "Bonjour" } } }
+      })
+    ).toEqual({
       fr: { components: { a: { label: "Nom" } }, chrome: { welcome: { text: "Bonjour" } } }
     });
     expect(readTranslationCatalog("nope")).toBeUndefined();
@@ -596,7 +689,16 @@ describe("chrome part ids", () => {
     expect(readFormChromePart({ id: "", type: "text", text: "Hi" })).toBeUndefined();
     expect(readFormChromePart({ id: "__proto__", type: "text", text: "Hi" })).toBeUndefined();
     expect(readFormChromePart({ id: "hi", type: "text", text: "Hi" })).toEqual({ id: "hi", type: "text", text: "Hi" });
-    expect(readFormChromePart({ id: "row", type: "group", parts: [{ type: "text", text: "a" }, { id: "b", type: "text", text: "b" }] })).toEqual({
+    expect(
+      readFormChromePart({
+        id: "row",
+        type: "group",
+        parts: [
+          { type: "text", text: "a" },
+          { id: "b", type: "text", text: "b" }
+        ]
+      })
+    ).toEqual({
       id: "row",
       type: "group",
       parts: [{ id: "b", type: "text", text: "b" }]
@@ -604,11 +706,15 @@ describe("chrome part ids", () => {
   });
 
   it("reads an authored text only as a string", () => {
-    expect(readFormChromePart({ id: "hi", type: "heading", text: { default: "Hi", locales: { fr: "Salut" } } })).toBeUndefined();
+    expect(
+      readFormChromePart({ id: "hi", type: "heading", text: { default: "Hi", locales: { fr: "Salut" } } })
+    ).toBeUndefined();
   });
 
   it("host parts need no id and keep LocalizedText, marked as the host's", () => {
-    const host = readHostChromeConfiguration({ header: [{ type: "text", text: { default: "Hi", locales: { fr: "Salut" } } }] });
+    const host = readHostChromeConfiguration({
+      header: [{ type: "text", text: { default: "Hi", locales: { fr: "Salut" } } }]
+    });
     expect(host?.header).toEqual([{ type: "text", text: { default: "Hi", locales: { fr: "Salut" } }, host: true }]);
     expect(chromePartText(host!.header![0]!, "text", "fr-CA", {})).toBe("Salut");
   });
@@ -617,20 +723,42 @@ describe("chrome part ids", () => {
     const form = readFormChromeConfiguration(fixture.root.configuration);
     const header = resolveRegionParts("header", undefined, form);
     const sources = { translations: fixture.translations };
-    expect(header.map((part) => chromePartText(part, part.type === "heading" ? "text" : "label", "fr-CA", sources))).toEqual(["Demander une prestation", "Langue"]);
-    const worded = resolveRegionParts("header", { header: [{ type: "language-switcher", label: { default: "Lang", locales: { "fr-CA": "Choix" } }, host: true }] }, form);
+    expect(
+      header.map((part) => chromePartText(part, part.type === "heading" ? "text" : "label", "fr-CA", sources))
+    ).toEqual(["Demander une prestation", "Langue"]);
+    const worded = resolveRegionParts(
+      "header",
+      {
+        header: [{ type: "language-switcher", label: { default: "Lang", locales: { "fr-CA": "Choix" } }, host: true }]
+      },
+      form
+    );
     expect(chromePartText(worded[1]!, "label", "fr-CA", sources)).toBe("Choix");
-    const hidden = resolveRegionParts("header", { header: [{ type: "language-switcher", hideLabel: true, host: true }] }, form);
+    const hidden = resolveRegionParts(
+      "header",
+      { header: [{ type: "language-switcher", hideLabel: true, host: true }] },
+      form
+    );
     expect(chromePartText(hidden[1]!, "label", "fr-CA", sources)).toBe("Langue");
   });
 });
 
 describe("writeTranslations: a bulk write", () => {
-  const fr = (id: string, text: string, defaultText: string) => ({ locale: "fr", address: addressOf.component(id, "label"), text, defaultText });
+  const fr = (id: string, text: string, defaultText: string) => ({
+    locale: "fr",
+    address: addressOf.component(id, "label"),
+    text,
+    defaultText
+  });
 
   it("gives what writing the same edits one at a time gives, with the same refusals", () => {
     const start: FormTranslations = {
-      fr: { components: { a: { label: { text: "A", source: sourceHash("a") } }, b: { label: { text: "B", source: sourceHash("b") } } } }
+      fr: {
+        components: {
+          a: { label: { text: "A", source: sourceHash("a") } },
+          b: { label: { text: "B", source: sourceHash("b") } }
+        }
+      }
     };
     const edits: TranslationEdit[] = [
       fr("a", "A2", "a"),
@@ -641,8 +769,18 @@ describe("writeTranslations: a bulk write", () => {
       // Refused as `writeTranslation` refuses them: unsafe locale, owner, segment; a leaf where a tree stands; a tree through a leaf.
       { locale: "__proto__", address: addressOf.component("e", "label"), text: "x", defaultText: "e" },
       fr("constructor", "x", "x"),
-      { locale: "fr", address: { kind: "components" as const, owner: "a", path: ["label", "deeper"] }, text: "x", defaultText: "x" },
-      { locale: "fr", address: { kind: "components" as const, owner: "c" as string, path: ["options"] }, text: "x", defaultText: "x" },
+      {
+        locale: "fr",
+        address: { kind: "components" as const, owner: "a", path: ["label", "deeper"] },
+        text: "x",
+        defaultText: "x"
+      },
+      {
+        locale: "fr",
+        address: { kind: "components" as const, owner: "c" as string, path: ["options"] },
+        text: "x",
+        defaultText: "x"
+      },
       // Writing what is already there changes nothing.
       fr("a", "A2", "a")
     ];
@@ -672,7 +810,12 @@ describe("writeTranslations: a bulk write", () => {
     const edits = [];
     for (let id = 0; id < 4000; id += 1) {
       for (const locale of ["fr", "es", "de"]) {
-        edits.push({ locale, address: addressOf.component(`field_${id}`, "label"), text: `${locale} ${id}`, defaultText: `Field ${id}` });
+        edits.push({
+          locale,
+          address: addressOf.component(`field_${id}`, "label"),
+          text: `${locale} ${id}`,
+          defaultText: `Field ${id}`
+        });
       }
     }
     const started = performance.now();
@@ -692,10 +835,17 @@ describe("writeTranslations: a bulk write", () => {
   });
 
   it("drops the parents a deletion empties, and lets a later edit of the batch write where the emptied tree stood", () => {
-    const start: FormTranslations = { fr: { components: { c: { options: { yes: { label: { text: "Oui", source: sourceHash("Yes") } } } } } } };
+    const start: FormTranslations = {
+      fr: { components: { c: { options: { yes: { label: { text: "Oui", source: sourceHash("Yes") } } } } } }
+    };
     const edits = [
       { locale: "fr", address: addressOf.option("c", "yes", "label"), text: "", defaultText: "Yes" },
-      { locale: "fr", address: { kind: "components" as const, owner: "c", path: ["options", "yes"] }, text: "Entier", defaultText: "Yes" }
+      {
+        locale: "fr",
+        address: { kind: "components" as const, owner: "c", path: ["options", "yes"] },
+        text: "Entier",
+        defaultText: "Yes"
+      }
     ];
     let sequential: FormTranslations = start;
     for (const edit of edits) {
@@ -717,7 +867,12 @@ describe("the order of the locale keys across make-default swaps", () => {
     const texts = [{ address: addressOf.component("name", "label"), default: "Name" }];
     const there = makeDefaultLocale(start, texts, "en", "fr-CA");
     expect(Object.keys(there.translations)).toEqual(["en", "es"]);
-    const back = makeDefaultLocale(there.translations, [{ address: texts[0]!.address, default: there.defaults[0]!.default }], "fr-CA", "en");
+    const back = makeDefaultLocale(
+      there.translations,
+      [{ address: texts[0]!.address, default: there.defaults[0]!.default }],
+      "fr-CA",
+      "en"
+    );
     expect(Object.keys(back.translations)).toEqual(["fr-CA", "es"]);
     expect(JSON.stringify(back.translations)).toBe(JSON.stringify(start));
   });
@@ -741,11 +896,19 @@ describe("a blank entry is no translation, as the writers read it", () => {
     expect(readFormTranslations(loaded)).toBeUndefined();
     expect(readTranslationCatalog({ fr: { components: { name: { label: "  " } } } })).toBeUndefined();
     // The text that is kept is not trimmed: the author's spacing stays.
-    expect(readFormTranslations({ fr: { components: { name: { label: { text: " Nom ", source: "x" } } } } })?.fr?.components?.name?.label?.text).toBe(" Nom ");
+    expect(
+      readFormTranslations({ fr: { components: { name: { label: { text: " Nom ", source: "x" } } } } })?.fr?.components
+        ?.name?.label?.text
+    ).toBe(" Nom ");
   });
 
   it("does not promote a blank entry when its language becomes the default", () => {
-    const { translations, defaults } = makeDefaultLocale(loaded as FormTranslations, [{ address: label, default: "Full name" }], "en", "fr");
+    const { translations, defaults } = makeDefaultLocale(
+      loaded as FormTranslations,
+      [{ address: label, default: "Full name" }],
+      "en",
+      "fr"
+    );
     expect(defaults).toEqual([{ address: label, default: "Full name" }]);
     expect(translations.fr).toEqual(loaded.fr);
   });
@@ -765,7 +928,9 @@ describe("the form's text under a language's primary subtag", () => {
     expect(readPrimaryTranslationText(map, "fr", label)).toBeUndefined();
     expect(readPrimaryTranslationText(map, "es-MX", label)).toBeUndefined();
     expect(readPrimaryTranslationText(map, "fr-CA", addressOf.component("name", "hint"))).toBeUndefined();
-    expect(readPrimaryTranslationText(map, "fr-CA", { kind: "components", owner: "__proto__", path: ["label"] })).toBeUndefined();
+    expect(
+      readPrimaryTranslationText(map, "fr-CA", { kind: "components", owner: "__proto__", path: ["label"] })
+    ).toBeUndefined();
     expect(readPrimaryTranslationText(undefined, "fr-CA", label)).toBeUndefined();
   });
 });

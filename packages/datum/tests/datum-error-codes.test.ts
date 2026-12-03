@@ -21,7 +21,9 @@ afterEach(() => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const form = (content: unknown[] = [{ id: "keep", type: "text", configuration: { label: "Keep" } }]): Record<string, unknown> => ({
+const form = (
+  content: unknown[] = [{ id: "keep", type: "text", configuration: { label: "Keep" } }]
+): Record<string, unknown> => ({
   id: "codes",
   version: "1.0.0",
   schemaVersion: "1",
@@ -92,7 +94,10 @@ describe("<datum-form> datum-error codes", () => {
   it("definition.too-large: a src body past max-definition-bytes", async () => {
     const { el, codes } = element();
     el.maxDefinitionBytes = 1000;
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ ...form(), pad: "x".repeat(4000) }), { status: 200 }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify({ ...form(), pad: "x".repeat(4000) }), { status: 200 })
+    );
     el.src = "/forms/big.json";
     await until(() => codes.length === 1);
     expect(codes).toEqual(["definition.too-large"]);
@@ -162,7 +167,9 @@ describe("<datum-form> datum-error codes", () => {
 
   it("submit.delivery-failed: a promise handed to datum-submit's waitUntil that rejects", async () => {
     const { el, codes } = element();
-    el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.reject(new Error("offline"))));
+    el.addEventListener("datum-submit", (event) =>
+      (event as CustomEvent).detail.waitUntil(Promise.reject(new Error("offline")))
+    );
     el.definition = form([{ id: "keep", type: "text", configuration: { label: "Keep" } }]) as never;
     await until(() => el.runtime !== undefined);
     await el.submit();
@@ -217,7 +224,13 @@ describe("<datum-builder> datum-error codes", () => {
     el.setAttribute("allow-origins", "*");
     el.setAttribute("save-method", "PATCH");
     el.maxDefinitionBytes = 0;
-    expect(codes).toEqual(["features.unknown", "attribute.invalid-json", "allow-origins.invalid", "save-method.invalid", "max-definition-bytes.invalid"]);
+    expect(codes).toEqual([
+      "features.unknown",
+      "attribute.invalid-json",
+      "allow-origins.invalid",
+      "save-method.invalid",
+      "max-definition-bytes.invalid"
+    ]);
     vi.stubGlobal("fetch", async () => new Response("", { status: 500, statusText: "Server Error" }));
     el.src = "/forms/missing.json";
     await until(() => codes.length === 6);

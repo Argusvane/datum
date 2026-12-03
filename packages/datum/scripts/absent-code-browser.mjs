@@ -31,7 +31,17 @@
 //
 // Needs `npm run build` first (exit 2 otherwise). Output: a table, visual/out/absent-code/report.json
 // and PNGs of the cards beside it. Exit 1 when any row fails.
-import { cpSync, createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, sep } from "node:path";
@@ -56,10 +66,26 @@ const tokens = readFeatureTokens();
 // ---------------------------------------------------------------------------------------------
 // The static server: a mutable root, a request log, 404 for deleted files, held requests.
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".map": "application/json", ".ttf": "font/ttf", ".woff2": "font/woff2" };
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".ttf": "font/ttf",
+  ".woff2": "font/woff2"
+};
 // One state object per scenario (useServer): a scenario that timed out can neither keep writing
 // into the next one's request log nor leave a request held (its holds are released on replacement).
-const freshServer = (state = {}) => ({ root: dist, page: "", deleted: new Set(), log: [], ok: [], holds: new Map(), ...state });
+const freshServer = (state = {}) => ({
+  root: dist,
+  page: "",
+  deleted: new Set(),
+  log: [],
+  ok: [],
+  holds: new Map(),
+  ...state
+});
 let server = freshServer();
 function useServer(state) {
   for (const hold of server.holds.values()) hold.release?.();
@@ -76,17 +102,26 @@ const http = createServer(async (request, response) => {
     response.end(body);
   };
   if (pathname === "/__page.html") return send(200, TYPES[".html"], mine.page);
-  if (pathname === "/__blank.html" || pathname === "/__ready") return send(200, TYPES[".html"], "<!doctype html><title>blank</title>");
+  if (pathname === "/__blank.html" || pathname === "/__ready")
+    return send(200, TYPES[".html"], "<!doctype html><title>blank</title>");
   for (const [name, hold] of mine.holds) {
     if (pathname.endsWith(name)) await hold.promise;
   }
   const relative = pathname.replace(/^\//, "");
   const file = normalize(join(mine.root, relative));
-  if (mine.deleted.has(relative) || !file.startsWith(mine.root + sep) || !existsSync(file) || !statSync(file).isFile()) {
+  if (
+    mine.deleted.has(relative) ||
+    !file.startsWith(mine.root + sep) ||
+    !existsSync(file) ||
+    !statSync(file).isFile()
+  ) {
     return send(404, "text/plain", `Not found: ${pathname}`);
   }
   mine.ok.push(pathname);
-  response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+  response.writeHead(200, {
+    "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+    "cache-control": "no-store"
+  });
   createReadStream(file).pipe(response);
 });
 await new Promise((resolve) => http.listen(Number(process.env.PORT ?? 0), "127.0.0.1", resolve));
@@ -134,7 +169,15 @@ const PREAMBLE = `
 /** The intake with a second field and a two-page journey over the two fields: the form the `journeys (form)` rows load. */
 const JOURNEY_INTAKE = {
   ...INTAKE,
-  root: { ...INTAKE.root, children: { content: [...INTAKE.root.children.content, { id: "email", type: "text", configuration: { label: { default: "Email" } } }] } },
+  root: {
+    ...INTAKE.root,
+    children: {
+      content: [
+        ...INTAKE.root.children.content,
+        { id: "email", type: "text", configuration: { label: { default: "Email" } } }
+      ]
+    }
+  },
   journey: {
     journeys: [
       {
@@ -337,7 +380,10 @@ async function withPage(prepare, body, contextOptions = {}) {
 /** Blocks every request for `files` on the page (a trailing * so a retry's ?retry=n URL is blocked too), as a CSP would. */
 async function blockFiles(page, files) {
   await unblockFiles(page);
-  page.blockHandlers = files.map((file) => ({ pattern: `**/${file}*`, handler: (route) => route.abort("blockedbyclient") }));
+  page.blockHandlers = files.map((file) => ({
+    pattern: `**/${file}*`,
+    handler: (route) => route.abort("blockedbyclient")
+  }));
   for (const { pattern, handler } of page.blockHandlers) await page.pw.route(pattern, handler);
 }
 
@@ -349,7 +395,10 @@ async function unblockFiles(page) {
 
 async function navigate(page) {
   await page.pw.goto(`${chrome.origin}/__page.html`);
-  await waitFor(() => page.evaluate("window.__ready === true"), { what: "the page to mount", who: "absent-code-browser" });
+  await waitFor(() => page.evaluate("window.__ready === true"), {
+    what: "the page to mount",
+    who: "absent-code-browser"
+  });
 }
 
 /**
@@ -398,18 +447,27 @@ async function scenario(feature, kind, run, timeoutMs = SCENARIO_TIMEOUT_MS) {
   row.pass = failures.length === 0;
   row.failure = failures[0];
   if (failures.length > 1) row.details.allFailures = failures;
-  if (debug || !row.pass) console.log(`  ${feature}/${kind}: ${row.pass ? "pass" : `FAIL ${failures.join(" | ")}`}${debug ? `\n${JSON.stringify(row.details, null, 2)}` : ""}`);
+  if (debug || !row.pass)
+    console.log(
+      `  ${feature}/${kind}: ${row.pass ? "pass" : `FAIL ${failures.join(" | ")}`}${debug ? `\n${JSON.stringify(row.details, null, 2)}` : ""}`
+    );
 }
 
 /** What reached the host and the console, for the assertions every scenario shares. */
 async function observe(page, requests, files, spec = {}) {
   const failureArgs = `${JSON.stringify(spec.failureSelector ?? '[role="alert"]')}, ${JSON.stringify(spec.failureText ?? "")}`;
-  const state = JSON.parse(await page.evaluate(`JSON.stringify({ events: window.__events, rejections: window.__rejections, errors: window.__errors, alerts: window.__alerts(), failures: window.__failures(${failureArgs}), submitError: window.__submitError || window.__pdfError || null })`));
+  const state = JSON.parse(
+    await page.evaluate(
+      `JSON.stringify({ events: window.__events, rejections: window.__rejections, errors: window.__errors, alerts: window.__alerts(), failures: window.__failures(${failureArgs}), submitError: window.__submitError || window.__pdfError || null })`
+    )
+  );
   const names = new Set(files.map((file) => `/${file}`));
   const requested = [...new Set(requests.filter((path) => names.has(path)))];
   const served = [...new Set(server.log.filter((path) => names.has(path)))];
   const ok = [...new Set(server.ok.filter((path) => names.has(path)))];
-  const logged = (page.logs ?? []).filter((entry) => entry.level === "error" && entry.source !== "network").map((entry) => entry.text);
+  const logged = (page.logs ?? [])
+    .filter((entry) => entry.level === "error" && entry.source !== "network")
+    .map((entry) => entry.text);
   return { ...state, requested, served, ok, console: [...page.console], logs: logged };
 }
 
@@ -422,13 +480,16 @@ function unexpectedConsole(seen, allowElementLines) {
 }
 
 /** A datum-error that says a file could not be loaded: after a retry that found the files, none may follow. */
-const LOAD_FAILURE = /dynamically imported|ChunkLoad|Failed to fetch|failed to load|could not be loaded|didn.t load|404/i;
+const LOAD_FAILURE =
+  /dynamically imported|ChunkLoad|Failed to fetch|failed to load|could not be loaded|didn.t load|404/i;
 
 async function runFeature(token) {
   const spec = FEATURES[token];
   const files = filesOf(manifest, spec?.manifestToken ?? token);
   if (!spec || !files || files.length === 0) {
-    console.log(`absent-code-browser: ${token}: skipped (${!files || files.length === 0 ? "no files in the manifest" : "no driver"})`);
+    console.log(
+      `absent-code-browser: ${token}: skipped (${!files || files.length === 0 ? "no files in the manifest" : "no driver"})`
+    );
     return;
   }
   const timeoutMs = spec.timeoutMs ?? SCENARIO_TIMEOUT_MS;
@@ -438,106 +499,189 @@ async function runFeature(token) {
   removeFiles();
 
   // (i) EXCLUDED: the feature is left out of the list, its files are gone, the page is driven through its trigger.
-  await scenario(token, "excluded", async (check, details) => {
-    useServer({ root: deleted, page: spec.page(spec.excludedList) });
-    await withPage(
-      async () => {},
-      async (page, requests) => {
-        await navigate(page);
-        const before = Number(await page.evaluate(spec.baseline.before));
-        await page.evaluate(spec.trigger);
-        const after = Number(await page.evaluate(spec.baseline.act));
-        const seen = await observe(page, requests, files, spec);
-        Object.assign(details, { requested: seen.requested, events: seen.events, console: seen.console });
-        check(seen.requested.length === 0, `requested ${seen.requested.join(", ")} (CDP)`);
-        check(seen.served.length === 0, `server saw ${seen.served.join(", ")}`);
-        check(seen.events.length === 0, `datum-error fired: ${seen.events.map((entry) => entry.message).join("; ")}`);
-        check(seen.rejections.length === 0 && seen.errors.length === 0, `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`);
-        check(seen.alerts.length === 0, `an alert showed: ${seen.alerts.join("; ")}`);
-        check(unexpectedConsole(seen, false).length === 0, `console: ${unexpectedConsole(seen, false).join(" | ")}`);
-        check(spec.baseline.ok(before, after), `baseline interaction failed (${before} -> ${after})`);
-      }
-    );
-  }, timeoutMs);
+  await scenario(
+    token,
+    "excluded",
+    async (check, details) => {
+      useServer({ root: deleted, page: spec.page(spec.excludedList) });
+      await withPage(
+        async () => {},
+        async (page, requests) => {
+          await navigate(page);
+          const before = Number(await page.evaluate(spec.baseline.before));
+          await page.evaluate(spec.trigger);
+          const after = Number(await page.evaluate(spec.baseline.act));
+          const seen = await observe(page, requests, files, spec);
+          Object.assign(details, { requested: seen.requested, events: seen.events, console: seen.console });
+          check(seen.requested.length === 0, `requested ${seen.requested.join(", ")} (CDP)`);
+          check(seen.served.length === 0, `server saw ${seen.served.join(", ")}`);
+          check(seen.events.length === 0, `datum-error fired: ${seen.events.map((entry) => entry.message).join("; ")}`);
+          check(
+            seen.rejections.length === 0 && seen.errors.length === 0,
+            `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`
+          );
+          check(seen.alerts.length === 0, `an alert showed: ${seen.alerts.join("; ")}`);
+          check(unexpectedConsole(seen, false).length === 0, `console: ${unexpectedConsole(seen, false).join(" | ")}`);
+          check(spec.baseline.ok(before, after), `baseline interaction failed (${before} -> ${after})`);
+        }
+      );
+    },
+    timeoutMs
+  );
 
   // (ii) DELETED: on, files 404; then restored, retry.
-  await scenario(token, "deleted", async (check, details) => {
-    useServer({ root: deleted, page: spec.page(undefined) });
-    await withPage(
-      async () => {},
-      async (page, requests) => {
-        await navigate(page);
-        const before = Number(await page.evaluate(spec.baseline.before));
-        await page.evaluate(spec.trigger);
-        await waitFor(() => page.evaluate("window.__events.length > 0"), { what: "datum-error", timeoutMs: 6000, who: `${token}/deleted` }).catch(() => {});
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        const seen = await observe(page, requests, files, spec);
-        Object.assign(details, { requested: seen.requested, events: seen.events, alerts: seen.alerts, failures: seen.failures, console: seen.console, logs: seen.logs, submitError: seen.submitError });
-        check(seen.events.length > 0, "no datum-error reached the host");
-        check(seen.events.every((entry) => entry.message && entry.hasCause), `a datum-error lacks message or cause: ${JSON.stringify(seen.events)}`);
-        check(seen.requested.length > 0, "the feature's files were never requested (the trigger did not reach them)");
-        check(seen.rejections.length === 0 && seen.errors.length === 0, `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`);
-        // The feature's own failure state (its selector, and text for a generic alert), not any alert on the page.
-        check(seen.failures.length > 0, `no failure state with a box (${spec.failureSelector}${spec.failureText ? ` matching /${spec.failureText}/i` : ""}); alerts seen: ${seen.alerts.join(" | ") || "none"}`);
-        check(unexpectedConsole(seen, true).length === 0, `console: ${unexpectedConsole(seen, true).join(" | ")}`);
-        const after = Number(await page.evaluate(spec.baseline.act));
-        check(spec.baseline.ok(before, after), `baseline interaction failed after the error (${before} -> ${after})`);
-
-        // Retry: the files come back; the retry asks for them again, is served them (200), and no load error follows.
-        files.forEach((file) => cpSync(join(original, file), join(deleted, file), { recursive: true, force: true }));
-        const asked = seen.requested.length;
-        const eventsBefore = seen.events.length;
-        server.log = [];
-        server.ok = [];
-        await page.evaluate(`(() => { window.__submitError = undefined; window.__pdfError = undefined; window.__pdfEvent = undefined; return true; })()`);
-        if (spec.retrySelector) {
-          const clicked = await page.evaluate(`(() => { const button = window.__deep(${JSON.stringify(spec.retrySelector)}).filter(window.__sized)[0]; if (!button) return false; button.click(); return true; })()`);
-          check(clicked, "no Retry button with a box on the failure card");
-        } else {
+  await scenario(
+    token,
+    "deleted",
+    async (check, details) => {
+      useServer({ root: deleted, page: spec.page(undefined) });
+      await withPage(
+        async () => {},
+        async (page, requests) => {
+          await navigate(page);
+          const before = Number(await page.evaluate(spec.baseline.before));
           await page.evaluate(spec.trigger);
+          await waitFor(() => page.evaluate("window.__events.length > 0"), {
+            what: "datum-error",
+            timeoutMs: 6000,
+            who: `${token}/deleted`
+          }).catch(() => {});
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          const seen = await observe(page, requests, files, spec);
+          Object.assign(details, {
+            requested: seen.requested,
+            events: seen.events,
+            alerts: seen.alerts,
+            failures: seen.failures,
+            console: seen.console,
+            logs: seen.logs,
+            submitError: seen.submitError
+          });
+          check(seen.events.length > 0, "no datum-error reached the host");
+          check(
+            seen.events.every((entry) => entry.message && entry.hasCause),
+            `a datum-error lacks message or cause: ${JSON.stringify(seen.events)}`
+          );
+          check(seen.requested.length > 0, "the feature's files were never requested (the trigger did not reach them)");
+          check(
+            seen.rejections.length === 0 && seen.errors.length === 0,
+            `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`
+          );
+          // The feature's own failure state (its selector, and text for a generic alert), not any alert on the page.
+          check(
+            seen.failures.length > 0,
+            `no failure state with a box (${spec.failureSelector}${spec.failureText ? ` matching /${spec.failureText}/i` : ""}); alerts seen: ${seen.alerts.join(" | ") || "none"}`
+          );
+          check(unexpectedConsole(seen, true).length === 0, `console: ${unexpectedConsole(seen, true).join(" | ")}`);
+          const after = Number(await page.evaluate(spec.baseline.act));
+          check(spec.baseline.ok(before, after), `baseline interaction failed after the error (${before} -> ${after})`);
+
+          // Retry: the files come back; the retry asks for them again, is served them (200), and no load error follows.
+          files.forEach((file) => cpSync(join(original, file), join(deleted, file), { recursive: true, force: true }));
+          const asked = seen.requested.length;
+          const eventsBefore = seen.events.length;
+          server.log = [];
+          server.ok = [];
+          await page.evaluate(
+            `(() => { window.__submitError = undefined; window.__pdfError = undefined; window.__pdfEvent = undefined; return true; })()`
+          );
+          if (spec.retrySelector) {
+            const clicked = await page.evaluate(
+              `(() => { const button = window.__deep(${JSON.stringify(spec.retrySelector)}).filter(window.__sized)[0]; if (!button) return false; button.click(); return true; })()`
+            );
+            check(clicked, "no Retry button with a box on the failure card");
+          } else {
+            await page.evaluate(spec.trigger);
+          }
+          // Recovered = a restored file was served with a 200, the feature's own signal (when it has one) holds, and no load error followed.
+          const recovered = await waitFor(
+            async () => server.ok.length > 0 && (!spec.recovered || (await page.evaluate(`!!(${spec.recovered})`))),
+            { what: "recovery", timeoutMs: spec.recoveryMs ?? 5000, who: `${token}/retry` }
+          ).catch(() => false);
+          const after2 = await observe(page, requests, files, spec);
+          const laterEvents = after2.events.slice(eventsBefore);
+          Object.assign(details, {
+            retryServed: after2.served.length,
+            retryOk: after2.ok,
+            firstRequests: asked,
+            laterEvents
+          });
+          check(after2.served.length > 0, "the retry never asked the server for the files again");
+          check(after2.ok.length > 0, "the retry was never served a restored file (200)");
+          check(recovered, "the feature did not come back after the retry");
+          check(
+            !laterEvents.some((entry) => LOAD_FAILURE.test(`${entry.message} ${entry.cause}`)),
+            `a load error followed the retry: ${JSON.stringify(laterEvents)}`
+          );
+          check(
+            !(after2.submitError && LOAD_FAILURE.test(after2.submitError)),
+            `the retried call still failed to load: ${after2.submitError}`
+          );
+          if (spec.retrySelector && recovered) {
+            check(
+              after2.failures.length === 0,
+              `the error state stayed after the retry: ${after2.failures.join("; ")}`
+            );
+          }
         }
-        // Recovered = a restored file was served with a 200, the feature's own signal (when it has one) holds, and no load error followed.
-        const recovered = await waitFor(async () => server.ok.length > 0 && (!spec.recovered || (await page.evaluate(`!!(${spec.recovered})`))), { what: "recovery", timeoutMs: spec.recoveryMs ?? 5000, who: `${token}/retry` }).catch(() => false);
-        const after2 = await observe(page, requests, files, spec);
-        const laterEvents = after2.events.slice(eventsBefore);
-        Object.assign(details, { retryServed: after2.served.length, retryOk: after2.ok, firstRequests: asked, laterEvents });
-        check(after2.served.length > 0, "the retry never asked the server for the files again");
-        check(after2.ok.length > 0, "the retry was never served a restored file (200)");
-        check(recovered, "the feature did not come back after the retry");
-        check(!laterEvents.some((entry) => LOAD_FAILURE.test(`${entry.message} ${entry.cause}`)), `a load error followed the retry: ${JSON.stringify(laterEvents)}`);
-        check(!(after2.submitError && LOAD_FAILURE.test(after2.submitError)), `the retried call still failed to load: ${after2.submitError}`);
-        if (spec.retrySelector && recovered) {
-          check(after2.failures.length === 0, `the error state stayed after the retry: ${after2.failures.join("; ")}`);
-        }
-      }
-    );
-  }, timeoutMs);
+      );
+    },
+    timeoutMs
+  );
 
   // (iii) CSP-BLOCKED: files present, requests blocked in the browser.
-  await scenario(token, "csp-blocked", async (check, details) => {
-    useServer({ root: original, page: spec.page(undefined) });
-    await withPage(
-      // A trailing * so a retry's ?retry=n URL is blocked too.
-      async (page) => blockFiles(page, files),
-      async (page, requests) => {
-        await navigate(page);
-        const before = Number(await page.evaluate(spec.baseline.before));
-        await page.evaluate(spec.trigger);
-        await waitFor(() => page.evaluate("window.__events.length > 0"), { what: "datum-error", timeoutMs: 6000, who: `${token}/csp-blocked` }).catch(() => {});
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        const seen = await observe(page, requests, files, spec);
-        Object.assign(details, { requested: seen.requested, events: seen.events, alerts: seen.alerts, failures: seen.failures, console: seen.console, logs: seen.logs });
-        check(seen.events.length > 0, "no datum-error reached the host for a blocked fetch");
-        check(seen.events.every((entry) => entry.message && entry.hasCause), `a datum-error lacks message or cause: ${JSON.stringify(seen.events)}`);
-        check(seen.served.length === 0, `the server saw ${seen.served.join(", ")}; the browser should have blocked them`);
-        check(seen.rejections.length === 0 && seen.errors.length === 0, `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`);
-        check(seen.failures.length > 0, `no failure state with a box (${spec.failureSelector}${spec.failureText ? ` matching /${spec.failureText}/i` : ""}); alerts seen: ${seen.alerts.join(" | ") || "none"}`);
-        check(unexpectedConsole(seen, true).length === 0, `console: ${unexpectedConsole(seen, true).join(" | ")}`);
-        const after = Number(await page.evaluate(spec.baseline.act));
-        check(spec.baseline.ok(before, after), `baseline interaction failed after the error (${before} -> ${after})`);
-      }
-    );
-  }, timeoutMs);
+  await scenario(
+    token,
+    "csp-blocked",
+    async (check, details) => {
+      useServer({ root: original, page: spec.page(undefined) });
+      await withPage(
+        // A trailing * so a retry's ?retry=n URL is blocked too.
+        async (page) => blockFiles(page, files),
+        async (page, requests) => {
+          await navigate(page);
+          const before = Number(await page.evaluate(spec.baseline.before));
+          await page.evaluate(spec.trigger);
+          await waitFor(() => page.evaluate("window.__events.length > 0"), {
+            what: "datum-error",
+            timeoutMs: 6000,
+            who: `${token}/csp-blocked`
+          }).catch(() => {});
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          const seen = await observe(page, requests, files, spec);
+          Object.assign(details, {
+            requested: seen.requested,
+            events: seen.events,
+            alerts: seen.alerts,
+            failures: seen.failures,
+            console: seen.console,
+            logs: seen.logs
+          });
+          check(seen.events.length > 0, "no datum-error reached the host for a blocked fetch");
+          check(
+            seen.events.every((entry) => entry.message && entry.hasCause),
+            `a datum-error lacks message or cause: ${JSON.stringify(seen.events)}`
+          );
+          check(
+            seen.served.length === 0,
+            `the server saw ${seen.served.join(", ")}; the browser should have blocked them`
+          );
+          check(
+            seen.rejections.length === 0 && seen.errors.length === 0,
+            `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`
+          );
+          check(
+            seen.failures.length > 0,
+            `no failure state with a box (${spec.failureSelector}${spec.failureText ? ` matching /${spec.failureText}/i` : ""}); alerts seen: ${seen.alerts.join(" | ") || "none"}`
+          );
+          check(unexpectedConsole(seen, true).length === 0, `console: ${unexpectedConsole(seen, true).join(" | ")}`);
+          const after = Number(await page.evaluate(spec.baseline.act));
+          check(spec.baseline.ok(before, after), `baseline interaction failed after the error (${before} -> ${after})`);
+        }
+      );
+    },
+    timeoutMs
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -557,7 +701,10 @@ async function runFeature(token) {
 
 const JOURNEYS_FORM = "journeys (form)";
 const JOURNEYS_FORM_ARG = "journeys-form";
-const JOURNEYS_CARD = { failureSelector: '[data-journeys-error][role="alert"]', failureText: "form could not be loaded|did not arrive" };
+const JOURNEYS_CARD = {
+  failureSelector: '[data-journeys-error][role="alert"]',
+  failureText: "form could not be loaded|did not arrive"
+};
 
 /** What the page shows of the journeys runtime: readiness, the journey headings, the card, the renderer's box, the warnings. */
 const JOURNEY_STATE = `JSON.stringify({
@@ -576,77 +723,110 @@ async function runJourneysForm() {
   const files = (filesOf(manifest, "journeys") ?? []).filter((file) => /^datum-form-journey-/.test(file));
   const engineFile = files.find((file) => /^datum-form-journey-engine-chunk-.+\.js$/.test(file));
   if (!engineFile) {
-    rows.push({ feature: JOURNEYS_FORM, scenario: "manifest", pass: false, failure: "dist/feature-files.json lists no datum-form-journey-engine-chunk-*.js under journeys", details: {} });
+    rows.push({
+      feature: JOURNEYS_FORM,
+      scenario: "manifest",
+      pass: false,
+      failure: "dist/feature-files.json lists no datum-form-journey-engine-chunk-*.js under journeys",
+      details: {}
+    });
     return;
   }
   const deleted = copyDist("journeys-form-deleted");
   const original = copyDist("journeys-form-original");
   files.forEach((file) => rmSync(join(deleted, file), { force: true }));
-  const restoreFiles = () => files.forEach((file) => cpSync(join(original, file), join(deleted, file), { recursive: true, force: true }));
+  const restoreFiles = () =>
+    files.forEach((file) => cpSync(join(original, file), join(deleted, file), { recursive: true, force: true }));
   const spec = JOURNEYS_CARD;
   const timeoutMs = 20000;
   const stateOf = async (page) => JSON.parse(await page.evaluate(JOURNEY_STATE));
-  const waitReady = (page, who) => waitFor(() => page.evaluate("window.__readyCount > 0"), { what: "datum-ready", timeoutMs: 6000, who });
+  const waitReady = (page, who) =>
+    waitFor(() => page.evaluate("window.__readyCount > 0"), { what: "datum-ready", timeoutMs: 6000, who });
   const submitAccepted = async (page, who) => {
-    await page.evaluate(`(async () => { window.__typeName("Ada Lovelace"); try { await window.__element.submit(); } catch (error) { window.__submitError = String(error && error.message || error); } return true; })()`);
-    await waitFor(() => page.evaluate("window.__submits.length > 0"), { what: "datum-submit", timeoutMs: 5000, who }).catch(() => {});
+    await page.evaluate(
+      `(async () => { window.__typeName("Ada Lovelace"); try { await window.__element.submit(); } catch (error) { window.__submitError = String(error && error.message || error); } return true; })()`
+    );
+    await waitFor(() => page.evaluate("window.__submits.length > 0"), {
+      what: "datum-submit",
+      timeoutMs: 5000,
+      who
+    }).catch(() => {});
     return (await stateOf(page)).submits.some((entry) => entry.accepted);
   };
   const common = (check, seen) => {
-    check(seen.rejections.length === 0 && seen.errors.length === 0, `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`);
+    check(
+      seen.rejections.length === 0 && seen.errors.length === 0,
+      `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`
+    );
   };
 
   // (i) a form with no journeys never asks for the runtime, however many journey files the host kept or dropped.
-  await scenario(JOURNEYS_FORM, "single-page", async (check, details) => {
-    useServer({ root: deleted, page: formPage({}) });
-    await withPage(
-      async () => {},
-      async (page, requests) => {
-        await navigate(page);
-        await waitReady(page, `${JOURNEYS_FORM}/single-page`);
-        const accepted = await submitAccepted(page, `${JOURNEYS_FORM}/single-page`);
-        const seen = await observe(page, requests, files, spec);
-        const state = await stateOf(page);
-        Object.assign(details, { requested: seen.requested, events: seen.events, state });
-        check(seen.requested.length === 0, `requested ${seen.requested.join(", ")} (CDP)`);
-        check(seen.served.length === 0, `server saw ${seen.served.join(", ")}`);
-        check(state.ready >= 1, "datum-ready never fired");
-        check(accepted, "the submit was not accepted");
-        check(seen.events.length === 0, `datum-error fired: ${seen.events.map((entry) => entry.message).join("; ")}`);
-        check(state.cards === 0 && seen.alerts.length === 0, `an alert showed: ${seen.alerts.join("; ")}`);
-        check(state.warns.length === 0, `console warning: ${state.warns.join(" | ")}`);
-        check(unexpectedConsole(seen, false).length === 0, `console: ${unexpectedConsole(seen, false).join(" | ")}`);
-        common(check, seen);
-      }
-    );
-  }, timeoutMs);
+  await scenario(
+    JOURNEYS_FORM,
+    "single-page",
+    async (check, details) => {
+      useServer({ root: deleted, page: formPage({}) });
+      await withPage(
+        async () => {},
+        async (page, requests) => {
+          await navigate(page);
+          await waitReady(page, `${JOURNEYS_FORM}/single-page`);
+          const accepted = await submitAccepted(page, `${JOURNEYS_FORM}/single-page`);
+          const seen = await observe(page, requests, files, spec);
+          const state = await stateOf(page);
+          Object.assign(details, { requested: seen.requested, events: seen.events, state });
+          check(seen.requested.length === 0, `requested ${seen.requested.join(", ")} (CDP)`);
+          check(seen.served.length === 0, `server saw ${seen.served.join(", ")}`);
+          check(state.ready >= 1, "datum-ready never fired");
+          check(accepted, "the submit was not accepted");
+          check(seen.events.length === 0, `datum-error fired: ${seen.events.map((entry) => entry.message).join("; ")}`);
+          check(state.cards === 0 && seen.alerts.length === 0, `an alert showed: ${seen.alerts.join("; ")}`);
+          check(state.warns.length === 0, `console warning: ${state.warns.join(" | ")}`);
+          check(unexpectedConsole(seen, false).length === 0, `console: ${unexpectedConsole(seen, false).join(" | ")}`);
+          common(check, seen);
+        }
+      );
+    },
+    timeoutMs
+  );
 
   // (ii) features leaves journeys out: never requested, one warning, the form stays one page. No
   // `journey` or `page` attribute: the definition's journeys alone raise the one warning (applyJourney).
-  await scenario(JOURNEYS_FORM, "excluded", async (check, details) => {
-    useServer({ root: deleted, page: formPage({ features: formListWithout("journeys") }, "", JOURNEY_INTAKE) });
-    await withPage(
-      async () => {},
-      async (page, requests) => {
-        await navigate(page);
-        await waitReady(page, `${JOURNEYS_FORM}/excluded`);
-        const accepted = await submitAccepted(page, `${JOURNEYS_FORM}/excluded`);
-        const seen = await observe(page, requests, files, spec);
-        const state = await stateOf(page);
-        Object.assign(details, { requested: seen.requested, events: seen.events, state });
-        check(seen.requested.length === 0, `requested ${seen.requested.join(", ")} (CDP)`);
-        check(seen.served.length === 0, `server saw ${seen.served.join(", ")}`);
-        check(state.ready >= 1, "datum-ready never fired");
-        check(state.warns.length === 1 && /journeys/.test(state.warns[0]) && /features list/.test(state.warns[0]), `expected exactly one journeys warning, got ${JSON.stringify(state.warns)}`);
-        check(state.headings.length === 0 && state.inputs >= 2, `not one page: headings ${JSON.stringify(state.headings)}, inputs ${state.inputs}`);
-        check(accepted, "the submit was not accepted");
-        check(seen.events.length === 0, `datum-error fired: ${seen.events.map((entry) => entry.message).join("; ")}`);
-        check(state.cards === 0 && seen.alerts.length === 0, `an alert showed: ${seen.alerts.join("; ")}`);
-        check(unexpectedConsole(seen, false).length === 0, `console: ${unexpectedConsole(seen, false).join(" | ")}`);
-        common(check, seen);
-      }
-    );
-  }, timeoutMs);
+  await scenario(
+    JOURNEYS_FORM,
+    "excluded",
+    async (check, details) => {
+      useServer({ root: deleted, page: formPage({ features: formListWithout("journeys") }, "", JOURNEY_INTAKE) });
+      await withPage(
+        async () => {},
+        async (page, requests) => {
+          await navigate(page);
+          await waitReady(page, `${JOURNEYS_FORM}/excluded`);
+          const accepted = await submitAccepted(page, `${JOURNEYS_FORM}/excluded`);
+          const seen = await observe(page, requests, files, spec);
+          const state = await stateOf(page);
+          Object.assign(details, { requested: seen.requested, events: seen.events, state });
+          check(seen.requested.length === 0, `requested ${seen.requested.join(", ")} (CDP)`);
+          check(seen.served.length === 0, `server saw ${seen.served.join(", ")}`);
+          check(state.ready >= 1, "datum-ready never fired");
+          check(
+            state.warns.length === 1 && /journeys/.test(state.warns[0]) && /features list/.test(state.warns[0]),
+            `expected exactly one journeys warning, got ${JSON.stringify(state.warns)}`
+          );
+          check(
+            state.headings.length === 0 && state.inputs >= 2,
+            `not one page: headings ${JSON.stringify(state.headings)}, inputs ${state.inputs}`
+          );
+          check(accepted, "the submit was not accepted");
+          check(seen.events.length === 0, `datum-error fired: ${seen.events.map((entry) => entry.message).join("; ")}`);
+          check(state.cards === 0 && seen.alerts.length === 0, `an alert showed: ${seen.alerts.join("; ")}`);
+          check(unexpectedConsole(seen, false).length === 0, `console: ${unexpectedConsole(seen, false).join(" | ")}`);
+          common(check, seen);
+        }
+      );
+    },
+    timeoutMs
+  );
 
   /** The failed state, then (after `recover`) Retry: asked again, served, ready, the pages navigate, no further load error. */
   const failedThenRetried = (kind, recover) => async (check, details) => {
@@ -659,18 +839,52 @@ async function runJourneysForm() {
       },
       async (page, requests) => {
         await navigate(page);
-        await waitFor(() => page.evaluate("window.__events.length > 0"), { what: "datum-error", timeoutMs: 6000, who: `${JOURNEYS_FORM}/${kind}` }).catch(() => {});
+        await waitFor(() => page.evaluate("window.__events.length > 0"), {
+          what: "datum-error",
+          timeoutMs: 6000,
+          who: `${JOURNEYS_FORM}/${kind}`
+        }).catch(() => {});
         await new Promise((resolve) => setTimeout(resolve, 300));
         const seen = await observe(page, requests, files, spec);
         const state = await stateOf(page);
-        Object.assign(details, { requested: seen.requested, events: seen.events, failures: seen.failures, state, console: seen.console, logs: seen.logs });
-        check(seen.events.length === 1, `expected one datum-error, got ${seen.events.length}: ${JSON.stringify(seen.events)}`);
-        check(seen.events.every((entry) => entry.message && entry.hasCause), `a datum-error lacks message or cause: ${JSON.stringify(seen.events)}`);
-        if (blocked) check(seen.served.length === 0, `the server saw ${seen.served.join(", ")}; the browser should have blocked them`);
-        else check(seen.requested.length > 0, "the journeys runtime was never requested (a journey form should ask for it)");
-        check(seen.failures.length > 0, `no failure state with a box (${spec.failureSelector} matching /${spec.failureText}/i); alerts seen: ${seen.alerts.join(" | ") || "none"}`);
-        check(state.cards === 1 && state.retryButtons === 1, `expected one card with one Retry button, got ${state.cards} and ${state.retryButtons}`);
-        check(state.rendererHidden && !state.rendererSized, `the renderer is still showing (hidden ${state.rendererHidden}, sized ${state.rendererSized}): the form must not draw as one page`);
+        Object.assign(details, {
+          requested: seen.requested,
+          events: seen.events,
+          failures: seen.failures,
+          state,
+          console: seen.console,
+          logs: seen.logs
+        });
+        check(
+          seen.events.length === 1,
+          `expected one datum-error, got ${seen.events.length}: ${JSON.stringify(seen.events)}`
+        );
+        check(
+          seen.events.every((entry) => entry.message && entry.hasCause),
+          `a datum-error lacks message or cause: ${JSON.stringify(seen.events)}`
+        );
+        if (blocked)
+          check(
+            seen.served.length === 0,
+            `the server saw ${seen.served.join(", ")}; the browser should have blocked them`
+          );
+        else
+          check(
+            seen.requested.length > 0,
+            "the journeys runtime was never requested (a journey form should ask for it)"
+          );
+        check(
+          seen.failures.length > 0,
+          `no failure state with a box (${spec.failureSelector} matching /${spec.failureText}/i); alerts seen: ${seen.alerts.join(" | ") || "none"}`
+        );
+        check(
+          state.cards === 1 && state.retryButtons === 1,
+          `expected one card with one Retry button, got ${state.cards} and ${state.retryButtons}`
+        );
+        check(
+          state.rendererHidden && !state.rendererSized,
+          `the renderer is still showing (hidden ${state.rendererHidden}, sized ${state.rendererSized}): the form must not draw as one page`
+        );
         check(state.ready === 0, "datum-ready fired for a form that has no runtime");
         check(state.headings.length === 0, `a journey page was drawn: ${JSON.stringify(state.headings)}`);
         check(unexpectedConsole(seen, true).length === 0, `console: ${unexpectedConsole(seen, true).join(" | ")}`);
@@ -681,30 +895,62 @@ async function runJourneysForm() {
         server.log = [];
         server.ok = [];
         const eventsBefore = seen.events.length;
-        const clicked = await page.evaluate(`(() => { const button = window.__deep("[data-journeys-retry]").filter(window.__sized)[0]; if (!button) return false; button.click(); return true; })()`);
+        const clicked = await page.evaluate(
+          `(() => { const button = window.__deep("[data-journeys-retry]").filter(window.__sized)[0]; if (!button) return false; button.click(); return true; })()`
+        );
         check(clicked, "no Retry button with a box on the card");
-        const recovered = await waitReady(page, `${JOURNEYS_FORM}/${kind}/retry`).then(() => true, () => false);
+        const recovered = await waitReady(page, `${JOURNEYS_FORM}/${kind}/retry`).then(
+          () => true,
+          () => false
+        );
         const after = await observe(page, requests, files, spec);
         const later = await stateOf(page);
         const laterEvents = after.events.slice(eventsBefore);
         Object.assign(details, { retryServed: after.served, retryOk: after.ok, laterEvents, afterRetry: later });
-        check(after.served.includes(`/${engineFile}`), "the retry never asked the server for the journeys runtime again");
+        check(
+          after.served.includes(`/${engineFile}`),
+          "the retry never asked the server for the journeys runtime again"
+        );
         check(after.ok.includes(`/${engineFile}`), "the retry was never served the restored journeys runtime (200)");
         check(recovered && later.ready >= 1, "datum-ready did not fire after the retry");
         check(later.cards === 0 && later.retryButtons === 0, "the card stayed after the retry");
         check(!later.rendererHidden && later.rendererSized, "the renderer did not come back after the retry");
-        check(later.headings.some((text) => /First page/.test(text)), `the first journey page is not drawn: ${JSON.stringify(later.headings)}`);
+        check(
+          later.headings.some((text) => /First page/.test(text)),
+          `the first journey page is not drawn: ${JSON.stringify(later.headings)}`
+        );
         check(laterEvents.length === 0, `a datum-error followed the retry: ${JSON.stringify(laterEvents)}`);
         // The pages navigate: a real Continue moves to the second page.
-        await page.evaluate(`(() => { const button = window.__deep("[data-journey-continue]").filter(window.__sized)[0]; if (button) button.click(); return !!button; })()`);
-        const moved = await waitFor(() => page.evaluate(`window.__deep("[data-journey-heading]").some((element) => /Second page/.test(element.textContent))`), { what: "the second page", timeoutMs: 5000, who: `${JOURNEYS_FORM}/${kind}/continue` }).then(() => true, () => false);
+        await page.evaluate(
+          `(() => { const button = window.__deep("[data-journey-continue]").filter(window.__sized)[0]; if (button) button.click(); return !!button; })()`
+        );
+        const moved = await waitFor(
+          () =>
+            page.evaluate(
+              `window.__deep("[data-journey-heading]").some((element) => /Second page/.test(element.textContent))`
+            ),
+          { what: "the second page", timeoutMs: 5000, who: `${JOURNEYS_FORM}/${kind}/continue` }
+        ).then(
+          () => true,
+          () => false
+        );
         check(moved, "Continue did not reach the second page after the retry");
         common(check, await observe(page, requests, files, spec));
       }
     );
   };
-  await scenario(JOURNEYS_FORM, "deleted", failedThenRetried("deleted", async () => restoreFiles()), timeoutMs);
-  await scenario(JOURNEYS_FORM, "csp-blocked", failedThenRetried("csp-blocked", (page) => unblockFiles(page)), timeoutMs);
+  await scenario(
+    JOURNEYS_FORM,
+    "deleted",
+    failedThenRetried("deleted", async () => restoreFiles()),
+    timeoutMs
+  );
+  await scenario(
+    JOURNEYS_FORM,
+    "csp-blocked",
+    failedThenRetried("csp-blocked", (page) => unblockFiles(page)),
+    timeoutMs
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -750,11 +996,18 @@ async function runPanels() {
           async () => undefined,
           async (page) => {
             await navigate(page);
-            await page.evaluate(`window.__wait(() => window.__element.builder && window.__element.builder.shadowRoot && window.__element.builder.shadowRoot.querySelector("datum-builder-canvas")).then(() => true)`);
-            await page.evaluate(`(() => { window.__element.builder.panel = ${JSON.stringify(panel)}; return window.__element.builder.panel; })()`);
+            await page.evaluate(
+              `window.__wait(() => window.__element.builder && window.__element.builder.shadowRoot && window.__element.builder.shadowRoot.querySelector("datum-builder-canvas")).then(() => true)`
+            );
+            await page.evaluate(
+              `(() => { window.__element.builder.panel = ${JSON.stringify(panel)}; return window.__element.builder.panel; })()`
+            );
             // Loading card: the status the shell draws until the chunk is in.
             const loading = await waitFor(
-              () => page.evaluate(`(() => { const card = window.__deep(".logic-state[role='status']").filter(window.__sized)[0]; if (!card) return null; const box = card.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height, text: card.textContent.trim(), inside: box.left >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 && box.top >= -1, vw: innerWidth, vh: innerHeight }; })()`),
+              () =>
+                page.evaluate(
+                  `(() => { const card = window.__deep(".logic-state[role='status']").filter(window.__sized)[0]; if (!card) return null; const box = card.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height, text: card.textContent.trim(), inside: box.left >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 && box.top >= -1, vw: innerWidth, vh: innerHeight }; })()`
+                ),
               { what: "the loading card", timeoutMs: 5000, who: `panel:${panel}/${layout.id}` }
             ).catch(() => null);
             details.loading = loading;
@@ -769,7 +1022,10 @@ async function runPanels() {
             // Failure: the held request is answered 404.
             resolvers.forEach((resolve) => resolve());
             const failed = await waitFor(
-              () => page.evaluate(`(() => { const card = window.__deep("[data-panel-retry]").filter(window.__sized)[0]; if (!card) return null; const wrap = card.closest(".logic-state, [role='alert']") || card; const box = wrap.getBoundingClientRect(); const alert = window.__deep("[role='alert']").filter(window.__sized)[0]; return { width: box.width, height: box.height, text: wrap.textContent.trim().replace(/\\s+/g, " "), alert: !!alert, inside: box.left >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 && box.top >= -1 }; })()`),
+              () =>
+                page.evaluate(
+                  `(() => { const card = window.__deep("[data-panel-retry]").filter(window.__sized)[0]; if (!card) return null; const wrap = card.closest(".logic-state, [role='alert']") || card; const box = wrap.getBoundingClientRect(); const alert = window.__deep("[role='alert']").filter(window.__sized)[0]; return { width: box.width, height: box.height, text: wrap.textContent.trim().replace(/\\s+/g, " "), alert: !!alert, inside: box.left >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 && box.top >= -1 }; })()`
+                ),
               { what: "the failure card", timeoutMs: 5000, who: `panel:${panel}/${layout.id}` }
             ).catch(() => null);
             details.failed = failed;
@@ -781,9 +1037,19 @@ async function runPanels() {
               writeFileSync(file, await page.pw.screenshot({ type: "png" }));
               shots.push(file);
             }
-            const seen = JSON.parse(await page.evaluate(`JSON.stringify({ events: window.__events, rejections: window.__rejections, errors: window.__errors })`));
-            check(seen.events.some((entry) => entry.message && entry.hasCause), "no datum-error with message and cause");
-            check(seen.rejections.length === 0 && seen.errors.length === 0, `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`);
+            const seen = JSON.parse(
+              await page.evaluate(
+                `JSON.stringify({ events: window.__events, rejections: window.__rejections, errors: window.__errors })`
+              )
+            );
+            check(
+              seen.events.some((entry) => entry.message && entry.hasCause),
+              "no datum-error with message and cause"
+            );
+            check(
+              seen.rejections.length === 0 && seen.errors.length === 0,
+              `uncaught: ${[...seen.rejections, ...seen.errors].join("; ")}`
+            );
           },
           { viewport: { width: layout.width, height: layout.height }, isMobile: layout.mobile }
         );
@@ -797,7 +1063,13 @@ async function runPanels() {
 // The exit code is decided after the cleanup: nothing below calls process.exit inside the try.
 let usageError;
 try {
-  chrome = await launch({ serverPort, serve: false, who: "absent-code-browser", readyPath: "/__ready", viewport: { width: 1440, height: 1000 } }).catch((error) => {
+  chrome = await launch({
+    serverPort,
+    serve: false,
+    who: "absent-code-browser",
+    readyPath: "/__ready",
+    viewport: { width: 1440, height: 1000 }
+  }).catch((error) => {
     usageError = `absent-code-browser: ${error instanceof Error ? error.message : String(error)}`;
     return undefined;
   });
@@ -808,7 +1080,9 @@ try {
   if (chrome && !usageError) {
     for (const token of wanted) {
       if (token === "panels" || token === JOURNEYS_FORM_ARG) continue;
-      console.log(`absent-code-browser: ${token} (${filesOf(manifest, FEATURES[token].manifestToken ?? token)?.length ?? 0} files)`);
+      console.log(
+        `absent-code-browser: ${token} (${filesOf(manifest, FEATURES[token].manifestToken ?? token)?.length ?? 0} files)`
+      );
       await runFeature(token);
     }
     if (!only || only === JOURNEYS_FORM_ARG) {
@@ -819,7 +1093,13 @@ try {
   }
 } catch (error) {
   console.error(`absent-code-browser: ${error instanceof Error ? error.stack : String(error)}`);
-  rows.push({ feature: "(run)", scenario: "crash", pass: false, failure: error instanceof Error ? error.message : String(error), details: {} });
+  rows.push({
+    feature: "(run)",
+    scenario: "crash",
+    pass: false,
+    failure: error instanceof Error ? error.message : String(error),
+    details: {}
+  });
 } finally {
   await chrome?.close();
   useServer({});
@@ -834,12 +1114,28 @@ if (usageError) {
 // ---------------------------------------------------------------------------------------------
 
 const widthOf = (key) => Math.max(...rows.map((row) => String(row[key]).length), key.length);
-console.log(`\n${"feature".padEnd(widthOf("feature"))}  ${"scenario".padEnd(widthOf("scenario"))}  result  first failing assertion`);
+console.log(
+  `\n${"feature".padEnd(widthOf("feature"))}  ${"scenario".padEnd(widthOf("scenario"))}  result  first failing assertion`
+);
 for (const row of rows) {
-  console.log(`${row.feature.padEnd(widthOf("feature"))}  ${row.scenario.padEnd(widthOf("scenario"))}  ${row.pass ? "pass  " : "FAIL  "}  ${row.failure ?? ""}`);
+  console.log(
+    `${row.feature.padEnd(widthOf("feature"))}  ${row.scenario.padEnd(widthOf("scenario"))}  ${row.pass ? "pass  " : "FAIL  "}  ${row.failure ?? ""}`
+  );
 }
-const removable = Object.fromEntries(Object.entries(manifest.features).filter(([, feature]) => feature.files.length > 0).map(([token, feature]) => [token, { files: feature.files.length, bytes: feature.bytes, gzipBytes: feature.gzipBytes }]));
+const removable = Object.fromEntries(
+  Object.entries(manifest.features)
+    .filter(([, feature]) => feature.files.length > 0)
+    .map(([token, feature]) => [
+      token,
+      { files: feature.files.length, bytes: feature.bytes, gzipBytes: feature.gzipBytes }
+    ])
+);
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "report.json"), `${JSON.stringify({ generatedAt: new Date().toISOString(), rows, removable, screenshots: shots }, null, 2)}\n`);
-console.log(`\nabsent-code-browser: ${rows.filter((row) => row.pass).length}/${rows.length} passed; report ${join(outDir, "report.json")}`);
+writeFileSync(
+  join(outDir, "report.json"),
+  `${JSON.stringify({ generatedAt: new Date().toISOString(), rows, removable, screenshots: shots }, null, 2)}\n`
+);
+console.log(
+  `\nabsent-code-browser: ${rows.filter((row) => row.pass).length}/${rows.length} passed; report ${join(outDir, "report.json")}`
+);
 process.exit(rows.every((row) => row.pass) ? 0 : 1);

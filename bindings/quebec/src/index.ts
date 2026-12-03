@@ -47,7 +47,16 @@ export const quebecKinds: Readonly<Record<string, string>> = Object.freeze({ [QU
 const TAGS = ["qc-textfield", "qc-choice-group", "qc-checkbox", "qc-notice", "qc-icon"] as const;
 
 /** Classes an author may put in `configuration.cssClass`: the sizes and shapes the toolkit's attributes ask for. */
-const CSS_CLASSES = ["qc-size-xs", "qc-size-sm", "qc-size-md", "qc-size-lg", "qc-size-xl", "qc-compact", "qc-selection-button", "qc-selection-button-inline"] as const;
+const CSS_CLASSES = [
+  "qc-size-xs",
+  "qc-size-sm",
+  "qc-size-md",
+  "qc-size-lg",
+  "qc-size-xl",
+  "qc-compact",
+  "qc-selection-button",
+  "qc-selection-button-inline"
+] as const;
 
 export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
   const fields = createFields(lit, datum);
@@ -72,9 +81,17 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
           effect:
             "the toolkit's script adds qc-dark-theme to <html> when the page loads under a dark system preference and never removes it; the form draws the host's colorScheme by the same class on the form element, so it is not dark by accident."
         },
-        { target: "customElements", effect: "the script defines the qc-* elements in the page's one registry: one release of the toolkit per page." },
+        {
+          target: "customElements",
+          effect:
+            "the script defines the qc-* elements in the page's one registry: one release of the toolkit per page."
+        },
         { target: "window.__svelte", effect: "the Svelte runtime's version registry, defined by the script." },
-        { target: "document, <body>, window", effect: "the Svelte runtime's delegated listeners (document click, keydown, change, focusout, reset; body click, keydown; window scroll), kept after the form is unmounted." }
+        {
+          target: "document, <body>, window",
+          effect:
+            "the Svelte runtime's delegated listeners (document click, keydown, change, focusout, reset; body click, keydown; window scroll), kept after the form is unmounted."
+        }
       ],
       // What this binding relies on the toolkit to have drawn: its components defined as classic-script elements, a box in each field, a rem that measures as the sheet expects.
       selfCheck(root) {
@@ -95,7 +112,9 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
         if (probe) {
           const size = parseFloat(getComputedStyle(probe).fontSize);
           if (Math.abs(size - 16) > 0.5) {
-            problems.push(`text measures ${size}px, not 16px: the stylesheet's rem does not match the page's root font size (${getComputedStyle(document.documentElement).fontSize}); load qc-sdg-rfz100 for a 16px root, qc-sdg for a 10px one`);
+            problems.push(
+              `text measures ${size}px, not 16px: the stylesheet's rem does not match the page's root font size (${getComputedStyle(document.documentElement).fontSize}); load qc-sdg-rfz100 for a 16px root, qc-sdg for a 10px one`
+            );
           }
         }
         return problems;

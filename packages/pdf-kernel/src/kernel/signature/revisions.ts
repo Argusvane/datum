@@ -25,7 +25,21 @@
  * the later structure, and a stream never has one. So an update cannot make an existing
  * object, a page's content say, pass for something form filling may change.
  */
-import { PDFArray, PDFContext, PDFDict, PDFHexString, PDFName, PDFNumber, PDFObjectParser, PDFRawStream, PDFRef, PDFStream, PDFString, decodePDFRawStream, type PDFObject } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFContext,
+  PDFDict,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFObjectParser,
+  PDFRawStream,
+  PDFRef,
+  PDFStream,
+  PDFString,
+  decodePDFRawStream,
+  type PDFObject
+} from "@cantoo/pdf-lib";
 import { PdfKernelError } from "@argusvane/datum-engine/render";
 import { sha256 } from "../util/sha256.js";
 import { parseSignedData, digestFor } from "./cms.js";
@@ -100,10 +114,19 @@ export interface LaterRevisionsOptions {
  * deliberately never allowed: Acrobat reports an Info dictionary (or XMP metadata) changed
  * after certification as a disallowed change under P=2 and P=3.
  */
-const FORM_FILLING_KINDS: ReadonlySet<LaterChangeKind> = new Set(["field-value", "signature-field", "acroform", "page-annots", "dss"]);
+const FORM_FILLING_KINDS: ReadonlySet<LaterChangeKind> = new Set([
+  "field-value",
+  "signature-field",
+  "acroform",
+  "page-annots",
+  "dss"
+]);
 const ANNOTATION_KINDS: ReadonlySet<LaterChangeKind> = new Set([...FORM_FILLING_KINDS, "annotation"]);
 
-export function permittedUnder(changes: readonly LaterChange[], permissions: DocMdpPermissionName | undefined): boolean | null {
+export function permittedUnder(
+  changes: readonly LaterChange[],
+  permissions: DocMdpPermissionName | undefined
+): boolean | null {
   if (permissions === undefined) {
     return null;
   }
@@ -128,16 +151,45 @@ const FIELD_APPEARANCE_KEYS = new Set(["AS", "AP", "MK"]);
 /** What signing an empty signature field changes on it. */
 const SIGNATURE_FIELD_KEYS = new Set(["V", "AP", "AS", "TU", "Contents", "M", "MK", "DA"]);
 /** What a signature field or widget new in an update may carry: no actions. */
-const NEW_SIGNATURE_FIELD_KEYS = new Set(["Type", "Subtype", "FT", "T", "TU", "Contents", "M", "V", "Rect", "P", "F", "AP", "AS", "MK", "DA", "Parent", "Kids", "Lock", "SV", "Ff"]);
+const NEW_SIGNATURE_FIELD_KEYS = new Set([
+  "Type",
+  "Subtype",
+  "FT",
+  "T",
+  "TU",
+  "Contents",
+  "M",
+  "V",
+  "Rect",
+  "P",
+  "F",
+  "AP",
+  "AS",
+  "MK",
+  "DA",
+  "Parent",
+  "Kids",
+  "Lock",
+  "SV",
+  "Ff"
+]);
 /** What the AcroForm dictionary may change for form filling and signing. */
 const ACROFORM_KEYS = new Set(["Fields", "SigFlags", "DA", "DR", "NeedAppearances"]);
 const ACTION_KEYS = ["A", "AA"];
 
-export async function analyzeLaterRevisions(bytes: Uint8Array, signedEnd: number, options: LaterRevisionsOptions = {}): Promise<LaterRevisionsReport> {
+export async function analyzeLaterRevisions(
+  bytes: Uint8Array,
+  signedEnd: number,
+  options: LaterRevisionsOptions = {}
+): Promise<LaterRevisionsReport> {
   if (!Number.isInteger(signedEnd) || signedEnd <= 0 || signedEnd > bytes.length) {
     throw new PdfKernelError("signature", `The signed revision's end (${signedEnd}) is not inside the file`);
   }
-  const finish = (revisions: number, changes: LaterChange[], reliedOnSignatures: ReliedOnSignature[] = []): LaterRevisionsReport => ({
+  const finish = (
+    revisions: number,
+    changes: LaterChange[],
+    reliedOnSignatures: ReliedOnSignature[] = []
+  ): LaterRevisionsReport => ({
     revisions,
     changes,
     permitted: permittedUnder(changes, options.permissions),
@@ -211,7 +263,11 @@ class RevisionParser extends PDFObjectParser {
     super(stream, context);
   }
 
-  static over(data: Uint8Array, context: PDFContext, lengthOf: (value: PDFObject | undefined) => number | undefined): RevisionParser {
+  static over(
+    data: Uint8Array,
+    context: PDFContext,
+    lengthOf: (value: PDFObject | undefined) => number | undefined
+  ): RevisionParser {
     guardPdfObjectNesting();
     const base = PDFObjectParser.forBytes(data, context) as unknown as { bytes: ByteStreamOf };
     return new RevisionParser(base.bytes, context, data.length, lengthOf);
@@ -394,14 +450,22 @@ class Revision {
           fail(this.where, `a cross-reference table at ${section} has a malformed entry`);
         }
         pos = typeAt + 1;
-        this.merge(first + i, type === 0x66 ? { kind: "free", generation: field2, section } : { kind: "offset", generation: field2, offset: field1, section });
+        this.merge(
+          first + i,
+          type === 0x66
+            ? { kind: "free", generation: field2, section }
+            : { kind: "offset", generation: field2, offset: field1, section }
+        );
       }
     }
     let trailer: PDFObject;
     try {
       trailer = RevisionParser.over(data.subarray(pos), this.context, directLength).parseObject();
     } catch (error) {
-      return fail(this.where, `the trailer at ${section} does not parse (${error instanceof Error ? error.message : String(error)})`);
+      return fail(
+        this.where,
+        `the trailer at ${section} does not parse (${error instanceof Error ? error.message : String(error)})`
+      );
     }
     if (!(trailer instanceof PDFDict)) {
       fail(this.where, `the trailer at ${section} is not a dictionary`);
@@ -455,7 +519,11 @@ class Revision {
         const third = field(thirdWidth);
         // A type the standard reserves reads as a reference to null.
         const entry: XrefEntry =
-          type === 1 ? { kind: "offset", generation: third, offset: second, section } : type === 2 ? { kind: "stream", stream: second, index: third, section } : { kind: "free", generation: type === 0 ? third : 0, section };
+          type === 1
+            ? { kind: "offset", generation: third, offset: second, section }
+            : type === 2
+              ? { kind: "stream", stream: second, index: third, section }
+              : { kind: "free", generation: type === 0 ? third : 0, section };
         this.merge(first + i, entry);
       }
     }
@@ -463,7 +531,11 @@ class Revision {
   }
 
   /** `n g obj` at an offset and the object after it. */
-  private parseIndirect(offset: number, expect: PDFRef | undefined, lengthOf: (value: PDFObject | undefined) => number | undefined): { ref: PDFRef; object: PDFObject } {
+  private parseIndirect(
+    offset: number,
+    expect: PDFRef | undefined,
+    lengthOf: (value: PDFObject | undefined) => number | undefined
+  ): { ref: PDFRef; object: PDFObject } {
     const data = this.data;
     const pos = skipWhitespace(data, offset);
     const [number, afterNumber] = readInt(data, pos);
@@ -479,7 +551,10 @@ class Revision {
     try {
       return { ref, object: RevisionParser.over(data.subarray(keywordAt + 3), this.context, lengthOf).parseObject() };
     } catch (error) {
-      return fail(this.where, `${ref.toString()} does not parse (${error instanceof Error ? error.message : String(error)})`);
+      return fail(
+        this.where,
+        `${ref.toString()} does not parse (${error instanceof Error ? error.message : String(error)})`
+      );
     }
   }
 
@@ -564,9 +639,16 @@ class Revision {
       return fail(this.where, `slot ${index} of object stream ${streamNumber} does not hold ${ref.toString()}`);
     }
     try {
-      return RevisionParser.over(stream.data.subarray(stream.first + slot[1]), this.context, directLength).parseObject();
+      return RevisionParser.over(
+        stream.data.subarray(stream.first + slot[1]),
+        this.context,
+        directLength
+      ).parseObject();
     } catch (error) {
-      return fail(this.where, `${ref.toString()} in object stream ${streamNumber} does not parse (${error instanceof Error ? error.message : String(error)})`);
+      return fail(
+        this.where,
+        `${ref.toString()} in object stream ${streamNumber} does not parse (${error instanceof Error ? error.message : String(error)})`
+      );
     }
   }
 
@@ -582,7 +664,9 @@ class Revision {
     if (entry.kind === "offset") {
       return `at ${entry.offset} ${entry.generation}`;
     }
-    return depth > 1 ? `slot ${entry.stream} ${entry.index}` : `slot ${entry.stream} ${entry.index} in ${this.location(entry.stream, depth + 1) ?? "none"}`;
+    return depth > 1
+      ? `slot ${entry.stream} ${entry.index}`
+      : `slot ${entry.stream} ${entry.index} in ${this.location(entry.stream, depth + 1) ?? "none"}`;
   }
 
   /**
@@ -766,7 +850,11 @@ function startsWith(data: Uint8Array, at: number, text: string): boolean {
  * write them directly); each parameters dictionary goes with the filter at its index, and only
  * the last filter may carry a predictor.
  */
-function decodeStream(stream: PDFRawStream, where: string, resolve: ((ref: PDFRef) => PDFObject | undefined) | undefined): Uint8Array {
+function decodeStream(
+  stream: PDFRawStream,
+  where: string,
+  resolve: ((ref: PDFRef) => PDFObject | undefined) | undefined
+): Uint8Array {
   const direct = (value: PDFObject | undefined): PDFObject | undefined => {
     if (!(value instanceof PDFRef)) {
       return value;
@@ -774,17 +862,27 @@ function decodeStream(stream: PDFRawStream, where: string, resolve: ((ref: PDFRe
     return resolve ? resolve(value) : fail(where, "a cross-reference stream's /Filter or /DecodeParms is indirect");
   };
   const filterValue = direct(stream.dict.get(PDFName.of("Filter")));
-  const filters = filterValue instanceof PDFArray ? filterValue.asArray().map(direct) : filterValue === undefined ? [] : [filterValue];
+  const filters =
+    filterValue instanceof PDFArray
+      ? filterValue.asArray().map(direct)
+      : filterValue === undefined
+        ? []
+        : [filterValue];
   if (!filters.every((filter) => filter instanceof PDFName)) {
     return fail(where, "a stream's /Filter is not a name or an array of names");
   }
   const parmsValue = direct(stream.dict.get(PDFName.of("DecodeParms")));
-  const parmsList = (parmsValue instanceof PDFArray ? parmsValue.asArray().map(direct) : [parmsValue]).map((entry) => (entry instanceof PDFDict ? entry : undefined));
+  const parmsList = (parmsValue instanceof PDFArray ? parmsValue.asArray().map(direct) : [parmsValue]).map((entry) =>
+    entry instanceof PDFDict ? entry : undefined
+  );
   const context = PDFContext.create();
   const decodeDict = context.obj({}) as PDFDict;
   if (filters.length > 0) {
     decodeDict.set(PDFName.of("Filter"), context.obj(filters as PDFName[]));
-    decodeDict.set(PDFName.of("DecodeParms"), context.obj(filters.map((_, index) => parmsList[index] ?? context.obj({}))));
+    decodeDict.set(
+      PDFName.of("DecodeParms"),
+      context.obj(filters.map((_, index) => parmsList[index] ?? context.obj({})))
+    );
   }
   let data: Uint8Array;
   try {
@@ -946,11 +1044,21 @@ function isSignatureDict(view: Revision, dict: PDFDict | undefined): boolean {
   if (type === "Sig" || type === "DocTimeStamp") {
     return true;
   }
-  return dict.has(PDFName.of("ByteRange")) && dict.has(PDFName.of("Contents")) && (dict.has(PDFName.of("Filter")) || dict.has(PDFName.of("SubFilter")));
+  return (
+    dict.has(PDFName.of("ByteRange")) &&
+    dict.has(PDFName.of("Contents")) &&
+    (dict.has(PDFName.of("Filter")) || dict.has(PDFName.of("SubFilter")))
+  );
 }
 
 /** What a reachable object that only an annotation's appearance, a signature, the DSS, the form's resources or the Info dictionary references belongs to. */
-type Owner = { type: "appearance"; annotation: PDFRef } | { type: "signature"; signature: PDFRef } | { type: "dss" } | { type: "resources" } | { type: "info" } | { type: "encrypt" };
+type Owner =
+  | { type: "appearance"; annotation: PDFRef }
+  | { type: "signature"; signature: PDFRef }
+  | { type: "dss" }
+  | { type: "resources" }
+  | { type: "info" }
+  | { type: "encrypt" };
 
 interface Classified {
   kind: LaterChangeKind;
@@ -1083,7 +1191,8 @@ class Analysis {
     private readonly full: Revision,
     private readonly options: LaterRevisionsOptions
   ) {
-    this.ownContents = options.signatureContentsHex !== undefined ? normalizeHex(options.signatureContentsHex) : undefined;
+    this.ownContents =
+      options.signatureContentsHex !== undefined ? normalizeHex(options.signatureContentsHex) : undefined;
   }
 
   run(): LaterChange[] {
@@ -1109,7 +1218,7 @@ class Analysis {
     }
     // A stream whose /Length is an object that moved reads differently even where it sits
     // still, and so does every object in an object stream that reads differently: to a fixpoint.
-    for (let grew = true; grew; ) {
+    for (let grew = true; grew;) {
       grew = false;
       const mark = (number: number): void => {
         if (!moved.has(number)) {
@@ -1167,7 +1276,11 @@ class Analysis {
       return;
     }
     this.seen.add(key);
-    this.changes.push({ ref: text, kind: classified.kind, ...(classified.detail !== undefined ? { detail: classified.detail } : {}) });
+    this.changes.push({
+      ref: text,
+      kind: classified.kind,
+      ...(classified.detail !== undefined ? { detail: classified.detail } : {})
+    });
   }
 
   private isNew(ref: PDFRef): boolean {
@@ -1208,7 +1321,10 @@ class Analysis {
         continue;
       }
       const contents = value.get(PDFName.of("Contents"));
-      const contentsMatch = this.ownContents !== undefined && contents instanceof PDFHexString && normalizeHex(contents.asString()) === this.ownContents;
+      const contentsMatch =
+        this.ownContents !== undefined &&
+        contents instanceof PDFHexString &&
+        normalizeHex(contents.asString()) === this.ownContents;
       const name = this.roles.names.get(ref);
       if ((name !== undefined && name === this.options.fieldName && dict.has(PDFName.of("T"))) || contentsMatch) {
         this.ownFields.add(ref);
@@ -1239,7 +1355,9 @@ class Analysis {
 
   private lockOf(dict: PDFDict): FieldLock {
     const view = this.signed;
-    const fields = (view.array(dict.get(PDFName.of("Fields")))?.asArray() ?? []).map((entry) => textOf(view.resolve(entry))).filter((name): name is string => name !== undefined);
+    const fields = (view.array(dict.get(PDFName.of("Fields")))?.asArray() ?? [])
+      .map((entry) => textOf(view.resolve(entry)))
+      .filter((name): name is string => name !== undefined);
     return { action: view.name(dict, "Action") ?? "All", fields };
   }
 
@@ -1248,7 +1366,13 @@ class Analysis {
       return this.locks.length > 0;
     }
     const covers = (field: string): boolean => name === field || name.startsWith(`${field}.`);
-    return this.locks.some((lock) => (lock.action === "Include" ? lock.fields.some(covers) : lock.action === "Exclude" ? !lock.fields.some(covers) : true));
+    return this.locks.some((lock) =>
+      lock.action === "Include"
+        ? lock.fields.some(covers)
+        : lock.action === "Exclude"
+          ? !lock.fields.some(covers)
+          : true
+    );
   }
 
   /**
@@ -1422,15 +1546,25 @@ class Analysis {
    * away, or an existing object listed anew, is never form filling; a non-widget annotation
    * removed or moved is an annotation change. New objects classify themselves.
    */
-  private listChanges(before: PDFArray | undefined, after: PDFArray | undefined, what: "annotation" | "field"): Classified[] {
+  private listChanges(
+    before: PDFArray | undefined,
+    after: PDFArray | undefined,
+    what: "annotation" | "field"
+  ): Classified[] {
     const out: Classified[] = [];
     const a = (before?.asArray() ?? []).map((entry) => canonical(entry));
     const b = (after?.asArray() ?? []).map((entry) => canonical(entry));
     const removed = (before?.asArray() ?? []).filter((_, index) => !b.includes(a[index]!));
     const added = (after?.asArray() ?? []).filter((_, index) => !a.includes(b[index]!));
     for (const entry of removed) {
-      const annotation = what === "annotation" && entry instanceof PDFRef && this.isAnnotation(entry) && !this.isFieldOrWidget(entry);
-      const detail = what === "field" ? "a field removed" : entry instanceof PDFRef && this.isFieldOrWidget(entry) ? "a widget removed from a page" : "a non-annotation removed from a page";
+      const annotation =
+        what === "annotation" && entry instanceof PDFRef && this.isAnnotation(entry) && !this.isFieldOrWidget(entry);
+      const detail =
+        what === "field"
+          ? "a field removed"
+          : entry instanceof PDFRef && this.isFieldOrWidget(entry)
+            ? "a widget removed from a page"
+            : "a non-annotation removed from a page";
       out.push(annotation ? { kind: "annotation", detail: "removed" } : { kind: "other", detail });
     }
     for (const entry of added) {
@@ -1442,7 +1576,14 @@ class Analysis {
         continue;
       }
       const annotation = what === "annotation" && this.isAnnotation(entry) && !this.isFieldOrWidget(entry);
-      out.push(annotation ? { kind: "annotation", detail: "moved" } : { kind: "other", detail: what === "field" ? "an existing object listed as a field" : "an existing object listed on a page" });
+      out.push(
+        annotation
+          ? { kind: "annotation", detail: "moved" }
+          : {
+              kind: "other",
+              detail: what === "field" ? "an existing object listed as a field" : "an existing object listed on a page"
+            }
+      );
     }
     return out;
   }
@@ -1464,10 +1605,16 @@ class Analysis {
     if (after === undefined) {
       // Freed, yet something the later document reaches still names it.
       const annotation = this.isAnnotation(ref) && !this.isFieldOrWidget(ref);
-      this.add(ref, annotation ? { kind: "annotation", detail: "freed" } : { kind: "other", detail: "freed while still referenced" });
+      this.add(
+        ref,
+        annotation ? { kind: "annotation", detail: "freed" } : { kind: "other", detail: "freed while still referenced" }
+      );
       return;
     }
-    if (isSignatureDict(this.signed, plainDict(before)) || (before === undefined && isSignatureDict(this.full, plainDict(after)))) {
+    if (
+      isSignatureDict(this.signed, plainDict(before)) ||
+      (before === undefined && isSignatureDict(this.full, plainDict(after)))
+    ) {
       this.add(ref, this.signatureKind(ref, before));
       return;
     }
@@ -1518,7 +1665,11 @@ class Analysis {
       return true;
     }
     const contents = dict?.get(PDFName.of("Contents"));
-    return this.ownContents !== undefined && contents instanceof PDFHexString && normalizeHex(contents.asString()) === this.ownContents;
+    return (
+      this.ownContents !== undefined &&
+      contents instanceof PDFHexString &&
+      normalizeHex(contents.asString()) === this.ownContents
+    );
   }
 
   private signatureKind(ref: PDFRef, before: PDFObject | undefined): Classified {
@@ -1528,7 +1679,9 @@ class Analysis {
     if (before !== undefined) {
       return { kind: "other", detail: "an earlier signature changed" };
     }
-    return this.sealsItsUpdate(ref) ? { kind: "signature-field", detail: "signature dictionary" } : { kind: "other", detail: "a signature dictionary that seals nothing" };
+    return this.sealsItsUpdate(ref)
+      ? { kind: "signature-field", detail: "signature dictionary" }
+      : { kind: "other", detail: "a signature dictionary that seals nothing" };
   }
 
   /** The signatures `sealsItsUpdate` accepted, for the host to verify. */
@@ -1575,14 +1728,23 @@ class Analysis {
     const numbers = range.asArray().map((entry) => (entry instanceof PDFNumber ? entry.asNumber() : NaN));
     const [start0, length0, start1, length1] = numbers as [number, number, number, number];
     const end = start1 + length1;
-    if (!numbers.every((n) => Number.isInteger(n) && n >= 0) || start0 !== 0 || length0 >= start1 || end > this.bytes.length) {
+    if (
+      !numbers.every((n) => Number.isInteger(n) && n >= 0) ||
+      start0 !== 0 ||
+      length0 >= start1 ||
+      end > this.bytes.length
+    ) {
       return false;
     }
     if (this.bytes[length0] !== 0x3c || this.bytes[start1 - 1] !== 0x3e) {
       return false;
     }
     const hex = normalizeHex(contents.asString());
-    if (/^0*$/.test(hex) || hex.length % 2 !== 0 || normalizeHex(latin1(this.bytes.subarray(length0 + 1, start1 - 1))) !== hex) {
+    if (
+      /^0*$/.test(hex) ||
+      hex.length % 2 !== 0 ||
+      normalizeHex(latin1(this.bytes.subarray(length0 + 1, start1 - 1))) !== hex
+    ) {
       return false;
     }
     let digestMatches = false;
@@ -1590,7 +1752,10 @@ class Analysis {
       const cms = parseSignedData(fromHex(hex));
       const algorithm = cms.digestAlgorithm;
       if ((algorithm === OID.sha256 || algorithm === OID.sha384 || algorithm === OID.sha512) && cms.messageDigest) {
-        const digest = digestFor(algorithm, concat([this.bytes.subarray(0, length0), this.bytes.subarray(start1, end)]));
+        const digest = digestFor(
+          algorithm,
+          concat([this.bytes.subarray(0, length0), this.bytes.subarray(start1, end)])
+        );
         digestMatches = digest !== undefined && bytesEqual(digest, cms.messageDigest);
       }
     } catch {
@@ -1605,11 +1770,17 @@ class Analysis {
     }
     for (const [number] of this.full.sectionEntries.get(section) ?? []) {
       const at = this.full.fileOffset(number);
-      if (at !== undefined && this.full.sectionOf(number) === section && ((at >= length0 && at < start1) || at >= end)) {
+      if (
+        at !== undefined &&
+        this.full.sectionOf(number) === section &&
+        ((at >= length0 && at < start1) || at >= end)
+      ) {
         return false;
       }
     }
-    const namers = [...new Set([...this.roles.fields, ...this.roles.annotations])].filter((candidate) => this.full.dict(candidate)?.get(PDFName.of("V")) === ref);
+    const namers = [...new Set([...this.roles.fields, ...this.roles.annotations])].filter(
+      (candidate) => this.full.dict(candidate)?.get(PDFName.of("V")) === ref
+    );
     if (namers.length !== 1) {
       return false;
     }
@@ -1618,7 +1789,12 @@ class Analysis {
       return false;
     }
     const fieldDict = this.full.dict(field)!;
-    const widgets = [field, ...(this.full.array(fieldDict.get(PDFName.of("Kids")))?.asArray() ?? []).filter((kid): kid is PDFRef => kid instanceof PDFRef)];
+    const widgets = [
+      field,
+      ...(this.full.array(fieldDict.get(PDFName.of("Kids")))?.asArray() ?? []).filter(
+        (kid): kid is PDFRef => kid instanceof PDFRef
+      )
+    ];
     const written: PDFRef[] = [];
     for (const widget of widgets) {
       written.push(widget);
@@ -1685,7 +1861,12 @@ class Analysis {
    * A field or widget dictionary that changed. `extra` names keys that changed through an
    * object the widget owns (an appearance stream rewritten in place counts as `/AP`).
    */
-  private fieldKind(ref: PDFRef, before: PDFDict | undefined, after: PDFDict | undefined, extra: readonly string[] = []): Classified {
+  private fieldKind(
+    ref: PDFRef,
+    before: PDFDict | undefined,
+    after: PDFDict | undefined,
+    extra: readonly string[] = []
+  ): Classified {
     if (!after) {
       return { kind: "other", detail: "a field or widget that is no longer a dictionary" };
     }
@@ -1698,7 +1879,9 @@ class Analysis {
       keys.add(key);
     }
     if (this.ownFields.has(ref) || this.ownFields.has(fieldRef)) {
-      return keys.has("V") ? { kind: "signature-dictionary", detail: "its field's /V replaced" } : { kind: "other", detail: "the signed field changed" };
+      return keys.has("V")
+        ? { kind: "signature-dictionary", detail: "its field's /V replaced" }
+        : { kind: "other", detail: "the signed field changed" };
     }
     if (ACTION_KEYS.some((key) => keys.has(key) || (!before && after.has(PDFName.of(key))))) {
       return { kind: "other", detail: "an action on a field or widget" };
@@ -1712,7 +1895,12 @@ class Analysis {
         const kids = after.get(PDFName.of("Kids"));
         if (kids !== undefined) {
           const list = kids instanceof PDFArray ? kids : undefined;
-          const valid = list?.asArray().every((kid) => kid instanceof PDFRef && this.isNew(kid) && this.full.name(this.full.dict(kid), "Subtype") === "Widget");
+          const valid = list
+            ?.asArray()
+            .every(
+              (kid) =>
+                kid instanceof PDFRef && this.isNew(kid) && this.full.name(this.full.dict(kid), "Subtype") === "Widget"
+            );
           if (!valid) {
             return { kind: "other", detail: "a new signature field's /Kids" };
           }
@@ -1721,12 +1909,20 @@ class Analysis {
         if (!after.has(PDFName.of("T")) && parent instanceof PDFRef) {
           // A widget joins a field through the field's /Kids, written with the signature; /Parent alone attaches nothing.
           const kidsValue = this.full.dict(parent)?.get(PDFName.of("Kids"));
-          const listed = this.full.array(kidsValue)?.asArray().some((kid) => kid === ref) === true;
+          const listed =
+            this.full
+              .array(kidsValue)
+              ?.asArray()
+              .some((kid) => kid === ref) === true;
           if (!listed) {
             return { kind: "other", detail: "a widget attached only through /Parent" };
           }
           const seal = this.sealOf(parent);
-          if (seal && kidsValue instanceof PDFRef && this.vouchedFor(kidsValue, seal, { kind: "signature-field" }).kind !== "signature-field") {
+          if (
+            seal &&
+            kidsValue instanceof PDFRef &&
+            this.vouchedFor(kidsValue, seal, { kind: "signature-field" }).kind !== "signature-field"
+          ) {
             return { kind: "other", detail: "outside the signature that would vouch for it" };
           }
         }
@@ -1801,15 +1997,32 @@ class Analysis {
   }
 
   /** A field's `/Kids` array: new widgets added to an empty signature field that gets signed is signing; anything else is not form filling. */
-  private kidsKind(array: PDFRef, field: PDFRef, before: PDFObject | undefined, after: PDFObject | undefined): Classified {
+  private kidsKind(
+    array: PDFRef,
+    field: PDFRef,
+    before: PDFObject | undefined,
+    after: PDFObject | undefined
+  ): Classified {
     const fieldBefore = this.signed.dict(field);
     const fieldType = this.signed.inherited(fieldBefore, "FT");
     const beforeList = before instanceof PDFArray ? before.asArray() : [];
     const afterList = after instanceof PDFArray ? after.asArray() : undefined;
-    const kept = (entry: PDFObject): boolean => afterList !== undefined && afterList.some((candidate) => canonical(candidate) === canonical(entry));
+    const kept = (entry: PDFObject): boolean =>
+      afterList !== undefined && afterList.some((candidate) => canonical(candidate) === canonical(entry));
     const added = (afterList ?? []).filter((entry) => !beforeList.some((old) => canonical(old) === canonical(entry)));
-    const onlyNewWidgets = added.every((entry) => entry instanceof PDFRef && this.isNew(entry) && this.full.name(this.full.dict(entry), "Subtype") === "Widget");
-    if (fieldType instanceof PDFName && fieldType.decodeText() === "Sig" && fieldBefore && !fieldBefore.has(PDFName.of("V")) && beforeList.every(kept) && onlyNewWidgets && !this.ownFields.has(field)) {
+    const onlyNewWidgets = added.every(
+      (entry) =>
+        entry instanceof PDFRef && this.isNew(entry) && this.full.name(this.full.dict(entry), "Subtype") === "Widget"
+    );
+    if (
+      fieldType instanceof PDFName &&
+      fieldType.decodeText() === "Sig" &&
+      fieldBefore &&
+      !fieldBefore.has(PDFName.of("V")) &&
+      beforeList.every(kept) &&
+      onlyNewWidgets &&
+      !this.ownFields.has(field)
+    ) {
       const signed = this.newSignatureValue(field, array);
       return signed.kind === "signature-field" ? { kind: "signature-field", detail: "widgets" } : signed;
     }
@@ -1841,7 +2054,9 @@ class Analysis {
         return { kind: "other", detail: "encryption" };
       case "signature": {
         const classified = this.signatureKind(owner.signature, this.signed.lookup(owner.signature));
-        return classified.kind === "signature-field" ? this.vouchedFor(object, owner.signature, classified) : classified;
+        return classified.kind === "signature-field"
+          ? this.vouchedFor(object, owner.signature, classified)
+          : classified;
       }
       case "appearance": {
         const ref = owner.annotation;
@@ -1854,7 +2069,9 @@ class Analysis {
           }
           if (classified.kind === "signature-field") {
             const seal = this.sealOf(this.fieldOf(ref, (after ?? before)!));
-            const vouched = seal ? this.vouchedFor(object, seal, classified) : { kind: "other" as const, detail: "a signature field without a new signature sealing its update" };
+            const vouched = seal
+              ? this.vouchedFor(object, seal, classified)
+              : { kind: "other" as const, detail: "a signature field without a new signature sealing its update" };
             if (vouched.kind !== "signature-field") {
               return vouched;
             }

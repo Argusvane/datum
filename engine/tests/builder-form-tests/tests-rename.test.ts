@@ -17,7 +17,12 @@ function block(...lines: string[]): string {
   return lines.join("\n");
 }
 
-function renamed(source: string, from: string, to: string, signatures = [] as Array<{ name: string; min: number; max: number }>): string | undefined {
+function renamed(
+  source: string,
+  from: string,
+  to: string,
+  signatures = [] as Array<{ name: string; min: number; max: number }>
+): string | undefined {
   return renameInTests(tests(source), from, to, signatures)?.scenarios[0]!.source;
 }
 
@@ -56,13 +61,27 @@ describe("a top-level field", () => {
   });
 
   it("is renamed in the expect-no-error form and in empty and state words", () => {
-    const source = block('test "t"', "  expect no error on total", "  expect total not empty", "  expect total readonly");
-    expect(renamed(source, "total", "sum")).toBe(block('test "t"', "  expect no error on sum", "  expect sum not empty", "  expect sum readonly"));
+    const source = block(
+      'test "t"',
+      "  expect no error on total",
+      "  expect total not empty",
+      "  expect total readonly"
+    );
+    expect(renamed(source, "total", "sum")).toBe(
+      block('test "t"', "  expect no error on sum", "  expect sum not empty", "  expect sum readonly")
+    );
   });
 
   it("is renamed in a plain formula and a backticked one, keeping the ticks", () => {
-    const source = block('test "f"', "  expect total + 1 = 6", "  expect `total` > 3", "  expect count(selected(total)) = 2");
-    expect(renamed(source, "total", "sum")).toBe(block('test "f"', "  expect sum + 1 = 6", "  expect `sum` > 3", "  expect count(selected(sum)) = 2"));
+    const source = block(
+      'test "f"',
+      "  expect total + 1 = 6",
+      "  expect `total` > 3",
+      "  expect count(selected(total)) = 2"
+    );
+    expect(renamed(source, "total", "sum")).toBe(
+      block('test "f"', "  expect sum + 1 = 6", "  expect `sum` > 3", "  expect count(selected(sum)) = 2")
+    );
   });
 
   it("leaves a longer name, a string, a comment and a name of another namespace alone", () => {
@@ -80,17 +99,28 @@ describe("a top-level field", () => {
 
   it("keeps indentation, trailing comments and the other lines byte for byte", () => {
     const source = block('test "keep"   # header total', "", "    set total = 1   # total", "\tset other = 2");
-    expect(renamed(source, "total", "sum")).toBe(block('test "keep"   # header total', "", "    set sum = 1   # total", "\tset other = 2"));
+    expect(renamed(source, "total", "sum")).toBe(
+      block('test "keep"   # header total', "", "    set sum = 1   # total", "\tset other = 2")
+    );
   });
 
   it("renames every occurrence on a line, back to front", () => {
     const source = block('test "twice"', "  expect total = total + total");
-    expect(renamed(source, "total", "grand_total")).toBe(block('test "twice"', "  expect grand_total = grand_total + grand_total"));
+    expect(renamed(source, "total", "grand_total")).toBe(
+      block('test "twice"', "  expect grand_total = grand_total + grand_total")
+    );
   });
 
   it("reads the `to` shorter or longer than the `from` without shifting later spans", () => {
-    const source = block('test "t"', "  set a_very_long_name = 1", "  expect a_very_long_name = 1", "  expect a_very_long_name visible");
-    expect(renamed(source, "a_very_long_name", "x")).toBe(block('test "t"', "  set x = 1", "  expect x = 1", "  expect x visible"));
+    const source = block(
+      'test "t"',
+      "  set a_very_long_name = 1",
+      "  expect a_very_long_name = 1",
+      "  expect a_very_long_name visible"
+    );
+    expect(renamed(source, "a_very_long_name", "x")).toBe(
+      block('test "t"', "  set x = 1", "  expect x = 1", "  expect x visible")
+    );
   });
 });
 
@@ -104,18 +134,28 @@ describe("a row field", () => {
       "  expect items[1].qty required"
     );
     expect(renamed(source, "qty", "amount")).toBe(
-      block('test "rows"', "  add row to items", "  set items[0].amount = 3", "  expect items[0].amount = 3", "  expect items[1].amount required")
+      block(
+        'test "rows"',
+        "  add row to items",
+        "  set items[0].amount = 3",
+        "  expect items[0].amount = 3",
+        "  expect items[1].amount required"
+      )
     );
   });
 
   it("is renamed in the keys of add row to items with qty = 2", () => {
-    const source = block('test "rows"', "  add row to items with qty = 2, sku = \"A\"", "  expect rows of items = 1");
-    expect(renamed(source, "qty", "amount")).toBe(block('test "rows"', '  add row to items with amount = 2, sku = "A"', "  expect rows of items = 1"));
+    const source = block('test "rows"', '  add row to items with qty = 2, sku = "A"', "  expect rows of items = 1");
+    expect(renamed(source, "qty", "amount")).toBe(
+      block('test "rows"', '  add row to items with amount = 2, sku = "A"', "  expect rows of items = 1")
+    );
   });
 
   it("is renamed in a data container's path", () => {
     const source = block('test "c"', '  set applicant.email = "a@b.c"', "  expect applicant.email visible");
-    expect(renamed(source, "email", "mail")).toBe(block('test "c"', '  set applicant.mail = "a@b.c"', "  expect applicant.mail visible"));
+    expect(renamed(source, "email", "mail")).toBe(
+      block('test "c"', '  set applicant.mail = "a@b.c"', "  expect applicant.mail visible")
+    );
   });
 });
 
@@ -182,13 +222,17 @@ describe("the block", () => {
   });
 
   it("changes nothing when the only source that names the field does not parse", () => {
-    expect(renameInTests(tests(block('test "bad"', "  expect total visible", "  frobnicate total")), "total", "sum", [])).toBeUndefined();
+    expect(
+      renameInTests(tests(block('test "bad"', "  expect total visible", "  frobnicate total")), "total", "sum", [])
+    ).toBeUndefined();
   });
 
   it("reads a plugin function's signature when parsing, so a formula that calls it is followed", () => {
     const source = block('test "plugin"', "  expect shout(total) = 1");
     expect(renamed(source, "total", "sum")).toBeUndefined();
-    expect(renamed(source, "total", "sum", [{ name: "shout", min: 1, max: 1 }])).toBe(block('test "plugin"', "  expect shout(sum) = 1"));
+    expect(renamed(source, "total", "sum", [{ name: "shout", min: 1, max: 1 }])).toBe(
+      block('test "plugin"', "  expect shout(sum) = 1")
+    );
   });
 
   it("follows a field in a change line", () => {
@@ -237,11 +281,18 @@ describe("a page", () => {
   });
 
   it("leaves the exit of path ends at alone, and renames the same id on another line", () => {
-    const source = block('test "exit"', "  expect path ends at stop", "  expect page = stop", "  expect path = (home, stop)");
+    const source = block(
+      'test "exit"',
+      "  expect path ends at stop",
+      "  expect page = stop",
+      "  expect path = (home, stop)"
+    );
     expect(renamedKind(source, "stop", "done", "page")).toBe(
       block('test "exit"', "  expect path ends at stop", "  expect page = done", "  expect path = (home, done)")
     );
-    expect(renamedKind(block('test "exit"', "  expect path ends at stop", "  expect path ends"), "stop", "done", "page")).toBeUndefined();
+    expect(
+      renamedKind(block('test "exit"', "  expect path ends at stop", "  expect path ends"), "stop", "done", "page")
+    ).toBeUndefined();
   });
 
   it("never touches a field that has the page's id", () => {
@@ -255,19 +306,33 @@ describe("a page", () => {
       "  go to about"
     );
     expect(renamedKind(source, "about", "who", "page")).toBe(
-      block('test "same id"', "  set about = 1", "  expect about visible", "  expect about = 1", "  expect page = who", "  expect who on path", "  go to who")
+      block(
+        'test "same id"',
+        "  set about = 1",
+        "  expect about visible",
+        "  expect about = 1",
+        "  expect page = who",
+        "  expect who on path",
+        "  go to who"
+      )
     );
   });
 
   it("is not renamed by a path rename, and a path rename leaves page ids alone", () => {
     const source = block('test "t"', "  set about = 1", "  go to about", "  expect page = about");
-    expect(renamed(source, "about", "who")).toBe(block('test "t"', "  set who = 1", "  go to about", "  expect page = about"));
-    expect(renameInTests(tests(source), "about", "who", [], { kind: "path" })?.scenarios[0]!.source).toBe(renamed(source, "about", "who"));
+    expect(renamed(source, "about", "who")).toBe(
+      block('test "t"', "  set who = 1", "  go to about", "  expect page = about")
+    );
+    expect(renameInTests(tests(source), "about", "who", [], { kind: "path" })?.scenarios[0]!.source).toBe(
+      renamed(source, "about", "who")
+    );
   });
 
   it("matches a whole id only: a longer page id and a segment of a dotted one stay", () => {
     const source = block('test "ids"', "  go to about_us", "  go to about", "  expect path = (about.us, about)");
-    expect(renamedKind(source, "about", "who", "page")).toBe(block('test "ids"', "  go to about_us", "  go to who", "  expect path = (about.us, who)"));
+    expect(renamedKind(source, "about", "who", "page")).toBe(
+      block('test "ids"', "  go to about_us", "  go to who", "  expect path = (about.us, who)")
+    );
   });
 
   it("leaves a given journey alone and keeps strings, comments and layouts", () => {
@@ -282,7 +347,9 @@ describe("a page", () => {
 
   it("renames every occurrence on a line, back to front, whatever the lengths", () => {
     const source = block('test "t"', "  expect path = (a, a, a)", "  go to a");
-    expect(renamedKind(source, "a", "long-page-name", "page")).toBe(block('test "t"', "  expect path = (long-page-name, long-page-name, long-page-name)", "  go to long-page-name"));
+    expect(renamedKind(source, "a", "long-page-name", "page")).toBe(
+      block('test "t"', "  expect path = (long-page-name, long-page-name, long-page-name)", "  go to long-page-name")
+    );
   });
 
   it("leaves tests alone when the new id could not be read back as one token", () => {
@@ -325,15 +392,26 @@ describe("a page", () => {
       none
     ]);
     // Another journey's default: the scenario with no given journey runs that one, so it stays.
-    expect(renameInTests(tests(plain), "details", "adult_details", [], { ...options, defaultJourneyId: "child" })).toBeUndefined();
+    expect(
+      renameInTests(tests(plain), "details", "adult_details", [], { ...options, defaultJourneyId: "child" })
+    ).toBeUndefined();
     // No default known: such a scenario follows, as it did before the journey was named.
-    expect(renameInTests(tests(plain), "details", "adult_details", [], { kind: "page", journeyId: "adult" })!.scenarios[0]!.source).toBe(block('test "default"', "  go to adult_details"));
+    expect(
+      renameInTests(tests(plain), "details", "adult_details", [], { kind: "page", journeyId: "adult" })!.scenarios[0]!
+        .source
+    ).toBe(block('test "default"', "  go to adult_details"));
   });
 });
 
 describe("a journey", () => {
   it("is renamed in given journey and nowhere else", () => {
-    const source = block('test "j"', "  given journey = main", "  go to main", "  set main = 1", "  expect page = main");
+    const source = block(
+      'test "j"',
+      "  given journey = main",
+      "  go to main",
+      "  set main = 1",
+      "  expect page = main"
+    );
     expect(renamedKind(source, "main", "primary", "journey")).toBe(
       block('test "j"', "  given journey = primary", "  go to main", "  set main = 1", "  expect page = main")
     );
@@ -372,7 +450,9 @@ describe("the reads inside an expect <formula>, which name components by id", ()
 
   it("follow a whole id only: a read that is no component's id is not a value path to rewrite", () => {
     const nested = block('test "n"', '  expect upper(applicant.email) = "X"', "  expect applicant.email visible");
-    expect(renamed(nested, "applicant", "person")).toBe(block('test "n"', '  expect upper(applicant.email) = "X"', "  expect person.email visible"));
+    expect(renamed(nested, "applicant", "person")).toBe(
+      block('test "n"', '  expect upper(applicant.email) = "X"', "  expect person.email visible")
+    );
   });
 });
 
@@ -401,14 +481,20 @@ describe("a new id the Tests language would read as something else", () => {
       expect(formula).toBe(block('test "f"', `  expect \`${to}\` + 1 = 6`));
       expect(stepOf(formula)).toMatchObject({ kind: "expectFormula" });
     }
-    const later = renamed(block('test "f"', "  expect sum(n, 1) = 6", "  expect n visible", "  set n = 1"), "n", "page");
+    const later = renamed(
+      block('test "f"', "  expect sum(n, 1) = 6", "  expect n visible", "  set n = 1"),
+      "n",
+      "page"
+    );
     expect(later).toBe(block('test "f"', "  expect sum(page, 1) = 6", "  expect page visible", "  set page = 1"));
   });
 
   it("keeps a list value check a value check, a set compared as one, into a word and out again", async () => {
     const source = block('test "t"', '  set tags = ("a", "b")', '  expect tags = ("b", "a")', '  expect tags != ("a")');
     const into = renamed(source, "tags", "page")!;
-    expect(into).toBe(block('test "t"', '  set page = ("a", "b")', '  expect `page` = ("b", "a")', '  expect `page` != ("a")'));
+    expect(into).toBe(
+      block('test "t"', '  set page = ("a", "b")', '  expect `page` = ("b", "a")', '  expect `page` != ("a")')
+    );
     const parsed = kernelParseFormTests(into, []);
     expect(parsed.problems).toEqual([]);
     expect(parsed.scenarios[0]!.steps.slice(1)).toMatchObject([
@@ -424,7 +510,21 @@ describe("a new id the Tests language would read as something else", () => {
           id: "form",
           type: "form",
           configuration: {},
-          children: { content: [{ id, type: "checkboxes", configuration: { label: "Tags", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } }] }
+          children: {
+            content: [
+              {
+                id,
+                type: "checkboxes",
+                configuration: {
+                  label: "Tags",
+                  options: [
+                    { value: "a", label: "A" },
+                    { value: "b", label: "B" }
+                  ]
+                }
+              }
+            ]
+          }
         }
       } as unknown as FormDefinition;
       const runner = createTestsRunner({ definition: () => form, root: () => form.root });
@@ -435,7 +535,9 @@ describe("a new id the Tests language would read as something else", () => {
     expect(await statuses("page", into)).toBe("passed");
     // Out of the word again, the backticks go with it; into another word, they stay single.
     expect(renamed(into, "page", "tags")).toBe(source);
-    expect(renamed(into, "page", "layout")).toBe(block('test "t"', '  set layout = ("a", "b")', '  expect `layout` = ("b", "a")', '  expect `layout` != ("a")'));
+    expect(renamed(into, "page", "layout")).toBe(
+      block('test "t"', '  set layout = ("a", "b")', '  expect `layout` = ("b", "a")', '  expect `layout` != ("a")')
+    );
   });
 
   it("backticks a value check's path that a move of the data makes one of those words, and drops them when it moves off", () => {
@@ -446,6 +548,8 @@ describe("a new id the Tests language would read as something else", () => {
   });
 
   it("keeps a backticked read's own ticks, adding none", () => {
-    expect(renamed(block('test "f"', "  expect `total` > 3"), "total", "True")).toBe(block('test "f"', "  expect `True` > 3"));
+    expect(renamed(block('test "f"', "  expect `total` > 3"), "total", "True")).toBe(
+      block('test "f"', "  expect `True` > 3")
+    );
   });
 });

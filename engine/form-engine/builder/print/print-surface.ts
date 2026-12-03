@@ -59,11 +59,21 @@ import { BuilderPreviewRuntime } from "../preview/builder-preview-runtime.js";
 import { formulaSignatures } from "../formula/feel-functions.js";
 import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import { PRINT_RENDITIONS, type PrintRendition } from "../../core/schema/print.js";
-import { declaredDefaultLocale, localeDisplayName, supportedLocaleCodes } from "../../core/localization/supported-locales.js";
+import {
+  declaredDefaultLocale,
+  localeDisplayName,
+  supportedLocaleCodes
+} from "../../core/localization/supported-locales.js";
 import { defaultFormText } from "../../core/localization/form-texts.js";
 import { loadTestsPanel } from "../web-component/tests-panel-loader.js";
 import { missingSlotPaths, printValuePaths } from "./print-slot-bindings.js";
-import { confirmRemoteContent, holdRemoteImages, isRemoteContentConfirmed, onRemoteContentConfirmed, pageOf } from "../web-component/remote-images.js";
+import {
+  confirmRemoteContent,
+  holdRemoteImages,
+  isRemoteContentConfirmed,
+  onRemoteContentConfirmed,
+  pageOf
+} from "../web-component/remote-images.js";
 import {
   PRINT_SLOTS,
   clearComponentPrintEdits,
@@ -89,8 +99,22 @@ import {
   type PrintSlotInsert,
   type PrintSlotName
 } from "./print-settings-model.js";
-import { readPastedAnswers, readReceiptData, readSampleSourceValue, sampleSourceValue, type PastedReading, type PrintSampleSource } from "./print-samples.js";
-import { PRINT_PAPERS, PrintPreview, measurePrintDocument, type PrintMeasurer, type PrintPaper, type PrintShown } from "./print-preview.js";
+import {
+  readPastedAnswers,
+  readReceiptData,
+  readSampleSourceValue,
+  sampleSourceValue,
+  type PastedReading,
+  type PrintSampleSource
+} from "./print-samples.js";
+import {
+  PRINT_PAPERS,
+  PrintPreview,
+  measurePrintDocument,
+  type PrintMeasurer,
+  type PrintPaper,
+  type PrintShown
+} from "./print-preview.js";
 import { isRecord } from "../../core/util/values.js";
 import { formLoad, hold, holds } from "../held.js";
 
@@ -300,7 +324,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   private subscribe(): void {
     this.unsubscribe?.();
-    this.unsubscribe = this.ctrl?.on("change", (detail) => this.onControllerChange(detail as BuilderChangeEvent | undefined));
+    this.unsubscribe = this.ctrl?.on("change", (detail) =>
+      this.onControllerChange(detail as BuilderChangeEvent | undefined)
+    );
   }
 
   /**
@@ -493,7 +519,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   private pageNumberWords(): { pageNumber: string } {
     const controller = this.ctrl;
     const locale = declaredDefaultLocale(controller?.localization()) ?? "en";
-    const words = controller ? { translations: controller.translations(), catalog: controller.translationCatalog() } : undefined;
+    const words = controller
+      ? { translations: controller.translations(), catalog: controller.translationCatalog() }
+      : undefined;
     return { pageNumber: defaultFormText("printPageNumber", locale, words) ?? "" };
   }
 
@@ -593,8 +621,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     for (const element of this.root.querySelectorAll<HTMLElement>("[data-print-placeholder]")) {
       element.setAttribute("placeholder", this.t(element.dataset.printPlaceholder as BuilderTextKey));
     }
-    this.root.querySelector<HTMLElement>("[data-print-scroller]")?.setAttribute("aria-label", this.t("printing.sheet.label"));
-    this.root.querySelector<HTMLElement>("[data-print-toolbar]")?.setAttribute("aria-label", this.t("printing.toolbar"));
+    this.root
+      .querySelector<HTMLElement>("[data-print-scroller]")
+      ?.setAttribute("aria-label", this.t("printing.sheet.label"));
+    this.root
+      .querySelector<HTMLElement>("[data-print-toolbar]")
+      ?.setAttribute("aria-label", this.t("printing.toolbar"));
     // The sheet's frames are named in the builder's language as it stands.
     this.preview?.retitle();
     this.paintSettings();
@@ -614,7 +646,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (!active) {
       return undefined;
     }
-    const name = active.getAttributeNames().find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
+    const name = active
+      .getAttributeNames()
+      .find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
     if (!name) {
       return undefined;
     }
@@ -697,13 +731,18 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   /** The open menu drawn as it stands, across the card's paints (drawn shut, it is opened by script). */
   private syncInsertMenu(): void {
-    if (this.insertOpen !== undefined && !this.root.querySelector(`[data-print-insert-menu="${cssString(this.insertOpen)}"]`)) {
+    if (
+      this.insertOpen !== undefined &&
+      !this.root.querySelector(`[data-print-insert-menu="${cssString(this.insertOpen)}"]`)
+    ) {
       this.closeInsertMenu();
     }
     for (const menu of this.root.querySelectorAll<HTMLElement>("[data-print-insert-menu]")) {
       const open = menu.dataset.printInsertMenu === this.insertOpen;
       menu.hidden = !open;
-      this.root.querySelector(`[data-print-insert="${cssString(menu.dataset.printInsertMenu!)}"]`)?.setAttribute("aria-expanded", String(open));
+      this.root
+        .querySelector(`[data-print-insert="${cssString(menu.dataset.printInsertMenu!)}"]`)
+        ?.setAttribute("aria-expanded", String(open));
     }
   }
 
@@ -734,7 +773,10 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   /** A click outside the open menu and its button puts the menu away. */
   private readonly onInsertOutside = (event: Event): void => {
-    const wrap = this.insertOpen !== undefined ? this.root.querySelector(`[data-print-insert-wrap="${cssString(this.insertOpen)}"]`) : null;
+    const wrap =
+      this.insertOpen !== undefined
+        ? this.root.querySelector(`[data-print-insert-wrap="${cssString(this.insertOpen)}"]`)
+        : null;
     if (!wrap || !event.composedPath().includes(wrap)) {
       this.closeInsertMenu();
     }
@@ -753,7 +795,8 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       return false;
     }
     const id = this.insertOpen;
-    const menu = id !== undefined ? this.root.querySelector<HTMLElement>(`[data-print-insert-menu="${cssString(id)}"]`) : null;
+    const menu =
+      id !== undefined ? this.root.querySelector<HTMLElement>(`[data-print-insert-menu="${cssString(id)}"]`) : null;
     if (id === undefined || !menu || !target || !menu.contains(target)) {
       return false;
     }
@@ -771,7 +814,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
       event.preventDefault();
-      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? items.length - 1
+            : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
       return true;
     }
@@ -784,13 +832,20 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     template.innerHTML = html;
     const active = this.staleTyping ? undefined : this.root.activeElement;
     for (const fresh of template.content.querySelectorAll<HTMLInputElement>("input[type=text], input[type=number]")) {
-      const name = fresh.getAttributeNames().find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
+      const name = fresh
+        .getAttributeNames()
+        .find((attribute) => attribute.startsWith("data-") && attribute !== "data-control");
       if (!name) {
         continue;
       }
       const selector = `input[${name}="${(fresh.getAttribute(name) ?? "").replace(/["\\]/g, "\\$&")}"]`;
       const live = card.querySelector<HTMLInputElement>(selector);
-      if (live && live !== active && !this.writeTimers.has(this.writeKeyOf(live)) && live.value !== fresh.getAttribute("value")) {
+      if (
+        live &&
+        live !== active &&
+        !this.writeTimers.has(this.writeKeyOf(live)) &&
+        live.value !== fresh.getAttribute("value")
+      ) {
         live.value = fresh.getAttribute("value") ?? "";
       }
     }
@@ -827,7 +882,10 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   /** A slot's note naming the answers it reads that no field holds (`missingSlotPaths`), hidden when there are none. */
   private paintSlotMissing(note: HTMLElement, names: readonly string[]): void {
     note.hidden = names.length === 0;
-    note.textContent = names.length === 0 ? "" : this.t("printing.slot.missing", { names: names.map((name) => `{{${name}}}`).join(", ") });
+    note.textContent =
+      names.length === 0
+        ? ""
+        : this.t("printing.slot.missing", { names: names.map((name) => `{{${name}}}`).join(", ") });
   }
 
   /** The scale box's problem and its `aria-invalid`, read from what the box holds now (typed, or the form's value taken in place). */
@@ -855,9 +913,19 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
         <span class="row-text"><span>${esc(this.t(`printing.version.${rendition}`))}</span><span class="muted small">${esc(this.t(`printing.version.${rendition}.note`))}</span></span></label>`;
     }).join("");
     const defaults = view.offered
-      .map((rendition) => `<option value="${rendition}"${rendition === view.defaultRendition ? " selected" : ""}>${esc(this.t(`printing.version.${rendition}`))}</option>`)
+      .map(
+        (rendition) =>
+          `<option value="${rendition}"${rendition === view.defaultRendition ? " selected" : ""}>${esc(this.t(`printing.version.${rendition}`))}</option>`
+      )
       .join("");
-    const fields = this.ctrl ? printFieldOptions(this.ctrl.snapshot(), this.ctrl.currentLocale(), this.ctrl.definitionKinds(), labelSourcesOf(this.ctrl)) : [];
+    const fields = this.ctrl
+      ? printFieldOptions(
+          this.ctrl.snapshot(),
+          this.ctrl.currentLocale(),
+          this.ctrl.definitionKinds(),
+          labelSourcesOf(this.ctrl)
+        )
+      : [];
     const valuePaths = this.ctrl ? printValuePaths(this.ctrl.snapshot()) : [];
     const slotRows = view.slots
       .map((slot) => {
@@ -893,13 +961,23 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
         </div>`;
       })
       .join("");
-    const entries = this.ctrl ? componentPrintEntries(this.ctrl.snapshot(), this.ctrl.currentLocale(), labelSourcesOf(this.ctrl)) : [];
+    const entries = this.ctrl
+      ? componentPrintEntries(this.ctrl.snapshot(), this.ctrl.currentLocale(), labelSourcesOf(this.ctrl))
+      : [];
     const entryWords = (entry: (typeof entries)[number]): string =>
       [
         entry.settings.breakBefore ? this.t("printing.breaks.breakBefore") : undefined,
         entry.settings.keepTogether ? this.t("printing.breaks.keepTogether") : undefined,
-        entry.settings.on === "screen" ? this.t("printing.breaks.on.screen") : entry.settings.on === "paper" ? this.t("printing.breaks.on.paper") : undefined,
-        entry.settings.show === "always" ? this.t("printing.breaks.show.always") : entry.settings.show === "answered" ? this.t("printing.breaks.show.answered") : undefined
+        entry.settings.on === "screen"
+          ? this.t("printing.breaks.on.screen")
+          : entry.settings.on === "paper"
+            ? this.t("printing.breaks.on.paper")
+            : undefined,
+        entry.settings.show === "always"
+          ? this.t("printing.breaks.show.always")
+          : entry.settings.show === "answered"
+            ? this.t("printing.breaks.show.answered")
+            : undefined
       ]
         .filter((word): word is string => word !== undefined)
         .join(" · ");
@@ -956,7 +1034,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
    */
   private pickerHtml(): string {
     const controller = this.ctrl!;
-    const entries = printPickerEntries(controller.snapshot(), controller.currentLocale(), controller.definitionKinds(), labelSourcesOf(controller));
+    const entries = printPickerEntries(
+      controller.snapshot(),
+      controller.currentLocale(),
+      controller.definitionKinds(),
+      labelSourcesOf(controller)
+    );
     const options = entries
       .map(
         (entry) =>
@@ -971,7 +1054,13 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     const controller = this.ctrl!;
     const node = findNode(controller.snapshot(), id)!;
     const section = controller.inspectorModel(id)?.sections.find((entry) => entry.id === "print");
-    const rows = section ? inspectorSectionRowsHtml(section, { problems: controller.problemsOf(id), words: this.words.options(), openHelp: this.openHelp }) : "";
+    const rows = section
+      ? inspectorSectionRowsHtml(section, {
+          problems: controller.problemsOf(id),
+          words: this.words.options(),
+          openHelp: this.openHelp
+        })
+      : "";
     return `<section class="card group">
         <button type="button" class="btn small back" data-print-back aria-label="${esc(this.t("printing.component.backLabel"))}">‹ ${esc(this.t("printing.component.back"))}</button>
         <div data-print-component="${esc(id)}">
@@ -992,7 +1081,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
 
   private printLocale(): string {
     const locales = this.locales();
-    return this.localeChoice !== undefined && locales.includes(this.localeChoice) ? this.localeChoice : (this.ctrl?.currentLocale() ?? locales[0] ?? "en");
+    return this.localeChoice !== undefined && locales.includes(this.localeChoice)
+      ? this.localeChoice
+      : (this.ctrl?.currentLocale() ?? locales[0] ?? "en");
   }
 
   private sampleOptionsHtml(): string {
@@ -1001,14 +1092,21 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       const optionValue = sampleSourceValue(source);
       return `<option value="${esc(optionValue)}"${optionValue === value ? " selected" : ""}>${esc(label)}</option>`;
     };
-    const parts = [option({ kind: "none" }, this.t("printing.sample.none")), option({ kind: "try" }, this.t("printing.sample.try"))];
+    const parts = [
+      option({ kind: "none" }, this.t("printing.sample.none")),
+      option({ kind: "try" }, this.t("printing.sample.try"))
+    ];
     if (this.testsEnabledValue) {
       const entries = this.scenarioEntries();
       parts.push(
         `<optgroup label="${esc(this.t("printing.sample.tests"))}">${
           entries.length === 0
             ? `<option value="" disabled>${esc(this.t("printing.sample.noTests"))}</option>`
-            : entries.map((entry) => option({ kind: "scenario", id: entry.id }, this.t("printing.sample.test", { name: entry.name }))).join("")
+            : entries
+                .map((entry) =>
+                  option({ kind: "scenario", id: entry.id }, this.t("printing.sample.test", { name: entry.name }))
+                )
+                .join("")
         }</optgroup>`
       );
     }
@@ -1025,13 +1123,17 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     const locales = this.locales();
     const locale = this.printLocale();
     const versions = PRINT_RENDITIONS.map(
-      (entry) => `<button type="button" data-print-version="${entry}" aria-pressed="${entry === rendition}">${esc(this.t(`printing.version.short.${entry}`))}</button>`
+      (entry) =>
+        `<button type="button" data-print-version="${entry}" aria-pressed="${entry === rendition}">${esc(this.t(`printing.version.short.${entry}`))}</button>`
     ).join("");
     const languages =
       locales.length < 2
         ? ""
         : `<label class="field"><span class="field-label">${esc(this.t("printing.language"))}</span><select data-print-locale>${locales
-            .map((code) => `<option value="${esc(code)}"${code === locale ? " selected" : ""}>${esc(localeDisplayName(code))}</option>`)
+            .map(
+              (code) =>
+                `<option value="${esc(code)}"${code === locale ? " selected" : ""}>${esc(localeDisplayName(code))}</option>`
+            )
             .join("")}</select></label>`;
     const empty = !this.ctrl || !hasContent(this.ctrl.snapshot());
     const html = `<span class="seg" role="group" aria-label="${esc(this.t("printing.version.group"))}">${versions}</span>
@@ -1046,11 +1148,18 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     // What the preview is drawn with sits in its own card beside the settings, not on the bar.
     const tools = `<label class="field"><span class="field-label">${esc(this.t("printing.sample.label"))}</span><select data-print-sample>${this.sampleOptionsHtml()}</select></label>
       ${languages}
-      <label class="field"><span class="field-label">${esc(this.t("printing.paper"))}</span><select data-print-paper>${(Object.keys(PRINT_PAPERS) as PrintPaper[])
-        .map((paper) => `<option value="${paper}"${paper === this.paper ? " selected" : ""}>${esc(this.t(`printing.paper.${paper}`))}</option>`)
+      <label class="field"><span class="field-label">${esc(this.t("printing.paper"))}</span><select data-print-paper>${(
+        Object.keys(PRINT_PAPERS) as PrintPaper[]
+      )
+        .map(
+          (paper) =>
+            `<option value="${paper}"${paper === this.paper ? " selected" : ""}>${esc(this.t(`printing.paper.${paper}`))}</option>`
+        )
         .join("")}</select></label>
       <button type="button" class="btn small receipt-toggle tool-toggle" data-print-receipt-toggle aria-expanded="${this.receiptOpen}" aria-controls="print-receipt-field">${esc(this.t("printing.receipt.toggle"))}${
-        this.receiptText.trim() !== "" ? `<span class="receipt-dot" data-print-receipt-set aria-hidden="true"></span><span class="sr-only">${esc(this.t("printing.receipt.set"))}</span>` : ""
+        this.receiptText.trim() !== ""
+          ? `<span class="receipt-dot" data-print-receipt-set aria-hidden="true"></span><span class="sr-only">${esc(this.t("printing.receipt.set"))}</span>`
+          : ""
       }</button>`;
     const key = `${html}\u0000${tools}`;
     if (key !== this.toolbarKey) {
@@ -1073,7 +1182,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     // A form with nothing to print counts no pages, whatever sheet was drawn before it emptied.
     const shown = this.ctrl && hasContent(this.ctrl.snapshot()) ? this.preview?.shown : undefined;
     if (pages) {
-      pages.textContent = shown ? this.words.plural("printing.pages", shown.pagination.pages, { paper: this.t(`printing.paper.${this.paper}`) }) : "";
+      pages.textContent = shown
+        ? this.words.plural("printing.pages", shown.pagination.pages, { paper: this.t(`printing.paper.${this.paper}`) })
+        : "";
     }
   }
 
@@ -1094,11 +1205,26 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       receipt.hidden = !this.receiptOpen;
     }
     box.hidden = !showPasted && !this.receiptOpen;
-    this.paintReading("[data-print-pasted]", "[data-print-pasted-error]", this.sample.kind === "pasted" ? readPastedAnswers(this.pastedText) : { empty: true }, "pasted");
-    this.paintReading("[data-print-receipt]", "[data-print-receipt-error]", readReceiptData(this.receiptText), "receipt");
+    this.paintReading(
+      "[data-print-pasted]",
+      "[data-print-pasted-error]",
+      this.sample.kind === "pasted" ? readPastedAnswers(this.pastedText) : { empty: true },
+      "pasted"
+    );
+    this.paintReading(
+      "[data-print-receipt]",
+      "[data-print-receipt-error]",
+      readReceiptData(this.receiptText),
+      "receipt"
+    );
   }
 
-  private paintReading(boxSelector: string, errorSelector: string, reading: PastedReading<unknown>, kind: "pasted" | "receipt"): void {
+  private paintReading(
+    boxSelector: string,
+    errorSelector: string,
+    reading: PastedReading<unknown>,
+    kind: "pasted" | "receipt"
+  ): void {
     const box = this.root.querySelector<HTMLTextAreaElement>(boxSelector);
     const error = this.root.querySelector<HTMLElement>(errorSelector);
     const failed = "error" in reading;
@@ -1162,7 +1288,11 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   private loadRemotePictures(): void {
     const token = this.ctrl?.remoteLoadToken();
     const win = this.ownerDocument.defaultView;
-    if (token === undefined || typeof win?.confirm !== "function" || win.confirm(this.t("canvas.remoteConfirm")) !== true) {
+    if (
+      token === undefined ||
+      typeof win?.confirm !== "function" ||
+      win.confirm(this.t("canvas.remoteConfirm")) !== true
+    ) {
       return;
     }
     // Every view of this load hears it: the canvas shows them, and the sheet is drawn again with them.
@@ -1175,13 +1305,16 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (!notice) {
       return;
     }
-    const fell = (prepared?.fellBack !== undefined && prepared.fellBack.length > 0) || (selfCheckProblems?.length ?? 0) > 0;
+    const fell =
+      (prepared?.fellBack !== undefined && prepared.fellBack.length > 0) || (selfCheckProblems?.length ?? 0) > 0;
     const failed = this.problem !== undefined;
     notice.hidden = !fell && !failed;
     notice.textContent = failed
       ? (this.problem ?? "")
       : fell
-        ? this.t("printing.fallback", { theme: this.printThemeValue?.label ?? this.printThemeValue?.id ?? prepared?.theme ?? "" })
+        ? this.t("printing.fallback", {
+            theme: this.printThemeValue?.label ?? this.printThemeValue?.id ?? prepared?.theme ?? ""
+          })
         : "";
   }
 
@@ -1202,15 +1335,23 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (value && value.textContent !== percent) {
       value.textContent = percent;
     }
-    this.root.querySelector<HTMLElement>('[data-print-zoom="fit"]')?.setAttribute("aria-pressed", String(this.zoomChoice === "fit"));
+    this.root
+      .querySelector<HTMLElement>('[data-print-zoom="fit"]')
+      ?.setAttribute("aria-pressed", String(this.zoomChoice === "fit"));
     // − with no smaller step left, + with no larger one: still pressable, they say they do nothing.
-    this.root.querySelector<HTMLElement>('[data-print-zoom="out"]')?.setAttribute("aria-disabled", String(this.zoomStep(preview.zoom, -1) === undefined));
-    this.root.querySelector<HTMLElement>('[data-print-zoom="in"]')?.setAttribute("aria-disabled", String(this.zoomStep(preview.zoom, 1) === undefined));
+    this.root
+      .querySelector<HTMLElement>('[data-print-zoom="out"]')
+      ?.setAttribute("aria-disabled", String(this.zoomStep(preview.zoom, -1) === undefined));
+    this.root
+      .querySelector<HTMLElement>('[data-print-zoom="in"]')
+      ?.setAttribute("aria-disabled", String(this.zoomStep(preview.zoom, 1) === undefined));
   }
 
   /** The zoom step past `now` in `direction`; `undefined` at the end of the range. */
   private zoomStep(now: number, direction: 1 | -1): number | undefined {
-    return direction > 0 ? ZOOM_STEPS.find((step) => step > now + 0.001) : [...ZOOM_STEPS].reverse().find((step) => step < now - 0.001);
+    return direction > 0
+      ? ZOOM_STEPS.find((step) => step > now + 0.001)
+      : [...ZOOM_STEPS].reverse().find((step) => step < now - 0.001);
   }
 
   private stepZoom(direction: 1 | -1): void {
@@ -1301,7 +1442,10 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     this.paintSettings();
     this.preview?.markSelected(undefined);
     // Back goes to the component left, as it stands in the list, else to the picker every card has.
-    const listed = focus === "back" && left !== undefined ? this.root.querySelector<HTMLElement>(`button[data-print-show="${cssString(left)}"]`) : null;
+    const listed =
+      focus === "back" && left !== undefined
+        ? this.root.querySelector<HTMLElement>(`button[data-print-show="${cssString(left)}"]`)
+        : null;
     (listed ?? this.root.querySelector<HTMLElement>("select[data-print-pick]"))?.focus();
   }
 
@@ -1355,14 +1499,17 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       const label = this.labelOf(id);
       // The entry leaves the list: focus goes on to the next entry's Clear, else the one before.
       const entry = clear.closest("[data-print-entry]");
-      const neighbour = (entry?.nextElementSibling ?? entry?.previousElementSibling)?.querySelector<HTMLElement>("[data-print-clear]")?.dataset.printClear;
+      const neighbour = (entry?.nextElementSibling ?? entry?.previousElementSibling)?.querySelector<HTMLElement>(
+        "[data-print-clear]"
+      )?.dataset.printClear;
       this.flushWrites();
       controller.setProperties(clearComponentPrintEdits(id));
       this.say(this.t("printing.say.cleared", { label }));
       // The change painted the card at once; the list's "none" line takes focus once it is empty.
       const next =
-        (neighbour !== undefined ? this.root.querySelector<HTMLElement>(`button[data-print-clear="${cssString(neighbour)}"]`) : null) ??
-        this.root.querySelector<HTMLElement>("[data-print-breaks-none]");
+        (neighbour !== undefined
+          ? this.root.querySelector<HTMLElement>(`button[data-print-clear="${cssString(neighbour)}"]`)
+          : null) ?? this.root.querySelector<HTMLElement>("[data-print-breaks-none]");
       if (next && !this.root.activeElement) {
         next.focus();
       }
@@ -1494,7 +1641,11 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       return;
     }
     if (target instanceof HTMLInputElement && target.dataset.printRendition !== undefined) {
-      const edits = renditionToggleEdits(controller.snapshot().configuration, target.dataset.printRendition as PrintRendition, target.checked);
+      const edits = renditionToggleEdits(
+        controller.snapshot().configuration,
+        target.dataset.printRendition as PrintRendition,
+        target.checked
+      );
       if (edits === undefined) {
         target.checked = true;
         this.say(this.t("printing.versions.last"));
@@ -1561,7 +1712,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (!input || choice === "") {
       return;
     }
-    const [insert, path] = choice.startsWith("field:") ? (["field", choice.slice("field:".length)] as const) : ([choice, undefined] as const);
+    const [insert, path] = choice.startsWith("field:")
+      ? (["field", choice.slice("field:".length)] as const)
+      : ([choice, undefined] as const);
     const text = insertionText(insert as PrintSlotInsert, this.pageNumberWords(), path);
     if (text === "") {
       return;
@@ -1592,7 +1745,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     if (input.dataset.printScale !== undefined) {
       return "scale";
     }
-    return input.dataset.prop !== undefined && this.selectedId !== undefined ? `prop:${this.selectedId}:${input.dataset.prop}` : "";
+    return input.dataset.prop !== undefined && this.selectedId !== undefined
+      ? `prop:${this.selectedId}:${input.dataset.prop}`
+      : "";
   }
 
   /** The form root's print settings, one undo step. */
@@ -1608,7 +1763,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
     const rootId = controller.rootId();
     try {
-      controller.setProperties(settled.map((edit) => ({ componentId: rootId, propertyPath: edit.propertyPath, value: edit.value })));
+      controller.setProperties(
+        settled.map((edit) => ({ componentId: rootId, propertyPath: edit.propertyPath, value: edit.value }))
+      );
     } catch (error) {
       this.say(error instanceof Error ? error.message : String(error));
     }
@@ -1742,7 +1899,9 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     }
     const key = this.testsKey();
     if (this.scenarios?.key === key) {
-      return this.scenarios.entries.filter((entry) => entry.scenario !== undefined).map((entry) => ({ id: entry.id, name: entry.name }));
+      return this.scenarios.entries
+        .filter((entry) => entry.scenario !== undefined)
+        .map((entry) => ({ id: entry.id, name: entry.name }));
     }
     if (!this.scenariosLoading) {
       this.scenariosLoading = true;
@@ -1820,7 +1979,10 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
    * one, once it runs (a journey that cannot run prints the form whole). `isCurrent` says whether
    * the draw that asked is still the latest: a session made for one that was overtaken is let go.
    */
-  private async makeRuntime(values: Record<string, unknown>, isCurrent: () => boolean): Promise<SampleRuntime | undefined> {
+  private async makeRuntime(
+    values: Record<string, unknown>,
+    isCurrent: () => boolean
+  ): Promise<SampleRuntime | undefined> {
     const controller = this.ctrl;
     if (!controller) {
       return undefined;
@@ -1880,7 +2042,12 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
       const element = this.ownerDocument.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
       element.addEventListener("datum-print", (event) => {
         const original = event as CustomEvent<DatumPrintDetail>;
-        const relayed = new CustomEvent<DatumPrintDetail>("datum-print", { detail: original.detail, bubbles: true, composed: true, cancelable: true });
+        const relayed = new CustomEvent<DatumPrintDetail>("datum-print", {
+          detail: original.detail,
+          bubbles: true,
+          composed: true,
+          cancelable: true
+        });
         if (!this.dispatchEvent(relayed)) {
           original.preventDefault();
         }
@@ -1959,7 +2126,11 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
     let prepared: PreparedPrint | undefined;
     let shown: PrintShown | undefined;
     try {
-      prepared = await renderer.preparePrintDocument({ rendition: this.rendition, page: { size: this.paper }, locale: this.printLocale() });
+      prepared = await renderer.preparePrintDocument({
+        rendition: this.rendition,
+        page: { size: this.paper },
+        locale: this.printLocale()
+      });
       this.problem = undefined;
     } catch (error) {
       this.problem = `${this.t("printing.failed")} ${error instanceof Error ? error.message : ""}`.trim();
@@ -1986,14 +2157,22 @@ export class DatumBuilderPrintElement extends HTMLElementBase {
   private async printTestPage(): Promise<void> {
     // Asked of the sheet on show: hidden (the workspace left, Print taken away) or another form
     // loaded while it was still drawing, there is no test page to print.
-    const ticket = hold(holds(() => this.shownValue), formLoad(() => this.ctrl));
+    const ticket = hold(
+      holds(() => this.shownValue),
+      formLoad(() => this.ctrl)
+    );
     await this.previewSettled();
     const renderer = this.rendererEl;
     if (!renderer?.runtime || !ticket()) {
       return;
     }
     try {
-      await renderer.print({ rendition: this.rendition, page: { size: this.paper }, locale: this.printLocale(), prepare: (parsed) => this.holdPictures(parsed) });
+      await renderer.print({
+        rendition: this.rendition,
+        page: { size: this.paper },
+        locale: this.printLocale(),
+        prepare: (parsed) => this.holdPictures(parsed)
+      });
     } catch (error) {
       this.say(error instanceof Error ? error.message : String(error));
     }

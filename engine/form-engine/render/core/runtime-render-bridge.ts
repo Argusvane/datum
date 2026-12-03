@@ -204,7 +204,11 @@ export interface RuntimeRenderOptions {
  * provisional. An answer is kept per locale: a remote source answers in the locale it was asked
  * for, so a build for another language must never be drawn from the previous language's answer.
  */
-function memoizedResolver(options: RuntimeRenderOptions, inner: DataSourceResolver, locale: string): DataSourceResolver {
+function memoizedResolver(
+  options: RuntimeRenderOptions,
+  inner: DataSourceResolver,
+  locale: string
+): DataSourceResolver {
   const memo = options.answerMemo;
   if (!memo) {
     return inner;
@@ -258,7 +262,9 @@ export function buildRuntimeRenderOutput(
     ...current,
     values: presentation
       ? current.values
-      : ((mode === "interactive" ? undefined : runtime.printableValues?.()) ?? runtime.formValues?.() ?? current.values),
+      : ((mode === "interactive" ? undefined : runtime.printableValues?.()) ??
+        runtime.formValues?.() ??
+        current.values),
     locale: options.locale ?? current.locale
   };
   // Nor is an own node drawn there: an alias's errors are the form field's it fills, once, and
@@ -277,18 +283,20 @@ export function buildRuntimeRenderOutput(
     resolver: memoizedResolver(
       options,
       createHostDataSourceResolver(
-      runtime,
-      options.dataSources,
-      // A host's data source answers the form's components, and a worked-out value's copy (it
-      // carries the form field's configuration); a presentation's own field names none.
-      presentation
-        ? () => ({
-            find: (id: string) =>
-              presentation.ownIds.has(id) && !presentation.workedOutComponents.has(id) ? undefined : presentation.tree.find(id)
-          })
-        : () => runtime.componentTree(),
-      // A render in another language asks its sources in that language too.
-      options.locale
+        runtime,
+        options.dataSources,
+        // A host's data source answers the form's components, and a worked-out value's copy (it
+        // carries the form field's configuration); a presentation's own field names none.
+        presentation
+          ? () => ({
+              find: (id: string) =>
+                presentation.ownIds.has(id) && !presentation.workedOutComponents.has(id)
+                  ? undefined
+                  : presentation.tree.find(id)
+            })
+          : () => runtime.componentTree(),
+        // A render in another language asks its sources in that language too.
+        options.locale
       ),
       state.locale
     ),
@@ -307,9 +315,7 @@ export function buildRuntimeRenderOutput(
     ...(options.errorPresentation ? { errorPresentation: options.errorPresentation } : {}),
     // Beneath a host's own setting: the form's say on whether the first error takes focus.
     ...(definitionFocusFirstError !== undefined ? { definitionFocusFirstError } : {}),
-    ...(options.accessibilityOptions
-      ? { accessibilityOptions: options.accessibilityOptions }
-      : {}),
+    ...(options.accessibilityOptions ? { accessibilityOptions: options.accessibilityOptions } : {}),
     ...(options.wording ? { wording: options.wording } : {}),
     ...(options.interactiveQueryByComponentId
       ? { interactiveQueryByComponentId: options.interactiveQueryByComponentId }

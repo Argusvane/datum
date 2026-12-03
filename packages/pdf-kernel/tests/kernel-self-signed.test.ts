@@ -5,17 +5,30 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ecdsaSignatureToDer, mintSelfSignedCertificate, parseCertificate, verifySelfSignedCertificate } from "../src/index.js";
+import {
+  ecdsaSignatureToDer,
+  mintSelfSignedCertificate,
+  parseCertificate,
+  verifySelfSignedCertificate
+} from "../src/index.js";
 import { hasOpenssl } from "./signing-fixtures.js";
 
 const subtle = globalThis.crypto.subtle;
 
-async function p256(): Promise<{ spki: Uint8Array; sign: (tbs: Uint8Array) => Promise<Uint8Array>; publicKey: CryptoKey }> {
-  const pair = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+async function p256(): Promise<{
+  spki: Uint8Array;
+  sign: (tbs: Uint8Array) => Promise<Uint8Array>;
+  publicKey: CryptoKey;
+}> {
+  const pair = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify"
+  ])) as CryptoKeyPair;
   return {
     spki: new Uint8Array(await subtle.exportKey("spki", pair.publicKey)),
     publicKey: pair.publicKey,
-    sign: async (tbs) => new Uint8Array(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, tbs as BufferSource))
+    sign: async (tbs) =>
+      new Uint8Array(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, tbs as BufferSource))
   };
 }
 
@@ -104,7 +117,13 @@ describe("mintSelfSignedCertificate", () => {
       }
       throw new Error("no r‖s started with 0x30 in 8192 signatures");
     };
-    const der = await mintSelfSignedCertificate({ spki: key.spki, subject: { commonName: "Sequence tag" }, notBefore: "2026-01-01T00:00:00.000Z", notAfter: "2027-01-01T00:00:00.000Z", sign });
+    const der = await mintSelfSignedCertificate({
+      spki: key.spki,
+      subject: { commonName: "Sequence tag" },
+      notBefore: "2026-01-01T00:00:00.000Z",
+      notAfter: "2027-01-01T00:00:00.000Z",
+      sign
+    });
     expect(starts).toBe(1);
     const certificate = new X509Certificate(Buffer.from(der));
     expect(certificate.verify(certificate.publicKey)).toBe(true);
@@ -115,20 +134,36 @@ describe("mintSelfSignedCertificate", () => {
       return;
     }
     const key = await p256();
-    const der = await mintSelfSignedCertificate({ spki: key.spki, subject: { commonName: "Openssl reads me", organization: "Datum" }, notBefore: "2026-09-15T00:00:00.000Z", notAfter: "2036-09-15T00:00:00.000Z", sign: key.sign });
+    const der = await mintSelfSignedCertificate({
+      spki: key.spki,
+      subject: { commonName: "Openssl reads me", organization: "Datum" },
+      notBefore: "2026-09-15T00:00:00.000Z",
+      notAfter: "2036-09-15T00:00:00.000Z",
+      sign: key.sign
+    });
     const dir = mkdtempSync(join(tmpdir(), "datum-selfsigned-"));
     writeFileSync(join(dir, "cert.der"), Buffer.from(der));
-    const text = spawnSync("openssl", ["x509", "-inform", "DER", "-in", join(dir, "cert.der"), "-noout", "-text"], { encoding: "utf8" });
+    const text = spawnSync("openssl", ["x509", "-inform", "DER", "-in", join(dir, "cert.der"), "-noout", "-text"], {
+      encoding: "utf8"
+    });
     expect(text.status).toBe(0);
     // OpenSSL 3 prints "CN = ..." where LibreSSL prints "CN=...".
     expect(text.stdout).toMatch(/CN ?= ?Openssl reads me/);
     expect(text.stdout).toContain("ecdsa-with-SHA256");
     expect(text.stdout).toContain("CA:FALSE");
     expect(text.stdout).toContain("Digital Signature, Non Repudiation");
-    const verify = spawnSync("openssl", ["verify", "-CAfile", "/dev/stdin", join(dir, "cert.der")], { encoding: "utf8", input: spawnSync("openssl", ["x509", "-inform", "DER", "-in", join(dir, "cert.der")], { encoding: "utf8" }).stdout });
+    const verify = spawnSync("openssl", ["verify", "-CAfile", "/dev/stdin", join(dir, "cert.der")], {
+      encoding: "utf8",
+      input: spawnSync("openssl", ["x509", "-inform", "DER", "-in", join(dir, "cert.der")], { encoding: "utf8" }).stdout
+    });
     // `openssl verify` wants PEM; a self-signed leaf verifies against itself.
-    writeFileSync(join(dir, "cert.pem"), spawnSync("openssl", ["x509", "-inform", "DER", "-in", join(dir, "cert.der")], { encoding: "utf8" }).stdout);
-    const pemVerify = spawnSync("openssl", ["verify", "-CAfile", join(dir, "cert.pem"), join(dir, "cert.pem")], { encoding: "utf8" });
+    writeFileSync(
+      join(dir, "cert.pem"),
+      spawnSync("openssl", ["x509", "-inform", "DER", "-in", join(dir, "cert.der")], { encoding: "utf8" }).stdout
+    );
+    const pemVerify = spawnSync("openssl", ["verify", "-CAfile", join(dir, "cert.pem"), join(dir, "cert.pem")], {
+      encoding: "utf8"
+    });
     expect(`${pemVerify.stdout}${pemVerify.stderr}`).toContain("OK");
     void verify;
   });
@@ -151,7 +186,10 @@ function tlvOf(tag: number, body: Uint8Array): Uint8Array {
 }
 
 /** A certificate as the kernel minted one before r‖s was always read as r‖s: a signer's r‖s starting with 0x30 carried as it was. */
-async function certificateMintedTheOldWay(key: { spki: Uint8Array; sign: (tbs: Uint8Array) => Promise<Uint8Array> }): Promise<Uint8Array> {
+async function certificateMintedTheOldWay(key: {
+  spki: Uint8Array;
+  sign: (tbs: Uint8Array) => Promise<Uint8Array>;
+}): Promise<Uint8Array> {
   let tbs: Uint8Array | undefined;
   let raw: Uint8Array | undefined;
   await mintSelfSignedCertificate({
@@ -177,7 +215,13 @@ async function certificateMintedTheOldWay(key: { spki: Uint8Array; sign: (tbs: U
 describe("verifySelfSignedCertificate", () => {
   it("holds for a certificate the kernel mints, and not for one minted the old way, another key's or bytes that are no certificate", async () => {
     const key = await p256();
-    const der = await mintSelfSignedCertificate({ spki: key.spki, subject: { commonName: "Sound" }, notBefore: "2026-01-01T00:00:00.000Z", notAfter: "2027-01-01T00:00:00.000Z", sign: key.sign });
+    const der = await mintSelfSignedCertificate({
+      spki: key.spki,
+      subject: { commonName: "Sound" },
+      notBefore: "2026-01-01T00:00:00.000Z",
+      notAfter: "2027-01-01T00:00:00.000Z",
+      sign: key.sign
+    });
     expect(await verifySelfSignedCertificate(der, subtle)).toBe(true);
 
     const old = await certificateMintedTheOldWay(key);
@@ -188,7 +232,13 @@ describe("verifySelfSignedCertificate", () => {
     expect(await verifySelfSignedCertificate(old, subtle)).toBe(false);
 
     const other = await p256();
-    const borrowed = await mintSelfSignedCertificate({ spki: key.spki, subject: { commonName: "Borrowed" }, notBefore: "2026-01-01T00:00:00.000Z", notAfter: "2027-01-01T00:00:00.000Z", sign: other.sign });
+    const borrowed = await mintSelfSignedCertificate({
+      spki: key.spki,
+      subject: { commonName: "Borrowed" },
+      notBefore: "2026-01-01T00:00:00.000Z",
+      notAfter: "2027-01-01T00:00:00.000Z",
+      sign: other.sign
+    });
     expect(await verifySelfSignedCertificate(borrowed, subtle)).toBe(false);
     expect(await verifySelfSignedCertificate(new Uint8Array([0x30, 0x03, 0x02, 0x01, 0x01]), subtle)).toBe(false);
     expect(await verifySelfSignedCertificate(new Uint8Array([...der, 0]), subtle)).toBe(false);

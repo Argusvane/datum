@@ -27,7 +27,10 @@ function definition(): FormDefinition {
           {
             id: "email",
             type: "text",
-            configuration: { label: "Email", print: { show: "always", note: "Complete only if you ticked Subscribe." } },
+            configuration: {
+              label: "Email",
+              print: { show: "always", note: "Complete only if you ticked Subscribe." }
+            },
             rules: { visibleWhen: "subscribe" }
           },
           {
@@ -71,8 +74,11 @@ const has = (html: string, id: string): boolean => html.includes(`data-component
 
 /** The note printed beside a field: the basic print theme's `.dp-note` inside the field's wrapper. */
 const noteOf = (html: string, id: string): string | undefined =>
-  new DOMParser().parseFromString(html, "text/html").querySelector(`.datum-print__field[data-component-id="${id}"] .dp-note`)?.textContent ?? undefined;
-const notes = (html: string): number => new DOMParser().parseFromString(html, "text/html").querySelectorAll(".dp-note").length;
+  new DOMParser()
+    .parseFromString(html, "text/html")
+    .querySelector(`.datum-print__field[data-component-id="${id}"] .dp-note`)?.textContent ?? undefined;
+const notes = (html: string): number =>
+  new DOMParser().parseFromString(html, "text/html").querySelectorAll(".dp-note").length;
 
 describe("printing a live form", () => {
   it("prints a field a rule hides when it is set to always, with its note or the form's own", async () => {
@@ -136,7 +142,10 @@ describe("printing a journey", () => {
     expect(element.renderer!.shadowRoot!.querySelector('[data-component-id="subscribe"]')).toBeNull();
     const html = await printed(element);
     const doc = new DOMParser().parseFromString(html, "text/html");
-    expect([...doc.querySelectorAll(".dp-section--page > .dp-heading")].map((heading) => heading.textContent)).toEqual(["Who you are", "Staying in touch"]);
+    expect([...doc.querySelectorAll(".dp-section--page > .dp-heading")].map((heading) => heading.textContent)).toEqual([
+      "Who you are",
+      "Staying in touch"
+    ]);
     for (const id of ["name", "subscribe", "email", "phone"]) {
       expect(has(html, id), id).toBe(true);
     }
@@ -162,7 +171,12 @@ describe("print options on <datum-form>", () => {
     expect(html).not.toContain("Ada");
 
     // A theme of the page's own, drawing through the tag its drawers are handed.
-    const own: PrintTheme = { id: "own", label: "Own", css: "", draw: { title: (title, { html: tag }) => tag`<h1 class="own-title">${title}</h1>` } };
+    const own: PrintTheme = {
+      id: "own",
+      label: "Own",
+      css: "",
+      draw: { title: (title, { html: tag }) => tag`<h1 class="own-title">${title}</h1>` }
+    };
     element.printTheme = own;
     expect(element.printTheme).toBe(own);
     html = await printed(element);
@@ -182,7 +196,10 @@ describe("the receipt's data on paper", () => {
       root: {
         id: "root",
         type: "form",
-        configuration: { title: "Licence", print: { header: { end: "Ref {{receipt.reference}}" }, footer: { start: "Received {{receipt.receivedAt}}" } } },
+        configuration: {
+          title: "Licence",
+          print: { header: { end: "Ref {{receipt.reference}}" }, footer: { start: "Received {{receipt.receivedAt}}" } }
+        },
         children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
       }
     } as unknown as FormDefinition;
@@ -198,13 +215,19 @@ describe("the receipt's data on paper", () => {
   }
 
   /** The content of a margin box of the print document, as the renderer's sheet writes it. */
-  const marginBox = (html: string, at: string): string | undefined => new RegExp(`@${at} \\{ content: ([^;]*);`).exec(html)?.[1];
+  const marginBox = (html: string, at: string): string | undefined =>
+    new RegExp(`@${at} \\{ content: ([^;]*);`).exec(html)?.[1];
 
   it("takes the built-in confirmation's data from the reply's receipt, and prints {{receipt.reference}} in the header", async () => {
     const element = await mountWith((el) => {
       el.confirmation = true;
       el.addEventListener("datum-submit", (event) =>
-        (event as CustomEvent).detail.waitUntil(Promise.resolve({ ok: true, receipt: { reference: "GC-48213", receivedAt: "2026-03-15", agent: { name: "Clerk" } } }))
+        (event as CustomEvent).detail.waitUntil(
+          Promise.resolve({
+            ok: true,
+            receipt: { reference: "GC-48213", receivedAt: "2026-03-15", agent: { name: "Clerk" } }
+          })
+        )
       );
     });
     // Before a receipt the line reads only the receipt, so it is left off the page.
@@ -221,7 +244,9 @@ describe("the receipt's data on paper", () => {
   it("takes the whole reply when it carries no receipt object, and none from a reply that is no plain object", async () => {
     const whole = await mountWith((el) => {
       el.confirmation = true;
-      el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.resolve({ reference: "R-1", count: 2 })));
+      el.addEventListener("datum-submit", (event) =>
+        (event as CustomEvent).detail.waitUntil(Promise.resolve({ reference: "R-1", count: 2 }))
+      );
     });
     await whole.submit();
     await until(() => whole.notice !== undefined);
@@ -232,7 +257,9 @@ describe("the receipt's data on paper", () => {
     }
     const instance = await mountWith((el) => {
       el.confirmation = true;
-      el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.resolve(new Reply())));
+      el.addEventListener("datum-submit", (event) =>
+        (event as CustomEvent).detail.waitUntil(Promise.resolve(new Reply()))
+      );
     });
     await instance.submit();
     await until(() => instance.notice !== undefined);
@@ -250,10 +277,22 @@ describe("the receipt's data on paper", () => {
     for (let level = 0; level < 20; level += 1) {
       deep = { next: deep };
     }
-    const throwing = new Proxy({}, { ownKeys: () => { throw new Error("no keys"); } });
+    const throwing = new Proxy(
+      {},
+      {
+        ownKeys: () => {
+          throw new Error("no keys");
+        }
+      }
+    );
     const revocable = Proxy.revocable({}, {});
     revocable.revoke();
-    const withGetter = Object.defineProperty({ kept: true }, "boom", { enumerable: true, get: () => { throw new Error("boom"); } });
+    const withGetter = Object.defineProperty({ kept: true }, "boom", {
+      enumerable: true,
+      get: () => {
+        throw new Error("boom");
+      }
+    });
     const data = {
       reference: "GC-1",
       amount: 12.5,
@@ -278,7 +317,9 @@ describe("the receipt's data on paper", () => {
     };
     expect(() => element.setNotice({ data })).not.toThrow();
     const reduced = element.notice?.data as Record<string, unknown>;
-    expect(Object.keys(reduced).sort()).toEqual(["__proto__", "amount", "bare", "cyclic", "deep", "list", "none", "ok", "reference", "withGetter"].sort());
+    expect(Object.keys(reduced).sort()).toEqual(
+      ["__proto__", "amount", "bare", "cyclic", "deep", "list", "none", "ok", "reference", "withGetter"].sort()
+    );
     expect(reduced.reference).toBe("GC-1");
     expect(reduced.cyclic).toEqual({ name: "loop", list: [1, "two"] });
     expect(reduced.list).toEqual([1, "a", [true]]);
@@ -327,7 +368,11 @@ describe("the receipt's data on paper", () => {
     const element = await mountWith((el) => {
       el.confirmation = true;
       el.addEventListener("datum-submit", (event) =>
-        (event as CustomEvent).detail.waitUntil(Promise.resolve({ reference: "SERVER-1" }).then((reply) => (el.setNotice({ data: { reference: "PAGE-1" } }), reply)))
+        (event as CustomEvent).detail.waitUntil(
+          Promise.resolve({ reference: "SERVER-1" }).then(
+            (reply) => (el.setNotice({ data: { reference: "PAGE-1" } }), reply)
+          )
+        )
       );
     });
     await element.submit();
@@ -352,7 +397,10 @@ describe("printing in another locale through <datum-form>", () => {
   it("forwards the locale, leaving the form's own", async () => {
     const element = document.createElement("datum-form") as DatumFormElement;
     const french = definition();
-    (french as unknown as Record<string, unknown>).localization = { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] };
+    (french as unknown as Record<string, unknown>).localization = {
+      defaultLocale: "en",
+      supportedLocales: [{ code: "en" }, { code: "fr" }]
+    };
     element.definition = french;
     document.body.append(element);
     await until(() => element.renderer?.shadowRoot?.querySelector('[data-component-id="name"]'));

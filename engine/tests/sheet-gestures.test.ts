@@ -44,7 +44,18 @@ function rig(extra: Partial<SheetGestureOptions> = {}, options: { expanded?: boo
   head.append(grab, close);
   sheet.append(head);
   document.body.append(sheet);
-  sheet.getBoundingClientRect = () => ({ top: 400, bottom: 400 + (options.height ?? 300), left: 0, right: 390, width: 390, height: options.height ?? 300, x: 0, y: 400, toJSON: () => ({}) }) as DOMRect;
+  sheet.getBoundingClientRect = () =>
+    ({
+      top: 400,
+      bottom: 400 + (options.height ?? 300),
+      left: 0,
+      right: 390,
+      width: 390,
+      height: options.height ?? 300,
+      x: 0,
+      y: 400,
+      toJSON: () => ({})
+    }) as DOMRect;
   const clock = { t: 0 };
   const calls: string[] = [];
   const dispose = attachSheetGestures(sheet, {
@@ -72,7 +83,14 @@ interface PointerExtra {
 
 /** jsdom has no PointerEvent: a mouse event with the pointer fields the code reads. */
 function pointer(type: string, target: Element, x: number, y: number, extra: PointerExtra = {}): void {
-  const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true, button: extra.button ?? 0 });
+  const event = new MouseEvent(type, {
+    clientX: x,
+    clientY: y,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    button: extra.button ?? 0
+  });
   Object.defineProperties(event, {
     pointerId: { value: extra.pointerId ?? 7 },
     isPrimary: { value: extra.isPrimary ?? true },
@@ -515,7 +533,12 @@ describe("sheet gestures: a body swiped down with touch events", () => {
   it("ignores a second finger", () => {
     const r = body();
     const event = new Event("touchstart", { bubbles: true, cancelable: true });
-    Object.defineProperty(event, "touches", { value: [{ clientX: 1, clientY: 1 }, { clientX: 5, clientY: 5 }] });
+    Object.defineProperty(event, "touches", {
+      value: [
+        { clientX: 1, clientY: 1 },
+        { clientX: 5, clientY: 5 }
+      ]
+    });
     r.inner.dispatchEvent(event);
     expect(touch("touchmove", r.inner, 100, 700).defaultPrevented).toBe(false);
   });
@@ -523,7 +546,8 @@ describe("sheet gestures: a body swiped down with touch events", () => {
 
 describe("the phone styles the gestures rely on", () => {
   it("keeps the page from taking the touch of a scrim or a handle", async () => {
-    const { PHONE_SHELL_STYLES, RESULTS_SHEET_STYLES } = await import("../form-engine/builder/web-component/phone-styles.js");
+    const { PHONE_SHELL_STYLES, RESULTS_SHEET_STYLES } =
+      await import("../form-engine/builder/web-component/phone-styles.js");
     expect(PHONE_SHELL_STYLES).toMatch(/\.db-scrim \{[^}]*touch-action: none/);
     expect(PHONE_SHELL_STYLES).toMatch(/\.sheet-grab \{[^}]*touch-action: none/);
     expect(PHONE_SHELL_STYLES).toMatch(/\.sheet-head \{ touch-action: none/);

@@ -17,10 +17,25 @@ export function unitOf(value) {
   const text = String(value).trim();
   const length = LENGTH.exec(text);
   if (length) return length[2];
-  if (/^#[0-9a-f]{3,8}$/i.test(text) || /^(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(/i.test(text) || /^(transparent|currentcolor)$/i.test(text)) return "color";
+  if (
+    /^#[0-9a-f]{3,8}$/i.test(text) ||
+    /^(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch|color)\(/i.test(text) ||
+    /^(transparent|currentcolor)$/i.test(text)
+  )
+    return "color";
   if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(text)) return "number";
-  if (/^(["'][^"']+["']|[a-z][\w -]*)(\s*,\s*(["'][^"']+["']|[a-z][\w -]*))*$/i.test(text) && /[a-z]/i.test(text) && !/^\d/.test(text) && !/^(inherit|initial|unset|none|auto|normal|bold|italic)$/i.test(text)) return "font-family";
-  if (/(^|\s)(-?[\d.]+(px|rem|em)\s+){2,}.*(rgb|#|hsl)/i.test(text) || /^(inset\s+)?-?[\d.]+(px|rem)\s+-?[\d.]+(px|rem)/.test(text)) return "shadow";
+  if (
+    /^(["'][^"']+["']|[a-z][\w -]*)(\s*,\s*(["'][^"']+["']|[a-z][\w -]*))*$/i.test(text) &&
+    /[a-z]/i.test(text) &&
+    !/^\d/.test(text) &&
+    !/^(inherit|initial|unset|none|auto|normal|bold|italic)$/i.test(text)
+  )
+    return "font-family";
+  if (
+    /(^|\s)(-?[\d.]+(px|rem|em)\s+){2,}.*(rgb|#|hsl)/i.test(text) ||
+    /^(inset\s+)?-?[\d.]+(px|rem)\s+-?[\d.]+(px|rem)/.test(text)
+  )
+    return "shadow";
   return "other";
 }
 
@@ -36,13 +51,18 @@ export function lengthToPt(value, { remPt = 12, token } = {}) {
   const match = LENGTH.exec(text);
   if (!match) {
     const other = OTHER_LENGTH.test(text) || /^calc\(|^var\(|^clamp\(|^min\(|^max\(/i.test(text);
-    throw new TokenUnitError(`${other ? "unit not allowed" : "not a length"}: "${text}"${where}: a PDF theme takes px, rem or pt only`);
+    throw new TokenUnitError(
+      `${other ? "unit not allowed" : "not a length"}: "${text}"${where}: a PDF theme takes px, rem or pt only`
+    );
   }
   const amount = Number(match[1]);
   switch (match[2]) {
-    case "pt": return amount;
-    case "px": return amount * 0.75;
-    default: return amount * remPt;
+    case "pt":
+      return amount;
+    case "px":
+      return amount * 0.75;
+    default:
+      return amount * remPt;
   }
 }
 

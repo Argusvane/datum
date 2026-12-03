@@ -14,15 +14,32 @@
  * No tabs and no steps: the toolkit has neither. Datum's own draw them in the toolkit's tokens
  * (`fallbackTokens`, index.ts) and `unsupported()` reports it.
  */
-import type { AdapterEntry, GridAdapter, GridRow, GroupAdapter, LiveBinding, View } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  AdapterEntry,
+  GridAdapter,
+  GridRow,
+  GroupAdapter,
+  LiveBinding,
+  View
+} from "../../../engine/form-engine/render/live/contract.js";
 import { cls, formError, labelText, type Lit } from "./shared.js";
 
-export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: GroupAdapter; buttonGroup: GroupAdapter; dataGrid: GridAdapter; withGrid(entry: GroupAdapter): AdapterEntry } {
+export function createContainers(
+  lit: Lit,
+  datum: LiveBinding
+): {
+  fieldset: GroupAdapter;
+  buttonGroup: GroupAdapter;
+  dataGrid: GridAdapter;
+  withGrid(entry: GroupAdapter): AdapterEntry;
+} {
   const { html, nothing, ifDefined } = lit;
 
   /** Datum's generic group: its layouts (stack, row, columns) around the children. */
   const datumEntry = datum.components["fieldset"];
-  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find((adapter): adapter is GroupAdapter => adapter.kind === "group");
+  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find(
+    (adapter): adapter is GroupAdapter => adapter.kind === "group"
+  );
 
   const fieldset: GroupAdapter = {
     kind: "group",
@@ -47,7 +64,8 @@ export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: Grou
     kind: "group",
     name: "qc-button-group",
     capabilities: {},
-    template: (s) => html`<div class=${cls("qc-button-group", ...s.classNames)}>${s.eachItem((item) => item.content)}</div>`
+    template: (s) =>
+      html`<div class=${cls("qc-button-group", ...s.classNames)}>${s.eachItem((item) => item.content)}</div>`
   };
 
   const dataGrid: GridAdapter = {
@@ -57,7 +75,13 @@ export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: Grou
     // The toolkit draws no table of inputs: rows are stacked whatever the author chose, the cells keeping their labels.
     layouts: ["stacked"],
     template: (s) => {
-      const button = (offered: boolean, press: (() => void) | undefined, caption: string, row: Pick<GridRow, "label">, action: string): View =>
+      const button = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        row: Pick<GridRow, "label">,
+        action: string
+      ): View =>
         offered
           ? html`<button
               type="button"
@@ -75,7 +99,10 @@ export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: Grou
       const add = s.offers.add
         ? html`<button type="button" id=${s.addId} class="qc-button qc-secondary qc-compact" data-row-action="add" ?disabled=${s.add === undefined} @click=${() => s.add?.()}>${s.captions.add}</button>`
         : nothing;
-      const described = [s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter((id): id is string => id !== undefined);
+      const described = [
+        s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined,
+        s.errors.length > 0 ? s.errorId : undefined
+      ].filter((id): id is string => id !== undefined);
       return html`<fieldset id=${s.id} class=${cls("qc-fieldset", "datum-qc-grid", ...s.classNames)} aria-describedby=${ifDefined(described.length > 0 ? described.join(" ") : undefined)}>
         ${s.legend !== undefined ? html`<legend class=${s.hideLegend ? "qc-sr-only" : nothing}>${labelText(lit, s.legend, s.legendMark === "required")}</legend>` : nothing}
         ${s.legend !== undefined && s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="qc-description datum-qc-group-hint">${s.hint}</div>` : nothing}

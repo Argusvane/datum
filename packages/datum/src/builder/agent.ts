@@ -52,7 +52,9 @@ export function attachBuilderAgent(wrapper: DatumFormBuilderElement, signal: Abo
   };
   if (!signal.aborted) {
     wrapper.addEventListener("datum-builder-change", onChange);
-    signal.addEventListener("abort", () => wrapper.removeEventListener("datum-builder-change", onChange), { once: true });
+    signal.addEventListener("abort", () => wrapper.removeEventListener("datum-builder-change", onChange), {
+      once: true
+    });
   }
   return attach(wrapper, "builder", registrar, registration, () => host.resetUi());
 }

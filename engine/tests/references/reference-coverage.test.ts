@@ -37,7 +37,8 @@ const NOT_FOLLOWED: Readonly<Record<string, string>> = {
   "FormDefinition.tests": "the tests' block; its references are the test kinds",
   "FormDefinition.translations": "the translations map; its references are the translation kinds",
   // A component's own storage, which moves with it: no other component is named.
-  "CollectionBinding.collectionPath": "the section's own entries' place, which follows its own id (`followCollectionPath`)",
+  "CollectionBinding.collectionPath":
+    "the section's own entries' place, which follows its own id (`followCollectionPath`)",
   // Words, not names: a title or a description may say anything.
   "Journey.name": "the journey's name, words",
   "Journey.texts": "the journey's own words",
@@ -63,7 +64,23 @@ const NOT_FOLLOWED: Readonly<Record<string, string>> = {
 };
 
 const TYPE = /\b(RuleSource|Expression|ExpressionNode)\b/;
-const NAMES = new Set(["componentId", "collectionPath", "itemFields", "fills", "to", "when", "formula", "expression", "path", "labels", "defaultJourneyId", "components", "lang", "field", "pdfField"]);
+const NAMES = new Set([
+  "componentId",
+  "collectionPath",
+  "itemFields",
+  "fills",
+  "to",
+  "when",
+  "formula",
+  "expression",
+  "path",
+  "labels",
+  "defaultJourneyId",
+  "components",
+  "lang",
+  "field",
+  "pdfField"
+]);
 const SAYS = /\{\{|placeholder|value path|component id|component's id|page id|journey id|by id\b|by its id/i;
 
 interface Declaration {
@@ -84,7 +101,12 @@ function sources(): string[] {
     }
   };
   walk(join(ENGINE, "core", "schema"));
-  return [...out, join(ENGINE, "core", "form-tests", "form-test-types.ts"), join(ENGINE, "core", "localization", "translations.ts"), join(ENGINE, "core", "expressions", "expression.ts")];
+  return [
+    ...out,
+    join(ENGINE, "core", "form-tests", "form-test-types.ts"),
+    join(ENGINE, "core", "localization", "translations.ts"),
+    join(ENGINE, "core", "expressions", "expression.ts")
+  ];
 }
 
 /** The exported interfaces and type aliases of the schema's sources, by name. */
@@ -93,7 +115,9 @@ function declarations(): Map<string, Declaration> {
   for (const file of sources()) {
     const text = readFileSync(file, "utf8");
     // Where a declaration ends is found with its comments blanked out, which may hold any character.
-    const bare = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " ")).replace(/\/\/[^\n]*/g, (comment) => " ".repeat(comment.length));
+    const bare = text
+      .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
+      .replace(/\/\/[^\n]*/g, (comment) => " ".repeat(comment.length));
     const head = /export (interface|type) (\w+)(<[^>{=]*>)?(\s+extends\s+([^{]+))?\s*([{=])/g;
     let match: RegExpExecArray | null;
     while ((match = head.exec(bare)) !== null) {
@@ -190,13 +214,26 @@ function schemaFields(): string[] {
 
 function descriptorFields(): string[] {
   const out: string[] = [];
-  const flat = (fields: readonly PropertyEditorField[]): PropertyEditorField[] => fields.flatMap((field) => [field, ...flat(((field as { fields?: PropertyEditorField[] }).fields ?? []) as PropertyEditorField[])]);
+  const flat = (fields: readonly PropertyEditorField[]): PropertyEditorField[] =>
+    fields.flatMap((field) => [
+      field,
+      ...flat(((field as { fields?: PropertyEditorField[] }).fields ?? []) as PropertyEditorField[])
+    ]);
   for (const definition of [...pdfComponentDefinitions(), ...pdfTemplateComponentDefinitions()]) {
-    const fields = flat(((definition as { propertyEditor?: { fields?: PropertyEditorField[] } }).propertyEditor?.fields ?? []) as PropertyEditorField[]);
+    const fields = flat(
+      ((definition as { propertyEditor?: { fields?: PropertyEditorField[] } }).propertyEditor?.fields ??
+        []) as PropertyEditorField[]
+    );
     for (const field of fields) {
       const last = field.propertyPath.split(".").pop()!;
-      const description = typeof field.description === "string" ? field.description : JSON.stringify(field.description ?? "");
-      if (["component-selector", "path", "formula", "expression"].includes(field.type) || last === "componentId" || last === "collectionPath" || description.includes("{{")) {
+      const description =
+        typeof field.description === "string" ? field.description : JSON.stringify(field.description ?? "");
+      if (
+        ["component-selector", "path", "formula", "expression"].includes(field.type) ||
+        last === "componentId" ||
+        last === "collectionPath" ||
+        description.includes("{{")
+      ) {
         out.push(`component:${definition.type}.${field.propertyPath}`);
       }
     }
@@ -238,8 +275,16 @@ describe("the reference index covers the schema", () => {
     const found = new Set<string>();
     for (let seed = 1; seed <= 60; seed += 1) {
       const definition = generatedDefinition(seed);
-      const source = { root: definition.root, journey: definition.journey, pdf: definition.pdf, translations: definition.translations, tests: definition.tests };
-      for (const reference of collectReferences(source, undefined, (from, out) => collectTestReferences(from.tests, [], out))) {
+      const source = {
+        root: definition.root,
+        journey: definition.journey,
+        pdf: definition.pdf,
+        translations: definition.translations,
+        tests: definition.tests
+      };
+      for (const reference of collectReferences(source, undefined, (from, out) =>
+        collectTestReferences(from.tests, [], out)
+      )) {
         found.add(reference.kind);
       }
     }

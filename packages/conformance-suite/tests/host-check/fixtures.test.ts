@@ -22,7 +22,11 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
 
   it("carry the host context fixture the Java kit ships, byte for byte, as the form the host-context cases post", () => {
     const text = fixtures.hostContextFormText();
-    const form = JSON.parse(text) as { id: string; version: string; journey: { journeys: { id: string; pages: { id: string; components: string[] }[] }[] } };
+    const form = JSON.parse(text) as {
+      id: string;
+      version: string;
+      journey: { journeys: { id: string; pages: { id: string; components: string[] }[] }[] };
+    };
     expect(form.id).toBe(fixtures.HOST_CONTEXT_FORM);
     expect(form.version).toBe(fixtures.HOST_CONTEXT_VERSION);
     // The page the page-scope check names, in the journey the envelope names.
@@ -46,7 +50,9 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     expect(fixtures.form()["id"]).toBe(fixtures.FORM);
     expect(fixtures.form()["version"]).toBe(fixtures.VERSION);
     expect(fixtures.goldenErrors("CTL-02")).toEqual(["required@name"]);
-    expect((fixtures.golden() as { controls: Record<string, { accepted: boolean }> }).controls["CTL-01"]?.accepted).toBe(true);
+    expect(
+      (fixtures.golden() as { controls: Record<string, { accepted: boolean }> }).controls["CTL-01"]?.accepted
+    ).toBe(true);
     expect((fixtures.envelope("CTL-04")["submission"] as { values: { code: string } }).values.code).toBe("abc");
     expect(fixtures.wrapped(fixtures.envelope("CTL-01")).startsWith('{"document":{"versionContext":')).toBe(true);
     expect(fixtures.formText()).toContain(fixtures.SECRET_MARKER);
@@ -57,7 +63,9 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
       '{"document":{"versionContext":{"form":{"id":"datum-security-suite","version":"1"},"client":{"runtimeVersion":"x","rendererVersion":"x","schemaVersion":"1"}},' +
         '"submission":{"locale":"en","values":{"name":"","code":"AB1234","addr":{"city":"Ottawa","pick":"ok"},"tags":{"x":true,"y":false},"rows":[{"sku":"s1","n":1}]}}}}'
     );
-    expect(fixtures.codes([{ code: "required", field: "name" }, { code: "pattern" }, { code: "required", field: "name" }])).toEqual(["pattern@", "required@name"]);
+    expect(
+      fixtures.codes([{ code: "required", field: "name" }, { code: "pattern" }, { code: "required", field: "name" }])
+    ).toEqual(["pattern@", "required@name"]);
   });
 
   it("carries the hostile rule module and the stale program", () => {
@@ -76,22 +84,38 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-fixtures-"));
     try {
       let text = "";
-      const code = await runHostCheckCli(["fixtures", "--out", out], { stdout: (chunk) => void (text += chunk), stderr: () => undefined });
+      const code = await runHostCheckCli(["fixtures", "--out", out], {
+        stdout: (chunk) => void (text += chunk),
+        stderr: () => undefined
+      });
       expect(code).toBe(0);
-      expect(readFileSync(join(out, "fixture-form.json")).equals(readFileSync(join(PACKAGE_ROOT, "fixtures/endpoint-fixture.definition.json")))).toBe(true);
+      expect(
+        readFileSync(join(out, "fixture-form.json")).equals(
+          readFileSync(join(PACKAGE_ROOT, "fixtures/endpoint-fixture.definition.json"))
+        )
+      ).toBe(true);
       const second = JSON.parse(readFileSync(join(out, "fixture-form-b.json"), "utf8")) as Record<string, unknown>;
       expect(second["id"]).toBe(fixtures.FORM_B);
       expect({ ...second, id: fixtures.FORM }).toEqual(fixtures.form());
-      expect(readFileSync(join(out, "golden.json")).equals(readFileSync(join(PACKAGE_ROOT, "golden/abi-1.0.json")))).toBe(true);
-      expect(readFileSync(join(out, "hardening-rules.js")).equals(readFileSync(join(OWN, "hardening-rules.js")))).toBe(true);
-      expect(readFileSync(join(out, "stale-program.js")).equals(readFileSync(join(OWN, "stale-program.js")))).toBe(true);
-      expect(readFileSync(join(out, "fixture-pdf-theme.json")).equals(readFileSync(join(OWN, "fixture-pdf-theme.json")))).toBe(true);
+      expect(
+        readFileSync(join(out, "golden.json")).equals(readFileSync(join(PACKAGE_ROOT, "golden/abi-1.0.json")))
+      ).toBe(true);
+      expect(readFileSync(join(out, "hardening-rules.js")).equals(readFileSync(join(OWN, "hardening-rules.js")))).toBe(
+        true
+      );
+      expect(readFileSync(join(out, "stale-program.js")).equals(readFileSync(join(OWN, "stale-program.js")))).toBe(
+        true
+      );
+      expect(
+        readFileSync(join(out, "fixture-pdf-theme.json")).equals(readFileSync(join(OWN, "fixture-pdf-theme.json")))
+      ).toBe(true);
       // The host context fixture, under the name the Spring example's notes use, is the Java kit's resource byte for byte.
       const written = readFileSync(join(out, "fixture-host-context-form.json"));
       expect(written.equals(readFileSync(join(OWN, "host-context-form.json")))).toBe(true);
       expect(text).toContain("fixture-host-context-form.json");
       expect(text).toContain("X-Datum-Test-Role");
-      if (existsSync(join(JAVA_RESOURCES, "host-context-form.json"))) expect(written.equals(readFileSync(join(JAVA_RESOURCES, "host-context-form.json")))).toBe(true);
+      if (existsSync(join(JAVA_RESOURCES, "host-context-form.json")))
+        expect(written.equals(readFileSync(join(JAVA_RESOURCES, "host-context-form.json")))).toBe(true);
       expect(text).toContain("datum.forms.locations");
       expect(await runHostCheckCli(["fixtures"], { stdout: () => undefined, stderr: () => undefined })).toBe(2);
     } finally {

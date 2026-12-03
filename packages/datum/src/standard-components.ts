@@ -247,7 +247,11 @@ function selectDefinition(): ComponentDefinition {
   const base = leafDefinition("select");
   return {
     ...base,
-    createDefault: () => ({ id: "select", type: "select", configuration: { label: UNTITLED_LABEL, options: seededOptions() } }),
+    createDefault: () => ({
+      id: "select",
+      type: "select",
+      configuration: { label: UNTITLED_LABEL, options: seededOptions() }
+    }),
     capabilities: [...base.capabilities, ...choiceCapabilities()]
   };
 }
@@ -333,7 +337,8 @@ function buttonDefinition(): ComponentDefinition {
           type: "select",
           propertyPath: "signature",
           label: "Signature",
-          description: "For a submit: sign the submission with the person's passkey or security key through the host's WebAuthn signing provider.",
+          description:
+            "For a submit: sign the submission with the person's passkey or security key through the host's WebAuthn signing provider.",
           choices: BUTTON_SIGNATURE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))
         }
       ]
@@ -388,7 +393,8 @@ const FIELDSET_PROPERTY_EDITOR: NonNullable<ComponentDefinition["propertyEditor"
       type: "select",
       propertyPath: "legendMark",
       label: "Legend mark",
-      description: "Marks the legend as required or optional, in the theme's words. It does not make any field inside required.",
+      description:
+        "Marks the legend as required or optional, in the theme's words. It does not make any field inside required.",
       choices: [
         { value: "", label: "None" },
         { value: "required", label: "Required" },
@@ -474,7 +480,14 @@ function buttonGroupDefinition(): ComponentDefinition {
     }),
     capabilities: [printOptionsCapability],
     children: {
-      slots: [{ id: BUTTON_GROUP_SLOT_ID, multiple: true, allowedTypes: [...BUTTON_GROUP_CHILD_TYPES], emptyHint: "Drop buttons here." }]
+      slots: [
+        {
+          id: BUTTON_GROUP_SLOT_ID,
+          multiple: true,
+          allowedTypes: [...BUTTON_GROUP_CHILD_TYPES],
+          emptyHint: "Drop buttons here."
+        }
+      ]
     },
     propertyEditor: { mode: "replace", fields: [CSS_CLASS_FIELD] }
   };
@@ -519,14 +532,18 @@ function dataGridDefinition(): ComponentDefinition {
           label: "Layout",
           description: "Automatic draws a table where the form is wide enough and a stack of rows where it is not.",
           defaultValue: "auto",
-          choices: DATA_GRID_LAYOUTS.map((layout) => ({ value: layout, label: layout === "auto" ? "Automatic" : layout === "table" ? "Table" : "Stacked" }))
+          choices: DATA_GRID_LAYOUTS.map((layout) => ({
+            value: layout,
+            label: layout === "auto" ? "Automatic" : layout === "table" ? "Table" : "Stacked"
+          }))
         },
         {
           id: "showHeader",
           type: "boolean",
           propertyPath: "showHeader",
           label: "Show column headings",
-          description: "Off, the table has no heading row; each cell keeps its label for screen readers (shown when the rows stack).",
+          description:
+            "Off, the table has no heading row; each cell keeps its label for screen readers (shown when the rows stack).",
           defaultValue: true
         },
         {
@@ -534,7 +551,7 @@ function dataGridDefinition(): ComponentDefinition {
           type: "boolean",
           propertyPath: "showRowNumbers",
           label: "Show row numbers",
-          description: "Off, rows carry no \"Row 1\" heading on screen; screen readers still hear it.",
+          description: 'Off, rows carry no "Row 1" heading on screen; screen readers still hear it.',
           defaultValue: true
         },
         {
@@ -545,16 +562,29 @@ function dataGridDefinition(): ComponentDefinition {
           description: "Blank: Row {{n}}. Write {{n}} where the row's number goes, as in Applicant {{n}}."
         },
         { id: "canAdd", type: "boolean", propertyPath: "canAdd", label: "Add rows", defaultValue: true },
-        { id: "addLabel", type: "localized-text", propertyPath: "addLabel", label: "Add button label", description: "Blank: Add row." },
+        {
+          id: "addLabel",
+          type: "localized-text",
+          propertyPath: "addLabel",
+          label: "Add button label",
+          description: "Blank: Add row."
+        },
         { id: "canRemove", type: "boolean", propertyPath: "canRemove", label: "Remove rows", defaultValue: true },
-        { id: "removeLabel", type: "localized-text", propertyPath: "removeLabel", label: "Remove button label", description: "Blank: Remove." },
+        {
+          id: "removeLabel",
+          type: "localized-text",
+          propertyPath: "removeLabel",
+          label: "Remove button label",
+          description: "Blank: Remove."
+        },
         { id: "canReorder", type: "boolean", propertyPath: "canReorder", label: "Reorder rows", defaultValue: false },
         {
           id: "minRows",
           type: "number",
           propertyPath: "minRows",
           label: "Minimum rows",
-          description: "Fewest rows a submission may carry. Blank: none required. A formula on the Rules tab (Minimum rows formula) can work it out from other answers.",
+          description:
+            "Fewest rows a submission may carry. Blank: none required. A formula on the Rules tab (Minimum rows formula) can work it out from other answers.",
           min: 0,
           max: DATA_GRID_ROWS_CAP,
           step: 1
@@ -564,7 +594,8 @@ function dataGridDefinition(): ComponentDefinition {
           type: "number",
           propertyPath: "maxRows",
           label: "Maximum rows",
-          description: "Most rows a submission may carry. Blank: no limit. A formula on the Rules tab (Maximum rows formula) can work it out from other answers.",
+          description:
+            "Most rows a submission may carry. Blank: no limit. A formula on the Rules tab (Maximum rows formula) can work it out from other answers.",
           min: 0,
           max: DATA_GRID_ROWS_CAP,
           step: 1
@@ -579,7 +610,13 @@ function dataGridDefinition(): ComponentDefinition {
           max: DATA_GRID_ROWS_CAP,
           step: 1
         },
-        { id: "emptyText", type: "localized-text", propertyPath: "emptyText", label: "Empty text", description: "Shown when there are no rows. Blank: No rows yet." },
+        {
+          id: "emptyText",
+          type: "localized-text",
+          propertyPath: "emptyText",
+          label: "Empty text",
+          description: "Shown when there are no rows. Blank: No rows yet."
+        },
         // Its rows are answers: what the submitted data holds for them while the grid is hidden.
         HIDDEN_VALUE_FIELD,
         { id: "disabled", type: "boolean", propertyPath: "disabled", label: "Disabled" },
@@ -675,7 +712,12 @@ function stepDefinition(): ComponentDefinition {
   return {
     type: STEP_COMPONENT_TYPE,
     version: "1.0.0",
-    createDefault: () => ({ id: STEP_COMPONENT_TYPE, type: STEP_COMPONENT_TYPE, configuration: { label: "Step" }, children: { content: [] } }),
+    createDefault: () => ({
+      id: STEP_COMPONENT_TYPE,
+      type: STEP_COMPONENT_TYPE,
+      configuration: { label: "Step" },
+      children: { content: [] }
+    }),
     capabilities: [printOptionsCapability],
     children: { slots: [{ id: "content", multiple: true }] },
     propertyEditor: CONTAINER_PROPERTY_EDITOR

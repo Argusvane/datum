@@ -84,7 +84,7 @@ export const TESTS_PANEL_EN = {
   "tests.panel.record.stopped.one": "Recording stopped · {count} line added. Apply saves it.",
   "tests.panel.record.stopped.other": "Recording stopped · {count} lines added. Apply saves them.",
   "tests.panel.record.noDay": "The day Try it runs on is not known here, so no given today line was written.",
-  "tests.panel.record.removeRow":"A removed row is not recorded: add a remove row line by hand.",
+  "tests.panel.record.removeRow": "A removed row is not recorded: add a remove row line by hand.",
   "tests.panel.record.refused.value": "An answer the test language cannot spell was not recorded.",
   "tests.panel.record.refused.path": "An answer to a field this form does not name was not recorded.",
   "tests.panel.record.refused.page": "A move to a page with no id was not recorded.",
@@ -191,4 +191,5 @@ export const TESTS_PANEL_EN = {
   "tests.addStep.output.layout": "The PDF layout is {layout}"
 } as const satisfies Record<string, string>;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(TESTS_PANEL_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(TESTS_PANEL_EN);

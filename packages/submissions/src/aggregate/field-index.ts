@@ -88,12 +88,23 @@ function optionsOf(node: ComponentNode): string[] | undefined {
   if (!Array.isArray(options)) {
     return undefined;
   }
-  const values = options.map((option) => (typeof option === "string" ? option : option && typeof option === "object" && "value" in option ? String((option as { value: unknown }).value) : undefined)).filter((value): value is string => value !== undefined);
+  const values = options
+    .map((option) =>
+      typeof option === "string"
+        ? option
+        : option && typeof option === "object" && "value" in option
+          ? String((option as { value: unknown }).value)
+          : undefined
+    )
+    .filter((value): value is string => value !== undefined);
   return values.length > 0 ? values : undefined;
 }
 
 /** Every value-bearing field of the definition, in document order; groups are left out. */
-export function walkValueFields(definition: FormDefinition, classify: (node: ComponentNode) => FieldKind = classifyComponent): FieldDescriptor[] {
+export function walkValueFields(
+  definition: FormDefinition,
+  classify: (node: ComponentNode) => FieldKind = classifyComponent
+): FieldDescriptor[] {
   const root = definition.root;
   const paths = buildValuePaths(root);
   const tree = new ComponentTree(root);

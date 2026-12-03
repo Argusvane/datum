@@ -87,7 +87,11 @@ function subsequence(text: string, query: string): { indexes: number[]; wordStar
  * empty query lists the recent commands first (by `recentIds`, most recent first), then every
  * group in order. Disabled commands stay listed, after the enabled ones of their rank.
  */
-export function rankCommands(commands: readonly BuilderCommand[], query: string, recentIds: readonly string[] = []): RankedCommand[] {
+export function rankCommands(
+  commands: readonly BuilderCommand[],
+  query: string,
+  recentIds: readonly string[] = []
+): RankedCommand[] {
   const trimmed = query.trim();
   const groupIndex = (command: BuilderCommand): number => BUILDER_COMMAND_GROUPS.indexOf(command.group);
   if (trimmed === "") {
@@ -101,13 +105,16 @@ export function rankCommands(commands: readonly BuilderCommand[], query: string,
   const scored: Array<{ command: BuilderCommand; matched: number[]; score: number; order: number }> = [];
   commands.forEach((command, order) => {
     const onLabel = subsequence(command.label, trimmed);
-    const onKeyword = (command.keywords ?? []).map((keyword) => subsequence(keyword, trimmed)).find((hit) => hit !== undefined);
+    const onKeyword = (command.keywords ?? [])
+      .map((keyword) => subsequence(keyword, trimmed))
+      .find((hit) => hit !== undefined);
     const hit = onLabel ?? onKeyword;
     if (!hit) {
       return;
     }
     // Word starts count most; a label hit beats a keyword hit; a tight span beats a loose one.
-    const score = hit.wordStarts * 100 + (onLabel ? 50 : 0) - hit.span - (command.enabled && !command.enabled() ? 1000 : 0);
+    const score =
+      hit.wordStarts * 100 + (onLabel ? 50 : 0) - hit.span - (command.enabled && !command.enabled() ? 1000 : 0);
     scored.push({ command, matched: onLabel ? onLabel.indexes : [], score, order });
   });
   scored.sort((a, b) => b.score - a.score || groupIndex(a.command) - groupIndex(b.command) || a.order - b.order);

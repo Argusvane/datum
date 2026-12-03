@@ -3,7 +3,11 @@
  * paints it holds and makes up, and the markup guard. Separate from the panels so a lazy panel
  * (Header & footer, Variables, Tests) extends it without reaching for the docked panels' code.
  */
-import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason } from "../../controller/builder-controller.js";
+import {
+  BuilderController,
+  type BuilderChangeEvent,
+  type BuilderChangeReason
+} from "../../controller/builder-controller.js";
 import { HTMLElementBase } from "../../../render/web-component/custom-element-base.js";
 import { defaultIconSet, type IconSet } from "../../../render/icons/icon-set.js";
 

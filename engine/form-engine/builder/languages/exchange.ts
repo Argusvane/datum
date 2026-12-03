@@ -1,7 +1,13 @@
 import { normalizeLocaleTag, primaryLocaleSubtag } from "../../core/localization/localized-text.js";
 import { languageCodeProblem } from "../controller/language-edits.js";
 import { guardSpreadsheetCell, unguardSpreadsheetCell } from "../../core/text/spreadsheet-cell.js";
-import { isSafeSegment, isSourceHash, sourceHash, STALE_SOURCE, TRANSLATION_KINDS } from "../../core/localization/translations.js";
+import {
+  isSafeSegment,
+  isSourceHash,
+  sourceHash,
+  STALE_SOURCE,
+  TRANSLATION_KINDS
+} from "../../core/localization/translations.js";
 import type { TextAddress, TranslationKind } from "../../core/localization/translations.js";
 import { enginePluralAddresses, engineTexts, usesPluralCategory } from "./engine-texts.js";
 import { isRecord } from "../../core/util/values.js";
@@ -203,16 +209,28 @@ function applies(text: ExchangeText, locale: string): boolean {
 
 function isStaleIn(text: ExchangeText, locale: string): boolean {
   const source = text.sources[locale];
-  return applies(text, locale) && text.catalog?.[locale] !== "overridden" && Boolean(text.texts[locale]) && source !== undefined && source !== sourceHash(text.default);
+  return (
+    applies(text, locale) &&
+    text.catalog?.[locale] !== "overridden" &&
+    Boolean(text.texts[locale]) &&
+    source !== undefined &&
+    source !== sourceHash(text.default)
+  );
 }
 
 /** The texts a scope picks, judged against the languages being exported. */
-export function textsInScope(texts: readonly ExchangeText[], locales: readonly string[], scope: ExchangeScope): ExchangeText[] {
+export function textsInScope(
+  texts: readonly ExchangeText[],
+  locales: readonly string[],
+  scope: ExchangeScope
+): ExchangeText[] {
   if (scope === "all") {
     return [...texts];
   }
   if (scope === "missing") {
-    return texts.filter((text) => text.default !== "" && locales.some((locale) => statusOf(text, locale) === "missing"));
+    return texts.filter(
+      (text) => text.default !== "" && locales.some((locale) => statusOf(text, locale) === "missing")
+    );
   }
   if (scope === "stale") {
     return texts.filter((text) => locales.some((locale) => isStaleIn(text, locale)));
@@ -228,7 +246,10 @@ export function textsInScope(texts: readonly ExchangeText[], locales: readonly s
  * the segments stays unambiguous.
  */
 function escapeSegment(segment: string): string {
-  return segment.replace(/[%/\u0000- \u007f]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+  return segment.replace(
+    /[%/\u0000- \u007f]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`
+  );
 }
 
 function unescapeSegment(segment: string): string | undefined {
@@ -296,7 +317,9 @@ function addressFromStrings(kind: string, key: string, path: string): AddressRes
 
 /** The XLIFF unit id: `kind/owner/path…`, each segment escaped (the form kind has no owner). */
 function unitId(address: TextAddress): string {
-  return [address.kind, ...(address.owner === undefined ? [] : [address.owner]), ...address.path].map(escapeSegment).join("/");
+  return [address.kind, ...(address.owner === undefined ? [] : [address.owner]), ...address.path]
+    .map(escapeSegment)
+    .join("/");
 }
 
 function addressFromUnitId(id: string): AddressResult {
@@ -362,7 +385,12 @@ const XLIFF_STALE_SUBSTATE = "datum:stale";
  * with the form's current default to flag a translation of wording that has since changed;
  * `status` says per language whether the translation is fresh, stale or missing.
  */
-export function exportJson(texts: readonly ExchangeText[], locales: readonly string[], scope: ExchangeScope, header: ExchangeHeader): string {
+export function exportJson(
+  texts: readonly ExchangeText[],
+  locales: readonly string[],
+  scope: ExchangeScope,
+  header: ExchangeHeader
+): string {
   const rows = textsInScope(texts, locales, scope).map((text) => {
     const row: Record<string, unknown> = {
       kind: text.address.kind,
@@ -372,7 +400,9 @@ export function exportJson(texts: readonly ExchangeText[], locales: readonly str
     };
     row.default = text.default;
     row.source = sourceHash(text.default);
-    row.status = Object.fromEntries(locales.filter((locale) => applies(text, locale)).map((locale) => [locale, statusOf(text, locale)]));
+    row.status = Object.fromEntries(
+      locales.filter((locale) => applies(text, locale)).map((locale) => [locale, statusOf(text, locale)])
+    );
     for (const locale of locales) {
       row[locale] = text.texts[locale] ?? "";
     }
@@ -399,9 +429,24 @@ export function exportJson(texts: readonly ExchangeText[], locales: readonly str
  * saved (the prompt) has none. A cell a spreadsheet would run as a formula is guarded (see
  * {@link guardSpreadsheetCell}).
  */
-export function exportCsv(texts: readonly ExchangeText[], locales: readonly string[], scope: ExchangeScope, options: { status?: boolean; bom?: boolean } = {}): string {
+export function exportCsv(
+  texts: readonly ExchangeText[],
+  locales: readonly string[],
+  scope: ExchangeScope,
+  options: { status?: boolean; bom?: boolean } = {}
+): string {
   const withStatus = options.status !== false;
-  const lines = [csvRow(["kind", "key", "path", "where", "default", "source", ...locales.flatMap((locale) => (withStatus ? [`lang:${locale}`, `status:${locale}`] : [`lang:${locale}`]))])];
+  const lines = [
+    csvRow([
+      "kind",
+      "key",
+      "path",
+      "where",
+      "default",
+      "source",
+      ...locales.flatMap((locale) => (withStatus ? [`lang:${locale}`, `status:${locale}`] : [`lang:${locale}`]))
+    ])
+  ];
   for (const text of textsInScope(texts, locales, scope)) {
     lines.push(
       csvRow([
@@ -411,7 +456,9 @@ export function exportCsv(texts: readonly ExchangeText[], locales: readonly stri
         text.where,
         text.default,
         sourceHash(text.default),
-        ...locales.flatMap((locale) => (withStatus ? [text.texts[locale] ?? "", statusOf(text, locale)] : [text.texts[locale] ?? ""]))
+        ...locales.flatMap((locale) =>
+          withStatus ? [text.texts[locale] ?? "", statusOf(text, locale)] : [text.texts[locale] ?? ""]
+        )
       ])
     );
   }
@@ -454,7 +501,12 @@ function xliffText(value: string): string {
 }
 
 /** XLIFF 2.0 for one language: the address is the unit id, the default the source, the text the target. */
-export function exportXliff(texts: readonly ExchangeText[], locale: string, scope: ExchangeScope, header: ExchangeHeader): string {
+export function exportXliff(
+  texts: readonly ExchangeText[],
+  locale: string,
+  scope: ExchangeScope,
+  header: ExchangeHeader
+): string {
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     `<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="${xmlEscape(header.defaultLocale)}" trgLang="${xmlEscape(locale)}">`,
@@ -487,7 +539,12 @@ export function exportXliff(texts: readonly ExchangeText[], locale: string, scop
  * The text a person pastes into an AI assistant: a short instruction and the CSV. The prompt is
  * data for the assistant, not builder chrome, so it is not worded through the builder's catalog.
  */
-export function promptText(texts: readonly ExchangeText[], locales: readonly string[], scope: ExchangeScope, header: ExchangeHeader): string {
+export function promptText(
+  texts: readonly ExchangeText[],
+  locales: readonly string[],
+  scope: ExchangeScope,
+  header: ExchangeHeader
+): string {
   // A translation of a default that has since changed is written as an empty cell, so the
   // assistant refreshes it instead of handing the outdated wording back unchanged.
   const asked = textsInScope(texts, locales, scope).map((text) => {
@@ -509,7 +566,9 @@ export function promptText(texts: readonly ExchangeText[], locales: readonly str
   const englishColumn = locales.find((locale) => primaryLocaleSubtag(locale.trim()).toLowerCase() === "en");
   const leaveEmpty: string[] = [];
   if (defaultColumn !== undefined) {
-    leaveEmpty.push(`The column lang:${defaultColumn} is the form's own language: translate only the rows of kind "texts" there (their default text is English) and leave its cell empty on every other row.`);
+    leaveEmpty.push(
+      `The column lang:${defaultColumn} is the form's own language: translate only the rows of kind "texts" there (their default text is English) and leave its cell empty on every other row.`
+    );
   }
   if (englishColumn !== undefined && englishColumn !== defaultColumn) {
     leaveEmpty.push(`Rows of kind "texts" are already English: leave their lang:${englishColumn} cell empty.`);
@@ -575,13 +634,24 @@ function ownString(record: Record<string, unknown>, key: string): string | undef
  * stays flagged through the round trip, including into a form that has no translation there.
  */
 function staleLocales(statuses: ReadonlyArray<[string, unknown]>): ReadonlySet<string> | undefined {
-  const stale = statuses.filter(([, status]) => typeof status === "string" && status.trim().toLowerCase() === "stale").map(([locale]) => normalizeLocaleTag(locale.trim()));
+  const stale = statuses
+    .filter(([, status]) => typeof status === "string" && status.trim().toLowerCase() === "stale")
+    .map(([locale]) => normalizeLocaleTag(locale.trim()));
   return stale.length > 0 ? new Set(stale) : undefined;
 }
 
 // JSON
 
-const RESERVED_COLUMNS: ReadonlySet<string> = new Set(["kind", "key", "path", "where", "note", "default", "source", "status"]);
+const RESERVED_COLUMNS: ReadonlySet<string> = new Set([
+  "kind",
+  "key",
+  "path",
+  "where",
+  "note",
+  "default",
+  "source",
+  "status"
+]);
 
 /**
  * JSON keys a spreadsheet-minded author commonly adds to a row that the controller's code
@@ -646,7 +716,9 @@ function parseJson(text: string): Parsed {
     const stated = ownString(item, "source");
     const source = isSourceHash(stated) ? stated : undefined;
     const status = OWN.call(item, "status") ? item.status : undefined;
-    const stale = isRecord(status) ? staleLocales(Object.keys(status).map((locale): [string, unknown] => [locale, status[locale]])) : undefined;
+    const stale = isRecord(status)
+      ? staleLocales(Object.keys(status).map((locale): [string, unknown] => [locale, status[locale]]))
+      : undefined;
     rows.push({ row, address, ...(source ? { source } : {}), cells, ...(stale ? { stale } : {}) });
   });
   return { rows, problems };
@@ -1026,7 +1098,9 @@ function textContent(node: XmlNode, state: { lost: boolean }): string {
     if (typeof part === "string") {
       out += part;
     } else if (localName(part.name) === "cp") {
-      const code = /^[0-9A-Fa-f]{1,6}$/.test(part.attrs.get("hex") ?? "") ? parseInt(part.attrs.get("hex") as string, 16) : -1;
+      const code = /^[0-9A-Fa-f]{1,6}$/.test(part.attrs.get("hex") ?? "")
+        ? parseInt(part.attrs.get("hex") as string, 16)
+        : -1;
       if (code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
         state.lost = true;
       } else {
@@ -1069,7 +1143,9 @@ function parseXliff(text: string): Parsed {
   // (a `&#13;` reference, decoded after, still means a carriage return).
   const parsed = parseXml(text.replace(/\r\n?/g, "\n"));
   if ("error" in parsed) {
-    return { refusal: { code: parsed.error, ...("unit" in parsed && parsed.unit !== undefined ? { detail: parsed.unit } : {}) } };
+    return {
+      refusal: { code: parsed.error, ...("unit" in parsed && parsed.unit !== undefined ? { detail: parsed.unit } : {}) }
+    };
   }
   if (localName(parsed.root.name) !== "xliff") {
     return { refusal: { code: "notXliff" } };
@@ -1247,7 +1323,11 @@ export function previewImport(
   const refusedDefault = new Set<string>();
   for (const entry of parsed.rows) {
     if ("problem" in entry.address) {
-      note({ code: entry.address.problem, row: entry.row, ...(entry.address.detail === undefined ? {} : { detail: entry.address.detail }) });
+      note({
+        code: entry.address.problem,
+        row: entry.row,
+        ...(entry.address.detail === undefined ? {} : { detail: entry.address.detail })
+      });
       continue;
     }
     const address = entry.address.address;
@@ -1286,7 +1366,8 @@ export function previewImport(
       if (cells.has(cellKey)) {
         note({ code: "duplicateRow", row: entry.row, detail: column.locale });
       }
-      const current = target !== undefined && OWN.call(target.texts, column.locale) ? target.texts[column.locale] : undefined;
+      const current =
+        target !== undefined && OWN.call(target.texts, column.locale) ? target.texts[column.locale] : undefined;
       // A quoted CSV cell cannot hold a carriage return (the reader reads one as a line feed), so
       // a current text that has one is the same wording as its own export.
       // A text with no cell in this language (an engine word in English, a plural form the
@@ -1294,7 +1375,9 @@ export function previewImport(
       // to be written that would show: it is skipped, each for its own reason. A language the
       // form lacks has no cell to judge yet, so its engine words are judged by address.
       const skip = target === undefined ? undefined : skipReason(target, column);
-      const status: ImportStatus = !target ? "unknown" : skip ?? (!current ? "new" : sameWording(current, text) ? "unchanged" : "changed");
+      const status: ImportStatus = !target
+        ? "unknown"
+        : (skip ?? (!current ? "new" : sameWording(current, text) ? "unchanged" : "changed"));
       if (!target) {
         unknownAddresses.add(key);
       }
@@ -1307,7 +1390,9 @@ export function previewImport(
         locale: column.locale,
         text,
         status,
-        stale: target !== undefined && (markedStale || (entry.source !== undefined && !answersDefault(entry.source, target.default))),
+        stale:
+          target !== undefined &&
+          (markedStale || (entry.source !== undefined && !answersDefault(entry.source, target.default))),
         newLocale: column.isNew,
         ...(current ? { current } : {}),
         ...(source === undefined ? {} : { source }),
@@ -1340,7 +1425,14 @@ function engineTarget(address: TextAddress): ExchangeText | undefined {
   if (engineByAddress === undefined) {
     const map = new Map<string, ExchangeText>();
     for (const word of [...engineTexts(), ...enginePluralAddresses()]) {
-      map.set(addressKey(word.address), { address: word.address, default: word.default, group: "", where: "", texts: {}, sources: {} });
+      map.set(addressKey(word.address), {
+        address: word.address,
+        default: word.default,
+        group: "",
+        where: "",
+        texts: {},
+        sources: {}
+      });
     }
     engineByAddress = map;
   }
@@ -1348,7 +1440,10 @@ function engineTarget(address: TextAddress): ExchangeText | undefined {
 }
 
 /** Why a cell of a known text is not written: no cell there, or the page's catalog words it. */
-function skipReason(target: ExchangeText, column: { locale: string; isNew: boolean }): "noCell" | "pageWorded" | undefined {
+function skipReason(
+  target: ExchangeText,
+  column: { locale: string; isNew: boolean }
+): "noCell" | "pageWorded" | undefined {
   if (column.isNew) {
     return hasNoEngineCell(target.address, column.locale) ? "noCell" : undefined;
   }
@@ -1374,7 +1469,9 @@ function hasNoEngineCell(address: TextAddress, locale: string): boolean {
   if (primaryLocaleSubtag(locale.trim()).toLowerCase() === "en") {
     return true;
   }
-  pluralKeys ??= new Map(enginePluralAddresses().map((text) => [addressKey(text.address), text.key.slice(text.key.lastIndexOf(".") + 1)]));
+  pluralKeys ??= new Map(
+    enginePluralAddresses().map((text) => [addressKey(text.address), text.key.slice(text.key.lastIndexOf(".") + 1)])
+  );
   const category = pluralKeys.get(addressKey(address));
   return category !== undefined && !usesPluralCategory(locale, category);
 }
@@ -1399,12 +1496,18 @@ function sameWording(a: string, b: string): boolean {
 
 /** Whether a file's fingerprint is that of `defaultText`, or of it read with its line ends normalised (a file from before carriage returns were written as references). */
 function answersDefault(source: string, defaultText: string): boolean {
-  return source === sourceHash(defaultText) || (defaultText.includes("\r") && source === sourceHash(defaultText.replace(/\r\n?/g, "\n")));
+  return (
+    source === sourceHash(defaultText) ||
+    (defaultText.includes("\r") && source === sourceHash(defaultText.replace(/\r\n?/g, "\n")))
+  );
 }
 
 /** A cell over the cap in bytes; the cheap length test first, since a character is at most three bytes. */
 function cellTooLong(text: string): boolean {
-  return text.length > MAX_IMPORT_CELL_BYTES || (text.length * 3 > MAX_IMPORT_CELL_BYTES && utf8Length(text) > MAX_IMPORT_CELL_BYTES);
+  return (
+    text.length > MAX_IMPORT_CELL_BYTES ||
+    (text.length * 3 > MAX_IMPORT_CELL_BYTES && utf8Length(text) > MAX_IMPORT_CELL_BYTES)
+  );
 }
 
 /**

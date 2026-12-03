@@ -10,12 +10,18 @@
  * `Math.random`: a key someone could guess names another person's attempt.
  */
 export function mintSubmissionKey(): string {
-  const cryptoApi = (globalThis as { crypto?: { randomUUID?: () => string; getRandomValues?: <T extends ArrayBufferView>(array: T) => T } }).crypto;
+  const cryptoApi = (
+    globalThis as {
+      crypto?: { randomUUID?: () => string; getRandomValues?: <T extends ArrayBufferView>(array: T) => T };
+    }
+  ).crypto;
   if (cryptoApi !== undefined && typeof cryptoApi.randomUUID === "function") {
     return cryptoApi.randomUUID();
   }
   if (cryptoApi === undefined || typeof cryptoApi.getRandomValues !== "function") {
-    throw new Error("A submission key needs a source of random numbers (crypto.getRandomValues), and this environment has none.");
+    throw new Error(
+      "A submission key needs a source of random numbers (crypto.getRandomValues), and this environment has none."
+    );
   }
   const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
   // Version 4, variant 10xx (RFC 9562 section 5.4).

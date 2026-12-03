@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Expression } from "../../form-engine/core/expressions/expression.js";
-import { kernelFormTestJudge, runFormTestScenario, runFormTestScenarios, FORM_TEST_RUN_FUNCTIONS } from "../../form-engine/core/form-tests/form-test-run.js";
+import {
+  kernelFormTestJudge,
+  runFormTestScenario,
+  runFormTestScenarios,
+  FORM_TEST_RUN_FUNCTIONS
+} from "../../form-engine/core/form-tests/form-test-run.js";
 import {
   FORM_TEST_MAX_STEPS,
   type FormTestDriver,
@@ -21,7 +26,7 @@ import { evaluateExpression } from "../../form-engine/rules/evaluator/evaluator.
 const ids: Record<string, string> = {
   age: "c_age",
   name: "c_name",
-  "items": "c_items",
+  items: "c_items",
   "items[0].qty": "c_qty",
   topics: "c_topics",
   agree: "c_agree",
@@ -31,13 +36,69 @@ const ids: Record<string, string> = {
 function snapshot(patch: Partial<FormTestSnapshot> = {}): FormTestSnapshot {
   const base: FormTestSnapshot = {
     effective: {
-      c_age: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: true, clearValue: false },
-      c_name: { visible: false, disabled: true, readonly: true, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false },
-      c_items: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: true, clearValue: false },
-      c_qty: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: true, clearValue: false },
-      c_topics: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: true, clearValue: false },
-      c_agree: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: true, clearValue: false },
-      c_constructor: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: true, clearValue: false }
+      c_age: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: true,
+        clearValue: false
+      },
+      c_name: {
+        visible: false,
+        disabled: true,
+        readonly: true,
+        runValidation: false,
+        requiredApplies: false,
+        submitValue: false,
+        clearValue: false
+      },
+      c_items: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: true,
+        clearValue: false
+      },
+      c_qty: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: true,
+        clearValue: false
+      },
+      c_topics: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: true,
+        clearValue: false
+      },
+      c_agree: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: true,
+        clearValue: false
+      },
+      c_constructor: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: true,
+        clearValue: false
+      }
     },
     required: { c_age: true, c_name: false },
     values: { c_age: 20 },
@@ -92,7 +153,14 @@ describe("kernelFormTestJudge: states", () => {
       if (holds) {
         expect(result).toEqual({ line: 7, status: "passed" });
       } else {
-        expect(result).toEqual({ line: 7, status: "failed", code: `expect.${state}`, expected: true, actual: false, params: { path } });
+        expect(result).toEqual({
+          line: 7,
+          status: "failed",
+          code: `expect.${state}`,
+          expected: true,
+          actual: false,
+          params: { path }
+        });
       }
     });
   }
@@ -124,7 +192,9 @@ describe("kernelFormTestJudge: states", () => {
   it("treats a component named like an Object.prototype member as any other", () => {
     expect(judge({ kind: "expectState", path: "constructor", state: "visible", line: 1 }).status).toBe("passed");
     // `toString` is no component and its snapshot lookups must not find the inherited member.
-    expect(judge({ kind: "expectState", path: "toString", state: "visible", line: 1 }).code).toBe("expect.unknownField");
+    expect(judge({ kind: "expectState", path: "toString", state: "visible", line: 1 }).code).toBe(
+      "expect.unknownField"
+    );
   });
 
   it("skips an expectation on a field the snapshot could not replay, with that reason", () => {
@@ -142,7 +212,9 @@ describe("kernelFormTestJudge: states", () => {
 
 describe("kernelFormTestJudge: values", () => {
   it("compares numbers by value, strings exactly and null as absent", () => {
-    const snap = snapshot({ byPath: { age: 20, name: "Ada", note: null, list: [1, "a", [true]], obj: { a: 1, b: { c: null } } } });
+    const snap = snapshot({
+      byPath: { age: 20, name: "Ada", note: null, list: [1, "a", [true]], obj: { a: 1, b: { c: null } } }
+    });
     const eq = (path: string, value: never) => judge({ kind: "expectValue", path, op: "eq", value, line: 1 }, snap);
     expect(eq("age", 20 as never).status).toBe("passed");
     expect(eq("age", 20.0 as never).status).toBe("passed");
@@ -160,27 +232,46 @@ describe("kernelFormTestJudge: values", () => {
       actual: 20,
       params: { path: "age", op: "eq" }
     });
-    const absent = judge({ kind: "expectValue", path: "agree", op: "eq", value: true, line: 2 }, snapshot({ byPath: {} }));
+    const absent = judge(
+      { kind: "expectValue", path: "agree", op: "eq", value: true, line: 2 },
+      snapshot({ byPath: {} })
+    );
     expect(absent.actual).toBeNull();
     expect(absent.expected).toBe(true);
   });
 
   it("treats null and absent as equal", () => {
-    expect(judge({ kind: "expectValue", path: "age", op: "eq", value: null, line: 1 }, snapshot({ byPath: {} })).status).toBe("passed");
-    expect(judge({ kind: "expectValue", path: "age", op: "eq", value: null, line: 1 }, snapshot({ byPath: { age: null } })).status).toBe("passed");
-    expect(judge({ kind: "expectValue", path: "age", op: "eq", value: null, line: 1 }, snapshot({ byPath: { age: 0 } })).status).toBe("failed");
+    expect(
+      judge({ kind: "expectValue", path: "age", op: "eq", value: null, line: 1 }, snapshot({ byPath: {} })).status
+    ).toBe("passed");
+    expect(
+      judge({ kind: "expectValue", path: "age", op: "eq", value: null, line: 1 }, snapshot({ byPath: { age: null } }))
+        .status
+    ).toBe("passed");
+    expect(
+      judge({ kind: "expectValue", path: "age", op: "eq", value: null, line: 1 }, snapshot({ byPath: { age: 0 } }))
+        .status
+    ).toBe("failed");
   });
 
   it("compares lists item by item in order and records key by key", () => {
     const snap = snapshot({ byPath: { topics: ["a", "b"], age: 1 } });
-    const topics = (value: never) => judge({ kind: "expectValue", path: "topics", op: "eq", value, line: 1 }, snap).status;
+    const topics = (value: never) =>
+      judge({ kind: "expectValue", path: "topics", op: "eq", value, line: 1 }, snap).status;
     expect(topics(["a", "b"] as never)).toBe("passed");
     expect(topics(["b", "a"] as never)).toBe("failed");
     expect(topics(["a"] as never)).toBe("failed");
     expect(topics("a" as never)).toBe("failed");
     const recordSnap = snapshot({ byPath: { topics: { a: 1, b: [null, 2] } } });
-    expect(judge({ kind: "expectValue", path: "topics", op: "eq", value: { b: [null, 2], a: 1 } as never, line: 1 }, recordSnap).status).toBe("passed");
-    expect(judge({ kind: "expectValue", path: "topics", op: "eq", value: { a: 1 } as never, line: 1 }, recordSnap).status).toBe("failed");
+    expect(
+      judge(
+        { kind: "expectValue", path: "topics", op: "eq", value: { b: [null, 2], a: 1 } as never, line: 1 },
+        recordSnap
+      ).status
+    ).toBe("passed");
+    expect(
+      judge({ kind: "expectValue", path: "topics", op: "eq", value: { a: 1 } as never, line: 1 }, recordSnap).status
+    ).toBe("failed");
   });
 
   describe("a list literal against a checkbox group's flags record", () => {
@@ -218,7 +309,10 @@ describe("kernelFormTestJudge: values", () => {
 
     it("applies to a submitted record too", () => {
       const submitted = (value: unknown) =>
-        judge({ kind: "expectSubmitted", path: "topics", value: value as never, line: 1 }, groupSnap({ events: false, news: true })).status;
+        judge(
+          { kind: "expectSubmitted", path: "topics", value: value as never, line: 1 },
+          groupSnap({ events: false, news: true })
+        ).status;
       expect(submitted(["news"])).toBe("passed");
       expect(submitted(["events"])).toBe("failed");
     });
@@ -226,7 +320,11 @@ describe("kernelFormTestJudge: values", () => {
     it("reads a record by its shape when the context has no type, only when every value is a boolean", () => {
       const untyped = { componentIdOf: context.componentIdOf, evaluate: context.evaluate };
       const verdict = (topics: unknown, value: unknown) =>
-        kernelFormTestJudge({ kind: "expectValue", path: "topics", op: "eq", value: value as never, line: 1 }, groupSnap(topics), untyped).status;
+        kernelFormTestJudge(
+          { kind: "expectValue", path: "topics", op: "eq", value: value as never, line: 1 },
+          groupSnap(topics),
+          untyped
+        ).status;
       expect(verdict({ news: true, offers: false }, ["news"])).toBe("passed");
       expect(verdict({ news: 1 }, ["news"])).toBe("failed");
       // A typed group reads any record: only a true ticks.
@@ -248,7 +346,9 @@ describe("kernelFormTestJudge: values", () => {
 
   it("reads the value of an own key only", () => {
     const snap = snapshot({ byPath: {} });
-    expect(judge({ kind: "expectValue", path: "constructor", op: "eq", value: null, line: 1 }, snap).status).toBe("passed");
+    expect(judge({ kind: "expectValue", path: "constructor", op: "eq", value: null, line: 1 }, snap).status).toBe(
+      "passed"
+    );
   });
 });
 
@@ -261,7 +361,10 @@ describe("kernelFormTestJudge: formulas", () => {
   });
 
   it("passes when the formula comes to true", () => {
-    expect(judge({ kind: "expectFormula", formula: "age > 1", expression: over(1), line: 4 })).toEqual({ line: 4, status: "passed" });
+    expect(judge({ kind: "expectFormula", formula: "age > 1", expression: over(1), line: 4 })).toEqual({
+      line: 4,
+      status: "passed"
+    });
   });
 
   it("fails otherwise with the result and the formula text", () => {
@@ -282,13 +385,22 @@ describe("kernelFormTestJudge: formulas", () => {
   });
 
   it("fails, not crashes, when the evaluator breaks", () => {
-    const result = kernelFormTestJudge({ kind: "expectFormula", formula: "x", expression: over(1), line: 6 }, snapshot(), {
-      componentIdOf: context.componentIdOf,
-      evaluate: () => {
-        throw new Error("boom");
+    const result = kernelFormTestJudge(
+      { kind: "expectFormula", formula: "x", expression: over(1), line: 6 },
+      snapshot(),
+      {
+        componentIdOf: context.componentIdOf,
+        evaluate: () => {
+          throw new Error("boom");
+        }
       }
+    );
+    expect(result).toMatchObject({
+      line: 6,
+      status: "failed",
+      code: "expect.formula",
+      params: { formula: "x", evaluated: false }
     });
-    expect(result).toMatchObject({ line: 6, status: "failed", code: "expect.formula", params: { formula: "x", evaluated: false } });
   });
 });
 
@@ -321,7 +433,9 @@ describe("kernelFormTestJudge: errors", () => {
 
   it("expectMessage matches the message text exactly", () => {
     const snap = snapshot({ errors });
-    expect(judge({ kind: "expectMessage", path: "age", message: "Enter your age", line: 1 }, snap).status).toBe("passed");
+    expect(judge({ kind: "expectMessage", path: "age", message: "Enter your age", line: 1 }, snap).status).toBe(
+      "passed"
+    );
     expect(judge({ kind: "expectMessage", path: "age", message: "enter your age", line: 3 }, snap)).toEqual({
       line: 3,
       status: "failed",
@@ -347,7 +461,10 @@ describe("kernelFormTestJudge: errors", () => {
 
   it("expectNoError without a path wants no errors at all", () => {
     expect(judge({ kind: "expectNoError", line: 1 }).status).toBe("passed");
-    const result = judge({ kind: "expectNoError", line: 6 }, snapshot({ errors: [{ componentId: "c_x", code: "server", stage: "server" }] }));
+    const result = judge(
+      { kind: "expectNoError", line: 6 },
+      snapshot({ errors: [{ componentId: "c_x", code: "server", stage: "server" }] })
+    );
     expect(result).toEqual({
       line: 6,
       status: "failed",
@@ -360,7 +477,9 @@ describe("kernelFormTestJudge: errors", () => {
 
 describe("kernelFormTestJudge: verdict, submission and layout", () => {
   it("expectVerdict", () => {
-    expect(judge({ kind: "expectVerdict", verdict: "accepted", line: 1 }, snapshot({ verdict: "accepted" })).status).toBe("passed");
+    expect(
+      judge({ kind: "expectVerdict", verdict: "accepted", line: 1 }, snapshot({ verdict: "accepted" })).status
+    ).toBe("passed");
     expect(judge({ kind: "expectVerdict", verdict: "accepted", line: 2 }, snapshot({ verdict: "refused" }))).toEqual({
       line: 2,
       status: "failed",
@@ -388,11 +507,16 @@ describe("kernelFormTestJudge: verdict, submission and layout", () => {
       params: { path: "age" }
     });
     expect(judge({ kind: "expectSubmitted", path: "topics", value: null, line: 3 }, snap).status).toBe("passed");
-    expect(judge({ kind: "expectSubmitted", path: "age", value: 20, line: 4 })).toMatchObject({ status: "failed", code: "expect.notSubmitted" });
+    expect(judge({ kind: "expectSubmitted", path: "age", value: 20, line: 4 })).toMatchObject({
+      status: "failed",
+      code: "expect.notSubmitted"
+    });
   });
 
   it("expectWithheld", () => {
-    expect(judge({ kind: "expectWithheld", path: "name", line: 1 }, snapshot({ withheld: ["name"] })).status).toBe("passed");
+    expect(judge({ kind: "expectWithheld", path: "name", line: 1 }, snapshot({ withheld: ["name"] })).status).toBe(
+      "passed"
+    );
     expect(judge({ kind: "expectWithheld", path: "age", line: 2 }, snapshot({ withheld: ["name"] }))).toEqual({
       line: 2,
       status: "failed",
@@ -414,14 +538,26 @@ describe("kernelFormTestJudge: verdict, submission and layout", () => {
       actual: false,
       params: { path: "age", sent: 20 }
     });
-    expect(judge({ kind: "expectWithheld", path: "topics", line: 2 }, sent).params).toEqual({ path: "topics", sent: ["a"] });
+    expect(judge({ kind: "expectWithheld", path: "topics", line: 2 }, sent).params).toEqual({
+      path: "topics",
+      sent: ["a"]
+    });
     // Neither withheld nor carried (never answered): nothing to report as sent.
-    expect(judge({ kind: "expectWithheld", path: "items[0].qty", line: 3 }, sent).params).toEqual({ path: "items[0].qty" });
+    expect(judge({ kind: "expectWithheld", path: "items[0].qty", line: 3 }, sent).params).toEqual({
+      path: "items[0].qty"
+    });
     // Withheld after a check, with no envelope: no `sent`, the submission is not known.
-    expect(judge({ kind: "expectWithheld", path: "age", line: 4 }, snapshot({ withheld: [] })).params).toEqual({ path: "age" });
+    expect(judge({ kind: "expectWithheld", path: "age", line: 4 }, snapshot({ withheld: [] })).params).toEqual({
+      path: "age"
+    });
     // A carried null is reported, as JSON carries it; a key spelled like a prototype member is read as its own.
-    expect(judge({ kind: "expectWithheld", path: "age", line: 5 }, snapshot({ withheld: [], submitted: { age: null } })).params).toEqual({ path: "age", sent: null });
-    expect(judge({ kind: "expectWithheld", path: "constructor", line: 6 }, snapshot({ withheld: [], submitted: {} })).params).toEqual({ path: "constructor" });
+    expect(
+      judge({ kind: "expectWithheld", path: "age", line: 5 }, snapshot({ withheld: [], submitted: { age: null } }))
+        .params
+    ).toEqual({ path: "age", sent: null });
+    expect(
+      judge({ kind: "expectWithheld", path: "constructor", line: 6 }, snapshot({ withheld: [], submitted: {} })).params
+    ).toEqual({ path: "constructor" });
   });
 
   it("expectRows counts the rows the snapshot lists, and a path it does not list is not a collection", () => {
@@ -435,7 +571,9 @@ describe("kernelFormTestJudge: verdict, submission and layout", () => {
       params: { path: "items" }
     });
     // A listed collection with no row counts 0; one the snapshot does not list is an unknown field.
-    expect(judge({ kind: "expectRows", path: "items", count: 0, line: 3 }, snapshot({ rows: { items: 0 } })).status).toBe("passed");
+    expect(
+      judge({ kind: "expectRows", path: "items", count: 0, line: 3 }, snapshot({ rows: { items: 0 } })).status
+    ).toBe("passed");
     expect(judge({ kind: "expectRows", path: "items", count: 0, line: 3 }, snapshot({ rows: {} }))).toEqual({
       line: 3,
       status: "failed",
@@ -446,7 +584,9 @@ describe("kernelFormTestJudge: verdict, submission and layout", () => {
   });
 
   it("expectLayout", () => {
-    expect(judge({ kind: "expectLayout", layout: "short", line: 1 }, snapshot({ layout: "short" })).status).toBe("passed");
+    expect(judge({ kind: "expectLayout", layout: "short", line: 1 }, snapshot({ layout: "short" })).status).toBe(
+      "passed"
+    );
     expect(judge({ kind: "expectLayout", layout: "long", line: 2 }, snapshot({ layout: "short" }))).toEqual({
       line: 2,
       status: "failed",
@@ -507,7 +647,9 @@ describe("kernelFormTestJudge: journeys", () => {
     });
     // A path with no page has no last page: `null` only where an exit was expected.
     const empty = snapshot({ trace: trace([]) });
-    expect(judge({ kind: "expectPathEnd", exit: "stop", line: 7 }, empty)).toMatchObject({ actual: { end: "end", last: null } });
+    expect(judge({ kind: "expectPathEnd", exit: "stop", line: 7 }, empty)).toMatchObject({
+      actual: { end: "end", last: null }
+    });
     expect(judge({ kind: "expectPathEnd", line: 8 }, snapshot({ trace: trace([], "exit") }))).toEqual({
       line: 8,
       status: "failed",
@@ -625,7 +767,12 @@ function scenario(steps: FormTestStatement[], patch: Partial<FormTestScenario> =
 }
 
 const set = (line: number): FormTestStatement => ({ kind: "set", path: "age", value: 20, line });
-const visible = (line: number, path = "age"): FormTestStatement => ({ kind: "expectState", path, state: "visible", line });
+const visible = (line: number, path = "age"): FormTestStatement => ({
+  kind: "expectState",
+  path,
+  state: "visible",
+  line
+});
 
 describe("runFormTestScenario", () => {
   it("passes a scenario whose expectations pass, recording each action as ran", async () => {
@@ -639,13 +786,16 @@ describe("runFormTestScenario", () => {
         { line: 3, status: "passed" }
       ]
     });
-    expect(calls).toEqual(["start 0", 'set age 20', "snapshot"]);
+    expect(calls).toEqual(["start 0", "set age 20", "snapshot"]);
     expect(disposed()).toBe(1);
   });
 
   it("passes the givens to start", async () => {
     const { driver, calls } = fakeDriver();
-    await runFormTestScenario(scenario([], { givens: [{ kind: "given", key: "today", value: "2026-01-01", line: 2 }] }), driver);
+    await runFormTestScenario(
+      scenario([], { givens: [{ kind: "given", key: "today", value: "2026-01-01", line: 2 }] }),
+      driver
+    );
     expect(calls[0]).toBe("start 1");
   });
 
@@ -659,17 +809,12 @@ describe("runFormTestScenario", () => {
 
   it("takes one snapshot per run of consecutive expectations", async () => {
     const { driver, calls } = fakeDriver({ asyncActions: true });
-    await runFormTestScenario(scenario([visible(2), visible(3), set(4), visible(5), visible(6), set(7), set(8), visible(9)]), driver);
+    await runFormTestScenario(
+      scenario([visible(2), visible(3), set(4), visible(5), visible(6), set(7), set(8), visible(9)]),
+      driver
+    );
     expect(calls.filter((call) => call === "snapshot")).toHaveLength(3);
-    expect(calls).toEqual([
-      "start 0",
-      "snapshot",
-      "set age 20",
-      "snapshot",
-      "set age 20",
-      "set age 20",
-      "snapshot"
-    ]);
+    expect(calls).toEqual(["start 0", "snapshot", "set age 20", "snapshot", "set age 20", "set age 20", "snapshot"]);
   });
 
   it("judges after an action against the snapshot taken after it", async () => {
@@ -703,7 +848,17 @@ describe("runFormTestScenario", () => {
       ]),
       driver
     );
-    expect(calls.slice(1)).toEqual(['set age "x"', "clear age", "addRow items", "removeRow items 1", "continue", "back", "goTo b", "check", "submit"]);
+    expect(calls.slice(1)).toEqual([
+      'set age "x"',
+      "clear age",
+      "addRow items",
+      "removeRow items 1",
+      "continue",
+      "back",
+      "goTo b",
+      "check",
+      "submit"
+    ]);
   });
 
   it("passes a scenario with no expectations", async () => {
@@ -759,7 +914,9 @@ describe("runFormTestScenario", () => {
     const result = await runFormTestScenario(scenario([visible(2), visible(3)]), driver);
     expect(result.status).toBe("error");
     // No action failed: the code says the snapshot did.
-    expect(result.steps).toEqual([{ line: 2, status: "error", code: "snapshot.failed", params: { message: "snapshot broke" } }]);
+    expect(result.steps).toEqual([
+      { line: 2, status: "error", code: "snapshot.failed", params: { message: "snapshot broke" } }
+    ]);
     expect(disposed()).toBe(1);
   });
 
@@ -816,7 +973,11 @@ describe("runFormTestScenarios", () => {
   it("makes a driver per scenario and disposes each", async () => {
     const made: ReturnType<typeof fakeDriver>[] = [];
     const results = await runFormTestScenarios(
-      [scenario([visible(2)], { name: "one" }), scenario([visible(2, "name")], { name: "two" }), scenario([set(2)], { name: "three" })],
+      [
+        scenario([visible(2)], { name: "one" }),
+        scenario([visible(2, "name")], { name: "two" }),
+        scenario([set(2)], { name: "three" })
+      ],
       () => {
         const fake = fakeDriver();
         made.push(fake);
@@ -841,7 +1002,11 @@ describe("runFormTestScenarios", () => {
     let made = 0;
     const tooMany = Array.from({ length: FORM_TEST_MAX_STEPS + 1 }, (_, index) => set(index + 2));
     const results = await runFormTestScenarios(
-      [scenario([], { name: "a", skip: "later" }), scenario(tooMany, { name: "b" }), scenario([visible(2)], { name: "c" })],
+      [
+        scenario([], { name: "a", skip: "later" }),
+        scenario(tooMany, { name: "b" }),
+        scenario([visible(2)], { name: "c" })
+      ],
       () => {
         made += 1;
         return fakeDriver().driver;
@@ -853,24 +1018,30 @@ describe("runFormTestScenarios", () => {
 
   it("carries on after a scenario that errors, with a fresh driver for the next", async () => {
     const drivers: ReturnType<typeof fakeDriver>[] = [];
-    const results = await runFormTestScenarios([scenario([set(2)], { name: "a" }), scenario([visible(2)], { name: "b" })], () => {
-      const fake = fakeDriver(drivers.length === 0 ? { failOn: "set" } : {});
-      drivers.push(fake);
-      return fake.driver;
-    });
+    const results = await runFormTestScenarios(
+      [scenario([set(2)], { name: "a" }), scenario([visible(2)], { name: "b" })],
+      () => {
+        const fake = fakeDriver(drivers.length === 0 ? { failOn: "set" } : {});
+        drivers.push(fake);
+        return fake.driver;
+      }
+    );
     expect(results.map((entry) => entry.status)).toEqual(["error", "passed"]);
     expect(drivers.map((fake) => fake.disposed())).toEqual([1, 1]);
   });
 
   it("reports a driver that cannot be made as an error for that scenario only", async () => {
     let count = 0;
-    const results = await runFormTestScenarios([scenario([visible(2)], { name: "a" }), scenario([visible(2)], { name: "b" })], () => {
-      count += 1;
-      if (count === 1) {
-        throw new Error("no browser");
+    const results = await runFormTestScenarios(
+      [scenario([visible(2)], { name: "a" }), scenario([visible(2)], { name: "b" })],
+      () => {
+        count += 1;
+        if (count === 1) {
+          throw new Error("no browser");
+        }
+        return fakeDriver().driver;
       }
-      return fakeDriver().driver;
-    });
+    );
     expect(results.map((entry) => entry.status)).toEqual(["error", "passed"]);
     expect(results[0]?.reason).toBe("scenario.driverFailed");
   });
@@ -885,7 +1056,12 @@ describe("an expect <formula> skips when it reads a component this side could no
     left: { kind: "path", path },
     right: { kind: "literal", value: 5 }
   });
-  const formula = (path: string) => ({ kind: "expectFormula" as const, formula: `${path} > 5`, expression: reads(path), line: 4 });
+  const formula = (path: string) => ({
+    kind: "expectFormula" as const,
+    formula: `${path} > 5`,
+    expression: reads(path),
+    line: 4
+  });
 
   it("skips with the reason of the first read component that has one", () => {
     const snap = snapshot({ unreplayable: { c_age: "unreplayable.browser" } });
@@ -920,13 +1096,24 @@ describe("an expect <formula> skips when it reads a component this side could no
   it("reads every branch of the formula, as the evaluator's read list does", () => {
     const snap = snapshot({ unreplayable: { c_name: "unreplayable.host" } });
     const expression: Expression = { kind: "logical", operator: "or", left: reads("c_age"), right: reads("c_name") };
-    expect(judge({ kind: "expectFormula", formula: "x", expression, line: 4 }, snap)).toEqual({ line: 4, status: "skipped", code: "unreplayable.host" });
+    expect(judge({ kind: "expectFormula", formula: "x", expression, line: 4 }, snap)).toEqual({
+      line: 4,
+      status: "skipped",
+      code: "unreplayable.host"
+    });
   });
 
   it("does not take a host. read for a component", () => {
     const snap = snapshot({ unreplayable: { host: "unreplayable.host" } });
-    const expression: Expression = { kind: "binary", operator: "eq", left: { kind: "path", path: "host.role" }, right: { kind: "literal", value: "a" } };
-    expect(judge({ kind: "expectFormula", formula: "host.role = 'a'", expression, line: 4 }, snap).status).toBe("failed");
+    const expression: Expression = {
+      kind: "binary",
+      operator: "eq",
+      left: { kind: "path", path: "host.role" },
+      right: { kind: "literal", value: "a" }
+    };
+    expect(judge({ kind: "expectFormula", formula: "host.role = 'a'", expression, line: 4 }, snap).status).toBe(
+      "failed"
+    );
   });
 });
 
@@ -949,18 +1136,31 @@ describe("a checkbox group with nothing ticked reads as an empty list", () => {
   });
 
   it("a field that is not a checkbox group keeps null apart from ()", () => {
-    const text = judge({ kind: "expectValue", path: "name", op: "eq", value: [] as never, line: 1 }, snapshot({ byPath: {} }));
+    const text = judge(
+      { kind: "expectValue", path: "name", op: "eq", value: [] as never, line: 1 },
+      snapshot({ byPath: {} })
+    );
     expect(text.status).toBe("failed");
   });
 
   it("applies to the submitted record too", () => {
-    const result = judge({ kind: "expectSubmitted", path: "topics", value: [] as never, line: 1 }, snapshot({ byPath: {}, submitted: {} }));
+    const result = judge(
+      { kind: "expectSubmitted", path: "topics", value: [] as never, line: 1 },
+      snapshot({ byPath: {}, submitted: {} })
+    );
     expect(result.status).toBe("passed");
   });
 });
 
 describe("a journey the snapshot could not replay skips what reads the path", () => {
-  const snap = snapshot({ traceUnreplayable: "unreplayable.browser", trace: { pages: ["one", "three"], end: "end", decisions: [] }, page: "three", pages: ["one", "two", "three"], withheld: [], submitted: { age: 1 } });
+  const snap = snapshot({
+    traceUnreplayable: "unreplayable.browser",
+    trace: { pages: ["one", "three"], end: "end", decisions: [] },
+    page: "three",
+    pages: ["one", "two", "three"],
+    withheld: [],
+    submitted: { age: 1 }
+  });
   const skipped = { status: "skipped", code: "unreplayable.browser" };
 
   it("skips the page, the path, where it ends and a page on or off it", () => {
@@ -981,7 +1181,11 @@ describe("a journey the snapshot could not replay skips what reads the path", ()
   });
 
   it("judges the path as usual when the snapshot says nothing", () => {
-    const plain = snapshot({ trace: { pages: ["one", "three"], end: "end", decisions: [] }, page: "three", pages: ["one", "two", "three"] });
+    const plain = snapshot({
+      trace: { pages: ["one", "three"], end: "end", decisions: [] },
+      page: "three",
+      pages: ["one", "two", "three"]
+    });
     expect(judge({ kind: "expectOnPath", page: "two", on: false, line: 2 }, plain).status).toBe("passed");
   });
 });
@@ -993,7 +1197,12 @@ describe("an expect <formula> over a field the form lacks fails", () => {
     left: { kind: "path", path },
     right: { kind: "literal", value: null }
   });
-  const formula = (path: string) => ({ kind: "expectFormula" as const, formula: `${path} = null`, expression: reads(path), line: 4 });
+  const formula = (path: string) => ({
+    kind: "expectFormula" as const,
+    formula: `${path} = null`,
+    expression: reads(path),
+    line: 4
+  });
 
   it("fails expect.unknownField with the name, instead of comparing nothing to nothing", () => {
     expect(judge(formula("nosuchfield"))).toEqual({
@@ -1033,12 +1242,25 @@ describe("an expect <formula> over a field the form lacks fails", () => {
   });
 
   it("gives no hint for a read that resolves to nothing", () => {
-    expect(judge(formula("nosuchfield"))).toEqual({ line: 4, status: "failed", code: "expect.unknownField", params: { path: "nosuchfield" } });
+    expect(judge(formula("nosuchfield"))).toEqual({
+      line: 4,
+      status: "failed",
+      code: "expect.unknownField",
+      params: { path: "nosuchfield" }
+    });
   });
 
   it("names the first missing read of a formula that reads several", () => {
-    const expression: Expression = { kind: "logical", operator: "and", left: reads("c_age"), right: { kind: "logical", operator: "and", left: reads("typo"), right: reads("other") } };
-    expect(judge({ kind: "expectFormula", formula: "x", expression, line: 4 })).toMatchObject({ code: "expect.unknownField", params: { path: "typo" } });
+    const expression: Expression = {
+      kind: "logical",
+      operator: "and",
+      left: reads("c_age"),
+      right: { kind: "logical", operator: "and", left: reads("typo"), right: reads("other") }
+    };
+    expect(judge({ kind: "expectFormula", formula: "x", expression, line: 4 })).toMatchObject({
+      code: "expect.unknownField",
+      params: { path: "typo" }
+    });
   });
 
   it("leaves a host. read to the evaluator: it is no component", () => {
@@ -1058,7 +1280,9 @@ describe("an expect <formula> over a field the form lacks fails", () => {
 
   it("names the first offending read in source order, a row scope or an unknown name alike", () => {
     const expression: Expression = { kind: "logical", operator: "and", left: reads("typo"), right: reads("row.qty") };
-    expect(judge({ kind: "expectFormula", formula: "x", expression, line: 4 })).toMatchObject({ params: { path: "typo" } });
+    expect(judge({ kind: "expectFormula", formula: "x", expression, line: 4 })).toMatchObject({
+      params: { path: "typo" }
+    });
   });
 
   it("fails on an unknown name before it skips for an unreplayable one", () => {
@@ -1070,7 +1294,12 @@ describe("an expect <formula> over a field the form lacks fails", () => {
 
 describe("an expectation on a page the journey lacks, or a row it lacks, fails", () => {
   const journeySnap = (patch: Partial<FormTestSnapshot> = {}) =>
-    snapshot({ trace: { pages: ["one", "three"], end: "end", decisions: [] }, page: "one", pages: ["one", "two", "three"], ...patch });
+    snapshot({
+      trace: { pages: ["one", "three"], end: "end", decisions: [] },
+      page: "one",
+      pages: ["one", "two", "three"],
+      ...patch
+    });
 
   it("expect <page> off path fails expect.unknownPage for a page the journey does not have", () => {
     expect(judge({ kind: "expectOnPath", page: "tow", on: false, line: 2 }, journeySnap())).toEqual({
@@ -1079,12 +1308,17 @@ describe("an expectation on a page the journey lacks, or a row it lacks, fails",
       code: "expect.unknownPage",
       params: { page: "tow" }
     });
-    expect(judge({ kind: "expectOnPath", page: "tow", on: true, line: 2 }, journeySnap()).code).toBe("expect.unknownPage");
+    expect(judge({ kind: "expectOnPath", page: "tow", on: true, line: 2 }, journeySnap()).code).toBe(
+      "expect.unknownPage"
+    );
   });
 
   it("a page the journey has but the path skips is simply off the path", () => {
     expect(judge({ kind: "expectOnPath", page: "two", on: false, line: 2 }, journeySnap()).status).toBe("passed");
-    expect(judge({ kind: "expectOnPath", page: "two", on: true, line: 2 }, journeySnap())).toMatchObject({ status: "failed", code: "expect.onPath" });
+    expect(judge({ kind: "expectOnPath", page: "two", on: true, line: 2 }, journeySnap())).toMatchObject({
+      status: "failed",
+      code: "expect.onPath"
+    });
     expect(judge({ kind: "expectOnPath", page: "three", on: true, line: 2 }, journeySnap()).status).toBe("passed");
   });
 
@@ -1093,34 +1327,55 @@ describe("an expectation on a page the journey lacks, or a row it lacks, fails",
     ...context,
     componentIdOf: (path: string) => (/^items\[\d+\]\.qty$/.test(path) ? "c_qty" : context.componentIdOf(path))
   };
-  const judgeRows = (statement: FormTestExpectation, snap: FormTestSnapshot = snapshot()) => kernelFormTestJudge(statement, snap, rowContext);
+  const judgeRows = (statement: FormTestExpectation, snap: FormTestSnapshot = snapshot()) =>
+    kernelFormTestJudge(statement, snap, rowContext);
 
   it("a row index at or past the row count is an unknown field with the reason", () => {
-    const rowOut = { status: "failed", code: "expect.unknownField", params: { path: "items[2].qty", reason: "rowOutOfRange" } };
+    const rowOut = {
+      status: "failed",
+      code: "expect.unknownField",
+      params: { path: "items[2].qty", reason: "rowOutOfRange" }
+    };
     expect(judgeRows({ kind: "expectState", path: "items[2].qty", state: "visible", line: 1 })).toMatchObject(rowOut);
-    expect(judgeRows({ kind: "expectValue", path: "items[2].qty", op: "eq", value: null, line: 1 })).toMatchObject(rowOut);
+    expect(judgeRows({ kind: "expectValue", path: "items[2].qty", op: "eq", value: null, line: 1 })).toMatchObject(
+      rowOut
+    );
     expect(judgeRows({ kind: "expectError", path: "items[2].qty", line: 1 })).toMatchObject(rowOut);
     expect(judgeRows({ kind: "expectMessage", path: "items[2].qty", message: "m", line: 1 })).toMatchObject(rowOut);
     expect(judgeRows({ kind: "expectNoError", path: "items[2].qty", line: 1 })).toMatchObject(rowOut);
   });
 
   it("so is a submitted or withheld expectation on a row past the count", () => {
-    const rowOut = { status: "failed", code: "expect.unknownField", params: { path: "items[2].qty", reason: "rowOutOfRange" } };
+    const rowOut = {
+      status: "failed",
+      code: "expect.unknownField",
+      params: { path: "items[2].qty", reason: "rowOutOfRange" }
+    };
     const submitted = snapshot({ submitted: {}, withheld: [] });
-    expect(judgeRows({ kind: "expectSubmitted", path: "items[2].qty", value: null, line: 1 }, submitted)).toMatchObject(rowOut);
+    expect(judgeRows({ kind: "expectSubmitted", path: "items[2].qty", value: null, line: 1 }, submitted)).toMatchObject(
+      rowOut
+    );
     expect(judgeRows({ kind: "expectWithheld", path: "items[2].qty", line: 1 }, submitted)).toMatchObject(rowOut);
     // A row that is there is judged on the record as before.
-    expect(judgeRows({ kind: "expectSubmitted", path: "items[1].qty", value: null, line: 1 }, submitted).status).toBe("passed");
+    expect(judgeRows({ kind: "expectSubmitted", path: "items[1].qty", value: null, line: 1 }, submitted).status).toBe(
+      "passed"
+    );
   });
 
   it("a row that is there is judged, and so is a snapshot that counts none of the collection", () => {
     // The base snapshot counts two rows of items: index 1 is the last, and exists.
-    expect(judgeRows({ kind: "expectNoError", path: "items[1].qty", line: 1 }, snapshot({ rows: { items: 2 } }))).toMatchObject({ status: "passed" });
-    expect(judgeRows({ kind: "expectNoError", path: "items[0].qty", line: 1 }, snapshot({ rows: {} })).code).not.toBe("expect.unknownField");
+    expect(
+      judgeRows({ kind: "expectNoError", path: "items[1].qty", line: 1 }, snapshot({ rows: { items: 2 } }))
+    ).toMatchObject({ status: "passed" });
+    expect(judgeRows({ kind: "expectNoError", path: "items[0].qty", line: 1 }, snapshot({ rows: {} })).code).not.toBe(
+      "expect.unknownField"
+    );
   });
 
   it("with no rows at all, row 0 is out of range", () => {
-    expect(judgeRows({ kind: "expectNoError", path: "items[0].qty", line: 1 }, snapshot({ rows: { items: 0 } }))).toMatchObject({
+    expect(
+      judgeRows({ kind: "expectNoError", path: "items[0].qty", line: 1 }, snapshot({ rows: { items: 0 } }))
+    ).toMatchObject({
       code: "expect.unknownField",
       params: { reason: "rowOutOfRange" }
     });
@@ -1132,12 +1387,19 @@ describe("a refused row action is a coded refusal, not a thrown sentence", () =>
   const remove = (line: number): FormTestStatement => ({ kind: "removeRow", path: "items", index: 3, line });
 
   it("records action.refused with the action, the reason and the driver's params, and ends the walk", async () => {
-    const { driver, calls, disposed } = fakeDriver({ rowResult: { refused: "rows.max", params: { path: "items", max: 2 } } });
+    const { driver, calls, disposed } = fakeDriver({
+      rowResult: { refused: "rows.max", params: { path: "items", max: 2 } }
+    });
     const result = await runFormTestScenario(scenario([set(2), add(3), visible(4)]), driver);
     expect(result.status).toBe("error");
     expect(result.steps).toEqual([
       { line: 2, status: "ran" },
-      { line: 3, status: "error", code: "action.refused", params: { action: "addRow", reason: "rows.max", path: "items", max: 2 } }
+      {
+        line: 3,
+        status: "error",
+        code: "action.refused",
+        params: { action: "addRow", reason: "rows.max", path: "items", max: 2 }
+      }
     ]);
     expect(calls).not.toContain("snapshot");
     expect(disposed()).toBe(1);
@@ -1146,7 +1408,9 @@ describe("a refused row action is a coded refusal, not a thrown sentence", () =>
   it("names a removal as removeRow", async () => {
     const { driver } = fakeDriver({ rowResult: { refused: "rowOutOfRange" } });
     const result = await runFormTestScenario(scenario([remove(2)]), driver);
-    expect(result.steps).toEqual([{ line: 2, status: "error", code: "action.refused", params: { action: "removeRow", reason: "rowOutOfRange" } }]);
+    expect(result.steps).toEqual([
+      { line: 2, status: "error", code: "action.refused", params: { action: "removeRow", reason: "rowOutOfRange" } }
+    ]);
   });
 
   it("keeps a failure before the refusal as the scenario's status", async () => {

@@ -1,13 +1,15 @@
 import type { ComponentNode } from "../schema/types.js";
 import type { Journey } from "../schema/journey.js";
-import type {
-  JourneyOwnership,
-  JourneyPathInput,
-  JourneyPlacement,
-  JourneyTrace
-} from "../journey/journey-types.js";
+import type { JourneyOwnership, JourneyPathInput, JourneyPlacement, JourneyTrace } from "../journey/journey-types.js";
 import { kernelExprReadsClock, kernelExprReadsHost } from "../../rules/evaluator/evaluator.js";
-import { kernelIsExpressionTree, kernelIsRuleObject, kernelMaxComponentDepth, kernelRuleExpression, kernelRuleRunsOn, kernelTreeReadsRow } from "../../core/expressions/compile.js";
+import {
+  kernelIsExpressionTree,
+  kernelIsRuleObject,
+  kernelMaxComponentDepth,
+  kernelRuleExpression,
+  kernelRuleRunsOn,
+  kernelTreeReadsRow
+} from "../../core/expressions/compile.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { Expression } from "../expressions/expression.js";
 import type { FormulaFunctionSignature } from "../expressions/formula-types.js";
@@ -173,11 +175,7 @@ export interface KernelFoldInput {
    * component is refused by its rule. A side that cannot evaluate the rule (the kernel, for one
    * reading `host.`) answers `true`: it holds.
    */
-  ruleValid?: (
-    node: ComponentNode,
-    idValues: Record<string, unknown>,
-    pathValues: Record<string, unknown>
-  ) => boolean;
+  ruleValid?: (node: ComponentNode, idValues: Record<string, unknown>, pathValues: Record<string, unknown>) => boolean;
   /**
    * What a data grid's `rules.minRows` or `rules.maxRows` (`key`) comes to over the settled view,
    * keyed both ways: the value as evaluated, a number or not, `undefined` for a rule
@@ -363,7 +361,10 @@ export function kernelFoldLeadingSegment(key: string): string {
  * path (the entries as one list), else the part before its first `[` (one entry's field,
  * `order.items[0].sku` -> `order.items`). `undefined` when neither is a collection path.
  */
-export function kernelFoldCollectionOwner(collectionOwners: Record<string, string> | undefined, key: string): string | undefined {
+export function kernelFoldCollectionOwner(
+  collectionOwners: Record<string, string> | undefined,
+  key: string
+): string | undefined {
   if (collectionOwners === undefined) {
     return undefined;
   }
@@ -402,7 +403,12 @@ export function kernelSectionEntries(
     }
     const collection = key.slice(0, open);
     const close = key.indexOf("]", open);
-    if (kernelOwn(collectionOwners, collection) === undefined || close < 0 || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
+    if (
+      kernelOwn(collectionOwners, collection) === undefined ||
+      close < 0 ||
+      key.charAt(close + 1) !== "." ||
+      close + 2 >= key.length
+    ) {
       continue;
     }
     const digits = key.slice(open + 1, close);
@@ -627,7 +633,11 @@ export function kernelFoldRuleUnreplayable(
   if (expression === undefined) {
     return false;
   }
-  return (hostKnown !== true && kernelExprReadsHost(expression)) || !kernelRuleRunsOn(source, key, "server") || (today === undefined && kernelExprReadsClock(expression));
+  return (
+    (hostKnown !== true && kernelExprReadsHost(expression)) ||
+    !kernelRuleRunsOn(source, key, "server") ||
+    (today === undefined && kernelExprReadsClock(expression))
+  );
 }
 
 /**
@@ -660,7 +670,11 @@ export function kernelFoldVisibilityReadsHost(
     const node = kernelOwn(nodeById, current);
     if (node !== undefined) {
       const rules = node.rules;
-      if (rules && rules.visibleWhen && kernelFoldRuleUnreplayable(rules.visibleWhen, "visibleWhen", today, signatures)) {
+      if (
+        rules &&
+        rules.visibleWhen &&
+        kernelFoldRuleUnreplayable(rules.visibleWhen, "visibleWhen", today, signatures)
+      ) {
         return true;
       }
     }
@@ -680,9 +694,15 @@ export function kernelFoldVisibilityReadsHost(
  * the server cannot otherwise replay ({@link kernelFoldRuleUnreplayable}). Read by truthiness,
  * as every rule reader reads a rule. The journey diagnostics name such a field.
  */
-export function kernelFoldRequiredReadsHost(node: ComponentNode, today?: string, signatures?: FormulaFunctionSignature[]): boolean {
+export function kernelFoldRequiredReadsHost(
+  node: ComponentNode,
+  today?: string,
+  signatures?: FormulaFunctionSignature[]
+): boolean {
   const rules = node.rules;
-  return Boolean(rules && rules.requiredWhen && kernelFoldRuleUnreplayable(rules.requiredWhen, "requiredWhen", today, signatures));
+  return Boolean(
+    rules && rules.requiredWhen && kernelFoldRuleUnreplayable(rules.requiredWhen, "requiredWhen", today, signatures)
+  );
 }
 
 /**
@@ -692,9 +712,15 @@ export function kernelFoldRequiredReadsHost(node: ComponentNode, today?: string,
  * {@link kernelFoldRequiredReadsHost} keeps a `requiredWhen` unread: the browser would refuse, on
  * a field no page shows, an answer the server accepts. Read by truthiness, as every rule is.
  */
-export function kernelFoldValidReadsHost(node: ComponentNode, today?: string, signatures?: FormulaFunctionSignature[]): boolean {
+export function kernelFoldValidReadsHost(
+  node: ComponentNode,
+  today?: string,
+  signatures?: FormulaFunctionSignature[]
+): boolean {
   const rules = node.rules;
-  return Boolean(rules && rules.validWhen && kernelFoldRuleUnreplayable(rules.validWhen, "validWhen", today, signatures));
+  return Boolean(
+    rules && rules.validWhen && kernelFoldRuleUnreplayable(rules.validWhen, "validWhen", today, signatures)
+  );
 }
 
 /**
@@ -733,12 +759,20 @@ export function kernelFoldRelaxUnreplayable(
     const parent = kernelOwn(parentOf, id);
     let unreplayable = parent !== undefined && kernelOwn(covered, parent) === true;
     const rules = node.rules;
-    if (rules && rules.visibleWhen && kernelFoldRuleUnreplayable(rules.visibleWhen, "visibleWhen", today, undefined, hostKnown)) {
+    if (
+      rules &&
+      rules.visibleWhen &&
+      kernelFoldRuleUnreplayable(rules.visibleWhen, "visibleWhen", today, undefined, hostKnown)
+    ) {
       skipped.push(id);
       unreplayable = true;
     }
     covered[id] = unreplayable;
-    if (unreplayable && kernelOwn(required, id) === true && kernelReadEnum(node.configuration, "hiddenRequiredBehavior", ["required", "not-required"]) !== "required") {
+    if (
+      unreplayable &&
+      kernelOwn(required, id) === true &&
+      kernelReadEnum(node.configuration, "hiddenRequiredBehavior", ["required", "not-required"]) !== "required"
+    ) {
       required[id] = false;
     }
   }
@@ -771,7 +805,9 @@ export function kernelPlacedSemanticState(
     return own;
   }
   const hiddenValueBehavior: HiddenValueBehavior =
-    placement === "off" ? own.hiddenValueBehavior ?? offPathValues ?? "exclude-from-submission" : own.hiddenValueBehavior ?? "retain";
+    placement === "off"
+      ? (own.hiddenValueBehavior ?? offPathValues ?? "exclude-from-submission")
+      : (own.hiddenValueBehavior ?? "retain");
   return {
     visible: false,
     disabled: own.disabled,
@@ -822,7 +858,11 @@ export function kernelFoldHoldsOwnAnswer(node: ComponentNode): boolean {
  * skips such calculations too), so a `requiredWhen` there is never read: the rule
  * would hold a form-level answer against every entry at once.
  */
-export function kernelFoldInSection(id: string, nodeById: Record<string, ComponentNode>, parentOf: Record<string, string>): boolean {
+export function kernelFoldInSection(
+  id: string,
+  nodeById: Record<string, ComponentNode>,
+  parentOf: Record<string, string>
+): boolean {
   let parent = kernelOwn(parentOf, id);
   // Bounded by the depth cap, as every walk up the parents is.
   for (let step = 1; parent !== undefined && step < kernelMaxComponentDepth(); step += 1) {
@@ -1095,7 +1135,10 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
       const place = input.journey.place;
       trace = walk(input.journey.journey, {
         values: kernelRekeyById(
-          kernelFoldRuleView(kernelApplyValuePolicy(values, beforePath, input.idsByPath, collectionOwners), input.defines),
+          kernelFoldRuleView(
+            kernelApplyValuePolicy(values, beforePath, input.idsByPath, collectionOwners),
+            input.defines
+          ),
           input.idsByPath,
           collectionOwners
         ),
@@ -1157,8 +1200,24 @@ export function kernelFoldSubmittable(input: KernelFoldInput): KernelFoldResult 
     effective,
     submittable,
     idValues,
-    required: kernelFoldRequired(input.order, input.nodeById, input.parentOf, idValues, view, input.ruleRequired, ruleUnread),
-    invalid: kernelFoldInvalid(input.order, input.nodeById, input.parentOf, idValues, view, input.ruleValid, validUnread),
+    required: kernelFoldRequired(
+      input.order,
+      input.nodeById,
+      input.parentOf,
+      idValues,
+      view,
+      input.ruleRequired,
+      ruleUnread
+    ),
+    invalid: kernelFoldInvalid(
+      input.order,
+      input.nodeById,
+      input.parentOf,
+      idValues,
+      view,
+      input.ruleValid,
+      validUnread
+    ),
     converged,
     passes
   };

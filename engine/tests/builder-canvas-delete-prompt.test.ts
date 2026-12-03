@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -50,9 +53,11 @@ async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   }
 }
 
-const canvasRoot = (element: DatumBuilderElement): ShadowRoot => (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;
+const canvasRoot = (element: DatumBuilderElement): ShadowRoot =>
+  (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;
 
-const ids = (controller: BuilderController): string[] => (controller.snapshot().children?.content ?? []).map((node) => node.id);
+const ids = (controller: BuilderController): string[] =>
+  (controller.snapshot().children?.content ?? []).map((node) => node.id);
 
 /** The builder on form A with the Delete prompt up for its "name". */
 async function promptOpen(): Promise<DatumBuilderElement> {
@@ -66,7 +71,8 @@ async function promptOpen(): Promise<DatumBuilderElement> {
   return element;
 }
 
-const confirmButton = (element: DatumBuilderElement): HTMLElement | null => canvasRoot(element).querySelector<HTMLElement>("[data-confirm-delete]");
+const confirmButton = (element: DatumBuilderElement): HTMLElement | null =>
+  canvasRoot(element).querySelector<HTMLElement>("[data-confirm-delete]");
 
 describe("the canvas's Delete prompt when the form under it changes", () => {
   it("goes when the host loads another form, and deletes nothing of it", async () => {
@@ -117,7 +123,9 @@ describe("the canvas's Delete prompt when the form under it changes", () => {
     element.controller.select("name");
     canvasRoot(element).querySelector<HTMLElement>('[data-selection-action="delete"]')!.click();
     const cancel = canvasRoot(element).querySelector<HTMLElement>("[data-confirm-cancel]")!;
-    cancel.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+    cancel.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, composed: true, cancelable: true })
+    );
     expect(element.controller.getProperty("other", "label")).toBe("Changed");
     expect(confirmButton(element)).not.toBeNull();
   });

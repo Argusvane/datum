@@ -3,8 +3,18 @@ import { describe, expect, it } from "vitest";
 import type { Expression } from "../form-engine/core/expressions/expression.js";
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import type { FormulaFunctionSignature } from "../form-engine/core/expressions/formula-types.js";
-import { FORMULA_FUNCTION_TABLE, formulaFunctionSignatures, type FormulaFunctionRow } from "../form-engine/core/expressions/function-table.js";
-import { printFormula, printFormulaTokens, sameExpression, spellFormulaNumber, spellFormulaString } from "../form-engine/builder/formula/feel-print.js";
+import {
+  FORMULA_FUNCTION_TABLE,
+  formulaFunctionSignatures,
+  type FormulaFunctionRow
+} from "../form-engine/core/expressions/function-table.js";
+import {
+  printFormula,
+  printFormulaTokens,
+  sameExpression,
+  spellFormulaNumber,
+  spellFormulaString
+} from "../form-engine/builder/formula/feel-print.js";
 import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 const PLUGIN_SIGNATURES: FormulaFunctionSignature[] = [
@@ -24,7 +34,11 @@ function parse(text: string): Expression | undefined {
 
 const path = (name: string): Expression => ({ kind: "path", path: name });
 const lit = (value: string | number | boolean | null): Expression => ({ kind: "literal", value });
-const bin = (operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte", left: Expression, right: Expression): Expression => ({
+const bin = (
+  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte",
+  left: Expression,
+  right: Expression
+): Expression => ({
   kind: "binary",
   operator,
   left,
@@ -32,7 +46,11 @@ const bin = (operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte", left: Express
 });
 const and = (left: Expression, right: Expression): Expression => ({ kind: "logical", operator: "and", left, right });
 const or = (left: Expression, right: Expression): Expression => ({ kind: "logical", operator: "or", left, right });
-const arith = (operator: "add" | "subtract" | "multiply" | "divide", left: Expression, right: Expression): Expression => ({
+const arith = (
+  operator: "add" | "subtract" | "multiply" | "divide",
+  left: Expression,
+  right: Expression
+): Expression => ({
   kind: "arithmetic",
   operator,
   left,
@@ -46,24 +64,63 @@ reportSeedOnFailure(import.meta.url);
 describe("printFormula: canonical spelling", () => {
   const table: Array<[string, Expression, string]> = [
     ["a comparison", bin("eq", path("province"), lit("QC")), 'province = "QC"'],
-    ["every comparison operator", and(and(bin("neq", path("a"), lit(1)), bin("gt", path("b"), lit(2))), and(bin("lt", path("c"), lit(3)), bin("lte", path("d"), lit(4)))), "a != 1 and b > 2 and (c < 3 and d <= 4)"],
+    [
+      "every comparison operator",
+      and(
+        and(bin("neq", path("a"), lit(1)), bin("gt", path("b"), lit(2))),
+        and(bin("lt", path("c"), lit(3)), bin("lte", path("d"), lit(4)))
+      ),
+      "a != 1 and b > 2 and (c < 3 and d <= 4)"
+    ],
     ["not as a call", not(call("empty", path("email"))), "not(empty(email))"],
     ["not over a comparison", not(bin("eq", path("a"), lit(1))), "not(a = 1)"],
-    ["between recovered", and(bin("gte", path("age"), lit(18)), bin("lte", path("age"), lit(65))), "age between 18 and 65"],
-    ["a half-open interval recovered", and(bin("gte", path("n"), lit(1)), bin("lt", path("n"), lit(10))), "n in [1..10)"],
+    [
+      "between recovered",
+      and(bin("gte", path("age"), lit(18)), bin("lte", path("age"), lit(65))),
+      "age between 18 and 65"
+    ],
+    [
+      "a half-open interval recovered",
+      and(bin("gte", path("n"), lit(1)), bin("lt", path("n"), lit(10))),
+      "n in [1..10)"
+    ],
     ["an open interval recovered", and(bin("gt", path("n"), lit(1)), bin("lt", path("n"), lit(10))), "n in (1..10)"],
-    ["in recovered from a left-folded or of eq", or(or(bin("eq", path("s"), lit("a")), bin("eq", path("s"), lit("b"))), bin("eq", path("s"), lit("c"))), 's in ("a", "b", "c")'],
-    ["in only when every leaf shares the left", or(bin("eq", path("s"), lit("a")), bin("eq", path("t"), lit("b"))), 's = "a" or t = "b"'],
-    ["a prefix in-run then more", or(or(bin("eq", path("s"), lit("a")), bin("eq", path("s"), lit("b"))), path("x")), 's in ("a", "b") or x'],
-    ["an in-run on the right of an or", or(path("x"), or(bin("eq", path("s"), lit("a")), bin("eq", path("s"), lit("b")))), 'x or s in ("a", "b")'],
+    [
+      "in recovered from a left-folded or of eq",
+      or(or(bin("eq", path("s"), lit("a")), bin("eq", path("s"), lit("b"))), bin("eq", path("s"), lit("c"))),
+      's in ("a", "b", "c")'
+    ],
+    [
+      "in only when every leaf shares the left",
+      or(bin("eq", path("s"), lit("a")), bin("eq", path("t"), lit("b"))),
+      's = "a" or t = "b"'
+    ],
+    [
+      "a prefix in-run then more",
+      or(or(bin("eq", path("s"), lit("a")), bin("eq", path("s"), lit("b"))), path("x")),
+      's in ("a", "b") or x'
+    ],
+    [
+      "an in-run on the right of an or",
+      or(path("x"), or(bin("eq", path("s"), lit("a")), bin("eq", path("s"), lit("b")))),
+      'x or s in ("a", "b")'
+    ],
     ["a flat or chain", or(or(path("a"), path("b")), path("c")), "a or b or c"],
     ["a right-nested or keeps its parentheses", or(path("a"), or(path("b"), path("c"))), "a or (b or c)"],
     ["and inside or is parenthesised for the reader", or(and(path("a"), path("b")), path("c")), "(a and b) or c"],
     ["or inside and must be parenthesised", and(or(path("a"), path("b")), path("c")), "(a or b) and c"],
     ["flat left-folded arithmetic", arith("subtract", arith("add", path("a"), path("b")), path("c")), "a + b - c"],
-    ["right-nested subtraction keeps its parentheses", arith("subtract", path("a"), arith("subtract", path("b"), path("c"))), "a - (b - c)"],
+    [
+      "right-nested subtraction keeps its parentheses",
+      arith("subtract", path("a"), arith("subtract", path("b"), path("c"))),
+      "a - (b - c)"
+    ],
     ["multiplication binds tighter", arith("multiply", arith("add", path("a"), path("b")), path("c")), "(a + b) * c"],
-    ["a product inside a sum needs no parentheses", arith("add", path("a"), arith("multiply", path("b"), path("c"))), "a + b * c"],
+    [
+      "a product inside a sum needs no parentheses",
+      arith("add", path("a"), arith("multiply", path("b"), path("c"))),
+      "a + b * c"
+    ],
     ["unary minus", arith("subtract", lit(0), path("x")), "-x"],
     ["unary minus over a product", arith("subtract", lit(0), arith("multiply", path("a"), path("b"))), "-(a * b)"],
     ["zero minus a number stays a subtraction", arith("subtract", lit(0), lit(5)), "0 - 5"],
@@ -76,16 +133,59 @@ describe("printFormula: canonical spelling", () => {
     ["calls with arguments", call("substring", path("sin"), lit(1), lit(3)), "substring(sin, 1, 3)"],
     ["a call with no arguments", bin("gt", call("today"), path("start")), "today() > start"],
     ["a plugin call", call("pluginFn", path("a"), lit(2)), "pluginFn(a, 2)"],
-    ["an if ladder", { kind: "if", cases: [{ when: bin("eq", path("s"), lit("a")), then: lit(250) }, { when: bin("eq", path("s"), lit("b")), then: lit(180) }], else: lit(120) }, 'if s = "a" then 250 else if s = "b" then 180 else 120'],
+    [
+      "an if ladder",
+      {
+        kind: "if",
+        cases: [
+          { when: bin("eq", path("s"), lit("a")), then: lit(250) },
+          { when: bin("eq", path("s"), lit("b")), then: lit(180) }
+        ],
+        else: lit(120)
+      },
+      'if s = "a" then 250 else if s = "b" then 180 else 120'
+    ],
     ["an if without else", { kind: "if", cases: [{ when: path("a"), then: lit(1) }] }, "if a then 1"],
-    ["a nested if in else keeps its parentheses", { kind: "if", cases: [{ when: path("a"), then: lit(1) }], else: { kind: "if", cases: [{ when: path("b"), then: lit(2) }] } }, "if a then 1 else (if b then 2)"],
-    ["a nested if in then keeps its parentheses", { kind: "if", cases: [{ when: path("a"), then: { kind: "if", cases: [{ when: path("b"), then: lit(2) }] } }], else: lit(3) }, "if a then (if b then 2) else 3"],
-    ["an if as an operand", arith("add", { kind: "if", cases: [{ when: path("a"), then: lit(1) }], else: lit(2) }, lit(3)), "(if a then 1 else 2) + 3"],
-    ["an if as a call argument", call("sum", { kind: "if", cases: [{ when: path("a"), then: lit(1) }], else: lit(2) }, lit(3)), "sum(if a then 1 else 2, 3)"],
-    ["hyphenated and dotted ids stay bare", bin("gt", path("first-name"), path("row.amount")), "first-name > row.amount"],
+    [
+      "a nested if in else keeps its parentheses",
+      {
+        kind: "if",
+        cases: [{ when: path("a"), then: lit(1) }],
+        else: { kind: "if", cases: [{ when: path("b"), then: lit(2) }] }
+      },
+      "if a then 1 else (if b then 2)"
+    ],
+    [
+      "a nested if in then keeps its parentheses",
+      {
+        kind: "if",
+        cases: [{ when: path("a"), then: { kind: "if", cases: [{ when: path("b"), then: lit(2) }] } }],
+        else: lit(3)
+      },
+      "if a then (if b then 2) else 3"
+    ],
+    [
+      "an if as an operand",
+      arith("add", { kind: "if", cases: [{ when: path("a"), then: lit(1) }], else: lit(2) }, lit(3)),
+      "(if a then 1 else 2) + 3"
+    ],
+    [
+      "an if as a call argument",
+      call("sum", { kind: "if", cases: [{ when: path("a"), then: lit(1) }], else: lit(2) }, lit(3)),
+      "sum(if a then 1 else 2, 3)"
+    ],
+    [
+      "hyphenated and dotted ids stay bare",
+      bin("gt", path("first-name"), path("row.amount")),
+      "first-name > row.amount"
+    ],
     ["odd ids are backticked", bin("eq", path("my field"), path("if")), "`my field` = `if`"],
     ["an id that is a function name stays bare", arith("add", path("sum"), lit(1)), "sum + 1"],
-    ["scoped paths", and(path("component"), bin("eq", path("host.role"), path("ancestor.kind"))), "component and host.role = ancestor.kind"]
+    [
+      "scoped paths",
+      and(path("component"), bin("eq", path("host.role"), path("ancestor.kind"))),
+      "component and host.role = ancestor.kind"
+    ]
   ];
 
   for (const [name, tree, text] of table) {
@@ -105,7 +205,9 @@ describe("printFormula: canonical spelling", () => {
       else: lit(120)
     };
     const text = printFormula(tree, { multiline: true });
-    expect(text).toBe('if s = "Corporation" and n > 50\n  then 400\nelse if s in ("Partnership", "Corporation")\n  then 250\nelse 120');
+    expect(text).toBe(
+      'if s = "Corporation" and n > 50\n  then 400\nelse if s in ("Partnership", "Corporation")\n  then 250\nelse 120'
+    );
     expect(parse(text)).toEqual(tree);
     expect(printFormula(bin("eq", path("a"), lit(1)), { multiline: true })).toBe("a = 1");
   });
@@ -113,7 +215,8 @@ describe("printFormula: canonical spelling", () => {
   it("reads with labels and option names as tokens", () => {
     const tree = and(bin("eq", path("province"), lit("QC")), bin("gt", path("n"), lit(10)));
     const labelOf = (id: string): string | undefined => ({ province: "Province", n: "Number of employees" })[id];
-    const optionLabelOf = (id: string, value: string): string | undefined => (id === "province" && value === "QC" ? "Quebec" : undefined);
+    const optionLabelOf = (id: string, value: string): string | undefined =>
+      id === "province" && value === "QC" ? "Quebec" : undefined;
     expect(printFormula(tree, { labelOf, optionLabelOf })).toBe('Province = "Quebec" and Number of employees > 10');
     const tokens = printFormulaTokens(tree, { labelOf, optionLabelOf }).filter((token) => token.kind !== "text");
     expect(tokens).toEqual([
@@ -125,7 +228,10 @@ describe("printFormula: canonical spelling", () => {
       { kind: "operator", text: ">" },
       { kind: "value", text: "10", value: "10" }
     ]);
-    const list = printFormulaTokens(or(bin("eq", path("province"), lit("QC")), bin("eq", path("province"), lit("ON"))), { labelOf, optionLabelOf });
+    const list = printFormulaTokens(
+      or(bin("eq", path("province"), lit("QC")), bin("eq", path("province"), lit("ON"))),
+      { labelOf, optionLabelOf }
+    );
     expect(list.map((token) => token.text).join("")).toBe('Province in ("Quebec", "ON")');
   });
 
@@ -200,7 +306,18 @@ const PATHS = [
   "-lead",
   "in"
 ];
-const STRINGS = ["", "QC", 'say "hi"', "it's", "back\\slash", "tab\tnew\nline", 'mixed "\'\\ \r', "2026-01-01", "`tick`", "@at"];
+const STRINGS = [
+  "",
+  "QC",
+  'say "hi"',
+  "it's",
+  "back\\slash",
+  "tab\tnew\nline",
+  "mixed \"'\\ \r",
+  "2026-01-01",
+  "`tick`",
+  "@at"
+];
 const NUMBERS = [0, 1, 3.5, 0.1, 1e21, 1e-7, 123456789, -5, -0.25, 42, 7];
 const COMPARISONS = ["eq", "neq", "gt", "gte", "lt", "lte"] as const;
 const ARITHMETIC = ["add", "subtract", "multiply", "divide"] as const;
@@ -241,8 +358,16 @@ function generate(random: () => number, depth: number): Expression {
     // The shapes the parser lowers: between, in and a date literal, so the recoveries are exercised.
     const left = generate(random, next);
     const shape = random();
-    if (shape < 0.3) return and(bin("gte", left, generate(random, next)), bin("lte", JSON.parse(JSON.stringify(left)) as Expression, generate(random, next)));
-    if (shape < 0.5) return and(bin("gt", left, generate(random, next)), bin("lte", JSON.parse(JSON.stringify(left)) as Expression, generate(random, next)));
+    if (shape < 0.3)
+      return and(
+        bin("gte", left, generate(random, next)),
+        bin("lte", JSON.parse(JSON.stringify(left)) as Expression, generate(random, next))
+      );
+    if (shape < 0.5)
+      return and(
+        bin("gt", left, generate(random, next)),
+        bin("lte", JSON.parse(JSON.stringify(left)) as Expression, generate(random, next))
+      );
     if (shape < 0.85) {
       const count = 2 + Math.floor(random() * 3);
       let run = bin("eq", left, generate(random, next));
@@ -259,7 +384,9 @@ function generate(random: () => number, depth: number): Expression {
     const args: Expression[] = [];
     for (let at = 0; at < count; at += 1) {
       // A literal unit of dateAdd and dateDiff must be a real one, or the parser refuses the call (badUnit).
-      args.push(at === 2 && (row.name === "dateAdd" || row.name === "dateDiff") ? lit("months") : generate(random, next));
+      args.push(
+        at === 2 && (row.name === "dateAdd" || row.name === "dateDiff") ? lit("months") : generate(random, next)
+      );
     }
     return call(row.name, ...args);
   }
@@ -334,7 +461,8 @@ describe("feel-functions", () => {
   });
 
   it("merges every built-in with its words, group key, signature and snippet", async () => {
-    const { FORMULA_FUNCTION_ROWS, functionRowByName } = await import("../form-engine/builder/formula/feel-functions.js");
+    const { FORMULA_FUNCTION_ROWS, functionRowByName } =
+      await import("../form-engine/builder/formula/feel-functions.js");
     expect(FORMULA_FUNCTION_ROWS).toHaveLength(FORMULA_FUNCTION_TABLE.length);
     for (const row of FORMULA_FUNCTION_ROWS) {
       expect(row.summary, row.name).not.toBe("");
@@ -352,9 +480,15 @@ describe("feel-functions", () => {
   });
 
   it("joins the plugin functions a host wired, their signatures and their snippets", async () => {
-    const { formulaFunctionRows, formulaSignatures, pluginSnippets, snippetLabel, FORMULA_SNIPPETS, FORMULA_SNIPPET_GROUPS, snippetBlanks } = await import(
-      "../form-engine/builder/formula/feel-functions.js"
-    );
+    const {
+      formulaFunctionRows,
+      formulaSignatures,
+      pluginSnippets,
+      snippetLabel,
+      FORMULA_SNIPPETS,
+      FORMULA_SNIPPET_GROUPS,
+      snippetBlanks
+    } = await import("../form-engine/builder/formula/feel-functions.js");
     const table = [
       {
         name: "pluginFn",
@@ -369,14 +503,29 @@ describe("feel-functions", () => {
     const rows = formulaFunctionRows(table);
     expect(rows).toHaveLength(FORMULA_FUNCTION_TABLE.length + 1);
     const plugin = rows[rows.length - 1];
-    expect(plugin).toMatchObject({ name: "pluginFn", group: "plugin", groupKey: "fn.group.plugin", plugin: "acme", signature: "pluginFn(a, b)", snippet: "pluginFn(${1}, ${2})" });
+    expect(plugin).toMatchObject({
+      name: "pluginFn",
+      group: "plugin",
+      groupKey: "fn.group.plugin",
+      plugin: "acme",
+      signature: "pluginFn(a, b)",
+      snippet: "pluginFn(${1}, ${2})"
+    });
     expect(formulaFunctionRows({ table: () => table })).toHaveLength(rows.length);
     expect(formulaFunctionRows()).toHaveLength(FORMULA_FUNCTION_TABLE.length);
     const signatures = formulaSignatures({ signatures: () => [{ name: "pluginFn", min: 2, max: 2 }] });
     expect(signatures[signatures.length - 1]).toEqual({ name: "pluginFn", min: 2, max: 2 });
     const extra = pluginSnippets(rows);
     expect(extra).toEqual([
-      { id: "acme.pluginFn.0", group: "plugin", labelKey: "snippet.group.plugin", label: "Acme sum", insert: "pluginFn(${1}, ${2})", blanks: ["value", "value"], preview: "pluginFn(…, …)" }
+      {
+        id: "acme.pluginFn.0",
+        group: "plugin",
+        labelKey: "snippet.group.plugin",
+        label: "Acme sum",
+        insert: "pluginFn(${1}, ${2})",
+        blanks: ["value", "value"],
+        preview: "pluginFn(…, …)"
+      }
     ]);
     expect(snippetLabel(extra[0] as (typeof extra)[number])).toBe("Acme sum");
     expect(snippetLabel(FORMULA_SNIPPETS[0] as (typeof FORMULA_SNIPPETS)[number])).toBe("Is answered");
@@ -406,7 +555,8 @@ describe("feel-functions", () => {
 });
 
 describe("printFormula: long chains", () => {
-  const chain = (term: (index: number) => string, joiner: string, count: number): string => Array.from({ length: count }, (_, index) => term(index)).join(joiner);
+  const chain = (term: (index: number) => string, joiner: string, count: number): string =>
+    Array.from({ length: count }, (_, index) => term(index)).join(joiner);
 
   it.each([
     ["or of different fields", (i: number) => `a${i} = 1`, " or ", 8000],
@@ -415,15 +565,18 @@ describe("printFormula: long chains", () => {
     ["and", (i: number) => `a${i} > 1`, " and ", 8000],
     ["plus", (i: number) => `a${i}`, " + ", 20000],
     ["times", (i: number) => `a${i}`, " * ", 20000]
-  ])("%s prints in linear time, without a RangeError, and reads back as the same tree", (_label, term, joiner, count) => {
-    const text = chain(term, joiner, count);
-    const tree = parse(text);
-    const started = Date.now();
-    const printed = printFormula(tree as Expression);
-    expect(Date.now() - started).toBeLessThan(2000);
-    // Not sameExpression, which recurses along the chain: the printed text is a fixed point instead.
-    expect(printFormula(parse(printed) as Expression)).toBe(printed);
-  });
+  ])(
+    "%s prints in linear time, without a RangeError, and reads back as the same tree",
+    (_label, term, joiner, count) => {
+      const text = chain(term, joiner, count);
+      const tree = parse(text);
+      const started = Date.now();
+      const printed = printFormula(tree as Expression);
+      expect(Date.now() - started).toBeLessThan(2000);
+      // Not sameExpression, which recurses along the chain: the printed text is a fixed point instead.
+      expect(printFormula(parse(printed) as Expression)).toBe(printed);
+    }
+  );
 
   it("keeps the spellings of short chains", () => {
     expect(printFormula(parse("a = 1 or a = 2 or b = 3") as Expression)).toBe("a in (1, 2) or b = 3");

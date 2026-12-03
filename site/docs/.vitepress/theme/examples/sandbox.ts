@@ -46,7 +46,8 @@ export async function siteFile(path: string): Promise<string> {
 /** Runs the sandbox once over `context`, loading it on the first call. */
 export async function runSandbox(context: SandboxContext): Promise<SandboxOutcome> {
   host ??= import(/* @vite-ignore */ demoAddress("datum-wasm.js")).then(
-    (module: { createWasmValidationHost(plugins: unknown[]): Promise<SandboxHost> }) => module.createWasmValidationHost([])
+    (module: { createWasmValidationHost(plugins: unknown[]): Promise<SandboxHost> }) =>
+      module.createWasmValidationHost([])
   );
   host.catch(() => (host = undefined));
   return (await host).run({ context, policy: STRICT });

@@ -26,7 +26,12 @@ import { entryTargets } from "./prepack.mjs";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** The repository's packages that do not publish: a published file must not import them. */
-export const PRIVATE_PACKAGES = ["@argusvane/datum-engine", "@argusvane/datum-pdf-kernel", "@argusvane/datum-quickjs-wasm-host", "@argusvane/datum-submissions"];
+export const PRIVATE_PACKAGES = [
+  "@argusvane/datum-engine",
+  "@argusvane/datum-pdf-kernel",
+  "@argusvane/datum-quickjs-wasm-host",
+  "@argusvane/datum-submissions"
+];
 
 export const REQUIRED_FILES = ["package.json", "LICENSE", "NOTICE", "README.md"];
 
@@ -35,9 +40,18 @@ const TEXT = /\.(?:m?js|cjs|json|md|txt|html|css|svg|d\.ts|d\.mts|d\.cts)$/;
 const TS_SOURCE = /\.(?:ts|tsx|mts|cts)$/;
 const DECLARATION = /\.d\.(?:ts|mts|cts)$/;
 /** A reference to the machine a build ran on: a home folder, a runner's workspace, a scratch folder. */
-const MACHINE_PATH = [/\/Users\/[A-Za-z0-9._-]+\//, /\/home\/(?:runner|[a-z][a-z0-9_-]*)\/(?:work|\.|Documents|projects|src)/, /\/private\/(?:tmp|var)\//, /[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\/, /\/__w\/[^/\s]+\/[^/\s]+\//];
+const MACHINE_PATH = [
+  /\/Users\/[A-Za-z0-9._-]+\//,
+  /\/home\/(?:runner|[a-z][a-z0-9_-]*)\/(?:work|\.|Documents|projects|src)/,
+  /\/private\/(?:tmp|var)\//,
+  /[A-Za-z]:\\Users\\[A-Za-z0-9._-]+\\/,
+  /\/__w\/[^/\s]+\/[^/\s]+\//
+];
 /** A specifier of a private package in an import or an export-from, in source or minified. */
-const PRIVATE_IMPORT = new RegExp(`(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\brequire\\s*\\(\\s*)["']((?:${PRIVATE_PACKAGES.map((name) => name.replace(/[/@]/g, "\\$&")).join("|")})(?:/[^"']*)?)["']`, "g");
+const PRIVATE_IMPORT = new RegExp(
+  `(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\brequire\\s*\\(\\s*)["']((?:${PRIVATE_PACKAGES.map((name) => name.replace(/[/@]/g, "\\$&")).join("|")})(?:/[^"']*)?)["']`,
+  "g"
+);
 /**
  * The one import of a private package a published file keeps: the conformance suite reaches the Node worker host
  * through a dynamic import it guards (the thread body is a file beside that package, which a single-file
@@ -54,7 +68,13 @@ export function filesOf(folder) {
       if (statSync(path).isDirectory()) {
         walk(path);
       } else {
-        files.push({ path: path.slice(folder.length + 1).split(sep).join("/"), size: statSync(path).size });
+        files.push({
+          path: path
+            .slice(folder.length + 1)
+            .split(sep)
+            .join("/"),
+          size: statSync(path).size
+        });
       }
     }
   };
@@ -92,7 +112,8 @@ export function packProblems(folder, files) {
   if (!Array.isArray(manifest.files) || manifest.files.length === 0) fail("package.json has no files allowlist");
   for (const key of ["dependencies", "optionalDependencies", "peerDependencies"]) {
     for (const [name, range] of Object.entries(manifest[key] ?? {})) {
-      if (/^(?:file|link|workspace|git\+|github:|https?:)/.test(range)) fail(`${key} "${name}" is "${range}", which a consumer cannot install`);
+      if (/^(?:file|link|workspace|git\+|github:|https?:)/.test(range))
+        fail(`${key} "${name}" is "${range}", which a consumer cannot install`);
       if (PRIVATE_PACKAGES.includes(name)) fail(`${key} names ${name}, which is not published`);
     }
   }
@@ -100,7 +121,8 @@ export function packProblems(folder, files) {
   for (const { path } of files) {
     if (TS_SOURCE.test(path) && !DECLARATION.test(path)) fail(`${path} is TypeScript source`);
     if (path.endsWith(".map")) fail(`${path} is a source map (maps are a release asset)`);
-    if (/(^|\/)(?:tests?|__tests__|node_modules)\//.test(path) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path)) fail(`${path} is a test or a dependency folder`);
+    if (/(^|\/)(?:tests?|__tests__|node_modules)\//.test(path) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path))
+      fail(`${path} is a test or a dependency folder`);
     if (/^(?:src|scripts|tests)\//.test(path)) fail(`${path} is a source folder`);
   }
 
@@ -114,7 +136,10 @@ export function packProblems(folder, files) {
     const machine = MACHINE_PATH.find((pattern) => pattern.test(text));
     // The usual cause outside CI: a git worktree whose node_modules links into another checkout, so the bundler
     // reaches the third-party files through that checkout's absolute path. scripts/worktree.mjs prepares one without.
-    if (machine) fail(`${path} names a build machine's path (${machine.exec(text)?.[0]}); in a git worktree, prepare it with \`node scripts/worktree.mjs <path>\` rather than linking another checkout's node_modules`);
+    if (machine)
+      fail(
+        `${path} names a build machine's path (${machine.exec(text)?.[0]}); in a git worktree, prepare it with \`node scripts/worktree.mjs <path>\` rather than linking another checkout's node_modules`
+      );
     if (/\.(?:m?js|cjs|d\.ts|d\.mts)$/.test(path)) {
       const named = [...text.matchAll(PRIVATE_IMPORT)].find((match) => !ALLOWED_PRIVATE_IMPORTS.includes(match[1]));
       if (named) fail(`${path} imports a package that is not published (${named[0]})`);
@@ -131,7 +156,9 @@ export function sizeReport(name, files, packedBytes) {
     const key = path.includes("/") ? `${path.split("/")[0]}/` : path;
     top.set(key, (top.get(key) ?? 0) + size);
   }
-  const lines = [`${name}: ${files.length} files, ${packedBytes === undefined ? "" : `${(packedBytes / 1024 / 1024).toFixed(2)} MB packed, `}${(unpacked / 1024 / 1024).toFixed(2)} MB unpacked`];
+  const lines = [
+    `${name}: ${files.length} files, ${packedBytes === undefined ? "" : `${(packedBytes / 1024 / 1024).toFixed(2)} MB packed, `}${(unpacked / 1024 / 1024).toFixed(2)} MB unpacked`
+  ];
   for (const [key, size] of [...top].sort((a, b) => b[1] - a[1]).slice(0, 6)) {
     lines.push(`    ${key.padEnd(28)} ${(size / 1024).toFixed(0).padStart(8)} KB`);
   }
@@ -140,7 +167,11 @@ export function sizeReport(name, files, packedBytes) {
 
 /** `npm pack --dry-run --json` in `folder`: `{ name, files: [{ path, size }], size, unpackedSize }`. Scripts are not run (the build and prepack ran already). */
 export function dryRunPack(folder) {
-  const out = execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const out = execFileSync(
+    process.platform === "win32" ? "npm.cmd" : "npm",
+    ["pack", "--dry-run", "--json", "--ignore-scripts"],
+    { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+  );
   return JSON.parse(out)[0];
 }
 
@@ -166,7 +197,9 @@ function main() {
       try {
         const files = filesOf(folder);
         problems.push(...packProblems(folder, files));
-        console.log(sizeReport(JSON.parse(readFileSync(join(folder, "package.json"), "utf8")).name, files, statSync(target).size));
+        console.log(
+          sizeReport(JSON.parse(readFileSync(join(folder, "package.json"), "utf8")).name, files, statSync(target).size)
+        );
       } finally {
         cleanup();
       }
@@ -179,7 +212,9 @@ function main() {
     }
   }
   if (problems.length > 0) {
-    console.error(`pack-check: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n  ${problems.join("\n  ")}`);
+    console.error(
+      `pack-check: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n  ${problems.join("\n  ")}`
+    );
     process.exit(1);
   }
   console.log("pack-check: ok");

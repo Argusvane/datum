@@ -46,7 +46,10 @@ export interface JourneyRenderKit {
   /** The models a page draws (`journeyPageComponents`); all of them, as they are, for the Noop. */
   pageComponents<M extends RenderComponentModel>(models: readonly M[], view: Pick<JourneyView, "members">): M[];
   /** The wording a page is drawn in (`journeyPageTexts`): the host's catalog for the Noop. */
-  pageTexts(pageTexts: FormTextCatalog | undefined, journeyTexts: FormTextCatalog | undefined): FormTextCatalog | undefined;
+  pageTexts(
+    pageTexts: FormTextCatalog | undefined,
+    journeyTexts: FormTextCatalog | undefined
+  ): FormTextCatalog | undefined;
   /**
    * The live renderer's journey page module (`render/live/journey-page.ts`): a page's heading,
    * Back and Continue or Submit, and focus after a page change. A new one per mount; the element

@@ -16,7 +16,11 @@ const section = start < 0 ? "" : markdown.slice(start, end < 0 ? undefined : end
 const lower = section.toLowerCase();
 
 // The searchable name of a row: its name up to the first space or parenthesis, without a "@scope/" prefix.
-const key = (name) => name.split(/[\s(]/)[0].replace(/^@[^/]+\//, "").toLowerCase();
+const key = (name) =>
+  name
+    .split(/[\s(]/)[0]
+    .replace(/^@[^/]+\//, "")
+    .toLowerCase();
 
 test("the FastAPI section exists", () => {
   assert.ok(start >= 0, "THIRD_PARTY_NOTICES.md has no FastAPI section");

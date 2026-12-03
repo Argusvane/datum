@@ -13,7 +13,11 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { buildValuePaths } from "../form-engine/core/tree/data-scope.js";
 import { parseComponentPath } from "../form-engine/core/tree/component-path.js";
 import { collectFieldConstraints } from "../form-engine/validation/core/field-constraints.js";
-import { kernelDefinesKey, kernelIsJourney, kernelKnownKeyShapes } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  kernelDefinesKey,
+  kernelIsJourney,
+  kernelKnownKeyShapes
+} from "../form-engine/validation/wasm/portable-kernel.js";
 import { applyJourney, incomeExpression, presentationRoot, publicVariant } from "./fixtures/presentation-form.js";
 
 /*
@@ -38,18 +42,45 @@ describe("presentation index", () => {
     expect(index.presentationId).toBe("apply");
     expect(index.containerId).toBe("@apply");
     expect(index.order).toEqual(["work_email", "m1", "m2", "m3", "income_total"]);
-    expect({ ...index.kindOf }).toEqual({ work_email: "alias", m1: "field", m2: "field", m3: "field", income_total: "worked-out" });
-    expect({ ...index.pageOf }).toEqual({ work_email: "details", m1: "income", m2: "income", m3: "income", income_total: "income" });
-    expect(index.order.map((id) => index.keyOf(id))).toEqual(["email", "@apply.m1", "@apply.m2", "@apply.m3", "annual_income"]);
+    expect({ ...index.kindOf }).toEqual({
+      work_email: "alias",
+      m1: "field",
+      m2: "field",
+      m3: "field",
+      income_total: "worked-out"
+    });
+    expect({ ...index.pageOf }).toEqual({
+      work_email: "details",
+      m1: "income",
+      m2: "income",
+      m3: "income",
+      income_total: "income"
+    });
+    expect(index.order.map((id) => index.keyOf(id))).toEqual([
+      "email",
+      "@apply.m1",
+      "@apply.m2",
+      "@apply.m3",
+      "annual_income"
+    ]);
     expect(index.keyOf("email")).toBeUndefined();
     expect(index.keyOf("nobody")).toBeUndefined();
     expect(index.idOfKey("@apply.m2")).toBe("m2");
     expect(index.idOfKey("email")).toBeUndefined();
     expect(index.idOfKey("@public.m2")).toBeUndefined();
 
-    expect(index.aliases).toEqual([{ nodeId: "work_email", targetId: "email", targetPath: "email", pageId: "details" }]);
+    expect(index.aliases).toEqual([
+      { nodeId: "work_email", targetId: "email", targetPath: "email", pageId: "details" }
+    ]);
     expect(index.workedOut).toEqual([
-      { nodeId: "income_total", targetId: "annual_income", targetPath: "annual_income", expression: incomeExpression(), sourceIds: ["m1", "m2", "m3"], pageId: "income" }
+      {
+        nodeId: "income_total",
+        targetId: "annual_income",
+        targetPath: "annual_income",
+        expression: incomeExpression(),
+        sourceIds: ["m1", "m2", "m3"],
+        pageId: "income"
+      }
     ]);
     expect({ ...index.mapped }).toEqual({ work_email: true, income_total: true });
     // `assist` lists a form component; the other pages draw none themselves.
@@ -73,19 +104,38 @@ describe("presentation index", () => {
           components: [
             { id: "their_phone", type: "text", configuration: { fills: "phone" } },
             { id: "digits", type: "number" },
-            { id: "phone_total", type: "journey-value", configuration: { to: "approved_amount", value: { kind: "path", path: "digits" } } }
+            {
+              id: "phone_total",
+              type: "journey-value",
+              configuration: { to: "approved_amount", value: { kind: "path", path: "digits" } }
+            }
           ]
         }
       ]
     };
     const index = indexOf(journey, root) as PresentationIndex;
     expect(index.keyOf("their_phone")).toBe("reach.tel");
-    expect(index.aliasOf.their_phone).toEqual({ nodeId: "their_phone", targetId: "phone", targetPath: "reach.tel", pageId: "only" });
+    expect(index.aliasOf.their_phone).toEqual({
+      nodeId: "their_phone",
+      targetId: "phone",
+      targetPath: "reach.tel",
+      pageId: "only"
+    });
     // An alias is an own value field of its page: a worked-out value may read it.
     expect(index.workedOutOf.phone_total?.sourceIds).toEqual(["their_phone", "digits"]);
     // The own-field constraints read each answer where it lives.
     const paths = collectFieldConstraints(
-      { id: "x", type: "form", configuration: {}, children: { content: [{ id: "their_phone", type: "text", configuration: { required: true } }, { id: "digits", type: "number", configuration: { required: true } }] } },
+      {
+        id: "x",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            { id: "their_phone", type: "text", configuration: { required: true } },
+            { id: "digits", type: "number", configuration: { required: true } }
+          ]
+        }
+      },
       { pathOf: (id) => index.keyOf(id) }
     ).map((constraint) => `${constraint.componentId}@${constraint.path}`);
     expect(paths).toEqual(["their_phone@reach.tel", "digits@@apply.digits"]);
@@ -93,11 +143,22 @@ describe("presentation index", () => {
 
   it("builds a data-scoping container whose own path builder gives the `@` keys, a read-only copy for a worked-out value and a placeholder for each reference", () => {
     const index = indexOf(applyJourney()) as PresentationIndex;
-    expect(index.root).toEqual({ id: "form", type: "form", configuration: {}, children: { [PRESENTATION_SLOT]: [index.container] } });
+    expect(index.root).toEqual({
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: { [PRESENTATION_SLOT]: [index.container] }
+    });
     expect(index.container.id).toBe("@apply");
     expect(index.container.type).toBe("container");
     const paths = buildValuePaths(index.root);
-    expect(index.order.map((id) => paths.get(id))).toEqual(["@apply.work_email", "@apply.m1", "@apply.m2", "@apply.m3", "@apply.income_total"]);
+    expect(index.order.map((id) => paths.get(id))).toEqual([
+      "@apply.work_email",
+      "@apply.m1",
+      "@apply.m2",
+      "@apply.m3",
+      "@apply.income_total"
+    ]);
     for (const id of ["m1", "m2", "m3"]) {
       expect(paths.get(id)).toBe(index.keyOf(id));
       expect(() => parseComponentPath(index.keyOf(id) as string)).not.toThrow();
@@ -105,20 +166,42 @@ describe("presentation index", () => {
     expect(index.tree.find("income_total")).toEqual({
       id: "income_total",
       type: "number",
-      configuration: { label: "Annual income", max: 1_000_000, readOnly: true, presentation: { kind: "worked-out", to: "annual_income" } }
+      configuration: {
+        label: "Annual income",
+        max: 1_000_000,
+        readOnly: true,
+        presentation: { kind: "worked-out", to: "annual_income" }
+      }
     });
     expect(index.tree.ancestorsOf("m1").map((node) => node.id)).toEqual(["@apply", "form"]);
 
     // Its own label wins over the target's; with none, the target's stands.
     const relabelled = applyJourney();
-    (relabelled.pages[1]?.components?.[3] as { configuration: Record<string, unknown> }).configuration = { to: "annual_income", value: incomeExpression() };
-    expect((indexOf(relabelled) as PresentationIndex).nodeById.income_total?.configuration).toMatchObject({ label: "Annual income" });
-    (relabelled.pages[1]?.components?.[3] as { configuration: Record<string, unknown> }).configuration = { to: "annual_income", value: incomeExpression(), label: "Yearly total" };
-    expect((indexOf(relabelled) as PresentationIndex).nodeById.income_total?.configuration).toMatchObject({ label: "Yearly total", readOnly: true });
+    (relabelled.pages[1]?.components?.[3] as { configuration: Record<string, unknown> }).configuration = {
+      to: "annual_income",
+      value: incomeExpression()
+    };
+    expect((indexOf(relabelled) as PresentationIndex).nodeById.income_total?.configuration).toMatchObject({
+      label: "Annual income"
+    });
+    (relabelled.pages[1]?.components?.[3] as { configuration: Record<string, unknown> }).configuration = {
+      to: "annual_income",
+      value: incomeExpression(),
+      label: "Yearly total"
+    };
+    expect((indexOf(relabelled) as PresentationIndex).nodeById.income_total?.configuration).toMatchObject({
+      label: "Yearly total",
+      readOnly: true
+    });
 
     const variant = indexOf(publicVariant()) as PresentationIndex;
     expect(variant.order).toEqual(["contact", "@public/ref-1", "@public/ref-2", "public_note"]);
-    expect({ ...variant.kindOf }).toEqual({ contact: "layout", "@public/ref-1": "reference", "@public/ref-2": "reference", public_note: "content" });
+    expect({ ...variant.kindOf }).toEqual({
+      contact: "layout",
+      "@public/ref-1": "reference",
+      "@public/ref-2": "reference",
+      public_note: "content"
+    });
     expect({ ...variant.parentOf }).toEqual({ "@public/ref-1": "contact", "@public/ref-2": "contact" });
     expect({ ...variant.referenceOf }).toEqual({
       "@public/ref-1": { id: "@public/ref-1", componentId: "email", pageId: "all" },
@@ -140,11 +223,28 @@ describe("presentation index", () => {
           components: [
             { id: "email", type: "text", configuration: { fills: "name" } },
             { id: "upload", type: "file" },
-            { id: "box", type: "fieldset", children: { content: [{ type: "journey-field", configuration: { componentId: "ghost" } }, { type: "journey-field", configuration: { componentId: "name" } }] } },
+            {
+              id: "box",
+              type: "fieldset",
+              children: {
+                content: [
+                  { type: "journey-field", configuration: { componentId: "ghost" } },
+                  { type: "journey-field", configuration: { componentId: "name" } }
+                ]
+              }
+            },
             { id: "to_section", type: "text", configuration: { fills: "money" } },
             { id: "note", type: "html", configuration: { fills: "name" } },
-            { id: "first_total", type: "journey-value", configuration: { to: "annual_income", value: { kind: "path", path: "to_section" } } },
-            { id: "second_total", type: "journey-value", configuration: { to: "annual_income", value: { kind: "path", path: "to_section" } } },
+            {
+              id: "first_total",
+              type: "journey-value",
+              configuration: { to: "annual_income", value: { kind: "path", path: "to_section" } }
+            },
+            {
+              id: "second_total",
+              type: "journey-value",
+              configuration: { to: "annual_income", value: { kind: "path", path: "to_section" } }
+            },
             { type: "journey-field", configuration: { componentId: "approved_amount" } }
           ]
         }
@@ -152,14 +252,24 @@ describe("presentation index", () => {
     };
     const index = indexOf(journey) as PresentationIndex;
     expect(index.order).toEqual(["box", "@apply/ref-1", "to_section", "note", "first_total"]);
-    expect({ ...index.kindOf }).toEqual({ box: "layout", "@apply/ref-1": "reference", to_section: "field", note: "content", first_total: "worked-out" });
+    expect({ ...index.kindOf }).toEqual({
+      box: "layout",
+      "@apply/ref-1": "reference",
+      to_section: "field",
+      note: "content",
+      first_total: "worked-out"
+    });
     expect(index.referenceOf["@apply/ref-1"]?.componentId).toBe("name");
     expect(index.aliases).toEqual([]);
-    expect(index.workedOut.map((mapping) => [mapping.nodeId, mapping.sourceIds])).toEqual([["first_total", ["to_section"]]]);
+    expect(index.workedOut.map((mapping) => [mapping.nodeId, mapping.sourceIds])).toEqual([
+      ["first_total", ["to_section"]]
+    ]);
     // A reference at the top of a page is the component itself: drawn, and no node of the container.
     expect({ ...index.drawnOf.details }).toEqual({ name: true, approved_amount: true });
     const ownership = journeyOwnership(presentationRoot(), journey);
-    expect(Object.keys(ownership.ownNodes ?? {}).sort()).toEqual(index.order.filter((id) => !id.startsWith("@")).sort());
+    expect(Object.keys(ownership.ownNodes ?? {}).sort()).toEqual(
+      index.order.filter((id) => !id.startsWith("@")).sort()
+    );
   });
 
   it("tells an own answer's key from a form value: `@` and not defined by the form", () => {
@@ -177,7 +287,19 @@ describe("presentation index", () => {
   it("keys own answers under `@<journey id>` exactly, and gives a journey whose id is outside the grammar nothing of its own (rule H)", () => {
     expect(presentationContainerId("apply")).toBe("@apply");
     expect(presentationContainerId("short_form-2")).toBe("@short_form-2");
-    const own = (id: string): Journey => ({ id, pages: [{ id: "one", components: ["name", { id: "note", type: "text" }, { type: "journey-field", configuration: { componentId: "email" } }] }] });
+    const own = (id: string): Journey => ({
+      id,
+      pages: [
+        {
+          id: "one",
+          components: [
+            "name",
+            { id: "note", type: "text" },
+            { type: "journey-field", configuration: { componentId: "email" } }
+          ]
+        }
+      ]
+    });
     for (const id of ["my journey.v2", "a.b", "staff view"]) {
       const index = indexOf(own(id)) as PresentationIndex;
       expect(index.order, id).toEqual([]);
@@ -194,9 +316,18 @@ describe("presentation index", () => {
 
   it("drops an entry whose own answer would live at a key the form defines, as the ownership does (rule I)", () => {
     const root = presentationRoot();
-    root.children?.content?.push({ id: "rows", type: "repeatingSection", configuration: {}, collection: { collectionPath: "@apply.items" }, children: { content: [{ id: "sku", type: "text", configuration: {} }] } });
+    root.children?.content?.push({
+      id: "rows",
+      type: "repeatingSection",
+      configuration: {},
+      collection: { collectionPath: "@apply.items" },
+      children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+    });
     const journey = applyJourney();
-    journey.pages[0]?.components?.push({ id: "items", type: "textarea", configuration: { label: "Private notes" } }, { id: "items_note", type: "text" });
+    journey.pages[0]?.components?.push(
+      { id: "items", type: "textarea", configuration: { label: "Private notes" } },
+      { id: "items_note", type: "text" }
+    );
     const index = indexOf(journey, root) as PresentationIndex;
     expect(index.order).toEqual(["work_email", "items_note", "m1", "m2", "m3", "income_total"]);
     expect(index.keyOf("items")).toBeUndefined();
@@ -215,15 +346,28 @@ describe("presentation index", () => {
     const box = index.nodeById.box as ComponentNode;
     expect(Object.keys(box.children ?? {})).toEqual(["__proto__"]);
     expect(Object.prototype.hasOwnProperty.call(box.children, "__proto__")).toBe(true);
-    expect((box.children as Record<string, ComponentNode[]>)["__proto__"]?.map((node) => node.id)).toEqual(["@j/ref-1", "own_req"]);
+    expect((box.children as Record<string, ComponentNode[]>)["__proto__"]?.map((node) => node.id)).toEqual([
+      "@j/ref-1",
+      "own_req"
+    ]);
     expect(index.tree.find("own_req")?.id).toBe("own_req");
-    expect(collectFieldConstraints(index.root, { pathOf: (id) => index.keyOf(id) }).map((constraint) => [constraint.componentId, constraint.path, constraint.required])).toEqual([["own_req", "@j.own_req", true]]);
+    expect(
+      collectFieldConstraints(index.root, { pathOf: (id) => index.keyOf(id) }).map((constraint) => [
+        constraint.componentId,
+        constraint.path,
+        constraint.required
+      ])
+    ).toEqual([["own_req", "@j.own_req", true]]);
   });
 
   it("builds an own layout nested 3,000 deep, which both shape checks accept, without running out of stack", () => {
     let deep: PresentationNode = { id: "bottom", type: "text", configuration: { fills: "email" } };
     for (let level = 0; level < 3000; level += 1) {
-      deep = { id: `layer_${level}`, type: "fieldset", children: { content: [deep, ...(level === 1500 ? [{ id: "middle", type: "text" } as PresentationNode] : [])] } };
+      deep = {
+        id: `layer_${level}`,
+        type: "fieldset",
+        children: { content: [deep, ...(level === 1500 ? [{ id: "middle", type: "text" } as PresentationNode] : [])] }
+      };
     }
     const journey: Journey = { id: "deep", pages: [{ id: "p", components: [deep, "annual_income"] }] };
     expect(validateJourneyShape(journey)).toEqual([]);

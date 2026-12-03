@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EagerJourneyEngine, EagerJourneyRenderKit, EagerJourneyReviewKit, createJourneyRenderKit } from "@argusvane/datum-engine";
+import {
+  EagerJourneyEngine,
+  EagerJourneyRenderKit,
+  EagerJourneyReviewKit,
+  createJourneyRenderKit
+} from "@argusvane/datum-engine";
 
 // The journeys runtime chunk's loader: one memoised load that answers the engine and
 // the render kit, forgets a failed import, and rejects as a ChunkLoadError. The failure-path
@@ -32,7 +37,17 @@ describe("loadJourneyEngine", () => {
       version: "1",
       schemaVersion: "1",
       root: { id: "root", type: "form", children: { content: [{ id: "name", type: "text" }] } },
-      journey: { journeys: [{ id: "j", pages: [{ id: "a", components: ["name"] }, { id: "b", ...(kind ? { kind } : { components: [] }) }] }] }
+      journey: {
+        journeys: [
+          {
+            id: "j",
+            pages: [
+              { id: "a", components: ["name"] },
+              { id: "b", ...(kind ? { kind } : { components: [] }) }
+            ]
+          }
+        ]
+      }
     });
     // The module graph was reset by the tests before, so this graph's kits are its own: told apart by behaviour.
     const plain = await bundle.forDefinition(definition() as never);

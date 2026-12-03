@@ -26,7 +26,6 @@ const esc = escapeHtml;
 /** What the add popover makes: a journey from the form in a shape, or a copy of the journey on the page. */
 export type JourneyAddChoice = JourneyShape | "blank" | "copy";
 
-
 /*
  * The popover's host sits in the shell's root, which prints the shared patterns (menu, note) and
  * the confirm buttons but not the element-wide box rules, so its name box keeps its own; the
@@ -147,7 +146,13 @@ export function createJourneyAddPopover(host: HTMLElement, context: JourneyAddPo
   const isOpen = (): boolean => !host.hidden;
 
   const render = (name: string): void => {
-    host.innerHTML = journeyAddPopoverHtml({ name, canCopy: context.canCopy(), questionCount: context.questionCount(), error, text: context.text?.() });
+    host.innerHTML = journeyAddPopoverHtml({
+      name,
+      canCopy: context.canCopy(),
+      questionCount: context.questionCount(),
+      error,
+      text: context.text?.()
+    });
   };
 
   const place = (): void => placePopover(host, anchorEl);
@@ -258,7 +263,10 @@ export interface JourneyEmptyState {
 }
 
 /** The empty state's surface: its button opens the add popover under it. */
-export function createJourneyEmptyState(context: { onAdd(anchor: HTMLElement): void; text?(): BuilderTextOptions | undefined }): JourneyEmptyState {
+export function createJourneyEmptyState(context: {
+  onAdd(anchor: HTMLElement): void;
+  text?(): BuilderTextOptions | undefined;
+}): JourneyEmptyState {
   const element = document.createElement("div");
   element.className = "empty-state is-page";
   element.setAttribute("data-journey-empty", "");

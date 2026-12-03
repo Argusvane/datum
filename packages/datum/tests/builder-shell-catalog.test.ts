@@ -43,8 +43,10 @@ const catalog: BuilderTextCatalog = {
 };
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const panelRoot = (element: DatumFormBuilderElement, selector: string): ShadowRoot => shell(element).querySelector(selector)!.shadowRoot!;
-const stripItem = (element: DatumFormBuilderElement, id: string): HTMLElement => shell(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${id}"]`)!;
+const panelRoot = (element: DatumFormBuilderElement, selector: string): ShadowRoot =>
+  shell(element).querySelector(selector)!.shadowRoot!;
+const stripItem = (element: DatumFormBuilderElement, id: string): HTMLElement =>
+  shell(element).querySelector<HTMLElement>(`[data-strip] [data-panel="${id}"]`)!;
 
 async function mount(withCatalog: boolean): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -114,7 +116,8 @@ describe("the shell chrome and the builder text catalog", () => {
 
   it("translates the Show the X panel command", async () => {
     const element = await mount(true);
-    const commands = (): Array<{ id: string; label: string }> => (element.builder as unknown as { paletteCommands(): Array<{ id: string; label: string }> }).paletteCommands();
+    const commands = (): Array<{ id: string; label: string }> =>
+      (element.builder as unknown as { paletteCommands(): Array<{ id: string; label: string }> }).paletteCommands();
     expect(commands().find((entry) => entry.id === "view:outline")?.label).toBe("Afficher le panneau Plan");
     element.textLocale = undefined;
     element.textCatalog = undefined;
@@ -127,10 +130,14 @@ describe("the shell chrome and the builder text catalog", () => {
     expect(panelRoot(element, ".outline").querySelector(".card-title")!.textContent).toBe("Plan");
     element.builder!.panel = "components";
     expect(panelRoot(element, ".toolbar").querySelector(".panel-title")!.textContent).toBe("Composants");
-    expect(panelRoot(element, ".toolbar").querySelector<HTMLInputElement>("[data-palette-filter]")!.placeholder).toBe("Filtrer les composants…");
+    expect(panelRoot(element, ".toolbar").querySelector<HTMLInputElement>("[data-palette-filter]")!.placeholder).toBe(
+      "Filtrer les composants…"
+    );
     element.builder!.panel = "variables";
     await until(() => panelRoot(element, ".variables")?.querySelector(".variables-head"));
-    expect(panelRoot(element, ".variables").querySelector(".variables-head")!.textContent).toBe("Variables du formulaire");
+    expect(panelRoot(element, ".variables").querySelector(".variables-head")!.textContent).toBe(
+      "Variables du formulaire"
+    );
     expect(shell(element).querySelector("[data-settings-panel] .card-title")!.textContent).toBe("Réglages");
     expect(shell(element).querySelector("[data-view-panel] .card-title")!.textContent).toBe("Affichage");
   });
@@ -142,7 +149,9 @@ describe("the shell chrome and the builder text catalog", () => {
     expect(hint!.classList.contains("view-note")).toBe(true);
     document.body.innerHTML = "";
     const french = await mount(true);
-    expect(shell(french).querySelector("[data-settings-submit] h3 + p")!.textContent).toBe("Ces valeurs servent à Essayer, dans Formulaire, Logique, Parcours et PDF.");
+    expect(shell(french).querySelector("[data-settings-submit] h3 + p")!.textContent).toBe(
+      "Ces valeurs servent à Essayer, dans Formulaire, Logique, Parcours et PDF."
+    );
   });
 
   it("translates the Header and footer panel", async () => {
@@ -173,7 +182,9 @@ describe("the shell chrome and the builder text catalog", () => {
   it("translates the Languages surface", async () => {
     const element = await mount(true);
     element.builder!.setWorkspace("languages");
-    await until(() => shell(element).querySelector("datum-builder-languages")?.shadowRoot?.querySelector("#languages-title"));
+    await until(() =>
+      shell(element).querySelector("datum-builder-languages")?.shadowRoot?.querySelector("#languages-title")
+    );
     const root = panelRoot(element, "datum-builder-languages");
     expect(root.querySelector("#languages-title")!.textContent).toBe("Langues");
     expect(root.querySelector("#languages-add-title")!.textContent).toBe("Ajouter une langue");
@@ -207,7 +218,9 @@ describe("the shell chrome and the builder text catalog", () => {
     expect(root.querySelector("[data-file-new] .file-item-label")!.textContent).toBe("Nouveau formulaire");
     expect(root.querySelector("[data-file-save] .file-item-label")!.textContent).toBe("Enregistrer");
     expect(root.querySelector("[data-full-window]")!.getAttribute("aria-label")).toBe("Plein écran");
-    const commands = (element.builder as unknown as { paletteCommands(): Array<{ id: string; label: string }> }).paletteCommands();
+    const commands = (
+      element.builder as unknown as { paletteCommands(): Array<{ id: string; label: string }> }
+    ).paletteCommands();
     expect(commands.find((entry) => entry.id === "workspace:logic")?.label).toBe("Aller à l'espace Logique");
     element.textLocale = undefined;
     element.textCatalog = undefined;
@@ -219,7 +232,10 @@ describe("the shell chrome and the builder text catalog", () => {
   it("lists the form's header and footer texts for a host's catalog", async () => {
     const element = document.createElement("datum-form-builder");
     const definition = sampleDefinition();
-    definition.root.configuration = { ...(definition.root.configuration ?? {}), chrome: { header: [{ id: "welcome", type: "heading", text: "Welcome" }] } };
+    definition.root.configuration = {
+      ...(definition.root.configuration ?? {}),
+      chrome: { header: [{ id: "welcome", type: "heading", text: "Welcome" }] }
+    };
     element.definition = definition;
     document.body.append(element);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));

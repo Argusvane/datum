@@ -18,9 +18,18 @@ mkdirSync(out, { recursive: true });
 // A fixed validity window keeps the tests' clock (`ENV.createdAt`) inside it whenever the fixtures are minted.
 const VALIDITY = ["-not_before", "20260101000000Z", "-not_after", "21260101000000Z"];
 
-const SIGNER = ["basicConstraints=CA:FALSE", "keyUsage=critical,digitalSignature,nonRepudiation", "subjectKeyIdentifier=hash"];
+const SIGNER = [
+  "basicConstraints=CA:FALSE",
+  "keyUsage=critical,digitalSignature,nonRepudiation",
+  "subjectKeyIdentifier=hash"
+];
 const CA = ["basicConstraints=critical,CA:TRUE", "keyUsage=critical,keyCertSign,cRLSign", "subjectKeyIdentifier=hash"];
-const TSA = ["basicConstraints=CA:FALSE", "keyUsage=critical,digitalSignature", "extendedKeyUsage=critical,timeStamping", "subjectKeyIdentifier=hash"];
+const TSA = [
+  "basicConstraints=CA:FALSE",
+  "keyUsage=critical,digitalSignature",
+  "extendedKeyUsage=critical,timeStamping",
+  "subjectKeyIdentifier=hash"
+];
 
 function openssl(args) {
   execFileSync("openssl", args, { cwd: out, stdio: ["ignore", "inherit", "inherit"] });
@@ -29,7 +38,10 @@ function openssl(args) {
 /** A `req` config whose `[v3]` section carries the extensions. */
 function config(extensions) {
   const file = join(out, "req.cnf");
-  writeFileSync(file, ["[req]", "distinguished_name=dn", "x509_extensions=v3", "[dn]", "[v3]", ...extensions, ""].join("\n"));
+  writeFileSync(
+    file,
+    ["[req]", "distinguished_name=dn", "x509_extensions=v3", "[dn]", "[v3]", ...extensions, ""].join("\n")
+  );
   return file;
 }
 
@@ -44,7 +56,24 @@ function key(name, algorithm, option) {
 }
 
 function selfSigned(name, subject, extensions, extra = []) {
-  openssl(["req", "-x509", "-new", "-key", `${name}.key.pem`, "-sha256", "-subj", subject, ...VALIDITY, "-config", config(extensions), "-extensions", "v3", "-out", `${name}.cert.pem`, ...extra]);
+  openssl([
+    "req",
+    "-x509",
+    "-new",
+    "-key",
+    `${name}.key.pem`,
+    "-sha256",
+    "-subj",
+    subject,
+    ...VALIDITY,
+    "-config",
+    config(extensions),
+    "-extensions",
+    "v3",
+    "-out",
+    `${name}.cert.pem`,
+    ...extra
+  ]);
 }
 
 // RSA 2048, the samples' shape.
@@ -59,10 +88,57 @@ selfSigned("p384", "/CN=Datum demo signer P-384/O=Datum/C=CA", SIGNER);
 key("demo-ca", "RSA", "rsa_keygen_bits:2048");
 selfSigned("demo-ca", "/CN=Datum demo CA/O=Datum/C=CA", CA);
 key("chain-leaf", "RSA", "rsa_keygen_bits:2048");
-openssl(["req", "-new", "-key", "chain-leaf.key.pem", "-sha256", "-subj", "/CN=Datum forms office/O=Datum/C=CA", "-config", config(SIGNER), "-out", "chain-leaf.csr.pem"]);
-openssl(["x509", "-req", "-in", "chain-leaf.csr.pem", "-CA", "demo-ca.cert.pem", "-CAkey", "demo-ca.key.pem", "-CAcreateserial", "-sha256", ...VALIDITY, "-extfile", extfile(SIGNER), "-out", "chain-leaf.cert.pem"]);
+openssl([
+  "req",
+  "-new",
+  "-key",
+  "chain-leaf.key.pem",
+  "-sha256",
+  "-subj",
+  "/CN=Datum forms office/O=Datum/C=CA",
+  "-config",
+  config(SIGNER),
+  "-out",
+  "chain-leaf.csr.pem"
+]);
+openssl([
+  "x509",
+  "-req",
+  "-in",
+  "chain-leaf.csr.pem",
+  "-CA",
+  "demo-ca.cert.pem",
+  "-CAkey",
+  "demo-ca.key.pem",
+  "-CAcreateserial",
+  "-sha256",
+  ...VALIDITY,
+  "-extfile",
+  extfile(SIGNER),
+  "-out",
+  "chain-leaf.cert.pem"
+]);
 // An expired certificate on the RSA key, for the hygiene warning.
-openssl(["req", "-x509", "-new", "-key", "rsa2048.key.pem", "-sha256", "-subj", "/CN=Datum expired signer/O=Datum/C=CA", "-not_before", "20200101000000Z", "-not_after", "20210101000000Z", "-config", config(SIGNER), "-extensions", "v3", "-out", "expired.cert.pem"]);
+openssl([
+  "req",
+  "-x509",
+  "-new",
+  "-key",
+  "rsa2048.key.pem",
+  "-sha256",
+  "-subj",
+  "/CN=Datum expired signer/O=Datum/C=CA",
+  "-not_before",
+  "20200101000000Z",
+  "-not_after",
+  "20210101000000Z",
+  "-config",
+  config(SIGNER),
+  "-extensions",
+  "v3",
+  "-out",
+  "expired.cert.pem"
+]);
 // A timestamp authority, so the tests can mint RFC 3161 tokens with `openssl ts -reply`.
 key("tsa", "RSA", "rsa_keygen_bits:2048");
 selfSigned("tsa", "/CN=Datum demo TSA/O=Datum/C=CA", TSA);

@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_CHROME_PANEL_TAG, chromeRegionEditorHtml, defineBuilderChromePanel, type DatumBuilderChromePanelElement } from "../form-engine/builder/web-component/builder-chrome-panel.js";
+import {
+  DATUM_BUILDER_CHROME_PANEL_TAG,
+  chromeRegionEditorHtml,
+  defineBuilderChromePanel,
+  type DatumBuilderChromePanelElement
+} from "../form-engine/builder/web-component/builder-chrome-panel.js";
 import { addressOf, writeTranslation } from "../form-engine/core/localization/translations.js";
 import { languagesController } from "./fixtures/builder-languages.js";
 
@@ -28,7 +33,8 @@ function mount(controller: BuilderController, languagesWorkspace = true): DatumB
 }
 
 const lineOf = (panel: DatumBuilderChromePanelElement, partId: string): string | undefined =>
-  panel.shadowRoot!.querySelector(`[data-chrome-part-id="${partId}"] [data-translation-coverage]`)?.textContent ?? undefined;
+  panel.shadowRoot!.querySelector(`[data-chrome-part-id="${partId}"] [data-translation-coverage]`)?.textContent ??
+  undefined;
 
 describe("the pointer line under a header or footer part", () => {
   it("counts each part's own texts per language and leaves out a part with no text", () => {
@@ -40,7 +46,9 @@ describe("the pointer line under a header or footer part", () => {
 
   it("calls a part translated once its texts have French", () => {
     const controller = languagesController();
-    controller.setTranslations([{ locale: "fr", address: addressOf.chrome("welcome", "text"), text: "Faites une demande" }]);
+    controller.setTranslations([
+      { locale: "fr", address: addressOf.chrome("welcome", "text"), text: "Faites une demande" }
+    ]);
     expect(lineOf(mount(controller), "welcome")).toBe("Translated in Français");
   });
 
@@ -53,8 +61,12 @@ describe("the pointer line under a header or footer part", () => {
   it("asks the shell for Languages filtered to the part, through the event the workspace already uses", () => {
     const panel = mount(languagesController());
     const heard: Array<{ kind: "chrome"; partId: string }> = [];
-    document.body.addEventListener("builder-languages-goto", (event) => heard.push((event as CustomEvent<{ kind: "chrome"; partId: string }>).detail));
-    const button = panel.shadowRoot!.querySelector<HTMLButtonElement>('[data-chrome-part-id="welcome"] [data-open-in-languages]')!;
+    document.body.addEventListener("builder-languages-goto", (event) =>
+      heard.push((event as CustomEvent<{ kind: "chrome"; partId: string }>).detail)
+    );
+    const button = panel.shadowRoot!.querySelector<HTMLButtonElement>(
+      '[data-chrome-part-id="welcome"] [data-open-in-languages]'
+    )!;
     expect(button.getAttribute("aria-label")).toBe("Open in Languages: welcome");
     // WCAG 2.5.3: the accessible name starts with the visible text.
     expect(button.getAttribute("aria-label")!.startsWith(button.textContent!.trim())).toBe(true);
@@ -78,7 +90,9 @@ describe("the pointer line under a header or footer part", () => {
     const controller = languagesController();
     const panel = mount(controller);
     expect(lineOf(panel, "welcome")).toBe("Français 1 missing");
-    controller.replaceTranslations(writeTranslation({}, "fr", addressOf.chrome("welcome", "text"), "Faites une demande", "Apply for a permit"));
+    controller.replaceTranslations(
+      writeTranslation({}, "fr", addressOf.chrome("welcome", "text"), "Faites une demande", "Apply for a permit")
+    );
     expect(lineOf(panel, "welcome")).toBe("Translated in Français");
   });
 });
@@ -87,6 +101,8 @@ describe("chromeRegionEditorHtml's pointer hook", () => {
   it("draws what the hook returns under each part's boxes, and nothing without one", () => {
     const parts = [{ id: "a", type: "text" as const, text: "A" }];
     expect(chromeRegionEditorHtml("header", parts)).not.toContain("POINTER");
-    expect(chromeRegionEditorHtml("header", parts, undefined, (part) => `<i>POINTER ${part.id}</i>`)).toContain("<i>POINTER a</i>");
+    expect(chromeRegionEditorHtml("header", parts, undefined, (part) => `<i>POINTER ${part.id}</i>`)).toContain(
+      "<i>POINTER a</i>"
+    );
   });
 });

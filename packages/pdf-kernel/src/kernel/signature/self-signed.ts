@@ -10,7 +10,26 @@
 import { sha256 } from "@argusvane/datum-engine";
 
 import { ecdsaToP1363 } from "./cms.js";
-import { OID, TAG, boolean, children, concat, content, explicit, integer, octetString, oid, raw, read, readOid, sequence, setOf, tlv, time, utf8String } from "./der.js";
+import {
+  OID,
+  TAG,
+  boolean,
+  children,
+  concat,
+  content,
+  explicit,
+  integer,
+  octetString,
+  oid,
+  raw,
+  read,
+  readOid,
+  sequence,
+  setOf,
+  tlv,
+  time,
+  utf8String
+} from "./der.js";
 import { parseCertificate } from "./x509.js";
 
 export interface SelfSignedCertificateSubject {
@@ -40,7 +59,10 @@ export interface MintSelfSignedCertificateOptions {
 const SUBJECT_KEY_IDENTIFIER = "2.5.29.14";
 
 function name(subject: SelfSignedCertificateSubject): Uint8Array {
-  const attribute = (type: string, value: string, tag: number = TAG.utf8String): Uint8Array => setOf([sequence(oid(type), tag === TAG.utf8String ? utf8String(value) : tlv(tag, new TextEncoder().encode(value)))]);
+  const attribute = (type: string, value: string, tag: number = TAG.utf8String): Uint8Array =>
+    setOf([
+      sequence(oid(type), tag === TAG.utf8String ? utf8String(value) : tlv(tag, new TextEncoder().encode(value)))
+    ]);
   const parts: Uint8Array[] = [];
   if (subject.country) {
     parts.push(attribute(OID.country, subject.country, TAG.printableString));
@@ -120,7 +142,12 @@ function publicKeyBytesOf(spki: Uint8Array): Uint8Array {
 }
 
 export async function mintSelfSignedCertificate(options: MintSelfSignedCertificateOptions): Promise<Uint8Array> {
-  const random = options.random ?? ((length: number) => (globalThis as { crypto: { getRandomValues: (array: Uint8Array) => Uint8Array } }).crypto.getRandomValues(new Uint8Array(length)));
+  const random =
+    options.random ??
+    ((length: number) =>
+      (globalThis as { crypto: { getRandomValues: (array: Uint8Array) => Uint8Array } }).crypto.getRandomValues(
+        new Uint8Array(length)
+      ));
   const serialBytes = options.serial ?? random(16);
   // A serial is a positive INTEGER: clear the top bit rather than let `integer` pad a sign byte in.
   const serial = serialBytes.slice();
@@ -165,7 +192,13 @@ export async function verifySelfSignedCertificate(der: Uint8Array, subtle: Subtl
   try {
     const certificate = read(der, 0);
     const [tbs, algorithm, value] = children(der, certificate, 0);
-    if (certificate.tag !== TAG.sequence || certificate.end !== der.length || !tbs || !algorithm || value?.tag !== TAG.bitString) {
+    if (
+      certificate.tag !== TAG.sequence ||
+      certificate.end !== der.length ||
+      !tbs ||
+      !algorithm ||
+      value?.tag !== TAG.bitString
+    ) {
       return false;
     }
     const [algorithmOid] = children(der, algorithm, 1);
@@ -183,8 +216,19 @@ export async function verifySelfSignedCertificate(der: Uint8Array, subtle: Subtl
     ) {
       return false;
     }
-    const key = await subtle.importKey("spki", parsed.spki as BufferSource, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-    return await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, ecdsaToP1363(signature, 32) as BufferSource, raw(der, tbs) as BufferSource);
+    const key = await subtle.importKey(
+      "spki",
+      parsed.spki as BufferSource,
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"]
+    );
+    return await subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      ecdsaToP1363(signature, 32) as BufferSource,
+      raw(der, tbs) as BufferSource
+    );
   } catch {
     return false;
   }

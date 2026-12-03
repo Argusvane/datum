@@ -110,7 +110,9 @@ export function wordErrorSummary(input: ErrorSummaryInput): WordedErrorSummary {
   const wordFormError = (error: FormError): ErrorSummaryFormEntry => {
     const model = error.componentId ? componentsById.get(error.componentId) : undefined;
     const catalog = model ? messagesFor.forModel(model) : formMessages;
-    const textKey = Object.prototype.hasOwnProperty.call(CODE_FORM_TEXTS, error.code) ? CODE_FORM_TEXTS[error.code] : undefined;
+    const textKey = Object.prototype.hasOwnProperty.call(CODE_FORM_TEXTS, error.code)
+      ? CODE_FORM_TEXTS[error.code]
+      : undefined;
     const message =
       textKey !== undefined && catalog?.[error.code] === undefined
         ? text(textKey)
@@ -129,7 +131,10 @@ export function wordErrorSummary(input: ErrorSummaryInput): WordedErrorSummary {
       text:
         worded !== text("summaryEntry", { label: "", message })
           ? worded
-          : fillFormText(own !== undefined && own.includes("{{label}}") ? own : DEFAULT_FORM_TEXTS.summaryEntry, { label: model.label, message })
+          : fillFormText(own !== undefined && own.includes("{{label}}") ? own : DEFAULT_FORM_TEXTS.summaryEntry, {
+              label: model.label,
+              message
+            })
     };
   };
   const formEntries = input.formErrors.filter(isBlockingError).map(wordFormError);
@@ -149,7 +154,10 @@ export function wordErrorSummary(input: ErrorSummaryInput): WordedErrorSummary {
       for (const error of input.fieldErrors) {
         if (error.componentId === id && isBlockingError(error)) {
           const worded = wordFormError(error);
-          add({ targetPath: id, componentId: id, label: id, message: worded.message, text: worded.text, authored: false }, error);
+          add(
+            { targetPath: id, componentId: id, label: id, message: worded.message, text: worded.text, authored: false },
+            error
+          );
         }
       }
       continue;
@@ -163,7 +171,10 @@ export function wordErrorSummary(input: ErrorSummaryInput): WordedErrorSummary {
       const row = rowModelOfError(rowModels, error);
       if (row?.row !== undefined) {
         const owner = componentsById.get(row.row.ownerId)?.node;
-        const heading = owner !== undefined ? rowHeadingOf(owner, row.row.index + 1, locale, sources, text) : text("dataGridRow", { n: row.row.index + 1 });
+        const heading =
+          owner !== undefined
+            ? rowHeadingOf(owner, row.row.index + 1, locale, sources, text)
+            : text("dataGridRow", { n: row.row.index + 1 });
         const label = `${heading}${text("stepTagSeparator")}${model.label}`;
         add({ targetPath: row.valuePath, componentId: id, label, message, text: wordedWith(label), authored }, error);
         return;
@@ -172,10 +183,30 @@ export function wordErrorSummary(input: ErrorSummaryInput): WordedErrorSummary {
       // grid, still named by the field.
       const grid = gridOfCellError(componentsById, rowModels, error);
       if (grid !== undefined) {
-        add({ targetPath: grid.valuePath, componentId: grid.id, label: model.label, message, text: wordedWith(model.label), authored }, error);
+        add(
+          {
+            targetPath: grid.valuePath,
+            componentId: grid.id,
+            label: model.label,
+            message,
+            text: wordedWith(model.label),
+            authored
+          },
+          error
+        );
         return;
       }
-      add({ targetPath: model.valuePath, componentId: id, label: model.label, message, text: wordedWith(model.label), authored }, error);
+      add(
+        {
+          targetPath: model.valuePath,
+          componentId: id,
+          label: model.label,
+          message,
+          text: wordedWith(model.label),
+          authored
+        },
+        error
+      );
     });
   }
   const count = entries.length + formEntries.length;

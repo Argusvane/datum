@@ -10,7 +10,11 @@ import { normalizeDataGrids } from "../../form-engine/core/schema/data-grid.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { ServerValidationRunner } from "../../form-engine/validation/server/server-validation.js";
 import { createEnginePreviewRuntime } from "../../form-engine/builder/journey-designer/journey-preview.js";
-import { checkAnswerErrors, previewCheckedAnswers, previewSubmissionAnswers } from "../../form-engine/builder/web-component/try-it.js";
+import {
+  checkAnswerErrors,
+  previewCheckedAnswers,
+  previewSubmissionAnswers
+} from "../../form-engine/builder/web-component/try-it.js";
 
 /**
  * A data grid at the runtime: its rows are a collection's entries —
@@ -27,7 +31,12 @@ const grid = (configuration: Record<string, unknown> = {}, children?: ComponentN
     content: children ?? [
       { id: "qty", type: "number", configuration: { label: "Quantity" } },
       { id: "price", type: "number", configuration: { label: "Price" } },
-      { id: "total", type: "number", configuration: { label: "Total", readOnly: true }, rules: { value: "row.qty * row.price" } }
+      {
+        id: "total",
+        type: "number",
+        configuration: { label: "Total", readOnly: true },
+        rules: { value: "row.qty * row.price" }
+      }
     ]
   }
 });
@@ -43,7 +52,9 @@ function runtime(node: ComponentNode, validate = false): FormRuntime {
   const definition = form(node);
   return new FormRuntime(definition, {
     submissionModes: modes,
-    validationPipeline: new ValidationPipeline(validate ? [createFieldConstraintsStage(normalizeDataGrids(definition.root))] : []),
+    validationPipeline: new ValidationPipeline(
+      validate ? [createFieldConstraintsStage(normalizeDataGrids(definition.root))] : []
+    ),
     versionContext: { formVersion: "1", schemaVersion: "1", rendererVersion: "1" }
   });
 }
@@ -53,19 +64,35 @@ const clientCtx = () => ({
   client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
 });
 
-const keysOf = (rt: FormRuntime, prefix: string) => Object.keys(rt.state().values).filter((key) => key.startsWith(prefix)).sort();
+const keysOf = (rt: FormRuntime, prefix: string) =>
+  Object.keys(rt.state().values)
+    .filter((key) => key.startsWith(prefix))
+    .sort();
 
 describe("a data grid's rows in the runtime", () => {
   it("opens with its starting rows: empty entries holding a key per field, not marked as typed in", () => {
     const rt = runtime(grid({ initialRows: 2 }));
     expect(rt.rows("items")).toHaveLength(2);
-    expect(keysOf(rt, "items[")).toEqual(["items[0].price", "items[0].qty", "items[0].total", "items[1].price", "items[1].qty", "items[1].total"]);
+    expect(keysOf(rt, "items[")).toEqual([
+      "items[0].price",
+      "items[0].qty",
+      "items[0].total",
+      "items[1].price",
+      "items[1].qty",
+      "items[1].total"
+    ]);
     expect(rt.state().values["items[0].qty"]).toBeUndefined();
     expect(rt.state().dirty.size).toBe(0);
     // A grid that starts with none, and a repeating section (not a grid), open empty.
     expect(runtime(grid({ initialRows: 0 })).rows("items")).toHaveLength(0);
     expect(
-      runtime({ id: "s", type: "fieldset", configuration: {}, collection: { collectionPath: "s" }, children: { content: [{ id: "n", type: "text", configuration: {} }] } }).rows("s")
+      runtime({
+        id: "s",
+        type: "fieldset",
+        configuration: {},
+        collection: { collectionPath: "s" },
+        children: { content: [{ id: "n", type: "text", configuration: {} }] }
+      }).rows("s")
     ).toHaveLength(0);
   });
 
@@ -84,12 +111,23 @@ describe("a data grid's rows in the runtime", () => {
     const changes: Array<{ path: string; value: unknown }> = [];
     const order: string[] = [];
     rt.events().subscribe("COMPONENT_CHANGED", (event) => {
-      changes.push({ path: event.path?.segments.map((segment) => segment.key).join(".") ?? "", value: (event.data as { value?: unknown }).value });
+      changes.push({
+        path: event.path?.segments.map((segment) => segment.key).join(".") ?? "",
+        value: (event.data as { value?: unknown }).value
+      });
       order.push("changed");
     });
     rt.events().subscribe("RECOMPUTE_COMPLETED", () => order.push("recomputed"));
     expect(rt.addRow("items")).toBe(1);
-    expect(changes).toEqual([{ path: "items", value: [{ qty: undefined, price: undefined, total: undefined }, { qty: undefined, price: undefined, total: undefined }] }]);
+    expect(changes).toEqual([
+      {
+        path: "items",
+        value: [
+          { qty: undefined, price: undefined, total: undefined },
+          { qty: undefined, price: undefined, total: undefined }
+        ]
+      }
+    ]);
     // Published once the recompute after it has worked the rows out.
     expect(order).toEqual(["recomputed", "changed"]);
     rt.setValues({ "items[0].qty": 1, "items[1].qty": 2 });
@@ -131,7 +169,9 @@ describe("a data grid's rows in the runtime", () => {
     expect(await rt.validate()).toEqual([]);
     rt.removeRow("items", 1);
     let errors = await rt.validate();
-    expect(errors.map((error) => [error.code, error.componentId, error.parameters])).toEqual([["rows.min", "items", { min: 2, count: 1 }]]);
+    expect(errors.map((error) => [error.code, error.componentId, error.parameters])).toEqual([
+      ["rows.min", "items", { min: 2, count: 1 }]
+    ]);
     rt.addRow("items");
     rt.addRow("items");
     expect(await rt.validate()).toEqual([]);
@@ -144,8 +184,17 @@ describe("a data grid's rows in the runtime", () => {
   });
 
   it("stops Add at the most rows any collection holds, a repeating section too", () => {
-    const section = runtime({ id: "s", type: "fieldset", configuration: {}, collection: { collectionPath: "s" }, children: { content: [{ id: "n", type: "text", configuration: {} }] } });
-    section.addRows("s", Array.from({ length: 500 }, () => ({})));
+    const section = runtime({
+      id: "s",
+      type: "fieldset",
+      configuration: {},
+      collection: { collectionPath: "s" },
+      children: { content: [{ id: "n", type: "text", configuration: {} }] }
+    });
+    section.addRows(
+      "s",
+      Array.from({ length: 500 }, () => ({}))
+    );
     expect(() => section.addRow("s")).toThrow(/most rows it may \(500\)/);
   });
 
@@ -162,12 +211,17 @@ describe("a data grid's rows in the runtime", () => {
     expect(Object.keys(values).filter((key) => key.startsWith("items["))).toEqual([]);
     // The kernel reads the same two rows, and refuses them against a minimum of three as the browser does.
     const outcome = runKernel({ formId: "f1", values, locale: "en", form: form(node).root }, []);
-    expect(outcome.errors.filter((error) => error.code === "rows.min").map((error) => error.parameters)).toEqual([{ min: 3, count: 2 }]);
+    expect(outcome.errors.filter((error) => error.code === "rows.min").map((error) => error.parameters)).toEqual([
+      { min: 3, count: 2 }
+    ]);
 
     // Rows that all hold an answer travel as a list too: one shape for every collection.
     const full = runtime(grid({}, [{ id: "note", type: "text", configuration: {} }]));
     full.setValue("items[0].note", "only");
-    const sent = (await full.submit("m", clientCtx())).canonicalSubmission!.submission.values as Record<string, unknown>;
+    const sent = (await full.submit("m", clientCtx())).canonicalSubmission!.submission.values as Record<
+      string,
+      unknown
+    >;
     expect(sent).toEqual({ items: [{ note: "only" }] });
   });
 
@@ -192,10 +246,22 @@ describe("a data grid's rows in the runtime", () => {
   });
 
   it("gives rows a prefill writes past the last one a key per field", () => {
-    const rt = runtime(grid({ initialRows: 1 }, [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {} }]));
+    const rt = runtime(
+      grid({ initialRows: 1 }, [
+        { id: "a", type: "text", configuration: {} },
+        { id: "b", type: "text", configuration: {} }
+      ])
+    );
     rt.setValues({ "items[2].a": "x" });
     expect(rt.rows("items")).toHaveLength(3);
-    expect(keysOf(rt, "items[")).toEqual(["items[0].a", "items[0].b", "items[1].a", "items[1].b", "items[2].a", "items[2].b"]);
+    expect(keysOf(rt, "items[")).toEqual([
+      "items[0].a",
+      "items[0].b",
+      "items[1].a",
+      "items[1].b",
+      "items[2].a",
+      "items[2].b"
+    ]);
   });
 
   it("posts a plain repeating section's entries as one list too, and the kernel reads the same entries", async () => {
@@ -204,7 +270,12 @@ describe("a data grid's rows in the runtime", () => {
       type: "fieldset",
       configuration: {},
       collection: { collectionPath: "contacts" },
-      children: { content: [{ id: "name", type: "text", configuration: { required: true } }, { id: "phone", type: "text", configuration: {} }] }
+      children: {
+        content: [
+          { id: "name", type: "text", configuration: { required: true } },
+          { id: "phone", type: "text", configuration: {} }
+        ]
+      }
     };
     const rt = runtime(section, true);
     rt.addRow("contacts", { name: "Ada" });
@@ -215,7 +286,11 @@ describe("a data grid's rows in the runtime", () => {
     expect(values).toEqual({ contacts: [{ name: "Ada" }, { name: "Grace", phone: "555" }] });
     const outcome = runKernel({ formId: "f1", values, locale: "en", form: form(section).root }, []);
     expect(outcome.errors).toEqual([]);
-    expect(outcome.values).toEqual({ "contacts[0].name": "Ada", "contacts[1].name": "Grace", "contacts[1].phone": "555" });
+    expect(outcome.values).toEqual({
+      "contacts[0].name": "Ada",
+      "contacts[1].name": "Grace",
+      "contacts[1].phone": "555"
+    });
   });
 
   it("posts an empty list for a collection with no row drawn, which the kernel reads as no rows", async () => {
@@ -237,12 +312,20 @@ describe("a data grid's rows in the runtime", () => {
   it("leaves the answers of a form with no collection as they always were", async () => {
     const rt = runtime({ id: "name", type: "text", configuration: {} });
     rt.setValue("name", "Ada");
-    const values = (await rt.submit("m", clientCtx())).canonicalSubmission!.submission.values as Record<string, unknown>;
+    const values = (await rt.submit("m", clientCtx())).canonicalSubmission!.submission.values as Record<
+      string,
+      unknown
+    >;
     expect(values).toEqual({ name: "Ada" });
   });
 
   it("takes rows written whole at the collection path as its entries, before anything is drawn and from a draft", async () => {
-    const rt = runtime(grid({ initialRows: 1 }, [{ id: "note", type: "text", configuration: {} }, { id: "n", type: "number", configuration: {} }]));
+    const rt = runtime(
+      grid({ initialRows: 1 }, [
+        { id: "note", type: "text", configuration: {} },
+        { id: "n", type: "number", configuration: {} }
+      ])
+    );
     expect(rt.setValues({ items: [{ note: "a" }, { note: "b", n: 2 }] })).toEqual([]);
     expect(rt.rows("items")).toEqual([
       { note: "a", n: undefined },
@@ -351,9 +434,9 @@ describe("a data grid's rows in the runtime", () => {
       { formId: "f1", values: { people: 4, items: [{}, {}, {}] }, locale: "en", form: definition.root },
       []
     );
-    expect(outcome.errors.filter((error) => error.code.startsWith("rows.")).map((error) => [error.code, error.parameters])).toEqual([
-      ["rows.min", { min: 4, count: 3 }]
-    ]);
+    expect(
+      outcome.errors.filter((error) => error.code.startsWith("rows.")).map((error) => [error.code, error.parameters])
+    ).toEqual([["rows.min", { min: 4, count: 3 }]]);
   });
 
   it("never works out a bound formula that reads a row: the fixed bound stands", () => {
@@ -378,7 +461,9 @@ describe("a data grid's rows in the runtime", () => {
   });
 
   it("gives Try it the preview's rows as the form posts them, and checks them from their keys, an empty drawn row counted", () => {
-    const root = form(grid({ minRows: 2 }, [{ id: "name", type: "text", configuration: { label: "Name", required: true } }])).root;
+    const root = form(
+      grid({ minRows: 2 }, [{ id: "name", type: "text", configuration: { label: "Name", required: true } }])
+    ).root;
     // What the canvas's preview holds for two drawn rows, the second with nothing typed in.
     const values = { "items[0].name": "Ada", "items[1].name": undefined, note: "x" };
     expect(previewSubmissionAnswers(root, values, () => true)).toEqual({ note: "x", items: [{ name: "Ada" }, {}] });
@@ -387,11 +472,18 @@ describe("a data grid's rows in the runtime", () => {
     expect(previewSubmissionAnswers(root, {}, () => false)).toEqual({});
     const checked = previewCheckedAnswers(root, values);
     expect(Object.prototype.hasOwnProperty.call(checked, "items[1].name")).toBe(true);
-    const errors = checkAnswerErrors(root, checked, { locale: "en", required: new Map([["name", true]]), hidden: () => false });
+    const errors = checkAnswerErrors(root, checked, {
+      locale: "en",
+      required: new Map([["name", true]]),
+      hidden: () => false
+    });
     // Two rows drawn: the minimum holds; the empty row's required cell is reported at its key.
     expect(errors.map((error) => [error.code, error.path])).toEqual([["required", "items[1].name"]]);
     // The kernel reads the posted list the same way: two rows, the second's cell required.
-    const kernel = runKernel({ formId: "f1", values: previewSubmissionAnswers(root, values, () => true), locale: "en", form: root }, []);
+    const kernel = runKernel(
+      { formId: "f1", values: previewSubmissionAnswers(root, values, () => true), locale: "en", form: root },
+      []
+    );
     expect(kernel.errors.map((error) => [error.code, error.path])).toEqual([["required", "items[1].name"]]);
   });
 });

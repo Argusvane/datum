@@ -5,9 +5,7 @@ export class ConsoleTelemetrySink implements TelemetrySink {
   constructor(private readonly log: (message: string) => void = console.log) {}
 
   public record(event: TelemetryEvent): void {
-    this.log(
-      `[telemetry] ${event.metric}=${event.value} ${JSON.stringify(event.dimensions)}`
-    );
+    this.log(`[telemetry] ${event.metric}=${event.value} ${JSON.stringify(event.dimensions)}`);
   }
 }
 

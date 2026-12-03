@@ -32,7 +32,10 @@ describe("the journey problem count after a check that cannot run", { timeout: 2
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     element.setAttribute("features", "-pdf");
-    element.definition = { ...sampleDefinition(), journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] } } as FormDefinition;
+    element.definition = {
+      ...sampleDefinition(),
+      journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] }
+    } as FormDefinition;
     document.body.append(element);
     await until(() => element.journeyMode !== undefined);
     // The first check works: one error is counted on the tab.

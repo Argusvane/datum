@@ -15,30 +15,14 @@ import { isPrototypeName } from "../../core/tree/prototype-names.js";
 
 /** What kind of value sits at a place in the document. */
 export type DataModelKind =
-  | "string"
-  | "number"
-  | "integer"
-  | "boolean"
-  | "object"
-  | "array"
-  | "file"
-  | "null"
-  | "unknown";
+  "string" | "number" | "integer" | "boolean" | "object" | "array" | "file" | "null" | "unknown";
 
 /**
  * A refinement of a kind: a string's `date`, `email` or `multiline`; an object's `flags` (one
  * boolean per option, how a checkboxes group stores its picks).
  */
 export type DataModelFormat =
-  | "date"
-  | "date-time"
-  | "time"
-  | "email"
-  | "uri"
-  | "uuid"
-  | "multiline"
-  | "flags"
-  | (string & {});
+  "date" | "date-time" | "time" | "email" | "uri" | "uuid" | "multiline" | "flags" | (string & {});
 
 /** Something worth saying about a node or the whole model: a rename, an approximation, a limit. */
 export interface DataModelNote {
@@ -233,7 +217,10 @@ export function dataKeyFromName(name: string): string {
   if (USABLE_KEY.test(name) && !/^\d+$/.test(name)) {
     return name;
   }
-  const trimmed = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim();
+  const trimmed = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
   let key = trimmed.replace(KEY_CHARACTERS, "_");
   // Underscores the replacement put at either end go; ones the name had stay.
   if (!trimmed.startsWith("_")) {

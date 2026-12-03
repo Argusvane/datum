@@ -36,8 +36,17 @@ const OPT_INS: Array<[string, Record<string, unknown>]> = [
 ];
 const HIDE = { visibleWhen: 'gate = "show"' };
 
-const text = (id: string, configuration: Record<string, unknown>, extra: Partial<ComponentNode> = {}): ComponentNode => ({ id, type: "text", configuration, ...extra });
-const box = (type: string, configuration: Record<string, unknown>, child: ComponentNode, extra: Partial<ComponentNode> = {}): ComponentNode => ({
+const text = (
+  id: string,
+  configuration: Record<string, unknown>,
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({ id, type: "text", configuration, ...extra });
+const box = (
+  type: string,
+  configuration: Record<string, unknown>,
+  child: ComponentNode,
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({
   id: "box",
   type,
   configuration,
@@ -50,12 +59,23 @@ const CASES: Array<[string, (optIns: Record<string, unknown>) => ComponentNode]>
   ["hidden: true", (optIns) => text("f", { hidden: true, required: true, ...optIns })],
   ["a visibleWhen that does not hold", (optIns) => text("f", { required: true, ...optIns }, { rules: HIDE })],
   ["inside a hidden fieldset", (optIns) => box("fieldset", { hidden: true }, text("f", { required: true, ...optIns }))],
-  ["inside a rule-hidden container", (optIns) => box("container", {}, text("f", { required: true, ...optIns }), { rules: HIDE })],
-  ["a requiredWhen that holds, hidden: true", (optIns) => text("f", { hidden: true, ...optIns }, { rules: { requiredWhen: "true" } })]
+  [
+    "inside a rule-hidden container",
+    (optIns) => box("container", {}, text("f", { required: true, ...optIns }), { rules: HIDE })
+  ],
+  [
+    "a requiredWhen that holds, hidden: true",
+    (optIns) => text("f", { hidden: true, ...optIns }, { rules: { requiredWhen: "true" } })
+  ]
 ];
 
 function definitionOver(node: ComponentNode, journey: boolean): FormDefinition {
-  const root: ComponentNode = { id: "form", type: "form", configuration: {}, children: { content: [text("gate", {}), node] } };
+  const root: ComponentNode = {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: [text("gate", {}), node] }
+  };
   return {
     id: "p",
     version: "1",
@@ -78,7 +98,10 @@ const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens:
 };
 
 const kernelHost = createInProcessWasmValidationHost();
-const ENVELOPE = { form: { id: "p", version: "1" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } };
+const ENVELOPE = {
+  form: { id: "p", version: "1" },
+  client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+};
 
 /** What the browser runtime itself says of `f`: its `requiredMap()` and whether a submit refuses it as required. */
 async function runtimeTruth(definition: FormDefinition): Promise<{ map: boolean | undefined; submit: boolean }> {
@@ -111,14 +134,23 @@ function sourceOf(journey: boolean, required: boolean, f: string): string {
     `  expect ${f} hidden`,
     `  expect ${f} ${required ? "required" : "optional"}`,
     "  submit",
-    ...(required ? ["  expect refused", `  expect error on ${f}: required`] : ["  expect accepted", `  expect no error on ${f}`])
+    ...(required
+      ? ["  expect refused", `  expect error on ${f}: required`]
+      : ["  expect accepted", `  expect no error on ${f}`])
   ].join("\n");
 }
 
-async function runBoth(definition: FormDefinition, source: string): Promise<{ runtime: FormTestScenarioResult; kernel: FormTestScenarioResult }> {
+async function runBoth(
+  definition: FormDefinition,
+  source: string
+): Promise<{ runtime: FormTestScenarioResult; kernel: FormTestScenarioResult }> {
   const scenario = scenarioOf(source);
-  const [runtime] = await runFormTestScenarios([scenario], () => createFormTestRuntimeDriver(definition, { makeRuntime }));
-  const [kernel] = await runFormTestScenarios([scenario], () => createFormTestKernelDriver(definition, { host: kernelHost }));
+  const [runtime] = await runFormTestScenarios([scenario], () =>
+    createFormTestRuntimeDriver(definition, { makeRuntime })
+  );
+  const [kernel] = await runFormTestScenarios([scenario], () =>
+    createFormTestKernelDriver(definition, { host: kernelHost })
+  );
   return { runtime: runtime!, kernel: kernel! };
 }
 

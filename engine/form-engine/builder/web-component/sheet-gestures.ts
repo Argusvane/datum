@@ -110,11 +110,15 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
   const vertical = direction === "down";
   const sign = direction === "right" ? 1 : direction === "left" ? -1 : 1;
   const input = options.input ?? "pointer";
-  const moved = (): readonly HTMLElement[] => (options.elements ? options.elements() : [sheet, ...(options.follow ?? [])]);
+  const moved = (): readonly HTMLElement[] =>
+    options.elements ? options.elements() : [sheet, ...(options.follow ?? [])];
   const now = options.now ?? ((): number => performance.now());
   const grab = options.grab !== undefined ? options.grab : handle instanceof HTMLButtonElement ? handle : null;
   const velocityLimit = options.flingVelocity ?? 0.5;
-  const reduced = options.reducedMotion ?? ((): boolean => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const reduced =
+    options.reducedMotion ??
+    ((): boolean =>
+      typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   let phase: "idle" | "pending" | "dragging" = "idle";
   let pointerId = -1;
@@ -302,7 +306,12 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
         } else {
           options.onDismiss();
         }
-      } else if (vertical && options.onExpand && !expanded() && (up >= EXPAND_PX || (-speed >= velocityLimit && up >= FLING_MIN_PX))) {
+      } else if (
+        vertical &&
+        options.onExpand &&
+        !expanded() &&
+        (up >= EXPAND_PX || (-speed >= velocityLimit && up >= FLING_MIN_PX))
+      ) {
         options.onExpand();
       }
     }
@@ -409,10 +418,10 @@ export function attachSheetGestures(sheet: HTMLElement, options: SheetGestureOpt
     }
     if (options.touchAction !== null && input === "pointer") {
       if (previousTouchAction) {
-      handle.style.setProperty("touch-action", previousTouchAction);
-    } else {
-      handle.style.removeProperty("touch-action");
-    }
+        handle.style.setProperty("touch-action", previousTouchAction);
+      } else {
+        handle.style.removeProperty("touch-action");
+      }
     }
   };
 }

@@ -10,7 +10,14 @@ import { ValidationPipeline } from "../form-engine/validation/core/validation-pi
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { normalizeDataGrids } from "../form-engine/core/schema/data-grid.js";
 import { collectionEntryCount } from "../form-engine/render/core/component-model.js";
-import { basicPrintTheme, datumPrintTheme, preparePrint, readPrintSource, type PrintRendition, type PrintTheme } from "../form-engine/render/print/index.js";
+import {
+  basicPrintTheme,
+  datumPrintTheme,
+  preparePrint,
+  readPrintSource,
+  type PrintRendition,
+  type PrintTheme
+} from "../form-engine/render/print/index.js";
 import { printFixtures, type PrintFixture } from "./fixtures.js";
 
 setDefaultJourneyEngine(EagerJourneyEngine);
@@ -30,7 +37,9 @@ function runtimeOf(fixture: PrintFixture): FormRuntime {
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   const runtime = new FormRuntime(fixture.definition, {
     submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(normalizeDataGrids(fixture.definition.root))])
+    validationPipeline: new ValidationPipeline([
+      createFieldConstraintsStage(normalizeDataGrids(fixture.definition.root))
+    ])
   });
   if (fixture.locale) {
     runtime.setLocale(fixture.locale);
@@ -68,7 +77,14 @@ export async function printCases(only?: readonly string[]): Promise<PrintCase[]>
           page: { size }
         });
         const prepared = preparePrint(source, { theme: THEMES[themeId] });
-        cases.push({ name: `${fixture.id}-${rendition}-${size}`, fixture, rendition, size, theme: prepared.theme, html: prepared.html });
+        cases.push({
+          name: `${fixture.id}-${rendition}-${size}`,
+          fixture,
+          rendition,
+          size,
+          theme: prepared.theme,
+          html: prepared.html
+        });
       }
     }
   }

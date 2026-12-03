@@ -38,38 +38,63 @@ export async function runPreflight(runtime: Runtime): Promise<PreflightOutcome> 
     markerVerified
   });
 
-  const steps: { id: PreflightCheck["id"]; values: Json; accept: (observation: Observation) => string | undefined; wanted: string }[] = [
+  const steps: {
+    id: PreflightCheck["id"];
+    values: Json;
+    accept: (observation: Observation) => string | undefined;
+    wanted: string;
+  }[] = [
     {
       id: "CTL-01",
       values: validBody(),
       wanted: "a valid submission accepted with no errors",
-      accept: (observation) => (observation.kind === "verdict" && observation.accepted && observation.errors.length === 0 ? undefined : "")
+      accept: (observation) =>
+        observation.kind === "verdict" && observation.accepted && observation.errors.length === 0 ? undefined : ""
     },
     {
       id: "CTL-02",
       values: { ...validBody(), name: "" },
       wanted: "exactly required@name for a blank name",
-      accept: (observation) => (observation.kind === "verdict" && !observation.accepted && observation.errors.length === 1 && observation.errors[0]?.code === "required" && observation.errors[0]?.field === "name" ? undefined : "")
+      accept: (observation) =>
+        observation.kind === "verdict" &&
+        !observation.accepted &&
+        observation.errors.length === 1 &&
+        observation.errors[0]?.code === "required" &&
+        observation.errors[0]?.field === "name"
+          ? undefined
+          : ""
     },
     {
       id: "OPT-01",
       values: { ...validBody(), addr: { city: "Ottawa", pick: "ZZ" } },
       wanted: "exactly option.notAllowed@pick for an answer outside the options",
       accept: (observation) =>
-        observation.kind === "verdict" && !observation.accepted && observation.errors.length === 1 && observation.errors[0]?.code === "option.notAllowed" && observation.errors[0]?.field === "pick" ? undefined : ""
+        observation.kind === "verdict" &&
+        !observation.accepted &&
+        observation.errors.length === 1 &&
+        observation.errors[0]?.code === "option.notAllowed" &&
+        observation.errors[0]?.field === "pick"
+          ? undefined
+          : ""
     }
   ];
 
   for (const step of steps) {
     let observation: Observation;
     try {
-      observation = (await sendSpec(runtime, { kind: "check", values: step.values }, `preflight ${step.id}`)).observation;
+      observation = (await sendSpec(runtime, { kind: "check", values: step.values }, `preflight ${step.id}`))
+        .observation;
     } catch (error) {
       if (error instanceof RateLimitedOut || error instanceof BudgetExhausted) {
         throw error;
       }
-      const message = error instanceof TransportError ? error.message : error instanceof Error ? error.message : String(error);
-      checks.push({ id: step.id, ok: false, message: `cannot reach the endpoint: ${message}. Check --endpoint, the network and the proxy.` });
+      const message =
+        error instanceof TransportError ? error.message : error instanceof Error ? error.message : String(error);
+      checks.push({
+        id: step.id,
+        ok: false,
+        message: `cannot reach the endpoint: ${message}. Check --endpoint, the network and the proxy.`
+      });
       return finish();
     }
     if (step.accept(observation) === undefined) {
@@ -85,9 +110,11 @@ export async function runPreflight(runtime: Runtime): Promise<PreflightOutcome> 
   let markerVerified = false;
   if (runtime.definitionUrl !== undefined) {
     const read = await sendSpec(runtime, { kind: "get", what: "definition" }, "preflight marker");
-    const body = read.observation.kind === "answer" ? (read.observation.json as { status?: number; body?: unknown }) : undefined;
+    const body =
+      read.observation.kind === "answer" ? (read.observation.json as { status?: number; body?: unknown }) : undefined;
     if (body?.status === 200 && body.body !== null && typeof body.body === "object") {
-      const configuration = ((body.body as { root?: { configuration?: Record<string, unknown> } }).root?.configuration ?? {}) as Record<string, unknown>;
+      const configuration = ((body.body as { root?: { configuration?: Record<string, unknown> } }).root
+        ?.configuration ?? {}) as Record<string, unknown>;
       const value = configuration["securitySuiteFixture"];
       if (value === "1") {
         marker = "1";
@@ -138,7 +165,9 @@ function diagnose(observation: Observation, id: PreflightCheck["id"], wanted: st
     }
   }
   if (observation.kind === "verdict") {
-    const seen = observation.errors.map((error) => (error.field !== undefined && error.field !== null ? `${error.code}@${error.field}` : error.code)).join(", ");
+    const seen = observation.errors
+      .map((error) => (error.field !== undefined && error.field !== null ? `${error.code}@${error.field}` : error.code))
+      .join(", ");
     if (observation.errors.some((error) => error.code === "journey.unknown")) {
       return `the form has no journey "main" (journey.unknown): install the fixture form. ${tail}`;
     }

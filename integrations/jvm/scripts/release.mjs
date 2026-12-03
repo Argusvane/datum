@@ -74,7 +74,10 @@ const jvm = join(repo, "integrations", "jvm");
 const GROUP_ID = "com.argusvane";
 // Where central-publishing-maven-plugin stages the reactor's one bundle: under the target/ of the project whose plugin
 // assembles it (the BOM is the first module and carries its own plugin configuration), so both places are looked at.
-const centralBundles = [join(jvm, "target", "central-publishing", "central-bundle.zip"), join(jvm, "datum-bom", "target", "central-publishing", "central-bundle.zip")];
+const centralBundles = [
+  join(jvm, "target", "central-publishing", "central-bundle.zip"),
+  join(jvm, "datum-bom", "target", "central-publishing", "central-bundle.zip")
+];
 const existingBundles = () => centralBundles.filter((bundle) => existsSync(bundle));
 // The release runs no clean, so a stale bundle may sit beside the one just staged: the newest by mtime is the one the
 // deploy wrote, and the others are still checked so a stale one holding a tests jar is not overlooked.
@@ -91,7 +94,13 @@ const UNPUBLISHED_MODULES = new Set(["examples"]);
 const isTestSupport = (path) => /(^|\/)[^/]+-test-support$/.test(path);
 const isUnpublished = (path) => UNPUBLISHED_MODULES.has(path) || isTestSupport(path);
 // The manifest entries every published jar carries, written by the parent pom from assets.properties.
-const DATUM_MANIFEST_KEYS = ["Datum-Engine-Version", "Datum-Sandbox-Abi", "Datum-Pdf-Abi", "Datum-Build-Id", "Datum-Source"];
+const DATUM_MANIFEST_KEYS = [
+  "Datum-Engine-Version",
+  "Datum-Sandbox-Abi",
+  "Datum-Pdf-Abi",
+  "Datum-Build-Id",
+  "Datum-Source"
+];
 
 // ---- reading a jar (the unzip on every runner and developer machine; no dependency) ----
 
@@ -162,11 +171,15 @@ export const checkJar = (jar, version, kind, { allowSnapshot = false } = {}) => 
       if (!value) {
         problems.push(`manifest entry ${key} is missing`);
       } else if (value.includes("${")) {
-        problems.push(`manifest entry ${key} is the unresolved placeholder ${value} (target/datum-assets/assets.properties was absent at build time)`);
+        problems.push(
+          `manifest entry ${key} is the unresolved placeholder ${value} (target/datum-assets/assets.properties was absent at build time)`
+        );
       }
     }
     if (manifest.get("Implementation-Version") !== version) {
-      problems.push(`manifest Implementation-Version is ${manifest.get("Implementation-Version") ?? "absent"}, not ${version}`);
+      problems.push(
+        `manifest Implementation-Version is ${manifest.get("Implementation-Version") ?? "absent"}, not ${version}`
+      );
     }
     if (!allowSnapshot && /SNAPSHOT/.test(manifestText)) {
       problems.push("META-INF/MANIFEST.MF mentions SNAPSHOT");
@@ -222,16 +235,22 @@ export const releaseCommitProblems = (tag, cwd = repo) => {
   if (status.status !== 0) {
     problems.push(`git status failed: ${status.stderr.trim()}`);
   } else if (changed.length > 0) {
-    problems.push(`the working tree is not clean (${changed.length} path${changed.length === 1 ? "" : "s"} changed, for example ${changed[0].slice(3)}); commit or remove them`);
+    problems.push(
+      `the working tree is not clean (${changed.length} path${changed.length === 1 ? "" : "s"} changed, for example ${changed[0].slice(3)}); commit or remove them`
+    );
   }
   if (git(["rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"], cwd).status !== 0) {
     problems.push("there is no origin/main to hold HEAD against; run git fetch origin (a local main is not looked at)");
   } else if (git(["merge-base", "--is-ancestor", headSha, "origin/main"], cwd).status !== 0) {
-    problems.push(`HEAD ${headSha.slice(0, 12)} is not on origin/main; merge it to main and git fetch origin before releasing`);
+    problems.push(
+      `HEAD ${headSha.slice(0, 12)} is not on origin/main; merge it to main and git fetch origin before releasing`
+    );
   }
   const tagged = git(["rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`], cwd);
   if (tagged.status !== 0) {
-    problems.push(`the tag ${tag} does not exist; create it on the commit being released (git tag ${tag}) before the run, and push it only after the deployment is published`);
+    problems.push(
+      `the tag ${tag} does not exist; create it on the commit being released (git tag ${tag}) before the run, and push it only after the deployment is published`
+    );
   } else if (tagged.stdout.trim() !== headSha) {
     problems.push(`the tag ${tag} points at ${tagged.stdout.trim().slice(0, 12)}, not at HEAD ${headSha.slice(0, 12)}`);
   }
@@ -239,7 +258,10 @@ export const releaseCommitProblems = (tag, cwd = repo) => {
 };
 
 /** True for the https and ssh forms of the repository's remote URL (with or without `.git`, a trailing slash or a user). */
-export const isDatumRemote = (url) => /^(https:\/\/([^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(:22)?\/)argusvane\/datum(\.git)?\/?$/.test(url.trim());
+export const isDatumRemote = (url) =>
+  /^(https:\/\/([^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(:22)?\/)argusvane\/datum(\.git)?\/?$/.test(
+    url.trim()
+  );
 
 /** The release is of argusvane/datum: the origin remote must name it, so a fork's clone cannot reach Central. */
 export const originRemoteProblems = (cwd = repo) => {
@@ -247,7 +269,9 @@ export const originRemoteProblems = (cwd = repo) => {
   if (origin.status !== 0) {
     return ["the clone has no origin remote; it must be argusvane/datum"];
   }
-  return isDatumRemote(origin.stdout) ? [] : [`the origin remote is ${origin.stdout.trim()}, not github.com/argusvane/datum`];
+  return isDatumRemote(origin.stdout)
+    ? []
+    : [`the origin remote is ${origin.stdout.trim()}, not github.com/argusvane/datum`];
 };
 
 const ghRun = (args) => spawnSync("gh", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -263,20 +287,38 @@ export const ciProblems = (sha, gh = ghRun, slug = "argusvane/datum", env = proc
   // the status is not asked; a token that cannot read the runs fails the lookup below, which says so.
   const auth = env.GH_TOKEN ? { status: 0 } : gh(["auth", "status", "--active", "--hostname", "github.com"]);
   if (auth.error !== undefined && auth.error.code === "ENOENT") {
-    return ["the gh CLI is not installed, so CI on HEAD cannot be checked; install it (https://cli.github.com) and run gh auth login"];
+    return [
+      "the gh CLI is not installed, so CI on HEAD cannot be checked; install it (https://cli.github.com) and run gh auth login"
+    ];
   }
   if (auth.status !== 0) {
     return ["the gh CLI is not signed in, so CI on HEAD cannot be checked; run gh auth login"];
   }
-  const runs = gh(["api", `repos/${slug}/actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=100`, "--jq", ".workflow_runs[].id"]);
+  const runs = gh([
+    "api",
+    `repos/${slug}/actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=100`,
+    "--jq",
+    ".workflow_runs[].id"
+  ]);
   if (runs.status !== 0) {
-    return [`the ci.yml runs of ${sha.slice(0, 12)} could not be read: ${String(runs.stderr ?? "").trim() || "gh api failed"}`];
+    return [
+      `the ci.yml runs of ${sha.slice(0, 12)} could not be read: ${String(runs.stderr ?? "").trim() || "gh api failed"}`
+    ];
   }
   const unread = [];
-  for (const id of String(runs.stdout).split("\n").filter((line) => line.trim() !== "")) {
-    const jobs = gh(["api", `repos/${slug}/actions/runs/${id.trim()}/jobs?per_page=100`, "--jq", '[.jobs[] | select(.name == "ci-ok") | .conclusion] | first // ""']);
+  for (const id of String(runs.stdout)
+    .split("\n")
+    .filter((line) => line.trim() !== "")) {
+    const jobs = gh([
+      "api",
+      `repos/${slug}/actions/runs/${id.trim()}/jobs?per_page=100`,
+      "--jq",
+      '[.jobs[] | select(.name == "ci-ok") | .conclusion] | first // ""'
+    ]);
     if (jobs.status !== 0) {
-      unread.push(`the jobs of ci.yml run ${id.trim()} could not be read: ${String(jobs.stderr ?? "").trim() || "gh api failed"}`);
+      unread.push(
+        `the jobs of ci.yml run ${id.trim()} could not be read: ${String(jobs.stderr ?? "").trim() || "gh api failed"}`
+      );
       continue;
     }
     if (String(jobs.stdout).trim() === "success") {
@@ -286,7 +328,9 @@ export const ciProblems = (sha, gh = ghRun, slug = "argusvane/datum", env = proc
   if (unread.length > 0) {
     return unread;
   }
-  return [`no ci.yml run on ${sha.slice(0, 12)} concluded success with ci-ok passing; push the commit to main, wait for CI, then tag it`];
+  return [
+    `no ci.yml run on ${sha.slice(0, 12)} concluded success with ci-ok passing; push the commit to main, wait for CI, then tag it`
+  ];
 };
 
 /**
@@ -294,7 +338,9 @@ export const ciProblems = (sha, gh = ghRun, slug = "argusvane/datum", env = proc
  * cannot be named alike on npm and PyPI), builds its own assets and runs the security suite.
  */
 export const realRunProblems = ({ version, allowStale = false, skipSecuritySuite = false }) => [
-  ...(/^\d+\.\d+\.\d+$/.test(version) ? [] : [`a release is a plain x.y.z version (got ${version}); prereleases are not released`]),
+  ...(/^\d+\.\d+\.\d+$/.test(version)
+    ? []
+    : [`a release is a plain x.y.z version (got ${version}); prereleases are not released`]),
   ...(allowStale ? ["--allow-stale ships a dist this run did not build; a release builds its own"] : []),
   ...(skipSecuritySuite ? ["--skip-security-suite ships a program the suite did not check; a release runs it"] : [])
 ];
@@ -306,9 +352,12 @@ export const realRunProblems = ({ version, allowStale = false, skipSecuritySuite
  */
 export const securitySuiteArgs = ({ cli, program, manifest, wasm, sha256 }) => [
   cli,
-  "--program", program,
-  "--manifest", manifest,
-  "--gate", "release",
+  "--program",
+  program,
+  "--manifest",
+  manifest,
+  "--gate",
+  "release",
   ...(wasm !== undefined ? ["--qjs-wasm", wasm, "--qjs-sha256", sha256] : [])
 ];
 
@@ -318,7 +367,10 @@ export const securitySuiteArgs = ({ cli, program, manifest, wasm, sha256 }) => [
  */
 export const qjsWasmFile = (mavenArgs, root = jvm) => {
   const module = join(root, "libs", "datum-sandbox-endive");
-  const named = mavenArgs.map((arg) => /^-Dqjs\.wasm\.file=(.+)$/.exec(arg)?.[1]).filter((path) => path !== undefined).at(-1);
+  const named = mavenArgs
+    .map((arg) => /^-Dqjs\.wasm\.file=(.+)$/.exec(arg)?.[1])
+    .filter((path) => path !== undefined)
+    .at(-1);
   return named !== undefined ? resolve(module, named) : join(module, "target", "qjs", "qjs-wasi.wasm");
 };
 
@@ -342,7 +394,9 @@ export const changelogProblems = (version, changelog = join(repo, "CHANGELOG.md"
   const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`^## \\[${escaped}\\]( - \\d{4}-\\d{2}-\\d{2})?\\s*$`, "m").test(readFileSync(changelog, "utf8"))
     ? []
-    : [`CHANGELOG.md has no "## [${version}] - <date>" section; run node scripts/changelog-promote.mjs --version ${version} and commit it`];
+    : [
+        `CHANGELOG.md has no "## [${version}] - <date>" section; run node scripts/changelog-promote.mjs --version ${version} and commit it`
+      ];
 };
 
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -377,10 +431,21 @@ export const checkModule = (module, version, { signed = false, root = jvm, allow
   // The flattened pom is what Maven deploys as <artifactId>-<version>.pom (the BOM is nothing but this file), so it
   // is summed like a jar; its signature too when there is one.
   if (existsSync(flattened)) {
-    jars.push({ file: relative(root, flattened), kind: "pom", deployedAs: `${module.artifactId}-${version}.pom`, bytes: statSync(flattened).size, sha256: sha256(flattened) });
+    jars.push({
+      file: relative(root, flattened),
+      kind: "pom",
+      deployedAs: `${module.artifactId}-${version}.pom`,
+      bytes: statSync(flattened).size,
+      sha256: sha256(flattened)
+    });
     const pomSignature = `${flattened}.asc`;
     if (existsSync(pomSignature)) {
-      jars.push({ file: relative(root, pomSignature), kind: "signature", bytes: statSync(pomSignature).size, sha256: sha256(pomSignature) });
+      jars.push({
+        file: relative(root, pomSignature),
+        kind: "signature",
+        bytes: statSync(pomSignature).size,
+        sha256: sha256(pomSignature)
+      });
     }
   }
   if (module.packaging === "pom") {
@@ -407,7 +472,12 @@ export const checkModule = (module, version, { signed = false, root = jvm, allow
     jars.push({ file: relative(root, path), kind, bytes: statSync(path).size, sha256: sha256(path) });
     if (signed) {
       if (existsSync(`${path}.asc`)) {
-        jars.push({ file: relative(root, `${path}.asc`), kind: "signature", bytes: statSync(`${path}.asc`).size, sha256: sha256(`${path}.asc`) });
+        jars.push({
+          file: relative(root, `${path}.asc`),
+          kind: "signature",
+          bytes: statSync(`${path}.asc`).size,
+          sha256: sha256(`${path}.asc`)
+        });
       } else {
         problems.push(`${module.artifactId}: ${file}.asc (the signature) is missing`);
       }
@@ -428,7 +498,10 @@ export const checkNoTestsJar = (target, artifactId) => {
   }
   return readdirSync(target)
     .filter((name) => /-tests\.jar(\.asc)?$/.test(name))
-    .map((name) => `${artifactId}: ${name} is a tests jar; test helpers live in a *-test-support module and are never published`);
+    .map(
+      (name) =>
+        `${artifactId}: ${name} is a tests jar; test helpers live in a *-test-support module and are never published`
+    );
 };
 
 /**
@@ -474,12 +547,20 @@ export const checkTestSupportModules = (root = jvm) => {
       return undefined;
     }
     const pom = readFileSync(pomPath, "utf8");
-    return new Set([...(/<excludeArtifacts>([\s\S]*?)<\/excludeArtifacts>/.exec(pom)?.[1] ?? "").matchAll(/<excludeArtifact>([^<]+)<\/excludeArtifact>/g)].map((match) => match[1].trim()));
+    return new Set(
+      [
+        ...(/<excludeArtifacts>([\s\S]*?)<\/excludeArtifacts>/.exec(pom)?.[1] ?? "").matchAll(
+          /<excludeArtifact>([^<]+)<\/excludeArtifact>/g
+        )
+      ].map((match) => match[1].trim())
+    );
   };
   const excluded = excludedBy(join(root, "pom.xml"));
   const bomExcluded = excludedBy(join(root, "datum-bom", "pom.xml"));
   const problems = [];
-  for (const path of [...parent.matchAll(/<module>([^<]+)<\/module>/g)].map((match) => match[1]).filter(isTestSupport)) {
+  for (const path of [...parent.matchAll(/<module>([^<]+)<\/module>/g)]
+    .map((match) => match[1])
+    .filter(isTestSupport)) {
     const pom = readFileSync(join(root, path, "pom.xml"), "utf8").replace(/<parent>[\s\S]*?<\/parent>/, "");
     const artifactId = /<artifactId>([^<]+)<\/artifactId>/.exec(pom)?.[1];
     if (!/<maven\.deploy\.skip>\s*true\s*<\/maven\.deploy\.skip>/.test(pom)) {
@@ -497,57 +578,62 @@ export const checkTestSupportModules = (root = jvm) => {
 
 // ---- the README of the release directory ----
 
-export const readmeText = ({ version, tag, builtAt, assets, dryRun, staged = false }) => [
-  `# Datum for the JVM ${version}`,
-  "",
-  `Built ${builtAt.slice(0, 10)} from commit \`${assets.source ?? "unknown"}\` of <${REPOSITORY}>: engine ${assets.engineVersion}, sandbox ABI ${assets.sandboxAbi}, PDF ABI ${assets.pdfAbi}, assets build \`${assets.buildId}\`. MIT licence. Java 17 or later; the Spring Boot bindings are for Spring Boot 4.`,
-  ...(dryRun ? ["", "**This directory is from a dry run: nothing was signed or uploaded.**"] : []),
-  "",
-  "## Use it",
-  "",
-  `Import the bill of materials, then add a starter (group id \`${GROUP_ID}\`):`,
-  "",
-  "```xml",
-  "<dependencyManagement>",
-  "  <dependencies>",
-  "    <dependency>",
-  `      <groupId>${GROUP_ID}</groupId>`,
-  "      <artifactId>datum-bom</artifactId>",
-  `      <version>${version}</version>`,
-  "      <type>pom</type>",
-  "      <scope>import</scope>",
-  "    </dependency>",
-  "  </dependencies>",
-  "</dependencyManagement>",
-  "",
-  "<dependencies>",
-  "  <dependency>",
-  `    <groupId>${GROUP_ID}</groupId>`,
-  "    <artifactId>datum-spring-boot-starter-ui</artifactId>",
-  "  </dependency>",
-  "</dependencies>",
-  "```",
-  "",
-  "`datum-spring-boot-starter-submissions` is the receiving half alone; `-pdf`, `-timestamp` and `-webauthn` add the other capabilities, `-test` is a test-scope starter.",
-  "",
-  "## What is in this directory",
-  "",
-  "- `release.json`: the version, the sources it was built from and every published artifact (jars, the flattened poms as deployed, signatures) with its size and SHA-256.",
-  "- `SHA256SUMS`: the same sums, paths relative to `integrations/jvm`; `shasum -a 256 -c SHA256SUMS` from there.",
-  ...(staged ? ["- `central-bundle.zip`: the bundle staged for Central, unsigned; its SHA-256 is in `release.json`."] : []),
-  "",
-  "## Tag",
-  "",
-  ...(staged
-    ? [`The jars were built from the commit the tag ${tag} names, by the Release Maven workflow. Nothing here is signed: the workflow's publish job signs \`central-bundle.zip\` and uploads it to Central.`]
-    : [
-      dryRun
-        ? `A real release is built from the commit the tag ${tag} names, created before the run.`
-        : `The jars were built from the commit the tag ${tag} names, created before the run. Pushing the tag starts the npm and PyPI workflows:`,
-      ...(dryRun ? [] : ["", "```sh", `git push origin ${tag}`, "```"])
-    ]),
-  ""
-].join("\n");
+export const readmeText = ({ version, tag, builtAt, assets, dryRun, staged = false }) =>
+  [
+    `# Datum for the JVM ${version}`,
+    "",
+    `Built ${builtAt.slice(0, 10)} from commit \`${assets.source ?? "unknown"}\` of <${REPOSITORY}>: engine ${assets.engineVersion}, sandbox ABI ${assets.sandboxAbi}, PDF ABI ${assets.pdfAbi}, assets build \`${assets.buildId}\`. MIT licence. Java 17 or later; the Spring Boot bindings are for Spring Boot 4.`,
+    ...(dryRun ? ["", "**This directory is from a dry run: nothing was signed or uploaded.**"] : []),
+    "",
+    "## Use it",
+    "",
+    `Import the bill of materials, then add a starter (group id \`${GROUP_ID}\`):`,
+    "",
+    "```xml",
+    "<dependencyManagement>",
+    "  <dependencies>",
+    "    <dependency>",
+    `      <groupId>${GROUP_ID}</groupId>`,
+    "      <artifactId>datum-bom</artifactId>",
+    `      <version>${version}</version>`,
+    "      <type>pom</type>",
+    "      <scope>import</scope>",
+    "    </dependency>",
+    "  </dependencies>",
+    "</dependencyManagement>",
+    "",
+    "<dependencies>",
+    "  <dependency>",
+    `    <groupId>${GROUP_ID}</groupId>`,
+    "    <artifactId>datum-spring-boot-starter-ui</artifactId>",
+    "  </dependency>",
+    "</dependencies>",
+    "```",
+    "",
+    "`datum-spring-boot-starter-submissions` is the receiving half alone; `-pdf`, `-timestamp` and `-webauthn` add the other capabilities, `-test` is a test-scope starter.",
+    "",
+    "## What is in this directory",
+    "",
+    "- `release.json`: the version, the sources it was built from and every published artifact (jars, the flattened poms as deployed, signatures) with its size and SHA-256.",
+    "- `SHA256SUMS`: the same sums, paths relative to `integrations/jvm`; `shasum -a 256 -c SHA256SUMS` from there.",
+    ...(staged
+      ? ["- `central-bundle.zip`: the bundle staged for Central, unsigned; its SHA-256 is in `release.json`."]
+      : []),
+    "",
+    "## Tag",
+    "",
+    ...(staged
+      ? [
+          `The jars were built from the commit the tag ${tag} names, by the Release Maven workflow. Nothing here is signed: the workflow's publish job signs \`central-bundle.zip\` and uploads it to Central.`
+        ]
+      : [
+          dryRun
+            ? `A real release is built from the commit the tag ${tag} names, created before the run.`
+            : `The jars were built from the commit the tag ${tag} names, created before the run. Pushing the tag starts the npm and PyPI workflows:`,
+          ...(dryRun ? [] : ["", "```sh", `git push origin ${tag}`, "```"])
+        ]),
+    ""
+  ].join("\n");
 
 // ---- the run ----
 
@@ -588,9 +674,13 @@ const main = () => {
     }
   }
   const mavenArgs = (option("--maven-args") ?? "").split(/\s+/).filter((part) => part !== "");
-  const badArg = mavenArgs.find((part) => !/^-[DX]/.test(part) || /autoPublish|gpg\.skip|revision|skipTests|skipITs/.test(part));
+  const badArg = mavenArgs.find(
+    (part) => !/^-[DX]/.test(part) || /autoPublish|gpg\.skip|revision|skipTests|skipITs/.test(part)
+  );
   if (badArg !== undefined) {
-    fail(`release: --maven-args may carry only -D / -X options that are not -DautoPublish, -Dgpg.skip, -Drevision, -DskipTests or -DskipITs (got ${badArg}); goals and profiles are this script's.`);
+    fail(
+      `release: --maven-args may carry only -D / -X options that are not -DautoPublish, -Dgpg.skip, -Drevision, -DskipTests or -DskipITs (got ${badArg}); goals and profiles are this script's.`
+    );
   }
   const tag = `v${version}`;
   const suite = join(repo, "packages", "conformance-suite");
@@ -600,7 +690,12 @@ const main = () => {
     program: join(programs, "programs", "datum-sandbox-program.js"),
     manifest: join(programs, "manifest.json")
   };
-  const mavenRun = (goals) => run(join(jvm, "mvnw"), ["-B", "-ntp", "-Prelease", ...(allowStale ? ["-Ddatum.assets.allowStale=true"] : []), ...goals, ...mavenArgs], { cwd: jvm });
+  const mavenRun = (goals) =>
+    run(
+      join(jvm, "mvnw"),
+      ["-B", "-ntp", "-Prelease", ...(allowStale ? ["-Ddatum.assets.allowStale=true"] : []), ...goals, ...mavenArgs],
+      { cwd: jvm }
+    );
 
   // 0. The commit. A real release refuses; a dry run says what a real one would refuse and goes on.
   if (!checkOnly) {
@@ -635,12 +730,16 @@ const main = () => {
       if (!existsSync(join(suite, "dist", "cli.mjs"))) {
         const builtSuite = run(process.execPath, [join(suite, "scripts", "build-cli.mjs")], { cwd: suite });
         if (builtSuite.status !== 0) {
-          fail("release: the security suite could not be built (npm install in packages/conformance-suite, or --skip-security-suite); nothing released.");
+          fail(
+            "release: the security suite could not be built (npm install in packages/conformance-suite, or --skip-security-suite); nothing released."
+          );
         }
       }
       const checked = run(process.execPath, securitySuiteArgs(suiteProgram));
       if (checked.status !== 0) {
-        fail(`release: the security suite did not pass the sandbox program (exit ${checked.status}); nothing released.`);
+        fail(
+          `release: the security suite did not pass the sandbox program (exit ${checked.status}); nothing released.`
+        );
       }
     }
 
@@ -649,11 +748,18 @@ const main = () => {
     if (!dryRun && !stage) {
       const settings = join(process.env.HOME ?? "", ".m2", "settings.xml");
       if (!existsSync(settings) || !/<id>\s*central\s*<\/id>/.test(readFileSync(settings, "utf8"))) {
-        fail("release: ~/.m2/settings.xml has no <server> with <id>central</id> (the Central Portal token); use --dry-run to build without publishing.");
+        fail(
+          "release: ~/.m2/settings.xml has no <server> with <id>central</id> (the Central Portal token); use --dry-run to build without publishing."
+        );
       }
     }
     // Build (and, in verify, sign) first; the upload is a separate run after the post-checks.
-    const built = mavenRun([`-Drevision=${version}`, ...(dryRun || stage ? ["-Dgpg.skip=true"] : []), "clean", "verify"]);
+    const built = mavenRun([
+      `-Drevision=${version}`,
+      ...(dryRun || stage ? ["-Dgpg.skip=true"] : []),
+      "clean",
+      "verify"
+    ]);
     if (built.status !== 0) {
       fail(`release: Maven verify failed (exit ${built.status}); nothing uploaded.`);
     }
@@ -662,10 +768,15 @@ const main = () => {
     // unless it has the pom's qjs.sha256, run as the server runs it (a fresh instance per call, the same run script).
     if (!argv.includes("--skip-security-suite")) {
       const pin = readJvmPin(join(jvm, "libs", "datum-sandbox-endive", "pom.xml"));
-      const checked = run(process.execPath, securitySuiteArgs({ ...suiteProgram, wasm: qjsWasmFile(mavenArgs), sha256: pin.sha256 }));
+      const checked = run(
+        process.execPath,
+        securitySuiteArgs({ ...suiteProgram, wasm: qjsWasmFile(mavenArgs), sha256: pin.sha256 })
+      );
       if (checked.status !== 0) {
         // Exit 2 is a usage or configuration error: a module that is not the pinned one, or a tree whose suite predates --qjs-wasm.
-        fail(`release: the security suite did not pass the sandbox program on qjs-wasi.wasm (exit ${checked.status}${checked.status === 2 ? ": the module is not the pinned one, or this tree's suite cannot run it" : ""}); nothing uploaded.`);
+        fail(
+          `release: the security suite did not pass the sandbox program on qjs-wasi.wasm (exit ${checked.status}${checked.status === 2 ? ": the module is not the pinned one, or this tree's suite cannot run it" : ""}); nothing uploaded.`
+        );
       }
     }
   }
@@ -675,9 +786,17 @@ const main = () => {
   const problems = [];
   const artifacts = [];
   for (const module of modules) {
-    const result = checkModule(module, version, { signed: !dryRun && !checkOnly && !stage, allowSnapshot: checkOnly && /-SNAPSHOT$/.test(version) });
+    const result = checkModule(module, version, {
+      signed: !dryRun && !checkOnly && !stage,
+      allowSnapshot: checkOnly && /-SNAPSHOT$/.test(version)
+    });
     problems.push(...result.problems);
-    artifacts.push({ artifactId: module.artifactId, path: module.path, packaging: module.packaging, files: result.jars });
+    artifacts.push({
+      artifactId: module.artifactId,
+      path: module.path,
+      packaging: module.packaging,
+      files: result.jars
+    });
   }
   problems.push(...checkTestSupportModules());
   // A bundle left by an earlier -DskipUpload run is checked too; the one this run uploads is checked after the deploy.
@@ -686,7 +805,9 @@ const main = () => {
     problems.push(...checkBundles(staged));
   }
   if (problems.length > 0) {
-    console.error(`release: the post-checks found ${problems.length} problem${problems.length === 1 ? "" : "s"}; nothing uploaded:`);
+    console.error(
+      `release: the post-checks found ${problems.length} problem${problems.length === 1 ? "" : "s"}; nothing uploaded:`
+    );
     for (const problem of problems) {
       console.error(`  - ${problem}`);
     }
@@ -694,7 +815,9 @@ const main = () => {
   }
   const allFiles = artifacts.flatMap((artifact) => artifact.files);
   const jarCount = allFiles.filter((file) => file.file.endsWith(".jar")).length;
-  console.log(`release: post-checks passed: ${jarCount} jars and ${allFiles.length - jarCount} poms or signatures over ${modules.length} modules, no tests jar.`);
+  console.log(
+    `release: post-checks passed: ${jarCount} jars and ${allFiles.length - jarCount} poms or signatures over ${modules.length} modules, no tests jar.`
+  );
 
   // 3c. The upload (or, staged, the bundle), only now. No clean: the jars that passed are the jars that go; the sums prove it
   // afterwards.
@@ -704,26 +827,42 @@ const main = () => {
     // while that still holds.
     const moved = releaseCommitProblems(tag);
     if (moved.length > 0) {
-      fail(`release: the tree changed while it was built, so the jars are not of the tagged commit; nothing uploaded:\n  - ${moved.join("\n  - ")}`);
+      fail(
+        `release: the tree changed while it was built, so the jars are not of the tagged commit; nothing uploaded:\n  - ${moved.join("\n  - ")}`
+      );
     }
     // -Ddatum.assets.skip=true: the checked jars were built from the assets of the first run; generating them again would
     // rewrite the resources, repackage the jars and change the sums the checks above were taken over.
     // A staged run deploys with -DskipUpload=true: the plugin assembles the bundle and stops, and nothing is signed.
     const deployStarted = Date.now();
     const stagingFlags = stage ? ["-Dgpg.skip=true", "-DskipUpload=true"] : [];
-    const deployed = mavenRun([`-Drevision=${version}`, "-DskipTests", "-DskipITs", "-Ddatum.assets.skip=true", ...stagingFlags, ...(publish ? ["-DautoPublish=true"] : []), "deploy"]);
+    const deployed = mavenRun([
+      `-Drevision=${version}`,
+      "-DskipTests",
+      "-DskipITs",
+      "-Ddatum.assets.skip=true",
+      ...stagingFlags,
+      ...(publish ? ["-DautoPublish=true"] : []),
+      "deploy"
+    ]);
     if (deployed.status !== 0) {
-      fail(stage
-        ? `release: staging the bundle failed (exit ${deployed.status}); nothing was uploaded.`
-        : `release: Maven deploy failed (exit ${deployed.status}); check the Central portal before running again.`);
+      fail(
+        stage
+          ? `release: staging the bundle failed (exit ${deployed.status}); nothing was uploaded.`
+          : `release: Maven deploy failed (exit ${deployed.status}); check the Central portal before running again.`
+      );
     }
     // The signing step ran again in the deploy run: its .asc files are new, so their sums are taken again.
     for (const file of allFiles.filter((entry) => entry.kind === "signature")) {
       file.sha256 = sha256(join(jvm, file.file));
     }
-    const changed = allFiles.filter((file) => file.kind !== "signature" && sha256(join(jvm, file.file)) !== file.sha256);
+    const changed = allFiles.filter(
+      (file) => file.kind !== "signature" && sha256(join(jvm, file.file)) !== file.sha256
+    );
     if (changed.length > 0) {
-      fail(`release: files changed during the deploy, so what was uploaded is not what was checked: ${changed.map((file) => file.file).join(", ")}. Look at the Central portal before publishing.`);
+      fail(
+        `release: files changed during the deploy, so what was uploaded is not what was checked: ${changed.map((file) => file.file).join(", ")}. Look at the Central portal before publishing.`
+      );
     }
     // The bundle that was uploaded: nothing but the published modules. Without -DautoPublish it still waits in the portal,
     // where the maintainer drops it on a finding.
@@ -735,9 +874,11 @@ const main = () => {
       bundleProblems.push(`${uploaded} predates the deploy, so no bundle from this run was found`);
     }
     if (bundleProblems.length > 0) {
-      fail(stage
-        ? `release: the staged bundle is wrong; nothing was uploaded:\n  - ${bundleProblems.join("\n  - ")}`
-        : `release: the uploaded bundle is wrong; drop the deployment in the Central portal instead of publishing it:\n  - ${bundleProblems.join("\n  - ")}`);
+      fail(
+        stage
+          ? `release: the staged bundle is wrong; nothing was uploaded:\n  - ${bundleProblems.join("\n  - ")}`
+          : `release: the uploaded bundle is wrong; drop the deployment in the Central portal instead of publishing it:\n  - ${bundleProblems.join("\n  - ")}`
+      );
     }
     stagedBundle = uploaded;
   }
@@ -751,7 +892,10 @@ const main = () => {
 
   // 5. The directory.
   const properties = Object.fromEntries(
-    readFileSync(join(jvm, "target", "datum-assets", "assets.properties"), "utf8").split("\n").filter((line) => line.includes("=")).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)])
+    readFileSync(join(jvm, "target", "datum-assets", "assets.properties"), "utf8")
+      .split("\n")
+      .filter((line) => line.includes("="))
+      .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)])
   );
   const assets = {
     source: properties["datum.source"],
@@ -773,40 +917,53 @@ const main = () => {
   if (bundle !== undefined) {
     writeFileSync(join(staging, bundle.file), readFileSync(stagedBundle));
   }
-  writeFileSync(join(staging, "release.json"), `${JSON.stringify({
-    "//": "Written by integrations/jvm/scripts/release.mjs.",
-    version,
-    tag,
-    groupId: GROUP_ID,
-    dryRun,
-    staged: stage,
-    ...(bundle !== undefined ? { bundle } : {}),
-    builtAt,
-    source: assets.source,
-    engineVersion: assets.engineVersion,
-    sandboxAbi: assets.sandboxAbi,
-    pdfAbi: assets.pdfAbi,
-    assetsBuildId: assets.buildId,
-    artifacts
-  }, null, 2)}\n`);
+  writeFileSync(
+    join(staging, "release.json"),
+    `${JSON.stringify(
+      {
+        "//": "Written by integrations/jvm/scripts/release.mjs.",
+        version,
+        tag,
+        groupId: GROUP_ID,
+        dryRun,
+        staged: stage,
+        ...(bundle !== undefined ? { bundle } : {}),
+        builtAt,
+        source: assets.source,
+        engineVersion: assets.engineVersion,
+        sandboxAbi: assets.sandboxAbi,
+        pdfAbi: assets.pdfAbi,
+        assetsBuildId: assets.buildId,
+        artifacts
+      },
+      null,
+      2
+    )}\n`
+  );
   writeFileSync(join(staging, "README.md"), readmeText({ version, tag, builtAt, assets, dryRun, staged: stage }));
   rmSync(out, { recursive: true, force: true });
   renameSync(staging, out);
-  console.log(`release: ${relative(repo, out)} written (${allJars.length} files${dryRun ? ", dry run: nothing signed or uploaded" : ""}${stage ? ", staged: nothing signed or uploaded" : ""}).`);
+  console.log(
+    `release: ${relative(repo, out)} written (${allJars.length} files${dryRun ? ", dry run: nothing signed or uploaded" : ""}${stage ? ", staged: nothing signed or uploaded" : ""}).`
+  );
   if (dryRun) {
     return;
   }
   if (stage) {
-    console.log(`release: staged ${relative(repo, join(out, bundle.file))} (sha256 ${bundle.sha256}); central-publish.mjs signs and uploads it.`);
+    console.log(
+      `release: staged ${relative(repo, join(out, bundle.file))} (sha256 ${bundle.sha256}); central-publish.mjs signs and uploads it.`
+    );
     return;
   }
-  console.log([
-    `release: when the deployment is published in the Central portal (or --publish did it), start the other two hosts by pushing the tag:`,
-    `  git push origin ${tag}`,
-    `then, once the npm workflow has created the draft Release of ${tag}, attach the Maven checksums to it:`,
-    `  cp ${relative(repo, join(out, "SHA256SUMS"))} ${relative(repo, join(distRoot, "SHA256SUMS-maven"))}`,
-    `  gh release upload ${tag} ${relative(repo, join(distRoot, "SHA256SUMS-maven"))} --repo argusvane/datum`
-  ].join("\n"));
+  console.log(
+    [
+      `release: when the deployment is published in the Central portal (or --publish did it), start the other two hosts by pushing the tag:`,
+      `  git push origin ${tag}`,
+      `then, once the npm workflow has created the draft Release of ${tag}, attach the Maven checksums to it:`,
+      `  cp ${relative(repo, join(out, "SHA256SUMS"))} ${relative(repo, join(distRoot, "SHA256SUMS-maven"))}`,
+      `  gh release upload ${tag} ${relative(repo, join(distRoot, "SHA256SUMS-maven"))} --repo argusvane/datum`
+    ].join("\n")
+  );
 };
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

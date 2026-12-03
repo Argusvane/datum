@@ -71,7 +71,10 @@ const NAVIGABLE_BASES: ReadonlySet<string> = new Set(["steps", "step", "tabs"]);
  * a person moves through. A type the engine cannot read (unknown, or mapped to no answer base or
  * container) is read as one that may carry an answer.
  */
-export function paperOnlyApplies(node: Pick<ComponentNode, "type" | "children" | "collection">, kinds?: Readonly<Record<string, string>> | undefined): boolean {
+export function paperOnlyApplies(
+  node: Pick<ComponentNode, "type" | "children" | "collection">,
+  kinds?: Readonly<Record<string, string>> | undefined
+): boolean {
   if (node === null || typeof node !== "object" || typeof node.type !== "string") {
     return false;
   }
@@ -93,7 +96,9 @@ export function paperOnlyApplies(node: Pick<ComponentNode, "type" | "children" |
   if (children === undefined || children === null || typeof children !== "object") {
     return true;
   }
-  return Object.values(children).every((list) => !Array.isArray(list) || list.every((child) => paperOnlyApplies(child, kinds)));
+  return Object.values(children).every(
+    (list) => !Array.isArray(list) || list.every((child) => paperOnlyApplies(child, kinds))
+  );
 }
 
 /**
@@ -102,12 +107,21 @@ export function paperOnlyApplies(node: Pick<ComponentNode, "type" | "children" |
  * container is not one: on paper each of its tabs or steps is a section of its own, and a step
  * keeps itself together. The inspector offers the box only where this holds; print reads it the same.
  */
-export function keepTogetherApplies(node: Pick<ComponentNode, "type" | "children"> | undefined, kinds?: Readonly<Record<string, string>> | undefined): boolean {
+export function keepTogetherApplies(
+  node: Pick<ComponentNode, "type" | "children"> | undefined,
+  kinds?: Readonly<Record<string, string>> | undefined
+): boolean {
   if (node === null || typeof node !== "object" || typeof node.type !== "string") {
     return false;
   }
   const entry = kindOf(drawnBaseOf(node, kinds), kinds);
-  return entry !== undefined && (entry.kind === "group" || entry.kind === "collection") && entry.base !== "tabs" && entry.base !== "steps" && entry.base !== "form";
+  return (
+    entry !== undefined &&
+    (entry.kind === "group" || entry.kind === "collection") &&
+    entry.base !== "tabs" &&
+    entry.base !== "steps" &&
+    entry.base !== "form"
+  );
 }
 
 /**
@@ -115,7 +129,10 @@ export function keepTogetherApplies(node: Pick<ComponentNode, "type" | "children
  * {@link paperOnlyApplies} holds. The live fold's reading (`surface: "screen"`), and the one a
  * builder canvas marks a kept node by.
  */
-export function leftOffScreen(node: Pick<ComponentNode, "type" | "children" | "collection" | "configuration">, kinds?: Readonly<Record<string, string>> | undefined): boolean {
+export function leftOffScreen(
+  node: Pick<ComponentNode, "type" | "children" | "collection" | "configuration">,
+  kinds?: Readonly<Record<string, string>> | undefined
+): boolean {
   return readComponentPrintSettings(node?.configuration).on === "paper" && paperOnlyApplies(node, kinds);
 }
 
@@ -123,7 +140,12 @@ export function leftOffScreen(node: Pick<ComponentNode, "type" | "children" | "c
  * The note the author wrote for paper, in `locale`; `undefined` when none. The note is a string in
  * the form's default language, translated at `components › <id> › print › note`.
  */
-export function readComponentPrintNote(componentId: string, configuration: unknown, locale: string, sources: TextSources = {}): string | undefined {
+export function readComponentPrintNote(
+  componentId: string,
+  configuration: unknown,
+  locale: string,
+  sources: TextSources = {}
+): string | undefined {
   const authored = printBlock(configuration).note;
   if (typeof authored !== "string") {
     return undefined;

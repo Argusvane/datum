@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BuilderTextCatalog } from "../form-engine/builder/logic/builder-texts.js";
-import { createPdfBuilderMode, type PdfBuilderModeOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderModeOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import type { PdfConfiguration, PdfGeneratedLayout, PdfTemplateSource } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
@@ -54,7 +57,11 @@ function generated(id: string, name: string, when?: PdfGeneratedLayout["when"]):
   };
 }
 
-function mode(pdf: PdfConfiguration | undefined, options: Partial<PdfBuilderModeOptions> = {}, catalog: BuilderTextCatalog | undefined = FR) {
+function mode(
+  pdf: PdfConfiguration | undefined,
+  options: Partial<PdfBuilderModeOptions> = {},
+  catalog: BuilderTextCatalog | undefined = FR
+) {
   return createPdfBuilderMode({
     formRoot: () => FORM,
     runtime: () => ({}) as RenderableRuntime,
@@ -73,7 +80,12 @@ const overlay = (m: ReturnType<typeof mode>, index: number): HTMLElement => (m.o
 function context(showCanvasSurface: (surface: HTMLElement | undefined) => void) {
   const host = document.createElement("div");
   document.body.append(host);
-  return { host, root: host.attachShadow({ mode: "open" }), showCanvasSurface, holdForInspector: (run: () => void) => (run(), true) };
+  return {
+    host,
+    root: host.attachShadow({ mode: "open" }),
+    showCanvasSurface,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
 }
 
 const until = async (check: () => unknown): Promise<void> => {
@@ -101,7 +113,12 @@ describe("the PDF mode's shell reads the builder's words", () => {
   });
 
   it("reads the catalog the shell assigns when the mode is added, as well as one given as an option", async () => {
-    const added = createPdfBuilderMode({ formRoot: () => FORM, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [generated("a", "A")] }, locale: () => "fr" });
+    const added = createPdfBuilderMode({
+      formRoot: () => FORM,
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [generated("a", "A")] },
+      locale: () => "fr"
+    });
     expect(bar(added)[2]!.textContent).toBe("Preview PDF");
     added.textCatalog = () => FR;
     await added.activate!(context(() => undefined));
@@ -118,7 +135,13 @@ describe("the PDF mode's shell reads the builder's words", () => {
     const m = mode({ layouts: [generated("a", "Intake")] });
     const copy = m.duplicateLayout("a");
     expect(copy.name).toBe("Intake (copie)");
-    const source: PdfTemplateSource = { storage: "base64", name: "f.pdf", type: "application/pdf", size: 1, data: "AA==" };
+    const source: PdfTemplateSource = {
+      storage: "base64",
+      name: "f.pdf",
+      type: "application/pdf",
+      size: 1,
+      data: "AA=="
+    };
     expect(m.addTemplateLayout(source, "  ").name).toBe("Formulaire papier");
   });
 
@@ -130,7 +153,10 @@ describe("the PDF mode's shell reads the builder's words", () => {
     expect(shown?.querySelector("h2")?.textContent).toBe("Aucune mise en page PDF");
     expect(shown?.querySelector("[data-pdf-empty-add]")?.textContent).toBe("New layout…");
 
-    mode({ layouts: [generated("a", "A"), { id: "bad", kind: "template" } as never] }, { onError: (message) => errors.push(message) });
+    mode(
+      { layouts: [generated("a", "A"), { id: "bad", kind: "template" } as never] },
+      { onError: (message) => errors.push(message) }
+    );
     expect(errors.some((message) => message.startsWith("1 mise en page PDF inutilisable."))).toBe(true);
   });
 
@@ -196,7 +222,10 @@ describe("what stays on the page when the designer's chunk is not loaded", () =>
         }
         const target = (match[2] as string).replace(/^(\.\.?\/)+/, "");
         for (const module of lazy) {
-          expect(target.endsWith(module), `${file} imports ${module} by value; it belongs to the designer's chunk (pdf-designer-chunk.ts)`).toBe(false);
+          expect(
+            target.endsWith(module),
+            `${file} imports ${module} by value; it belongs to the designer's chunk (pdf-designer-chunk.ts)`
+          ).toBe(false);
         }
       }
     }
@@ -206,7 +235,13 @@ describe("what stays on the page when the designer's chunk is not loaded", () =>
     const loader = readFileSync(dir + "pdf-designer/pdf-designer-loader.ts", "utf8");
     expect(loader).toContain('import("./pdf-designer-chunk.js")');
     const chunk = readFileSync(dir + "pdf-designer/pdf-designer-chunk.ts", "utf8");
-    for (const module of ["pdf-designer.js", "pdf-template-designer.js", "pdf-designer-panels.js", "template-mode.js", "template-pages.js"]) {
+    for (const module of [
+      "pdf-designer.js",
+      "pdf-template-designer.js",
+      "pdf-designer-panels.js",
+      "template-mode.js",
+      "template-pages.js"
+    ]) {
       expect(chunk).toContain(`./${module}`);
     }
   });
@@ -324,5 +359,4 @@ describe("a removed mode while the designer's chunk is still loading", () => {
     expect(overlay(m, 1).querySelector("[data-add-custom]")).toBeNull();
     expect(ended).toEqual(["none"]);
   });
-
 });

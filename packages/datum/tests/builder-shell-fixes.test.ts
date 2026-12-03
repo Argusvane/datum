@@ -16,7 +16,8 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const surface = (element: DatumFormBuilderElement): ShadowRoot | null => shell(element).querySelector("datum-builder-languages")?.shadowRoot ?? null;
+const surface = (element: DatumFormBuilderElement): ShadowRoot | null =>
+  shell(element).querySelector("datum-builder-languages")?.shadowRoot ?? null;
 
 async function mount(): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -47,7 +48,11 @@ describe("a host naming a panel while Languages holds typed cells", () => {
     const element = await mount();
     const root = await languages(element);
     type(cell(root, "components/country/label", "fr-CA"), "Pays");
-    await until(() => (shell(element).querySelector("datum-builder-languages") as unknown as { pendingCount: number }).pendingCount === 1);
+    await until(
+      () =>
+        (shell(element).querySelector("datum-builder-languages") as unknown as { pendingCount: number })
+          .pendingCount === 1
+    );
 
     element.builder!.panel = "outline";
     // Held: still Languages, the panel unchanged, the prompt drawn in the surface that is on the page.
@@ -77,15 +82,24 @@ describe("a save while Print still holds a typed value", () => {
     let saved: string | undefined;
     element.fileActions = {
       save: () => {
-        saved = ((element.definition.root.configuration as { print?: { header?: { end?: string } } } | undefined)?.print?.header ?? {}).end;
+        saved = (
+          (element.definition.root.configuration as { print?: { header?: { end?: string } } } | undefined)?.print
+            ?.header ?? {}
+        ).end;
       }
     };
     element.builder!.setWorkspace("print");
-    await until(() => shell(element).querySelector("datum-builder-print")?.shadowRoot?.querySelector('[data-print-slot="header.end"]'));
-    const box = shell(element).querySelector("datum-builder-print")!.shadowRoot!.querySelector<HTMLInputElement>('[data-print-slot="header.end"]')!;
+    await until(() =>
+      shell(element).querySelector("datum-builder-print")?.shadowRoot?.querySelector('[data-print-slot="header.end"]')
+    );
+    const box = shell(element)
+      .querySelector("datum-builder-print")!
+      .shadowRoot!.querySelector<HTMLInputElement>('[data-print-slot="header.end"]')!;
     type(box, "Typed just now");
     // The write waits a moment; the key does not.
-    element.builder!.dispatchEvent(new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true, composed: true, cancelable: true }));
+    element.builder!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "s", metaKey: true, bubbles: true, composed: true, cancelable: true })
+    );
     expect(saved).toBe("Typed just now");
   });
 });
@@ -97,7 +111,10 @@ describe("the Languages table across a feed that changes nothing", () => {
     const main = root.querySelector("[data-languages-main]")!;
     // Counted as work, not as rewrites: the surface compares what it was handed before it paints, so
     // a feed that rebuilt nothing could still have recomputed the whole table once per setter.
-    const computeTexts = vi.spyOn(shell(element).querySelector("datum-builder-languages") as unknown as { computeTexts(): unknown }, "computeTexts");
+    const computeTexts = vi.spyOn(
+      shell(element).querySelector("datum-builder-languages") as unknown as { computeTexts(): unknown },
+      "computeTexts"
+    );
     let rewrites = 0;
     const watch = new MutationObserver((records) => {
       rewrites += records.filter((record) => record.type === "childList").length;
@@ -121,7 +138,9 @@ describe("a Languages chunk that arrives after the workspace moved on", () => {
     builder.setWorkspace("languages");
     builder.setWorkspace("form");
     await until(() => shell(element).querySelector("datum-builder-languages"));
-    const surfaceEl = shell(element).querySelector("datum-builder-languages") as unknown as HTMLElement & { shown: boolean };
+    const surfaceEl = shell(element).querySelector("datum-builder-languages") as unknown as HTMLElement & {
+      shown: boolean;
+    };
     expect(surfaceEl.shown).toBe(false);
     expect(shell(element).querySelector<HTMLElement>("[data-languages-host]")!.hidden).toBe(true);
 
@@ -132,7 +151,8 @@ describe("a Languages chunk that arrives after the workspace moved on", () => {
 });
 
 describe("the host takes away the workspace the author is in while it holds typed cells", () => {
-  const tab = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>('[data-workspace-tab="languages"]')!;
+  const tab = (element: DatumFormBuilderElement): HTMLElement =>
+    shell(element).querySelector<HTMLElement>('[data-workspace-tab="languages"]')!;
 
   it.each([
     ["hidden-workspaces", (element: DatumFormBuilderElement) => (element.builder!.hiddenWorkspaces = ["languages"])],
@@ -160,7 +180,11 @@ describe("the host takes away the workspace the author is in while it holds type
     const element = await mount();
     const builder = element.builder!;
     builder.setWorkspace("logic");
-    await until(() => shell(element).querySelector("datum-builder-logic")?.shadowRoot?.querySelector('[data-logic-rule="form:email:visibleWhen"]'));
+    await until(() =>
+      shell(element)
+        .querySelector("datum-builder-logic")
+        ?.shadowRoot?.querySelector('[data-logic-rule="form:email:visibleWhen"]')
+    );
     const logicRoot = shell(element).querySelector("datum-builder-logic")!.shadowRoot!;
     // Dirty the rule the way the logic tests do: a radio change, then ask to leave so the prompt is held.
     logicRoot.querySelector<HTMLButtonElement>('[data-logic-rule="form:email:visibleWhen"]')!.click();
@@ -236,7 +260,8 @@ describe("the host takes away the workspace the author is in while it holds type
 });
 
 describe("the inspector's On paper group follows the print feature", () => {
-  const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+  const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+    shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 
   it("is drawn with print, and gone without it", async () => {
     const element = await mount();
@@ -261,9 +286,12 @@ describe("Undo and Redo keys inside the lazy surfaces", () => {
     builder.setWorkspace("print");
     await until(() => shell(element).querySelector("datum-builder-print"));
     type HistoryOwner = HTMLElement & { historyStep?: (controller: unknown, direction: "undo" | "redo") => void };
-    const owners = ["datum-builder-print", "datum-builder-languages", "datum-builder-outline", "datum-builder-canvas"].map(
-      (tag) => shell(element).querySelector(tag) as HistoryOwner
-    );
+    const owners = [
+      "datum-builder-print",
+      "datum-builder-languages",
+      "datum-builder-outline",
+      "datum-builder-canvas"
+    ].map((tag) => shell(element).querySelector(tag) as HistoryOwner);
     const step = owners[0]!.historyStep;
     expect(step).toBeTypeOf("function");
     for (const owner of owners) {

@@ -3,22 +3,54 @@ import { describe, expect, it } from "vitest";
 import type { FileAttachment } from "../form-engine/core/schema/file-upload.js";
 import { PdfKernelError } from "../form-engine/render/pdf/pdf-abi.js";
 import type { PdfWarning } from "../form-engine/render/pdf/pdf-document.js";
-import { PDF_ATTACHMENT_MIME_FALLBACK, PdfAttachmentCollector, attachmentMimeType, sanitizeAttachmentName, uploadedAttachment } from "../form-engine/render/pdf/pdf-attachments.js";
+import {
+  PDF_ATTACHMENT_MIME_FALLBACK,
+  PdfAttachmentCollector,
+  attachmentMimeType,
+  sanitizeAttachmentName,
+  uploadedAttachment
+} from "../form-engine/render/pdf/pdf-attachments.js";
 
-const photo: FileAttachment & { data: string } = { storage: "base64", name: "photo.png", type: "image/png", size: 68, data: "iVBORw0KGgo=" };
-const scan: FileAttachment & { data: string } = { storage: "base64", name: "scan.pdf", type: "application/pdf", size: 4, data: "JVBERg==" };
-const hosted: FileAttachment & { ref: unknown } = { storage: "s3", name: "big.zip", type: "application/zip", size: 1024, ref: { key: "u/1" } };
+const photo: FileAttachment & { data: string } = {
+  storage: "base64",
+  name: "photo.png",
+  type: "image/png",
+  size: 68,
+  data: "iVBORw0KGgo="
+};
+const scan: FileAttachment & { data: string } = {
+  storage: "base64",
+  name: "scan.pdf",
+  type: "application/pdf",
+  size: 4,
+  data: "JVBERg=="
+};
+const hosted: FileAttachment & { ref: unknown } = {
+  storage: "s3",
+  name: "big.zip",
+  type: "application/zip",
+  size: 1024,
+  ref: { key: "u/1" }
+};
 
-function collector(budgetBytes: number, onExceeded: "skip" | "fail" = "skip"): { collector: PdfAttachmentCollector; warnings: PdfWarning[] } {
+function collector(
+  budgetBytes: number,
+  onExceeded: "skip" | "fail" = "skip"
+): { collector: PdfAttachmentCollector; warnings: PdfWarning[] } {
   const warnings: PdfWarning[] = [];
-  return { collector: new PdfAttachmentCollector({ budgetBytes, onExceeded }, (warning) => warnings.push(warning)), warnings };
+  return {
+    collector: new PdfAttachmentCollector({ budgetBytes, onExceeded }, (warning) => warnings.push(warning)),
+    warnings
+  };
 }
 
 describe("attachmentMimeType", () => {
   it("keeps a well-formed type, lower-cased and trimmed, and falls back to octet-stream otherwise", () => {
     expect(attachmentMimeType("image/png")).toBe("image/png");
     expect(attachmentMimeType(" IMAGE/PNG ")).toBe("image/png");
-    expect(attachmentMimeType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    expect(attachmentMimeType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
     expect(attachmentMimeType("image/svg+xml")).toBe("image/svg+xml");
     expect(attachmentMimeType("")).toBe(PDF_ATTACHMENT_MIME_FALLBACK);
     expect(attachmentMimeType("bogus")).toBe(PDF_ATTACHMENT_MIME_FALLBACK);
@@ -29,7 +61,7 @@ describe("attachmentMimeType", () => {
 });
 
 describe("sanitizeAttachmentName", () => {
-    it("keeps a bare printable name and strips paths, controls, bidi and zero-width characters", () => {
+  it("keeps a bare printable name and strips paths, controls, bidi and zero-width characters", () => {
     expect(sanitizeAttachmentName("photo.png")).toBe("photo.png");
     expect(sanitizeAttachmentName("../../etc/passwd")).toBe("passwd");
     expect(sanitizeAttachmentName("C:\\Users\\a\\evil.exe")).toBe("evil.exe");
@@ -40,10 +72,16 @@ describe("sanitizeAttachmentName", () => {
   });
   // Joiners and direction marks belong to real names; device names, streams and trailing dots do not.
   it("keeps the joiners and direction marks real names use, and still strips what reorders or hides", () => {
-    expect(sanitizeAttachmentName("\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645.pdf")).toBe("\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645.pdf");
-    expect(sanitizeAttachmentName("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}.png")).toBe("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}.png");
+    expect(sanitizeAttachmentName("\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645.pdf")).toBe(
+      "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645.pdf"
+    );
+    expect(sanitizeAttachmentName("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}.png")).toBe(
+      "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}.png"
+    );
     expect(sanitizeAttachmentName("\u0915\u094D\u200D\u0937.txt")).toBe("\u0915\u094D\u200D\u0937.txt");
-    expect(sanitizeAttachmentName("\u05E9\u05DC\u05D5\u05DD\u200F123.txt")).toBe("\u05E9\u05DC\u05D5\u05DD\u200F123.txt");
+    expect(sanitizeAttachmentName("\u05E9\u05DC\u05D5\u05DD\u200F123.txt")).toBe(
+      "\u05E9\u05DC\u05D5\u05DD\u200F123.txt"
+    );
     expect(sanitizeAttachmentName("a\u200Bb\u2060c\uFEFFd\u061Ce\u2066f\u2069g.txt")).toBe("abcdefg.txt");
   });
   it("makes a Windows device name, an alternate data stream and a trailing dot or space harmless", () => {
@@ -136,7 +174,11 @@ describe("PdfAttachmentCollector", () => {
     files.add({ ...hosted, size: 30 }, "archive");
     expect(files.list().map((entry) => entry.name)).toEqual(["photo.png", "big.zip"]);
     expect(warnings).toEqual([
-      { code: "attachment.skipped", componentId: "doc", message: expect.stringContaining('"scan.pdf" (40 B) from "doc" was not attached') }
+      {
+        code: "attachment.skipped",
+        componentId: "doc",
+        message: expect.stringContaining('"scan.pdf" (40 B) from "doc" was not attached')
+      }
     ]);
     expect(warnings[0]!.message).toContain("100 B attachment budget");
   });

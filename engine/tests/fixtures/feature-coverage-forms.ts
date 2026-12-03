@@ -43,7 +43,10 @@ export const COVERAGE_CHECKS_FORM: FormDefinition = form("checks", [
 export const COVERAGE_CHECKS_SUBMIT_FORM: FormDefinition = {
   ...COVERAGE_CHECKS_FORM,
   id: "checks-submit",
-  root: { ...COVERAGE_CHECKS_FORM.root, configuration: { ...(COVERAGE_CHECKS_FORM.root.configuration ?? {}), validateOn: "submit" } }
+  root: {
+    ...COVERAGE_CHECKS_FORM.root,
+    configuration: { ...(COVERAGE_CHECKS_FORM.root.configuration ?? {}), validateOn: "submit" }
+  }
 };
 
 /** Two choice fields fed by data sources (`cities`, `towns`) and a plain text. The `sources` recipe supplies the sources. */
@@ -61,7 +64,18 @@ export const COVERAGE_LOCKS_FORM: FormDefinition = form("locks", [
   { id: "memo", type: "textarea", configuration: { label: "Memo", readOnly: true, rows: 2 } },
   { id: "notes", type: "textarea", configuration: { label: "Notes", rows: 2 } },
   { id: "ticked", type: "checkbox", configuration: { label: "Ticked", readOnly: true } },
-  { id: "picked", type: "select", configuration: { label: "Picked", readOnly: true, options: [{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }] } }
+  {
+    id: "picked",
+    type: "select",
+    configuration: {
+      label: "Picked",
+      readOnly: true,
+      options: [
+        { value: "a", label: "Alpha" },
+        { value: "b", label: "Beta" }
+      ]
+    }
+  }
 ]);
 
 /**
@@ -72,12 +86,30 @@ export const COVERAGE_LOCKS_FORM: FormDefinition = form("locks", [
 export const COVERAGE_TRANSLATED_FORM: FormDefinition = form(
   "translated",
   [
-    { id: "name", type: "text", configuration: { label: "Name", description: "As on your card", required: true, maxLength: 20, characterCount: true, messages: { required: "Enter your name." } } },
+    {
+      id: "name",
+      type: "text",
+      configuration: {
+        label: "Name",
+        description: "As on your card",
+        required: true,
+        maxLength: 20,
+        characterCount: true,
+        messages: { required: "Enter your name." }
+      }
+    },
     { id: "nick", type: "text", configuration: { label: "Nickname" } },
     {
       id: "colour",
       type: "select",
-      configuration: { label: "Colour", required: true, options: [{ value: "red", label: "Red" }, { value: "blue", label: "Blue" }] }
+      configuration: {
+        label: "Colour",
+        required: true,
+        options: [
+          { value: "red", label: "Red" },
+          { value: "blue", label: "Blue" }
+        ]
+      }
     },
     { id: "receipt", type: "file", configuration: { label: "Receipt" } }
   ],

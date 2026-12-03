@@ -143,7 +143,10 @@ function withLayouts(
 function keepingDefaultDeclared(previous: PdfConfiguration | undefined, next: PdfConfiguration): PdfConfiguration {
   const layouts = pdfLayoutsOf(next);
   const declared = next.defaultLayoutId;
-  if (!layouts.some((layout) => readPdfLayoutCondition(layout) !== undefined) || (declared !== undefined && layouts.some((layout) => layout.id === declared))) {
+  if (
+    !layouts.some((layout) => readPdfLayoutCondition(layout) !== undefined) ||
+    (declared !== undefined && layouts.some((layout) => layout.id === declared))
+  ) {
     return next;
   }
   const before = effectivePdfDefaultLayoutId(previous);
@@ -158,7 +161,10 @@ function keepingDefaultDeclared(previous: PdfConfiguration | undefined, next: Pd
 export function addPdfLayout(configuration: PdfConfiguration | undefined, layout: PdfLayoutDocument): PdfConfiguration {
   const id = requireId(layout.id);
   assertFree(configuration, id);
-  return keepingDefaultDeclared(configuration, withLayouts(configuration, [...pdfLayoutsOf(configuration), { ...layout, id }], configuration?.defaultLayoutId));
+  return keepingDefaultDeclared(
+    configuration,
+    withLayouts(configuration, [...pdfLayoutsOf(configuration), { ...layout, id }], configuration?.defaultLayoutId)
+  );
 }
 
 /**
@@ -203,13 +209,20 @@ export function removePdfLayout(configuration: PdfConfiguration | undefined, id:
  * default only for want of one — so a move changes what is tried first, never what prints
  * when no condition holds.
  */
-export function movePdfLayout(configuration: PdfConfiguration | undefined, id: string, toIndex: number): PdfConfiguration {
+export function movePdfLayout(
+  configuration: PdfConfiguration | undefined,
+  id: string,
+  toIndex: number
+): PdfConfiguration {
   requireLayout(configuration, id);
   if (!Number.isFinite(toIndex)) {
     throw new Error("A PDF layout's new place must be a number");
   }
   const layouts = [...pdfLayoutsOf(configuration)];
-  const [moved] = layouts.splice(layouts.findIndex((entry) => entry.id === id), 1);
+  const [moved] = layouts.splice(
+    layouts.findIndex((entry) => entry.id === id),
+    1
+  );
   layouts.splice(Math.max(0, Math.min(layouts.length, Math.trunc(toIndex))), 0, moved!);
   return withLayouts(configuration, layouts, effectivePdfDefaultLayoutId(configuration));
 }

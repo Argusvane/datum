@@ -11,7 +11,8 @@ import { messageOf } from "../core/thrown.js";
 /** Fetched text by `(url, integrity)`, with its `url()`s resolved: never fetched twice on a page. */
 const fetchedTexts = new Map<string, Promise<string>>();
 
-export const keyOf = (...parts: ReadonlyArray<string | undefined>): string => parts.map((part) => part ?? "").join("\u0000");
+export const keyOf = (...parts: ReadonlyArray<string | undefined>): string =>
+  parts.map((part) => part ?? "").join("\u0000");
 
 /** The deepest `@import` chain followed; a deeper one is an error, not a silent cut. */
 const IMPORT_DEPTH = 16;
@@ -96,7 +97,7 @@ export function resolveUrls(text: string, address: string): string {
   let copied = 0;
   /** The functions open around the scan, innermost last. */
   const open: string[] = [];
-  for (let i = 0; i < text.length; ) {
+  for (let i = 0; i < text.length;) {
     const c = text[i] as string;
     if (c === "\\") {
       i += 2;
@@ -168,7 +169,7 @@ export function skipOpaque(text: string, at: number): number {
 /** Index just past the `;` that ends the statement starting at `at` (strings, comments and `url(...)` skipped). */
 function statementEnd(text: string, at: number): number {
   let depth = 0;
-  for (let i = at; i < text.length; ) {
+  for (let i = at; i < text.length;) {
     const skipped = skipOpaque(text, i);
     if (skipped !== i) {
       i = skipped;
@@ -296,7 +297,11 @@ export function importWrappers(conditions: string): { open: string; close: strin
  * An import that cannot be fetched fails the sheet; one that imports a sheet already on its own
  * chain is skipped, as a browser skips it.
  */
-export async function composedCss(address: string, integrity: string | undefined, chain: readonly string[] = []): Promise<string> {
+export async function composedCss(
+  address: string,
+  integrity: string | undefined,
+  chain: readonly string[] = []
+): Promise<string> {
   const text = await fetchedText(address, integrity, chain[chain.length - 1]);
   const { prelude, imports, rest } = leadingImports(text);
   if (imports.length === 0) {

@@ -53,7 +53,9 @@ export function sameData(a: unknown, b: unknown): boolean {
   }
   if (isRecord(a) && isRecord(b)) {
     const keys = Object.keys(a);
-    return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]));
+    return (
+      keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key]))
+    );
   }
   return false;
 }
@@ -105,7 +107,11 @@ export function carryChange(current: unknown, from: unknown, to: unknown): unkno
     const next: Record<string, unknown> = { ...current };
     let touched = false;
     for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
-      const out = carryChange(Object.hasOwn(current, key) ? current[key] : undefined, Object.hasOwn(from, key) ? from[key] : undefined, Object.hasOwn(to, key) ? to[key] : undefined);
+      const out = carryChange(
+        Object.hasOwn(current, key) ? current[key] : undefined,
+        Object.hasOwn(from, key) ? from[key] : undefined,
+        Object.hasOwn(to, key) ? to[key] : undefined
+      );
       if (out === next[key] || (out === undefined && !Object.hasOwn(next, key))) {
         continue;
       }
@@ -162,7 +168,11 @@ export function carryMembership(list: readonly unknown[], from: readonly unknown
  * goes, a label it changed is changed where the author has not changed it since, and so is the
  * default. A language added after the entry — which is no history step of its own — is kept.
  */
-export function carryLocalization(current: LocalizationConfiguration | undefined, from: LocalizationConfiguration | undefined, to: LocalizationConfiguration | undefined): LocalizationConfiguration | undefined {
+export function carryLocalization(
+  current: LocalizationConfiguration | undefined,
+  from: LocalizationConfiguration | undefined,
+  to: LocalizationConfiguration | undefined
+): LocalizationConfiguration | undefined {
   const was = new Map(supportedLocaleEntries(from).map((entry) => [entry.code, entry]));
   const now = supportedLocaleEntries(to);
   const next = new Map(now.map((entry) => [entry.code, entry]));

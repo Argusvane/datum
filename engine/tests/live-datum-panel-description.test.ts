@@ -12,14 +12,24 @@ import { mountDatum } from "./live-datum-kit.js";
 afterEach(unmountAll);
 
 const panel = (configuration: Record<string, unknown>) =>
-  definitionOf([{ id: "card", type: "panel", configuration, children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] } }] as never);
+  definitionOf([
+    {
+      id: "card",
+      type: "panel",
+      configuration,
+      children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] }
+    }
+  ] as never);
 
-const descriptionOf = (root: ShadowRoot): HTMLElement => root.querySelector(".datum-form__group-description") as HTMLElement;
+const descriptionOf = (root: ShadowRoot): HTMLElement =>
+  root.querySelector(".datum-form__group-description") as HTMLElement;
 
 describe("panel: the description", () => {
   it("keeps the description visible when only the label is hidden", async () => {
     quiet();
-    const m = await mountDatum(panel({ label: "Your details", description: "We use these to contact you", hideLabel: true }));
+    const m = await mountDatum(
+      panel({ label: "Your details", description: "We use these to contact you", hideLabel: true })
+    );
     const description = descriptionOf(m.root);
     expect(description?.textContent).toBe("We use these to contact you");
     expect(description.closest(".datum-form__visually-hidden")).toBeNull();
@@ -40,7 +50,9 @@ describe("panel: the description", () => {
 
   it("is described by nothing where the design system's groups are described by nothing", async () => {
     quiet();
-    const m = await mountDatum(panel({ label: "Your details", description: "We use these to contact you" }), { containers: { controls: { groupDescription: "none" } } });
+    const m = await mountDatum(panel({ label: "Your details", description: "We use these to contact you" }), {
+      containers: { controls: { groupDescription: "none" } }
+    });
     expect(m.root.querySelector("section.datum-form__panel")?.hasAttribute("aria-describedby")).toBe(false);
   });
 });

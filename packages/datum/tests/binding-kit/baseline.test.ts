@@ -6,8 +6,12 @@ import { KIT, load } from "./load.js";
 
 const mod = () => load(join(KIT, "lib", "baseline.mjs"));
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "kit-baseline-")); });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "kit-baseline-"));
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const env = { platform: "test", browser: "chromium 0" };
 const sign = (reviewer: string, date: string): void => {

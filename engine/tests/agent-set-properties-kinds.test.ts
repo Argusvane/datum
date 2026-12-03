@@ -17,22 +17,38 @@ function configOf(builder: ReturnType<typeof agentBuilder>, id: string): Record<
   return walk(builder.controller.snapshot())?.configuration;
 }
 
-async function setOne(builder: ReturnType<typeof agentBuilder>, componentId: string, propertyPath: string, value: unknown, extra: Record<string, unknown> = {}): Promise<any> {
+async function setOne(
+  builder: ReturnType<typeof agentBuilder>,
+  componentId: string,
+  propertyPath: string,
+  value: unknown,
+  extra: Record<string, unknown> = {}
+): Promise<any> {
   return builder.execute("set_properties", { edits: [{ componentId, propertyPath, value }], ...extra });
 }
 
 describe("set_properties refuses a value of the wrong shape for its property", () => {
-  it.each([["yes"], [1], [0], [{}], [[true]], ["false "], ["no"]])("required <- %j is bad-input and nothing is stored", async (value) => {
-    const builder = agentBuilder();
-    const before = JSON.stringify(configOf(builder, "message"));
-    const result = await setOne(builder, "message", "required", value);
-    expect(result.ok).toBe(false);
-    expect(result.code).toBe("bad-input");
-    expect(result.details.problems[0].key).toBe("edits[0].value");
-    expect(JSON.stringify(configOf(builder, "message"))).toBe(before);
-  });
+  it.each([["yes"], [1], [0], [{}], [[true]], ["false "], ["no"]])(
+    "required <- %j is bad-input and nothing is stored",
+    async (value) => {
+      const builder = agentBuilder();
+      const before = JSON.stringify(configOf(builder, "message"));
+      const result = await setOne(builder, "message", "required", value);
+      expect(result.ok).toBe(false);
+      expect(result.code).toBe("bad-input");
+      expect(result.details.problems[0].key).toBe("edits[0].value");
+      expect(JSON.stringify(configOf(builder, "message"))).toBe(before);
+    }
+  );
 
-  it.each([["True", true], ["TRUE", true], ["false", false], ["FALSE", false], [true, true], [false, false]])("required <- %j is written as %j", async (value, stored) => {
+  it.each([
+    ["True", true],
+    ["TRUE", true],
+    ["false", false],
+    ["FALSE", false],
+    [true, true],
+    [false, false]
+  ])("required <- %j is written as %j", async (value, stored) => {
     const builder = agentBuilder();
     const result = await setOne(builder, "message", "required", value);
     expect(result.ok).toBe(true);
@@ -54,7 +70,9 @@ describe("set_properties refuses a value of the wrong shape for its property", (
 
   it.each([["abc"], ["1e999"], [true], [{}], ["x"], [""]])("a number property <- %j is bad-input", async (value) => {
     const builder = agentBuilder();
-    expect((await builder.execute("add_components", { components: [{ type: "number", id: "qty", label: "Qty" }] })).ok).toBe(true);
+    expect(
+      (await builder.execute("add_components", { components: [{ type: "number", id: "qty", label: "Qty" }] })).ok
+    ).toBe(true);
     const result = await setOne(builder, "qty", "min", value);
     expect(result.ok).toBe(false);
     expect(result.code).toBe("bad-input");
@@ -63,7 +81,9 @@ describe("set_properties refuses a value of the wrong shape for its property", (
 
   it("a number property takes a finite number and a numeral text (with the coerced warning)", async () => {
     const builder = agentBuilder();
-    expect((await builder.execute("add_components", { components: [{ type: "number", id: "qty", label: "Qty" }] })).ok).toBe(true);
+    expect(
+      (await builder.execute("add_components", { components: [{ type: "number", id: "qty", label: "Qty" }] })).ok
+    ).toBe(true);
     expect((await setOne(builder, "qty", "min", -1)).ok).toBe(true);
     expect(configOf(builder, "qty")?.min).toBe(-1);
     const text = await setOne(builder, "qty", "max", "12.5");
@@ -88,7 +108,11 @@ describe("set_properties refuses a value of the wrong shape for its property", (
     expect(configOf(builder, "message")?.required).toBeUndefined();
   });
 
-  it.each([["chrome", "allowed"], ["messages", "x"], ["print", 5]])("the root's %s <- %j is bad-input", async (path, value) => {
+  it.each([
+    ["chrome", "allowed"],
+    ["messages", "x"],
+    ["print", 5]
+  ])("the root's %s <- %j is bad-input", async (path, value) => {
     const builder = agentBuilder();
     const root = builder.controller.snapshot().id;
     const result = await setOne(builder, root, path, value);
@@ -114,7 +138,9 @@ describe("set_properties refuses a dotted path under a scalar property", () => {
 
   it("a number property's min.x is bad-input and the number stays", async () => {
     const builder = agentBuilder();
-    expect((await builder.execute("add_components", { components: [{ type: "number", id: "qty", label: "Qty" }] })).ok).toBe(true);
+    expect(
+      (await builder.execute("add_components", { components: [{ type: "number", id: "qty", label: "Qty" }] })).ok
+    ).toBe(true);
     expect((await setOne(builder, "qty", "min", 3)).ok).toBe(true);
     const result = await setOne(builder, "qty", "min.x", { a: 1 });
     expect(result.ok).toBe(false);

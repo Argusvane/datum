@@ -8,7 +8,15 @@ import { BUILDER_AGENT_TOOL_NAMES, createBuilderTools } from "../form-engine/age
 import { BuilderController, type LeaveGuard } from "../form-engine/builder/controller/builder-controller.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { fakePdf } from "./fixtures/agent-builder-adapters.js";
-import { AGENT_BUILDER_DEFINITIONS, agentBuilder, contactRequestController, okOf, refusalOf, uiStub, type AgentBuilder } from "./fixtures/agent-builder.js";
+import {
+  AGENT_BUILDER_DEFINITIONS,
+  agentBuilder,
+  contactRequestController,
+  okOf,
+  refusalOf,
+  uiStub,
+  type AgentBuilder
+} from "./fixtures/agent-builder.js";
 
 /**
  * The builder catalogue's foundation: the twenty-four names, the lazy bodies (each loaded on first use,
@@ -30,22 +38,42 @@ const LATER_TOOLS = ["try_it", "languages", "documents", "remove_part", "save"];
 
 /** A fresh scope as a tool body gets it. */
 function scopeOf(builder: AgentBuilder): BuilderCallScope {
-  return builder.catalogue.shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+  return builder.catalogue.shared.scope({
+    host: builder.host,
+    signal: new AbortController().signal,
+    revision: () => builder.registration.revision(),
+    session: undefined,
+    state: new Map()
+  });
 }
 
 /** A designer document's controller (a journey's or a layout's), with one field `title`. */
 function designerController(): BuilderController {
-  const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "title", type: "text", configuration: { label: "Title" } }] } };
+  const root: ComponentNode = {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "title", type: "text", configuration: { label: "Title" } }] }
+  };
   return new BuilderController({ initialRoot: root, componentDefinitions: AGENT_BUILDER_DEFINITIONS });
 }
 
 /** A leave guard holding edits, named `id`. */
 function guard(id: string): LeaveGuard {
-  return { pending: () => true, subject: () => ({ id, label: id, blocked: false }), save: () => true, discard: () => undefined };
+  return {
+    pending: () => true,
+    subject: () => ({ id, label: id, blocked: false }),
+    save: () => true,
+    discard: () => undefined
+  };
 }
 
 /** What `yieldToPerson` throws (its code and details), or undefined when it lets the write through. */
-function yieldOf(builder: AgentBuilder, kind: WriteKind, options?: Parameters<AgentBuilder["catalogue"]["shared"]["yieldToPerson"]>[2]): { code: string; details?: Record<string, unknown> } | undefined {
+function yieldOf(
+  builder: AgentBuilder,
+  kind: WriteKind,
+  options?: Parameters<AgentBuilder["catalogue"]["shared"]["yieldToPerson"]>[2]
+): { code: string; details?: Record<string, unknown> } | undefined {
   try {
     builder.catalogue.shared.yieldToPerson(scopeOf(builder), kind, options);
     return undefined;
@@ -107,7 +135,10 @@ describe("the lazy bodies", () => {
    * replaced would answer `internal` with its message, which is the artefact the stub-era case
    * leaned on).
    */
-  async function countedBodies(): Promise<{ fixture: typeof import("./fixtures/agent-builder.js"); made: Record<string, number> }> {
+  async function countedBodies(): Promise<{
+    fixture: typeof import("./fixtures/agent-builder.js");
+    made: Record<string, number>;
+  }> {
     vi.resetModules();
     const made: Record<string, number> = { tryItBody: 0, languagesBody: 0, documentsBody: 0, removePartBody: 0 };
     const counted = <M extends Record<string, unknown>>(actual: M, names: string[]): M => {
@@ -121,9 +152,15 @@ describe("the lazy bodies", () => {
       }
       return out as M;
     };
-    vi.doMock("../form-engine/agent/builder/agentpart-try.js", async (importOriginal) => counted(await importOriginal<Record<string, unknown>>(), ["tryItBody"]));
-    vi.doMock("../form-engine/agent/builder/agentpart-languages.js", async (importOriginal) => counted(await importOriginal<Record<string, unknown>>(), ["languagesBody"]));
-    vi.doMock("../form-engine/agent/builder/agentpart-documents.js", async (importOriginal) => counted(await importOriginal<Record<string, unknown>>(), ["documentsBody", "removePartBody"]));
+    vi.doMock("../form-engine/agent/builder/agentpart-try.js", async (importOriginal) =>
+      counted(await importOriginal<Record<string, unknown>>(), ["tryItBody"])
+    );
+    vi.doMock("../form-engine/agent/builder/agentpart-languages.js", async (importOriginal) =>
+      counted(await importOriginal<Record<string, unknown>>(), ["languagesBody"])
+    );
+    vi.doMock("../form-engine/agent/builder/agentpart-documents.js", async (importOriginal) =>
+      counted(await importOriginal<Record<string, unknown>>(), ["documentsBody", "removePartBody"])
+    );
     const fixture = await import("./fixtures/agent-builder.js");
     return { fixture, made };
   }
@@ -148,7 +185,10 @@ describe("the lazy bodies", () => {
       } else {
         expect((result as unknown as { action: string }).action, name).toBe(input.action);
       }
-      const action = builder.host.calls.slice(before).find((call) => call.method === "emit" && call.args[0] === "datum-agent-action")?.args[1] as { tool: string; readOnly: boolean } | undefined;
+      const action = builder.host.calls
+        .slice(before)
+        .find((call) => call.method === "emit" && call.args[0] === "datum-agent-action")?.args[1] as
+        { tool: string; readOnly: boolean } | undefined;
       expect(action, name).toMatchObject({ tool: name, readOnly: true });
     }
     // One factory call per body for this registration, however many calls reached it; documents'
@@ -184,7 +224,13 @@ describe("the lazy bodies", () => {
   for (const [tool, input, module, what, outcome] of [
     ["try_it", { action: "read" }, "../form-engine/agent/builder/agentpart-try.js", "agent-try", "no-ui"],
     ["languages", { action: "list" }, "../form-engine/agent/builder/agentpart-languages.js", "agent-languages", "ok"],
-    ["documents", { action: "list", kind: "pdf_layout" }, "../form-engine/agent/builder/agentpart-documents.js", "agent-documents", "no-ui"]
+    [
+      "documents",
+      { action: "list", kind: "pdf_layout" },
+      "../form-engine/agent/builder/agentpart-documents.js",
+      "agent-documents",
+      "no-ui"
+    ]
   ] as const) {
     it(`answers a failed ${what} load with retryable chunk-unavailable, and loads again on a later call`, async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -271,7 +317,10 @@ describe("the yield rules of the additional write kinds", () => {
       const prompt = controller.unsavedChangesPrompt();
       expect(prompt).toBeDefined();
       for (const kind of NEW_KINDS) {
-        expect(yieldOf(builder, kind), `${where} ${kind}`).toMatchObject({ code: "unsaved-draft", details: { reason: "prompt" } });
+        expect(yieldOf(builder, kind), `${where} ${kind}`).toMatchObject({
+          code: "unsaved-draft",
+          details: { reason: "prompt" }
+        });
         expect(controller.unsavedChangesPrompt()).toEqual(prompt);
       }
     }
@@ -289,10 +338,22 @@ describe("the yield rules of the additional write kinds", () => {
     // A draft on a component the person selected (not the root).
     form.select("email");
     form.setDraftProperty("email", "label", "typed");
-    expect(yieldOf(builder, "try")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
-    expect(yieldOf(builder, "catalog")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
-    expect(yieldOf(builder, "save")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
-    expect(yieldOf(builder, "fields")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
+    expect(yieldOf(builder, "try")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
+    expect(yieldOf(builder, "catalog")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
+    expect(yieldOf(builder, "save")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
+    expect(yieldOf(builder, "fields")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
     // languages and identity read the root's draft only.
     expect(yieldOf(builder, "languages")).toBeUndefined();
     expect(yieldOf(builder, "identity")).toBeUndefined();
@@ -302,9 +363,18 @@ describe("the yield rules of the additional write kinds", () => {
     // The root's draft (the Form panel).
     form.select(root);
     form.setDraftProperty(root, "title", "Draft title");
-    expect(yieldOf(builder, "languages")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: root } });
-    expect(yieldOf(builder, "identity")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: root } });
-    expect(yieldOf(builder, "save")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: root } });
+    expect(yieldOf(builder, "languages")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: root }
+    });
+    expect(yieldOf(builder, "identity")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: root }
+    });
+    expect(yieldOf(builder, "save")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: root }
+    });
     // create_form_fields reads the selection's draft as a tree write does, never the root's.
     expect(yieldOf(builder, "fields")).toBeUndefined();
     expectNoPrompt();
@@ -313,16 +383,28 @@ describe("the yield rules of the additional write kinds", () => {
     // The Languages surface's typed cells (its leave guard): languages and save stop, identity does not.
     stub.state.languagesPending = 3;
     form.setLeaveGuard(guard("languages-texts"));
-    expect(yieldOf(builder, "languages")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "languages-texts", cells: 3 } });
-    expect(yieldOf(builder, "save")).toMatchObject({ code: "unsaved-draft", details: { componentId: "languages-texts" } });
+    expect(yieldOf(builder, "languages")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "languages-texts", cells: 3 }
+    });
+    expect(yieldOf(builder, "save")).toMatchObject({
+      code: "unsaved-draft",
+      details: { componentId: "languages-texts" }
+    });
     expect(yieldOf(builder, "identity")).toBeUndefined();
     form.setLeaveGuard(undefined);
 
     // Another leave guard (the Tests panel's): languages walks past it, save and Try it's start do not.
     form.setLeaveGuard(guard("tests-panel"));
     expect(yieldOf(builder, "languages")).toBeUndefined();
-    expect(yieldOf(builder, "save")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "tests-panel" } });
-    expect(yieldOf(builder, "try")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "tests-panel" } });
+    expect(yieldOf(builder, "save")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "tests-panel" }
+    });
+    expect(yieldOf(builder, "try")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "tests-panel" }
+    });
     form.setLeaveGuard(undefined);
     expectNoPrompt();
   });
@@ -341,9 +423,15 @@ describe("the yield rules of the additional write kinds", () => {
     // fields reads the layout's drafts: the active controller while the PDF designer is open,
     // also when the tool names the form as the controller to check.
     for (const kind of ["try", "catalog", "save", "fields"] as const) {
-      expect(yieldOf(builder, kind), kind).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "cra-t2125/title" } });
+      expect(yieldOf(builder, kind), kind).toEqual({
+        code: "unsaved-draft",
+        details: { reason: "draft", componentId: "cra-t2125/title" }
+      });
     }
-    expect(yieldOf(builder, "fields", { controller: builder.controller })).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "cra-t2125/title" } });
+    expect(yieldOf(builder, "fields", { controller: builder.controller })).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "cra-t2125/title" }
+    });
     // languages and identity do not read the active document's drafts.
     for (const kind of ["languages", "identity"] as const) {
       expect(yieldOf(builder, kind), kind).toBeUndefined();
@@ -393,15 +481,24 @@ describe("the yield rules of the additional write kinds", () => {
     // An Inspector draft the person left on the form before opening the designer.
     form.select("email");
     form.setDraftProperty("email", "label", "typed");
-    expect(yieldOf(builder, "save")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
+    expect(yieldOf(builder, "save")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
     form.discardDraft("email");
     // A leave guard holding edits in the designer.
     designer.setLeaveGuard(guard("journey-rules"));
-    expect(yieldOf(builder, "catalog")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "journey-rules" } });
+    expect(yieldOf(builder, "catalog")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "journey-rules" }
+    });
     designer.setLeaveGuard(undefined);
     // The form's Tests panel holding edits: starting Try it would walk past it.
     form.setLeaveGuard(guard("tests-panel"));
-    expect(yieldOf(builder, "try")).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "tests-panel" } });
+    expect(yieldOf(builder, "try")).toEqual({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "tests-panel" }
+    });
     form.setLeaveGuard(undefined);
     expect(yieldOf(builder, "try")).toBeUndefined();
   });
@@ -426,7 +523,10 @@ describe("the yield rules of the additional write kinds", () => {
     layout.select("title");
     layout.setDraftProperty("title", "label", "typed");
     for (const kind of ["catalog", "fields"] as const) {
-      expect(yieldOf(builder, kind, { controller: layout, documentId: "summary" }), kind).toEqual({ code: "unsaved-draft", details: { reason: "draft", componentId: "summary/title" } });
+      expect(yieldOf(builder, kind, { controller: layout, documentId: "summary" }), kind).toEqual({
+        code: "unsaved-draft",
+        details: { reason: "draft", componentId: "summary/title" }
+      });
       expect(yieldOf(builder, kind), `${kind} without the document`).toBeUndefined();
     }
   });
@@ -445,7 +545,10 @@ describe("begin_session and the active controller", () => {
     designer.select("title");
     designer.setDraftProperty("title", "label", "typed");
     const refused = refusalOf(await builder.execute("begin_session", { purpose: "Map the PDF" }));
-    expect(refused).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "cra-t2125/title" } });
+    expect(refused).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "cra-t2125/title" }
+    });
     expect(designer.unsavedChangesPrompt()).toBeUndefined();
     designer.discardDraft("title");
     expect(okOf(await builder.execute("begin_session", { purpose: "Map the PDF" })).locked).toBe(true);

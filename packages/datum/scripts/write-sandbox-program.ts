@@ -18,7 +18,7 @@ const banner = [
   "   module with __datum_register(<the module's completion value>); then, per submission, call",
   "   __datum_run(contextJson) — { formId, form, values, locale?, externalData?, unknownFields?, logLevel?, journey? } — and parse",
   "   the outcome it returns: { errors, values?, logs? }. To ask about a definition, call",
-  "   __datum_inspect(requestJson) — { abi, op: \"public\" | \"check\" | \"inspect\", definition, formulaErrors? } — and parse",
+  '   __datum_inspect(requestJson) — { abi, op: "public" | "check" | "inspect", definition, formulaErrors? } — and parse',
   "   its answer: { ok: true, op, ... } or { ok: false, error: { code, message } }. Built by @argusvane/datum. */"
 ].join("\n");
 writeFileSync(join(dist, "datum-sandbox-program.js"), `${banner}\n${buildSandboxProgram()}\n`);

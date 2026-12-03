@@ -29,7 +29,11 @@ function form(id: string, children: ComponentNode[]): FormDefinition {
 /** A reference number with help, and a name without. */
 export function coverageTooltipForm(): FormDefinition {
   return form("tooltip", [
-    { id: "reference", type: "text", configuration: { label: "Reference number", tooltip: "It is printed at the top of your letter." } },
+    {
+      id: "reference",
+      type: "text",
+      configuration: { label: "Reference number", tooltip: "It is printed at the top of your letter." }
+    },
     { id: "name", type: "text", configuration: { label: "Full name" } }
   ]);
 }
@@ -45,7 +49,11 @@ export function coverageButtonsForm(): FormDefinition {
       children: {
         content: [
           { id: "send", type: "button", configuration: { label: "Submit", action: "submit", variant: "primary" } },
-          { id: "copy", type: "button", configuration: { label: "Download a copy", action: "download", variant: "secondary" } }
+          {
+            id: "copy",
+            type: "button",
+            configuration: { label: "Download a copy", action: "download", variant: "secondary" }
+          }
         ]
       }
     },
@@ -58,7 +66,12 @@ export function coverageUnknownForm(): FormDefinition {
   return form("unknown", [
     { id: "name", type: "text", configuration: { label: "Full name" } },
     { id: "dial", type: "mystery-dial", configuration: { label: "Dial" } },
-    { id: "box", type: "mystery-box", configuration: { label: "Box" }, children: { content: [{ id: "town", type: "text", configuration: { label: "Town" } }] } }
+    {
+      id: "box",
+      type: "mystery-box",
+      configuration: { label: "Box" },
+      children: { content: [{ id: "town", type: "text", configuration: { label: "Town" } }] }
+    }
   ]);
 }
 

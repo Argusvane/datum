@@ -1,4 +1,12 @@
-import { ComponentTree, buildValuePaths, readPdfValueMap, type ComponentNode, type PdfTemplateFieldInfo, type PdfTemplateInfo, type PdfTemplateLayout } from "@argusvane/datum-engine";
+import {
+  ComponentTree,
+  buildValuePaths,
+  readPdfValueMap,
+  type ComponentNode,
+  type PdfTemplateFieldInfo,
+  type PdfTemplateInfo,
+  type PdfTemplateLayout
+} from "@argusvane/datum-engine";
 
 import type { DeliveredDocument, FormCatalogEntry } from "../types.js";
 import { SUBMISSION_ATTACHMENT_NAME, base64ToBytes, parseSubmissionAttachment } from "./submission-attachment.js";
@@ -32,7 +40,14 @@ export function extractFromAttachment(info: PdfTemplateInfo): ExtractedSubmissio
     return undefined;
   }
   if (!file.data) {
-    return { method: "attachment", formId: "", formVersion: "", notes: [`${SUBMISSION_ATTACHMENT_NAME} is present but the kernel handed back no bytes (ask inspect for attachments: "data")`] };
+    return {
+      method: "attachment",
+      formId: "",
+      formVersion: "",
+      notes: [
+        `${SUBMISSION_ATTACHMENT_NAME} is present but the kernel handed back no bytes (ask inspect for attachments: "data")`
+      ]
+    };
   }
   try {
     const { document, digest } = parseSubmissionAttachment(base64ToBytes(file.data));
@@ -47,7 +62,14 @@ export function extractFromAttachment(info: PdfTemplateInfo): ExtractedSubmissio
       notes: []
     };
   } catch (error) {
-    return { method: "attachment", formId: "", formVersion: "", notes: [`${SUBMISSION_ATTACHMENT_NAME} could not be read: ${error instanceof Error ? error.message : String(error)}`] };
+    return {
+      method: "attachment",
+      formId: "",
+      formVersion: "",
+      notes: [
+        `${SUBMISSION_ATTACHMENT_NAME} could not be read: ${error instanceof Error ? error.message : String(error)}`
+      ]
+    };
   }
 }
 
@@ -58,11 +80,16 @@ export function templateMatchScore(info: PdfTemplateInfo, layout: PdfTemplateLay
 }
 
 export function templateLayoutsOf(entry: FormCatalogEntry): PdfTemplateLayout[] {
-  return (entry.definition.pdf?.layouts ?? []).filter((layout): layout is PdfTemplateLayout => layout.kind === "template");
+  return (entry.definition.pdf?.layouts ?? []).filter(
+    (layout): layout is PdfTemplateLayout => layout.kind === "template"
+  );
 }
 
 /** The best template layout of an entry for this PDF, when any of its mapped fields are there. */
-export function bestTemplateLayout(info: PdfTemplateInfo, entry: FormCatalogEntry): { layout: PdfTemplateLayout; score: number } | undefined {
+export function bestTemplateLayout(
+  info: PdfTemplateInfo,
+  entry: FormCatalogEntry
+): { layout: PdfTemplateLayout; score: number } | undefined {
   let best: { layout: PdfTemplateLayout; score: number } | undefined;
   for (const layout of templateLayoutsOf(entry)) {
     const score = templateMatchScore(info, layout);
@@ -105,7 +132,12 @@ function labelToValue(node: ComponentNode | undefined): Map<string, string> {
       continue;
     }
     const { value, label } = option as { value: string; label?: unknown };
-    const text = typeof label === "string" ? label : label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string" ? (label as { default: string }).default : undefined;
+    const text =
+      typeof label === "string"
+        ? label
+        : label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string"
+          ? (label as { default: string }).default
+          : undefined;
     if (text !== undefined) {
       map.set(text, value);
     }
@@ -162,9 +194,15 @@ function throughMap(value: unknown, inverse: Map<string, string>, boolean: boole
 }
 
 /** The PDF's field values as the form's answers, through the layout's component-sourced mappings. */
-export function extractFromTemplateFields(info: PdfTemplateInfo, entry: FormCatalogEntry, layout: PdfTemplateLayout): ExtractedSubmission {
+export function extractFromTemplateFields(
+  info: PdfTemplateInfo,
+  entry: FormCatalogEntry,
+  layout: PdfTemplateLayout
+): ExtractedSubmission {
   const paths = buildValuePaths(entry.definition.root);
-  const nodes = new Map(new ComponentTree(entry.definition.root).descendantsOf(entry.definition.root.id).map((node) => [node.id, node]));
+  const nodes = new Map(
+    new ComponentTree(entry.definition.root).descendantsOf(entry.definition.root.id).map((node) => [node.id, node])
+  );
   const byName = new Map(info.fields.map((field) => [field.name, field]));
   const values: Record<string, unknown> = {};
   const notes: string[] = [];
@@ -176,7 +214,9 @@ export function extractFromTemplateFields(info: PdfTemplateInfo, entry: FormCata
       continue;
     }
     if (mapping.source.kind !== "component") {
-      notes.push(`"${mapping.pdfField}" is filled from ${mapping.source.kind === "literal" ? "a literal" : mapping.source.kind === "template" ? "a text template" : mapping.source.kind === "expression" ? "an expression" : "a value path"}, not a component; skipped`);
+      notes.push(
+        `"${mapping.pdfField}" is filled from ${mapping.source.kind === "literal" ? "a literal" : mapping.source.kind === "template" ? "a text template" : mapping.source.kind === "expression" ? "an expression" : "a value path"}, not a component; skipped`
+      );
       continue;
     }
     const raw = valueOf(field, mapping.checkedValue);
@@ -192,11 +232,18 @@ export function extractFromTemplateFields(info: PdfTemplateInfo, entry: FormCata
       if (inverse) {
         value = throughMap(value, inverse, node?.type === "checkbox");
       } else {
-        notes.push(`"${mapping.pdfField}" has a value map in which two answers share a PDF value, so it is ambiguous; the value is kept as the PDF holds it`);
+        notes.push(
+          `"${mapping.pdfField}" has a value map in which two answers share a PDF value, so it is ambiguous; the value is kept as the PDF holds it`
+        );
       }
     }
     const path = paths.get(mapping.source.componentId) ?? mapping.source.componentId;
-    if (mapping.format?.kind === "number" && typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) {
+    if (
+      mapping.format?.kind === "number" &&
+      typeof value === "string" &&
+      value.trim() !== "" &&
+      Number.isFinite(Number(value))
+    ) {
       values[path] = Number(value);
     } else if (mapping.format?.kind === "boolean" && typeof value === "string") {
       const [yes] = (mapping.format.pattern ?? "yes|no").split("|");

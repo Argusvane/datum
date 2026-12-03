@@ -92,7 +92,9 @@ describe("slotEmptyHintsByComponent", () => {
         ]
       }
     };
-    const hints = slotEmptyHintsByComponent(buildNestedTreeView(root, (type) => (type === "list" ? definition : undefined)));
+    const hints = slotEmptyHintsByComponent(
+      buildNestedTreeView(root, (type) => (type === "list" ? definition : undefined))
+    );
     expect([...hints.keys()]).toEqual(["root", "inner"]);
     expect([...(hints.get("inner") ?? new Map()).entries()]).toEqual([["items", "Add an item."]]);
   });
@@ -160,19 +162,31 @@ describe("json tab", () => {
       idEditable: true,
       isRoot: false
     };
-    const clean = propertiesPanelHtml(undefined, node, { ...options, jsonEdit: { text: '{ "id": "email" }', label: "The component's JSON" } });
-    expect(clean).toMatch(/^<textarea class="json-edit" data-json-view data-json-edit [^>]*aria-label="The component&#39;s JSON"/);
+    const clean = propertiesPanelHtml(undefined, node, {
+      ...options,
+      jsonEdit: { text: '{ "id": "email" }', label: "The component's JSON" }
+    });
+    expect(clean).toMatch(
+      /^<textarea class="json-edit" data-json-view data-json-edit [^>]*aria-label="The component&#39;s JSON"/
+    );
     expect(clean).toContain("&quot;id&quot;: &quot;email&quot;");
     expect(clean).not.toContain("aria-invalid");
     expect(clean).not.toContain("data-json-note");
 
     const broken = propertiesPanelHtml(undefined, node, {
       ...options,
-      jsonEdit: { text: "{", label: "JSON", problem: { message: "The JSON ends too soon.", line: 1, column: 2 }, hasChildren: true }
+      jsonEdit: {
+        text: "{",
+        label: "JSON",
+        problem: { message: "The JSON ends too soon.", line: 1, column: 2 },
+        hasChildren: true
+      }
     });
     expect(broken).toContain('<p class="json-note" data-json-note>Children are edited on the canvas.</p>');
     expect(broken).toContain('aria-invalid="true" aria-describedby="problem-json"');
-    expect(broken).toContain('<p class="field-error json-error" id="problem-json" data-problem="json">Line 1, column 2: The JSON ends too soon.</p>');
+    expect(broken).toContain(
+      '<p class="field-error json-error" id="problem-json" data-problem="json">Line 1, column 2: The JSON ends too soon.</p>'
+    );
   });
 
   it("says so when nothing is selected", () => {
@@ -264,7 +278,7 @@ describe("component palette", () => {
   });
 
   it("escapes a host-supplied glyph rather than letting it carry markup", () => {
-    const html = paletteHtml([{ type: "custom", label: "Custom", icon: '<img src=x onerror=1>' }]);
+    const html = paletteHtml([{ type: "custom", label: "Custom", icon: "<img src=x onerror=1>" }]);
     expect(html).toContain("palette-icon--text");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img");
@@ -273,9 +287,7 @@ describe("component palette", () => {
   it("lands a vendor-prefixed type on the glyph its tail names, in the built-in style", () => {
     // `gcds-link` should look like every other palette entry, not like an escaped emoji.
     expect(paletteIconHtml({ type: "gcds-link" })).toBe(paletteIconHtml({ type: "link" }));
-    expect(paletteIconHtml({ type: "gcds-error-summary" })).toBe(
-      paletteIconHtml({ type: "summary" })
-    );
+    expect(paletteIconHtml({ type: "gcds-error-summary" })).toBe(paletteIconHtml({ type: "summary" }));
     expect(paletteIconHtml({ type: "acme-date-picker" })).not.toContain("palette-icon--text");
     // A tail nothing recognises still gets the generic box.
     expect(paletteIconHtml({ type: "gcds-mystery" })).toBe(paletteIconHtml({ type: "unknown" }));
@@ -285,7 +297,20 @@ describe("component palette", () => {
 
   it("draws each kind of component its own glyph with no icon set on the page, and lets a set win", () => {
     // The rail's first types are all fields: they must not read as five of the same thing.
-    const rail = ["text", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "file", "signature", "fieldset", "panel"];
+    const rail = [
+      "text",
+      "textarea",
+      "number",
+      "date",
+      "select",
+      "radio",
+      "checkboxes",
+      "checkbox",
+      "file",
+      "signature",
+      "fieldset",
+      "panel"
+    ];
     const drawn = rail.map((type) => paletteIconHtml({ type }));
     expect(new Set(drawn).size).toBe(rail.length);
     for (const html of drawn) {
@@ -308,14 +333,7 @@ describe("component palette", () => {
       { type: "fieldset", label: "Fieldset" },
       { type: "button", label: "Button" }
     ]);
-    expect(groups.map((g) => g.label)).toEqual([
-      "Fields",
-      "Choices",
-      "Layout",
-      "Actions",
-      "Custom",
-      "Other"
-    ]);
+    expect(groups.map((g) => g.label)).toEqual(["Fields", "Choices", "Layout", "Actions", "Custom", "Other"]);
     expect(groups[0]?.entries.map((e) => e.type)).toEqual(["text", "date"]);
     expect(groups.find((g) => g.label === "Custom")?.entries.map((e) => e.type)).toEqual(["rating"]);
   });
@@ -339,10 +357,7 @@ describe("component palette", () => {
       { type: "rating", label: "Rating" },
       { type: "select", label: "Select" }
     ]);
-    expect(groups.find((g) => g.label === "Choices")?.entries.map((e) => e.type)).toEqual([
-      "rating",
-      "select"
-    ]);
+    expect(groups.find((g) => g.label === "Choices")?.entries.map((e) => e.type)).toEqual(["rating", "select"]);
     expect(groups.find((g) => g.label === "Fields")?.entries.map((e) => e.type)).toEqual(["text"]);
   });
 
@@ -395,13 +410,18 @@ describe("delete confirmation", () => {
   });
 
   it("names a node whose id the inspector does not show by its label alone, and one with a static ID row by its text", () => {
-    const internal = deleteConfirmHtml({ componentId: "journey-field_1", label: "Full name", descendantCount: 0, idShown: false });
+    const internal = deleteConfirmHtml({
+      componentId: "journey-field_1",
+      label: "Full name",
+      descendantCount: 0,
+      idShown: false
+    });
     expect(internal).toContain("“Full name” will be removed.");
     expect(internal).not.toContain("journey-field_1</code>");
     expect(internal).toContain('data-confirm-delete="journey-field_1"');
-    expect(deleteConfirmHtml({ componentId: "journey-page_2", label: "2 Details", descendantCount: 1, idShown: "details" })).toContain(
-      "“2 Details” (<code>details</code>) and the 1 component inside it will be removed."
-    );
+    expect(
+      deleteConfirmHtml({ componentId: "journey-page_2", label: "2 Details", descendantCount: 1, idShown: "details" })
+    ).toContain("“2 Details” (<code>details</code>) and the 1 component inside it will be removed.");
   });
 
   it("says nothing about descendants for a leaf, and renders nothing when idle", () => {
@@ -448,7 +468,9 @@ describe("inspector footer", () => {
     expect(one).not.toMatch(/data-inspector-save[^>]*disabled/);
     expect(one).not.toMatch(/data-inspector-cancel[^>]*disabled/);
     // One problem: its message on the line above Save, which goes straight to its box.
-    expect(one).toMatch(/<button[^>]*data-inspector-problems[^>]*><span class="problem-summary__count">1 problem:<\/span> ID &quot;city&quot; already exists.<\/button>/);
+    expect(one).toMatch(
+      /<button[^>]*data-inspector-problems[^>]*><span class="problem-summary__count">1 problem:<\/span> ID &quot;city&quot; already exists.<\/button>/
+    );
     // Nothing to expand.
     expect(one).not.toContain("aria-expanded");
     expect(one).not.toContain("data-inspector-problem-list");
@@ -460,7 +482,13 @@ describe("inspector footer", () => {
     const closed = inspectorFooterHtml({ hasSelection: true, dirty: true, deletable: true, problems: several });
     expect(closed).toMatch(/aria-expanded="false"[^>]*><span class="problem-summary__count">2 problems</);
     expect(closed).not.toContain("data-problem-go");
-    const open = inspectorFooterHtml({ hasSelection: true, dirty: true, deletable: true, problems: several, problemsOpen: true });
+    const open = inspectorFooterHtml({
+      hasSelection: true,
+      dirty: true,
+      deletable: true,
+      problems: several,
+      problemsOpen: true
+    });
     expect(open).toMatch(/aria-expanded="true"/);
     expect([...open.matchAll(/data-problem-go="([^"]+)"/g)].map((match) => match[1])).toEqual(["id", "cssClass"]);
     // A message that names its box already stands alone; any other gets the box's name.
@@ -469,12 +497,10 @@ describe("inspector footer", () => {
   });
 
   it("gives the form root no delete control, and renders nothing with no selection", () => {
-    expect(
-      inspectorFooterHtml({ hasSelection: true, dirty: false, deletable: false })
-    ).not.toContain("data-inspector-delete");
-    expect(
-      inspectorFooterHtml({ hasSelection: false, dirty: false, deletable: false })
-    ).toBe("");
+    expect(inspectorFooterHtml({ hasSelection: true, dirty: false, deletable: false })).not.toContain(
+      "data-inspector-delete"
+    );
+    expect(inspectorFooterHtml({ hasSelection: false, dirty: false, deletable: false })).toBe("");
   });
 });
 
@@ -482,7 +508,10 @@ describe("expression control", () => {
   const expression: Expression = {
     kind: "call",
     name: "concat",
-    args: [{ kind: "path", path: "firstName" }, { kind: "literal", value: "!" }]
+    args: [
+      { kind: "path", path: "firstName" },
+      { kind: "literal", value: "!" }
+    ]
   };
 
   function panel(value: unknown, extra: Partial<PropertiesPanelOptions> = {}) {
@@ -548,8 +577,12 @@ describe("expression control", () => {
     expect(html).toContain(">{ nope</textarea>");
     expect(html).not.toContain("&quot;name&quot;: &quot;concat&quot;");
     // The failure sits under the box, which is marked invalid and described by it.
-    expect(html).toContain('<p class="field-error" id="problem-expression" data-problem="expression">Unexpected token</p>');
-    expect(html).toMatch(/<textarea[^>]*data-prop="expression"[^>]*aria-invalid="true" aria-describedby="problem-expression"/);
+    expect(html).toContain(
+      '<p class="field-error" id="problem-expression" data-problem="expression">Unexpected token</p>'
+    );
+    expect(html).toMatch(
+      /<textarea[^>]*data-prop="expression"[^>]*aria-invalid="true" aria-describedby="problem-expression"/
+    );
   });
 });
 
@@ -593,13 +626,17 @@ describe("rules tab", () => {
   it("opens a rule that is set as a formula in the plain box, the stored string as written", () => {
     const html = tab('opt_in = true  or  email = "x"');
     expect(html).toContain('data-rule-section="visibleWhen" open');
-    expect(html).toMatch(/<textarea class="rule-formula-box" data-rule="visibleWhen" data-rule-formula rows="1"[^>]*>opt_in = true  or  email = &quot;x&quot;<\/textarea>/);
+    expect(html).toMatch(
+      /<textarea class="rule-formula-box" data-rule="visibleWhen" data-rule-formula rows="1"[^>]*>opt_in = true  or  email = &quot;x&quot;<\/textarea>/
+    );
     expect(html).toMatch(/class="seg-btn" aria-pressed="true"\s+data-rule="visibleWhen" data-rule-mode="formula"/);
     // A condition is one line; a value rule's cases go one per line.
     expect(html).not.toContain("data-rule-multiline");
     expect(
       rulesTabHtml({ states: [buildRuleEditorState("value", "a + b")], openRules: new Set(), errors: new Map() })
-    ).toMatch(/<textarea class="rule-formula-box" data-rule="value" data-rule-formula rows="3"[^>]*aria-multiline="true" data-rule-multiline/);
+    ).toMatch(
+      /<textarea class="rule-formula-box" data-rule="value" data-rule-formula rows="3"[^>]*aria-multiline="true" data-rule-multiline/
+    );
   });
 
   it("draws the Runs control: a menu of the four scopes with their consequences, the chosen one checked", () => {
@@ -619,22 +656,46 @@ describe("rules tab", () => {
 
   it("fixes a browser-only key to a Browser chip that says why, and gives a mode's own rule no control", () => {
     const html = rulesTabHtml({
-      states: [buildRuleEditorState("defaultValue", "coalesce(host.x, \"\")")],
+      states: [buildRuleEditorState("defaultValue", 'coalesce(host.x, "")')],
       openRules: new Set(),
       errors: new Map()
     });
-    expect(html).toContain('<span class="rule-run-fixed" data-rule-run-fixed="defaultValue" title="Defaults and option filters run in the browser by nature">Browser</span>');
+    expect(html).toContain(
+      '<span class="rule-run-fixed" data-rule-run-fixed="defaultValue" title="Defaults and option filters run in the browser by nature">Browser</span>'
+    );
     expect(html).not.toContain("data-rule-run-menu");
-    const when = { key: "when", label: "Take this route when", description: "Reads earlier pages.", kind: "condition" as const, target: { propertyPath: "when" } };
+    const when = {
+      key: "when",
+      label: "Take this route when",
+      description: "Reads earlier pages.",
+      kind: "condition" as const,
+      target: { propertyPath: "when" }
+    };
     const page = rulesTabHtml({ states: [buildRuleEditorState(when, "a")], openRules: new Set(), errors: new Map() });
     expect(page).not.toContain("data-rule-run-menu");
     expect(page).not.toContain("data-rule-run-fixed");
   });
 
   it("draws everything under the box as one block the panel can refresh in place while the author types", () => {
-    const state = { ...buildRuleEditorState("visibleWhen", "structur > 0"), warnings: ["No field is called structur. Did you mean Structure?"], examples: ["a = true"] };
-    const options = { error: undefined, openInLogic: true, editorFailed: false, words: undefined, notes: [{ message: "Checked in the browser only.", severity: "warning" as const }] };
-    const html = rulesTabHtml({ states: [state], openRules: new Set(), errors: new Map(), notes: new Map([["visibleWhen", options.notes]]), openInLogic: true });
+    const state = {
+      ...buildRuleEditorState("visibleWhen", "structur > 0"),
+      warnings: ["No field is called structur. Did you mean Structure?"],
+      examples: ["a = true"]
+    };
+    const options = {
+      error: undefined,
+      openInLogic: true,
+      editorFailed: false,
+      words: undefined,
+      notes: [{ message: "Checked in the browser only.", severity: "warning" as const }]
+    };
+    const html = rulesTabHtml({
+      states: [state],
+      openRules: new Set(),
+      errors: new Map(),
+      notes: new Map([["visibleWhen", options.notes]]),
+      openInLogic: true
+    });
     const feedback = ruleFeedbackHtml(state, options);
     expect(html).toContain(`<div class="rule-feedback" data-rule-feedback="visibleWhen">${feedback}</div>`);
     // The block holds the warning, the link and the note; the box is outside it, before it.
@@ -644,14 +705,24 @@ describe("rules tab", () => {
     expect(feedback).not.toContain("data-rule-formula");
     expect(html.indexOf("data-rule-formula-host")).toBeLessThan(html.indexOf("data-rule-feedback"));
     // How the box describes itself follows the same options: the notes, or the problem once there is one.
-    expect(ruleBoxDescription("visibleWhen", options)).toEqual({ invalid: false, describedBy: "note-rules-visibleWhen-0" });
-    expect(ruleBoxDescription("visibleWhen", { ...options, error: "Expected a value." })).toEqual({ invalid: true, describedBy: "problem-rules-visibleWhen" });
+    expect(ruleBoxDescription("visibleWhen", options)).toEqual({
+      invalid: false,
+      describedBy: "note-rules-visibleWhen-0"
+    });
+    expect(ruleBoxDescription("visibleWhen", { ...options, error: "Expected a value." })).toEqual({
+      invalid: true,
+      describedBy: "problem-rules-visibleWhen"
+    });
     expect(ruleBoxDescription("visibleWhen", { error: undefined })).toEqual({ invalid: false, describedBy: undefined });
     const withError = ruleFeedbackHtml(state, { ...options, error: "Expected a value." });
-    expect(withError).toContain('<p class="rule-error" id="problem-rules-visibleWhen" data-problem="rules:visibleWhen">Expected a value.</p>');
+    expect(withError).toContain(
+      '<p class="rule-error" id="problem-rules-visibleWhen" data-problem="rules:visibleWhen">Expected a value.</p>'
+    );
     expect(withError).not.toContain("note-rules-visibleWhen-0");
     // A rule that is off draws nothing under its pills but the notes.
-    expect(ruleFeedbackHtml(buildRuleEditorState("visibleWhen", undefined), options)).toBe('<p class="field-note" id="note-rules-visibleWhen-0" data-note="rules:visibleWhen" data-severity="warning">Checked in the browser only.</p>');
+    expect(ruleFeedbackHtml(buildRuleEditorState("visibleWhen", undefined), options)).toBe(
+      '<p class="field-note" id="note-rules-visibleWhen-0" data-note="rules:visibleWhen" data-severity="warning">Checked in the browser only.</p>'
+    );
   });
 
   it("shows a parse failure against the rule it belongs to, under the box, and marks the box", () => {
@@ -660,13 +731,17 @@ describe("rules tab", () => {
       openRules: new Set(["visibleWhen"]),
       errors: new Map([["visibleWhen", "Expected a value."]])
     });
-    expect(html).toContain('<p class="rule-error" id="problem-rules-visibleWhen" data-problem="rules:visibleWhen">Expected a value.</p>');
-    expect(html).toMatch(/<textarea[^>]*data-rule-formula[^>]*aria-invalid="true" aria-describedby="problem-rules-visibleWhen"/);
+    expect(html).toContain(
+      '<p class="rule-error" id="problem-rules-visibleWhen" data-problem="rules:visibleWhen">Expected a value.</p>'
+    );
+    expect(html).toMatch(
+      /<textarea[^>]*data-rule-formula[^>]*aria-invalid="true" aria-describedby="problem-rules-visibleWhen"/
+    );
     expect(html).toContain(">opt_in +</textarea>");
     // The state's own problem (a stored formula that does not parse) is said the same way.
-    expect(tab("opt_in +", { states: [buildRuleEditorState("visibleWhen", "opt_in +", { problem: "Expected a value." })] })).toContain(
-      'data-problem="rules:visibleWhen">Expected a value.</p>'
-    );
+    expect(
+      tab("opt_in +", { states: [buildRuleEditorState("visibleWhen", "opt_in +", { problem: "Expected a value." })] })
+    ).toContain('data-problem="rules:visibleWhen">Expected a value.</p>');
   });
 
   it("draws the Reads as line, warnings, the Try one chips, Open in Logic and the editor's Retry", () => {
@@ -682,20 +757,31 @@ describe("rules tab", () => {
           ],
           warnings: ["No field is called structur. Did you mean Structure?"]
         },
-        { ...buildRuleEditorState("value", undefined, { mode: "formula" }), examples: ['not(empty(Email))', "employees > 10"] }
+        {
+          ...buildRuleEditorState("value", undefined, { mode: "formula" }),
+          examples: ["not(empty(Email))", "employees > 10"]
+        }
       ],
       openRules: new Set(),
       errors: new Map(),
       openInLogic: true,
       editorFailed: true
     });
-    expect(html).toContain('<p class="rule-reads" data-rule-reads><span class="rule-reads-label">Reads as</span><span>shown when</span><span class="ref-chip">Number of employees</span><span>is more than</span><span class="ref-chip val">0</span></p>');
-    expect(html).toContain('<p class="rule-warning" data-rule-warning="visibleWhen">No field is called structur. Did you mean Structure?</p>');
+    expect(html).toContain(
+      '<p class="rule-reads" data-rule-reads><span class="rule-reads-label">Reads as</span><span>shown when</span><span class="ref-chip">Number of employees</span><span>is more than</span><span class="ref-chip val">0</span></p>'
+    );
+    expect(html).toContain(
+      '<p class="rule-warning" data-rule-warning="visibleWhen">No field is called structur. Did you mean Structure?</p>'
+    );
     // Try one: only over an empty box.
     expect(html).not.toContain('data-rule="visibleWhen" data-rule-try');
-    expect(html).toContain('<button type="button" class="try-chip" data-rule="value" data-rule-try="not(empty(Email))">not(empty(Email))</button>');
+    expect(html).toContain(
+      '<button type="button" class="try-chip" data-rule="value" data-rule-try="not(empty(Email))">not(empty(Email))</button>'
+    );
     expect(html).toContain('<button type="button" class="link-btn" data-open-workspace="logic">Open in Logic</button>');
-    expect(html).toContain('<p class="rule-editor-failed" data-rule-editor-failed>The formula editor could not load; the plain box still works.');
+    expect(html).toContain(
+      '<p class="rule-editor-failed" data-rule-editor-failed>The formula editor could not load; the plain box still works.'
+    );
     expect(html).toContain('data-rule="visibleWhen" data-rule-editor-retry>Retry</button>');
     // The form's words at the top, the Variables panel named.
     expect(html).toContain("<code>row.</code>");
@@ -709,7 +795,10 @@ describe("rules tab", () => {
       errors: new Map(),
       ways: {
         note: "Tried in order.",
-        rows: [{ title: "1 · Go to <News>", reads: "Go to <News> when Subscribe is ticked", open: () => undefined }, { title: "Otherwise · Go to Plain", reads: "Go to Plain when no rule above holds" }],
+        rows: [
+          { title: "1 · Go to <News>", reads: "Go to <News> when Subscribe is ticked", open: () => undefined },
+          { title: "Otherwise · Go to Plain", reads: "Go to Plain when no rule above holds" }
+        ],
         newRule: { label: "New rule", run: () => undefined }
       }
     });
@@ -746,7 +835,13 @@ describe("a builder mode's seams on the panel", () => {
     });
 
   it("puts the mode's own line at the top of the Rules tab in place of the form's", () => {
-    const when = { key: "when", label: "Take this route when", description: "Reads earlier pages.", kind: "condition" as const, target: { propertyPath: "when" } };
+    const when = {
+      key: "when",
+      label: "Take this route when",
+      description: "Reads earlier pages.",
+      kind: "condition" as const,
+      target: { propertyPath: "when" }
+    };
     const html = rulesTabHtml({
       states: [buildRuleEditorState(when, undefined)],
       openRules: new Set(),
@@ -795,13 +890,23 @@ describe("a builder mode's seams on the panel", () => {
     expect(html).toContain('data-inspector-section="mode-journeys" data-mode-settings="journeys" open');
     expect(html).toContain("<summary>Journeys</summary>");
     // The description (what is at stake) and the note are read with the select.
-    expect(html).toContain('<select data-root-setting="journeys.opensAs" aria-describedby="mode-setting-journeys-opensAs-desc mode-setting-journeys-opensAs-note">');
-    expect(html).toContain('<p class="options-note" id="mode-setting-journeys-opensAs-desc">What a person sees first.</p>');
+    expect(html).toContain(
+      '<select data-root-setting="journeys.opensAs" aria-describedby="mode-setting-journeys-opensAs-desc mode-setting-journeys-opensAs-note">'
+    );
+    expect(html).toContain(
+      '<p class="options-note" id="mode-setting-journeys-opensAs-desc">What a person sees first.</p>'
+    );
     expect(html).toContain('<option value="journey" selected>About you</option>');
-    expect(html).toContain('id="mode-setting-journeys-opensAs-note" data-root-setting-note="journeys.opensAs">Default journey: About you</p>');
+    expect(html).toContain(
+      'id="mode-setting-journeys-opensAs-note" data-root-setting-note="journeys.opensAs">Default journey: About you</p>'
+    );
     const { description: _description, note: _note, ...bare } = group.rows[0]!;
-    expect(modeSettingsSectionHtml({ ...group, rows: [bare] }, true)).toContain('<select data-root-setting="journeys.opensAs">');
-    expect(html).toContain('data-root-setting-open="journeys" data-root-setting-document="short">Open Journeys</button>');
+    expect(modeSettingsSectionHtml({ ...group, rows: [bare] }, true)).toContain(
+      '<select data-root-setting="journeys.opensAs">'
+    );
+    expect(html).toContain(
+      'data-root-setting-open="journeys" data-root-setting-document="short">Open Journeys</button>'
+    );
     // A value the choices do not hold still shows, marked, rather than being rewritten.
     expect(modeSettingsSectionHtml({ ...group, rows: [{ ...group.rows[0]!, value: "later" }] }, true)).toContain(
       '<option value="later" selected>later (unknown)</option>'
@@ -844,8 +949,10 @@ describe("a builder mode's notes and folded sections on the panel", () => {
     });
 
   it("draws a note under the box it names, read with the box and never marking it invalid", () => {
-    const html = panel({ notes: [{ target: "title", message: "Page \"about\" has no title.", severity: "warning" }] });
-    expect(html).toContain('<p class="field-note" id="note-title-0" data-note="title" data-severity="warning">Page &quot;about&quot; has no title.</p>');
+    const html = panel({ notes: [{ target: "title", message: 'Page "about" has no title.', severity: "warning" }] });
+    expect(html).toContain(
+      '<p class="field-note" id="note-title-0" data-note="title" data-severity="warning">Page &quot;about&quot; has no title.</p>'
+    );
     expect(html).toMatch(/<input[^>]*data-prop="title"[^>]*aria-describedby="note-title-0"/);
     expect(html).not.toMatch(/<input[^>]*data-prop="title"[^>]*aria-invalid/);
     expect(html).not.toContain("data-inspector-notes");
@@ -862,7 +969,12 @@ describe("a builder mode's notes and folded sections on the panel", () => {
       ]
     });
     const block = html.slice(html.indexOf("data-inspector-notes"), html.indexOf("data-inspector-section"));
-    for (const message of ["No path reaches this page.", "The condition reads a later page.", "Not a box with a row.", "About nothing drawn."]) {
+    for (const message of [
+      "No path reaches this page.",
+      "The condition reads a later page.",
+      "Not a box with a row.",
+      "About nothing drawn."
+    ]) {
       expect(block).toContain(message);
     }
     expect(block).toContain('data-severity="error">About nothing drawn.');
@@ -872,7 +984,7 @@ describe("a builder mode's notes and folded sections on the panel", () => {
 
   it("lets a problem stand in for the note under the same box", () => {
     const html = panel({
-      problems: [{ target: "pageId", message: "Another page of this journey has the id \"about\"." }],
+      problems: [{ target: "pageId", message: 'Another page of this journey has the id "about".' }],
       notes: [{ target: "pageId", message: "Two pages share this id." }]
     });
     expect(html).toContain('data-problem="pageId"');
@@ -891,15 +1003,25 @@ describe("a builder mode's notes and folded sections on the panel", () => {
   });
 
   it("draws a rule's notes under the rule on the Rules tab, and gives way to its parse error", () => {
-    const when = { key: "when", label: "Take this route when", description: "Reads earlier pages.", kind: "condition" as const, target: { propertyPath: "when" } };
+    const when = {
+      key: "when",
+      label: "Take this route when",
+      description: "Reads earlier pages.",
+      kind: "condition" as const,
+      target: { propertyPath: "when" }
+    };
     const options = {
       states: [buildRuleEditorState(when, undefined)],
       openRules: new Set<string>(),
       errors: new Map<string, string>(),
       notes: new Map([["when", [{ message: "The condition reads a later page.", severity: "warning" as const }]]])
     };
-    expect(rulesTabHtml(options)).toContain('data-note="rules:when" data-severity="warning">The condition reads a later page.</p>');
-    expect(rulesTabHtml({ ...options, errors: new Map([["when", "Not JSON."]]) })).not.toContain("The condition reads a later page.");
+    expect(rulesTabHtml(options)).toContain(
+      'data-note="rules:when" data-severity="warning">The condition reads a later page.</p>'
+    );
+    expect(rulesTabHtml({ ...options, errors: new Map([["when", "Not JSON."]]) })).not.toContain(
+      "The condition reads a later page."
+    );
   });
 });
 
@@ -1013,7 +1135,9 @@ describe("properties tab sections", () => {
       cssClassError: '"2cols" is not a valid class name.'
     });
     // Under its own box, which is marked invalid and described by the message.
-    expect(html).toContain('<p class="field-error" id="problem-cssClass" data-problem="cssClass">&quot;2cols&quot; is not a valid class name.</p>');
+    expect(html).toContain(
+      '<p class="field-error" id="problem-cssClass" data-problem="cssClass">&quot;2cols&quot; is not a valid class name.</p>'
+    );
     expect(html).toMatch(/<input[^>]*data-prop="cssClass"[^>]*aria-describedby="problem-cssClass" aria-invalid="true"/);
     expect(html).not.toContain("css-class-chip");
   });
@@ -1065,8 +1189,12 @@ describe("field help", () => {
     expect(html).toContain('data-help-toggle="widgetName"');
     expect(html).toContain('aria-expanded="false" aria-controls="prop-widgetName-help"');
     expect(html).toContain(`aria-label="Help: PDF field name" title="Empty uses the component&#39;s value path."`);
-    expect(html).toContain('data-prop="widgetName" data-control="text" id="prop-widgetName" aria-describedby="prop-widgetName-help"');
-    expect(html).toContain(`<p class="property-help" id="prop-widgetName-help" hidden>Empty uses the component&#39;s value path.</p>`);
+    expect(html).toContain(
+      'data-prop="widgetName" data-control="text" id="prop-widgetName" aria-describedby="prop-widgetName-help"'
+    );
+    expect(html).toContain(
+      `<p class="property-help" id="prop-widgetName-help" hidden>Empty uses the component&#39;s value path.</p>`
+    );
   });
 
   it("renders the help open when the author expanded it", () => {
@@ -1118,8 +1246,12 @@ describe("field help", () => {
       node,
       baseOptions
     );
-    expect(html).toContain('<select data-prop="rendition" data-control="select" id="prop-rendition" aria-describedby="prop-rendition-help">');
-    expect(html).toContain('data-prop="hideLabel" data-control="checkbox" id="prop-hideLabel" aria-describedby="prop-hideLabel-help" type="checkbox"');
+    expect(html).toContain(
+      '<select data-prop="rendition" data-control="select" id="prop-rendition" aria-describedby="prop-rendition-help">'
+    );
+    expect(html).toContain(
+      'data-prop="hideLabel" data-control="checkbox" id="prop-hideLabel" aria-describedby="prop-hideLabel-help" type="checkbox"'
+    );
     expect(html).toContain('data-control="localized-text" id="prop-label" aria-describedby="prop-label-help"');
     // The three fields' toggles, and the ID row's.
     expect(html.match(/data-help-toggle=/g)).toHaveLength(4);
@@ -1139,7 +1271,13 @@ describe("field help", () => {
 
 describe("the Field and Style tabs", () => {
   const field: ComponentNode = { id: "street", type: "text", configuration: { label: "Street" } };
-  const box = (propertyPath: string, label: string) => ({ id: propertyPath, propertyPath, label, control: "text" as const, value: "" });
+  const box = (propertyPath: string, label: string) => ({
+    id: propertyPath,
+    propertyPath,
+    label,
+    control: "text" as const,
+    value: ""
+  });
   const model = {
     mode: "default",
     nodeId: "street",
@@ -1169,12 +1307,18 @@ describe("the Field and Style tabs", () => {
   it("keeps the On paper group on the Field tab, last, when the panel offers Style", () => {
     const printing = {
       ...model,
-      sections: [...model.sections.slice(0, 2), { id: "print", title: "On paper", fields: [box("print.breakBefore", "Start on a new page")] }, model.sections[2]!]
+      sections: [
+        ...model.sections.slice(0, 2),
+        { id: "print", title: "On paper", fields: [box("print.breakBefore", "Start on a new page")] },
+        model.sections[2]!
+      ]
     } as unknown as InspectorModel;
     expect(hasStyleSections({ ...printing, sections: [printing.sections[0]!, printing.sections[2]!] })).toBe(false);
     const fieldTab = propertiesPanelHtml(printing, field, { ...options, splitStyle: true });
     expect(fieldTab).toContain('data-inspector-section="print"');
-    expect(fieldTab.lastIndexOf('data-inspector-section="print"')).toBeGreaterThan(fieldTab.indexOf('data-inspector-section="content"'));
+    expect(fieldTab.lastIndexOf('data-inspector-section="print"')).toBeGreaterThan(
+      fieldTab.indexOf('data-inspector-section="content"')
+    );
     const styleTab = propertiesPanelHtml(printing, field, { ...options, tab: "style", splitStyle: true });
     expect(styleTab).not.toContain('data-inspector-section="print"');
     expect(styleTab).toContain('data-inspector-section="presentation"');
@@ -1198,7 +1342,9 @@ describe("the Field and Style tabs", () => {
 
   it("says so when a component has no style options", () => {
     const plain = { ...model, sections: [model.sections[0]!] } as InspectorModel;
-    expect(propertiesPanelHtml(plain, field, { ...options, tab: "style" })).toContain("This component has no style options.");
+    expect(propertiesPanelHtml(plain, field, { ...options, tab: "style" })).toContain(
+      "This component has no style options."
+    );
   });
 });
 
@@ -1229,8 +1375,12 @@ describe("ID and Saves to help", () => {
   it("gives the ID box a ? whose note says the id is form-wide and how Saved as relates", () => {
     const html = propertiesPanelHtml(model, field, baseOptions);
     expect(html).toContain('<label for="prop-id"><strong>ID</strong></label>');
-    expect(html).toMatch(/data-help-toggle="id"\s+aria-expanded="false" aria-controls="prop-id-help"\s+aria-label="Help: ID" title="This component&#39;s name/);
-    expect(html).toContain('<input id="prop-id" data-prop="id" type="text" value="street" aria-describedby="prop-id-help" />');
+    expect(html).toMatch(
+      /data-help-toggle="id"\s+aria-expanded="false" aria-controls="prop-id-help"\s+aria-label="Help: ID" title="This component&#39;s name/
+    );
+    expect(html).toContain(
+      '<input id="prop-id" data-prop="id" type="text" value="street" aria-describedby="prop-id-help" />'
+    );
     expect(html).toContain('<p class="property-help" id="prop-id-help" hidden>');
     expect(html).toContain("no two components can share one, even inside different containers");
     expect(html).toContain("If so, the Saved as line shows where.");
@@ -1242,16 +1392,22 @@ describe("ID and Saves to help", () => {
       problems: [{ target: "id", message: 'ID "city" already exists.' }]
     });
     expect(html).toContain('aria-invalid="true" aria-describedby="prop-id-help problem-id"');
-    expect(html).toContain('<p class="field-error" id="problem-id" data-problem="id">ID &quot;city&quot; already exists.</p>');
+    expect(html).toContain(
+      '<p class="field-error" id="problem-id" data-problem="id">ID &quot;city&quot; already exists.</p>'
+    );
   });
 
   it("gives the Saves to line a ? saying where the answer is stored and how the path is made", () => {
     const html = propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "billing.line1" });
     expect(html).toContain('<label for="prop-savedAs"><strong>Saves to</strong></label>');
     // A read-only box like the ID's, not disabled, so the path can be selected and copied; no data-prop, so it drafts nothing.
-    expect(html).toContain('<input id="prop-savedAs" type="text" readonly value="billing.line1" aria-describedby="prop-savedAs-help" />');
+    expect(html).toContain(
+      '<input id="prop-savedAs" type="text" readonly value="billing.line1" aria-describedby="prop-savedAs-help" />'
+    );
     expect(html).not.toContain("saves-to");
-    expect(html).toMatch(/data-help-toggle="savedAs"\s+aria-expanded="false" aria-controls="prop-savedAs-help"\s+aria-label="Help: Saves to"/);
+    expect(html).toMatch(
+      /data-help-toggle="savedAs"\s+aria-expanded="false" aria-controls="prop-savedAs-help"\s+aria-label="Help: Saves to"/
+    );
     expect(html).toContain(
       '<p class="property-help" id="prop-savedAs-help" hidden>Where this answer is stored in the submitted data. The path joins the keys of the containers above it that nest data, then its own Data key, or its ID when it has none.'
     );
@@ -1270,7 +1426,9 @@ describe("ID and Saves to help", () => {
   });
 
   it("draws the Saves to line even where the path is the id, but not on a PDF layout's tree", () => {
-    expect(propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "street" })).toContain('<input id="prop-savedAs" type="text" readonly value="street"');
+    expect(propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "street" })).toContain(
+      '<input id="prop-savedAs" type="text" readonly value="street"'
+    );
     const layout = propertiesPanelHtml(model, field, { ...baseOptions, dataPath: "billing.line1", formTree: false });
     expect(layout).not.toContain("data-saved-as");
     expect(layout).toContain("A layout stores no answers of its own: it shows the form&#39;s.");
@@ -1294,8 +1452,12 @@ describe("ID and Saves to help", () => {
     expect(idHelpText(field, place)).toContain("Its answer is stored under the ID too, unless it has a Data key");
     expect(idHelpText(container({}), place)).toContain("The answers inside it are nested under the ID too");
     expect(idHelpText(container({ scopeData: false }), place)).toMatch(/It stores no answer of its own\.$/);
-    expect(idHelpText(section, place)).toContain("Its entries are stored as a list under the ID too, unless its collection path");
-    expect(idHelpText({ id: "send", type: "button", configuration: {} }, place)).toMatch(/It stores no answer of its own\.$/);
+    expect(idHelpText(section, place)).toContain(
+      "Its entries are stored as a list under the ID too, unless its collection path"
+    );
+    expect(idHelpText({ id: "send", type: "button", configuration: {} }, place)).toMatch(
+      /It stores no answer of its own\.$/
+    );
   });
 
   it("says what a Saved as path is for each kind, numbering an entry's example", () => {
@@ -1306,9 +1468,17 @@ describe("ID and Saves to help", () => {
     expect(savedAsHelpText(container({ dataKey: "bill" }), "bill")).toContain("as one object");
     expect(savedAsHelpText(section, "order.items")).toContain("as a list. It is the section's collection path");
     // A data grid is bound as a collection, so it gets the collection wording with no case of its own.
-    const grid: ComponentNode = { id: "lines", type: "dataGrid", configuration: {}, collection: { collectionPath: "lines" }, children: { content: [] } };
+    const grid: ComponentNode = {
+      id: "lines",
+      type: "dataGrid",
+      configuration: {},
+      collection: { collectionPath: "lines" },
+      children: { content: [] }
+    };
     expect(savedAsHelpText(grid, "lines")).toContain("data grid's entries are stored");
-    expect(idHelpText(grid, { isRoot: false, formTree: true })).toContain("Its entries are stored as a list under the ID too");
+    expect(idHelpText(grid, { isRoot: false, formTree: true })).toContain(
+      "Its entries are stored as a list under the ID too"
+    );
   });
 });
 
@@ -1361,8 +1531,20 @@ describe("identity section (form-level)", () => {
 });
 
 describe("file control", () => {
-  const BUILTIN_GRAY = { storage: "builtin", ref: "gray", name: "Gray gamma 2.2.icc", type: "application/vnd.iccprofile", size: 376 };
-  const HOSTED = { storage: "asset", ref: "icc/fogra39", name: "FOGRA39.icc", type: "application/vnd.iccprofile", size: 1_800_000 };
+  const BUILTIN_GRAY = {
+    storage: "builtin",
+    ref: "gray",
+    name: "Gray gamma 2.2.icc",
+    type: "application/vnd.iccprofile",
+    size: 376
+  };
+  const HOSTED = {
+    storage: "asset",
+    ref: "icc/fogra39",
+    name: "FOGRA39.icc",
+    type: "application/vnd.iccprofile",
+    size: 1_800_000
+  };
   const CHOICES = [
     { id: "builtin:gray", label: "Gray gamma 2.2", group: "Built in", source: BUILTIN_GRAY },
     { id: "host:fogra39", label: "ISO Coated v2 (FOGRA39)", group: "From the host", source: HOSTED }
@@ -1411,18 +1593,34 @@ describe("file control", () => {
   it("offers a picker over a hidden file input that accepts what the field declares, and says nothing is set", () => {
     const html = panel(undefined);
     expect(html).toContain('data-file-row="conformance.outputIntent.profile"');
-    expect(html).toContain('<button type="button" class="btn" data-file-pick="conformance.outputIntent.profile">Choose…</button>');
-    expect(html).toContain('data-prop="conformance.outputIntent.profile" data-control="file" type="file" accept="application/vnd.iccprofile,.icc" hidden');
+    expect(html).toContain(
+      '<button type="button" class="btn" data-file-pick="conformance.outputIntent.profile">Choose…</button>'
+    );
+    expect(html).toContain(
+      'data-prop="conformance.outputIntent.profile" data-control="file" type="file" accept="application/vnd.iccprofile,.icc" hidden'
+    );
     expect(html).toContain("<span data-file-summary>None</span>");
     expect(html).not.toContain("data-file-clear");
     expect(html).toContain("None: sRGB.");
   });
 
   it("summarises an inline file by name and size and offers to remove it; a host-stored one by its storage", () => {
-    const inline = panel({ storage: "base64", name: "press.icc", type: "application/vnd.iccprofile", size: 557168, data: "AAAA" });
+    const inline = panel({
+      storage: "base64",
+      name: "press.icc",
+      type: "application/vnd.iccprofile",
+      size: 557168,
+      data: "AAAA"
+    });
     expect(inline).toContain("<span data-file-summary>press.icc · 544 KB · kept in the form definition</span>");
     expect(inline).toContain('data-file-clear="conformance.outputIntent.profile"');
-    const hosted = panel({ storage: "asset", name: "org.icc", type: "application/vnd.iccprofile", size: 3144, ref: "icc/org" });
+    const hosted = panel({
+      storage: "asset",
+      name: "org.icc",
+      type: "application/vnd.iccprofile",
+      size: 3144,
+      ref: "icc/org"
+    });
     expect(hosted).toContain("<span data-file-summary>org.icc · provided by the host (asset)</span>");
   });
 
@@ -1430,8 +1628,12 @@ describe("file control", () => {
     const none = panel(undefined, {}, CHOICES);
     expect(none).toContain('<select data-file-choice="conformance.outputIntent.profile"');
     expect(none).toContain('<option value="" selected>None</option>');
-    expect(none).toContain('<optgroup label="Built in"><option value="builtin:gray">Gray gamma 2.2</option></optgroup>');
-    expect(none).toContain('<optgroup label="From the host"><option value="host:fogra39">ISO Coated v2 (FOGRA39)</option></optgroup>');
+    expect(none).toContain(
+      '<optgroup label="Built in"><option value="builtin:gray">Gray gamma 2.2</option></optgroup>'
+    );
+    expect(none).toContain(
+      '<optgroup label="From the host"><option value="host:fogra39">ISO Coated v2 (FOGRA39)</option></optgroup>'
+    );
     expect(none).toContain('<option value="__upload">Upload a file…</option>');
     expect(none).not.toContain("data-file-pick");
     expect(none).not.toContain("__custom");
@@ -1441,15 +1643,21 @@ describe("file control", () => {
     expect(gray).toContain("<span data-file-summary>Gray gamma 2.2 · built in</span>");
     expect(gray).toContain("data-file-clear");
     expect(assetChoiceOf({ ...HOSTED }, CHOICES)?.id).toBe("host:fogra39");
-    expect(assetChoiceOf({ storage: "asset", ref: "icc/other", name: "x", type: "", size: 1 }, CHOICES)).toBeUndefined();
+    expect(
+      assetChoiceOf({ storage: "asset", ref: "icc/other", name: "x", type: "", size: 1 }, CHOICES)
+    ).toBeUndefined();
 
     // An uploaded file is neither choice: it shows as its own, disabled entry, selected.
     const uploaded = panel({ storage: "base64", name: "press.icc", type: "", size: 2048, data: "AAAA" }, {}, CHOICES);
-    expect(uploaded).toContain('<option value="__custom" selected disabled>press.icc · 2 KB · kept in the form definition</option>');
+    expect(uploaded).toContain(
+      '<option value="__custom" selected disabled>press.icc · 2 KB · kept in the form definition</option>'
+    );
   });
 
   it("shows why the last pick was refused under the row", () => {
-    const html = panel(undefined, { fileErrors: new Map([["conformance.outputIntent.profile", '"notes.txt" is not an ICC profile.']]) });
+    const html = panel(undefined, {
+      fileErrors: new Map([["conformance.outputIntent.profile", '"notes.txt" is not an ICC profile.']])
+    });
     expect(html).toContain('data-file-error="conformance.outputIntent.profile"');
     expect(html).toContain("is not an ICC profile.");
   });
@@ -1458,7 +1666,9 @@ describe("file control", () => {
 describe("phone targets and the safe area", () => {
   it("pads the Header and footer panel's footer by the shell's safe-area token and sizes its rows for a finger", async () => {
     const { CHROME_PANEL_STYLES } = await import("../form-engine/builder/web-component/builder-chrome-panel.js");
-    expect(CHROME_PANEL_STYLES).toContain(":host([data-phone]) .inspector-footer { padding-bottom: calc(var(--db-space-3) + var(--db-safe-bottom");
+    expect(CHROME_PANEL_STYLES).toContain(
+      ":host([data-phone]) .inspector-footer { padding-bottom: calc(var(--db-space-3) + var(--db-safe-bottom"
+    );
     expect(CHROME_PANEL_STYLES).toMatch(/\.db-chrome-check \{ min-height: var\(--db-density-control-h, 44px\)/);
     // The tick box is the shared 24px one (SHARED_CONTROL_STYLES) at every size: the panel draws none of its own.
     expect(CHROME_PANEL_STYLES).not.toContain('input[type="checkbox"]');

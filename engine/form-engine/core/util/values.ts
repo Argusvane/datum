@@ -50,7 +50,12 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
  */
 export function isPlainObjectOfAnyRealm(value: unknown): value is Record<string, unknown> {
   try {
-    if (value === null || typeof value !== "object" || Array.isArray(value) || Object.prototype.toString.call(value) !== "[object Object]") {
+    if (
+      value === null ||
+      typeof value !== "object" ||
+      Array.isArray(value) ||
+      Object.prototype.toString.call(value) !== "[object Object]"
+    ) {
       return false;
     }
     const proto: unknown = Object.getPrototypeOf(value);
@@ -76,7 +81,14 @@ export function isPlainObjectOfAnyRealm(value: unknown): value is Record<string,
  */
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(value ?? null, (_key, entry: unknown) =>
-    isRecord(entry) ? Object.fromEntries(Object.keys(entry).sort().filter((key) => entry[key] !== undefined).map((key) => [key, entry[key]])) : entry
+    isRecord(entry)
+      ? Object.fromEntries(
+          Object.keys(entry)
+            .sort()
+            .filter((key) => entry[key] !== undefined)
+            .map((key) => [key, entry[key]])
+        )
+      : entry
   );
 }
 

@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import "../src/builder.js";
-import type { DatumPdfLayoutChangeDetail, DatumFormBuilderElement, DatumPdfLayoutSelectDetail } from "../src/builder.js";
+import type {
+  DatumPdfLayoutChangeDetail,
+  DatumFormBuilderElement,
+  DatumPdfLayoutSelectDetail
+} from "../src/builder.js";
 import { createAddPopover, MAX_PDF_TEMPLATE_BYTES } from "@argusvane/datum-engine/builder";
-import { createPdfTemplateResolver, type PdfGeneratedLayout, type PdfRenderProvider, type PdfTemplateLayout } from "@argusvane/datum-engine";
+import {
+  createPdfTemplateResolver,
+  type PdfGeneratedLayout,
+  type PdfRenderProvider,
+  type PdfTemplateLayout
+} from "@argusvane/datum-engine";
 
 import { sampleDefinition, until, pdfAlone } from "./helpers.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
@@ -21,12 +30,19 @@ function mount(setup?: (element: DatumFormBuilderElement) => void): DatumFormBui
 
 /** Waits for the PDF side to be up over a custom layout, with the PDF palette on the panels. */
 async function ready(element: DatumFormBuilderElement): Promise<void> {
-  await until(() => element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field"));
+  await until(
+    () =>
+      element.pdfMode!.ready && element.pdfMode?.controller.componentTypes().some((entry) => entry.type === "pdf-field")
+  );
 }
 
 /** Waits for the PDF side of a form with no layout: its empty state on the canvas. */
 async function readyEmpty(element: DatumFormBuilderElement): Promise<void> {
-  await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]"));
+  await until(() =>
+    element.builder?.shadowRoot
+      ?.querySelector("datum-builder-canvas")
+      ?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]")
+  );
 }
 
 /** The engine builder's shadow root: the bar, the tabs and the PDF side's dialogs live there. */
@@ -35,7 +51,8 @@ function shell(element: DatumFormBuilderElement): ShadowRoot {
 }
 
 function canvasShadow(element: DatumFormBuilderElement): ShadowRoot | undefined {
-  const canvas = shell(element).querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
+  const canvas = shell(element).querySelector("datum-builder-canvas") as
+    (HTMLElement & { previewRoot(): ShadowRoot | undefined }) | null;
   return canvas?.previewRoot();
 }
 
@@ -156,8 +173,23 @@ function fakeProvider(calls: { renders: unknown[]; fills: unknown[] }): PdfRende
       pageCount: 1,
       pages: [{ index: 1, width: 612, height: 792 }],
       fields: [
-        { name: "Full Name", kind: "text", page: 1, rect: { x: 250, y: 660, width: 300, height: 22 }, readOnly: false, required: false },
-        { name: "Subscribe", kind: "checkbox", page: 1, rect: { x: 250, y: 500, width: 14, height: 14 }, exportValues: ["Yes"], readOnly: false, required: false }
+        {
+          name: "Full Name",
+          kind: "text",
+          page: 1,
+          rect: { x: 250, y: 660, width: 300, height: 22 },
+          readOnly: false,
+          required: false
+        },
+        {
+          name: "Subscribe",
+          kind: "checkbox",
+          page: 1,
+          rect: { x: 250, y: 500, width: 14, height: 14 },
+          exportValues: ["Yes"],
+          readOnly: false,
+          required: false
+        }
       ],
       hasXfa: false,
       encrypted: false
@@ -176,7 +208,7 @@ function fakeProvider(calls: { renders: unknown[]; fills: unknown[] }): PdfRende
   } as unknown as PdfRenderProvider;
 }
 
-describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () => {
+describe('the PDF layouts alone: <datum-form-builder workspaces="pdf">', () => {
   it("is the builder opened on its PDF side, the form's side put away: derives no layout, and offers the PDF palette over one added", async () => {
     const element = mount((el) => {
       el.definition = sampleDefinition();
@@ -207,7 +239,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(shell(element).querySelector<HTMLElement>("[data-documents]")!.hidden).toBe(false);
     expect(labelName(element)).toBe("Custom layout");
     expect(face(element).querySelector("[data-document-kind]")!.textContent).toBe("PDF layout");
-    expect([...face(element).querySelectorAll(".document-face-badge")].map((badge) => badge.textContent)).toEqual(["Default"]);
+    expect([...face(element).querySelectorAll(".document-face-badge")].map((badge) => badge.textContent)).toEqual([
+      "Default"
+    ]);
     expect(element.builder!.hiddenModeIds).toEqual(["form"]);
     // The label opens the layout's options; another layout is added through the shell's API.
     expect(face(element).hasAttribute("data-document-menu")).toBe(true);
@@ -238,7 +272,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(element.pdfMode!.controller.snapshot().children?.body?.map((node) => node.id)).toEqual(["name-field"]);
 
     const changes: DatumPdfLayoutChangeDetail[] = [];
-    element.addEventListener("datum-pdf-layout-change", (event) => changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail));
+    element.addEventListener("datum-pdf-layout-change", (event) =>
+      changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail)
+    );
     element.pdfMode!.controller.add("pdf-text", "document", "body");
     await until(() => changes.length > 0);
     const reported = changes.at(-1)!;
@@ -252,14 +288,19 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
 
   it("names the layout on the page on the bar, moves between the definition's layouts, and shows a populated form's pages on the canvas", async () => {
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
     });
     await ready(element);
     expect(element.pdfMode!.layouts.map((layout) => layout.id)).toEqual(["letter", "paper"]);
     expect(labelName(element)).toBe("letter");
 
     const selections: DatumPdfLayoutSelectDetail[] = [];
-    element.addEventListener("datum-pdf-layout-select", (event) => selections.push((event as CustomEvent<DatumPdfLayoutSelectDetail>).detail));
+    element.addEventListener("datum-pdf-layout-select", (event) =>
+      selections.push((event as CustomEvent<DatumPdfLayoutSelectDetail>).detail)
+    );
     expect(selectThroughShell(element, "paper")).toBe(true);
     await until(() => status(element)?.includes("paper.pdf"));
     // The sheet stands down for the PDF's pages; the panels beside the canvas stay. The element's
@@ -277,14 +318,21 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
 
     // And back: the sheet returns over the custom layout's own tree.
     element.pdfMode!.selectLayout("letter");
-    await until(() => !canvasRoot(element).querySelector(".canvas-page")!.hasAttribute("data-surface") && element.pdfMode?.controller.snapshot().children?.body?.length === 1);
+    await until(
+      () =>
+        !canvasRoot(element).querySelector(".canvas-page")!.hasAttribute("data-surface") &&
+        element.pdfMode?.controller.snapshot().children?.body?.length === 1
+    );
     expect(labelName(element)).toBe("letter");
     expect(() => element.pdfMode!.selectLayout("nope")).toThrow(/No PDF layout/);
   });
 
   it("has no workspace switch, and '‹ Layouts' lists the layouts to open another", async () => {
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
     });
     await ready(element);
     const builder = element.builder!;
@@ -293,7 +341,8 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(shell(element).querySelector<HTMLElement>("[data-workspaces-nav]")!.hidden).toBe(true);
     await until(() => shell(element).querySelector<HTMLElement>("[data-overview-back]")?.hidden === false);
     shell(element).querySelector<HTMLButtonElement>("[data-overview-back]")!.click();
-    const overview = (): ShadowRoot | null | undefined => shell(element).querySelector("datum-builder-overview")?.shadowRoot;
+    const overview = (): ShadowRoot | null | undefined =>
+      shell(element).querySelector("datum-builder-overview")?.shadowRoot;
     await until(() => overview()?.querySelectorAll('[data-overview-open="pdf"]').length === 2);
     expect(builder.workspace).toBe("pdf");
     overview()!.querySelector<HTMLButtonElement>('[data-overview-open="pdf"][data-document-id="paper"]')!.click();
@@ -306,9 +355,14 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     });
     await readyEmpty(element);
     const changes: DatumPdfLayoutChangeDetail[] = [];
-    element.addEventListener("datum-pdf-layout-change", (event) => changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail));
+    element.addEventListener("datum-pdf-layout-change", (event) =>
+      changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail)
+    );
     const ids = () => element.pdfMode!.layouts.map((layout) => layout.id);
-    expect(element.pdfMode!.newLayout({ name: "Default", from: "form" })).toMatchObject({ id: "default", kind: "generated" });
+    expect(element.pdfMode!.newLayout({ name: "Default", from: "form" })).toMatchObject({
+      id: "default",
+      kind: "generated"
+    });
     await until(() => element.pdfMode!.pdfLayout?.id === "default" && element.pdfMode!.ready);
     const added = element.pdfMode!.newLayout({ name: "Back-office copy", from: "blank" });
     expect(added).toMatchObject({ id: "back-office-copy", kind: "generated", name: "Back-office copy" });
@@ -323,7 +377,11 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(copy).toMatchObject({ id: "default-copy", name: "Default (copy)" });
     element.pdfMode!.setDefaultLayout("back-office-copy");
     expect(element.definition.pdf?.defaultLayoutId).toBe("back-office-copy");
-    element.pdfMode!.replaceLayout("back-office-copy", { ...element.pdfMode!.layouts[1]!, id: "internal", name: "Internal" });
+    element.pdfMode!.replaceLayout("back-office-copy", {
+      ...element.pdfMode!.layouts[1]!,
+      id: "internal",
+      name: "Internal"
+    });
     expect(element.definition.pdf?.defaultLayoutId).toBe("internal");
     await until(() => element.pdfMode!.pdfLayout?.id === "internal" && element.pdfMode!.ready);
     expect(ids()).toEqual(["default", "internal", "default-copy"]);
@@ -366,7 +424,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     });
     await readyEmpty(element);
     const changes: DatumPdfLayoutChangeDetail[] = [];
-    element.addEventListener("datum-pdf-layout-change", (event) => changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail));
+    element.addEventListener("datum-pdf-layout-change", (event) =>
+      changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail)
+    );
     const popover = () => shell(element).querySelector<HTMLElement>("[data-add-popover]")!;
     // A new layout, as the PDF overview's New and the command palette start one: the popover under the bar's label.
     const add = () => expect(element.builder!.newDocument("pdf")).toBe(true);
@@ -390,11 +450,20 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     popover().querySelector<HTMLButtonElement>("[data-add-confirm]")!.click();
     expect(popover().hidden).toBe(true);
     const saved = element.pdfMode!.layouts.at(-1) as PdfTemplateLayout;
-    expect(saved).toMatchObject({ id: "paper-host", kind: "template", name: "Paper (host)", template: HOSTED, fields: [] });
+    expect(saved).toMatchObject({
+      id: "paper-host",
+      kind: "template",
+      name: "Paper (host)",
+      template: HOSTED,
+      fields: []
+    });
     expect(changes.at(-1)).toMatchObject({ reason: "template", layout: { id: "paper-host" } });
     await until(() => status(element)?.includes("2 fields on 1 page"));
     expect(element.pdfMode!.pdfLayout?.id).toBe("paper-host");
-    expect(element.pdfMode!.controller.snapshot().children?.widgets?.map((node) => node.id)).toEqual(["widget_full_name", "widget_subscribe"]);
+    expect(element.pdfMode!.controller.snapshot().children?.widgets?.map((node) => node.id)).toEqual([
+      "widget_full_name",
+      "widget_subscribe"
+    ]);
 
     // Suggest maps "Full Name" to fullName and "Subscribe" to the checkbox with its export value — landed at once, on the layout.
     const suggest = canvasRoot(element).querySelector<HTMLButtonElement>("[data-suggest-mappings]")!;
@@ -421,7 +490,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       return inspect(request);
     };
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.values = { fullName: "Grace Hopper" };
       el.pdfSupport = { provider };
       el.pdfTemplates = createPdfTemplateResolver(
@@ -431,15 +503,22 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     });
     await ready(element);
     const changes: DatumPdfLayoutChangeDetail[] = [];
-    element.addEventListener("datum-pdf-layout-change", (event) => changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail));
+    element.addEventListener("datum-pdf-layout-change", (event) =>
+      changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail)
+    );
     const paper = () => element.pdfMode!.layouts.find((layout) => layout.kind === "template") as PdfTemplateLayout;
-    const box = (name: string) => surface(element)!.querySelector<SVGRectElement>(`[data-template-pages] [data-fields] rect[data-field="${name}"]`);
+    const box = (name: string) =>
+      surface(element)!.querySelector<SVGRectElement>(`[data-template-pages] [data-fields] rect[data-field="${name}"]`);
     const controller = () => element.pdfMode!.controller;
 
     // On arrival the PDF is read and the tree seeded from the layout: one widget per field, the mapped one filled.
     element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("2 fields on 1 page"));
-    expect(controller().snapshot().children?.widgets?.map((node) => node.id)).toEqual(["widget_full_name", "widget_subscribe"]);
+    expect(
+      controller()
+        .snapshot()
+        .children?.widgets?.map((node) => node.id)
+    ).toEqual(["widget_full_name", "widget_subscribe"]);
     expect(controller().getProperty("widget_full_name", "source.componentId")).toBe("fullName");
     expect(controller().getProperty("widget_subscribe", "source.kind")).toBe("");
     expect(changes).toEqual([]);
@@ -450,7 +529,11 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(box("Subscribe")?.classList.contains("datum-pdf-schematic__field--mapped")).toBe(false);
     expect(status(element)).not.toContain("no page position");
     // The palette offers an area to draw; the widgets themselves are the PDF's and never on it.
-    expect(controller().componentTypes().map((entry) => entry.type)).toEqual(["pdf-area"]);
+    expect(
+      controller()
+        .componentTypes()
+        .map((entry) => entry.type)
+    ).toEqual(["pdf-area"]);
 
     // Picking a field's box selects its widget; the inspector shows what fills it, no Delete for a field that is the PDF's own.
     box("Subscribe")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
@@ -484,7 +567,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
 
     // A preview fills the layout as it stands, through the provider over the sample answers, and lists what filled each field.
     await element.pdfMode!.previewPdf();
-    expect((calls.fills.at(-1) as { values: Record<string, unknown> }).values).toEqual({ "Full Name": "Grace Hopper", Subscribe: false });
+    expect((calls.fills.at(-1) as { values: Record<string, unknown> }).values).toEqual({
+      "Full Name": "Grace Hopper",
+      Subscribe: false
+    });
     const preview = shell(element).querySelector<HTMLDialogElement>("[data-preview-dialog]")!;
     expect(isOpen(preview)).toBe(true);
     expect(preview.querySelector("[data-template-report]")?.textContent).toContain("Full Name: filled");
@@ -522,10 +608,16 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
   it("fills a field from a saved value path or a formula: the path list offers the Data workspace's paths, the formula goes through the live seam", async () => {
     const calls = { renders: [] as unknown[], fills: [] as unknown[] };
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.values = { fullName: "Grace Hopper" };
       el.pdfSupport = { provider: fakeProvider(calls) };
-      el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) }, { templates: [{ id: "paper-host", label: "Paper (host)", source: HOSTED }] });
+      el.pdfTemplates = createPdfTemplateResolver(
+        { url: async () => new Uint8Array([1, 2, 3]) },
+        { templates: [{ id: "paper-host", label: "Paper (host)", source: HOSTED }] }
+      );
     });
     await ready(element);
     const paper = () => element.pdfMode!.layouts.find((layout) => layout.kind === "template") as PdfTemplateLayout;
@@ -544,18 +636,26 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     // Path: free typing with the form's saved paths offered, and a lint for one the form does not save.
     setValue(prop(element, "source.kind"), "path", "change");
     await until(() => prop(element, "source.path"));
-    const list = properties(element).querySelector<HTMLDataListElement>(`datalist[id="${prop(element, "source.path").getAttribute("list")}"]`)!;
+    const list = properties(element).querySelector<HTMLDataListElement>(
+      `datalist[id="${prop(element, "source.path").getAttribute("list")}"]`
+    )!;
     expect([...list.options].map((option) => option.value)).toContain("fullName");
     setValue(prop(element, "source.path"), "fullName", "input");
     expect(properties(element).querySelector("[data-problem], .rule-error")).toBeNull();
     setValue(prop(element, "source.path"), "nowhere.at.all", "input");
     save(element);
-    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "path", path: "nowhere.at.all" });
+    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "path",
+      path: "nowhere.at.all"
+    });
     controller().select("widget_subscribe");
     await until(() => properties(element).textContent?.includes('The form saves nothing at "nowhere"'));
     setValue(prop(element, "source.path"), "fullName.first", "input");
     save(element);
-    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "path", path: "fullName.first" });
+    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "path",
+      path: "fullName.first"
+    });
 
     // Formula: the Rules tab's box, a keystroke reaches the draft without repainting the panel, Save stores the string.
     controller().select("widget_subscribe");
@@ -565,7 +665,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     await until(() => properties(element).querySelector("textarea[data-rule-formula]"));
     expect(prop(element, "source.path")).toBeNull();
     const kindBoxAfter = prop<HTMLSelectElement>(element, "source.kind");
-    const formulaBox = () => properties(element).querySelector<HTMLTextAreaElement>('textarea[data-rule="field:source.expression"][data-rule-formula]')!;
+    const formulaBox = () =>
+      properties(element).querySelector<HTMLTextAreaElement>(
+        'textarea[data-rule="field:source.expression"][data-rule-formula]'
+      )!;
     const type = (text: string) => {
       formulaBox().value = text;
       formulaBox().dispatchEvent(new Event("input", { bubbles: true }));
@@ -578,18 +681,28 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(prop(element, "source.kind")).toBe(kindBoxAfter);
     expect(formulaBox()).toBe(box);
     expect(controller().draftProperty("widget_subscribe", "source.expression")).toBe("upper(fullName)");
-    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "path", path: "fullName.first" });
+    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "path",
+      path: "fullName.first"
+    });
     // The box says what it reads, as a rule's does.
     expect(properties(element).querySelector("[data-rule-reads]")).not.toBeNull();
     save(element);
-    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({ kind: "expression", expression: "upper(fullName)" });
+    expect(paper().fields.find((mapping) => mapping.pdfField === "Subscribe")?.source).toEqual({
+      kind: "expression",
+      expression: "upper(fullName)"
+    });
 
     // A formula that does not read is a problem under its box and is not stored.
     controller().select("widget_subscribe");
     await until(() => formulaBox());
     type("upper(");
     await until(() => properties(element).querySelector('[data-problem="rules:field:source.expression"]'));
-    expect(properties(element).querySelector<HTMLTextAreaElement>('textarea[data-rule-formula]')!.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      properties(element)
+        .querySelector<HTMLTextAreaElement>("textarea[data-rule-formula]")!
+        .getAttribute("aria-invalid")
+    ).toBe("true");
     type("fullName");
     await until(() => !properties(element).querySelector('[data-problem="rules:field:source.expression"]'));
 
@@ -617,7 +730,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
 
   /** The answers Try it holds, set the way typing in the previewed form does: on the canvas's shared preview runtime. */
   function tryAnswer(element: DatumFormBuilderElement, id: string, value: unknown): void {
-    const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewRuntime(): { setValue(path: string, value: unknown): void } };
+    const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & {
+      previewRuntime(): { setValue(path: string, value: unknown): void };
+    };
     canvas.previewRuntime().setValue(id, value);
   }
 
@@ -629,7 +744,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       el.pdfSupport = { provider: fakeProvider(calls) };
     });
     await ready(element);
-    await until(() => (shell(element).querySelector("datum-builder-canvas") as { previewRuntime?(): unknown }).previewRuntime?.());
+    await until(() =>
+      (shell(element).querySelector("datum-builder-canvas") as { previewRuntime?(): unknown }).previewRuntime?.()
+    );
     tryAnswer(element, "fullName", "Ada Lovelace");
     await element.pdfMode!.previewPdf();
     const sent = JSON.stringify(calls.renders[0]);
@@ -647,14 +764,18 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       el.pdfSupport = { provider: fakeProvider(calls) };
     });
     await ready(element);
-    await until(() => (shell(element).querySelector("datum-builder-canvas") as { previewRuntime?(): unknown }).previewRuntime?.());
+    await until(() =>
+      (shell(element).querySelector("datum-builder-canvas") as { previewRuntime?(): unknown }).previewRuntime?.()
+    );
     const preview = shell(element).querySelector<HTMLDialogElement>("[data-preview-dialog]")!;
     await element.pdfMode!.previewPdf();
     expect(preview.querySelector("h2")?.textContent).toBe("Standard · PDF");
     expect(preview.querySelector("[data-preview-meta]")?.textContent).toContain("no answers yet");
     tryAnswer(element, "fullName", "Ada Lovelace");
     await element.pdfMode!.previewPdf();
-    expect(preview.querySelector("[data-preview-meta]")?.textContent).toContain("Letter · 1 page · filled with the 1 answer from Try it");
+    expect(preview.querySelector("[data-preview-meta]")?.textContent).toContain(
+      "Letter · 1 page · filled with the 1 answer from Try it"
+    );
     expect(preview.querySelector("[data-preview-answers]")?.textContent).toContain("From Try it: 1 typed answer");
     expect(preview.querySelector("[data-preview-layout]")?.textContent).toContain("Standard, the open layout");
     expect(preview.querySelector("[data-action='download']")?.getAttribute("download")).toBeTruthy();
@@ -672,7 +793,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       el.pdfSupport = { provider: fakeProvider(calls) };
     });
     await ready(element);
-    await until(() => (shell(element).querySelector("datum-builder-canvas") as { previewRuntime?(): unknown }).previewRuntime?.());
+    await until(() =>
+      (shell(element).querySelector("datum-builder-canvas") as { previewRuntime?(): unknown }).previewRuntime?.()
+    );
     const preview = shell(element).querySelector<HTMLDialogElement>("[data-preview-dialog]")!;
     await element.pdfMode!.previewPdf();
     expect(preview.querySelector("[data-preview-meta]")?.textContent).toContain("no answers yet");
@@ -697,9 +820,14 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     await until(() => Object.keys(element.triedAnswers()).length === 0);
     await until(() => canvasShadow(element)?.querySelector('.datum-pdf-field[data-bound="fullName"]'));
     await new Promise((resolve) => setTimeout(resolve, 100));
-    const inputs = [...(canvasShadow(element)?.querySelectorAll<HTMLInputElement>('.datum-pdf-field[data-bound="fullName"] input') ?? [])];
+    const inputs = [
+      ...(canvasShadow(element)?.querySelectorAll<HTMLInputElement>('.datum-pdf-field[data-bound="fullName"] input') ??
+        [])
+    ];
     expect(inputs.map((input) => input.value)).not.toContain("Ada Lovelace");
-    expect(canvasShadow(element)?.querySelector('.datum-pdf-field[data-bound="fullName"]')?.textContent ?? "").not.toContain("Ada Lovelace");
+    expect(
+      canvasShadow(element)?.querySelector('.datum-pdf-field[data-bound="fullName"]')?.textContent ?? ""
+    ).not.toContain("Ada Lovelace");
   });
 
   it("previews the OPEN layout from the Try panel in the PDF workspace, with the tried runtime", async () => {
@@ -709,7 +837,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       el.pdfSupport = { provider: fakeProvider(calls) };
     });
     await ready(element);
-    const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewing: boolean; previewRuntime(): { setValue(path: string, value: unknown): void } };
+    const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & {
+      previewing: boolean;
+      previewRuntime(): { setValue(path: string, value: unknown): void };
+    };
     await until(() => canvas.previewRuntime?.());
     const spy = vi.spyOn(element.pdfMode!, "renderPdf");
     canvas.previewing = true;
@@ -736,7 +867,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     const head = preview.querySelector<HTMLElement>("[data-preview-head]")!;
     const capture = vi.fn();
     head.setPointerCapture = capture;
-    const down = (target: Element) => target.dispatchEvent(Object.assign(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }), { pointerId: 1 }));
+    const down = (target: Element) =>
+      target.dispatchEvent(
+        Object.assign(new MouseEvent("pointerdown", { bubbles: true, cancelable: true }), { pointerId: 1 })
+      );
     down(preview.querySelector("[data-action='download']")!);
     expect(capture).not.toHaveBeenCalled();
     down(preview.querySelector("h2")!);
@@ -749,12 +883,20 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
   it("offers Try it on a template layout's page viewer, not on the empty state", async () => {
     const calls = { renders: [] as unknown[], fills: [] as unknown[] };
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.pdfSupport = {
         provider: fakeProvider(calls),
         // A rasteriser that cannot draw (no canvas here): the viewer falls back to blank sheets.
         pages: {
-          open: async () => ({ pageCount: 1, pageSize: () => ({ width: 612, height: 792 }), render: async () => Promise.reject(new Error("no canvas in jsdom")), close: () => undefined })
+          open: async () => ({
+            pageCount: 1,
+            pageSize: () => ({ width: 612, height: 792 }),
+            render: async () => Promise.reject(new Error("no canvas in jsdom")),
+            close: () => undefined
+          })
         }
       };
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
@@ -766,10 +908,22 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     // On a phone the bottom bar's Try it button is the visible proof.
     const phone = (target: DatumFormBuilderElement) => {
       const wrap = shell(target).querySelector<HTMLElement>(".wrap")!;
-      wrap.getBoundingClientRect = () => ({ width: 390, height: 844, x: 0, y: 0, top: 0, left: 0, right: 390, bottom: 844, toJSON: () => ({}) }) as DOMRect;
+      wrap.getBoundingClientRect = () =>
+        ({
+          width: 390,
+          height: 844,
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          right: 390,
+          bottom: 844,
+          toJSON: () => ({})
+        }) as DOMRect;
       window.dispatchEvent(new Event("resize"));
     };
-    const tryShown = (target: DatumFormBuilderElement) => shell(target).querySelector(".wrap[data-phone] [data-bottom-try]:not([hidden])") !== null;
+    const tryShown = (target: DatumFormBuilderElement) =>
+      shell(target).querySelector(".wrap[data-phone] [data-bottom-try]:not([hidden])") !== null;
     phone(element);
     await until(() => tryShown(element));
 
@@ -815,7 +969,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     const element = mount((el) => {
       el.setAttribute("pdf", "/nowhere/datum-pdf.js");
       el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout()] } };
-      el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+      el.addEventListener("datum-error", (event) =>
+        errors.push((event as CustomEvent<{ message: string }>).detail.message)
+      );
     });
     await ready(element);
     await expect(element.pdfMode!.renderPdf()).rejects.toThrow();
@@ -827,13 +983,18 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     onTestFinished(hideConstructedSheets());
     const element = mount((el) => {
       el.setAttribute("layout-id", "paper");
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
     });
     await until(() => element.pdfMode!.ready && element.pdfMode!.pdfLayout?.id === "paper");
     expect(element.layoutId).toBe("paper");
     expect(surface(element)).toBeTruthy();
     // The page viewer's stylesheet sits beside the surface inside the canvas's shadow root.
-    expect(canvasRoot(element).querySelector("[data-canvas-surface] style[data-surface-styles]")?.textContent).toContain(".dpd-page__overlay");
+    expect(
+      canvasRoot(element).querySelector("[data-canvas-surface] style[data-surface-styles]")?.textContent
+    ).toContain(".dpd-page__overlay");
     expect(labelName(element)).toBe("Paper form");
   });
 
@@ -844,10 +1005,25 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     provider.inspect = async (request) => {
       const info = await inspect(request);
       // A widget with a rectangle but no page: what an older program reports for a form re-saved by macOS Preview.
-      return { ...info, fields: [...info.fields, { name: "Stray", kind: "text", rect: { x: 10, y: 10, width: 50, height: 12 }, readOnly: false, required: false }] };
+      return {
+        ...info,
+        fields: [
+          ...info.fields,
+          {
+            name: "Stray",
+            kind: "text",
+            rect: { x: 10, y: 10, width: 50, height: 12 },
+            readOnly: false,
+            required: false
+          }
+        ]
+      };
     };
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.pdfSupport = { provider };
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
@@ -855,16 +1031,25 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("3 fields on 1 page"));
     expect(status(element)).toContain("1 field has no page position and is not drawn on the pages");
-    expect([...surface(element)!.querySelectorAll("[data-template-pages] [data-fields] rect")].map((rect) => rect.getAttribute("data-field"))).toEqual(["Full Name", "Subscribe"]);
+    expect(
+      [...surface(element)!.querySelectorAll("[data-template-pages] [data-fields] rect")].map((rect) =>
+        rect.getAttribute("data-field")
+      )
+    ).toEqual(["Full Name", "Subscribe"]);
     // The widget is still there to map, in the tree and the outline.
-    expect(element.pdfMode!.controller.snapshot().children?.widgets?.some((node) => node.id === "widget_stray")).toBe(true);
+    expect(element.pdfMode!.controller.snapshot().children?.widgets?.some((node) => node.id === "widget_stray")).toBe(
+      true
+    );
   });
 
   it("offers the archival profile on a populated form's root, tells whether the template is PDF/A, and lands the choice on the layout", async () => {
     const calls = { renders: [] as unknown[], fills: [] as unknown[] };
     const provider = fakeProvider(calls);
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.pdfSupport = { provider };
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
@@ -900,7 +1085,13 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     const inspect = archival.inspect!.bind(archival);
     archival.inspect = async (request) => ({ ...(await inspect(request)), pdfa: "2b" as const });
     const second = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), { ...templateLayout(), conformance: { pdfa: "2b" } }], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: {
+          layouts: [designedLayout(), { ...templateLayout(), conformance: { pdfa: "2b" } }],
+          defaultLayoutId: "letter"
+        }
+      };
       el.pdfSupport = { provider: archival };
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
@@ -920,7 +1111,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       warnings: [{ code: "template.javascript_open_action", message: "The PDF has a JavaScript open action." }]
     });
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.pdfSupport = { provider: scripted };
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
@@ -929,7 +1123,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     await until(() => status(element)?.includes("This PDF carries scripts; they are kept and run only in the viewer"));
     // A PDF without the warning says nothing of scripts.
     const plain = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), templateLayout()], defaultLayoutId: "letter" }
+      };
       el.pdfSupport = { provider: fakeProvider(calls) };
       el.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) });
     });
@@ -941,7 +1138,13 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
 
   it("draws the page box of a field whose component the form lost as a warning, not as mapped, titled with the missing id", async () => {
     const calls = { renders: [] as unknown[], fills: [] as unknown[] };
-    const lost = { ...templateLayout(), fields: [{ pdfField: "Full Name", source: { kind: "component", componentId: "gone" } }, { pdfField: "Subscribe", source: { kind: "component", componentId: "fullName" } }] } as PdfTemplateLayout;
+    const lost = {
+      ...templateLayout(),
+      fields: [
+        { pdfField: "Full Name", source: { kind: "component", componentId: "gone" } },
+        { pdfField: "Subscribe", source: { kind: "component", componentId: "fullName" } }
+      ]
+    } as PdfTemplateLayout;
     const element = mount((el) => {
       el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), lost], defaultLayoutId: "letter" } };
       el.pdfSupport = { provider: fakeProvider(calls) };
@@ -950,7 +1153,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     await ready(element);
     element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("2 fields"));
-    const box = (name: string) => surface(element)!.querySelector<SVGRectElement>(`[data-template-pages] [data-fields] rect[data-field="${name}"]`)!;
+    const box = (name: string) =>
+      surface(element)!.querySelector<SVGRectElement>(
+        `[data-template-pages] [data-fields] rect[data-field="${name}"]`
+      )!;
     await until(() => box("Full Name"));
     expect(box("Full Name").classList.contains("datum-pdf-schematic__field--unresolved")).toBe(true);
     expect(box("Full Name").classList.contains("datum-pdf-schematic__field--mapped")).toBe(false);
@@ -960,34 +1166,70 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
   });
 
   it("takes the output intent's ICC profile through the document's properties — a built-in, one the host lists, or an upload — refuses a file that is no profile, and removes it again", async () => {
-    const hosted = { storage: "asset", name: "FOGRA39.icc", type: "application/vnd.iccprofile", size: 1_800_000, ref: "icc/fogra39" };
+    const hosted = {
+      storage: "asset",
+      name: "FOGRA39.icc",
+      type: "application/vnd.iccprofile",
+      size: 1_800_000,
+      ref: "icc/fogra39"
+    };
     const element = mount((el) => {
       el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" } };
-      el.pdfTemplates = createPdfTemplateResolver({}, { profiles: [{ id: "fogra39", label: "ISO Coated v2 (FOGRA39)", source: hosted }] });
+      el.pdfTemplates = createPdfTemplateResolver(
+        {},
+        { profiles: [{ id: "fogra39", label: "ISO Coated v2 (FOGRA39)", source: hosted }] }
+      );
     });
     await ready(element);
     // The layout's root is the Form panel's subject, whatever the canvas selection.
-    const fileInput = () => formPanel(element).querySelector<HTMLInputElement>('input[data-control="file"][data-prop="conformance.outputIntent.profile"]');
+    const fileInput = () =>
+      formPanel(element).querySelector<HTMLInputElement>(
+        'input[data-control="file"][data-prop="conformance.outputIntent.profile"]'
+      );
     await until(() => fileInput());
     expect(fileInput()!.getAttribute("accept")).toBe("application/vnd.iccprofile,.icc,.icm");
     expect(fileInput()!.hidden).toBe(true);
     const summary = () => formPanel(element).querySelector("[data-file-summary]")?.textContent;
     expect(summary()).toBe("None");
-    const layoutRoot = () => (element.pdfMode!.layouts[0] as PdfGeneratedLayout).root.configuration as { conformance?: { pdfa?: string; outputIntent?: { profile?: unknown } } };
+    const layoutRoot = () =>
+      (element.pdfMode!.layouts[0] as PdfGeneratedLayout).root.configuration as {
+        conformance?: { pdfa?: string; outputIntent?: { profile?: unknown } };
+      };
 
     // Ready-made: the kernel's built-ins and the host's profile, grouped, landed as envelopes.
-    const choice = () => formPanel(element).querySelector<HTMLSelectElement>('select[data-file-choice="conformance.outputIntent.profile"]')!;
-    expect(Array.from(choice().querySelectorAll("optgroup")).map((group) => group.label)).toEqual(["Built in", "From the host"]);
-    expect(Array.from(choice().options).map((option) => option.value)).toEqual(["", "builtin:srgb", "builtin:gray", "builtin:cmyk", "host:fogra39", "__upload"]);
+    const choice = () =>
+      formPanel(element).querySelector<HTMLSelectElement>(
+        'select[data-file-choice="conformance.outputIntent.profile"]'
+      )!;
+    expect(Array.from(choice().querySelectorAll("optgroup")).map((group) => group.label)).toEqual([
+      "Built in",
+      "From the host"
+    ]);
+    expect(Array.from(choice().options).map((option) => option.value)).toEqual([
+      "",
+      "builtin:srgb",
+      "builtin:gray",
+      "builtin:cmyk",
+      "host:fogra39",
+      "__upload"
+    ]);
     setValue(choice(), "builtin:cmyk", "change");
     await until(() => summary() === "CMYK, SWOP-compatible (CGATS TR 001) · built in");
     saveRoot(element);
     await until(() => layoutRoot().conformance?.outputIntent?.profile);
-    expect(layoutRoot().conformance?.outputIntent?.profile).toEqual({ storage: "builtin", ref: "cmyk", name: "CGATS TR 001 compatible.icc", type: "application/vnd.iccprofile", size: 8464 });
+    expect(layoutRoot().conformance?.outputIntent?.profile).toEqual({
+      storage: "builtin",
+      ref: "cmyk",
+      name: "CGATS TR 001 compatible.icc",
+      type: "application/vnd.iccprofile",
+      size: 8464
+    });
     setValue(choice(), "host:fogra39", "change");
     await until(() => summary() === "ISO Coated v2 (FOGRA39) · from the host");
     saveRoot(element);
-    await until(() => (layoutRoot().conformance?.outputIntent?.profile as { ref?: string } | undefined)?.ref === "icc/fogra39");
+    await until(
+      () => (layoutRoot().conformance?.outputIntent?.profile as { ref?: string } | undefined)?.ref === "icc/fogra39"
+    );
     expect(layoutRoot().conformance?.outputIntent?.profile).toEqual(hosted);
     // "Upload a file…" opens the picker and the select goes back to what is set.
     let clicks = 0;
@@ -1007,14 +1249,20 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     };
 
     // A text file, however named, is refused where it was picked; the draft is untouched.
-    pick(new File([new TextEncoder().encode("not a profile at all, whatever the name says")], "press.icc", { type: "" }));
+    pick(
+      new File([new TextEncoder().encode("not a profile at all, whatever the name says")], "press.icc", { type: "" })
+    );
     await until(() => formPanel(element).querySelector("[data-file-error]"));
-    expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toContain('"press.icc" is not an ICC profile');
+    expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toContain(
+      '"press.icc" is not an ICC profile'
+    );
     expect(summary()).toBe("None");
     // One with the wrong type or extension does not even get read.
     pick(new File([new TextEncoder().encode("hello")], "notes.txt", { type: "text/plain" }));
     await until(() => formPanel(element).querySelector("[data-file-error]")?.textContent?.includes("notes.txt"));
-    expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toContain("is not a file this property takes");
+    expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toContain(
+      "is not a file this property takes"
+    );
 
     // An ICC header: the colour space at 16, the `acsp` signature at 36.
     const icc = new Uint8Array(128);
@@ -1029,7 +1277,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     // Held in the draft with the level, landed by Save as the attachment envelope.
     setValue(formPanel(element).querySelector('select[data-prop="conformance.pdfa"]')!, "2a", "change");
     saveRoot(element);
-    await until(() => (layoutRoot().conformance?.outputIntent?.profile as { storage?: string } | undefined)?.storage === "base64");
+    await until(
+      () => (layoutRoot().conformance?.outputIntent?.profile as { storage?: string } | undefined)?.storage === "base64"
+    );
     expect(layoutRoot().conformance?.pdfa).toBe("2a");
     expect(layoutRoot().conformance?.outputIntent?.profile).toEqual({
       storage: "base64",
@@ -1053,7 +1303,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
       el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout()], defaultLayoutId: "letter" } };
     });
     await ready(element);
-    const fileInput = () => formPanel(element).querySelector<HTMLInputElement>('input[data-control="file"][data-prop="conformance.outputIntent.profile"]');
+    const fileInput = () =>
+      formPanel(element).querySelector<HTMLInputElement>(
+        'input[data-control="file"][data-prop="conformance.outputIntent.profile"]'
+      );
     await until(() => fileInput());
     const summary = () => formPanel(element).querySelector("[data-file-summary]")?.textContent;
     const pick = (file: File): void => {
@@ -1069,7 +1322,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     element.maxDefinitionBytes = 20_000;
     pick(new File([icc], "big.icc", { type: "application/vnd.iccprofile" }));
     await until(() => formPanel(element).querySelector("[data-file-error]"));
-    expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toMatch(/"big\.icc" \(30 KB\) would make this form \d+ KB\. A form opens only up to 19 KB/);
+    expect(formPanel(element).querySelector("[data-file-error]")?.textContent).toMatch(
+      /"big\.icc" \(30 KB\) would make this form \d+ KB\. A form opens only up to 19 KB/
+    );
     expect(summary()).toBe("None");
 
     element.maxDefinitionBytes = 200_000;
@@ -1112,7 +1367,10 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     };
     const rasterized: number[] = [];
     const element = mount((el) => {
-      el.definition = { ...sampleDefinition(), pdf: { layouts: [designedLayout(), { ...templateLayout(), fields: [] }], defaultLayoutId: "letter" } };
+      el.definition = {
+        ...sampleDefinition(),
+        pdf: { layouts: [designedLayout(), { ...templateLayout(), fields: [] }], defaultLayoutId: "letter" }
+      };
       el.values = { fullName: "Grace Hopper", subscribe: true };
       el.pdfSupport = {
         provider,
@@ -1133,14 +1391,19 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     });
     await ready(element);
     const changes: DatumPdfLayoutChangeDetail[] = [];
-    element.addEventListener("datum-pdf-layout-change", (event) => changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail));
+    element.addEventListener("datum-pdf-layout-change", (event) =>
+      changes.push((event as CustomEvent<DatumPdfLayoutChangeDetail>).detail)
+    );
     const viewer = () => surface(element)!.querySelector<HTMLElement>("[data-template-pages]")!;
-    const overlay = (page: number) => viewer().querySelector<SVGSVGElement>(`.dpd-page[data-page="${page}"] .dpd-page__overlay`)!;
+    const overlay = (page: number) =>
+      viewer().querySelector<SVGSVGElement>(`.dpd-page[data-page="${page}"] .dpd-page__overlay`)!;
     const controller = () => element.pdfMode!.controller;
     const areaNodes = () => controller().snapshot().children?.areas ?? [];
     const paper = () => element.pdfMode!.layouts.find((layout) => layout.kind === "template") as PdfTemplateLayout;
     const pointer = (target: Element, type: string, x: number, y: number) =>
-      target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 }));
+      target.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0 })
+      );
 
     element.pdfMode!.selectLayout("paper");
     await until(() => status(element)?.includes("no form fields on 2 pages"));
@@ -1172,7 +1435,9 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(overlay(2).querySelectorAll("[data-handle]").length).toBe(8);
     expect(overlay(1).querySelector("[data-area]")).toBeNull();
     // Live: the layout carries the area at once, nothing filling it yet.
-    expect(paper().areas).toEqual([{ id: first, page: 2, rect: { x: 30, y: 40, width: 200, height: 14 }, source: { kind: "literal", value: null } }]);
+    expect(paper().areas).toEqual([
+      { id: first, page: 2, rect: { x: 30, y: 40, width: 200, height: 14 }, source: { kind: "literal", value: null } }
+    ]);
     expect(changes.map((change) => change.reason)).toEqual(["add"]);
 
     // The inspector edits the rectangle; the box on the page follows the draft before Save.
@@ -1189,7 +1454,13 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     setValue(prop(element, "source.componentId"), "fullName", "change");
     setValue(prop(element, "label"), "Name", "input");
     save(element);
-    expect(paper().areas?.[0]).toEqual({ id: first, label: "Name", page: 2, rect: { x: 72, y: 40, width: 200, height: 14 }, source: { kind: "component", componentId: "fullName" } });
+    expect(paper().areas?.[0]).toEqual({
+      id: first,
+      label: "Name",
+      page: 2,
+      rect: { x: 72, y: 40, width: 200, height: 14 },
+      source: { kind: "component", componentId: "fullName" }
+    });
     expect(changes.map((change) => change.reason)).toEqual(["add", "edit"]);
 
     // A check-mark area from the palette, on the first page, then a nudge with nothing drafted lands at once.
@@ -1206,7 +1477,13 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     setValue(prop(element, "source.componentId"), "subscribe", "change");
     save(element);
     expect(overlay(1).querySelector(`[data-area="${second}"].dpd-area--check`)).toBeTruthy();
-    expect(paper().areas?.[1]).toEqual({ id: second, page: 1, rect: { x: 72, y: 73, width: 144, height: 18 }, source: { kind: "component", componentId: "subscribe" }, draw: { kind: "check" } });
+    expect(paper().areas?.[1]).toEqual({
+      id: second,
+      page: 1,
+      rect: { x: 72, y: 73, width: 144, height: 18 },
+      source: { kind: "component", componentId: "subscribe" },
+      draw: { kind: "check" }
+    });
 
     // The first area becomes a fillable text field; the viewer marks it.
     controller().select(first);
@@ -1221,13 +1498,17 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
 
     // A preview sends the areas as they stand and lists what the kernel made of them, field names included.
     await element.pdfMode!.previewPdf();
-    const request = calls.fills.at(-1) as { areas?: Array<{ id: string; value: unknown; page: number; field?: { name: string; required: boolean } }> };
+    const request = calls.fills.at(-1) as {
+      areas?: Array<{ id: string; value: unknown; page: number; field?: { name: string; required: boolean } }>;
+    };
     expect(request.areas?.map((area) => [area.id, area.page, area.value, area.field])).toEqual([
       [first, 2, "Grace Hopper", { name: "applicant_name", required: true, readOnly: false, tooltip: "Name" }],
       [second, 1, true, undefined]
     ]);
     const preview = shell(element).querySelector<HTMLDialogElement>("[data-preview-dialog]")!;
-    expect(preview.querySelector(`[data-area-report="${first}"]`)?.textContent).toContain("(area, p.2): filled · field “applicant_name”");
+    expect(preview.querySelector(`[data-area-report="${first}"]`)?.textContent).toContain(
+      "(area, p.2): filled · field “applicant_name”"
+    );
     preview.querySelector<HTMLButtonElement>('[data-action="close"]')!.click();
 
     // Back to page content: the field block goes.
@@ -1248,7 +1529,7 @@ describe("the PDF layouts alone: <datum-form-builder workspaces=\"pdf\">", () =>
     expect(paper().areas?.map((area) => area.id)).toEqual([second]);
   });
 
-  it("leaves the page imagery out for pdf-pages=\"off\" and when its module cannot load", async () => {
+  it('leaves the page imagery out for pdf-pages="off" and when its module cannot load', async () => {
     const calls = { renders: [] as unknown[], fills: [] as unknown[] };
     const element = mount((el) => {
       el.setAttribute("pdf", "/nowhere/datum-pdf.js");
@@ -1311,13 +1592,19 @@ describe("Load a PDF checks the file before embedding it", () => {
 
   it("accepts a real PDF header", async () => {
     const { host, calls } = popover();
-    await pick(host, new File([new TextEncoder().encode("%PDF-1.4\n%%EOF\n")], "good.pdf", { type: "application/pdf" }));
+    await pick(
+      host,
+      new File([new TextEncoder().encode("%PDF-1.4\n%%EOF\n")], "good.pdf", { type: "application/pdf" })
+    );
     expect(calls.map((c) => c.name)).toEqual(["good.pdf"]);
   });
 
   it("refuses a text file named .pdf with a message", async () => {
     const { host, calls } = popover();
-    await pick(host, new File(["<html><script>window.AUDIT_XSS=1</script></html>"], "report.pdf", { type: "application/pdf" }));
+    await pick(
+      host,
+      new File(["<html><script>window.AUDIT_XSS=1</script></html>"], "report.pdf", { type: "application/pdf" })
+    );
     expect(calls).toEqual([]);
     expect(errorOf(host)).toContain("not a PDF");
   });
@@ -1333,7 +1620,11 @@ describe("Load a PDF checks the file before embedding it", () => {
     const { host, calls } = popover();
     const file = new File(["%PDF-1.7"], "huge.pdf", { type: "application/pdf" });
     Object.defineProperty(file, "size", { value: MAX_PDF_TEMPLATE_BYTES + 1 });
-    Object.defineProperty(file, "arrayBuffer", { value: async () => { throw new Error("read whole"); } });
+    Object.defineProperty(file, "arrayBuffer", {
+      value: async () => {
+        throw new Error("read whole");
+      }
+    });
     await pick(host, file);
     expect(calls).toEqual([]);
     expect(errorOf(host)).toContain("larger than");

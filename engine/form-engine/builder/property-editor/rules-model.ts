@@ -136,7 +136,10 @@ export const MAX_ROWS_DESCRIPTOR: RuleDescriptor = {
 export const DATA_GRID_ROW_BOUND_DESCRIPTORS: readonly RuleDescriptor[] = [MIN_ROWS_DESCRIPTOR, MAX_ROWS_DESCRIPTOR];
 
 export const RULE_DESCRIPTOR_BY_KEY: ReadonlyMap<string, RuleDescriptor> = new Map(
-  [...RULE_DESCRIPTORS, VALID_WHEN_DESCRIPTOR, ...DATA_GRID_ROW_BOUND_DESCRIPTORS].map((descriptor) => [descriptor.key, descriptor])
+  [...RULE_DESCRIPTORS, VALID_WHEN_DESCRIPTOR, ...DATA_GRID_ROW_BOUND_DESCRIPTORS].map((descriptor) => [
+    descriptor.key,
+    descriptor
+  ])
 );
 
 /**
@@ -146,11 +149,7 @@ export const RULE_DESCRIPTOR_BY_KEY: ReadonlyMap<string, RuleDescriptor> = new M
  * act on a node's own value, its options, or a wizard step, none of which the root has, so
  * offering them there would be offering settings that can never take effect.
  */
-const ROOT_RULE_KEYS: ReadonlySet<string> = new Set<RuleKey>([
-  "visibleWhen",
-  "enabledWhen",
-  "readonlyWhen"
-]);
+const ROOT_RULE_KEYS: ReadonlySet<string> = new Set<RuleKey>(["visibleWhen", "enabledWhen", "readonlyWhen"]);
 
 export interface ApplicableRulesOptions {
   /**
@@ -212,7 +211,13 @@ export function applicableRuleDescriptors(
 /** `descriptors` with "Valid when" after "Required when", or after the conditions before the value rules when that is not listed. */
 function withValidWhen(descriptors: readonly RuleDescriptor[]): readonly RuleDescriptor[] {
   const after = descriptors.findIndex((descriptor) => descriptor.key === "requiredWhen");
-  const at = after >= 0 ? after + 1 : Math.max(0, descriptors.findIndex((descriptor) => descriptor.key === "enabledWhen"));
+  const at =
+    after >= 0
+      ? after + 1
+      : Math.max(
+          0,
+          descriptors.findIndex((descriptor) => descriptor.key === "enabledWhen")
+        );
   return [...descriptors.slice(0, at), VALID_WHEN_DESCRIPTOR, ...descriptors.slice(at)];
 }
 
@@ -248,16 +253,7 @@ export function formatConditionValue(value: string | number | boolean | null): s
 
 // --- raw expression JSON ---------------------------------------------------
 
-const EXPRESSION_KINDS = new Set([
-  "literal",
-  "path",
-  "unary",
-  "binary",
-  "logical",
-  "arithmetic",
-  "call",
-  "if"
-]);
+const EXPRESSION_KINDS = new Set(["literal", "path", "unary", "binary", "logical", "arithmetic", "call", "if"]);
 
 /**
  * Structural guard for a hand-authored expression. Deliberately shallow-but-recursive: it
@@ -268,7 +264,11 @@ const EXPRESSION_KINDS = new Set([
  */
 export function isExpression(value: unknown, knownFunctions?: Iterable<string>): value is Expression {
   const known =
-    knownFunctions === undefined ? undefined : knownFunctions instanceof Set ? (knownFunctions as ReadonlySet<string>) : new Set(knownFunctions);
+    knownFunctions === undefined
+      ? undefined
+      : knownFunctions instanceof Set
+        ? (knownFunctions as ReadonlySet<string>)
+        : new Set(knownFunctions);
   return expressionShape(value, known);
 }
 
@@ -285,10 +285,7 @@ function expressionShape(value: unknown, known: ReadonlySet<string> | undefined)
     case "literal": {
       const literal = node.value;
       return (
-        literal === null ||
-        typeof literal === "string" ||
-        typeof literal === "number" ||
-        typeof literal === "boolean"
+        literal === null || typeof literal === "string" || typeof literal === "number" || typeof literal === "boolean"
       );
     }
     case "path":
@@ -298,7 +295,9 @@ function expressionShape(value: unknown, known: ReadonlySet<string> | undefined)
     case "binary":
     case "logical":
     case "arithmetic":
-      return typeof node.operator === "string" && expressionShape(node.left, known) && expressionShape(node.right, known);
+      return (
+        typeof node.operator === "string" && expressionShape(node.left, known) && expressionShape(node.right, known)
+      );
     case "call":
       return (
         typeof node.name === "string" &&
@@ -324,9 +323,7 @@ function expressionShape(value: unknown, known: ReadonlySet<string> | undefined)
   }
 }
 
-export type ExpressionParseResult =
-  | { ok: true; expression: Expression | undefined }
-  | { ok: false; error: string };
+export type ExpressionParseResult = { ok: true; expression: Expression | undefined } | { ok: false; error: string };
 
 /** Parses the JSON-mode textarea. Blank clears the rule. */
 export function parseExpressionJson(text: string): ExpressionParseResult {
@@ -341,7 +338,7 @@ export function parseExpressionJson(text: string): ExpressionParseResult {
     return { ok: false, error: error instanceof Error ? error.message : "Invalid JSON." };
   }
   if (!isExpression(parsed)) {
-    return { ok: false, error: "Not a valid expression: every node needs a known \"kind\"." };
+    return { ok: false, error: 'Not a valid expression: every node needs a known "kind".' };
   }
   return { ok: true, expression: parsed };
 }
@@ -386,7 +383,11 @@ export interface RuleEditorWorking {
 export type RuleRunControl = "choice" | "browser" | "none";
 
 /** The rule keys only the browser applies (a server never applies a default, filters no option, gates no step). */
-export const BROWSER_ONLY_RULE_KEYS: ReadonlySet<string> = new Set<RuleKey>(["defaultValue", "filter", "navigationGating"]);
+export const BROWSER_ONLY_RULE_KEYS: ReadonlySet<string> = new Set<RuleKey>([
+  "defaultValue",
+  "filter",
+  "navigationGating"
+]);
 
 export function ruleRunControl(descriptor: RuleDescriptor): RuleRunControl {
   if (descriptor.target) {

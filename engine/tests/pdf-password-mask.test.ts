@@ -48,7 +48,12 @@ const form: ComponentNode = {
         type: "dataGrid",
         configuration: { label: "Logins" },
         collection: { collectionPath: "logins" },
-        children: { content: [{ id: "user", type: "text", configuration: { label: "User" } }, { id: "pin", type: "password", configuration: { label: "PIN" } }] }
+        children: {
+          content: [
+            { id: "user", type: "text", configuration: { label: "User" } },
+            { id: "pin", type: "password", configuration: { label: "PIN" } }
+          ]
+        }
       }
     ]
   }
@@ -65,7 +70,18 @@ describe("a password answer on paper", () => {
     expect(text).toContain("ada");
     expect(text.split(PDF_ANSWER_MASK).length - 1).toBe(2);
 
-    const layout = { id: "l", kind: "generated" as const, root: { id: "d", type: "pdf-document", configuration: {}, children: { body: [{ id: "f", type: "pdf-field", configuration: { componentId: "secret", rendition: "field" } }] } } };
+    const layout = {
+      id: "l",
+      kind: "generated" as const,
+      root: {
+        id: "d",
+        type: "pdf-document",
+        configuration: {},
+        children: {
+          body: [{ id: "f", type: "pdf-field", configuration: { componentId: "secret", rendition: "field" } }]
+        }
+      }
+    };
     const fillable = await buildPdfRenderModel(form, state(values), resolver, {}, { layout });
     expect(printed(fillable.document?.blocks ?? [])).not.toContain("hunter2");
   });

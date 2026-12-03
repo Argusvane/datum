@@ -12,7 +12,13 @@ import type { BuilderController, InsertComponentsResult } from "../controller/bu
 import { esc } from "../web-component/builder-shared.js";
 import { childrenOf, type DataModel, type DataModelNode, type DataModelNote } from "../data-model/data-model.js";
 import { dataModelFromForm } from "../data-model/from-form.js";
-import { MAX_DATA_MODEL_INPUT, readDataModelInput, type DataModelReadAs, type DataModelSourceKind, type ReadDataModelResult } from "../data-model/read-input.js";
+import {
+  MAX_DATA_MODEL_INPUT,
+  readDataModelInput,
+  type DataModelReadAs,
+  type DataModelSourceKind,
+  type ReadDataModelResult
+} from "../data-model/read-input.js";
 import { compareDataModels, type DataModelComparison, type DataModelComparisonEntry } from "../data-model/compare.js";
 import { planAddMissing, planReplace, type SkippedPlace } from "../data-model/generate.js";
 import { mappingFor } from "../data-model/mapping.js";
@@ -139,7 +145,9 @@ export function dataModelKindText(node: DataModelNode, words: BuilderWords = ENG
       if (!node.items) {
         return words.text("dataModel.kind.list");
       }
-      return node.items.kind === "object" ? words.text("dataModel.kind.entries") : words.text("dataModel.kind.listOf", { kind: dataModelKindText(node.items, words) });
+      return node.items.kind === "object"
+        ? words.text("dataModel.kind.entries")
+        : words.text("dataModel.kind.listOf", { kind: dataModelKindText(node.items, words) });
     case "file":
       return words.text("dataModel.kind.file");
     case "null":
@@ -158,7 +166,10 @@ export function dataModelNotesHtml(notes: readonly DataModelNote[] | undefined):
 
 /** What a row's filter matches: its path, label, component and kind. */
 export function dataModelSearchText(node: DataModelNode, words: BuilderWords = ENGLISH_WORDS): string {
-  return [node.path, node.label, node.componentId, node.componentType, dataModelKindText(node, words)].filter(Boolean).join(" ").toLowerCase();
+  return [node.path, node.label, node.componentId, node.componentType, dataModelKindText(node, words)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 }
 
 export function isDataModelProblem(note: DataModelNote): boolean {
@@ -200,15 +211,32 @@ export function applyDataModelDepths(container: ParentNode): void {
   }
 }
 
-export function dataModelRowHtml(node: DataModelNode, depth: number, selectable: boolean, selected: string | undefined, words: BuilderWords = ENGLISH_WORDS): string {
+export function dataModelRowHtml(
+  node: DataModelNode,
+  depth: number,
+  selectable: boolean,
+  selected: string | undefined,
+  words: BuilderWords = ENGLISH_WORDS
+): string {
   const canSelect = selectable && node.componentId !== undefined;
   const key = canSelect
     ? `<button type="button" class="dm-key" data-model-select="${esc(node.componentId!)}" title="${esc(words.text("dataModel.select", { id: node.componentId! }))}">${esc(node.key)}</button>`
     : `<code class="dm-key">${esc(node.key)}</code>`;
   const problem = node.notes?.some(isDataModelProblem) ?? false;
-  const required = node.required ? `<span class="dm-required">${esc(words.text("dataModel.required"))}</span>` : node.requiredWhen ? `<span class="dm-required">${esc(words.text("dataModel.requiredWhen"))}</span>` : "";
-  const id = node.componentId !== undefined && node.componentId !== node.key ? `<span class="dm-text">${words.html("dataModel.idLabel", { id: `<code>${esc(node.componentId)}</code>` })}</span>` : "";
-  const type = node.componentType ? `<span class="dm-text">${esc(node.componentType)}</span>` : node.implicit ? `<span class="dm-text">${esc(words.text("dataModel.noContainer"))}</span>` : "";
+  const required = node.required
+    ? `<span class="dm-required">${esc(words.text("dataModel.required"))}</span>`
+    : node.requiredWhen
+      ? `<span class="dm-required">${esc(words.text("dataModel.requiredWhen"))}</span>`
+      : "";
+  const id =
+    node.componentId !== undefined && node.componentId !== node.key
+      ? `<span class="dm-text">${words.html("dataModel.idLabel", { id: `<code>${esc(node.componentId)}</code>` })}</span>`
+      : "";
+  const type = node.componentType
+    ? `<span class="dm-text">${esc(node.componentType)}</span>`
+    : node.implicit
+      ? `<span class="dm-text">${esc(words.text("dataModel.noContainer"))}</span>`
+      : "";
   return `<li class="dm-row" data-model-row="${esc(node.path)}" data-model-search="${esc(dataModelSearchText(node, words))}" data-dm-depth="${depth}"${node.componentId !== undefined && node.componentId === selected ? ' aria-current="true"' : ""}>
       <div class="dm-line">${key}<span class="dm-chip${problem ? " dm-chip--problem" : ""}">${esc(dataModelKindText(node, words))}</span>${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${id}${type}</div>
       ${dataModelNotesHtml(node.notes)}
@@ -232,10 +260,20 @@ function trailingButtonCount(content: readonly ComponentNode[]): number {
 // --- focus across a results repaint -------------------------------------------------
 
 /** The results' buttons a repaint puts focus back on, by their data attribute. */
-export const DATA_MODEL_IMPORT_FOCUS_KEYS = ["modelAdd", "modelBuild", "modelReplace", "modelReplaceCancel", "modelReplaceConfirm"] as const;
+export const DATA_MODEL_IMPORT_FOCUS_KEYS = [
+  "modelAdd",
+  "modelBuild",
+  "modelReplace",
+  "modelReplaceCancel",
+  "modelReplaceConfirm"
+] as const;
 
 /** Which of `names` the focused button in `[data-model-results]` carries, as `name=value`. */
-export function focusedResultsKey(scope: ParentNode, active: Element | null, names: readonly string[]): string | undefined {
+export function focusedResultsKey(
+  scope: ParentNode,
+  active: Element | null,
+  names: readonly string[]
+): string | undefined {
   const region = scope.querySelector("[data-model-results]");
   if (!(active instanceof HTMLElement) || !region?.contains(active)) {
     return undefined;
@@ -354,7 +392,9 @@ export class DataModelImporter {
     if (!controller || !read?.ok) {
       return undefined;
     }
-    return compareDataModels(formDataModel(controller), read.model, { hasType: (type) => controller.hasComponentType(type) });
+    return compareDataModels(formDataModel(controller), read.model, {
+      hasType: (type) => controller.hasComponentType(type)
+    });
   }
 
   // --- drawing --------------------------------------------------------------------
@@ -396,7 +436,14 @@ export class DataModelImporter {
       }
       const read = this.result();
       const auto = readAs.querySelector<HTMLOptionElement>('option[value="auto"]');
-      const label = read?.ok ? this.words.text("data.import.autoDetected", { kind: read.detected === "schema" ? this.words.text("data.import.schema") : this.words.text("data.import.sampleKind") }) : this.words.text("data.import.auto");
+      const label = read?.ok
+        ? this.words.text("data.import.autoDetected", {
+            kind:
+              read.detected === "schema"
+                ? this.words.text("data.import.schema")
+                : this.words.text("data.import.sampleKind")
+          })
+        : this.words.text("data.import.auto");
       if (auto && auto.textContent !== label) {
         auto.textContent = label;
       }
@@ -404,11 +451,16 @@ export class DataModelImporter {
     const error = scope.querySelector<HTMLElement>("[data-model-input-error]");
     if (error) {
       const read = this.result();
-      const message = read && !read.ok && !read.empty ? `${read.error ?? this.words.text("data.import.cannotRead")}${read.line !== undefined ? ` ${this.words.text("data.import.lineColumn", { line: read.line, column: read.column ?? 1 })}` : ""}` : "";
+      const message =
+        read && !read.ok && !read.empty
+          ? `${read.error ?? this.words.text("data.import.cannotRead")}${read.line !== undefined ? ` ${this.words.text("data.import.lineColumn", { line: read.line, column: read.column ?? 1 })}` : ""}`
+          : "";
       if (error.textContent !== message) {
         error.textContent = message;
       }
-      scope.querySelector<HTMLTextAreaElement>("[data-model-input]")?.setAttribute("aria-invalid", message === "" ? "false" : "true");
+      scope
+        .querySelector<HTMLTextAreaElement>("[data-model-input]")
+        ?.setAttribute("aria-invalid", message === "" ? "false" : "true");
     }
   }
 
@@ -421,7 +473,16 @@ export class DataModelImporter {
     const read = this.result();
     const form = formDataModel(controller);
     const canBuild = this.host.canBuild();
-    const key = JSON.stringify(["import", this.words.locale ?? "", canBuild, this.host.selectsRows(), this.confirmingReplace, this.readAsValue, this.readText, form]);
+    const key = JSON.stringify([
+      "import",
+      this.words.locale ?? "",
+      canBuild,
+      this.host.selectsRows(),
+      this.confirmingReplace,
+      this.readAsValue,
+      this.readText,
+      form
+    ]);
     if (!read || !read.ok) {
       return { key, html: "" };
     }
@@ -449,7 +510,10 @@ export class DataModelImporter {
             .map((entry) => dataModelRowHtml(entry.form!, 0, this.host.selectsRows(), undefined, w))
             .join("")}</ul></details>`
         : "";
-    return { key, html: `${modelNotes}<p class="dm-counts" data-model-counts>${esc(w.text("data.import.summary", { summary }))}</p><ul class="dm-rows" data-model-rows>${rows}</ul>${only}${this.actionsHtml(controller, form, comparison)}` };
+    return {
+      key,
+      html: `${modelNotes}<p class="dm-counts" data-model-counts>${esc(w.text("data.import.summary", { summary }))}</p><ul class="dm-rows" data-model-rows>${rows}</ul>${only}${this.actionsHtml(controller, form, comparison)}`
+    };
   }
 
   private rowHtml(controller: BuilderController, entry: DataModelComparisonEntry): string {
@@ -468,7 +532,9 @@ export class DataModelImporter {
           ? `<span class="dm-chip dm-chip--approx" title="${esc(w.text("data.import.chip.approxTitle"))}">${esc(w.text("data.import.chip.approx"))}</span>`
           : "";
     const required = node.required ? `<span class="dm-required">${esc(w.text("dataModel.required"))}</span>` : "";
-    const hidden = entry.hidden ? `<span class="dm-text">${esc(w.plural("dataModel.hidden", entry.hidden))}</span>` : "";
+    const hidden = entry.hidden
+      ? `<span class="dm-text">${esc(w.plural("dataModel.hidden", entry.hidden))}</span>`
+      : "";
     const notes = [...(node.notes ?? [])];
     if (entry.status === "new" && entry.fit !== "exact") {
       // Why a new place is approximate or left out: what its mapping says.
@@ -500,7 +566,13 @@ export class DataModelImporter {
         </div>`;
     }
     if (!dataModelHasPlaces(form)) {
-      const buildable = comparison.entries.filter((entry) => entry.status === "new" && entry.fit !== "unsupported" && !entry.path.includes(".") && !entry.path.includes("[")).length;
+      const buildable = comparison.entries.filter(
+        (entry) =>
+          entry.status === "new" &&
+          entry.fit !== "unsupported" &&
+          !entry.path.includes(".") &&
+          !entry.path.includes("[")
+      ).length;
       return `<div class="dm-actions"><button type="button" class="btn primary" data-model-build${buildable === 0 ? " disabled" : ""}>${esc(w.text("data.import.build"))}</button></div>`;
     }
     const top = new Set(comparison.entries.filter((entry) => entry.status === "new").map((entry) => entry.path));
@@ -632,7 +704,10 @@ export class DataModelImporter {
     const w = this.words;
     this.host.announce(
       read?.ok
-        ? w.text("data.import.read.announce", { kind: read.readAs === "schema" ? w.text("data.import.schema") : w.text("data.import.sampleKind"), places: w.plural("dataModel.places", [...dataModelPlaces(read.model)].length) })
+        ? w.text("data.import.read.announce", {
+            kind: read.readAs === "schema" ? w.text("data.import.schema") : w.text("data.import.sampleKind"),
+            places: w.plural("dataModel.places", [...dataModelPlaces(read.model)].length)
+          })
         : read && !read.empty
           ? w.text("data.import.read.failed")
           : ""
@@ -652,7 +727,10 @@ export class DataModelImporter {
     // cap counts characters and a character is at most four bytes, so only a file past that many
     // bytes is refused here; the exact count is readDataModelInput's, once the text is in.
     if (file.size > MAX_DATA_MODEL_INPUT * 4) {
-      this.statusText = this.words.text("dataModel.input.tooBig", { kb: Math.round(file.size / 1024), mb: MAX_DATA_MODEL_INPUT / 1024 / 1024 });
+      this.statusText = this.words.text("dataModel.input.tooBig", {
+        kb: Math.round(file.size / 1024),
+        mb: MAX_DATA_MODEL_INPUT / 1024 / 1024
+      });
       this.host.announce(this.statusText);
       this.host.paint();
       input.value = "";
@@ -706,7 +784,9 @@ export class DataModelImporter {
         this.host.announce(this.statusText);
         this.host.built({ action, source: read.readAs, ids: result.ids, skipped }, this.statusText);
       } else {
-        this.statusText = w.text("data.import.refused", { error: result.error ?? w.text("data.import.refusedDefault") });
+        this.statusText = w.text("data.import.refused", {
+          error: result.error ?? w.text("data.import.refusedDefault")
+        });
         this.host.announce(this.statusText);
       }
       this.host.paint();
@@ -727,7 +807,12 @@ export class DataModelImporter {
         () => {
           const committed = controller.snapshot();
           const formModel = dataModelFromForm(committed, { locale: controller.currentLocale(), classify });
-          const plan = planAddMissing(committed, formModel, compareDataModels(formModel, model, { hasType: options.hasType }), options);
+          const plan = planAddMissing(
+            committed,
+            formModel,
+            compareDataModels(formModel, model, { hasType: options.hasType }),
+            options
+          );
           skipped = plan.skipped;
           return plan.entries;
         },
@@ -738,7 +823,11 @@ export class DataModelImporter {
     if (!ran) {
       // The prompt this build waits behind, as it stood: one the author answered, or another
       // action took over, is not this build's any more.
-      this.heldBuild = hold(holds(() => controller.unsavedChangesPrompt() !== undefined), () => controller.unsavedChangesPrompt()?.componentId, () => controller.unsavedChangesPrompt()?.action);
+      this.heldBuild = hold(
+        holds(() => controller.unsavedChangesPrompt() !== undefined),
+        () => controller.unsavedChangesPrompt()?.componentId,
+        () => controller.unsavedChangesPrompt()?.action
+      );
       this.statusText = this.words.text("data.import.held");
       this.host.announce(this.statusText);
       this.host.paint();

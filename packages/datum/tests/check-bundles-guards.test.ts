@@ -50,7 +50,9 @@ function run(guardFiles: Record<string, string>, base: Record<string, number> = 
   for (const [name, text] of Object.entries(guardFiles)) {
     writeFileSync(join(root, "scripts", "guards", name), text);
   }
-  const out = execFileSync(process.execPath, ["--input-type=module", "-e", DRIVER, root, JSON.stringify(base)], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", DRIVER, root, JSON.stringify(base)], {
+    encoding: "utf8"
+  });
   return JSON.parse(out) as { names: string[]; budgets: Record<string, number>; problems: string[] };
 }
 
@@ -76,7 +78,10 @@ describe("check-bundles guard plug-ins", () => {
   });
 
   it("reports a guard that throws or exports no function", () => {
-    const result = run({ "boom.mjs": `export default () => { throw new Error("bad"); };`, "none.mjs": `export const budgets = {};` });
+    const result = run({
+      "boom.mjs": `export default () => { throw new Error("bad"); };`,
+      "none.mjs": `export const budgets = {};`
+    });
     expect(result.problems).toEqual(["guards/boom.mjs threw: bad", "guards/none.mjs has no default-exported function"]);
   });
 
@@ -114,7 +119,12 @@ describe("the entry and its core chunk", () => {
     const files = ["datum-form.js", "datum-form-core-AAAAAAAA.js", "datum-form-pdf-service-BBBBBBBB.js"];
     const problems: string[] = [];
     const read = (name: string): string => readFileSync(join(dist, name), "utf8");
-    const readers = bundleReaders({ dist, files, read, expect: (ok: boolean, message: string) => ok || problems.push(message) });
+    const readers = bundleReaders({
+      dist,
+      files,
+      read,
+      expect: (ok: boolean, message: string) => ok || problems.push(message)
+    });
     expect(readers.coreOf("datum-form")).toEqual(["datum-form-core-AAAAAAAA.js"]);
     expect(readers.coreOf("datum-builder")).toEqual([]);
     expect(readers.entryText("datum-form.js")).toBe(`${"a".repeat(1024)}\n${"b".repeat(2048)}`);
@@ -164,8 +174,12 @@ describe("the Print workspace guard (18)", () => {
   });
 
   it("fails the surface in the builder's entry or its core chunk, or in the renderer", () => {
-    expect(run({ ...good(), "datum-builder-core-CCCCCCCC.js": SURFACE }).join("\n")).toMatch(/datum-builder\.js \(with its core chunk\) carries the Print workspace/);
-    expect(run({ ...good(), "datum-form.js": SURFACE }).join("\n")).toMatch(/datum-form\.js \(with its core chunk\) carries the builder's Print workspace/);
+    expect(run({ ...good(), "datum-builder-core-CCCCCCCC.js": SURFACE }).join("\n")).toMatch(
+      /datum-builder\.js \(with its core chunk\) carries the Print workspace/
+    );
+    expect(run({ ...good(), "datum-form.js": SURFACE }).join("\n")).toMatch(
+      /datum-form\.js \(with its core chunk\) carries the builder's Print workspace/
+    );
   });
 
   it("fails a missing chunk and one over its budget", () => {
@@ -173,6 +187,11 @@ describe("the Print workspace guard (18)", () => {
     delete files["datum-builder-print-surface-AAAAAAAA.js"];
     expect(run(files).join("\n")).toMatch(/exactly one datum-builder-\*\.js chunk should carry the Print workspace/);
     const budget = PRINT_BUDGETS_KB[0]![1] as number;
-    expect(run({ ...good(), "datum-builder-print-surface-AAAAAAAA.js": SURFACE + "x".repeat(Math.ceil((budget + 1) * 1024)) }).join("\n")).toMatch(/over its \d+ KB budget/);
+    expect(
+      run({
+        ...good(),
+        "datum-builder-print-surface-AAAAAAAA.js": SURFACE + "x".repeat(Math.ceil((budget + 1) * 1024))
+      }).join("\n")
+    ).toMatch(/over its \d+ KB budget/);
   });
 });

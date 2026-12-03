@@ -5,7 +5,12 @@ import { BuilderController } from "../form-engine/builder/controller/builder-con
 import type { GenerateOptions } from "../form-engine/builder/data-model/index.js";
 import type { BuilderTextCatalog } from "../form-engine/builder/logic/builder-texts.js";
 import { bindableComponents } from "../form-engine/builder/pdf-designer/pdf-designer.js";
-import { createAddPopover, createPreviewDialog, fillReportHtml, layoutLine } from "../form-engine/builder/pdf-designer/pdf-designer-panels.js";
+import {
+  createAddPopover,
+  createPreviewDialog,
+  fillReportHtml,
+  layoutLine
+} from "../form-engine/builder/pdf-designer/pdf-designer-panels.js";
 import {
   pdfLayoutConditionFindings,
   pdfLayoutOrderInWords,
@@ -15,7 +20,11 @@ import {
 } from "../form-engine/builder/pdf-designer/layout-conditions.js";
 import { planTemplateFormFields, templateFieldBoxesHtml } from "../form-engine/builder/pdf-designer/template-mode.js";
 import { createTemplatePageViewer } from "../form-engine/builder/pdf-designer/template-pages.js";
-import { PDF_DOCUMENT_COMPONENT_TYPE, type PdfConfiguration, type PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.js";
+import {
+  PDF_DOCUMENT_COMPONENT_TYPE,
+  type PdfConfiguration,
+  type PdfGeneratedLayout
+} from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { PdfFillReport, PdfTemplateFieldInfo, PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
 import type { RenderFormPdfResult } from "../form-engine/render/pdf/pdf-service.js";
@@ -62,40 +71,72 @@ function generated(id: string, name: string, when?: PdfGeneratedLayout["when"]):
       id: "document",
       type: PDF_DOCUMENT_COMPONENT_TYPE,
       configuration: {},
-      children: { body: [{ id: "f", type: "pdf-field", configuration: { componentId: "province" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "f", type: "pdf-field", configuration: { componentId: "province" } }],
+        header: [],
+        footer: []
+      }
     },
     ...(when !== undefined ? { when } : {})
   };
 }
 
-const QUEBEC = { kind: "binary", operator: "eq", left: { kind: "path", path: "province" }, right: { kind: "literal", value: "QC" } } as never;
+const QUEBEC = {
+  kind: "binary",
+  operator: "eq",
+  left: { kind: "path", path: "province" },
+  right: { kind: "literal", value: "QC" }
+} as never;
 
 describe("the PDF layout conditions' words follow the host's catalog", () => {
-  const context = (extra: Partial<PdfLayoutConditionContext> = {}): PdfLayoutConditionContext => ({ formRoot: FORM, locale: "en", ...extra });
+  const context = (extra: Partial<PdfLayoutConditionContext> = {}): PdfLayoutConditionContext => ({
+    formRoot: FORM,
+    locale: "en",
+    ...extra
+  });
 
   it("reads the rule label, the order, the findings and the Rules tab's place from the catalog", () => {
     expect(pdfLayoutRuleDescriptors("pdf-document", FR_OPTIONS)[0]!.label).toBe("Imprimer cette mise en page lorsque");
     expect(pdfLayoutRuleDescriptors("pdf-document")[0]!.label).toBe("Print this layout when");
 
     const standard: PdfConfiguration = { layouts: [generated("standard", "Standard")], defaultLayoutId: "standard" };
-    expect(pdfLayoutOrderInWords(context({ locale: "fr", textCatalog: FR }), standard)).toBe("Aucune condition : Standard imprime par défaut.");
-    expect(pdfLayoutOrderInWords(context(), standard)).toBe("No layout has a condition: a download that names none prints Standard, the default.");
+    expect(pdfLayoutOrderInWords(context({ locale: "fr", textCatalog: FR }), standard)).toBe(
+      "Aucune condition : Standard imprime par défaut."
+    );
+    expect(pdfLayoutOrderInWords(context(), standard)).toBe(
+      "No layout has a condition: a download that names none prints Standard, the default."
+    );
 
-    const undeclared: PdfConfiguration = { layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")] };
+    const undeclared: PdfConfiguration = {
+      layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")]
+    };
     expect(pdfLayoutConditionFindings(context({ locale: "fr", textCatalog: FR }), undeclared)).toEqual([
-      expect.objectContaining({ code: "pdf-layout.no-default", message: "Aucun défaut : \"Quebec copy\" imprime si aucune condition ne tient." })
+      expect.objectContaining({
+        code: "pdf-layout.no-default",
+        message: 'Aucun défaut : "Quebec copy" imprime si aucune condition ne tient.'
+      })
     ]);
 
-    const placed: PdfConfiguration = { layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")], defaultLayoutId: "standard" };
-    expect(pdfLayoutRulesNote(context({ locale: "fr", textCatalog: FR }), placed, "quebec")).toContain("Sa condition est essayée 1st sur 1 ; Standard imprime.");
-    expect(pdfLayoutRulesNote(context(), placed, "quebec")).toContain("Its condition is tried 1st of 1; when none holds, Standard prints.");
+    const placed: PdfConfiguration = {
+      layouts: [generated("quebec", "Quebec copy", QUEBEC), generated("standard", "Standard")],
+      defaultLayoutId: "standard"
+    };
+    expect(pdfLayoutRulesNote(context({ locale: "fr", textCatalog: FR }), placed, "quebec")).toContain(
+      "Sa condition est essayée 1st sur 1 ; Standard imprime."
+    );
+    expect(pdfLayoutRulesNote(context(), placed, "quebec")).toContain(
+      "Its condition is tried 1st of 1; when none holds, Standard prints."
+    );
   });
 });
 
 describe("the template planner and the schematic read the host's catalog", () => {
   it("words a skipped field's reason and an unresolved field box's title from the catalog", () => {
     const controller = new BuilderController({ initialRoot: FORM });
-    const options: GenerateOptions = { hasType: (type) => controller.hasComponentType(type), template: (type) => controller.componentTemplate(type) };
+    const options: GenerateOptions = {
+      hasType: (type) => controller.hasComponentType(type),
+      template: (type) => controller.componentTemplate(type)
+    };
     const button: PdfTemplateFieldInfo = { name: "Send", kind: "button", readOnly: false, required: false };
     const english = planTemplateFormFields([button], FORM, bindableComponents(FORM, "en"), options);
     expect(english.skipped).toEqual([{ pdfField: "Send", reason: "A button holds no answer." }]);
@@ -104,7 +145,16 @@ describe("the template planner and the schematic read the host's catalog", () =>
 
     const inspection = {
       pages: [{ index: 1, width: 612, height: 792 }],
-      fields: [{ name: "Name", kind: "text", readOnly: false, required: false, page: 1, rect: { x: 10, y: 10, width: 100, height: 20 } }]
+      fields: [
+        {
+          name: "Name",
+          kind: "text",
+          readOnly: false,
+          required: false,
+          page: 1,
+          rect: { x: 10, y: 10, width: 100, height: 20 }
+        }
+      ]
     } as unknown as PdfTemplateInfo;
     const html = templateFieldBoxesHtml(inspection, 1, {
       unresolved: new Map([["Name", "Old name"]]),
@@ -117,8 +167,12 @@ describe("the template planner and the schematic read the host's catalog", () =>
 
 describe("the preview dialog, the add popover, the page viewer and the report read the host's catalog", () => {
   it("shows the overridden words on each surface, English unchanged without a catalog", () => {
-    expect(layoutLine({ layoutChoice: "open" } as never, { layoutName: "Standard" }, FR_OPTIONS)).toBe("Standard, the open layout");
-    expect(fillReportHtml([{ pdfField: "Name", status: "missing" } as PdfFillReport], undefined)).toContain("Name: missing");
+    expect(layoutLine({ layoutChoice: "open" } as never, { layoutName: "Standard" }, FR_OPTIONS)).toBe(
+      "Standard, the open layout"
+    );
+    expect(fillReportHtml([{ pdfField: "Name", status: "missing" } as PdfFillReport], undefined)).toContain(
+      "Name: missing"
+    );
 
     const dialog = document.createElement("dialog");
     const preview = createPreviewDialog(dialog, { locale: () => "fr", textCatalog: () => FR });
@@ -163,8 +217,13 @@ describe("the preview dialog, the add popover, the page viewer and the report re
       locale: () => "fr",
       textCatalog: () => FR
     });
-    viewer.setDocument({ pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo, undefined);
+    viewer.setDocument(
+      { pages: [{ index: 1, width: 612, height: 792 }], fields: [] } as unknown as PdfTemplateInfo,
+      undefined
+    );
     expect(viewer.element.querySelector("[data-pages-status]")?.textContent).toBe("Pages vierges");
-    expect(viewer.element.querySelector("svg.dpd-page__overlay")?.getAttribute("aria-label")).toBe("Page 1 : glisser pour dessiner une zone");
+    expect(viewer.element.querySelector("svg.dpd-page__overlay")?.getAttribute("aria-label")).toBe(
+      "Page 1 : glisser pour dessiner une zone"
+    );
   });
 });

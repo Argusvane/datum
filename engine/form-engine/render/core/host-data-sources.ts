@@ -39,13 +39,13 @@ export function resolveThroughDataSourceSet(
       values: { ...lookup.values }
     })
   ).then((result) => {
-      // A source that ran and answered nothing has failed; `undefined` would read as "no
-      // source here" and bring the author's inline list back.
-      if (result === undefined || result === null) {
-        throw new Error(`The data source "${sourceId}" answered nothing`);
-      }
-      return result;
-    });
+    // A source that ran and answered nothing has failed; `undefined` would read as "no
+    // source here" and bring the author's inline list back.
+    if (result === undefined || result === null) {
+      throw new Error(`The data source "${sourceId}" answered nothing`);
+    }
+    return result;
+  });
 }
 
 /**
@@ -96,7 +96,10 @@ export function withDataSourceTimeout<T>(promise: Promise<T>, ms: number, source
     return promise;
   }
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`The data source "${sourceId}" did not answer within ${ms} ms`)), ms);
+    const timer = setTimeout(
+      () => reject(new Error(`The data source "${sourceId}" did not answer within ${ms} ms`)),
+      ms
+    );
     promise.then(
       (value) => {
         clearTimeout(timer);

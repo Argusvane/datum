@@ -1,7 +1,12 @@
 import definition from "../../fixtures/endpoint-fixture.definition.json" with { type: "json" };
 
 /** The section-5 fixture form: the one every endpoint vector uses and the program vectors start from. */
-export const BASE_DEFINITION = definition as unknown as { id: string; version: string; root: Record<string, unknown>; journey: unknown };
+export const BASE_DEFINITION = definition as unknown as {
+  id: string;
+  version: string;
+  root: Record<string, unknown>;
+  journey: unknown;
+};
 
 /** A deep copy of the fixture form's root component, safe for a vector to edit. */
 export function baseRoot(): Record<string, unknown> {

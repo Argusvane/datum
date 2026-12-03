@@ -1,6 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { hostCase, type CapabilityModule, type CaseContext, type Probe, type ProbeContext, type ProbeOutcome } from "../case.js";
+import {
+  hostCase,
+  type CapabilityModule,
+  type CaseContext,
+  type Probe,
+  type ProbeContext,
+  type ProbeOutcome
+} from "../case.js";
 import { contains, outermostTag, pkiStatus, randomNonce, timeStampRequest } from "../crypto/tsa-der.js";
 import { check, expectEqual, expectHeader, expectStatus } from "../expect.js";
 import { TransportError, type Reply } from "../http.js";
@@ -28,15 +35,27 @@ const TSA_ROUTE: Probe = {
   async run(context: ProbeContext): Promise<ProbeOutcome> {
     let reply: Reply;
     try {
-      reply = await context.probe("POST", `${context.target.baseUrl}${context.target.tsaPath}`, { contentType: "text/plain", body: "x" });
+      reply = await context.probe("POST", `${context.target.baseUrl}${context.target.tsaPath}`, {
+        contentType: "text/plain",
+        body: "x"
+      });
     } catch (error) {
-      if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
       throw error;
     }
     if (reply.status === 404) {
-      return { status: "missing", message: `the timestamp server is off or elsewhere (POST ${reply.path} -> 404): switch it on for this test deployment, pass --tsa-path, or leave tsa out of --capabilities` };
+      return {
+        status: "missing",
+        message: `the timestamp server is off or elsewhere (POST ${reply.path} -> 404): switch it on for this test deployment, pass --tsa-path, or leave tsa out of --capabilities`
+      };
     }
-    return reply.status === 415 ? { status: "ok", message: "the timestamp server is on" } : { status: "unknown", message: `POST ${reply.path} as text/plain -> ${reply.status}, not 415; the cases will tell` };
+    return reply.status === 415
+      ? { status: "ok", message: "the timestamp server is on" }
+      : {
+          status: "unknown",
+          message: `POST ${reply.path} as text/plain -> ${reply.status}, not 415; the cases will tell`
+        };
   }
 };
 
@@ -56,7 +75,11 @@ export const TSA: CapabilityModule = {
         const reply = await stamp(context, timeStampRequest(digest, nonce));
         expectStatus(reply, 200);
         expectEqual(reply.mediaType(), REPLY, "the media type");
-        check(expectHeader(reply, "Cache-Control").includes("no-store"), () => `Cache-Control is ${JSON.stringify(reply.header("Cache-Control"))}, expected no-store in ${reply.describe()}`);
+        check(
+          expectHeader(reply, "Cache-Control").includes("no-store"),
+          () =>
+            `Cache-Control is ${JSON.stringify(reply.header("Cache-Control"))}, expected no-store in ${reply.describe()}`
+        );
         const status = pkiStatus(reply.body);
         check(status === 0 || status === 1, () => `PKIStatus ${status}, expected 0 or 1 in ${reply.describe()}`);
         // The token's TSTInfo carries the digest and the nonce as sent.
@@ -87,7 +110,10 @@ export const TSA: CapabilityModule = {
         const query = timeStampRequest(sha256(Uint8Array.of(1)), Uint8Array.of(10));
         const cookie = await stamp(context, query, { Cookie: "JSESSIONID=datum-tck" });
         expectStatus(cookie, 403, "a browser session cookie");
-        const wrongType = await context.http.send("POST", context.target.tsaPath, { contentType: "application/octet-stream", body: query });
+        const wrongType = await context.http.send("POST", context.target.tsaPath, {
+          contentType: "application/octet-stream",
+          body: query
+        });
         expectStatus(wrongType, 415, "another content type");
       }
     }),
@@ -96,14 +122,21 @@ export const TSA: CapabilityModule = {
       capability: "tsa",
       order: 1504,
       oracle: "TsaContract#theCertificatesArePublic",
-      expects: "GET <tsa-path>/certificates and /certificate -> 200 PEM (-----BEGIN CERTIFICATE-----); /certificate?format=der -> 200 application/pkix-cert, one DER element starting with a SEQUENCE (0x30)",
+      expects:
+        "GET <tsa-path>/certificates and /certificate -> 200 PEM (-----BEGIN CERTIFICATE-----); /certificate?format=der -> 200 application/pkix-cert, one DER element starting with a SEQUENCE (0x30)",
       async run(context) {
         const all = await context.http.get(`${context.target.tsaPath}/certificates`);
         expectStatus(all, 200, "certificates");
-        check(all.text().includes("-----BEGIN CERTIFICATE-----"), () => `/certificates holds no PEM certificate: ${all.describe()}`);
+        check(
+          all.text().includes("-----BEGIN CERTIFICATE-----"),
+          () => `/certificates holds no PEM certificate: ${all.describe()}`
+        );
         const chain = await context.http.get(`${context.target.tsaPath}/certificate`);
         expectStatus(chain, 200, "certificate");
-        check(chain.text().includes("-----BEGIN CERTIFICATE-----"), () => `/certificate holds no PEM certificate: ${chain.describe()}`);
+        check(
+          chain.text().includes("-----BEGIN CERTIFICATE-----"),
+          () => `/certificate holds no PEM certificate: ${chain.describe()}`
+        );
         const der = await context.http.get(`${context.target.tsaPath}/certificate?format=der`);
         expectStatus(der, 200, "certificate?format=der");
         expectEqual(der.mediaType(), "application/pkix-cert", "the media type");

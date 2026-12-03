@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * it. A module spec that came from the attribute has its origin checked again as the module is
  * about to be imported.
  */
-const loads = vi.hoisted(() => ({ wasm: [] as string[], pdf: [] as string[], integrity: [] as (string | undefined)[] }));
+const loads = vi.hoisted(() => ({
+  wasm: [] as string[],
+  pdf: [] as string[],
+  integrity: [] as (string | undefined)[]
+}));
 vi.mock("../src/wasm-loader.ts", async (importActual) => {
   const actual = await importActual<typeof import("../src/wasm-loader.js")>();
   return {
@@ -69,7 +73,11 @@ function element(attributes: Record<string, string>): { el: DatumFormElement; er
 
 describe("an origin-bound attribute's URL is resolved once", () => {
   it("keeps the absolute URL it checked, so a <base> added later does not move the sandbox or the PDF module", async () => {
-    const { el, errors } = element({ wasm: "./modules/datum-wasm.js", pdf: "modules/datum-pdf.js", "validate-url": "./api/check" });
+    const { el, errors } = element({
+      wasm: "./modules/datum-wasm.js",
+      pdf: "modules/datum-pdf.js",
+      "validate-url": "./api/check"
+    });
     expect(errors).toEqual([]);
     const own = new URL("./modules/datum-wasm.js", document.baseURI).href;
     expect(new URL(own).origin).toBe(location.origin);
@@ -90,10 +98,17 @@ describe("an origin-bound attribute's URL is resolved once", () => {
   });
 
   it("checks an attribute's module origin again right before importing it", async () => {
-    const { el, errors } = element({ "allow-origins": OTHER, wasm: `${OTHER}/datum-wasm.js`, pdf: `${OTHER}/datum-pdf.js` });
+    const { el, errors } = element({
+      "allow-origins": OTHER,
+      wasm: `${OTHER}/datum-wasm.js`,
+      pdf: `${OTHER}/datum-pdf.js`
+    });
     expect(errors).toEqual([]);
     // allow-origins is gone without the attribute being judged again (as it would be): the load itself refuses.
-    vi.spyOn(el as unknown as { allowOriginsChanged(value: string | null): void }, "allowOriginsChanged").mockImplementation(() => undefined);
+    vi.spyOn(
+      el as unknown as { allowOriginsChanged(value: string | null): void },
+      "allowOriginsChanged"
+    ).mockImplementation(() => undefined);
     el.removeAttribute("allow-origins");
     expect(el.wasm).toBe(`${OTHER}/datum-wasm.js`);
     el.dataSources = { countries: [{ value: "CA", label: "Canada" }] };

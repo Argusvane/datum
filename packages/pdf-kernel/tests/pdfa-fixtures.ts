@@ -4,12 +4,24 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, StandardFonts } from "@cantoo/pdf-lib";
 import * as fontkit from "fontkit";
-import { DEFAULT_PDF_TYPOGRAPHY, base64ToBytes, bytesToBase64, type PdfAttachment, type PdfBlock, type PdfDocument, type PdfFontResource } from "@argusvane/datum-engine/render";
+import {
+  DEFAULT_PDF_TYPOGRAPHY,
+  base64ToBytes,
+  bytesToBase64,
+  type PdfAttachment,
+  type PdfBlock,
+  type PdfDocument,
+  type PdfFontResource
+} from "@argusvane/datum-engine/render";
 import { RED_PNG_BASE64, document, fonts, paragraph } from "./helpers.js";
 
 /** pdf.js's CMYK profile with its device class set to "prtr": PDF/A wants an output or monitor profile, and the file is a scanner one. */
 export function cmykProfile(): Uint8Array {
-  const path = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "iccs", "CGATS001Compat-v2-micro.icc");
+  const path = join(
+    dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")),
+    "iccs",
+    "CGATS001Compat-v2-micro.icc"
+  );
   const bytes = new Uint8Array(readFileSync(path));
   bytes.set([0x70, 0x72, 0x74, 0x72], 12);
   return bytes;
@@ -20,7 +32,14 @@ export const CFF_FAMILY = "Noto Sans Canadian Aboriginal";
 /** A CFF-flavoured OpenType face (Noto Sans Canadian Aboriginal, OFL, `tests/fixtures`): syllabics only, no Latin. */
 export function cffFont(): PdfFontResource {
   const path = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "NotoSansCanadianAboriginal-Regular.otf");
-  return { id: "noto-cans", family: CFF_FAMILY, weight: 400, style: "normal", data: bytesToBase64(new Uint8Array(readFileSync(path))), coverage: ["Cans"] };
+  return {
+    id: "noto-cans",
+    family: CFF_FAMILY,
+    weight: 400,
+    style: "normal",
+    data: bytesToBase64(new Uint8Array(readFileSync(path))),
+    coverage: ["Cans"]
+  };
 }
 
 /** nēhiyawēwin, the Cree language, in Plains Cree syllabics. */
@@ -38,7 +57,12 @@ export function syllabicsDocument(overrides: Partial<PdfDocument> = {}): PdfDocu
   return document(
     [
       { id: "h", kind: "heading", level: 1, runs: [{ text: "Syllabics" }] },
-      { id: "p", kind: "paragraph", role: "P", runs: [{ text: "Plains Cree: " }, { text: SYLLABICS, family: CFF_FAMILY }, { text: " (2026)" }] },
+      {
+        id: "p",
+        kind: "paragraph",
+        role: "P",
+        runs: [{ text: "Plains Cree: " }, { text: SYLLABICS, family: CFF_FAMILY }, { text: " (2026)" }]
+      },
       paragraph("q", `Extended: ${EXTENDED_SYLLABICS} (2026)`)
     ],
     {
@@ -56,7 +80,10 @@ export async function withParentTreeKids(template: Uint8Array): Promise<Uint8Arr
   const root = pdf.catalog.lookup(PDFName.of("StructTreeRoot"), PDFDict);
   const tree = root.lookup(PDFName.of("ParentTree"), PDFDict);
   const nums = tree.lookup(PDFName.of("Nums"), PDFArray);
-  const keys = nums.asArray().filter((entry): entry is PDFNumber => entry instanceof PDFNumber).map((entry) => entry.asNumber());
+  const keys = nums
+    .asArray()
+    .filter((entry): entry is PDFNumber => entry instanceof PDFNumber)
+    .map((entry) => entry.asNumber());
   const leaf = pdf.context.register(pdf.context.obj({ Nums: nums, Limits: [Math.min(...keys), Math.max(...keys)] }));
   tree.delete(PDFName.of("Nums"));
   tree.set(PDFName.of("Kids"), pdf.context.obj([leaf]));
@@ -64,12 +91,67 @@ export async function withParentTreeKids(template: Uint8Array): Promise<Uint8Arr
 }
 
 export const WIDGETS: PdfBlock[] = [
-  { id: "w1", kind: "widget", label: "First name", field: { name: "first", kind: "text", value: "Ada", required: true, maxLength: 40, tooltip: "Given name" } },
-  { id: "w2", kind: "widget", label: "Notes", field: { name: "notes", kind: "multiline", value: "Line one\nLine two" } },
-  { id: "w3", kind: "widget", label: "I agree", labelPosition: "after", field: { name: "agree", kind: "checkbox", value: true } },
-  { id: "w4", kind: "widget", label: "Colour", field: { name: "colour", kind: "radio", value: "g", options: [{ value: "r", label: "Red" }, { value: "g", label: "Green" }] } },
-  { id: "w5", kind: "widget", label: "Country", field: { name: "country", kind: "dropdown", value: "CA", options: [{ value: "CA", label: "Canada" }, { value: "FR", label: "France" }] } },
-  { id: "w6", kind: "widget", label: "Toppings", field: { name: "toppings", kind: "listbox", value: ["a"], options: [{ value: "a", label: "Olives" }, { value: "b", label: "Onions" }] } },
+  {
+    id: "w1",
+    kind: "widget",
+    label: "First name",
+    field: { name: "first", kind: "text", value: "Ada", required: true, maxLength: 40, tooltip: "Given name" }
+  },
+  {
+    id: "w2",
+    kind: "widget",
+    label: "Notes",
+    field: { name: "notes", kind: "multiline", value: "Line one\nLine two" }
+  },
+  {
+    id: "w3",
+    kind: "widget",
+    label: "I agree",
+    labelPosition: "after",
+    field: { name: "agree", kind: "checkbox", value: true }
+  },
+  {
+    id: "w4",
+    kind: "widget",
+    label: "Colour",
+    field: {
+      name: "colour",
+      kind: "radio",
+      value: "g",
+      options: [
+        { value: "r", label: "Red" },
+        { value: "g", label: "Green" }
+      ]
+    }
+  },
+  {
+    id: "w5",
+    kind: "widget",
+    label: "Country",
+    field: {
+      name: "country",
+      kind: "dropdown",
+      value: "CA",
+      options: [
+        { value: "CA", label: "Canada" },
+        { value: "FR", label: "France" }
+      ]
+    }
+  },
+  {
+    id: "w6",
+    kind: "widget",
+    label: "Toppings",
+    field: {
+      name: "toppings",
+      kind: "listbox",
+      value: ["a"],
+      options: [
+        { value: "a", label: "Olives" },
+        { value: "b", label: "Onions" }
+      ]
+    }
+  },
   { id: "w7", kind: "widget", label: "Signature", field: { name: "sig", kind: "signature" } }
 ];
 
@@ -83,7 +165,14 @@ export function archivalDocument(overrides: Partial<PdfDocument> = {}): PdfDocum
       ...WIDGETS
     ],
     {
-      metadata: { title: "Fixture & <title>", lang: "en", textDirection: "ltr", author: "Ada", subject: "Smoke", keywords: ["a", "b"] },
+      metadata: {
+        title: "Fixture & <title>",
+        lang: "en",
+        textDirection: "ltr",
+        author: "Ada",
+        subject: "Smoke",
+        keywords: ["a", "b"]
+      },
       resources: { images: { logo: { type: "image/png", data: RED_PNG_BASE64 } } },
       typography: { ...DEFAULT_PDF_TYPOGRAPHY, fallbacks: { Arab: "sans-serif", Hebr: "sans-serif" } },
       conformance: { pdfa: "2b" },
@@ -104,7 +193,10 @@ export const SUBMISSION: PdfAttachment = {
 export async function pdfLibTemplate(conformance: "1B" | "2B", intent: "srgb" | "cmyk" = "srgb"): Promise<Uint8Array> {
   const pdf = await PDFDocument.create({ updateMetadata: false });
   pdf.registerFontkit(fontkit as never);
-  const font = await pdf.embedFont(base64ToBytes((await fonts())[0]!.data), { subset: true, customName: "FixtureFont" });
+  const font = await pdf.embedFont(base64ToBytes((await fonts())[0]!.data), {
+    subset: true,
+    customName: "FixtureFont"
+  });
   const page = pdf.addPage([400, 400]);
   page.drawText("Fixture template", { x: 20, y: 370, size: 14, font });
   const form = pdf.getForm();
@@ -115,7 +207,11 @@ export async function pdfLibTemplate(conformance: "1B" | "2B", intent: "srgb" | 
   pdf.setProducer("fixture");
   pdf.setCreationDate(new Date("2026-01-01T00:00:00Z"));
   pdf.setModificationDate(new Date("2026-01-01T00:00:00Z"));
-  pdf.convertToPDFA(intent === "cmyk" ? { conformance, iccProfile: cmykProfile(), outputConditionIdentifier: "CGATS TR 001", colorComponents: 4 } : { conformance });
+  pdf.convertToPDFA(
+    intent === "cmyk"
+      ? { conformance, iccProfile: cmykProfile(), outputConditionIdentifier: "CGATS TR 001", colorComponents: 4 }
+      : { conformance }
+  );
   return pdf.save({ useObjectStreams: false, updateFieldAppearances: false, objectsPerTick: Infinity });
 }
 

@@ -52,7 +52,9 @@ describe("stripSourceMaps", () => {
     const dist = fakeDist();
     writeFileSync(join(dist, "datum-wasm.js"), 'const s = "//# sourceMappingURL=a.map";\nexport{s};\n');
     stripSourceMaps(dist);
-    expect(readFileSync(join(dist, "datum-wasm.js"), "utf8")).toBe('const s = "//# sourceMappingURL=a.map";\nexport{s};\n');
+    expect(readFileSync(join(dist, "datum-wasm.js"), "utf8")).toBe(
+      'const s = "//# sourceMappingURL=a.map";\nexport{s};\n'
+    );
   });
 });
 

@@ -17,7 +17,10 @@ export interface CommandResult {
 }
 
 /** Runs `datum-binding-check` (or another copy of the shim) and resolves to its exit code and output, whatever the code. */
-export async function runCommand(args: string[], options: { bin?: string; cwd?: string; env?: Record<string, string> } = {}): Promise<CommandResult> {
+export async function runCommand(
+  args: string[],
+  options: { bin?: string; cwd?: string; env?: Record<string, string> } = {}
+): Promise<CommandResult> {
   try {
     const done = await exec(process.execPath, [options.bin ?? BIN, ...args], {
       cwd: options.cwd ?? PACKAGE_ROOT,
@@ -27,14 +30,20 @@ export async function runCommand(args: string[], options: { bin?: string; cwd?: 
     return { code: 0, stdout: done.stdout, stderr: done.stderr };
   } catch (error) {
     const failed = error as { code?: number; stdout?: string; stderr?: string };
-    return { code: typeof failed.code === "number" ? failed.code : -1, stdout: failed.stdout ?? "", stderr: failed.stderr ?? "" };
+    return {
+      code: typeof failed.code === "number" ? failed.code : -1,
+      stdout: failed.stdout ?? "",
+      stderr: failed.stderr ?? ""
+    };
   }
 }
 
 /** Whether Playwright is installed here and has a Chromium to launch (CI installs the suite's packages but no browser). */
 export function hasChromium(): boolean {
   try {
-    const playwright = createRequire(join(PACKAGE_ROOT, "package.json"))("playwright") as { chromium: { executablePath(): string } };
+    const playwright = createRequire(join(PACKAGE_ROOT, "package.json"))("playwright") as {
+      chromium: { executablePath(): string };
+    };
     return existsSync(playwright.chromium.executablePath());
   } catch {
     return false;

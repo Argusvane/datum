@@ -24,7 +24,23 @@ import { unsafeSVG } from "lit-html/directives/unsafe-svg.js";
 // `unsafeHTML` is the engine's own (Datum's sanitized static markup), not in the binding's `lit`: it
 // parses its string as template HTML, through lit-html's Trusted Types policy, where an `.innerHTML`
 // property binding is a raw string sink a `require-trusted-types-for 'script'` page refuses.
-export { createRef, Directive, directive, html, ifDefined, live, noChange, nothing, PartType, ref, render, repeat, svg, unsafeHTML, unsafeSVG };
+export {
+  createRef,
+  Directive,
+  directive,
+  html,
+  ifDefined,
+  live,
+  noChange,
+  nothing,
+  PartType,
+  ref,
+  render,
+  repeat,
+  svg,
+  unsafeHTML,
+  unsafeSVG
+};
 export type { ElementPart, RenderOptions, SVGTemplateResult, TemplateResult } from "lit-html";
 export type { PartInfo } from "lit-html/directive.js";
 export type { Ref, RefOrCallback } from "lit-html/directives/ref.js";

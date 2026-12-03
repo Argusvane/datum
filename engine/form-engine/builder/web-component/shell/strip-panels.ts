@@ -7,9 +7,21 @@ import type { BuilderWords, BuilderTextKey } from "../../logic/builder-texts.js"
 import { escapeHtml } from "../../../render/core/escape-html.js";
 import type { IconSet } from "../../../render/icons/icon-set.js";
 import type { DatumIconName } from "../../../render/icons/icon-names.js";
-import { CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG, chromePanelLoaded, loadChromePanel } from "../chrome-panel-loader.js";
-import { VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG, loadVariablesPanel, variablesPanelLoaded } from "../variables-panel-loader.js";
-import { TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG, loadTestsPanel, testsPanelLoaded } from "../tests-panel-loader.js";
+import {
+  CHROME_PANEL_TAG as DATUM_BUILDER_CHROME_PANEL_TAG,
+  chromePanelLoaded,
+  loadChromePanel
+} from "../chrome-panel-loader.js";
+import {
+  VARIABLES_PANEL_TAG as DATUM_BUILDER_VARIABLES_PANEL_TAG,
+  loadVariablesPanel,
+  variablesPanelLoaded
+} from "../variables-panel-loader.js";
+import {
+  TESTS_PANEL_TAG as DATUM_BUILDER_TESTS_PANEL_TAG,
+  loadTestsPanel,
+  testsPanelLoaded
+} from "../tests-panel-loader.js";
 import type { RememberedPanel } from "../panel-memory.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import type { BuilderWorkspace } from "./workspace-ids.js";
@@ -41,20 +53,52 @@ export interface ShellPanel {
 
 export const SHELL_PANELS: readonly ShellPanel[] = [
   // "Form settings", not "Form": the Form workspace's tab has that name.
-  { id: "form", short: true, glyph: "form-panel", marker: "data-form-panel-item", remembered: true, workspaces: ["form", "journeys", "pdf"] },
-  { id: "chrome", short: true, glyph: "chrome-panel", marker: "data-chrome-panel-item", remembered: true, workspaces: ["form"] },
+  {
+    id: "form",
+    short: true,
+    glyph: "form-panel",
+    marker: "data-form-panel-item",
+    remembered: true,
+    workspaces: ["form", "journeys", "pdf"]
+  },
+  {
+    id: "chrome",
+    short: true,
+    glyph: "chrome-panel",
+    marker: "data-chrome-panel-item",
+    remembered: true,
+    workspaces: ["form"]
+  },
   // Form reaches the palette from the rail's All components; a designer, which has no rail, from here.
   { id: "components", short: true, glyph: "components-panel", remembered: true, workspaces: ["journeys", "pdf"] },
   // The form's fields beside a journey's step: offered while the Step view is up (`fieldsOffered`).
   { id: "fields", glyph: "fields-panel", marker: "data-fields-panel-item", remembered: true, workspaces: ["journeys"] },
   { id: "outline", glyph: "outline-panel", remembered: true, workspaces: ["form", "logic", "journeys", "pdf"] },
-  { id: "variables", glyph: "variables-panel", marker: "data-variables-panel-item", remembered: true, workspaces: ["logic", "data", "journeys", "pdf", "print"] },
+  {
+    id: "variables",
+    glyph: "variables-panel",
+    marker: "data-variables-panel-item",
+    remembered: true,
+    workspaces: ["logic", "data", "journeys", "pdf", "print"]
+  },
   // The form's scenarios: the same on every workspace, because tests are the form's. Remembered by
   // `persist-panels`; the panel then skips its opening run (see `restored` in adoptLazyPanel).
-  { id: "tests", glyph: "tests-panel", marker: "data-tests-panel-item", remembered: true, workspaces: ["form", "logic", "data", "journeys", "pdf", "print"] },
+  {
+    id: "tests",
+    glyph: "tests-panel",
+    marker: "data-tests-panel-item",
+    remembered: true,
+    workspaces: ["form", "logic", "data", "journeys", "pdf", "print"]
+  },
   { id: "view", glyph: "view-panel", remembered: true, workspaces: ["form"] },
   // The builder's own settings: what the author tries the form with, never the form itself.
-  { id: "settings", glyph: "settings-panel", marker: "data-settings-panel-item", remembered: true, workspaces: ["form", "logic", "data", "languages", "journeys", "pdf", "print"] }
+  {
+    id: "settings",
+    glyph: "settings-panel",
+    marker: "data-settings-panel-item",
+    remembered: true,
+    workspaces: ["form", "logic", "data", "languages", "journeys", "pdf", "print"]
+  }
 ];
 
 /** The panel open when the shell first draws. */
@@ -77,7 +121,9 @@ export const WORKSPACE_DEFAULT_PANEL: Readonly<Record<BuilderWorkspace, DatumBui
 };
 
 /** The shell's own panels, the only ones `persist-panels` puts back (see savePanels). */
-export const REMEMBERED_PANELS: readonly RememberedPanel[] = SHELL_PANELS.flatMap((panel) => (panel.remembered ? [panel.id] : []));
+export const REMEMBERED_PANELS: readonly RememberedPanel[] = SHELL_PANELS.flatMap((panel) =>
+  panel.remembered ? [panel.id] : []
+);
 
 /** The ids a strip click may open besides a host's own panels. */
 export const STRIP_PANEL_IDS: ReadonlySet<string> = new Set(SHELL_PANELS.map((panel) => panel.id));
@@ -153,7 +199,9 @@ export function panelShort(panel: ShellPanel, words: BuilderWords): string {
 /** The strip's own items, in order. */
 export function stripItems(icons: IconSet, words: BuilderWords): string {
   return SHELL_PANELS.map(
-    (panel) => `<button type="button" class="strip-btn" role="tab" data-panel="${panel.id}" aria-selected="${panel.id === INITIAL_PANEL}"
+    (
+      panel
+    ) => `<button type="button" class="strip-btn" role="tab" data-panel="${panel.id}" aria-selected="${panel.id === INITIAL_PANEL}"
               aria-controls="side" data-tip="${escapeHtml(panelTitle(panel, words))}" data-tip-side="end" aria-label="${escapeHtml(panelLabel(panel, words))}" data-workspaces="${panel.workspaces.join(" ")}"${panel.marker ? ` ${panel.marker}` : ""}>${glyphSlot(icons, panel.glyph)}<span class="strip-label" aria-hidden="true">${escapeHtml(panelShort(panel, words))}</span></button>`
   ).join("\n            ");
 }

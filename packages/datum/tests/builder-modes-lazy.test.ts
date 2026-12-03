@@ -15,8 +15,10 @@ const control = vi.hoisted(() => ({
   pdfCalls: 0,
   journeyCalls: 0,
   /** While set, the loaders answer through these instead of the real chunk, and say nothing is loaded yet. */
-  holdPdf: undefined as undefined | { promise: Promise<unknown>; resolve: () => void; reject: (error: unknown) => void },
-  holdJourney: undefined as undefined | { promise: Promise<unknown>; resolve: () => void; reject: (error: unknown) => void }
+  holdPdf: undefined as
+    undefined | { promise: Promise<unknown>; resolve: () => void; reject: (error: unknown) => void },
+  holdJourney: undefined as
+    undefined | { promise: Promise<unknown>; resolve: () => void; reject: (error: unknown) => void }
 }));
 
 vi.mock("../../../engine/form-engine/builder/pdf-designer/pdf-mode-loader.ts", async (importOriginal) => {
@@ -85,21 +87,29 @@ function layout(id: string, name: string): PdfGeneratedLayout {
 
 function fullDefinition(): FormDefinition {
   const definition = sampleDefinition();
-  definition.pdf = { layouts: [layout("letter", "Letter")], defaultLayout: "letter" } as NonNullable<FormDefinition["pdf"]>;
+  definition.pdf = { layouts: [layout("letter", "Letter")], defaultLayout: "letter" } as NonNullable<
+    FormDefinition["pdf"]
+  >;
   definition.journey = {
     journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }]
   } as NonNullable<FormDefinition["journey"]>;
   return definition;
 }
 
-function create(setup?: (element: DatumFormBuilderElement) => void, definition: FormDefinition = fullDefinition()): DatumFormBuilderElement {
+function create(
+  setup?: (element: DatumFormBuilderElement) => void,
+  definition: FormDefinition = fullDefinition()
+): DatumFormBuilderElement {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   setup?.(element);
   return element;
 }
 
-async function mount(setup?: (element: DatumFormBuilderElement) => void, definition?: FormDefinition): Promise<DatumFormBuilderElement> {
+async function mount(
+  setup?: (element: DatumFormBuilderElement) => void,
+  definition?: FormDefinition
+): Promise<DatumFormBuilderElement> {
   const element = create(setup, definition);
   document.body.append(element);
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
@@ -116,7 +126,7 @@ afterEach(() => {
 
 // Each case mounts a whole builder; a busy machine takes several seconds over one.
 describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 20000 }, () => {
-  it("fetches neither mode for features=\"-pdf -journeys\", and passes the definition's layouts and journeys through", async () => {
+  it('fetches neither mode for features="-pdf -journeys", and passes the definition\'s layouts and journeys through', async () => {
     const definition = fullDefinition();
     const element = await mount((el) => {
       el.setAttribute("features", "-pdf -journeys");
@@ -253,7 +263,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     await hold("pdf");
     const errors: string[] = [];
     const element = create((el) => el.setAttribute("features", "-journeys"));
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     document.body.append(element);
     control.holdPdf!.reject(new Error("chunk missing"));
     await until(() => errors.length > 0);
@@ -270,7 +282,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     await hold("journey");
     const errors: Array<{ message: string; cause: unknown }> = [];
     const element = create((el) => el.setAttribute("features", "-pdf"));
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     document.body.append(element);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
     const cause = new Error("journeys chunk missing");
@@ -300,7 +314,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     await hold("pdf");
     const errors: string[] = [];
     const element = create((el) => el.setAttribute("features", "-journeys"));
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     document.body.append(element);
     control.holdPdf!.reject(new Error("chunk missing"));
     await until(() => errors.length > 0);
@@ -317,7 +333,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
 
   it("reports a mode that throws as it registers, with no unhandled rejection", async () => {
     let fail = true;
-    const actual = (await vi.importActual("../../../engine/form-engine/builder/pdf-designer/pdf-builder-mode.ts")) as Record<string, unknown>;
+    const actual = (await vi.importActual(
+      "../../../engine/form-engine/builder/pdf-designer/pdf-builder-mode.ts"
+    )) as Record<string, unknown>;
     const throwing = {
       ...actual,
       createPdfBuilderMode: (...args: unknown[]) => {
@@ -330,7 +348,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     control.holdPdf = { promise: Promise.resolve(throwing), resolve: () => undefined, reject: () => undefined };
     const errors: string[] = [];
     const element = create((el) => el.setAttribute("features", "-journeys"));
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     document.body.append(element);
     await until(() => errors.length > 0);
     expect(errors[0]).toBe("The PDF side could not be loaded");
@@ -378,10 +398,14 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     (definition.pdf!.layouts![0]! as { when?: unknown }).when = "fullName";
     const element = await mount(undefined, definition);
     const changes: Array<{ mode: string; reason: string }> = [];
-    element.addEventListener("datum-builder-change", (event) => changes.push((event as CustomEvent<{ mode: string; reason: string }>).detail));
+    element.addEventListener("datum-builder-change", (event) =>
+      changes.push((event as CustomEvent<{ mode: string; reason: string }>).detail)
+    );
     element.controller!.renameId("fullName", "applicantName");
     await until(() => changes.some((change) => change.mode === "journeys"));
-    expect(changes.map((change) => `${change.mode}:${change.reason}`)).toEqual(expect.arrayContaining(["pdf:layouts", "journeys:form-rename"]));
+    expect(changes.map((change) => `${change.mode}:${change.reason}`)).toEqual(
+      expect.arrayContaining(["pdf:layouts", "journeys:form-rename"])
+    );
     expect(element.definition.journey!.journeys![0]!.pages[0]!.components).toEqual(["applicantName"]);
     expect((element.definition.pdf!.layouts![0]! as { when?: unknown }).when).toBe("applicantName");
     const renamed = JSON.stringify(element.definition);
@@ -405,7 +429,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     await settle();
     expect(control.pdfCalls + control.journeyCalls).toBe(0);
     const journeyChanges: string[] = [];
-    element.addEventListener("datum-journey-change", (event) => journeyChanges.push((event as CustomEvent<{ reason: string }>).detail.reason));
+    element.addEventListener("datum-journey-change", (event) =>
+      journeyChanges.push((event as CustomEvent<{ reason: string }>).detail.reason)
+    );
     element.controller!.renameId("fullName", "applicantName");
     await until(() => journeyChanges.length > 0);
     expect(journeyChanges).toEqual(["form-rename"]);
@@ -423,7 +449,9 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
     await hold("journey");
     const errors: string[] = [];
     const element = create((el) => el.setAttribute("features", "-pdf"));
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     document.body.append(element);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
     control.holdJourney!.reject(new Error("chunk missing"));
@@ -449,38 +477,44 @@ describe("<datum-form-builder>'s PDF and Journeys modes as chunks", { timeout: 2
   });
 });
 
-describe("the PDF layouts alone (workspaces=\"pdf\") while the PDF mode's chunk loads or fails", { timeout: 20000 }, () => {
-  it("shows a loading card instead of the form editor, then the failure card with Retry; there is no pdfMode meanwhile", async () => {
-    await hold("pdf");
-    const errors: string[] = [];
-    const element = pdfAlone();
-    element.definition = fullDefinition();
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
-    document.body.append(element);
-    await until(() => element.builder !== undefined);
-    const status = (): HTMLElement => element.shadowRoot!.querySelector<HTMLElement>("[data-mode-status]")!;
-    // Loading: no form editor, a status card.
-    expect(element.builder!.hidden).toBe(true);
-    expect(status().hidden).toBe(false);
-    expect(status().querySelector('[data-mode-loading="pdf"]')?.getAttribute("role")).toBe("status");
-    // Nothing to drive meanwhile: the mode is the API, and it is not there yet.
-    expect(element.pdfMode).toBeUndefined();
+describe(
+  'the PDF layouts alone (workspaces="pdf") while the PDF mode\'s chunk loads or fails',
+  { timeout: 20000 },
+  () => {
+    it("shows a loading card instead of the form editor, then the failure card with Retry; there is no pdfMode meanwhile", async () => {
+      await hold("pdf");
+      const errors: string[] = [];
+      const element = pdfAlone();
+      element.definition = fullDefinition();
+      element.addEventListener("datum-error", (event) =>
+        errors.push((event as CustomEvent<{ message: string }>).detail.message)
+      );
+      document.body.append(element);
+      await until(() => element.builder !== undefined);
+      const status = (): HTMLElement => element.shadowRoot!.querySelector<HTMLElement>("[data-mode-status]")!;
+      // Loading: no form editor, a status card.
+      expect(element.builder!.hidden).toBe(true);
+      expect(status().hidden).toBe(false);
+      expect(status().querySelector('[data-mode-loading="pdf"]')?.getAttribute("role")).toBe("status");
+      // Nothing to drive meanwhile: the mode is the API, and it is not there yet.
+      expect(element.pdfMode).toBeUndefined();
 
-    control.holdPdf!.reject(new Error("chunk missing"));
-    await until(() => errors.length > 0);
-    expect(errors[0]).toBe("The PDF side could not be loaded");
-    expect(element.builder!.hidden).toBe(true);
-    expect(status().querySelector('[data-mode-loading="pdf"]')).toBeNull();
-    const card = status().querySelector<HTMLElement>('[data-mode-failed="pdf"]');
-    expect(card?.getAttribute("role")).toBe("alert");
-    expect(card?.textContent).toContain("The layouts didn't load.");
-    expect(element.pdfMode).toBeUndefined();
+      control.holdPdf!.reject(new Error("chunk missing"));
+      await until(() => errors.length > 0);
+      expect(errors[0]).toBe("The PDF side could not be loaded");
+      expect(element.builder!.hidden).toBe(true);
+      expect(status().querySelector('[data-mode-loading="pdf"]')).toBeNull();
+      const card = status().querySelector<HTMLElement>('[data-mode-failed="pdf"]');
+      expect(card?.getAttribute("role")).toBe("alert");
+      expect(card?.textContent).toContain("The layouts didn't load.");
+      expect(element.pdfMode).toBeUndefined();
 
-    control.holdPdf = undefined;
-    card!.querySelector<HTMLButtonElement>('[data-mode-retry="pdf"]')!.click();
-    await until(() => element.pdfMode !== undefined);
-    await until(() => element.builder!.mode === "pdf");
-    expect(element.builder!.hidden).toBe(false);
-    expect(status().hidden).toBe(true);
-  });
-});
+      control.holdPdf = undefined;
+      card!.querySelector<HTMLButtonElement>('[data-mode-retry="pdf"]')!.click();
+      await until(() => element.pdfMode !== undefined);
+      await until(() => element.builder!.mode === "pdf");
+      expect(element.builder!.hidden).toBe(false);
+      expect(status().hidden).toBe(true);
+    });
+  }
+);

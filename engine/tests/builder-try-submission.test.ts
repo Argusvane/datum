@@ -8,7 +8,13 @@ import {
   trySubmissionReference
 } from "../form-engine/builder/controller/try-submission.js";
 import { BuilderPreviewRuntime } from "../form-engine/builder/preview/builder-preview-runtime.js";
-import { checkAnswerErrors, checkAnswers, describeProblems, tryPanelHtml, type TryPanelView } from "../form-engine/builder/web-component/try-it.js";
+import {
+  checkAnswerErrors,
+  checkAnswers,
+  describeProblems,
+  tryPanelHtml,
+  type TryPanelView
+} from "../form-engine/builder/web-component/try-it.js";
 import { FormEventType } from "../form-engine/core/events/event-types.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
@@ -51,13 +57,23 @@ describe("Submitting in Try it settings", () => {
   it("keep each value to what it may be, the rest from the base", () => {
     const base = normalizeTrySubmission({ outcome: "refuse", receipt: { title: "Merci" } });
     const next = normalizeTrySubmission(
-      { delayMs: 20_000, outcome: "nope" as never, afterAccept: "readonly", receipt: { kind: "info", placement: ["bottom", "top", "side"] as never } },
+      {
+        delayMs: 20_000,
+        outcome: "nope" as never,
+        afterAccept: "readonly",
+        receipt: { kind: "info", placement: ["bottom", "top", "side"] as never }
+      },
       base
     );
     expect(next.outcome).toBe("refuse");
     expect(next.delayMs).toBe(10_000);
     expect(next.afterAccept).toBe("readonly");
-    expect(next.receipt).toEqual({ ...DEFAULT_TRY_SUBMISSION.receipt, title: "Merci", kind: "info", placement: ["top", "bottom"] });
+    expect(next.receipt).toEqual({
+      ...DEFAULT_TRY_SUBMISSION.receipt,
+      title: "Merci",
+      kind: "info",
+      placement: ["top", "bottom"]
+    });
     expect(normalizeTrySubmission({ delayMs: -5 }).delayMs).toBe(0);
     expect(normalizeTrySubmission({ delayMs: "250" as never }).delayMs).toBe(250);
     expect(normalizeTrySubmission({ delayMs: Number.NaN }).delayMs).toBe(800);
@@ -133,7 +149,9 @@ describe("the browser's checks", () => {
     const options = { locale: "en", required: new Map([["fullName", true]]), hidden: () => false };
     const errors = checkAnswerErrors(root(), {}, options);
     expect(errors).toEqual([expect.objectContaining({ code: "required", componentId: "fullName" })]);
-    expect(checkAnswers(root(), {}, options)).toEqual([expect.objectContaining({ componentId: "fullName", label: "Full name" })]);
+    expect(checkAnswers(root(), {}, options)).toEqual([
+      expect.objectContaining({ componentId: "fullName", label: "Full name" })
+    ]);
     expect(checkAnswerErrors(root(), {}, { ...options, hidden: (id) => id === "fullName" })).toEqual([]);
   });
 });
@@ -154,7 +172,8 @@ describe("the Try it panel's markup", () => {
     const match = new RegExp(`<(\\w+)[^>]*\\s${attribute}(?=[=\\s>])[^>]*>([\\s\\S]*?)</\\1>`).exec(html);
     return (match?.[2] ?? "").replace(/<[^>]+>/g, "").trim();
   };
-  const tagOf = (html: string, attribute: string): string => new RegExp(`<[^>]*\\s${attribute}(?=[=\\s>])[^>]*>`).exec(html)?.[0] ?? "";
+  const tagOf = (html: string, attribute: string): string =>
+    new RegExp(`<[^>]*\\s${attribute}(?=[=\\s>])[^>]*>`).exec(html)?.[0] ?? "";
 
   it("says the last submit in a polite status", () => {
     const at = new Date("2026-10-06T14:05:12Z");
@@ -196,7 +215,11 @@ describe("the panel's wording", () => {
         content: [{ id: "code", type: "text", configuration: { label: "Code", patternMessage: "Use five digits" } }]
       }
     } as unknown as ComponentNode;
-    const [problem] = describeProblems(tree, [{ code: "pattern", componentId: "code", stage: "client", source: "client" }], "en");
+    const [problem] = describeProblems(
+      tree,
+      [{ code: "pattern", componentId: "code", stage: "client", source: "client" }],
+      "en"
+    );
     expect(problem?.message).toBe("Use five digits");
   });
 });

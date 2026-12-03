@@ -25,7 +25,18 @@
  * tools; `features="all agent"` turns it on. {@link formFeatureOn} is the one place that rule is
  * read, so no caller can take an absent list for "agent on".
  */
-export const FORM_FEATURES = ["journeys", "print", "translations", "data-sources", "drafts", "server-validation", "signing", "pdf", "wasm", "agent"] as const;
+export const FORM_FEATURES = [
+  "journeys",
+  "print",
+  "translations",
+  "data-sources",
+  "drafts",
+  "server-validation",
+  "signing",
+  "pdf",
+  "wasm",
+  "agent"
+] as const;
 
 export type FormFeature = (typeof FORM_FEATURES)[number];
 
@@ -101,7 +112,9 @@ function words(raw: string): string[] {
  * nothing rather than from `all`.
  */
 export function parseFormFeatures(input: FormFeaturesInput): ParsedFormFeatures {
-  const tokens = (typeof input === "string" ? words(input) : input.flatMap((token) => words(token))).map((token) => token.toLowerCase());
+  const tokens = (typeof input === "string" ? words(input) : input.flatMap((token) => words(token))).map((token) =>
+    token.toLowerCase()
+  );
   const named = new Set<FormFeature>();
   const excluded = new Set<FormFeature>();
   const unknown: string[] = [];

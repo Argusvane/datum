@@ -3,9 +3,26 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { parseCssRules, styleRules } from "../form-engine/render/core/css-rules.js";
 import { chromeFeature } from "../form-engine/render/live/chrome.js";
-import { DATUM_CHOICE_CSS, DATUM_DARK_CSS, DATUM_DARK_TOKENS, DATUM_TOKENS } from "../form-engine/render/live/datum/default-tokens.js";
-import { DATUM_STYLES, DATUM_DRAWN_CONTROLS, datumCss, datumFormClass, datumTokenRule } from "../form-engine/render/live/datum/css.js";
-import { FORM_TOKEN_NAMES, FORM_TOKENS, formTokenFallback, formTokenNamesOfTier, formTokenSpec } from "../form-engine/render/live/datum/tokens.js";
+import {
+  DATUM_CHOICE_CSS,
+  DATUM_DARK_CSS,
+  DATUM_DARK_TOKENS,
+  DATUM_TOKENS
+} from "../form-engine/render/live/datum/default-tokens.js";
+import {
+  DATUM_STYLES,
+  DATUM_DRAWN_CONTROLS,
+  datumCss,
+  datumFormClass,
+  datumTokenRule
+} from "../form-engine/render/live/datum/css.js";
+import {
+  FORM_TOKEN_NAMES,
+  FORM_TOKENS,
+  formTokenFallback,
+  formTokenNamesOfTier,
+  formTokenSpec
+} from "../form-engine/render/live/datum/tokens.js";
 import { createDatumChromeFiles } from "../form-engine/render/live/datum/chrome-files.js";
 import { definitionOf, mounted, unmountAll } from "./live-datum-parts-kit.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
@@ -77,11 +94,17 @@ describe("the Datum token manifest", () => {
       const spec = formTokenSpec(site.name);
       expect(spec, site.name).toBeDefined();
       if (!site.nested && site.fallback !== spec?.fallback && !perProperty.has(site.name)) {
-        disagreements.push(`${site.name}: manifest ${JSON.stringify(spec?.fallback)}, sheet ${JSON.stringify(site.fallback)}`);
+        disagreements.push(
+          `${site.name}: manifest ${JSON.stringify(spec?.fallback)}, sheet ${JSON.stringify(site.fallback)}`
+        );
       }
     }
     expect(disagreements).toEqual([]);
-    const direct = new Set(readSites(DATUM_STYLES).filter((site) => !site.nested).map((site) => site.name));
+    const direct = new Set(
+      readSites(DATUM_STYLES)
+        .filter((site) => !site.nested)
+        .map((site) => site.name)
+    );
     for (const spec of FORM_TOKENS.filter((entry) => !READ_BY_LAYOUT.includes(entry.name))) {
       expect(direct.has(spec.name), spec.name).toBe(true);
     }
@@ -120,7 +143,9 @@ describe("Datum's default tokens", () => {
   });
 
   it("set every base colour in the dark set, so no light fallback shows through", () => {
-    const colours = FORM_TOKENS.filter((spec) => spec.tier === "base" && spec.group === "palette").map((spec) => spec.name);
+    const colours = FORM_TOKENS.filter((spec) => spec.tier === "base" && spec.group === "palette").map(
+      (spec) => spec.name
+    );
     const set = new Set([...Object.keys(DATUM_TOKENS), ...Object.keys(DATUM_DARK_TOKENS)]);
     for (const name of colours) {
       expect(set.has(name), name).toBe(true);
@@ -158,7 +183,9 @@ describe("the Datum stylesheet", () => {
 
   it("reads a field's state and the form's mode from the renderer's hooks", () => {
     expect(DATUM_STYLES).toContain(":where([data-invalid]) .datum-form__affix");
-    expect(DATUM_STYLES).toContain(':where(.datum-form:not([data-mode="readonly"])) .datum-form__control--text:where(:disabled)');
+    expect(DATUM_STYLES).toContain(
+      ':where(.datum-form:not([data-mode="readonly"])) .datum-form__control--text:where(:disabled)'
+    );
     expect(DATUM_STYLES).toContain('.datum-form[data-mode="readonly"] .datum-form__control--text:disabled');
     expect(DATUM_STYLES).not.toContain("datum-form--readonly");
     expect(DATUM_STYLES).not.toContain("datum-form__field--invalid");
@@ -222,17 +249,28 @@ describe("datumCss and datumFormClass", () => {
   it("names the form's classes: the dark palette's and one per drawn control", () => {
     expect(datumFormClass({ colorScheme: "light" })).toBe("datum-form datum-form--error-icon-drawn");
     expect(datumFormClass({ colorScheme: "dark" })).toBe("datum-form datum-form--dark datum-form--error-icon-drawn");
-    expect(datumFormClass({ colorScheme: "light" }, { choiceMarks: "drawn", selectChevron: "drawn", errorIcon: "native" }, "extra")).toBe(
-      "datum-form datum-form--choice-marks-drawn datum-form--select-chevron-drawn extra"
-    );
+    expect(
+      datumFormClass(
+        { colorScheme: "light" },
+        { choiceMarks: "drawn", selectChevron: "drawn", errorIcon: "native" },
+        "extra"
+      )
+    ).toBe("datum-form datum-form--choice-marks-drawn datum-form--select-chevron-drawn extra");
     expect(DATUM_DRAWN_CONTROLS).toEqual({ choiceMarks: "native", selectChevron: "native", errorIcon: "drawn" });
   });
 });
 
 describe("the renderer adopts the Datum sheet", () => {
-  const def = definitionOf([{ id: "name", type: "text", configuration: { label: "Name" } }], {}, { chrome: { frame: "paper" } });
+  const def = definitionOf(
+    [{ id: "name", type: "text", configuration: { label: "Name" } }],
+    {},
+    { chrome: { frame: "paper" } }
+  );
 
-  const sheets = (root: ShadowRoot): string => Array.from(root.querySelectorAll("style[data-datum-live]")).map((style) => style.textContent ?? "").join("\n");
+  const sheets = (root: ShadowRoot): string =>
+    Array.from(root.querySelectorAll("style[data-datum-live]"))
+      .map((style) => style.textContent ?? "")
+      .join("\n");
 
   it("as the binding's css, with the form element wearing the Datum classes", async () => {
     const m = await mounted(def, { features: [chromeFeature()] });
@@ -261,8 +299,13 @@ describe("the renderer adopts the Datum sheet", () => {
   });
 
   it("is the slice of the binding createDatumChromeFiles makes", () => {
-    const parts = createDatumChromeFiles({ css: { tokens: { "color-accent": "#123456" } }, drawn: { choiceMarks: "drawn" } });
+    const parts = createDatumChromeFiles({
+      css: { tokens: { "color-accent": "#123456" } },
+      drawn: { choiceMarks: "drawn" }
+    });
     expect(parts.css).toContain("--color-accent: #123456;");
-    expect(parts.formClass({ colorScheme: "light", locale: "en" })).toBe("datum-form datum-form--choice-marks-drawn datum-form--error-icon-drawn");
+    expect(parts.formClass({ colorScheme: "light", locale: "en" })).toBe(
+      "datum-form datum-form--choice-marks-drawn datum-form--error-icon-drawn"
+    );
   });
 });

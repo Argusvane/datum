@@ -40,18 +40,33 @@ export interface FrameOption {
  * binding adds, `DatumBinding.frames`). A definition may name a frame only a binding that is no
  * longer mounted drew; the form is then drawn in the default frame.
  */
-export function isKnownFrame(id: string, ...own: ReadonlyArray<Readonly<Record<string, unknown>> | undefined>): boolean {
-  return id === SEAMLESS_FRAME_ID || BUILTIN_FRAME_IDS.includes(id) || own.some((frames) => frames !== undefined && Object.hasOwn(frames, id));
+export function isKnownFrame(
+  id: string,
+  ...own: ReadonlyArray<Readonly<Record<string, unknown>> | undefined>
+): boolean {
+  return (
+    id === SEAMLESS_FRAME_ID ||
+    BUILTIN_FRAME_IDS.includes(id) ||
+    own.some((frames) => frames !== undefined && Object.hasOwn(frames, id))
+  );
 }
 
 /**
  * The frames a picker offers, labelled for `locale`: the built-ins in their order (a frame under
  * a built-in id relabels it in place), then `own` — the frames a binding adds.
  */
-export function frameOptions(own: Readonly<Record<string, FormFrameDefinition>> | undefined, locale = "en"): FrameOption[] {
+export function frameOptions(
+  own: Readonly<Record<string, FormFrameDefinition>> | undefined,
+  locale = "en"
+): FrameOption[] {
   const frames = own ?? {};
-  const label = (id: string, definition: FormFrameDefinition): FrameOption => ({ id, label: resolveLocalizedText(definition.label, locale) ?? id });
-  const builtins = BUILTIN_FRAME_IDS.map((id) => label(id, frames[id] ?? BUILTIN_FRAMES[id as keyof typeof BUILTIN_FRAMES]));
+  const label = (id: string, definition: FormFrameDefinition): FrameOption => ({
+    id,
+    label: resolveLocalizedText(definition.label, locale) ?? id
+  });
+  const builtins = BUILTIN_FRAME_IDS.map((id) =>
+    label(id, frames[id] ?? BUILTIN_FRAMES[id as keyof typeof BUILTIN_FRAMES])
+  );
   const extra = Object.entries(frames)
     .filter(([id]) => !BUILTIN_FRAME_IDS.includes(id))
     .map(([id, definition]) => label(id, definition));

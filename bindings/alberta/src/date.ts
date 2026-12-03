@@ -33,7 +33,9 @@ const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as co
 
 const isoParts = (value: string): DateParts => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? { year: match[1] as string, month: match[2] as string, day: match[3] as string } : { year: "", month: "", day: "" };
+  return match
+    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
+    : { year: "", month: "", day: "" };
 };
 
 const monthNames = (locale: string): string[] => {
@@ -43,23 +45,33 @@ const monthNames = (locale: string): string[] => {
 
 /** The control inside one part of the date: the native box (or select) a goa-input / goa-dropdown draws. */
 const controlOf = (field: HTMLElement, part: PartName): HTMLInputElement | HTMLSelectElement | null =>
-  (field.querySelector(`[data-value-part="${part}"]`)?.shadowRoot?.querySelector<HTMLInputElement | HTMLSelectElement>("input, select") ?? null);
+  field
+    .querySelector(`[data-value-part="${part}"]`)
+    ?.shadowRoot?.querySelector<HTMLInputElement | HTMLSelectElement>("input, select") ?? null;
 
-const readParts = (field: HTMLElement): DateParts => ({ year: controlOf(field, "year")?.value.trim() ?? "", month: controlOf(field, "month")?.value.trim() ?? "", day: controlOf(field, "day")?.value.trim() ?? "" });
+const readParts = (field: HTMLElement): DateParts => ({
+  year: controlOf(field, "year")?.value.trim() ?? "",
+  month: controlOf(field, "month")?.value.trim() ?? "",
+  day: controlOf(field, "day")?.value.trim() ?? ""
+});
 
 /** The picker draws its parts with props, not attributes (`name` is a property of the inner goa-input, never an attribute): they are found by that property. */
 const partOf = (picker: Goa, tag: string, name: string): (Goa & { value?: unknown }) | undefined =>
-  Array.from(picker.shadowRoot?.querySelectorAll<Goa & { name?: string }>(tag) ?? []).find((element) => element.name === name);
+  Array.from(picker.shadowRoot?.querySelectorAll<Goa & { name?: string }>(tag) ?? []).find(
+    (element) => element.name === name
+  );
 
 /** What the picker shows now: its month dropdown's value, its day and year boxes' text. */
 function shownParts(picker: Goa): DateParts {
-  const box = (name: string): string => (partOf(picker, "goa-input", name)?.shadowRoot?.querySelector<HTMLInputElement>("input")?.value ?? "").trim();
+  const box = (name: string): string =>
+    (partOf(picker, "goa-input", name)?.shadowRoot?.querySelector<HTMLInputElement>("input")?.value ?? "").trim();
   const month = String(partOf(picker, "goa-dropdown", "month")?.value ?? "");
   return { year: box("year"), month: month === "0" ? "" : month, day: box("day") };
 }
 
 /** Whole numbers compare as numbers ("05" and "5" are the same month). */
-const same = (a: string, b: string): boolean => a === b || (/^\d+$/.test(a) && /^\d+$/.test(b) && Number(a) === Number(b));
+const same = (a: string, b: string): boolean =>
+  a === b || (/^\d+$/.test(a) && /^\d+$/.test(b) && Number(a) === Number(b));
 
 export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; datePicker: FieldAdapter<DateFieldState> } {
   const { html, nothing, ifDefined, live } = lit;
@@ -73,19 +85,21 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
     template(s, on) {
       const parts = s.parts ?? isoParts(s.value);
       const invalid = s.errors.length > 0;
-      const report = (interim: boolean) => (event: Event): void => {
-        const field = (event.currentTarget as HTMLElement).closest<HTMLElement>("[data-date-parts]");
-        if (!field) {
-          return;
-        }
-        const read = readParts(field);
-        // The event's own part is the newest: a goa-input's text is read before the component's state catches up.
-        const name = detailOf(event).name as PartName | undefined;
-        if (name === "day" || name === "month" || name === "year") {
-          read[name] = String(detailOf(event).value ?? "").trim();
-        }
-        on.parts(read, interim ? { interim: true } : undefined);
-      };
+      const report =
+        (interim: boolean) =>
+        (event: Event): void => {
+          const field = (event.currentTarget as HTMLElement).closest<HTMLElement>("[data-date-parts]");
+          if (!field) {
+            return;
+          }
+          const read = readParts(field);
+          // The event's own part is the newest: a goa-input's text is read before the component's state catches up.
+          const name = detailOf(event).name as PartName | undefined;
+          if (name === "day" || name === "month" || name === "year") {
+            read[name] = String(detailOf(event).value ?? "").trim();
+          }
+          on.parts(read, interim ? { interim: true } : undefined);
+        };
       // The field is left only when focus goes out of the whole group: tabbing day to month checks nothing.
       const left = (event: FocusEvent): void => {
         const into = event.relatedTarget;
@@ -145,18 +159,28 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
     focusTarget(field, s) {
       const order = albertaDateOrder();
       const lacking = s.missingParts?.[0];
-      const part = lacking !== undefined ? lacking : order.find((name) => (controlOf(field, name)?.value.trim() ?? "") === "") ?? order[0];
+      const part =
+        lacking !== undefined
+          ? lacking
+          : (order.find((name) => (controlOf(field, name)?.value.trim() ?? "") === "") ?? order[0]);
       return (part !== undefined ? controlOf(field, part) : null) ?? controlOf(field, order[0] as PartName);
     }
   };
 
   // ── Tier 2: the official <goa-date-picker>, under its own type ─────────────────────────────
-  const picker = (field: HTMLElement): (Goa & { __onParts?: (parts: DateParts) => void; value?: string }) | null => field.querySelector("goa-date-picker");
+  const picker = (field: HTMLElement): (Goa & { __onParts?: (parts: DateParts) => void; value?: string }) | null =>
+    field.querySelector("goa-date-picker");
 
   const datePicker: FieldAdapter<DateFieldState> = {
     kind: "field",
     name: "goa-date-picker",
-    capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      hideLabel: "drawn"
+    },
     idsWrittenBy: "component",
     template: (s, on) =>
       formItem(
@@ -208,7 +232,10 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
         return;
       }
       const { year, month, day } = s.parts;
-      const wanted = year !== "" && month !== "" && day !== "" ? `${year.padStart(4, "0")}-${month.padStart(2, "0")}-${day.padStart(2, "0")}` : "";
+      const wanted =
+        year !== "" && month !== "" && day !== ""
+          ? `${year.padStart(4, "0")}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
+          : "";
       const shown = shownParts(element);
       const agrees = same(shown.year, year) && same(shown.month, month) && same(shown.day, day);
       // Written only when the picker disagrees with the answer: a date typed in part is kept as typed.
@@ -217,7 +244,10 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
         element.value = wanted;
       }
     },
-    focusTarget: (field) => picker(field)?.shadowRoot?.querySelector<Goa>("goa-dropdown")?.shadowRoot?.querySelector<HTMLElement>("input, select") ?? null,
+    focusTarget: (field) =>
+      picker(field)
+        ?.shadowRoot?.querySelector<Goa>("goa-dropdown")
+        ?.shadowRoot?.querySelector<HTMLElement>("input, select") ?? null,
     ready: async (field) => {
       await readyWhen("goa-date-picker", "goa-form-item")(field);
       await new Promise((resolve) => setTimeout(resolve, 30));

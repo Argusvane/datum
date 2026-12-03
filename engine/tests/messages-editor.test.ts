@@ -38,7 +38,10 @@ describe("inspector model — validation messages row", () => {
           "taken",
           { code: "custom.fullNameIncomplete", label: "First and last name" },
           " ",
-          { code: "required", message: { default: "This field is required.", locales: { "fr-CA": "Ce champ est requis." } } }
+          {
+            code: "required",
+            message: { default: "This field is required.", locales: { "fr-CA": "Ce champ est requis." } }
+          }
         ]
       }
     );
@@ -150,7 +153,9 @@ describe("inspector model — validation messages row", () => {
     expect(row?.messagesEditor?.hostCodes).toEqual([]);
     expect(row?.messagesEditor?.defaults).toEqual({});
     // A field with no checks of its own raises nothing itself.
-    const bare = buildInspectorModel({ id: "note", type: "text", configuration: { label: "Note" } }, [messagesCapability]);
+    const bare = buildInspectorModel({ id: "note", type: "text", configuration: { label: "Note" } }, [
+      messagesCapability
+    ]);
     const bareRow = bare.sections.flatMap((section) => section.fields).find((field) => field.control === "messages");
     expect(bareRow?.messagesEditor?.usedCodes).toEqual([]);
     // Every engine code, `rule` included.
@@ -203,9 +208,13 @@ describe("messages editor markup", () => {
     expect(html).toContain('<th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">Message</th>');
     // A raised code is the row's identity: named, not retyped; its meaning read-only beside it.
     expect(html).toContain('<tr data-options-row="0" data-option-code="required">');
-    expect(html).toContain('<th scope="row" data-option-row="0" data-option-part="value"><code>required</code></th><td class="db-options-meaning" title="A required value is missing">A required value is missing</td>');
+    expect(html).toContain(
+      '<th scope="row" data-option-row="0" data-option-part="value"><code>required</code></th><td class="db-options-meaning" title="A required value is missing">A required value is missing</td>'
+    );
     // The same cell protocol as the options, so the panel's handlers serve both.
-    expect(html).toContain('data-option-row="0" data-option-part="label" aria-label="required message" value="Enter your email."');
+    expect(html).toContain(
+      'data-option-row="0" data-option-part="label" aria-label="required message" value="Enter your email."'
+    );
     // No language columns: the translations are Languages'.
     expect(html).not.toContain("data-option-locale");
     // A worded raised code can be cleared, never removed; an unworded one with a page wording
@@ -214,13 +223,17 @@ describe("messages editor markup", () => {
     expect(html).not.toContain('data-options-remove="0"');
     expect(html).not.toContain('data-options-clear="1"');
     expect(html).not.toContain('data-options-remove="1"');
-    expect(html).toContain('data-option-row="1" data-option-part="label" aria-label="maxLength message" value="" placeholder="Use at most {maxLength} characters."');
+    expect(html).toContain(
+      'data-option-row="1" data-option-part="label" aria-label="maxLength message" value="" placeholder="Use at most {maxLength} characters."'
+    );
     expect(html).toContain('data-options-default="1" aria-label="Use the page&#39;s wording for message 2"');
     // No page wording, no placeholder and nothing to copy.
     expect(html).toContain('data-option-row="2" data-option-part="label" aria-label="pattern message" value="" />');
     expect(html).not.toContain('data-options-default="2"');
     // A code the author added keeps an editable code box and a Remove.
-    expect(html).toContain('data-option-row="2" data-option-part="value" aria-label="Code of message 3" value="pattern"');
+    expect(html).toContain(
+      'data-option-row="2" data-option-part="value" aria-label="Code of message 3" value="pattern"'
+    );
     expect(html).toContain('data-options-remove="2" aria-label="Remove message 3"');
     // A code map has no order worth editing.
     expect(html).not.toContain("data-options-move");
@@ -264,11 +277,19 @@ describe("messages editor markup", () => {
   it("says when there are no messages yet, and reports a problem", () => {
     const html = optionsEditorHtml({ ...view, rows: [], error: 'The message for "required" is empty.' });
     expect(html).toContain("No messages yet — add one below, or import a list.");
-    expect(html).toContain('<p role="alert" class="db-options-error">The message for &quot;required&quot; is empty.</p>');
+    expect(html).toContain(
+      '<p role="alert" class="db-options-error">The message for &quot;required&quot; is empty.</p>'
+    );
   });
 
   it("leaves the options dialog as it was when no kind is named", () => {
-    const html = optionsEditorHtml({ ...view, kind: undefined, suggestions: undefined, path: "options", title: "Options — Answer" });
+    const html = optionsEditorHtml({
+      ...view,
+      kind: undefined,
+      suggestions: undefined,
+      path: "options",
+      title: "Options — Answer"
+    });
     expect(html).toContain('data-options-kind="options"');
     expect(html).toContain('<th scope="col">Key</th><th scope="col">Label</th>');
     expect(html).not.toContain("Meaning");

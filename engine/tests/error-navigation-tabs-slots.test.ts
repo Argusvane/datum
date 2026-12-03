@@ -19,14 +19,24 @@ function slotTabs(): ComponentNode {
         {
           id: "outer",
           type: "tabs",
-          configuration: { tabs: [{ id: "first", label: "First" }, { id: "second", label: "Second" }] },
+          configuration: {
+            tabs: [
+              { id: "first", label: "First" },
+              { id: "second", label: "Second" }
+            ]
+          },
           children: {
             first: [],
             second: [
               {
                 id: "inner",
                 type: "tabs",
-                configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] },
+                configuration: {
+                  tabs: [
+                    { id: "a", label: "A" },
+                    { id: "b", label: "B" }
+                  ]
+                },
                 children: { a: [], b: [{ id: "x", type: "text", configuration: {} }] }
               }
             ]
@@ -63,7 +73,16 @@ describe("error navigation through a slot-based tabs container", () => {
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "tabA", type: "tab", configuration: {}, children: { content: [{ id: "x", type: "text", configuration: {} }] } }] }
+      children: {
+        content: [
+          {
+            id: "tabA",
+            type: "tab",
+            configuration: {},
+            children: { content: [{ id: "x", type: "text", configuration: {} }] }
+          }
+        ]
+      }
     });
     const target = resolveErrorNavigationTarget(error, tree);
     expect(target.activateTabIds).toEqual(["tabA"]);

@@ -46,7 +46,13 @@ import type {
 import { createDate } from "./date.js";
 import { messagesOf, readyOf, setAttr, VISUALLY_HIDDEN, type Lit } from "./shared.js";
 
-const CAPABILITIES = { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" } as const;
+const CAPABILITIES = {
+  notice: "drawn",
+  pending: "degraded",
+  tooltip: "degraded",
+  workedOut: "degraded",
+  hideLabel: "drawn"
+} as const;
 
 /** The keys that change a radio group's choice or tick a checkbox. */
 const CHOICE_KEYS: ReadonlySet<string> = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "Spacebar"]);
@@ -70,7 +76,12 @@ function guardReadOnly(wrapper: HTMLElement): () => void {
       return;
     }
     const key = event.type === "keydown" ? (event as KeyboardEvent).key : undefined;
-    const stop = key === undefined ? event.type === "click" : tags.includes("fluent-dropdown") ? !PASS_KEYS.has(key) : CHOICE_KEYS.has(key);
+    const stop =
+      key === undefined
+        ? event.type === "click"
+        : tags.includes("fluent-dropdown")
+          ? !PASS_KEYS.has(key)
+          : CHOICE_KEYS.has(key);
     if (stop) {
       event.preventDefault();
       event.stopPropagation();
@@ -90,7 +101,8 @@ function guardReadOnly(wrapper: HTMLElement): () => void {
 const describedByOf = (ids: readonly string[]): string | undefined => (ids.length > 0 ? ids.join(" ") : undefined);
 
 /** `aria-readonly` on a control that has no read-only of its own (ARIA allows it on a checkbox, a radiogroup and a combobox). */
-const markReadOnly = (control: Element | null | undefined, readOnly: boolean): void => setAttr(control, "aria-readonly", readOnly ? "true" : undefined);
+const markReadOnly = (control: Element | null | undefined, readOnly: boolean): void =>
+  setAttr(control, "aria-readonly", readOnly ? "true" : undefined);
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -104,7 +116,9 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
 
   /** An option's hint, in its own field's message slot. */
   const optionHint = (option: ChoiceOption) =>
-    option.hint === undefined || option.hint === "" ? nothing : html`<fluent-text slot="message" size="200" id=${ifDefined(option.hintId)}>${option.hint}</fluent-text>`;
+    option.hint === undefined || option.hint === ""
+      ? nothing
+      : html`<fluent-text slot="message" size="200" id=${ifDefined(option.hintId)}>${option.hint}</fluent-text>`;
 
   // ── Select ──────────────────────────────────────────────────────────────────────────────
   const dropdownOf = (field: HTMLElement): Dropdown | null => field.querySelector<Dropdown>("fluent-dropdown");
@@ -194,7 +208,12 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
         @change=${(event: Event) => {
           // A radio's `change` bubbles to the group: only the one now checked, and only a new answer, is the person's.
           const target = event.target as HTMLElement & { checked?: boolean; value?: string };
-          if (target.localName === "fluent-radio" && target.checked === true && target.value !== undefined && target.value !== s.value) {
+          if (
+            target.localName === "fluent-radio" &&
+            target.checked === true &&
+            target.value !== undefined &&
+            target.value !== s.value
+          ) {
             on.input(target.value);
             on.commit();
             // The group goes on writing its own state once this handler returns (it checks the focused radio, then its index), so an answer
@@ -329,7 +348,11 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
    * action; the others (`warning`, `success`, `info`, `start`) stay the brand colour.
    */
   const appearanceOf = (variant: string | undefined): "primary" | "outline" | "subtle" =>
-    variant === "secondary" || variant === "light" || variant === "dark" ? "outline" : variant === "link" ? "subtle" : "primary";
+    variant === "secondary" || variant === "light" || variant === "dark"
+      ? "outline"
+      : variant === "link"
+        ? "subtle"
+        : "primary";
 
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",

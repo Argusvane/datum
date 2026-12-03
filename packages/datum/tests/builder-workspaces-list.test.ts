@@ -50,7 +50,9 @@ describe("<datum-form-builder workspaces>", { timeout: 20000 }, () => {
     expect(element.workspaces).toBeUndefined();
     await until(() => element.pdfMode !== undefined && element.journeyMode !== undefined);
     expect(element.builder!.availableWorkspaces()).not.toContain("data");
-    expect(element.builder!.availableWorkspaces()).toEqual(expect.arrayContaining(["form", "logic", "languages", "pdf", "journeys"]));
+    expect(element.builder!.availableWorkspaces()).toEqual(
+      expect.arrayContaining(["form", "logic", "languages", "pdf", "journeys"])
+    );
   });
 
   it("reads a list that names no workspace as no list", async () => {
@@ -63,7 +65,7 @@ describe("<datum-form-builder workspaces>", { timeout: 20000 }, () => {
     expect(element.builder!.availableWorkspaces()).toContain("form");
   });
 
-  it("is the journeys alone for workspaces=\"journeys\": opens on them, the form's documents off the bar, no PDF side", async () => {
+  it('is the journeys alone for workspaces="journeys": opens on them, the form\'s documents off the bar, no PDF side', async () => {
     const element = mount((el) => {
       el.workspaces = ["journeys"];
       el.definition = branchingJourneyForm();
@@ -95,11 +97,19 @@ describe("<datum-form-builder workspaces>", { timeout: 20000 }, () => {
 
   it("opens on the layout layout-id names", async () => {
     const definition = sampleDefinition();
-    const layout = (id: string) => ({ id, name: id, kind: "generated" as const, root: { id: `${id}-root`, type: "pdf-document", configuration: {}, children: { body: [] } } });
+    const layout = (id: string) => ({
+      id,
+      name: id,
+      kind: "generated" as const,
+      root: { id: `${id}-root`, type: "pdf-document", configuration: {}, children: { body: [] } }
+    });
     const element = mount((el) => {
       el.setAttribute("workspaces", "pdf");
       el.setAttribute("layout-id", "second");
-      el.definition = { ...definition, pdf: { layouts: [layout("first"), layout("second")], defaultLayoutId: "first" } };
+      el.definition = {
+        ...definition,
+        pdf: { layouts: [layout("first"), layout("second")], defaultLayoutId: "first" }
+      };
     });
     await until(() => element.pdfMode?.ready);
     expect(element.layoutId).toBe("second");

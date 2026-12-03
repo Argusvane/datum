@@ -385,9 +385,11 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   printFilled: "Filled-in form",
   pdfLabel: "PDF",
   downloadPdfLabel: "Download PDF",
-  pdfUnavailable: "The PDF could not be created because part of the form did not load. Check the connection and try again.",
+  pdfUnavailable:
+    "The PDF could not be created because part of the form did not load. Check the connection and try again.",
   definitionUnavailable: "This form could not be loaded.",
-  journeysUnavailable: "This form could not be loaded because part of it did not arrive. Check the connection and try again.",
+  journeysUnavailable:
+    "This form could not be loaded because part of it did not arrive. Check the connection and try again.",
   retry: "Try again",
   pdfLayoutLabel: "PDF layout",
   pdfLayoutAutomatic: "Automatic (by the answers)",
@@ -467,7 +469,8 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   dataGridActions: "Actions",
   // A component whose type nothing draws: the note drawn in its place.
   unknownComponent: "Unknown component “{{type}}”",
-  unknownComponentHint: "This part of the form cannot be shown: nothing is registered for its component type. Register the plugin that provides it.",
+  unknownComponentHint:
+    "This part of the form cannot be shown: nothing is registered for its component type. Register the plugin that provides it.",
   // The live renderer's alerts: the form could not be drawn at all (its design system's files
   // did not arrive, the first draw failed), or part of it did not finish drawing in time.
   formNotShown: "This form could not be shown. Check the connection and try again.",
@@ -522,7 +525,9 @@ export function defaultFormText(key: string, locale: string, words?: EngineWordS
   if (!Object.prototype.hasOwnProperty.call(DEFAULT_FORM_TEXTS, key)) {
     return undefined;
   }
-  return engineWord(addressOf.formText(key), key, locale, words, "texts") ?? DEFAULT_FORM_TEXTS[key as EngineFormTextKey];
+  return (
+    engineWord(addressOf.formText(key), key, locale, words, "texts") ?? DEFAULT_FORM_TEXTS[key as EngineFormTextKey]
+  );
 }
 
 /** Values for a text's `{{name}}` placeholders. */
@@ -584,7 +589,13 @@ export function resolveFormText(
 ): string {
   const { page, rest } = textLayers(texts, locale, bindingTexts, words);
   const worded = firstWording([page, ...rest], key);
-  return fillFormText(worded ?? (Object.prototype.hasOwnProperty.call(DEFAULT_FORM_TEXTS, key) ? DEFAULT_FORM_TEXTS[key as EngineFormTextKey] : key), params);
+  return fillFormText(
+    worded ??
+      (Object.prototype.hasOwnProperty.call(DEFAULT_FORM_TEXTS, key)
+        ? DEFAULT_FORM_TEXTS[key as EngineFormTextKey]
+        : key),
+    params
+  );
 }
 
 /** The plural category of `count` in `locale` (`zero`, `one`, `two`, `few`, `many`, `other`); English rules for a tag Intl cannot read. */
@@ -623,7 +634,10 @@ export function resolveFormTextPlural(
     }
   }
   const english = keys.find((key) => Object.prototype.hasOwnProperty.call(DEFAULT_FORM_TEXTS, key));
-  return fillFormText(english !== undefined ? DEFAULT_FORM_TEXTS[english as EngineFormTextKey] : `${base}.other`, params);
+  return fillFormText(
+    english !== undefined ? DEFAULT_FORM_TEXTS[english as EngineFormTextKey] : `${base}.other`,
+    params
+  );
 }
 
 /** `resolveFormText` with the page's, the binding's, the engine's word sources and the locale already bound. */
@@ -639,12 +653,19 @@ export type FormTextResolver = {
   readonly words: EngineWordSources;
 };
 
-export function createFormTextResolver(locale: string, texts?: FormTextCatalog, bindingTexts?: FormTextCatalog, words?: EngineWordSources): FormTextResolver {
+export function createFormTextResolver(
+  locale: string,
+  texts?: FormTextCatalog,
+  bindingTexts?: FormTextCatalog,
+  words?: EngineWordSources
+): FormTextResolver {
   const sources = words ?? {};
-  const resolver = ((key: FormTextKey, params?: FormTextParams) => resolveFormText(texts, key, locale, bindingTexts, params, sources)) as FormTextResolver & {
+  const resolver = ((key: FormTextKey, params?: FormTextParams) =>
+    resolveFormText(texts, key, locale, bindingTexts, params, sources)) as FormTextResolver & {
     words: EngineWordSources;
   };
-  resolver.plural = (base, count, params) => resolveFormTextPlural(texts, base, count, locale, bindingTexts, params, sources);
+  resolver.plural = (base, count, params) =>
+    resolveFormTextPlural(texts, base, count, locale, bindingTexts, params, sources);
   resolver.words = sources;
   return resolver;
 }

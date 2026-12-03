@@ -59,7 +59,12 @@ export const languagesBuilderWordsExample: ExampleSpec = {
       `// braces, and a counted text has one key per plural category (problems.count.one, .other).`
     );
     return htmlDocument("Form builder in another language", bundleTags("builder"), [
-      openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="/forms/visit-request.json"`]) + "</datum-form-builder>",
+      openTag("datum-form-builder", [
+        `id="builder"`,
+        `layout="contained"`,
+        `style="height: ${BUILDER_HEIGHT}px"`,
+        `src="/forms/visit-request.json"`
+      ]) + "</datum-form-builder>",
       ``,
       moduleScript(script)
     ]);

@@ -21,7 +21,12 @@ const FRENCH_MESSAGES: Record<string, string> = {
 };
 
 function messagesIn(locale: string, words: Record<string, string>): FormTranslations {
-  const messages = Object.fromEntries(Object.entries(words).map(([code, text]) => [code, { text, source: sourceHash(DEFAULT_VALIDATION_MESSAGES[code] ?? "") }]));
+  const messages = Object.fromEntries(
+    Object.entries(words).map(([code, text]) => [
+      code,
+      { text, source: sourceHash(DEFAULT_VALIDATION_MESSAGES[code] ?? "") }
+    ])
+  );
   return { [locale]: { texts: { messages } } };
 }
 
@@ -43,9 +48,7 @@ describe("resolveValidationMessage", () => {
 
   it("prefers a localized catalog entry for the error's code", () => {
     const catalog = { required: { default: "This field is required", locales: { fr: "Ce champ est requis" } } };
-    expect(resolveValidationMessage({ code: "required", message: "raw" }, catalog, "fr")).toBe(
-      "Ce champ est requis"
-    );
+    expect(resolveValidationMessage({ code: "required", message: "raw" }, catalog, "fr")).toBe("Ce champ est requis");
     expect(resolveValidationMessage({ code: "required", message: "raw" }, catalog, "en")).toBe(
       "This field is required"
     );
@@ -73,9 +76,7 @@ describe("resolveValidationMessage", () => {
 
   it("falls through to the raw message when the catalog has no entry for the code", () => {
     const catalog = { other: "Something else" };
-    expect(resolveValidationMessage({ code: "required", message: "raw message" }, catalog, "en")).toBe(
-      "raw message"
-    );
+    expect(resolveValidationMessage({ code: "required", message: "raw message" }, catalog, "en")).toBe("raw message");
   });
 
   it("reads a host's entry from its own words only: a host text has no address in a map", () => {
@@ -119,7 +120,11 @@ describe("readValidationMessages", () => {
   });
 
   it("keeps only strings from a component: a LocalizedText there is not a message", () => {
-    expect(readValidationMessages({ messages: { required: { default: "Required", locales: { fr: "Requis" } }, pattern: "Bad" } })).toEqual({
+    expect(
+      readValidationMessages({
+        messages: { required: { default: "Required", locales: { fr: "Requis" } }, pattern: "Bad" }
+      })
+    ).toEqual({
       pattern: "Bad"
     });
     expect(readValidationMessages({ patternMessage: { default: "Use A1A 1A1" } })).toBeUndefined();
@@ -147,15 +152,19 @@ describe("readValidationMessages", () => {
       pattern: "Pas un courriel"
     });
     // The form root has no owner: `form › messages › <code>`.
-    expect(readValidationMessages({ messages: { required: "Required" } }, { locale: "fr-CA", sources: { translations } })).toEqual({
+    expect(
+      readValidationMessages({ messages: { required: "Required" } }, { locale: "fr-CA", sources: { translations } })
+    ).toEqual({
       required: "Requis (formulaire)"
     });
     // The host's catalog wins over the map for the same address; other owners' entries are not read.
     const catalog = { "fr-CA": { components: { email: { messages: { required: "Courriel obligatoire" } } } } };
-    expect(readValidationMessages(field, { ownerId: "email", locale: "fr-CA", sources: { translations, catalog } })?.required).toBe(
-      "Courriel obligatoire"
-    );
-    expect(readValidationMessages(field, { ownerId: "phone", locale: "fr-CA", sources: { translations } })?.required).toBe("Enter your email.");
+    expect(
+      readValidationMessages(field, { ownerId: "email", locale: "fr-CA", sources: { translations, catalog } })?.required
+    ).toBe("Courriel obligatoire");
+    expect(
+      readValidationMessages(field, { ownerId: "phone", locale: "fr-CA", sources: { translations } })?.required
+    ).toBe("Enter your email.");
   });
 
   it("lets patternMessage stand in for a pattern entry the map lacks, and no further", () => {
@@ -208,12 +217,16 @@ describe("layerValidationMessages", () => {
 describe("a field limit raised with no parameters and no message", () => {
   it("reads a token-free sentence, never a template with unfilled tokens", () => {
     expect(resolveValidationMessage({ code: "minLength" }, undefined, "en")).toBe("This answer is too short");
-    expect(resolveValidationMessage({ code: "maxFileSize" }, undefined, "fr-CA")).toBe("This file is too large for this field");
+    expect(resolveValidationMessage({ code: "maxFileSize" }, undefined, "fr-CA")).toBe(
+      "This file is too large for this field"
+    );
     for (const code of ["minLength", "maxLength", "fileType", "maxFileSize"]) {
       expect(resolveValidationMessage({ code }, undefined, "en")).not.toMatch(/\{\w+\}/);
     }
     // With its parameters the built-in sentence is filled as before.
-    expect(resolveValidationMessage({ code: "minLength", parameters: { minLength: 5, length: 2 } }, undefined, "en")).toContain("5");
+    expect(
+      resolveValidationMessage({ code: "minLength", parameters: { minLength: 5, length: 2 } }, undefined, "en")
+    ).toContain("5");
   });
 });
 
@@ -278,56 +291,105 @@ describe("ENGINE_VALIDATION_CODES", () => {
 
 describe("DEFAULT_VALIDATION_MESSAGES", () => {
   it("words every code with a built-in sentence, and fileSize, so none renders bare", () => {
-    for (const code of ["text", "file", "fileCount", "fileSize", "file.sizeMismatch", "number.min", "number.max", "date.min", "date.max", "option.sourceUnavailable", "option.notAllowed"]) {
+    for (const code of [
+      "text",
+      "file",
+      "fileCount",
+      "fileSize",
+      "file.sizeMismatch",
+      "number.min",
+      "number.max",
+      "date.min",
+      "date.max",
+      "option.sourceUnavailable",
+      "option.notAllowed"
+    ]) {
       expect(DEFAULT_VALIDATION_MESSAGES[code], code).toBeTypeOf("string");
       expect(resolveValidationMessage({ code }, undefined, "en"), code).not.toBe(code);
     }
   });
 
   it("quotes the bound and the count from the error's parameters", () => {
-    expect(resolveValidationMessage({ code: "number.min", parameters: { min: 18 } }, undefined, "en")).toBe("Enter a number of 18 or more");
-    expect(resolveValidationMessage({ code: "number.max", parameters: { max: 120 } }, undefined, "en")).toBe("Enter a number of 120 or less");
-    expect(resolveValidationMessage({ code: "date.min", parameters: { min: "2024-01-01" } }, undefined, "en")).toBe("Enter a date on or after 2024-01-01");
-    expect(resolveValidationMessage({ code: "date.max", parameters: { max: "2024-12-31" } }, undefined, "en")).toBe("Enter a date on or before 2024-12-31");
-    expect(resolveValidationMessage({ code: "fileCount", parameters: { count: 3, maxFiles: 1 } }, undefined, "en")).toBe("Too many files: the most allowed is 1");
+    expect(resolveValidationMessage({ code: "number.min", parameters: { min: 18 } }, undefined, "en")).toBe(
+      "Enter a number of 18 or more"
+    );
+    expect(resolveValidationMessage({ code: "number.max", parameters: { max: 120 } }, undefined, "en")).toBe(
+      "Enter a number of 120 or less"
+    );
+    expect(resolveValidationMessage({ code: "date.min", parameters: { min: "2024-01-01" } }, undefined, "en")).toBe(
+      "Enter a date on or after 2024-01-01"
+    );
+    expect(resolveValidationMessage({ code: "date.max", parameters: { max: "2024-12-31" } }, undefined, "en")).toBe(
+      "Enter a date on or before 2024-12-31"
+    );
+    expect(
+      resolveValidationMessage({ code: "fileCount", parameters: { count: 3, maxFiles: 1 } }, undefined, "en")
+    ).toBe("Too many files: the most allowed is 1");
   });
 
   it("words a data grid's row count with no plural to agree with the bound, in English and in a translation", () => {
     // "Add at least 1 rows." read wrong for a bound of one: the bound stands alone after the colon.
-    expect(resolveValidationMessage({ code: "rows.min", parameters: { min: 1, count: 0 } }, undefined, "en")).toBe("Too few rows: add at least 1.");
-    expect(resolveValidationMessage({ code: "rows.max", parameters: { max: 1, count: 2 } }, undefined, "en")).toBe("Too many rows: at most 1.");
-    expect(resolveValidationMessage({ code: "rows.min", parameters: { min: 3, count: 1 } }, undefined, "fr", FR_WORDS)).toBe("Trop peu de lignes : ajoutez-en au moins 3.");
-    expect(resolveValidationMessage({ code: "rows.max", parameters: { max: 1, count: 2 } }, undefined, "fr", FR_WORDS)).toBe("Trop de lignes : au plus 1.");
+    expect(resolveValidationMessage({ code: "rows.min", parameters: { min: 1, count: 0 } }, undefined, "en")).toBe(
+      "Too few rows: add at least 1."
+    );
+    expect(resolveValidationMessage({ code: "rows.max", parameters: { max: 1, count: 2 } }, undefined, "en")).toBe(
+      "Too many rows: at most 1."
+    );
+    expect(
+      resolveValidationMessage({ code: "rows.min", parameters: { min: 3, count: 1 } }, undefined, "fr", FR_WORDS)
+    ).toBe("Trop peu de lignes : ajoutez-en au moins 3.");
+    expect(
+      resolveValidationMessage({ code: "rows.max", parameters: { max: 1, count: 2 } }, undefined, "fr", FR_WORDS)
+    ).toBe("Trop de lignes : au plus 1.");
   });
 
   it("is overridden by a catalog entry, as any default is", () => {
-    expect(resolveValidationMessage({ code: "number.max", parameters: { max: 5 } }, { "number.max": "At most {max}." }, "en")).toBe("At most 5.");
+    expect(
+      resolveValidationMessage({ code: "number.max", parameters: { max: 5 } }, { "number.max": "At most {max}." }, "en")
+    ).toBe("At most 5.");
   });
 
   it("words an engine-owned code with the engine's text over a baked message, an authored entry over both", () => {
     // A baked message in any language gives way to the engine's sentence in the form's locale:
     // the form's `texts` translation of it, else the English.
-    expect(resolveValidationMessage({ code: "number", message: "Entrez un nombre (baked)" }, undefined, "fr", FR_WORDS)).toBe("Saisissez un nombre");
-    expect(resolveValidationMessage({ code: "number", message: "Entrez un nombre (baked)" }, undefined, "fr")).toBe(DEFAULT_VALIDATION_MESSAGES.number);
-    expect(resolveValidationMessage({ code: "number", message: "baked" }, undefined, "en")).toBe(DEFAULT_VALIDATION_MESSAGES.number);
     expect(
-      resolveValidationMessage({ code: "number", message: "baked" }, { number: { default: "A", locales: { fr: "Un nombre" } } }, "fr")
+      resolveValidationMessage({ code: "number", message: "Entrez un nombre (baked)" }, undefined, "fr", FR_WORDS)
+    ).toBe("Saisissez un nombre");
+    expect(resolveValidationMessage({ code: "number", message: "Entrez un nombre (baked)" }, undefined, "fr")).toBe(
+      DEFAULT_VALIDATION_MESSAGES.number
+    );
+    expect(resolveValidationMessage({ code: "number", message: "baked" }, undefined, "en")).toBe(
+      DEFAULT_VALIDATION_MESSAGES.number
+    );
+    expect(
+      resolveValidationMessage(
+        { code: "number", message: "baked" },
+        { number: { default: "A", locales: { fr: "Un nombre" } } },
+        "fr"
+      )
     ).toBe("Un nombre");
     // An engine code with no engine wording (required) still shows the raiser's message.
     expect(resolveValidationMessage({ code: "required", message: "baked" }, undefined, "en")).toBe("baked");
     // A non-engine code keeps its message before any engine text.
-    expect(resolveValidationMessage({ code: "journey.exit", message: "Server says no" }, undefined, "en")).toBe("Server says no");
+    expect(resolveValidationMessage({ code: "journey.exit", message: "Server says no" }, undefined, "en")).toBe(
+      "Server says no"
+    );
   });
 
   it("words every code the engine raises, with tokens its parameters fill", () => {
-    const codes = new Set([...ENGINE_VALIDATION_CODES.map((entry) => entry.code), ...Object.keys(DEFAULT_VALIDATION_MESSAGES)]);
+    const codes = new Set([
+      ...ENGINE_VALIDATION_CODES.map((entry) => entry.code),
+      ...Object.keys(DEFAULT_VALIDATION_MESSAGES)
+    ]);
     for (const code of codes) {
       expect(defaultValidationMessage(code, "en"), `${code} (en)`).toBeTypeOf("string");
       // English only: another language reads the English until the form translates it.
       expect(defaultValidationMessage(code, "fr-CA"), `${code} (fr)`).toBe(defaultValidationMessage(code, "en"));
       // Whatever parameters the builder says the code carries fill every token: nothing renders a hole.
       const described = ENGINE_VALIDATION_CODES.find((entry) => entry.code === code);
-      const parameters = Object.fromEntries((described?.parameters ?? ["min", "max", "maxFiles"]).map((name) => [name, "7"]));
+      const parameters = Object.fromEntries(
+        (described?.parameters ?? ["min", "max", "maxFiles"]).map((name) => [name, "7"])
+      );
       for (const locale of ["en", "fr"]) {
         const sentence = resolveValidationMessage({ code, parameters }, undefined, locale);
         expect(sentence, `${code} ${locale}`).not.toBe(code);
@@ -345,7 +407,9 @@ describe("DEFAULT_VALIDATION_MESSAGES", () => {
     expect(defaultValidationMessage("required", "fr", { ...FR_WORDS, pack })).toBe("Ce champ est obligatoire");
     expect(defaultValidationMessage("date", "fr-CA", { pack })).toBe("Date réelle (pack)");
     expect(defaultValidationMessage("date", "en", { pack })).toBe(DEFAULT_VALIDATION_MESSAGES.date);
-    expect(defaultValidationMessage("plugin.custom", "fr", { pack: { messages: { fr: { "plugin.custom": "x" } } } })).toBeUndefined();
+    expect(
+      defaultValidationMessage("plugin.custom", "fr", { pack: { messages: { fr: { "plugin.custom": "x" } } } })
+    ).toBeUndefined();
   });
 
   it("never lets a core code reach a person bare, in any locale, with no catalog and no message", () => {
@@ -357,14 +421,34 @@ describe("DEFAULT_VALIDATION_MESSAGES", () => {
   });
 
   it("words required, the length limits, pattern and the file limits in the person's language", () => {
-    expect(resolveValidationMessage({ code: "required" }, undefined, "fr-CA", FR_WORDS)).toBe("Ce champ est obligatoire");
-    expect(resolveValidationMessage({ code: "minLength", parameters: { minLength: 5, length: 2 } }, undefined, "en")).toBe("Enter at least 5 characters");
-    expect(resolveValidationMessage({ code: "maxLength", parameters: { maxLength: 3, length: 9 } }, undefined, "fr", FR_WORDS)).toBe("Saisissez au plus 3 caractères");
-    expect(resolveValidationMessage({ code: "maxFileSize", parameters: { file: "a.pdf", maxFileSizeLabel: "5 MB" } }, undefined, "en")).toContain("a.pdf is larger than the 5 MB");
+    expect(resolveValidationMessage({ code: "required" }, undefined, "fr-CA", FR_WORDS)).toBe(
+      "Ce champ est obligatoire"
+    );
+    expect(
+      resolveValidationMessage({ code: "minLength", parameters: { minLength: 5, length: 2 } }, undefined, "en")
+    ).toBe("Enter at least 5 characters");
+    expect(
+      resolveValidationMessage(
+        { code: "maxLength", parameters: { maxLength: 3, length: 9 } },
+        undefined,
+        "fr",
+        FR_WORDS
+      )
+    ).toBe("Saisissez au plus 3 caractères");
+    expect(
+      resolveValidationMessage(
+        { code: "maxFileSize", parameters: { file: "a.pdf", maxFileSizeLabel: "5 MB" } },
+        undefined,
+        "en"
+      )
+    ).toContain("a.pdf is larger than the 5 MB");
   });
 
   it("keeps the precedence field over form over built-in, and a carried message over the built-in", () => {
-    const form = layerValidationMessages({ required: "Field says" }, { required: "Form says", pattern: "Form pattern" });
+    const form = layerValidationMessages(
+      { required: "Field says" },
+      { required: "Form says", pattern: "Form pattern" }
+    );
     expect(resolveValidationMessage({ code: "required" }, form, "en")).toBe("Field says");
     expect(resolveValidationMessage({ code: "pattern" }, form, "en")).toBe("Form pattern");
     // The author's own pattern message travels on the error and outranks the sentence.
@@ -372,7 +456,11 @@ describe("DEFAULT_VALIDATION_MESSAGES", () => {
   });
 
   it("reads the raiser's message when the engine's wording has tokens the error has no parameters for", () => {
-    expect(resolveValidationMessage({ code: "number.max", message: "Most you can claim is 100" }, undefined, "en")).toBe("Most you can claim is 100");
-    expect(resolveValidationMessage({ code: "number.max", message: "x", parameters: { max: 100 } }, undefined, "en")).toBe("Enter a number of 100 or less");
+    expect(
+      resolveValidationMessage({ code: "number.max", message: "Most you can claim is 100" }, undefined, "en")
+    ).toBe("Most you can claim is 100");
+    expect(
+      resolveValidationMessage({ code: "number.max", message: "x", parameters: { max: 100 } }, undefined, "en")
+    ).toBe("Enter a number of 100 or less");
   });
 });

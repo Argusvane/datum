@@ -58,7 +58,9 @@ function param(subject: Subject, key: string, fallback: string): string {
     return fallback;
   }
   const value = subject.params[key];
-  return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : fallback;
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : fallback;
 }
 
 /** A value in running text: a string as it is, anything else as compact JSON. */
@@ -96,7 +98,9 @@ function endWord(end: unknown): string {
   }
   const record = end as Record<string, unknown>;
   if (record["end"] === "exit") {
-    return typeof record["last"] === "string" ? `stops at the exit page ${quoted(record["last"])}` : "stops at an exit page";
+    return typeof record["last"] === "string"
+      ? `stops at the exit page ${quoted(record["last"])}`
+      : "stops at an exit page";
   }
   return record["end"] === "end" ? "runs off the end" : "does not end";
 }
@@ -165,14 +169,19 @@ const WORDS: Record<string, Word> = {
   "expect.editable": stateWord("editable", "read-only"),
   "expect.empty": (subject) => `Expected ${pathOf(subject)} to be empty, but it has an answer.`,
   "expect.notEmpty": (subject) => `Expected ${pathOf(subject)} to have an answer, but it is empty.`,
-  "expect.noJourney": () => "The form is not running a journey, so there is no page or path to check; add a given journey.",
-  "expect.page": (subject) => `Expected the form to be on page ${compactJson(subject.expected)}, but it is on ${compactJson(subject.actual)}.`,
+  "expect.noJourney": () =>
+    "The form is not running a journey, so there is no page or path to check; add a given journey.",
+  "expect.page": (subject) =>
+    `Expected the form to be on page ${compactJson(subject.expected)}, but it is on ${compactJson(subject.actual)}.`,
   "expect.path": (subject) => `Expected the path ${list(subject.expected)}, but it is ${list(subject.actual)}.`,
-  "expect.pathEnd": (subject) => `Expected the path to end where it ${endWord(subject.expected)}, but it ${endWord(subject.actual)}.`,
+  "expect.pathEnd": (subject) =>
+    `Expected the path to end where it ${endWord(subject.expected)}, but it ${endWord(subject.actual)}.`,
   "expect.unknownPage": (subject) => `The journey has no page ${quoted(param(subject, "page", "that"))}.`,
   "expect.onPath": (subject) => {
     const page = quoted(param(subject, "page", "that page"));
-    return subject.expected === true ? `Expected page ${page} to be on the path, but it is off it.` : `Expected page ${page} to be off the path, but it is on it.`;
+    return subject.expected === true
+      ? `Expected page ${page} to be on the path, but it is off it.`
+      : `Expected page ${page} to be off the path, but it is on it.`;
   },
   "expect.value": (subject) =>
     param(subject, "op", "eq") === "ne"
@@ -183,7 +192,10 @@ const WORDS: Record<string, Word> = {
       ? `The formula ${quoted(param(subject, "formula", ""))} could not be evaluated.`
       : `The formula ${quoted(param(subject, "formula", ""))} is not true; it came to ${compactJson(subject.actual)}.`,
   "expect.error": (subject) => {
-    const found = Array.isArray(subject.actual) && subject.actual.length > 0 ? `its errors are ${compactJson(subject.actual)}` : "it has no error";
+    const found =
+      Array.isArray(subject.actual) && subject.actual.length > 0
+        ? `its errors are ${compactJson(subject.actual)}`
+        : "it has no error";
     return subject.expected === null || subject.expected === undefined
       ? `Expected an error on ${pathOf(subject)}, but ${found}.`
       : `Expected the error ${compactJson(subject.expected)} on ${pathOf(subject)}, but ${found}.`;
@@ -194,19 +206,28 @@ const WORDS: Record<string, Word> = {
     `Expected no errors${has(subject.params, "path") ? ` on ${pathOf(subject)}` : ""}, but found ${compactJson(subject.actual)}.`,
   "expect.noVerdict": (subject) =>
     `Expected the form to be ${plain(subject.expected)}, but nothing was submitted or checked yet; put a submit or check before this line.`,
-  "expect.verdict": (subject) => `Expected the form to be ${plain(subject.expected)}, but it was ${plain(subject.actual)}.`,
-  "expect.notSubmitted": () => "Nothing was submitted or checked before this line, so there are no submitted answers to judge.",
+  "expect.verdict": (subject) =>
+    `Expected the form to be ${plain(subject.expected)}, but it was ${plain(subject.actual)}.`,
+  "expect.notSubmitted": () =>
+    "Nothing was submitted or checked before this line, so there are no submitted answers to judge.",
   "expect.submitted": (subject) =>
     `Expected ${pathOf(subject)} to be submitted as ${compactJson(subject.expected)}, but it was ${compactJson(subject.actual)}.`,
   "expect.withheld": (subject) => `Expected ${pathOf(subject)} to be withheld from the submission, but it was sent.`,
-  "expect.rows": (subject) => `Expected ${pathOf(subject)} to have ${rowsWord(subject.expected)}, but it has ${rowsWord(subject.actual)}.`,
+  "expect.rows": (subject) =>
+    `Expected ${pathOf(subject)} to have ${rowsWord(subject.expected)}, but it has ${rowsWord(subject.actual)}.`,
   "expect.layout": (subject) =>
     `Expected the PDF layout ${compactJson(subject.expected)}, but the answers choose ${subject.actual === null || subject.actual === undefined ? "none" : compactJson(subject.actual)}.`,
   "action.failed": (subject) =>
-    has(subject.params, "message") ? `An action failed: ${param(subject, "message", "")}.` : "An action failed before the scenario could run.",
+    has(subject.params, "message")
+      ? `An action failed: ${param(subject, "message", "")}.`
+      : "An action failed before the scenario could run.",
   "action.refused": (subject) => {
     const reason = param(subject, "reason", "");
-    const why = has(REFUSAL, reason) ? (REFUSAL[reason] as string) : reason === "" ? "the form turned it down" : `the form turned it down (${reason})`;
+    const why = has(REFUSAL, reason)
+      ? (REFUSAL[reason] as string)
+      : reason === ""
+        ? "the form turned it down"
+        : `the form turned it down (${reason})`;
     const where = has(subject.params, "path") ? ` on ${pathOf(subject)}` : "";
     return `The form refused the ${param(subject, "action", "row")} action${where}: ${why}.`;
   },
@@ -214,8 +235,10 @@ const WORDS: Record<string, Word> = {
     `The form's state could not be read after the last action${has(subject.params, "message") ? `: ${param(subject, "message", "")}` : ""}.`,
   "scenario.tooManySteps": () => `The scenario has more than ${FORM_TEST_MAX_STEPS} statements.`,
   "scenario.driverFailed": () => "This side could not be set up for the form.",
-  "scenario.clockUnset": () => "The form reads the current date, so the scenario must say which day it is: add a given today.",
-  "scenario.unknownJourney": (subject) => `The form has no journey ${quoted(param(subject, "journey", "that"))} (given journey).`,
+  "scenario.clockUnset": () =>
+    "The form reads the current date, so the scenario must say which day it is: add a given today.",
+  "scenario.unknownJourney": (subject) =>
+    `The form has no journey ${quoted(param(subject, "journey", "that"))} (given journey).`,
   "scenario.badGiven": (subject) => {
     const given = param(subject, "given", "");
     if (given === "locale") {
@@ -229,13 +252,16 @@ const WORDS: Record<string, Word> = {
     }
     return given === "" ? "A given could not be applied." : `The given ${given} could not be applied.`;
   },
-  "scenario.formulaInvalid": (subject) => `The form's formulas do not compile${formulaProblemsWord(subject.params["problems"])}, so there is no form to test.`,
+  "scenario.formulaInvalid": (subject) =>
+    `The form's formulas do not compile${formulaProblemsWord(subject.params["problems"])}, so there is no form to test.`,
   "unreplayable.host": skipped("a rule reads the host context and the scenario gives no host value"),
   "unreplayable.server": skipped("a rule runs only on the server"),
   "unreplayable.secret": skipped("a rule uses a server secret"),
   "unreplayable.clock": skipped("a rule reads today's date and the scenario gives none"),
   "unreplayable.browser": skipped("a rule runs only in the browser"),
-  "unreplayable.clientDerived": skipped("a calculation reads an answer the server was not sent, so it keeps the value as sent")
+  "unreplayable.clientDerived": skipped(
+    "a calculation reads an answer the server was not sent, so it keeps the value as sent"
+  )
 };
 
 /** Whether the words table has a row for a code (the test over the engine's literals asks). */
@@ -361,7 +387,10 @@ export function findingsOf(scenario: ScenarioReport, kind: "failed" | "error" | 
       continue;
     }
     if ((kind === "error" || kind === "skipped") && result.status === kind) {
-      add(side, { message: scenarioReasonMessage(result), ...(result.reason === undefined ? {} : { code: result.reason }) });
+      add(side, {
+        message: scenarioReasonMessage(result),
+        ...(result.reason === undefined ? {} : { code: result.reason })
+      });
     }
     if (kind === "skipped") {
       continue;

@@ -54,7 +54,9 @@ export const DEFAULT_CONTAINER_CONTROLS: Readonly<DatumContainerControls> = Obje
 });
 
 /** The controls with each unknown or missing choice replaced by the engine's own. */
-export function resolveContainerControls(controls: Partial<DatumContainerControls> | undefined): Readonly<DatumContainerControls> {
+export function resolveContainerControls(
+  controls: Partial<DatumContainerControls> | undefined
+): Readonly<DatumContainerControls> {
   if (!controls || typeof controls !== "object") {
     return DEFAULT_CONTAINER_CONTROLS;
   }
@@ -86,12 +88,19 @@ export function legendMarkView(s: GroupState | GridState, parts: Readonly<DatumC
   }
   const marker = s.words(s.legendMark);
   const required = s.legendMark === "required";
-  const drawn = marker === "" ? nothing : html` <span class=${required ? "datum-form__required" : "datum-form__optional"}>${marker}</span>`;
+  const drawn =
+    marker === ""
+      ? nothing
+      : html` <span class=${required ? "datum-form__required" : "datum-form__optional"}>${marker}</span>`;
   return drawPart(parts, "labelMarks", { state: s, required, announced: true, marker, default: drawn });
 }
 
 /** A data grid's own error, through the `errorMessage` part: an alert unless the form's inline errors are plain. */
-export function containerErrorView(s: GridState, inlineErrors: "alert" | "plain", parts: Readonly<DatumContainerParts> | undefined): View {
+export function containerErrorView(
+  s: GridState,
+  inlineErrors: "alert" | "plain",
+  parts: Readonly<DatumContainerParts> | undefined
+): View {
   if (s.errors.length === 0 || s.errorId === undefined) {
     return nothing;
   }
@@ -105,7 +114,11 @@ export function containerErrorView(s: GridState, inlineErrors: "alert" | "plain"
 // ── Headings and classes ───────────────────────────────────────────────────────────────────
 
 /** A heading element of `level`; `focusable` makes it `tabindex="-1"`, a target for the renderer's focus. */
-export function heading(level: number, attributes: { id?: string | undefined; className: string; focusable?: boolean }, content: View | string): TemplateResult {
+export function heading(
+  level: number,
+  attributes: { id?: string | undefined; className: string; focusable?: boolean },
+  content: View | string
+): TemplateResult {
   return headingElement(level, attributes, content);
 }
 

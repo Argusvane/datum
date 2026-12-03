@@ -2,9 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { sourceHash, type FormTranslations } from "../form-engine/core/localization/translations.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { formulaFieldKind, formulaFieldsOf, isKnownFormulaPath, suggestFormulaField, type FormulaField } from "../form-engine/builder/formula/formula-fields.js";
+import {
+  formulaFieldKind,
+  formulaFieldsOf,
+  isKnownFormulaPath,
+  suggestFormulaField,
+  type FormulaField
+} from "../form-engine/builder/formula/formula-fields.js";
 
-const node = (id: string, type: string, configuration: Record<string, unknown> = {}, children?: ComponentNode[]): ComponentNode => ({
+const node = (
+  id: string,
+  type: string,
+  configuration: Record<string, unknown> = {},
+  children?: ComponentNode[]
+): ComponentNode => ({
   id,
   type,
   configuration,
@@ -31,8 +42,17 @@ const root: ComponentNode = node("form", "form", { label: "Registration" }, [
   node("languages", "multiselect", { options: [{ value: "en", label: "English" }] }),
   node("start", "date", { label: "Start" }),
   node("photo", "file"),
-  node("group", "fieldset", { label: "Address" }, [node("city", "text", { label: "City" }), node("submit", "button", { label: "Send" })]),
-  { id: "items", type: "repeatingSection", configuration: { label: "Items" }, collection: { collectionPath: "items" }, children: { default: [node("sku", "text", { label: "SKU" })] } },
+  node("group", "fieldset", { label: "Address" }, [
+    node("city", "text", { label: "City" }),
+    node("submit", "button", { label: "Send" })
+  ]),
+  {
+    id: "items",
+    type: "repeatingSection",
+    configuration: { label: "Items" },
+    collection: { collectionPath: "items" },
+    children: { default: [node("sku", "text", { label: "SKU" })] }
+  },
   node("note", "html", { html: "<p>Hi</p>" })
 ]);
 
@@ -76,14 +96,22 @@ describe("formulaFieldsOf", () => {
     expect(labels.age).toBe("Age");
     expect(labels.fee).toBe("Fee");
     expect(labels.stars).toBe("stars");
-    expect(formulaFieldsOf(root, { locale: "fr", translations: FRENCH }).find((field) => field.path === "age")?.label).toBe("Âge");
+    expect(
+      formulaFieldsOf(root, { locale: "fr", translations: FRENCH }).find((field) => field.path === "age")?.label
+    ).toBe("Âge");
     // Without the form's translations the label is the string in the default language.
     expect(formulaFieldsOf(root, { locale: "fr" }).find((field) => field.path === "age")?.label).toBe("Age");
-    expect(formulaFieldsOf(root, { labelOf: (id) => (id === "age" ? "Years" : undefined) }).find((field) => field.path === "age")?.label).toBe("Years");
+    expect(
+      formulaFieldsOf(root, { labelOf: (id) => (id === "age" ? "Years" : undefined) }).find(
+        (field) => field.path === "age"
+      )?.label
+    ).toBe("Years");
   });
 
   it("carries a choice field's options with labels for the locale", () => {
-    const province = formulaFieldsOf(root, { locale: "fr", translations: FRENCH }).find((field) => field.path === "province") as FormulaField;
+    const province = formulaFieldsOf(root, { locale: "fr", translations: FRENCH }).find(
+      (field) => field.path === "province"
+    ) as FormulaField;
     expect(province.options).toEqual([
       { value: "QC", label: "Québec" },
       { value: "ON", label: "Ontario" }
@@ -95,7 +123,10 @@ describe("formulaFieldsOf", () => {
   });
 
   it("leaves out excluded ids and takes the host's data path", () => {
-    const fields = formulaFieldsOf(root, { exclude: ["age"], dataPathOf: (id) => (id === "sku" ? "items[].sku" : undefined) });
+    const fields = formulaFieldsOf(root, {
+      exclude: ["age"],
+      dataPathOf: (id) => (id === "sku" ? "items[].sku" : undefined)
+    });
     expect(fields.some((field) => field.path === "age")).toBe(false);
     const sku = fields.find((field) => field.componentId === "sku") as FormulaField;
     expect(sku.path).toBe("items[].sku");
@@ -165,7 +196,10 @@ describe("the field lookups at scale", () => {
   it("sees a replaced field list, not the old one", () => {
     const first: FormulaField[] = [{ path: "alpha", label: "Alpha", componentId: "alpha", kind: "text", options: [] }];
     expect(isKnownFormulaPath("beta", first)).toBe(false);
-    const second: FormulaField[] = [...first, { path: "beta", label: "Beta", componentId: "beta", kind: "text", options: [] }];
+    const second: FormulaField[] = [
+      ...first,
+      { path: "beta", label: "Beta", componentId: "beta", kind: "text", options: [] }
+    ];
     expect(isKnownFormulaPath("beta", second)).toBe(true);
   });
 });

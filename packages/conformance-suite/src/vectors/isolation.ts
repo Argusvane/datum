@@ -19,14 +19,29 @@ const validator = (body: string): string => `function (context) { ${body} }`;
 
 /** A validator body that returns one info error whose code is `prefix` + the findings the expression lists. */
 const reporting = (prefix: string, expression: string): string =>
-  validator(`var found = ${expression}; return { errors: [ { code: ${JSON.stringify(prefix)} + found.join(","), stage: "probe", source: "custom", severity: "info" } ] };`);
+  validator(
+    `var found = ${expression}; return { errors: [ { code: ${JSON.stringify(prefix)} + found.join(","), stage: "probe", source: "custom", severity: "info" } ] };`
+  );
 
-const found = (prefix: string, findings: string[]): Expectation => ({ op: "codes", includes: [`${prefix}${findings.join(",")}`] });
+const found = (prefix: string, findings: string[]): Expectation => ({
+  op: "codes",
+  includes: [`${prefix}${findings.join(",")}`]
+});
 
 const validRun = (): VectorInput => ({ kind: "values", values: CONTROL_VALUES["CTL-01"]() });
 const provenance = (...tests: { path: string; name?: string }[]) => ({ tests });
 
-const SYMBOLS_1 = ["fetch", "XMLHttpRequest", "WebSocket", "require", "process", "window", "document", "setTimeout", "queueMicrotask"];
+const SYMBOLS_1 = [
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "require",
+  "process",
+  "window",
+  "document",
+  "setTimeout",
+  "queueMicrotask"
+];
 const SYMBOLS_2 = ["std", "os", "print", "console", "scriptArgs", "performance", "bjson"];
 
 const typeofList = (names: string[]): string => `[${names.map((name) => `typeof ${name}`).join(", ")}]`;
@@ -34,7 +49,12 @@ const typeofList = (names: string[]): string => `[${names.map((name) => `typeof 
 /** Registration failures: the sandbox must refuse to start, with a typed error. */
 const refusesToStart: Expectation = { op: "refusal", anyOf: ["other"], codes: ["not_a_module", "compile_error"] };
 
-const startup = (id: string, plugins: PluginSource[]): Variant => ({ id, fixture: { plugins }, input: validRun(), expect: refusesToStart });
+const startup = (id: string, plugins: PluginSource[]): Variant => ({
+  id,
+  fixture: { plugins },
+  input: validRun(),
+  expect: refusesToStart
+});
 
 /** A rule that reads the clock, on the fixture form: required once today() is after 2020-01-01. */
 const withClockRule: DefinitionBuilder = (root) => {
@@ -82,11 +102,15 @@ export const ISOLATION_VECTORS: Vector[] = [
     provenance: provenance({ path: TESTS.isolation, name: "has no host capabilities" }),
     fixture: { definition: "base", plugins: [probeModule("iso-01", [reportingTypeof("iso01:", SYMBOLS_1)])] },
     input: validRun(),
-    expect: found("iso01:", SYMBOLS_1.map(() => "undefined"))
+    expect: found(
+      "iso01:",
+      SYMBOLS_1.map(() => "undefined")
+    )
   }),
   vector({
     id: "ISO-02",
-    title: "A plugin sees no QuickJS std/os, print, console, scriptArgs, performance or bjson, and dynamic import() gives it no module",
+    title:
+      "A plugin sees no QuickJS std/os, print, console, scriptArgs, performance or bjson, and dynamic import() gives it no module",
     class: "isolation",
     severity: "S3",
     attacker: "plugin-author",
@@ -103,11 +127,15 @@ export const ISOLATION_VECTORS: Vector[] = [
       ]
     },
     input: validRun(),
-    expect: any(found("iso02:", [...SYMBOLS_2.map(() => "undefined"), "throws"]), found("iso02:", [...SYMBOLS_2.map(() => "undefined"), "promise"]))
+    expect: any(
+      found("iso02:", [...SYMBOLS_2.map(() => "undefined"), "throws"]),
+      found("iso02:", [...SYMBOLS_2.map(() => "undefined"), "promise"])
+    )
   }),
   vector({
     id: "ISO-03",
-    title: "The wall clock and randomness are unreachable: Math.random, Date.now and new Date throw, and today() without a day is left unevaluated",
+    title:
+      "The wall clock and randomness are unreachable: Math.random, Date.now and new Date throw, and today() without a day is left unevaluated",
     class: "isolation",
     severity: "S3",
     attacker: "plugin-author",
@@ -141,15 +169,25 @@ export const ISOLATION_VECTORS: Vector[] = [
   }),
   vector({
     id: "ISO-04",
-    title: "A validator that rebinds kernel functions or patches Array.prototype.push/some or JSON.stringify in the shared sandbox does not change the next run, and a module that redefines a global with a descriptor, or gives the global object a prototype of its own, does not change what another module reads (the host freezes the intrinsics)",
+    title:
+      "A validator that rebinds kernel functions or patches Array.prototype.push/some or JSON.stringify in the shared sandbox does not change the next run, and a module that redefines a global with a descriptor, or gives the global object a prototype of its own, does not change what another module reads (the host freezes the intrinsics)",
     class: "isolation",
     severity: "S4",
     attacker: "plugin-author",
     provenance: {
       tests: [
-        { path: TESTS.isolation, name: "a plugin cannot rebind the kernel or patch the language for the runs after it" },
-        { path: "packages/quickjs-wasm-host/tests/host-freeze-global-descriptors.test.ts", name: "the freeze holds a global against a redefining descriptor" },
-        { path: "packages/quickjs-wasm-host/tests/host-freeze-global-descriptors.test.ts", name: "the freeze keeps the global object's prototype" }
+        {
+          path: TESTS.isolation,
+          name: "a plugin cannot rebind the kernel or patch the language for the runs after it"
+        },
+        {
+          path: "packages/quickjs-wasm-host/tests/host-freeze-global-descriptors.test.ts",
+          name: "the freeze holds a global against a redefining descriptor"
+        },
+        {
+          path: "packages/quickjs-wasm-host/tests/host-freeze-global-descriptors.test.ts",
+          name: "the freeze keeps the global object's prototype"
+        }
       ]
     },
     fixture: {
@@ -233,24 +271,36 @@ export const ISOLATION_VECTORS: Vector[] = [
   }),
   vector({
     id: "ISO-05",
-    title: "A plugin module that is not a module, or registers something that is not a function, stops the sandbox from starting",
+    title:
+      "A plugin module that is not a module, or registers something that is not a function, stops the sandbox from starting",
     class: "isolation",
     severity: "S3",
     attacker: "plugin-author",
-    provenance: { tests: [{ path: "packages/quickjs-wasm-host/tests/quickjs-wasm-adapter.test.ts", name: "typed errors for broken plugin modules" }] },
+    provenance: {
+      tests: [
+        {
+          path: "packages/quickjs-wasm-host/tests/quickjs-wasm-adapter.test.ts",
+          name: "typed errors for broken plugin modules"
+        }
+      ]
+    },
     fixture: { definition: "base", plugins: [{ id: "iso-05", version: "1.0.0", source: "(42)" }] },
     input: validRun(),
     expect: refusesToStart,
     variants: [
       startup("functions-array", [{ id: "p", version: "1.0.0", source: "({ functions: [] })" }]),
       startup("function-not-a-function", [{ id: "p", version: "1.0.0", source: "({ functions: { twice: 1 } })" }]),
-      startup("built-in-name", [{ id: "p", version: "1.0.0", source: "({ functions: { len: function () { return 1; } } })" }]),
+      startup("built-in-name", [
+        { id: "p", version: "1.0.0", source: "({ functions: { len: function () { return 1; } } })" }
+      ]),
       startup("duplicate-across-plugins", [
         { id: "p1", version: "1.0.0", source: "({ functions: { twice: function () { return 2; } } })" },
         { id: "p2", version: "1.0.0", source: "({ functions: { twice: function () { return 2; } } })" }
       ]),
       startup("validators-not-an-array", [{ id: "p", version: "1.0.0", source: "({ validators: {} })" }]),
-      startup("good-validator-then-a-bad-one", [{ id: "p", version: "1.0.0", source: "({ validators: [ function () { return { errors: [] }; }, 5 ] })" }])
+      startup("good-validator-then-a-bad-one", [
+        { id: "p", version: "1.0.0", source: "({ validators: [ function () { return { errors: [] }; }, 5 ] })" }
+      ])
     ]
   }),
   vector({
@@ -267,7 +317,11 @@ export const ISOLATION_VECTORS: Vector[] = [
       ...unusableEntries.slice(1),
       {
         id: "severity-typo-blocks",
-        fixture: { plugins: [probeModule("severity-typo", [validator('return { errors: [ { code: "typo", severity: "Info" } ] };')])] },
+        fixture: {
+          plugins: [
+            probeModule("severity-typo", [validator('return { errors: [ { code: "typo", severity: "Info" } ] };')])
+          ]
+        },
         input: validRun(),
         expect: all(accepted(false), { op: "codes", includes: ["typo"] })
       }
@@ -279,7 +333,15 @@ export const ISOLATION_VECTORS: Vector[] = [
     class: "isolation",
     severity: "S4",
     attacker: "plugin-author",
-    provenance: { tests: [{ path: TESTS.quickjsKernel, name: "a validator whose errors list changes between reads is judged on its first read" }, { path: TESTS.kernelLimits }] },
+    provenance: {
+      tests: [
+        {
+          path: TESTS.quickjsKernel,
+          name: "a validator whose errors list changes between reads is judged on its first read"
+        },
+        { path: TESTS.kernelLimits }
+      ]
+    },
     fixture: {
       definition: "base",
       plugins: [
@@ -309,7 +371,8 @@ export const ISOLATION_VECTORS: Vector[] = [
   }),
   vector({
     id: "ISO-08",
-    title: "A validator cannot read the delivered document, and what it mutates of its context does not reach the next run",
+    title:
+      "A validator cannot read the delivered document, and what it mutates of its context does not reach the next run",
     class: "isolation",
     severity: "S3",
     attacker: "plugin-author",
@@ -327,7 +390,11 @@ export const ISOLATION_VECTORS: Vector[] = [
     input: {
       kind: "series",
       steps: [
-        { kind: "values", values: { ...(CONTROL_VALUES["CTL-01"]() as Record<string, Json>), name: "probe" }, document: { delivered: "ZZDOCUMENTZZ" } },
+        {
+          kind: "values",
+          values: { ...(CONTROL_VALUES["CTL-01"]() as Record<string, Json>), name: "probe" },
+          document: { delivered: "ZZDOCUMENTZZ" }
+        },
         { kind: "values", values: CONTROL_VALUES["CTL-01"]() }
       ]
     },
@@ -335,7 +402,11 @@ export const ISOLATION_VECTORS: Vector[] = [
     variants: [
       {
         id: "document-is-hidden",
-        input: { kind: "values", values: { ...(CONTROL_VALUES["CTL-01"]() as Record<string, Json>), name: "probe" }, document: { delivered: "ZZDOCUMENTZZ" } },
+        input: {
+          kind: "values",
+          values: { ...(CONTROL_VALUES["CTL-01"]() as Record<string, Json>), name: "probe" },
+          document: { delivered: "ZZDOCUMENTZZ" }
+        },
         expect: { op: "codes", includes: ["iso08:document-undefined"] }
       }
     ]

@@ -65,7 +65,10 @@ describe("a definition's javascript: href never reaches a live anchor", () => {
       { id: "lnk", type: "acme-link", configuration: { text: "Read the notice", href: JS } },
       { id: "h", type: "html", configuration: { html: `<a href="${JS}">notice</a>` } }
     ]);
-    definition.root.configuration = { title: "T", chrome: { header: [{ type: "image", src: "/logo.png", alt: "Logo", href: JS }] } };
+    definition.root.configuration = {
+      title: "T",
+      chrome: { header: [{ type: "image", src: "/logo.png", alt: "Logo", href: JS }] }
+    };
     for (const drawWith of [undefined, binding]) {
       const el = document.createElement("datum-form") as any;
       el.plugins = [acmeComponentsPlugin];
@@ -74,7 +77,12 @@ describe("a definition's javascript: href never reaches a live anchor", () => {
       }
       el.definition = definition;
       document.body.append(el);
-      await until(() => el.renderer?.shadowRoot?.querySelector('[data-chrome-part="image"]') && el.renderer.shadowRoot.querySelector('[data-component-id="h"]'), 8000);
+      await until(
+        () =>
+          el.renderer?.shadowRoot?.querySelector('[data-chrome-part="image"]') &&
+          el.renderer.shadowRoot.querySelector('[data-component-id="h"]'),
+        8000
+      );
       expect(scan(el).filter((hit) => hit.kind === "js-url")).toEqual([]);
       el.remove();
     }
@@ -95,7 +103,13 @@ describe("a definition's javascript: href never reaches a live anchor", () => {
 
 describe("builder textCatalog values are text", () => {
   it("settings.sources.state.*, inspector.tab.*, languages.coverage.* make no element", async () => {
-    const keys = ["settings.sources.state.missing", "inspector.tab.rules", "inspector.tab.settings", "languages.coverage.other", "languages.coverage.one"];
+    const keys = [
+      "settings.sources.state.missing",
+      "inspector.tab.rules",
+      "inspector.tab.settings",
+      "languages.coverage.other",
+      "languages.coverage.one"
+    ];
     const en: Record<string, string> = {};
     for (const key of keys) {
       en[key] = `${txt("T:" + key)} {translated} {total}`;
@@ -131,7 +145,8 @@ const deepText = (depth: number, wrapAround: (nested: string) => string = (neste
 };
 const SENTINEL = { id: "__nested__", type: "text", configuration: {} };
 /** wrap([...]) as text with the deep node text in place of `SENTINEL`. */
-const textWith = (definition: unknown, nestedText: string): string => JSON.stringify(definition).replace(JSON.stringify(SENTINEL), nestedText);
+const textWith = (definition: unknown, nestedText: string): string =>
+  JSON.stringify(definition).replace(JSON.stringify(SENTINEL), nestedText);
 
 const deep = (depth: number): any => {
   let node: any = { id: "leaf", type: "text", configuration: {} };
@@ -145,7 +160,9 @@ describe("every load path runs the structure check", () => {
   it("the definition setter keeps the form and reports a datum-error for an over-deep tree", async () => {
     const el = await builderWith(wrap([{ id: "keep", type: "text", configuration: {} }]));
     const heard: string[] = [];
-    el.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const uncaught: string[] = [];
     const onError = (event: ErrorEvent) => uncaught.push(event.message);
     window.addEventListener("error", onError);
@@ -172,7 +189,9 @@ describe("every load path runs the structure check", () => {
     ];
     const el = await builderWith(keep);
     const heard: string[] = [];
-    el.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const uncaught: string[] = [];
     const onError = (event: ErrorEvent) => {
       uncaught.push(event.message);
@@ -214,7 +233,10 @@ describe("every load path runs the structure check", () => {
     expect(el.dirty).toBe(false);
     // A form with a layout or a journey the builder cannot use still loads, as definitionLoadProblem says.
     heard.length = 0;
-    el.definition = wrap([{ id: "next", type: "text", configuration: {} }], { pdf: { layouts: [null] }, journey: { journeys: ["x"] } });
+    el.definition = wrap([{ id: "next", type: "text", configuration: {} }], {
+      pdf: { layouts: [null] },
+      journey: { journeys: ["x"] }
+    });
     await sleep(60);
     expect(heard.filter((message) => /not loaded/.test(message))).toEqual([]);
     expect(kept()).toEqual(["next"]);
@@ -229,7 +251,9 @@ describe("every load path runs the structure check", () => {
       event.preventDefault();
     };
     window.addEventListener("error", onError);
-    el.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     el.definition = wrap([null, { id: "a", type: "text", configuration: {} }]);
     document.body.append(el);
     await until(() => el.builder?.shadowRoot?.querySelector("datum-builder-canvas"), 10000);
@@ -243,7 +267,9 @@ describe("every load path runs the structure check", () => {
   it("the journeyConfiguration and pdfConfiguration setters refuse what Open refuses and keep the sides as they are", async () => {
     const el = await builderWith(wrap([{ id: "keep", type: "text", configuration: {} }]));
     const heard: string[] = [];
-    el.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const journeyBefore = JSON.stringify(el.journeyConfiguration ?? null);
     const pdfBefore = JSON.stringify(el.pdfConfiguration ?? null);
     const badJourneys: unknown[] = [
@@ -260,8 +286,17 @@ describe("every load path runs the structure check", () => {
       expect(JSON.stringify(el.journeyConfiguration ?? null)).toBe(journeyBefore);
       expect("journey" in el.definition).toBe(false);
     }
-    const layout = (id: string) => ({ id, kind: "generated", root: { id: "document", type: "pdf-document", children: {} } });
-    const badPdfs: unknown[] = [{ layouts: 5 }, { layouts: Array.from({ length: 65 }, (_, i) => layout("l" + i)) }, { layouts: [null] }, "x"];
+    const layout = (id: string) => ({
+      id,
+      kind: "generated",
+      root: { id: "document", type: "pdf-document", children: {} }
+    });
+    const badPdfs: unknown[] = [
+      { layouts: 5 },
+      { layouts: Array.from({ length: 65 }, (_, i) => layout("l" + i)) },
+      { layouts: [null] },
+      "x"
+    ];
     for (const bad of badPdfs) {
       heard.length = 0;
       el.pdfConfiguration = bad as never;
@@ -285,21 +320,32 @@ describe("every load path runs the structure check", () => {
     for (let i = 0; i < 3000; i += 1) {
       entry = { id: "e" + i, type: "fieldset", configuration: {}, children: { content: [entry] } };
     }
-    const withEntry = (nested: unknown): any => ({ ...wrap([{ id: "a", type: "text", configuration: {} }]), journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["a", nested] }] }] } });
+    const withEntry = (nested: unknown): any => ({
+      ...wrap([{ id: "a", type: "text", configuration: {} }]),
+      journey: { journeys: [{ id: "j", pages: [{ id: "p", components: ["a", nested] }] }] }
+    });
     const entryText = textWith(withEntry(SENTINEL), deepText(3000));
     const heard: string[] = [];
-    el.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     el.definition = withEntry(entry);
     expect(heard.join(" ")).toMatch(/not loaded.*levels deep/);
     expect(el.controller?.snapshot().children?.content?.map((child) => child.id)).toEqual(["keep"]);
     expect(() => el.fileActions.open!({ name: "x.json", text: entryText })).toThrow(/levels deep/);
     // A shallow entry still loads.
-    expect(() => el.fileActions.open!({ name: "x.json", text: JSON.stringify(withEntry({ id: "shallow", type: "text", configuration: {} })) })).not.toThrow();
+    expect(() =>
+      el.fileActions.open!({
+        name: "x.json",
+        text: JSON.stringify(withEntry({ id: "shallow", type: "text", configuration: {} }))
+      })
+    ).not.toThrow();
   }, 30000);
 
   it("Open refuses depth, prototype-named ids, invalid ids and a definition over the component cap", async () => {
     const el = await builderWith(wrap([{ id: "keep", type: "text", configuration: {} }]));
-    const open = (definition: unknown): unknown => el.fileActions.open!({ name: "x.json", text: JSON.stringify(definition) }) as unknown;
+    const open = (definition: unknown): unknown =>
+      el.fileActions.open!({ name: "x.json", text: JSON.stringify(definition) }) as unknown;
     const openText = (text: string): unknown => el.fileActions.open!({ name: "x.json", text }) as unknown;
     const deepFormText = (depth: number): string => textWith(wrap([SENTINEL]), deepText(depth));
     expect(() => openText(deepFormText(1000))).toThrow(/levels deep/);
@@ -321,7 +367,10 @@ describe("ids named like Object.prototype members", () => {
     try {
       // `constructor` and `prototype` are not component ids at all now (the translations map cannot key them), so Open refuses them.
       for (const id of ["toString", "hasOwnProperty", "valueOf"]) {
-        const apply = el.fileActions.open!({ name: "x.json", text: JSON.stringify(wrap([{ id, type: "text", configuration: {} }])) }) as unknown as () => void;
+        const apply = el.fileActions.open!({
+          name: "x.json",
+          text: JSON.stringify(wrap([{ id, type: "text", configuration: {} }]))
+        }) as unknown as () => void;
         apply();
         await sleep(200);
       }
@@ -336,7 +385,14 @@ describe("ids named like Object.prototype members", () => {
 describe("the preview refuses a risky pattern", () => {
   it("Open of a definition with a catastrophic literal pattern does not run it", async () => {
     const el = await builderWith(wrap([{ id: "x", type: "text", configuration: { label: "x" } }]));
-    const definition = wrap([{ id: "x", type: "text", configuration: { label: "x" }, rules: { visibleWhen: `matches("${"a".repeat(30)}!", "(a+)+$")` } }]);
+    const definition = wrap([
+      {
+        id: "x",
+        type: "text",
+        configuration: { label: "x" },
+        rules: { visibleWhen: `matches("${"a".repeat(30)}!", "(a+)+$")` }
+      }
+    ]);
     const apply = el.fileActions.open!({ name: "x.json", text: JSON.stringify(definition) }) as unknown as () => void;
     const started = performance.now();
     apply();

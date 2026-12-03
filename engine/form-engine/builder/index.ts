@@ -14,7 +14,12 @@ export * from "./web-component/json-viewer.js";
 // The command palette: its element is a chunk the shell loads; its command types alone.
 export type { BuilderCommand, BuilderCommandGroup, BuilderCommandSource } from "./palette/palette-filter.js";
 // Try it's host seams: the server's checks and the PDF support a host lends the builder.
-export type { TryItPdfSource, TryItPdfSupport, TryItServerChecks, TryItServerChecksSource } from "./web-component/try-it-types.js";
+export type {
+  TryItPdfSource,
+  TryItPdfSupport,
+  TryItServerChecks,
+  TryItServerChecksSource
+} from "./web-component/try-it-types.js";
 // What Submit does in Try it: session settings on the controller.
 export * from "./controller/try-submission.js";
 export * from "./tree-editor/tree-editor.js";
@@ -37,7 +42,11 @@ export * from "./pdf-designer/pdf-builder-mode.js";
 // The PDF and Journeys modes as chunks a bundle loads on demand: the factories stay
 // exported from this file for engine hosts; the bundle's element reaches them only through these loaders.
 export { loadPdfBuilderMode, loadedPdfBuilderMode, type PdfBuilderModeModule } from "./pdf-designer/pdf-mode-loader.js";
-export { loadJourneyBuilderMode, loadedJourneyBuilderMode, type JourneyBuilderModeModule } from "./journey-designer/journey-mode-loader.js";
+export {
+  loadJourneyBuilderMode,
+  loadedJourneyBuilderMode,
+  type JourneyBuilderModeModule
+} from "./journey-designer/journey-mode-loader.js";
 export * from "./pdf-designer/pdf-template-designer.js";
 // The Journeys mode. The designer
 // (tree mapping, faces, generator, findings) is a chunk the mode loads itself; its types alone.

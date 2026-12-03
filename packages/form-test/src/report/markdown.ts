@@ -62,7 +62,10 @@ function findingsTable(findings: Finding[]): string[] {
 
 function scenarioDetails(scenario: ScenarioReport): string[] {
   const lines = [`#### ${escapeMarkdown(scenario.name)}`, ""];
-  lines.push(`**${statusWord(scenario.status)}** (${escapeMarkdown(sourceLabel(scenario.source))}, line ${scenario.line})`, "");
+  lines.push(
+    `**${statusWord(scenario.status)}** (${escapeMarkdown(sourceLabel(scenario.source))}, line ${scenario.line})`,
+    ""
+  );
   if (scenario.status === "parity" && scenario.parity !== undefined) {
     if (scenario.parity.lines.length > 0) {
       lines.push("The runtime and the kernel came to different results on these lines.", "");
@@ -103,7 +106,10 @@ function coverageLines(form: FormReport): string[] {
     return [];
   }
   const lines = ["### Coverage", ""];
-  lines.push(`${coverage.tested} of ${plural(coverage.tested + coverage.untested, "rule")} tested, ${coverage.untested} untested.`, "");
+  lines.push(
+    `${coverage.tested} of ${plural(coverage.tested + coverage.untested, "rule")} tested, ${coverage.untested} untested.`,
+    ""
+  );
   // Untested rules first and bold: the reader acts on those. Each group keeps the model's order.
   const untested = coverage.rules.filter((rule) => rule.scenarios.length === 0);
   const tested = coverage.rules.filter((rule) => rule.scenarios.length > 0);
@@ -127,7 +133,9 @@ function formLines(form: FormReport): string[] {
   } else {
     lines.push("| Scenario | Runtime | Kernel | Result |", "|---|---|---|---|");
     for (const scenario of form.scenarios) {
-      lines.push(`| ${cell(scenario.name)} | ${sideCell(scenario.sides.runtime)} | ${sideCell(scenario.sides.kernel)} | ${statusWord(scenario.status)} |`);
+      lines.push(
+        `| ${cell(scenario.name)} | ${sideCell(scenario.sides.runtime)} | ${sideCell(scenario.sides.kernel)} | ${statusWord(scenario.status)} |`
+      );
     }
     lines.push("");
   }
@@ -159,7 +167,10 @@ export function renderMarkdown(report: Report): string {
     report.program === null
       ? "in-process kernel"
       : `${escapeMarkdown(report.program.path)} (${report.program.bytes} B, sha256 ${report.program.sha256.slice(0, 8)})`;
-  lines.push(`Runner ${report.runner} | Program ${program} | Started ${report.startedAt} | ${duration(report.durationMs)} | Fail on ${report.failOn}`, "");
+  lines.push(
+    `Runner ${report.runner} | Program ${program} | Started ${report.startedAt} | ${duration(report.durationMs)} | Fail on ${report.failOn}`,
+    ""
+  );
   const summary = report.summary;
   lines.push(
     `${plural(summary.scenarios, "scenario")}: ${summary.passed} passed, ${summary.failed} failed, ${summary.parity} parity, ${summary.error} error, ${summary.skipped} skipped. ${plural(summary.problems, "source")} with problems.`,

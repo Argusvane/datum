@@ -76,7 +76,9 @@ export interface PdfProvider {
     signing?: { toBeSigned: string; toBeSignedDigest: string; signatureAlgorithm: string };
   }>;
   complete(request: object): Promise<{ bytes: Uint8Array; field: string; timestamped: boolean }>;
-  verify(request: object): Promise<{ signatures: PdfSignatureReport[]; attachments: Array<{ name: string; sha256: string }> }>;
+  verify(
+    request: object
+  ): Promise<{ signatures: PdfSignatureReport[]; attachments: Array<{ name: string; sha256: string }> }>;
 }
 
 interface PdfModule {
@@ -111,7 +113,9 @@ function sandbox(rules: string | undefined): Promise<SandboxHost> {
   if (!load) {
     load = once(async () => {
       const { createWasmValidationHost } = await bundleModule<SandboxModule>("datum-wasm.js");
-      return createWasmValidationHost(rules === undefined ? [] : [{ id: "intake-rules", version: "1.0.0", source: rules }]);
+      return createWasmValidationHost(
+        rules === undefined ? [] : [{ id: "intake-rules", version: "1.0.0", source: rules }]
+      );
     });
     sandboxes.set(key, load);
   }
@@ -122,7 +126,10 @@ function sandbox(rules: string | undefined): Promise<SandboxHost> {
 export const pdfKernel = once(async () => {
   const { DEFAULT_FONT_PACK, createInProcessPdfProvider, loadFontPack } = await bundleModule<PdfModule>("datum-pdf.js");
   const wanted = new Set(["dejavu-sans", "dejavu-sans-bold"]);
-  const fonts = await loadFontPack({ baseUrl: `${bundleFolder()}fonts/`, entries: DEFAULT_FONT_PACK.filter((entry) => wanted.has(entry.id)) });
+  const fonts = await loadFontPack({
+    baseUrl: `${bundleFolder()}fonts/`,
+    entries: DEFAULT_FONT_PACK.filter((entry) => wanted.has(entry.id))
+  });
   return { provider: createInProcessPdfProvider(), fonts };
 });
 
@@ -179,7 +186,11 @@ const POLICY = { allowNetwork: false, allowFilesystem: false, allowProcess: fals
  * knows, through the sandbox program. A run that ends without an outcome fails closed, as the
  * endpoints do.
  */
-export async function validate(form: ServerForm, envelope: Envelope, extra: { rules?: string; externalData?: object; logLevel?: string } = {}): Promise<SandboxOutcome> {
+export async function validate(
+  form: ServerForm,
+  envelope: Envelope,
+  extra: { rules?: string; externalData?: object; logLevel?: string } = {}
+): Promise<SandboxOutcome> {
   const submission = envelope.submission;
   const named = submission.journey?.id;
   const context = {
@@ -203,14 +214,22 @@ export async function validate(form: ServerForm, envelope: Envelope, extra: { ru
 /** A 422 with the error contract: codes and fields, never text. */
 export function rejected(outcome: SandboxOutcome, log: string[] = []): ExampleReply {
   const errors = outcome.errors.map((error) => ({ field: error.componentId ?? null, code: error.code }));
-  return { status: 422, body: { errors }, log: [...log, `422: ${errors.map((error) => `${error.field ?? "form"} ${error.code}`).join(", ")}`] };
+  return {
+    status: 422,
+    body: { errors },
+    log: [...log, `422: ${errors.map((error) => `${error.field ?? "form"} ${error.code}`).join(", ")}`]
+  };
 }
 
 /** A PDF run that failed: the kernel's code, as the endpoints answer it. */
 export function failed(error: unknown): ExampleReply {
   const code = (error as { code?: unknown } | null)?.code;
   const message = error instanceof Error ? error.message : String(error);
-  return { status: 500, body: { error: { code: typeof code === "string" ? code : "internal", message } }, log: [`the PDF program failed: ${message}`] };
+  return {
+    status: 500,
+    body: { error: { code: typeof code === "string" ? code : "internal", message } },
+    log: [`the PDF program failed: ${message}`]
+  };
 }
 
 /** The only time and identity the PDF program sees. */

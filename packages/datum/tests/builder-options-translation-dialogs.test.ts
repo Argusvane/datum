@@ -42,14 +42,17 @@ async function mount(form: FormDefinition = definition()): Promise<DatumFormBuil
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 const configOf = (element: DatumFormBuilderElement, id: string): Record<string, unknown> =>
-  (element.builder!.controller.snapshot().children!.content!.find((node: ComponentNode) => node.id === id)!.configuration ?? {}) as Record<string, unknown>;
+  (element.builder!.controller.snapshot().children!.content!.find((node: ComponentNode) => node.id === id)!
+    .configuration ?? {}) as Record<string, unknown>;
 const optionsDialog = (element: DatumFormBuilderElement): HTMLDialogElement | null =>
   inspector(element).querySelector<HTMLDialogElement>("dialog[data-options-dialog]");
 const discardPrompt = (element: DatumFormBuilderElement): HTMLDialogElement | null =>
   inspector(element).querySelector<HTMLDialogElement>("dialog[data-options-discard-prompt]");
-const notApplied = (element: DatumFormBuilderElement): Element | null => inspector(element).querySelector("[data-not-applied]");
+const notApplied = (element: DatumFormBuilderElement): Element | null =>
+  inspector(element).querySelector("[data-not-applied]");
 
 async function select(element: DatumFormBuilderElement, id: string): Promise<void> {
   element.builder!.controller.select(id);
@@ -75,7 +78,9 @@ function press(target: HTMLElement, key: string): void {
 /** A paste as the browser reports it (jsdom has no ClipboardEvent with data). */
 function paste(target: HTMLElement, text: string): Event {
   const event = new Event("paste", { bubbles: true, composed: true, cancelable: true });
-  Object.defineProperty(event, "clipboardData", { value: { getData: (format: string) => (format === "text/plain" ? text : "") } });
+  Object.defineProperty(event, "clipboardData", {
+    value: { getData: (format: string) => (format === "text/plain" ? text : "") }
+  });
   target.dispatchEvent(event);
   return event;
 }
@@ -158,7 +163,10 @@ describe("pasting a list into the options dialog", () => {
   it("makes one option per non-empty line, keys from the labels, unique against the list", async () => {
     const element = await mount();
     const dialog = await openOptions(element);
-    const event = paste(dialog.querySelector<HTMLElement>("[data-options-new='label']")!, "  Mail \r\n\nEmail\nÉté du Midi\n");
+    const event = paste(
+      dialog.querySelector<HTMLElement>("[data-options-new='label']")!,
+      "  Mail \r\n\nEmail\nÉté du Midi\n"
+    );
     expect(event.defaultPrevented).toBe(true);
     const shown = optionsDialog(element)!;
     expect([0, 1, 2, 3, 4].map((row) => [cell(shown, row, "value").value, cell(shown, row, "label").value])).toEqual([
@@ -196,7 +204,10 @@ describe("the options dialog's add row at Apply", () => {
     type(dialog.querySelector<HTMLInputElement>("[data-options-new='label']")!, "Text message");
     dialog.querySelector<HTMLButtonElement>("[data-options-apply]")!.click();
     expect(optionsDialog(element)).toBeNull();
-    expect(configOf(element, "contact").options).toEqual([...CONTACT_OPTIONS, { value: "text_message", label: "Text message" }]);
+    expect(configOf(element, "contact").options).toEqual([
+      ...CONTACT_OPTIONS,
+      { value: "text_message", label: "Text message" }
+    ]);
   });
 
   it("applies a row with both, and drops an empty one without a word", async () => {
@@ -221,7 +232,9 @@ describe("the options dialog's add row at Apply", () => {
     dialog.querySelector<HTMLButtonElement>("[data-options-apply]")!.click();
     const shown = optionsDialog(element)!;
     expect(shown).not.toBeNull();
-    expect(shown.querySelector(".db-options-error")!.textContent).toBe("Row 3 is not finished: it has a key but no label. Add a label, or clear the key.");
+    expect(shown.querySelector(".db-options-error")!.textContent).toBe(
+      "Row 3 is not finished: it has a key but no label. Add a label, or clear the key."
+    );
     expect(shown.querySelector<HTMLInputElement>("[data-options-new='value']")!.value).toBe("fax");
     expect(inspector(element).activeElement).toBe(shown.querySelector("[data-options-new='label']"));
     expect(configOf(element, "contact").options).toEqual(CONTACT_OPTIONS);

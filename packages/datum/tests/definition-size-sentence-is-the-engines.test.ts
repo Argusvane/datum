@@ -18,14 +18,25 @@ afterEach(() => {
  * it: the engine's, which the bar's Open uses too.
  */
 describe("the sentence a definition past its cap is refused with", () => {
-  const text = JSON.stringify({ id: "big", version: "1.0.0", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content: [] } }, pad: "x".repeat(4000) });
+  const text = JSON.stringify({
+    id: "big",
+    version: "1.0.0",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+    pad: "x".repeat(4000)
+  });
 
   it("is the engine's for a fetched src and for an Open, whole to the byte", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("fetch", async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } })
+    );
     const el = document.createElement("datum-form") as DatumFormElement;
     const heard: string[] = [];
-    el.addEventListener("datum-error", (event) => heard.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      heard.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     el.maxDefinitionBytes = 1000;
     document.body.append(el);
     el.src = "/forms/big.json";

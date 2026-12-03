@@ -19,11 +19,20 @@ function peFile(lfanew = 0x80): string {
 // Executable, script and HTML attachments are refused by claimed type and by magic bytes.
 describe("attachment type refusal", () => {
   it("refuses executable and active content types by claim", () => {
-    for (const type of ["application/x-msdownload", "application/javascript", "text/html", "application/x-sh", "application/java-archive", "text/vbscript"]) {
+    for (const type of [
+      "application/x-msdownload",
+      "application/javascript",
+      "text/html",
+      "application/x-sh",
+      "application/java-archive",
+      "text/vbscript"
+    ]) {
       expect(refusedAttachmentType(type, undefined), type).toBeDefined();
     }
     expect(refusedAttachmentType("application/pdf", enc("%PDF-1.7"))).toBeUndefined();
-    expect(refusedAttachmentType("image/svg+xml", enc('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'))).toBeUndefined();
+    expect(
+      refusedAttachmentType("image/svg+xml", enc('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'))
+    ).toBeUndefined();
   });
 
   it("refuses by magic bytes whatever the claim", () => {
@@ -33,18 +42,29 @@ describe("attachment type refusal", () => {
     expect(refusedAttachmentType("text/plain", bytes(0xcf, 0xfa, 0xed, 0xfe))).toMatch(/Mach-O/);
     expect(refusedAttachmentType("text/plain", enc("#!/bin/sh\nrm -rf /"))).toMatch(/shebang/);
     expect(refusedAttachmentType("text/plain", enc("  <!DOCTYPE html><p>x"))).toMatch(/HTML/);
-    expect(refusedAttachmentType("image/png", enc('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'))).toMatch(/SVG/);
+    expect(
+      refusedAttachmentType("image/png", enc('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'))
+    ).toMatch(/SVG/);
     expect(refusedAttachmentType("text/plain", enc("plain words"))).toBeUndefined();
   });
 
   it("is skipped by the collector with attachment.refusedType, or refuses under the fail policy", () => {
-    const file = { storage: "base64", name: "a.txt", type: "text/plain", size: 20, data: enc("#!/bin/sh\necho hi") } as never;
+    const file = {
+      storage: "base64",
+      name: "a.txt",
+      type: "text/plain",
+      size: 20,
+      data: enc("#!/bin/sh\necho hi")
+    } as never;
     const warnings: Array<{ code: string }> = [];
     const collector = new PdfAttachmentCollector(DEFAULT_PDF_ATTACHMENT_POLICY, (w) => warnings.push(w));
     collector.add(file, "doc");
     expect(collector.list()).toHaveLength(0);
     expect(warnings.map((w) => w.code)).toEqual(["attachment.refusedType"]);
-    const strict = new PdfAttachmentCollector({ ...DEFAULT_PDF_ATTACHMENT_POLICY, onExceeded: "fail" }, () => undefined);
+    const strict = new PdfAttachmentCollector(
+      { ...DEFAULT_PDF_ATTACHMENT_POLICY, onExceeded: "fail" },
+      () => undefined
+    );
     expect(() => strict.add(file, "doc")).toThrow(/refusedType/);
   });
 
@@ -52,7 +72,10 @@ describe("attachment type refusal", () => {
     const { buildPdfRenderRequest } = await import("@argusvane/datum-engine/render");
     const { document, fonts, ENV } = await import("./helpers.js");
     const { createInProcessPdfProvider } = await import("../src/in-process-provider.js");
-    const doc = { ...document([{ id: "p", kind: "paragraph", runs: [{ text: "x" }] }] as never), attachments: [{ name: "run.sh", mimeType: "application/x-sh", data: enc("echo"), relationship: "Supplement" }] };
+    const doc = {
+      ...document([{ id: "p", kind: "paragraph", runs: [{ text: "x" }] }] as never),
+      attachments: [{ name: "run.sh", mimeType: "application/x-sh", data: enc("echo"), relationship: "Supplement" }]
+    };
     const r = await createInProcessPdfProvider().render(buildPdfRenderRequest(doc as never, await fonts(), ENV));
     expect(r.warnings.map((w) => w.code)).toContain("attachment.refusedType");
     expect(r.attachments ?? []).toEqual([]);
@@ -62,7 +85,13 @@ describe("attachment type refusal", () => {
 // The claim is read as a media type, the sniffer wants structure.
 describe("attachment type refusal: claims with parameters", () => {
   it("reads the media type before the parameters, case-insensitively", () => {
-    for (const type of ["text/html; charset=utf-8", "text/html;charset=utf-8", "TEXT/HTML ; x=y", " Application/X-MSDownload; foo=bar", "application/javascript;charset=UTF-8"]) {
+    for (const type of [
+      "text/html; charset=utf-8",
+      "text/html;charset=utf-8",
+      "TEXT/HTML ; x=y",
+      " Application/X-MSDownload; foo=bar",
+      "application/javascript;charset=UTF-8"
+    ]) {
       expect(refusedAttachmentType(type, undefined), type).toBeDefined();
     }
     expect(refusedAttachmentType("text/plain; charset=utf-8", enc("hello"))).toBeUndefined();
@@ -78,8 +107,15 @@ describe("attachment type refusal: executables need structure", () => {
   });
 
   it("allows text and CSV that merely begin with MZ", () => {
-    expect(refusedAttachmentType("text/plain", enc("MZ Corporation annual report: revenue rose by a good margin this quarter, as did costs."))).toBeUndefined();
-    expect(refusedAttachmentType("text/csv", enc("MZ,count\nA,1\nB,2\nC,3 and some more text to pass 64 bytes"))).toBeUndefined();
+    expect(
+      refusedAttachmentType(
+        "text/plain",
+        enc("MZ Corporation annual report: revenue rose by a good margin this quarter, as did costs.")
+      )
+    ).toBeUndefined();
+    expect(
+      refusedAttachmentType("text/csv", enc("MZ,count\nA,1\nB,2\nC,3 and some more text to pass 64 bytes"))
+    ).toBeUndefined();
     expect(refusedAttachmentType("text/plain", bytesToBase64(new Uint8Array([0x4d, 0x5a, 0, 0])))).toBeUndefined();
     // A DOS header whose e_lfanew points past the end of the file.
     const b = new Uint8Array(200);
@@ -137,14 +173,17 @@ describe("attachment type refusal: HTML and SVG", () => {
     expect(refused("Avoid <script> tags and <svg width=1> in your notes; <html> is a page.")).toBeUndefined();
     expect(refused("The <div> element and the <a href> element are common.")).toBeUndefined();
     expect(refused("<note>hello</note>", "application/xml")).toBeUndefined();
-    expect(refused("<patient onset=\"2020\"><name>x</name></patient>", "application/xml")).toBeUndefined();
+    expect(refused('<patient onset="2020"><name>x</name></patient>', "application/xml")).toBeUndefined();
     expect(refused("<!-- unterminated comment <script>")).toBeUndefined();
   });
 
   it("scans a whole SVG for script, handlers and javascript: values", () => {
-    const wrap = (inner: string): string => `<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+    const wrap = (inner: string): string =>
+      `<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
     expect(refused(wrap("<rect/><circle/>"), "image/svg+xml")).toBeUndefined();
-    expect(refused(wrap('<text>one=1 and onward = 2</text><text title="click on x = y">k</text>'), "image/svg+xml")).toBeUndefined();
+    expect(
+      refused(wrap('<text>one=1 and onward = 2</text><text title="click on x = y">k</text>'), "image/svg+xml")
+    ).toBeUndefined();
     for (const inner of [
       "<script>alert(1)</script>",
       "<svg:script>alert(1)</svg:script>",
@@ -162,8 +201,12 @@ describe("attachment type refusal: HTML and SVG", () => {
     // A script far past the first 64 KiB, behind a long comment.
     expect(refused(wrap(`<!--${"x".repeat(200000)}--><script>alert(1)</script>`), "image/svg+xml")).toMatch(/SVG/);
     // An svg root through a doctype with an internal subset: the subset's entity is refused first.
-    expect(refused('<!DOCTYPE svg [ <!ENTITY a "b"> ]><svg><script>1</script></svg>', "image/svg+xml")).toMatch(/entities/);
-    expect(refused('<!DOCTYPE svg [ <!-- a subset --> ]><svg><script>1</script></svg>', "image/svg+xml")).toMatch(/SVG/);
+    expect(refused('<!DOCTYPE svg [ <!ENTITY a "b"> ]><svg><script>1</script></svg>', "image/svg+xml")).toMatch(
+      /entities/
+    );
+    expect(refused("<!DOCTYPE svg [ <!-- a subset --> ]><svg><script>1</script></svg>", "image/svg+xml")).toMatch(
+      /SVG/
+    );
     // An SVG in the SVG namespace under another root.
     expect(refused('<doc xmlns="http://www.w3.org/2000/svg"><script>1</script></doc>', "image/svg+xml")).toMatch(/SVG/);
     // Commented-out script is inert.

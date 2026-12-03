@@ -18,7 +18,10 @@ export const journeyExample: ExampleSpec = {
       key: "page",
       label: "Open on page",
       default: "",
-      choices: [{ value: "", label: "The journey's first" }, ...APPLY_PAGES.map((page) => ({ value: page.id, label: `${page.title} (page="${page.id}")` }))]
+      choices: [
+        { value: "", label: "The journey's first" },
+        ...APPLY_PAGES.map((page) => ({ value: page.id, label: `${page.title} (page="${page.id}")` }))
+      ]
     }
   ],
   page(options) {

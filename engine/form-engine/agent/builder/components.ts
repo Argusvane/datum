@@ -17,18 +17,41 @@ import { kernelStructureLimits } from "../../core/expressions/definition-structu
 import type { FormulaPathRef } from "../../core/expressions/formula-types.js";
 import { componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
-import { buildDataPaths, dataKeyProblemOf, findDataKeyProblems, type DataKeyProblem } from "../../core/tree/data-scope.js";
+import {
+  buildDataPaths,
+  dataKeyProblemOf,
+  findDataKeyProblems,
+  type DataKeyProblem
+} from "../../core/tree/data-scope.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderTypeInfo, InsertComponentEntry } from "../../builder/controller/builder-controller.js";
 import { applyBlockers, type InspectorControl } from "../../builder/property-editor/inspector-model.js";
-import { canAcceptInSlot, type ParentConstraints, type ParentConstraintsResolver } from "../../builder/tree-editor/slot-constraints.js";
+import {
+  canAcceptInSlot,
+  type ParentConstraints,
+  type ParentConstraintsResolver
+} from "../../builder/tree-editor/slot-constraints.js";
 import { TABS_COMPONENT_TYPE, configuredSlotIds } from "../../render/core/tab-slots.js";
 import { ToolRefusal } from "../tool-types.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import { formulaWarning } from "./formulas.js";
 import { committedView } from "./outline.js";
 import { structureProblemOf } from "./structure.js";
-import { TAB_LIST_EXPECTED, badInput, derivedWarning, isPrototypeName, isRecord, isRuleKey, isUsableTabList, kindValue, normaliseOptions, prototypeKeyIn, prototypeRefusal, tooLarge, type InputProblem } from "./properties.js";
+import {
+  TAB_LIST_EXPECTED,
+  badInput,
+  derivedWarning,
+  isPrototypeName,
+  isRecord,
+  isRuleKey,
+  isUsableTabList,
+  kindValue,
+  normaliseOptions,
+  prototypeKeyIn,
+  prototypeRefusal,
+  tooLarge,
+  type InputProblem
+} from "./properties.js";
 import { isSeededSubmit } from "./reads.js";
 import type { FormulaProblem, MoveTargetRef } from "./types.js";
 import { NESTING_MAX, nestsPast } from "../../core/tree/nesting.js";
@@ -62,7 +85,17 @@ const SPEC_KEYS: ReadonlySet<string> = new Set([
 const PLACEMENT_KEYS = ["parentId", "slotId", "index"] as const;
 
 /** The order refusals are reported in. */
-const CHECK_ORDER = ["unknown-component", "unknown-type", "invalid-id", "duplicate-id", "slot-refused", "blocked-property", "formula-error", "data-path-conflict", "structure-limit"];
+const CHECK_ORDER = [
+  "unknown-component",
+  "unknown-type",
+  "invalid-id",
+  "duplicate-id",
+  "slot-refused",
+  "blocked-property",
+  "formula-error",
+  "data-path-conflict",
+  "structure-limit"
+];
 
 /** Where the planned components go. */
 export type PlanMode = { kind: "add" } | { kind: "replace"; slotId: string; keep: readonly string[] };
@@ -224,7 +257,11 @@ export function defaultSlotOf(scope: BuilderCallScope, node: ComponentNode, chil
     const declared = typeInfoOf(scope, node.type)?.slots ?? [];
     const accepting = slots.find((id) => {
       const definition = declared.find((slot) => slot.id === id);
-      return definition?.allowedTypes === undefined || definition.allowedTypes.length === 0 || definition.allowedTypes.includes(childType);
+      return (
+        definition?.allowedTypes === undefined ||
+        definition.allowedTypes.length === 0 ||
+        definition.allowedTypes.includes(childType)
+      );
     });
     if (accepting !== undefined) {
       return accepting;
@@ -247,7 +284,13 @@ export function acceptingSlots(scope: BuilderCallScope, child: ComponentNode, ca
         break;
       }
       if (canAcceptInSlot(view.node, child, slot.slotId, slot.children.length, resolver).ok) {
-        out.push({ parentId: view.id, slotId: slot.slotId, label: view.depth === 0 && rootTitle !== undefined && rootTitle !== "" ? rootTitle : view.label, depth: view.depth, siblings: slot.children.length });
+        out.push({
+          parentId: view.id,
+          slotId: slot.slotId,
+          label: view.depth === 0 && rootTitle !== undefined && rootTitle !== "" ? rootTitle : view.label,
+          depth: view.depth,
+          siblings: slot.children.length
+        });
       }
     }
     for (const slot of view.slots) {
@@ -258,9 +301,20 @@ export function acceptingSlots(scope: BuilderCallScope, child: ComponentNode, ca
 }
 
 /** `slot-refused` for `child` refused by `parentId`'s slot. */
-export function slotRefusal(scope: BuilderCallScope, parentId: string, slotId: string | undefined, child: ComponentNode, reason: string): ToolRefusal {
+export function slotRefusal(
+  scope: BuilderCallScope,
+  parentId: string,
+  slotId: string | undefined,
+  child: ComponentNode,
+  reason: string
+): ToolRefusal {
   const sentence = reason.charAt(0).toLowerCase() + reason.slice(1);
-  const details: Record<string, unknown> = { parentId, childType: child.type, reason, accepting: acceptingSlots(scope, child) };
+  const details: Record<string, unknown> = {
+    parentId,
+    childType: child.type,
+    reason,
+    accepting: acceptingSlots(scope, child)
+  };
   if (slotId !== undefined) {
     details.slotId = slotId;
   }
@@ -297,27 +351,46 @@ export function dataPathRefusal(problems: readonly DataKeyProblem[]): ToolRefusa
  * no number the tool can read, so the hint then says only that a server limit would be passed.
  */
 export function structureRefusal(problem: string, known?: { name: string; max: number }): ToolRefusal {
-  const depth = /^Components nest more than (\d+) levels deep/.exec(problem) ?? /^The form nests more than (\d+) levels deep/.exec(problem);
+  const depth =
+    /^Components nest more than (\d+) levels deep/.exec(problem) ??
+    /^The form nests more than (\d+) levels deep/.exec(problem);
   const limit = known ?? (depth !== null ? { name: "levels", max: Number(depth[1]) } : undefined);
   if (limit !== undefined) {
-    return new ToolRefusal("structure-limit", problem, `Send fewer or shallower components; the limit is ${limit.max} ${limit.name}.`, { problem, limit: { ...limit } });
+    return new ToolRefusal(
+      "structure-limit",
+      problem,
+      `Send fewer or shallower components; the limit is ${limit.max} ${limit.name}.`,
+      { problem, limit: { ...limit } }
+    );
   }
-  return new ToolRefusal("structure-limit", problem, "Send fewer or shallower components; the form would pass a limit the server enforces.", { problem });
+  return new ToolRefusal(
+    "structure-limit",
+    problem,
+    "Send fewer or shallower components; the form would pass a limit the server enforces.",
+    { problem }
+  );
 }
 
 /** `blocked-property`. */
 export function blockedRefusal(componentId: string, propertyPath: string, message: string): ToolRefusal {
-  return new ToolRefusal("blocked-property", `${componentId}.${propertyPath}: ${message}`, `The inspector would refuse this value too: ${message} Send a valid value.`, {
-    componentId,
-    propertyPath,
-    message
-  });
+  return new ToolRefusal(
+    "blocked-property",
+    `${componentId}.${propertyPath}: ${message}`,
+    `The inspector would refuse this value too: ${message} Send a valid value.`,
+    {
+      componentId,
+      propertyPath,
+      message
+    }
+  );
 }
 
 /** What would stop the builder taking the definition with `root`: the element's gate, else the engine's mirror. */
 export function structureProblem(shared: BuilderToolsShared, root: ComponentNode): string | undefined {
   const definition = { ...shared.host.definition(), root };
-  return shared.host.definitionProblem !== undefined ? shared.host.definitionProblem(definition) : structureProblemOf(definition);
+  return shared.host.definitionProblem !== undefined
+    ? shared.host.definitionProblem(definition)
+    : structureProblemOf(definition);
 }
 
 /** One type's `typeInfo()` entry, read once per call (composing its inspector model is not free). */
@@ -347,9 +420,25 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
   const items: SpecItem[] = [];
   const problems: InputProblem[] = [];
   const seen = new Set<unknown>();
-  const stack: Array<{ value: unknown; key: string; position: string; depth: number; parent: SpecItem | undefined; slot: string | undefined; top: number }> = [];
+  const stack: Array<{
+    value: unknown;
+    key: string;
+    position: string;
+    depth: number;
+    parent: SpecItem | undefined;
+    slot: string | undefined;
+    top: number;
+  }> = [];
   for (let at = raw.length - 1; at >= 0; at -= 1) {
-    stack.push({ value: raw[at], key: `components[${at}]`, position: String(at), depth: 0, parent: undefined, slot: undefined, top: at });
+    stack.push({
+      value: raw[at],
+      key: `components[${at}]`,
+      position: String(at),
+      depth: 0,
+      parent: undefined,
+      slot: undefined,
+      top: at
+    });
   }
   let count = 0;
   while (stack.length > 0) {
@@ -359,7 +448,10 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
       throw tooLarge("components", MAX_NODES, count);
     }
     if (next.depth >= depthLimit) {
-      throw structureRefusal(`Components nest more than ${depthLimit} levels deep: the validator reads at most ${depthLimit}.`, { name: "levels", max: depthLimit });
+      throw structureRefusal(
+        `Components nest more than ${depthLimit} levels deep: the validator reads at most ${depthLimit}.`,
+        { name: "levels", max: depthLimit }
+      );
     }
     const value = next.value;
     if (!isRecord(value)) {
@@ -371,7 +463,15 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
       continue;
     }
     seen.add(value);
-    const item: SpecItem = { spec: value, key: next.key, position: next.position, depth: next.depth, parent: next.parent, slot: next.slot, top: next.top };
+    const item: SpecItem = {
+      spec: value,
+      key: next.key,
+      position: next.position,
+      depth: next.depth,
+      parent: next.parent,
+      slot: next.slot,
+      top: next.top
+    };
     items.push(item);
     for (const name of Object.keys(value)) {
       if (isPrototypeName(name)) {
@@ -398,19 +498,35 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     want("configuration", isRecord, "a JSON object");
     want("rules", isRecord, "a JSON object of rule key to FEEL text");
     // The structure check refuses a collection path that is not text, and a host's Save with it.
-    want("collection", (field) => isRecord(field) && (field.collectionPath === undefined || typeof field.collectionPath === "string"), 'a JSON object whose collectionPath, when given, is a text');
+    want(
+      "collection",
+      (field) => isRecord(field) && (field.collectionPath === undefined || typeof field.collectionPath === "string"),
+      "a JSON object whose collectionPath, when given, is a text"
+    );
     // A tab set's tabs name its slots: an unusable or repeated id is refused before anything is built.
-    if (value.type === TABS_COMPONENT_TYPE && isRecord(value.configuration) && value.configuration.tabs !== undefined && !isUsableTabList(value.configuration.tabs)) {
+    if (
+      value.type === TABS_COMPONENT_TYPE &&
+      isRecord(value.configuration) &&
+      value.configuration.tabs !== undefined &&
+      !isUsableTabList(value.configuration.tabs)
+    ) {
       problems.push({ key: `${next.key}.configuration.tabs`, expected: TAB_LIST_EXPECTED });
     }
     want("children", Array.isArray, "an array of component entries");
-    want("slots", (field) => isRecord(field) && Object.values(field).every(Array.isArray), "a JSON object of slot id to an array of component entries");
+    want(
+      "slots",
+      (field) => isRecord(field) && Object.values(field).every(Array.isArray),
+      "a JSON object of slot id to an array of component entries"
+    );
     for (const name of PLACEMENT_KEYS) {
       if (value[name] === undefined) {
         continue;
       }
       if (next.depth > 0) {
-        problems.push({ key: `${next.key}.${name}`, expected: "nothing: only top-level entries take parentId, slotId and index" });
+        problems.push({
+          key: `${next.key}.${name}`,
+          expected: "nothing: only top-level entries take parentId, slotId and index"
+        });
       } else if (mode.kind === "replace") {
         warnings.push(`ignored unknown argument: ${next.key}.${name}`);
       }
@@ -418,7 +534,9 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     // Past the levels the builder opens a setting cannot even be copied (the copy recurses).
     for (const name of ["configuration", "rules", "collection", "options"]) {
       if (nestsPast(value[name])) {
-        throw structureRefusal(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in ${next.key}.${name}), so it cannot be opened.`);
+        throw structureRefusal(
+          `The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in ${next.key}.${name}), so it cannot be opened.`
+        );
       }
     }
     // Hygiene: no prototype name anywhere a key is read.
@@ -437,9 +555,24 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
           throw prototypeRefusal(`${next.key}.rules.${key}`);
         }
         if (!isRuleKey(key)) {
-          problems.push({ key: `${next.key}.rules.${key}`, expected: "a rule key: visibleWhen, requiredWhen, enabledWhen, readonlyWhen, validWhen, value, defaultValue, minRows, maxRows, filter, navigationGating" });
-        } else if (rule !== null && typeof rule !== "string" && !(isRecord(rule) && typeof rule.formula === "string" && (rule.run === undefined || ["both", "browser", "server", "server-secret"].includes(rule.run as string)))) {
-          problems.push({ key: `${next.key}.rules.${key}`, expected: 'FEEL text, or { "formula": "...", "run": "both" }' });
+          problems.push({
+            key: `${next.key}.rules.${key}`,
+            expected:
+              "a rule key: visibleWhen, requiredWhen, enabledWhen, readonlyWhen, validWhen, value, defaultValue, minRows, maxRows, filter, navigationGating"
+          });
+        } else if (
+          rule !== null &&
+          typeof rule !== "string" &&
+          !(
+            isRecord(rule) &&
+            typeof rule.formula === "string" &&
+            (rule.run === undefined || ["both", "browser", "server", "server-secret"].includes(rule.run as string))
+          )
+        ) {
+          problems.push({
+            key: `${next.key}.rules.${key}`,
+            expected: 'FEEL text, or { "formula": "...", "run": "both" }'
+          });
         }
       }
     }
@@ -447,7 +580,15 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     const nested: Array<(typeof stack)[number]> = [];
     if (Array.isArray(value.children)) {
       value.children.forEach((child, index) =>
-        nested.push({ value: child, key: `${next.key}.children[${index}]`, position: `${next.position}.children.${index}`, depth: next.depth + 1, parent: item, slot: undefined, top: next.top })
+        nested.push({
+          value: child,
+          key: `${next.key}.children[${index}]`,
+          position: `${next.position}.children.${index}`,
+          depth: next.depth + 1,
+          parent: item,
+          slot: undefined,
+          top: next.top
+        })
       );
     }
     if (isRecord(value.slots)) {
@@ -459,7 +600,15 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
           continue;
         }
         group.forEach((child, index) =>
-          nested.push({ value: child, key: `${next.key}.slots.${slotId}[${index}]`, position: `${next.position}.slots.${slotId}.${index}`, depth: next.depth + 1, parent: item, slot: slotId, top: next.top })
+          nested.push({
+            value: child,
+            key: `${next.key}.slots.${slotId}[${index}]`,
+            position: `${next.position}.slots.${slotId}.${index}`,
+            depth: next.depth + 1,
+            parent: item,
+            slot: slotId,
+            top: next.top
+          })
         );
       }
     }
@@ -494,7 +643,12 @@ export function firstFailure(failures: readonly Failure[]): ToolRefusal | undefi
     return first;
   }
   const also = second.message.replace(/[.\s]+$/, "");
-  return new ToolRefusal(first.code, first.message, `${first.hint} The same pass also found: ${also}. Fix both before resending.`, first.details);
+  return new ToolRefusal(
+    first.code,
+    first.message,
+    `${first.hint} The same pass also found: ${also}. Fix both before resending.`,
+    first.details
+  );
 }
 
 /**
@@ -502,7 +656,12 @@ export function firstFailure(failures: readonly Failure[]): ToolRefusal | undefi
  * first refusal in the documented order, with the rest of what the pass saw in its hint; else
  * returns what to write and the would-be root.
  */
-export function planComponents(shared: BuilderToolsShared, scope: BuilderCallScope, raw: readonly unknown[], mode: PlanMode): ComponentPlan {
+export function planComponents(
+  shared: BuilderToolsShared,
+  scope: BuilderCallScope,
+  raw: readonly unknown[],
+  mode: PlanMode
+): ComponentPlan {
   const controller = scope.controller;
   const warnings: string[] = [];
   const items = flatten(raw, mode, warnings);
@@ -513,9 +672,15 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
   const keep = new Set(mode.kind === "replace" ? mode.keep : []);
 
   // Types, and the parents the top-level entries name.
-  const insertable = (type: string): boolean => type !== "form" && controller.hasComponentType(type) && typeInfoOf(scope, type) !== undefined;
+  const insertable = (type: string): boolean =>
+    type !== "form" && controller.hasComponentType(type) && typeInfoOf(scope, type) !== undefined;
   for (const item of items) {
-    if (item.depth === 0 && mode.kind === "add" && typeof item.spec.parentId === "string" && findNode(committed, item.spec.parentId) === undefined) {
+    if (
+      item.depth === 0 &&
+      mode.kind === "add" &&
+      typeof item.spec.parentId === "string" &&
+      findNode(committed, item.spec.parentId) === undefined
+    ) {
       record(failures, shared.unknownComponent(scope, item.spec.parentId));
       item.failed = true;
     }
@@ -528,7 +693,12 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
         .slice(0, 50);
       record(
         failures,
-        new ToolRefusal("unknown-type", `"${type}" is not a component type this builder can add.`, "Call list_component_types; the list differs per host.", { type, position: item.position, known })
+        new ToolRefusal(
+          "unknown-type",
+          `"${type}" is not a component type this builder can add.`,
+          "Call list_component_types; the list differs per host.",
+          { type, position: item.position, known }
+        )
       );
       item.failed = true;
     }
@@ -559,7 +729,12 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     if (!isValidComponentId(id) || id.length > ID_CHARS) {
       record(
         failures,
-        new ToolRefusal("invalid-id", componentIdProblem(id) ?? `"${id}" cannot be a component id: it is longer than 128 characters.`, "Use a letter, then letters, digits, _ or -, at most 128 characters, and not a reserved word; or omit id to have one generated.", { id, position: item.position })
+        new ToolRefusal(
+          "invalid-id",
+          componentIdProblem(id) ?? `"${id}" cannot be a component id: it is longer than 128 characters.`,
+          "Use a letter, then letters, digits, _ or -, at most 128 characters, and not a reserved word; or omit id to have one generated.",
+          { id, position: item.position }
+        )
       );
       item.failed = true;
       continue;
@@ -579,7 +754,13 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       continue;
     }
     if (taken.has(id) || given.has(id)) {
-      record(failures, new ToolRefusal("duplicate-id", `The id "${id}" is already used.`, "Pick another id or omit it.", { id, position: item.position }));
+      record(
+        failures,
+        new ToolRefusal("duplicate-id", `The id "${id}" is already used.`, "Pick another id or omit it.", {
+          id,
+          position: item.position
+        })
+      );
       item.failed = true;
       continue;
     }
@@ -618,7 +799,10 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     if (node.collection?.collectionPath !== undefined && node.collection.collectionPath === template.id) {
       node.collection = { ...node.collection, collectionPath: id };
     }
-    const configuration: Record<string, unknown> = { ...(isRecord(template.configuration) ? template.configuration : {}), ...(isRecord(spec.configuration) ? structuredClone(spec.configuration) : {}) };
+    const configuration: Record<string, unknown> = {
+      ...(isRecord(template.configuration) ? template.configuration : {}),
+      ...(isRecord(spec.configuration) ? structuredClone(spec.configuration) : {})
+    };
     for (const name of ["label", "description", "dataKey", "placeholder"] as const) {
       if (typeof spec[name] === "string") {
         configuration[name] = spec[name];
@@ -636,7 +820,11 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       for (const name of Object.keys(spec.configuration)) {
         const control = controls.get(name);
         if (control === "checkbox" || control === "number") {
-          const kinded = kindValue(configuration[name], control, { componentId: id, path: name, key: `${item.key}.configuration.${name}` });
+          const kinded = kindValue(configuration[name], control, {
+            componentId: id,
+            path: name,
+            key: `${item.key}.configuration.${name}`
+          });
           configuration[name] = kinded.value;
           warnings.push(...kinded.warnings);
         }
@@ -649,9 +837,17 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       delete configuration.required;
       warnings.push(`required-not-offered: ${type} does not offer required; dropped.`);
     }
-    const options = spec.options !== undefined ? spec.options : Array.isArray(isRecord(spec.configuration) ? spec.configuration.options : undefined) ? (spec.configuration as Record<string, unknown>).options : undefined;
+    const options =
+      spec.options !== undefined
+        ? spec.options
+        : Array.isArray(isRecord(spec.configuration) ? spec.configuration.options : undefined)
+          ? (spec.configuration as Record<string, unknown>).options
+          : undefined;
     if (options !== undefined) {
-      const normalised = normaliseOptions(options, spec.options !== undefined ? `${item.key}.options` : `${item.key}.configuration.options`);
+      const normalised = normaliseOptions(
+        options,
+        spec.options !== undefined ? `${item.key}.options` : `${item.key}.configuration.options`
+      );
       configuration.options = normalised.options;
       if (normalised.derived.length > 0) {
         warnings.push(derivedWarning(id, normalised.derived));
@@ -664,7 +860,9 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
         if (rule === null || rule === undefined || (typeof rule === "string" && rule.trim() === "")) {
           continue;
         }
-        rules[key] = isRecord(rule) ? { formula: rule.formula, ...(rule.run !== undefined ? { run: rule.run } : {}) } : rule;
+        rules[key] = isRecord(rule)
+          ? { formula: rule.formula, ...(rule.run !== undefined ? { run: rule.run } : {}) }
+          : rule;
       }
       if (Object.keys(rules).length > 0) {
         node.rules = rules as NonNullable<ComponentNode["rules"]>;
@@ -693,7 +891,10 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     const slotId = item.slot ?? defaultSlotOf(scope, parent, type);
     const definite = definiteSlots(scope, parent);
     if (item.slot !== undefined && definite !== undefined && !definite.includes(item.slot)) {
-      record(failures, slotRefusal(scope, parent.id, item.slot, node, `A ${parent.type} component has no slot ${item.slot}`));
+      record(
+        failures,
+        slotRefusal(scope, parent.id, item.slot, node, `A ${parent.type} component has no slot ${item.slot}`)
+      );
       item.failed = true;
       delete item.node;
       continue;
@@ -736,7 +937,10 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       if (state === undefined) {
         const group = slotChildren(parent, slotId) ?? [];
         const last = group[group.length - 1];
-        state = { count: group.length, submitAt: slotId === "content" && isSeededSubmit(last) ? group.length - 1 : undefined };
+        state = {
+          count: group.length,
+          submitAt: slotId === "content" && isSeededSubmit(last) ? group.length - 1 : undefined
+        };
         slotCounts.set(key, state);
       }
       const acceptance = canAcceptInSlot(parent, node, slotId, state.count, resolver);
@@ -810,7 +1014,10 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     } else {
       const live = committed.children ?? {};
       const kept = (live[replaceSlot as string] ?? []).filter((child) => keep.has(child.id));
-      scratch.replaceChildren(rootId, { ...live, [replaceSlot as string]: [...planned.map((entry) => entry.node), ...kept] });
+      scratch.replaceChildren(rootId, {
+        ...live,
+        [replaceSlot as string]: [...planned.map((entry) => entry.node), ...kept]
+      });
     }
     wouldBeRoot = scratch.getRoot();
   } catch {
@@ -844,8 +1051,18 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
       if (parsed.blank) {
         continue;
       }
-      const unknown = shared.formulas.unknownFields(scope, { componentId: node.id, key, formula: parsed.formula, paths: parsed.paths as readonly FormulaPathRef[] }, { ids: pendingIds, paths: pendingPaths });
-      const linted = shared.formulas.lintRule(scope, { componentId: node.id, key, formula: parsed.formula, parsed: parsed.parsed }) ?? [];
+      const unknown = shared.formulas.unknownFields(
+        scope,
+        { componentId: node.id, key, formula: parsed.formula, paths: parsed.paths as readonly FormulaPathRef[] },
+        { ids: pendingIds, paths: pendingPaths }
+      );
+      const linted =
+        shared.formulas.lintRule(scope, {
+          componentId: node.id,
+          key,
+          formula: parsed.formula,
+          parsed: parsed.parsed
+        }) ?? [];
       for (const problem of [...unknown, ...linted]) {
         lints.push(problem);
         warnings.push(formulaWarning(problem));
@@ -857,7 +1074,13 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
   }
 
   // Data paths over the would-be tree; problems the form already had are not this write's.
-  const dataProblems = wouldBeRoot === committed ? [] : newDataProblems(mode.kind === "replace" ? emptied(committed, replaceSlot as string, keep) : committed, wouldBeRoot);
+  const dataProblems =
+    wouldBeRoot === committed
+      ? []
+      : newDataProblems(
+          mode.kind === "replace" ? emptied(committed, replaceSlot as string, keep) : committed,
+          wouldBeRoot
+        );
   if (dataProblems.length > 0) {
     record(failures, dataPathRefusal(dataProblems));
   }
@@ -876,7 +1099,11 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
   }
 
   // Submit buttons: a second one is reported, never refused.
-  const existingSubmit = subtreeNodes(committed).find((node) => isSubmitButton(node) && (mode.kind === "add" || keep.has(node.id) || !isUnderSlot(committed, node.id, replaceSlot as string)));
+  const existingSubmit = subtreeNodes(committed).find(
+    (node) =>
+      isSubmitButton(node) &&
+      (mode.kind === "add" || keep.has(node.id) || !isUnderSlot(committed, node.id, replaceSlot as string))
+  );
   const newSubmits = builtNodes.filter(isSubmitButton);
   if (newSubmits.length > 0 && (existingSubmit !== undefined || newSubmits.length > 1)) {
     warnings.push(`second-submit: the form already has a submit button (${existingSubmit?.id ?? newSubmits[0]?.id}).`);
@@ -888,7 +1115,14 @@ export function planComponents(shared: BuilderToolsShared, scope: BuilderCallSco
     while (stack.length > 0) {
       const next = stack.pop() as (typeof stack)[number];
       const configuration = isRecord(next.node.configuration) ? next.node.configuration : {};
-      rows.push({ id: next.node.id, type: next.node.type, label: textOf(configuration.label) ?? next.node.id, parentId: next.parentId, slotId: next.slotId, index: next.index });
+      rows.push({
+        id: next.node.id,
+        type: next.node.type,
+        label: textOf(configuration.label) ?? next.node.id,
+        parentId: next.parentId,
+        slotId: next.slotId,
+        index: next.index
+      });
       const nested: Array<(typeof stack)[number]> = [];
       for (const [slotId, group] of Object.entries(next.node.children ?? {})) {
         group.forEach((child, index) => nested.push({ node: child, parentId: next.node.id, slotId, index }));

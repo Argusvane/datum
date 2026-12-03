@@ -91,7 +91,12 @@ export interface DatumPluginRegistry {
 const keyOf = (plugin: FormPlugin): string => `${plugin.id}@${plugin.version}`;
 
 function isPlugin(input: unknown): input is FormPlugin {
-  return !!input && typeof input === "object" && typeof (input as { id?: unknown }).id === "string" && typeof (input as { version?: unknown }).version === "string";
+  return (
+    !!input &&
+    typeof input === "object" &&
+    typeof (input as { id?: unknown }).id === "string" &&
+    typeof (input as { version?: unknown }).version === "string"
+  );
 }
 
 /** What each list a plugin contributes holds: an object, and for these the string that names it. */
@@ -121,7 +126,10 @@ const PLUGIN_THEME_TARGETS: Readonly<Record<string, string>> = { builderThemes: 
 export function pluginShapeProblem(plugin: FormPlugin): string | undefined {
   const record = plugin as unknown as Record<string, unknown>;
   // The platform reads these at every install, on every form of the page.
-  if (record.environments !== undefined && (!Array.isArray(record.environments) || record.environments.some((entry) => typeof entry !== "string"))) {
+  if (
+    record.environments !== undefined &&
+    (!Array.isArray(record.environments) || record.environments.some((entry) => typeof entry !== "string"))
+  ) {
     return "environments must be a list of strings";
   }
   for (const [member, key] of Object.entries(PLUGIN_LISTS)) {
@@ -137,7 +145,10 @@ export function pluginShapeProblem(plugin: FormPlugin): string | undefined {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
         return `${member}[${index}] must be an object`;
       }
-      if (key !== undefined && (typeof (entry as Record<string, unknown>)[key] !== "string" || (entry as Record<string, string>)[key] === "")) {
+      if (
+        key !== undefined &&
+        (typeof (entry as Record<string, unknown>)[key] !== "string" || (entry as Record<string, string>)[key] === "")
+      ) {
         return `${member}[${index}].${key} must be a non-empty string`;
       }
       const target = PLUGIN_THEME_TARGETS[member];
@@ -145,7 +156,8 @@ export function pluginShapeProblem(plugin: FormPlugin): string | undefined {
         return `${member}[${index}].target must be "${target}"`;
       }
       // A component's drawing is read on every form and canvas of the page: one of another shape is refused here, by name.
-      const adapterProblem = member === "components" ? componentAdapterProblem((entry as Record<string, unknown>).adapter) : undefined;
+      const adapterProblem =
+        member === "components" ? componentAdapterProblem((entry as Record<string, unknown>).adapter) : undefined;
       if (adapterProblem !== undefined) {
         return `${member}[${index}].${adapterProblem}`;
       }
@@ -227,7 +239,10 @@ export function createPluginPlatform(plugins: readonly FormPlugin[]): PluginPlat
  * without one. The result is what the runtime, the renderer and the builder's canvas and
  * picker are handed, so a plugin's source is offered and previewed like the page's own.
  */
-export function withPluginDataSources(set: DataSourceSet | undefined, plugins: readonly FormPlugin[]): DataSourceSet | undefined {
+export function withPluginDataSources(
+  set: DataSourceSet | undefined,
+  plugins: readonly FormPlugin[]
+): DataSourceSet | undefined {
   const definitions = new DataSourceRegistry();
   const providers = new DataSourceProviderRegistry();
   const providerIds = new Set<string>();
@@ -299,7 +314,8 @@ export function createPluginRegistry(): DatumPluginRegistry {
       }
       return registry;
     },
-    has: (id, version) => entries.some((entry) => entry.plugin.id === id && (version === undefined || entry.plugin.version === version)),
+    has: (id, version) =>
+      entries.some((entry) => entry.plugin.id === id && (version === undefined || entry.plugin.version === version)),
     registrations: () => [...entries],
     plugins: () => entries.map((entry) => entry.plugin),
     components: () => pluginComponents(entries.map((entry) => entry.plugin)),
@@ -322,5 +338,6 @@ const SHARED = Symbol.for("datum.web-components.plugins");
  * `datum-builder.js`, a plugin package's bundle and any other reach the same object through
  * a global, so a host registers once wherever it loads them from.
  */
-export const plugins: DatumPluginRegistry = ((globalThis as Record<symbol, unknown>)[SHARED] as DatumPluginRegistry | undefined) ?? createPluginRegistry();
+export const plugins: DatumPluginRegistry =
+  ((globalThis as Record<symbol, unknown>)[SHARED] as DatumPluginRegistry | undefined) ?? createPluginRegistry();
 (globalThis as Record<symbol, unknown>)[SHARED] = plugins;

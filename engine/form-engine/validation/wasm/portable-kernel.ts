@@ -8,8 +8,17 @@ import {
   kernelComponentTreeFault,
   kernelMaxComponentDepth
 } from "../../core/expressions/compile.js";
-import { FORMULA_FUNCTIONS, kernelBuiltInFunctionSignatures, kernelParseFormula } from "../../core/expressions/formula.js";
-import { INSPECT_FUNCTIONS, kernelInspectDefinition, kernelRedactSecretProblems, type DefinitionInspectResponse } from "../../core/expressions/inspect.js";
+import {
+  FORMULA_FUNCTIONS,
+  kernelBuiltInFunctionSignatures,
+  kernelParseFormula
+} from "../../core/expressions/formula.js";
+import {
+  INSPECT_FUNCTIONS,
+  kernelInspectDefinition,
+  kernelRedactSecretProblems,
+  type DefinitionInspectResponse
+} from "../../core/expressions/inspect.js";
 import { STRUCTURE_FUNCTIONS, kernelStructureLimits } from "../../core/expressions/definition-structure.js";
 import { COMPONENT_KIND_FUNCTIONS, kernelKindBase } from "../../core/schema/component-kinds.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
@@ -31,14 +40,24 @@ import { FORM_TEST_RUN_FUNCTIONS } from "../../core/form-tests/form-test-run.js"
 import { JOURNEY_PATH_FUNCTIONS } from "../../core/journey/journey-path.js";
 import { computeEffectiveNodeState, type EffectiveNodeState } from "../../core/state/effective-state.js";
 import { SEMANTIC_STATE_FUNCTIONS } from "../../core/state/semantic-state.js";
-import { SUBMITTABLE_FOLD_FUNCTIONS, kernelOwn, kernelRecord, type KernelFoldResult } from "../../core/state/submittable-fold.js";
+import {
+  SUBMITTABLE_FOLD_FUNCTIONS,
+  kernelOwn,
+  kernelRecord,
+  type KernelFoldResult
+} from "../../core/state/submittable-fold.js";
 import { EXPRESSION_EVALUATOR_FUNCTIONS, kernelExprPluginProblem } from "../../rules/evaluator/evaluator.js";
 import { CALCULATION_CYCLE_FUNCTIONS } from "../../rules/dependencies/calculation-cycle.js";
 import { TEXT_FUNCTIONS } from "../../rules/evaluator/functions-text.js";
 import { NUMBER_FUNCTIONS } from "../../rules/evaluator/functions-number.js";
 import { LIST_FUNCTIONS } from "../../rules/evaluator/functions-list.js";
 import { DATE_FUNCTIONS } from "../../rules/evaluator/functions-date.js";
-import { PORTABLE_OPTIONS_FUNCTIONS, kernelCheckOptions, kernelOptionQuestions, type KernelOptionSnapshot } from "./portable-options.js";
+import {
+  PORTABLE_OPTIONS_FUNCTIONS,
+  kernelCheckOptions,
+  kernelOptionQuestions,
+  type KernelOptionSnapshot
+} from "./portable-options.js";
 import {
   kernelSortKeys,
   kernelStableStringify,
@@ -57,7 +76,14 @@ import {
   kernelValidatorFault,
   KERNEL_RUN_RECORD_FUNCTIONS
 } from "./kernel/run-records.js";
-export { kernelKindsSlot, kernelCreateLog, kernelFinishLog, kernelFrozenCopy, kernelValidatorErrorsCopy, kernelValidatorFault };
+export {
+  kernelKindsSlot,
+  kernelCreateLog,
+  kernelFinishLog,
+  kernelFrozenCopy,
+  kernelValidatorErrorsCopy,
+  kernelValidatorFault
+};
 import {
   kernelCreatePreparedCache,
   kernelPrepareDefinition,
@@ -791,18 +817,18 @@ export function runKernel(
   // (`normalizeDataGrids`), before anything — the depth check included — walks the tree:
   // every reader below knows a grid only by its `collection`. The context's own objects are
   // never changed.
-  const form = context.form !== undefined && context.form !== null ? kernelNormalizeDataGrids(context.form) : context.form;
+  const form =
+    context.form !== undefined && context.form !== null ? kernelNormalizeDataGrids(context.form) : context.form;
   const tooDeepAt = form !== undefined && form !== null ? kernelComponentTooDeep(form, context.journey) : undefined;
   // Then what no walk survives: a node that is no record, a slot that is no list, ids whose
   // parents loop. `check` refuses each; a run not given that verdict refuses here, typed, rather
   // than throw a raw TypeError or walk an ancestor chain that never ends.
-  const faultAt = tooDeepAt === undefined && form !== undefined && form !== null ? kernelComponentTreeFault(form) : undefined;
+  const faultAt =
+    tooDeepAt === undefined && form !== undefined && form !== null ? kernelComponentTreeFault(form) : undefined;
   const authored = tooDeepAt === undefined && faultAt === undefined ? form : undefined;
   const rawValues = context.values ?? {};
   const mode: KernelUnknownFieldsMode =
-    context.unknownFields === "keep" || context.unknownFields === "reject"
-      ? context.unknownFields
-      : "strip";
+    context.unknownFields === "keep" || context.unknownFields === "reject" ? context.unknownFields : "strip";
   const errors: KernelValidationError[] = [];
   const log = kernelCreateLog(context.logLevel);
   if (tooDeepAt !== undefined) {
@@ -812,21 +838,33 @@ export function runKernel(
       source: "wasm",
       parameters: { where: tooDeepAt, limit: kernelMaxComponentDepth() }
     });
-    log.error("the definition is refused: components nest more than " + kernelMaxComponentDepth() + " levels deep (at " + tooDeepAt + ")");
+    log.error(
+      "the definition is refused: components nest more than " +
+        kernelMaxComponentDepth() +
+        " levels deep (at " +
+        tooDeepAt +
+        ")"
+    );
   }
   if (faultAt !== undefined) {
     errors.push({ code: faultAt.code, stage: "definition", source: "wasm", parameters: { where: faultAt.where } });
     log.error(
       "the definition is refused: " +
-        (faultAt.code === "definition.idCycle" ? "a component shares an id with one of its own ancestors" : "a component or a children slot is not of the shape a form tree has") +
-        " (at " + faultAt.where + ")"
+        (faultAt.code === "definition.idCycle"
+          ? "a component shares an id with one of its own ancestors"
+          : "a component or a children slot is not of the shape a form tree has") +
+        " (at " +
+        faultAt.where +
+        ")"
     );
   }
   // The document as the host received it, named before anything else runs: no compile, fold or
   // validator can change the text the digest is over, and a validator that throws cannot lose it.
   const named = context.document !== undefined ? kernelDocumentDigest(context.document) : undefined;
   function brief(error: KernelValidationError): Record<string, unknown> {
-    return error.componentId !== undefined ? { code: error.code, componentId: error.componentId } : { code: error.code };
+    return error.componentId !== undefined
+      ? { code: error.code, componentId: error.componentId }
+      : { code: error.code };
   }
   // The locale picks a message text: a text of at most 35 characters (a BCP 47 tag fits), else
   // read as absent, so a host passing a request member through never gets a raw TypeError.
@@ -914,7 +952,9 @@ export function runKernel(
                 // instance) is no answer: said once, named, and read as `undefined`.
                 const problem = kernelExprPluginProblem(result);
                 if (problem !== undefined) {
-                  (evaluation.warn as (message: string) => void)('the function "' + name + '" returned ' + problem + "; read as no answer");
+                  (evaluation.warn as (message: string) => void)(
+                    'the function "' + name + '" returned ' + problem + "; read as no answer"
+                  );
                   return undefined;
                 }
                 return result;
@@ -944,12 +984,18 @@ export function runKernel(
   let prepared: KernelPrepared | undefined;
   let sharesDefinition = false;
   // The keys' shapes and whether the schema defines them, asked once per key over the whole run.
-  const keyMemo: KernelKeyMemo = { defined: kernelRecord() as Record<string, boolean>, shapes: kernelRecord() as Record<string, string | false> };
+  const keyMemo: KernelKeyMemo = {
+    defined: kernelRecord() as Record<string, boolean>,
+    shapes: kernelRecord() as Record<string, string | false>
+  };
   let refused = false;
   // The run's policy for definition problems: the context's, else the form's own,
   // else `fail`. Read once; the compile's problems and the field constraints' uncompilable
   // pattern are judged by the same word.
-  const formulaPolicy: FormulaErrorPolicy = kernelFormulaPolicy(authored ? authored.configuration : undefined, context.formulaErrors);
+  const formulaPolicy: FormulaErrorPolicy = kernelFormulaPolicy(
+    authored ? authored.configuration : undefined,
+    context.formulaErrors
+  );
   if (authored) {
     // The prepared definition: the compile and what a run builds over its tree, worked
     // out once per definition when the host keeps a cache (the same definition, policy word,
@@ -960,10 +1006,27 @@ export function runKernel(
     // against the built-ins, as a host with no plugins does.
     const parserSignatures = Array.isArray(signatures) ? signatures : kernelBuiltInFunctionSignatures();
     const cacheKey =
-      cache !== undefined ? kernelPreparedKey(cache, authored, context.journey, undefined, formulaPolicy, context.riskyPatterns, parserSignatures) : undefined;
+      cache !== undefined
+        ? kernelPreparedKey(
+            cache,
+            authored,
+            context.journey,
+            undefined,
+            formulaPolicy,
+            context.riskyPatterns,
+            parserSignatures
+          )
+        : undefined;
     let remembered = cache !== undefined && cacheKey !== undefined ? kernelPreparedLookup(cache, cacheKey) : undefined;
     if (remembered === undefined) {
-      remembered = kernelPrepareDefinition(authored, context.journey, undefined, formulaPolicy, context.riskyPatterns, parserSignatures);
+      remembered = kernelPrepareDefinition(
+        authored,
+        context.journey,
+        undefined,
+        formulaPolicy,
+        context.riskyPatterns,
+        parserSignatures
+      );
       if (cache !== undefined && cacheKey !== undefined) {
         kernelPreparedStore(cache, cacheKey, remembered);
         // Shares nodes with the definition this run was handed, until a validator could see it.
@@ -976,7 +1039,9 @@ export function runKernel(
     // Findings that never refuse a run (a condition that is no yes-or-no): one warn line each,
     // whatever the policy, as the browser's console line says.
     // A problem on a server-secret rule says where and what kind, never the rule's text.
-    for (const warning of compiled.warnings.length > 0 ? kernelRedactSecretProblems(compiled.warnings, authored) : compiled.warnings) {
+    for (const warning of compiled.warnings.length > 0
+      ? kernelRedactSecretProblems(compiled.warnings, authored)
+      : compiled.warnings) {
       log.warn("formula warning: " + warning.where + ": " + warning.message);
     }
     if (compiled.unparsedCalculations.length > 0) {
@@ -1007,7 +1072,12 @@ export function runKernel(
         if (refuses) {
           refusals += 1;
           const parameters: Record<string, unknown> = { where: problem.where, message: said.message };
-          if (said === problem && problem.code === "unknownFunction" && problem.params !== undefined && problem.params.name !== undefined) {
+          if (
+            said === problem &&
+            problem.code === "unknownFunction" &&
+            problem.params !== undefined &&
+            problem.params.name !== undefined
+          ) {
             parameters.function = problem.params.name;
           }
           errors.push({ code: "formula.invalid", stage: "definition", source: "wasm", parameters });
@@ -1041,7 +1111,9 @@ export function runKernel(
       log.info("rows posted whole dropped: their entries were sent as keys", { fields: rows.superseded });
     }
     if (rows.unreadable.length > 0) {
-      log.info("objects too deep to read as keys, and values at a container key, not stored", { fields: rows.unreadable });
+      log.info("objects too deep to read as keys, and values at a container key, not stored", {
+        fields: rows.unreadable
+      });
     }
   } else {
     const partition = kernelPartitionValues(rawValues, root, prepared, keyMemo);
@@ -1052,7 +1124,9 @@ export function runKernel(
       log.info("rows posted whole dropped: their entries were sent as keys", { fields: partition.superseded });
     }
     if (partition.unknownKeys.length > 0) {
-      log.info(mode === "reject" ? "unknown fields rejected" : "unknown fields stripped", { fields: partition.unknownKeys });
+      log.info(mode === "reject" ? "unknown fields rejected" : "unknown fields stripped", {
+        fields: partition.unknownKeys
+      });
     } else {
       log.debug("no unknown fields");
     }
@@ -1090,14 +1164,18 @@ export function runKernel(
       const caps = kernelStructureLimits();
       let tooMany: "journey.page.tooMany" | "journey.route.tooMany" | undefined;
       let cap = 0;
-      const rawPages: unknown = typeof journeySource === "object" && journeySource !== null ? (journeySource as { pages?: unknown }).pages : undefined;
+      const rawPages: unknown =
+        typeof journeySource === "object" && journeySource !== null
+          ? (journeySource as { pages?: unknown }).pages
+          : undefined;
       if (Array.isArray(rawPages)) {
         if (rawPages.length > caps.pages) {
           tooMany = "journey.page.tooMany";
           cap = caps.pages;
         } else {
           for (const page of rawPages) {
-            const routes: unknown = typeof page === "object" && page !== null ? (page as { routes?: unknown }).routes : undefined;
+            const routes: unknown =
+              typeof page === "object" && page !== null ? (page as { routes?: unknown }).routes : undefined;
             if (Array.isArray(routes) && routes.length > caps.routesPerPage) {
               tooMany = "journey.route.tooMany";
               cap = caps.routesPerPage;
@@ -1127,7 +1205,12 @@ export function runKernel(
     if (journey !== undefined && today === undefined) {
       const clockPages = kernelJourneyClockPages(journey);
       if (clockPages.length > 0) {
-        errors.push({ code: "journey.clockDependent", stage: "journey", source: "wasm", parameters: { journey: journey.id, page: clockPages[0] as string } });
+        errors.push({
+          code: "journey.clockDependent",
+          stage: "journey",
+          source: "wasm",
+          parameters: { journey: journey.id, page: clockPages[0] as string }
+        });
         log.error("the journey reads the clock (page " + clockPages[0] + ") and the context gave no today");
       }
     }
@@ -1156,7 +1239,10 @@ export function runKernel(
         code: "formula.invalid",
         stage: "definition",
         source: "wasm",
-        parameters: { where: "rules:" + (unsettledCalculations[0] !== undefined ? unsettledCalculations[0] : "") + ":value", message }
+        parameters: {
+          where: "rules:" + (unsettledCalculations[0] !== undefined ? unsettledCalculations[0] : "") + ":value",
+          message
+        }
       });
       log.error("formula invalid: " + message);
     }
@@ -1170,9 +1256,12 @@ export function runKernel(
       log.error("fold did not settle after " + fold.passes + " passes; the submission is refused");
     }
     if (journey !== undefined && fold.trace !== undefined) {
-      log.debug("journey " + journey.id + ": " + fold.trace.pages.length + " page(s) on the path, ends at " + fold.trace.end, {
-        pages: fold.trace.pages
-      });
+      log.debug(
+        "journey " + journey.id + ": " + fold.trace.pages.length + " page(s) on the path, ends at " + fold.trace.end,
+        {
+          pages: fold.trace.pages
+        }
+      );
       if (fold.trace.end === "exit") {
         const exitPage = fold.trace.pages[fold.trace.pages.length - 1];
         errors.push({
@@ -1212,7 +1301,9 @@ export function runKernel(
       values,
       context.optionSnapshot,
       log,
-      kernelPreparedGet(prepared, root, "optionQuestions" + kernelKindsSlot(kinds), () => kernelOptionQuestions(root, baseOf)),
+      kernelPreparedGet(prepared, root, "optionQuestions" + kernelKindsSlot(kinds), () =>
+        kernelOptionQuestions(root, baseOf)
+      ),
       baseOf
     );
     // A loop, not a spread: a call takes at most 65,535 arguments.
@@ -1276,7 +1367,9 @@ export function runKernel(
         code: "formula.invalid",
         stage: "definition",
         source: "wasm",
-        parameters: secret ? { where: failure.where, message: text } : { where: failure.where, message: text, function: failure.name }
+        parameters: secret
+          ? { where: failure.where, message: text }
+          : { where: failure.where, message: text, function: failure.name }
       });
       log.error("formula invalid: " + failure.where + ": " + text);
     } else if (formulaPolicy === "warn") {
@@ -1291,7 +1384,10 @@ export function runKernel(
   // so a write to it changes nothing the run stores.
   // Built once, and only when a validator will run: a run without validators, or a refused one,
   // copies and freezes nothing.
-  const validatorBound = refused || failedRules || tooDeepAt !== undefined || faultAt !== undefined || unsettledCalculations !== undefined ? 0 : validators.length;
+  const validatorBound =
+    refused || failedRules || tooDeepAt !== undefined || faultAt !== undefined || unsettledCalculations !== undefined
+      ? 0
+      : validators.length;
   let validatorContext: (KernelValidatorContext & { document?: unknown }) | undefined;
   if (validatorBound > 0) {
     if (sharesDefinition && prepared !== undefined) {
@@ -1299,7 +1395,9 @@ export function runKernel(
       // shares nodes with: cut it loose before they run, so nothing they do reaches a later run.
       kernelPreparedIsolate(prepared);
     }
-    validatorContext = { ...context, values: kernelFrozenCopy(values), log } as KernelValidatorContext & { document?: unknown };
+    validatorContext = { ...context, values: kernelFrozenCopy(values), log } as KernelValidatorContext & {
+      document?: unknown;
+    };
     delete validatorContext.document;
   }
   for (let index = 0; index < validatorBound; index += 1) {
@@ -1309,8 +1407,18 @@ export function runKernel(
     } catch (thrownError) {
       // Fail closed: a validator that cannot answer blocks the submission, and the run still
       // says what it was sent (the digest, the log).
-      errors.push({ code: "validator.failed", stage: "validation", source: "wasm", parameters: { validator: index + 1 } });
-      log.error("validator " + (index + 1) + " threw: " + (thrownError instanceof Error ? thrownError.message : String(thrownError)));
+      errors.push({
+        code: "validator.failed",
+        stage: "validation",
+        source: "wasm",
+        parameters: { validator: index + 1 }
+      });
+      log.error(
+        "validator " +
+          (index + 1) +
+          " threw: " +
+          (thrownError instanceof Error ? thrownError.message : String(thrownError))
+      );
       continue;
     }
     // A validator that answers nothing usable is no pass: the run
@@ -1326,7 +1434,11 @@ export function runKernel(
       // parameter that holds itself never reaches what the run judges and writes.
       const copied = Array.isArray(listed) ? kernelValidatorErrorsCopy(listed) : listed;
       if (Array.isArray(listed) && copied === undefined) {
-        throw new Error("validator " + (index + 1) + " returned errors nested past 32 levels, holding themselves or past 100,000 members");
+        throw new Error(
+          "validator " +
+            (index + 1) +
+            " returned errors nested past 32 levels, holding themselves or past 100,000 members"
+        );
       }
       result = { errors: copied } as ValidationResult;
     }
@@ -1340,7 +1452,12 @@ export function runKernel(
     // Only `warning` and `info` let a submission through; a severity nobody defined (a typo, a
     // number) is an error.
     for (const error of kept) {
-      if (error.severity !== undefined && error.severity !== "error" && error.severity !== "warning" && error.severity !== "info") {
+      if (
+        error.severity !== undefined &&
+        error.severity !== "error" &&
+        error.severity !== "warning" &&
+        error.severity !== "info"
+      ) {
         errors.push({ ...error, severity: "error" });
       } else {
         errors.push(error);
@@ -1348,7 +1465,12 @@ export function runKernel(
     }
     const dropped = result.errors.length - kept.length;
     log.debug(
-      "validator " + (index + 1) + ": " + kept.length + " error(s)" + (dropped > 0 ? ", " + dropped + " on hidden components dropped" : ""),
+      "validator " +
+        (index + 1) +
+        ": " +
+        kept.length +
+        " error(s)" +
+        (dropped > 0 ? ", " + dropped + " on hidden components dropped" : ""),
       kept.length > 0 ? { errors: kept.map(brief) } : undefined
     );
   }
@@ -1402,7 +1524,9 @@ export function runKernel(
   if (context.reportFold === true && effective !== undefined) {
     const judged = outcome.values !== undefined ? outcome.values : values;
     outcome.withheld = Object.keys(definedValues).filter(
-      (key) => definedValues[key] !== undefined && !(Object.prototype.hasOwnProperty.call(judged, key) && judged[key] !== undefined)
+      (key) =>
+        definedValues[key] !== undefined &&
+        !(Object.prototype.hasOwnProperty.call(judged, key) && judged[key] !== undefined)
     );
     const state: Record<string, EffectiveNodeState> = {};
     for (const id of Object.keys(effective)) {
@@ -1454,7 +1578,8 @@ export function kernelRunInspect(
   try {
     const known = Array.isArray(signatures) ? signatures : kernelBuiltInFunctionSignatures();
     const names = Array.isArray(builtins) ? builtins : undefined;
-    const wired = functions !== undefined && functions !== null && typeof functions === "object" ? functions : undefined;
+    const wired =
+      functions !== undefined && functions !== null && typeof functions === "object" ? functions : undefined;
     return kernelInspectDefinition(
       request,
       kernelParseFormula,
@@ -1464,7 +1589,14 @@ export function kernelRunInspect(
       kernelIsJourney,
       kernelNormalizeDataGrids,
       function (asked: Record<string, unknown>, definition: FormDefinition): DefinitionInspectResponse {
-        return kernelFormTestOp(asked, definition, known, names, wired, Array.isArray(validators) ? validators : undefined);
+        return kernelFormTestOp(
+          asked,
+          definition,
+          known,
+          names,
+          wired,
+          Array.isArray(validators) ? validators : undefined
+        );
       }
     );
   } catch (error) {

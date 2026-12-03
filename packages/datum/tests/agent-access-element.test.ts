@@ -83,18 +83,29 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 function formWith(agentTools?: string): FormDefinition {
   const sample = sampleDefinition();
   const content = (sample.root.children?.content ?? []).filter((node) => node.id !== "country");
-  const configuration = { ...(sample.root.configuration as Row | undefined), ...(agentTools !== undefined ? { agentTools } : {}) };
+  const configuration = {
+    ...(sample.root.configuration as Row | undefined),
+    ...(agentTools !== undefined ? { agentTools } : {})
+  };
   return { ...sample, root: { ...sample.root, configuration, children: { content } } };
 }
 
 /** A beforeSubmit and an afterSubmit hook that keep the context's `agent` (or `undefined`). */
-function hookSpy(): { plugin: FormPlugin; before: Array<AgentProvenance | undefined>; after: Array<AgentProvenance | undefined> } {
+function hookSpy(): {
+  plugin: FormPlugin;
+  before: Array<AgentProvenance | undefined>;
+  after: Array<AgentProvenance | undefined>;
+} {
   const before: Array<AgentProvenance | undefined> = [];
   const after: Array<AgentProvenance | undefined> = [];
   const keep = (into: Array<AgentProvenance | undefined>) => (context: { agent?: AgentProvenance }) => {
     into.push(context.agent === undefined ? undefined : structuredClone(context.agent));
   };
-  const plugin = { id: "access-provenance-spy", version: "1", hooks: { beforeSubmit: [keep(before)], afterSubmit: [keep(after)] } } as unknown as FormPlugin;
+  const plugin = {
+    id: "access-provenance-spy",
+    version: "1",
+    hooks: { beforeSubmit: [keep(before)], afterSubmit: [keep(after)] }
+  } as unknown as FormPlugin;
   return { plugin, before, after };
 }
 
@@ -107,14 +118,22 @@ interface Mounted {
 }
 
 /** A `<datum-form features="all agent">` with no `agent-access` unless the attributes give one. */
-async function mount(attributes: Record<string, string>, definition: FormDefinition | undefined, setup?: (element: DatumFormElement) => void): Promise<Mounted> {
+async function mount(
+  attributes: Record<string, string>,
+  definition: FormDefinition | undefined,
+  setup?: (element: DatumFormElement) => void
+): Promise<Mounted> {
   const element = document.createElement("datum-form") as DatumFormElement;
   const errors: Mounted["errors"] = [];
   const toolsEvents: DatumAgentToolsDetail[] = [];
   const submits: DatumFormSubmitDetail[] = [];
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail));
-  element.addEventListener("datum-agent-tools", (event) => toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail));
-  element.addEventListener("datum-submit", (event) => submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
+  element.addEventListener("datum-agent-tools", (event) =>
+    toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail)
+  );
+  element.addEventListener("datum-submit", (event) =>
+    submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail)
+  );
   element.setAttribute("features", "all agent");
   for (const [name, value] of Object.entries(attributes)) {
     element.setAttribute(name, value);
@@ -127,7 +146,13 @@ async function mount(attributes: Record<string, string>, definition: FormDefinit
   if (definition !== undefined) {
     await element.ready;
   }
-  return { element, errors, toolsEvents, submits, execute: (name, input = {}) => element.executeAgentTool(name, input) };
+  return {
+    element,
+    errors,
+    toolsEvents,
+    submits,
+    execute: (name, input = {}) => element.executeAgentTool(name, input)
+  };
 }
 
 function ok(result: AgentToolResult): Row {
@@ -145,11 +170,14 @@ function refused(result: AgentToolResult): Row {
 }
 
 const agentAbortOf = (element: HTMLElement): unknown => (element as unknown as { agentAbort?: unknown }).agentAbort;
-const attachmentOf = (element: DatumFormElement): FormAgentAttachment | undefined => (element as unknown as { agentLive?: FormAgentAttachment }).agentLive;
-const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+const attachmentOf = (element: DatumFormElement): FormAgentAttachment | undefined =>
+  (element as unknown as { agentLive?: FormAgentAttachment }).agentLive;
+const json = (body: unknown): Response =>
+  new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 const AUTHOR_OFF = "This form does not accept assistants: its author turned them off.";
-const UNSET_OFF = "This form does not accept assistants: this site lets them fill only forms whose author allowed it, and this form's author has not.";
+const UNSET_OFF =
+  "This form does not accept assistants: this site lets them fill only forms whose author allowed it, and this form's author has not.";
 
 describe("agent-access on <datum-form>", () => {
   it("absent, over a definition without agentTools: registered sealed by unset; every call but describe_form answers agent-off", async () => {
@@ -193,14 +221,18 @@ describe("agent-access on <datum-form>", () => {
     ok(await enforced.execute("set_answers", { answers: { fullName: "Grace" } }));
   });
 
-  it('never: no chunk request, no controller, agentTools() rejects with the never sentence', async () => {
+  it("never: no chunk request, no controller, agentTools() rejects with the never sentence", async () => {
     const { element, toolsEvents } = await mount({ "agent-access": "never" }, formWith("allowed"));
     await settle();
     expect(loads.form).toBe(0);
     expect(agentAbortOf(element)).toBeUndefined();
     expect(toolsEvents).toEqual([]);
-    await expect(element.agentTools()).rejects.toThrow('agentTools() is not available: agent-access is "never" on this <datum-form>');
-    await expect(element.executeAgentTool("describe_form", {})).rejects.toThrow('executeAgentTool() is not available: agent-access is "never" on this <datum-form>');
+    await expect(element.agentTools()).rejects.toThrow(
+      'agentTools() is not available: agent-access is "never" on this <datum-form>'
+    );
+    await expect(element.executeAgentTool("describe_form", {})).rejects.toThrow(
+      'executeAgentTool() is not available: agent-access is "never" on this <datum-form>'
+    );
     expect(loads.form).toBe(0);
   });
 
@@ -218,7 +250,9 @@ describe("agent-access on <datum-form>", () => {
     expect(loads.form).toBe(0);
     expect(agentAbortOf(element)).toBeUndefined();
     expect(errors).toEqual([]);
-    await expect(element.agentTools()).rejects.toThrow('agentTools() is not available: agent-access is "never" on this <datum-form>');
+    await expect(element.agentTools()).rejects.toThrow(
+      'agentTools() is not available: agent-access is "never" on this <datum-form>'
+    );
   });
 
   it("never set by script right after features on a connected element: no chunk request", async () => {
@@ -238,7 +272,9 @@ describe("agent-access on <datum-form>", () => {
     document.body.append(element);
     const waiting = element.agentTools();
     element.agentAccess = "never";
-    await expect(waiting).rejects.toThrow('agentTools() is not available: agent-access is "never" on this <datum-form>');
+    await expect(waiting).rejects.toThrow(
+      'agentTools() is not available: agent-access is "never" on this <datum-form>'
+    );
   });
 
   it("without the agent token it does nothing: the token's own rejection, nothing loaded", async () => {
@@ -288,7 +324,9 @@ describe("changing agent-access at run time", () => {
     expect(unregister).not.toHaveBeenCalled();
     expect(attachment.registration.revision()).toBe(revision + 1);
     expect(loads.form).toBe(1);
-    expect(refused(await element.executeAgentTool("set_answers", { answers: { fullName: "Ada" } })).code).toBe("agent-off");
+    expect(refused(await element.executeAgentTool("set_answers", { answers: { fullName: "Ada" } })).code).toBe(
+      "agent-off"
+    );
 
     const counted = toolsEvents.length;
     element.agentAccess = "always";
@@ -318,7 +356,13 @@ describe("changing agent-access at run time", () => {
 
     element.agentAccess = "never";
     expect(unregister).toHaveBeenCalledWith("features-changed");
-    expect(toolsEvents.at(-1)).toEqual({ registered: false, tools: [], target: "form", handle: attachment.registration.handle, access: "off" });
+    expect(toolsEvents.at(-1)).toEqual({
+      registered: false,
+      tools: [],
+      target: "form",
+      handle: attachment.registration.handle,
+      access: "off"
+    });
     expect(agentAbortOf(element)).toBeUndefined();
     expect(mc.names()).toEqual([]);
     await expect(element.agentTools()).rejects.toThrow(/agent-access is "never"/);
@@ -366,7 +410,9 @@ describe("a src form under the definition default", () => {
     expect(toolsEvents).toHaveLength(counted);
     expect(attachmentOf(element)!.registration.revision()).toBe(revision);
     expect(attachmentOf(element)!.registration.access()).toEqual({ state: "sealed", by: "unset" });
-    expect(refused(await element.executeAgentTool("set_answers", { answers: { fullName: "Ada" } })).code).toBe("agent-off");
+    expect(refused(await element.executeAgentTool("set_answers", { answers: { fullName: "Ada" } })).code).toBe(
+      "agent-off"
+    );
   });
 
   it('with agentTools "allowed" landing after the bind settled: the first landing re-reads access and says live', async () => {
@@ -444,18 +490,37 @@ describe("an element whose tools were never live adds no agent key", () => {
     // Every tool in the catalogue but describe_form (which answers a sealed form itself) is called
     // once; the gate runs before the schema check, so an empty input meets it too.
     const names = (await element.agentTools()).map((tool) => tool.name).filter((name) => name !== "describe_form");
-    for (const name of ["set_answers", "edit_rows", "navigate", "set_locale", "submit", "undo_agent_changes", "drafts", "download_pdf", "begin_session", "end_session"]) {
+    for (const name of [
+      "set_answers",
+      "edit_rows",
+      "navigate",
+      "set_locale",
+      "submit",
+      "undo_agent_changes",
+      "drafts",
+      "download_pdf",
+      "begin_session",
+      "end_session"
+    ]) {
       expect(names).toContain(name);
     }
-    const inputs: Record<string, unknown> = { set_answers: { answers: { fullName: "Ada" } }, begin_session: { purpose: "Fill it" } };
+    const inputs: Record<string, unknown> = {
+      set_answers: { answers: { fullName: "Ada" } },
+      begin_session: { purpose: "Fill it" }
+    };
     for (const name of names) {
-      expect(refused(await element.executeAgentTool(name, inputs[name] ?? {})), name).toMatchObject({ code: "agent-off" });
+      expect(refused(await element.executeAgentTool(name, inputs[name] ?? {})), name).toMatchObject({
+        code: "agent-off"
+      });
     }
     expect(submits).toEqual([]);
     // Nothing reached the journal or the last-writer marks, and the element never marked it live.
     const attachment = attachmentOf(element)!;
     expect(attachment.registration.provenance("page")).toMatchObject({ involved: false, paths: [], tables: [] });
-    expect((element as unknown as { agentMarks: { live: boolean; involved: boolean } }).agentMarks).toMatchObject({ live: false, involved: false });
+    expect((element as unknown as { agentMarks: { live: boolean; involved: boolean } }).agentMarks).toMatchObject({
+      live: false,
+      involved: false
+    });
     element.runtime!.setValues({ fullName: "Ada Lovelace" });
     const detail = await element.submit();
     expect(detail.accepted).toBe(true);
@@ -472,7 +537,9 @@ describe("an element whose tools were never live adds no agent key", () => {
     });
     ok(await element.executeAgentTool("set_answers", { answers: { fullName: "Ada Lovelace" } }));
     element.agentAccess = "definition";
-    expect(refused(await element.executeAgentTool("set_answers", { answers: { fullName: "Grace" } })).code).toBe("agent-off");
+    expect(refused(await element.executeAgentTool("set_answers", { answers: { fullName: "Grace" } })).code).toBe(
+      "agent-off"
+    );
     const detail = await element.submit();
     expect(detail.agent).toMatchObject({ involved: true, paths: ["fullName"], submittedBy: "page" });
     expect(spy.before.at(-1)).toMatchObject({ involved: true });
@@ -489,10 +556,14 @@ describe("an element whose tools were never live adds no agent key", () => {
 });
 
 describe("the builder beside forms of every access", () => {
-  async function mountBuilder(definition: FormDefinition): Promise<{ element: DatumFormBuilderElement; toolsEvents: DatumAgentToolsDetail[] }> {
+  async function mountBuilder(
+    definition: FormDefinition
+  ): Promise<{ element: DatumFormBuilderElement; toolsEvents: DatumAgentToolsDetail[] }> {
     const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     const toolsEvents: DatumAgentToolsDetail[] = [];
-    element.addEventListener("datum-agent-tools", (event) => toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail));
+    element.addEventListener("datum-agent-tools", (event) =>
+      toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail)
+    );
     element.setAttribute("features", "all agent -pdf -journeys");
     element.id = "access-builder";
     element.definition = definition;
@@ -526,7 +597,12 @@ describe("the builder beside forms of every access", () => {
     const forbidden = await mount({ id: "access-never-form", "agent-access": "never" }, formWith("allowed"));
     const { element, toolsEvents } = await mountBuilder(sampleDefinition());
     await until(() => toolsEvents.some((detail) => detail.registered));
-    expect(toolsEvents.at(-1)).toMatchObject({ registered: true, target: "builder", handle: "access-builder", access: "live" });
+    expect(toolsEvents.at(-1)).toMatchObject({
+      registered: true,
+      target: "builder",
+      handle: "access-builder",
+      access: "live"
+    });
     expect(toolsEvents.at(-1)).not.toHaveProperty("by");
     expect(loads.builder).toBe(1);
     const described = ok(await element.executeAgentTool("describe_builder", { builder: "access-builder" }));
@@ -541,7 +617,8 @@ describe("the builder beside forms of every access", () => {
 
   it("describe_builder.assistants reads the saved row: unset, allowed, off, and unset again", async () => {
     const { element } = await mountBuilder(sampleDefinition());
-    const assistants = async (): Promise<unknown> => ok(await element.executeAgentTool("describe_builder", {})).assistants;
+    const assistants = async (): Promise<unknown> =>
+      ok(await element.executeAgentTool("describe_builder", {})).assistants;
     expect(await assistants()).toBe("unset");
     await saveRow(element, "allowed");
     expect((element.controller!.snapshot().configuration as Row).agentTools).toBe("allowed");

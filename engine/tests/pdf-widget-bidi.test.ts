@@ -19,7 +19,11 @@ const form: ComponentNode = {
   configuration: {},
   children: {
     content: [
-      { id: "tags", type: "select", configuration: { label: "Tags", multiple: true, options: [{ value: "a" }, { value: "b" }] } },
+      {
+        id: "tags",
+        type: "select",
+        configuration: { label: "Tags", multiple: true, options: [{ value: "a" }, { value: "b" }] }
+      },
       { id: "contact", type: "checkboxes", configuration: { label: "Contact", options: [{ value: "email" }] } },
       { id: "kind", type: "radio", configuration: { label: "Kind", options: [{ value: "x" }, { value: "y" }] } },
       { id: "name", type: "text", configuration: { label: "Name" } }

@@ -15,7 +15,10 @@ import type { BuilderWords } from "../logic/builder-texts.js";
  * A simulated list as the Settings panel's box takes it: one option a line, `value | label` (the
  * label optional), or a JSON array of `{ value, label }`. A message when it cannot be read.
  */
-export function parseSimulatedOptions(text: string, words: BuilderWords): Array<{ value: string; label: LocalizedText }> | string {
+export function parseSimulatedOptions(
+  text: string,
+  words: BuilderWords
+): Array<{ value: string; label: LocalizedText }> | string {
   const trimmed = text.trim();
   // The same caps as an options file: the list is stored, re-serialised on
   // every sync and loaded as options by the canvas.
@@ -41,8 +44,10 @@ export function parseSimulatedOptions(text: string, words: BuilderWords): Array<
           const label = (entry as { label?: unknown }).label;
           // A label is plain text or LocalizedText ({ default, locales, key }), as a source's items carry.
           const localized =
-            label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string" ? (label as LocalizedText) : undefined;
-          items.push({ value, label: typeof label === "string" ? label : localized ?? value });
+            label && typeof label === "object" && typeof (label as { default?: unknown }).default === "string"
+              ? (label as LocalizedText)
+              : undefined;
+          items.push({ value, label: typeof label === "string" ? label : (localized ?? value) });
         } else {
           return words.text("settings.sources.json.needsValue");
         }

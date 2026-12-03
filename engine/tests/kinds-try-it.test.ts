@@ -28,7 +28,13 @@ afterEach(() => {
 });
 
 const def = (type: string, extra: Partial<ComponentDefinition> = {}): ComponentDefinition =>
-  ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: [], ...extra }) as ComponentDefinition;
+  ({
+    type,
+    version: "1.0.0",
+    createDefault: () => ({ id: type, type, configuration: {} }),
+    capabilities: [],
+    ...extra
+  }) as ComponentDefinition;
 
 const tree: ComponentNode = {
   id: "root",
@@ -46,12 +52,24 @@ const BAD_DAY = "2025-02-31";
 
 describe("basesOf", () => {
   it("names each definition's string base by type, the first of a type winning, nothing for one without", () => {
-    const bases = basesOf([def("gcds-date", { base: "date" }), def("gcds-date", { base: "text" }), def("plain"), def("odd", { base: 3 as never }), def("__proto__", { base: "text" })]);
+    const bases = basesOf([
+      def("gcds-date", { base: "date" }),
+      def("gcds-date", { base: "text" }),
+      def("plain"),
+      def("odd", { base: 3 as never }),
+      def("__proto__", { base: "text" })
+    ]);
     // An own entry named `__proto__`, not a prototype.
-    expect(Object.entries(bases)).toEqual([["gcds-date", "date"], ["__proto__", "text"]]);
+    expect(Object.entries(bases)).toEqual([
+      ["gcds-date", "date"],
+      ["__proto__", "text"]
+    ]);
     expect(Object.getPrototypeOf(bases)).toBe(Object.prototype);
     expect(basesOf(undefined)).toEqual({});
-    expect(Object.entries(offeredKinds(bases))).toEqual([["gcds-date", "date"], ["__proto__", "text"]]);
+    expect(Object.entries(offeredKinds(bases))).toEqual([
+      ["gcds-date", "date"],
+      ["__proto__", "text"]
+    ]);
   });
 });
 
@@ -66,23 +84,38 @@ describe("the definition's kinds map, read the same in the browser and the kerne
   async function browserCodes(withKinds: boolean): Promise<Record<string, string[]>> {
     const runtime = new FormRuntime(
       { id: "f", version: "1", schemaVersion: "1", root: tree, ...(withKinds ? { kinds: kinds! } : {}) },
-      { validationPipeline: new ValidationPipeline([createFieldConstraintsStage(tree)]), submissionModes: new SubmissionModeRegistry() }
+      {
+        validationPipeline: new ValidationPipeline([createFieldConstraintsStage(tree)]),
+        submissionModes: new SubmissionModeRegistry()
+      }
     );
     runtime.setValue("d", BAD_DAY);
     runtime.setValue("g", BAD_DAY);
     const errors = await runtime.validate();
-    return { d: errors.filter((e) => e.componentId === "d").map((e) => e.code), g: errors.filter((e) => e.componentId === "g").map((e) => e.code) };
+    return {
+      d: errors.filter((e) => e.componentId === "d").map((e) => e.code),
+      g: errors.filter((e) => e.componentId === "g").map((e) => e.code)
+    };
   }
 
   /** The codes the portable kernel gives the same definition. */
   function kernelCodes(withKinds: boolean): Record<string, string[]> {
     const outcome = runKernel(
-      { formId: "f", values: { d: BAD_DAY, g: BAD_DAY }, locale: "en", form: tree, ...(withKinds ? { kinds: kinds! } : {}) },
+      {
+        formId: "f",
+        values: { d: BAD_DAY, g: BAD_DAY },
+        locale: "en",
+        form: tree,
+        ...(withKinds ? { kinds: kinds! } : {})
+      },
       [],
       undefined,
       formulaFunctionSignatures()
     );
-    return { d: outcome.errors.filter((e) => e.componentId === "d").map((e) => e.code), g: outcome.errors.filter((e) => e.componentId === "g").map((e) => e.code) };
+    return {
+      d: outcome.errors.filter((e) => e.componentId === "d").map((e) => e.code),
+      g: outcome.errors.filter((e) => e.componentId === "g").map((e) => e.code)
+    };
   }
 
   it("checks the gcds-date as a date with the map, in the runtime and the kernel alike", async () => {
@@ -97,7 +130,10 @@ describe("the definition's kinds map, read the same in the browser and the kerne
 });
 
 describe("Try it reads a tier-2 type through the map the builder would save", () => {
-  function made(serverChecks?: TryItServerChecks, catalogue: ComponentDefinition[] = [def("gcds-date", { base: "date" })]) {
+  function made(
+    serverChecks?: TryItServerChecks,
+    catalogue: ComponentDefinition[] = [def("gcds-date", { base: "date" })]
+  ) {
     const canvas = document.createElement("div");
     const root = canvas.attachShadow({ mode: "open" });
     root.innerHTML = `<div data-try-panel></div>`;
@@ -105,12 +141,21 @@ describe("Try it reads a tier-2 type through the map the builder would save", ()
     const controller = new BuilderController({
       componentTypes: [{ type: "date", label: "Date" }],
       initialRoot: tree,
-      componentDefinitions: [def("form", { children: { slots: [{ id: "content", multiple: true }] } } as never), def("date"), ...catalogue]
+      componentDefinitions: [
+        def("form", { children: { slots: [{ id: "content", multiple: true }] } } as never),
+        def("date"),
+        ...catalogue
+      ]
     });
     const preview = new BuilderPreviewRuntime(tree, { locale: "en" });
     preview.setValue("d", BAD_DAY);
     preview.setValue("g", BAD_DAY);
-    const renderer = { notice: undefined, focusFirstError: () => undefined, revealComponent: () => undefined, setNotice: () => undefined };
+    const renderer = {
+      notice: undefined,
+      focusFirstError: () => undefined,
+      revealComponent: () => undefined,
+      setNotice: () => undefined
+    };
     const tryIt = createTryIt({
       canvas,
       root: () => root,
@@ -139,7 +184,14 @@ describe("Try it reads a tier-2 type through the map the builder would save", ()
       label: "Kernel",
       run: async ({ root, answers, locale, kinds }) => {
         seen.push(kinds);
-        return { errors: runKernel({ formId: "f", values: answers, locale, form: root, ...(kinds ? { kinds } : {}) }, [], undefined, formulaFunctionSignatures()).errors };
+        return {
+          errors: runKernel(
+            { formId: "f", values: answers, locale, form: root, ...(kinds ? { kinds } : {}) },
+            [],
+            undefined,
+            formulaFunctionSignatures()
+          ).errors
+        };
       }
     };
     const { tryIt } = made(serverChecks);
@@ -157,7 +209,14 @@ describe("Try it reads a tier-2 type through the map the builder would save", ()
       label: "Kernel",
       run: async ({ root, answers, locale, kinds }) => {
         seen.push(kinds);
-        return { errors: runKernel({ formId: "f", values: answers, locale, form: root, ...(kinds ? { kinds } : {}) }, [], undefined, formulaFunctionSignatures()).errors };
+        return {
+          errors: runKernel(
+            { formId: "f", values: answers, locale, form: root, ...(kinds ? { kinds } : {}) },
+            [],
+            undefined,
+            formulaFunctionSignatures()
+          ).errors
+        };
       }
     };
     // The page offers no gcds-date: only the file it opened names its base, as Save and the runtime keep it.
@@ -178,7 +237,9 @@ describe("Try it reads a tier-2 type through the map the builder would save", ()
   it("the stage alone: the map in, the tier-2 type checked; out, not", () => {
     const options = { locale: "en", required: new Map<string, boolean>(), hidden: () => false };
     const answers = { d: BAD_DAY, g: BAD_DAY };
-    expect(checkAnswerErrors(tree, answers, { ...options, kinds: { "gcds-date": "date" } }).map((e) => e.componentId)).toEqual(["d", "g"]);
+    expect(
+      checkAnswerErrors(tree, answers, { ...options, kinds: { "gcds-date": "date" } }).map((e) => e.componentId)
+    ).toEqual(["d", "g"]);
     expect(checkAnswerErrors(tree, answers, options).map((e) => e.componentId)).toEqual(["d"]);
   });
 });

@@ -65,8 +65,12 @@ interface Pair {
 /** One scenario text played on a driver of each side, over the same form. */
 async function runBoth(definition: FormDefinition, source: string): Promise<Pair> {
   const scenario = scenarioOf(source);
-  const [browser] = await runFormTestScenarios([scenario], () => createFormTestRuntimeDriver(definition, { makeRuntime }));
-  const [kernel] = await runFormTestScenarios([scenario], () => createFormTestKernelDriver(definition, { host: kernelHost }));
+  const [browser] = await runFormTestScenarios([scenario], () =>
+    createFormTestRuntimeDriver(definition, { makeRuntime })
+  );
+  const [kernel] = await runFormTestScenarios([scenario], () =>
+    createFormTestKernelDriver(definition, { host: kernelHost })
+  );
   return { browser: browser!, kernel: kernel! };
 }
 
@@ -99,7 +103,7 @@ const ALLOWED: Record<string, AllowedDifference> = {
     browser: { status: "skipped", reason: "unreplayable.server" },
     kernel: { status: "passed" },
     lines: [5]
-  },
+  }
   // The missing day is not here: a clock-reading form with no `given today` is a start error on
   // both sides, and the two agree on it.
 };
@@ -118,8 +122,13 @@ function cell(step: FormTestStepResult | undefined): string {
 
 /** A compact table of the lines where the two sides disagree, for the assertion message. */
 function diffTable(name: string, pair: Pair): string {
-  const lines = new Set<number>([...pair.browser.steps.map((step) => step.line), ...pair.kernel.steps.map((step) => step.line)]);
-  const rows: string[] = [`scenario "${name}" (browser ${pair.browser.status} ${pair.browser.reason ?? ""}, kernel ${pair.kernel.status} ${pair.kernel.reason ?? ""})`];
+  const lines = new Set<number>([
+    ...pair.browser.steps.map((step) => step.line),
+    ...pair.kernel.steps.map((step) => step.line)
+  ]);
+  const rows: string[] = [
+    `scenario "${name}" (browser ${pair.browser.status} ${pair.browser.reason ?? ""}, kernel ${pair.kernel.status} ${pair.kernel.reason ?? ""})`
+  ];
   for (const line of [...lines].sort((left, right) => left - right)) {
     const browser = pair.browser.steps.find((step) => step.line === line);
     const kernel = pair.kernel.steps.find((step) => step.line === line);
@@ -131,7 +140,10 @@ function diffTable(name: string, pair: Pair): string {
 
 /** The lines on which the sides' step status or code differ. */
 function differingLines(pair: Pair): number[] {
-  const lines = new Set<number>([...pair.browser.steps.map((step) => step.line), ...pair.kernel.steps.map((step) => step.line)]);
+  const lines = new Set<number>([
+    ...pair.browser.steps.map((step) => step.line),
+    ...pair.kernel.steps.map((step) => step.line)
+  ]);
   const out: number[] = [];
   for (const line of [...lines].sort((left, right) => left - right)) {
     const browser = pair.browser.steps.find((step) => step.line === line);
@@ -175,7 +187,9 @@ describe("the two drivers agree on the fixture corpus", () => {
 
       // The fixture's own word on the kernel side is checked here, the one place the corpus is
       // played on the kernel driver: the runtime side is checked by runtime-driver.test.ts.
-      expect(pair.kernel.status, `${message}\n(fixture expects kernel ${entry.expected.kernel})`).toBe(entry.expected.kernel);
+      expect(pair.kernel.status, `${message}\n(fixture expects kernel ${entry.expected.kernel})`).toBe(
+        entry.expected.kernel
+      );
       expect(pair.kernel.reason, message).toBe(entry.reason?.kernel);
 
       if (allowed === undefined) {
@@ -198,7 +212,10 @@ describe("the two drivers agree on the fixture corpus", () => {
   }
 
   it("the table and the findings name only scenarios that exist", () => {
-    const names = new Set([...FORM_TESTS_FIXTURE_SCENARIOS.map((entry) => entry.name), ...PROBES.map((probe) => probe.name)]);
+    const names = new Set([
+      ...FORM_TESTS_FIXTURE_SCENARIOS.map((entry) => entry.name),
+      ...PROBES.map((probe) => probe.name)
+    ]);
     for (const name of [...Object.keys(ALLOWED), ...Object.keys(FINDINGS), ...Object.keys(PROBE_STATUS)]) {
       expect(names.has(name), name).toBe(true);
     }
@@ -233,7 +250,7 @@ const PROBES: Array<{ name: string; lines: string[] }> = [
       "check",
       "expect refused",
       "expect error on applicant_name: required",
-      "expect message on applicant_name = \"This field is required\""
+      'expect message on applicant_name = "This field is required"'
     ]
   },
   {
@@ -243,12 +260,20 @@ const PROBES: Array<{ name: string; lines: string[] }> = [
       'given locale = "fr"',
       "check",
       "expect error on applicant_name: required",
-      "expect message on applicant_name = \"Ce champ est obligatoire\""
+      'expect message on applicant_name = "Ce champ est obligatoire"'
     ]
   },
   {
     name: "an age above the maximum",
-    lines: ["given journey = none", "set age = 121", "check", "expect error on age: number.max", "set age = 120", "check", "expect no error on age"]
+    lines: [
+      "given journey = none",
+      "set age = 121",
+      "check",
+      "expect error on age: number.max",
+      "set age = 120",
+      "check",
+      "expect no error on age"
+    ]
   },
   {
     name: "rows reach the submitted record",
@@ -321,7 +346,13 @@ const PROBES: Array<{ name: string; lines: string[] }> = [
   },
   {
     name: "a calculation follows its inputs",
-    lines: ["given journey = none", "expect age_next_year empty", "set age = 40", "expect age_next_year = 41", "expect age_next_year not empty"]
+    lines: [
+      "given journey = none",
+      "expect age_next_year empty",
+      "set age = 40",
+      "expect age_next_year = 41",
+      "expect age_next_year not empty"
+    ]
   },
   {
     name: "the calculation is in the submitted record",
@@ -380,7 +411,15 @@ const PROBES: Array<{ name: string; lines: string[] }> = [
   },
   {
     name: "a required answer given then cleared",
-    lines: ["given journey = none", 'set applicant_name = "Ada"', "check", "expect no error on applicant_name", "set applicant_name = \"\"", "check", "expect error on applicant_name: required"]
+    lines: [
+      "given journey = none",
+      'set applicant_name = "Ada"',
+      "check",
+      "expect no error on applicant_name",
+      'set applicant_name = ""',
+      "check",
+      "expect error on applicant_name: required"
+    ]
   },
   {
     // The browser's check runs the sandbox too (`FormRuntime.checkValues`), so an answer
@@ -506,15 +545,18 @@ describe("a calculation dividing by an empty answer reads null on both sides", (
   it("expect ratio = null passes on both, as a value check and as a formula", async () => {
     const pair = await runBoth(
       RATIO_FORM,
-      [
-        'test "no count"',
-        "  set total = 10",
-        "  expect ratio = null",
-        "  expect ratio = null and total = 10"
-      ].join("\n")
+      ['test "no count"', "  set total = 10", "  expect ratio = null", "  expect ratio = null and total = 10"].join(
+        "\n"
+      )
     );
-    expect(pair.browser.steps.map((step) => step.status), JSON.stringify(pair.browser)).toEqual(["ran", "passed", "passed"]);
-    expect(pair.kernel.steps.map((step) => step.status), JSON.stringify(pair.kernel)).toEqual(["ran", "passed", "passed"]);
+    expect(
+      pair.browser.steps.map((step) => step.status),
+      JSON.stringify(pair.browser)
+    ).toEqual(["ran", "passed", "passed"]);
+    expect(
+      pair.kernel.steps.map((step) => step.status),
+      JSON.stringify(pair.kernel)
+    ).toEqual(["ran", "passed", "passed"]);
     expect(pair.browser.status).toBe("passed");
     expect(pair.kernel.status).toBe("passed");
   });
@@ -522,7 +564,13 @@ describe("a calculation dividing by an empty answer reads null on both sides", (
   it("once the count is given the ratio is a number on both sides", async () => {
     const pair = await runBoth(
       RATIO_FORM,
-      ['test "with a count"', "  set total = 10", "  set count = 4", "  expect ratio = 2.5", "  expect ratio != null"].join("\n")
+      [
+        'test "with a count"',
+        "  set total = 10",
+        "  set count = 4",
+        "  expect ratio = 2.5",
+        "  expect ratio != null"
+      ].join("\n")
     );
     expect(pair.browser.status, JSON.stringify(pair.browser)).toBe("passed");
     expect(pair.kernel.status, JSON.stringify(pair.kernel)).toBe("passed");
@@ -557,7 +605,12 @@ const REASONS_FORM = {
           rules: { visibleWhen: "flag = true" }
         },
         { id: "doubled", type: "number", configuration: { label: "Doubled" }, rules: { value: "maybe * 2" } },
-        { id: "browser_note", type: "text", configuration: { label: "Note" }, rules: { visibleWhen: { formula: "base = 1", run: "browser" } } }
+        {
+          id: "browser_note",
+          type: "text",
+          configuration: { label: "Note" },
+          rules: { visibleWhen: { formula: "base = 1", run: "browser" } }
+        }
       ]
     }
   }
@@ -565,7 +618,10 @@ const REASONS_FORM = {
 
 describe("the browser-only and client-derived skip reasons", () => {
   it("a browser-scoped rule: the browser judges it, the kernel skips with unreplayable.browser", async () => {
-    const pair = await runBoth(REASONS_FORM, ['test "browser rule"', "  given journey = none", "  set base = 1", "  expect browser_note visible"].join("\n"));
+    const pair = await runBoth(
+      REASONS_FORM,
+      ['test "browser rule"', "  given journey = none", "  set base = 1", "  expect browser_note visible"].join("\n")
+    );
     expect(pair.browser.status, JSON.stringify(pair.browser)).toBe("passed");
     expect(pair.kernel).toMatchObject({ status: "skipped", reason: "unreplayable.browser" });
     expect(differingLines(pair)).toEqual([4]);
@@ -574,7 +630,9 @@ describe("the browser-only and client-derived skip reasons", () => {
   it("a calculation kept as sent: the browser works it out, the kernel skips with unreplayable.clientDerived", async () => {
     const pair = await runBoth(
       REASONS_FORM,
-      ['test "derived"', "  given journey = none", "  set doubled = 10", "  submit", "  expect doubled = null"].join("\n")
+      ['test "derived"', "  given journey = none", "  set doubled = 10", "  submit", "  expect doubled = null"].join(
+        "\n"
+      )
     );
     expect(pair.browser.status, JSON.stringify(pair.browser)).toBe("passed");
     expect(pair.kernel).toMatchObject({ status: "skipped", reason: "unreplayable.clientDerived" });
@@ -599,9 +657,24 @@ const HIDDEN_FORM = {
     children: {
       content: [
         { id: "show", type: "checkbox", configuration: { label: "Show" } },
-        { id: "b", type: "number", configuration: { label: "B", max: 10, hiddenValueBehavior: "retain" }, rules: { visibleWhen: "show = true" } },
-        { id: "code", type: "text", configuration: { label: "Code", maxLength: 3, hiddenValueBehavior: "retain" }, rules: { visibleWhen: "show = true" } },
-        { id: "doc", type: "file", configuration: { label: "Doc", hiddenValueBehavior: "retain" }, rules: { visibleWhen: "show = true" } }
+        {
+          id: "b",
+          type: "number",
+          configuration: { label: "B", max: 10, hiddenValueBehavior: "retain" },
+          rules: { visibleWhen: "show = true" }
+        },
+        {
+          id: "code",
+          type: "text",
+          configuration: { label: "Code", maxLength: 3, hiddenValueBehavior: "retain" },
+          rules: { visibleWhen: "show = true" }
+        },
+        {
+          id: "doc",
+          type: "file",
+          configuration: { label: "Doc", hiddenValueBehavior: "retain" },
+          rules: { visibleWhen: "show = true" }
+        }
       ]
     }
   }
@@ -627,7 +700,16 @@ describe("a hidden, retained answer is held to its format only, on both sides", 
     },
     {
       name: "the same number shown is refused by check and submit",
-      lines: ["set show = true", "set b = 50", "check", "expect refused", "expect error on b: number.max", "submit", "expect refused", "expect error on b: number.max"],
+      lines: [
+        "set show = true",
+        "set b = 50",
+        "check",
+        "expect refused",
+        "expect error on b: number.max",
+        "submit",
+        "expect refused",
+        "expect error on b: number.max"
+      ],
       meant: "passed"
     },
     {
@@ -663,12 +745,32 @@ describe("a hidden, retained answer is held to its format only, on both sides", 
     {
       // The kernel's kind checks for a hidden, retained answer reach the browser's too.
       name: "a hidden text holding a number is still refused with text",
-      lines: ["set show = true", "set code = 5", "set show = false", "check", "expect refused", "expect error on code: text", "submit", "expect refused", "expect error on code: text"],
+      lines: [
+        "set show = true",
+        "set code = 5",
+        "set show = false",
+        "check",
+        "expect refused",
+        "expect error on code: text",
+        "submit",
+        "expect refused",
+        "expect error on code: text"
+      ],
       meant: "passed"
     },
     {
       name: "a hidden file field holding junk is still refused with file",
-      lines: ["set show = true", 'set doc = "junk"', "set show = false", "check", "expect refused", "expect error on doc: file", "submit", "expect refused", "expect error on doc: file"],
+      lines: [
+        "set show = true",
+        'set doc = "junk"',
+        "set show = false",
+        "check",
+        "expect refused",
+        "expect error on doc: file",
+        "submit",
+        "expect refused",
+        "expect error on doc: file"
+      ],
       meant: "passed"
     }
   ];
@@ -688,14 +790,53 @@ describe("a hidden, retained answer is held to its format only, on both sides", 
 // steps on both sides, code and params included, not only the same statuses: the words of a report are made from them.
 describe("coded refusals, start errors and unknown names agree on both sides", () => {
   const probes: Array<{ name: string; lines: string[]; status: FormTestScenarioResult["status"]; reason?: string }> = [
-    { name: "a row removed past the end is refused with its reason", lines: ["given journey = none", "add row to items", "remove row 3 of items"], status: "error" },
-    { name: "a row added to a field is refused as no collection", lines: ["given journey = none", "add row to applicant_name"], status: "error" },
-    { name: "a page the journey lacks is unknown, not off the path", lines: ["expect details off path", "expect detailz off path"], status: "failed" },
-    { name: "a row past the count is unknown, not empty", lines: ["given journey = none", "add row to items with qty = 2", "expect items[0].qty = 2", "expect items[1].qty empty"], status: "failed" },
-    { name: "a formula over a missing field fails", lines: ["given journey = none", "set age = 30", "expect age > 18 and nosuchfield = null"], status: "failed" },
-    { name: "TRUE is the literal on a checkbox", lines: ["given journey = none", "set wants_details = true", "expect wants_details = TRUE"], status: "passed" },
-    { name: "the first bad given wins, journey first", lines: ["given journey = elsewhere", 'given options for applicant_name = ("a")'], status: "error", reason: "scenario.unknownJourney" },
-    { name: "the first bad given wins, options first", lines: ['given options for applicant_name = ("a")', "given journey = elsewhere"], status: "error", reason: "scenario.badGiven" }
+    {
+      name: "a row removed past the end is refused with its reason",
+      lines: ["given journey = none", "add row to items", "remove row 3 of items"],
+      status: "error"
+    },
+    {
+      name: "a row added to a field is refused as no collection",
+      lines: ["given journey = none", "add row to applicant_name"],
+      status: "error"
+    },
+    {
+      name: "a page the journey lacks is unknown, not off the path",
+      lines: ["expect details off path", "expect detailz off path"],
+      status: "failed"
+    },
+    {
+      name: "a row past the count is unknown, not empty",
+      lines: [
+        "given journey = none",
+        "add row to items with qty = 2",
+        "expect items[0].qty = 2",
+        "expect items[1].qty empty"
+      ],
+      status: "failed"
+    },
+    {
+      name: "a formula over a missing field fails",
+      lines: ["given journey = none", "set age = 30", "expect age > 18 and nosuchfield = null"],
+      status: "failed"
+    },
+    {
+      name: "TRUE is the literal on a checkbox",
+      lines: ["given journey = none", "set wants_details = true", "expect wants_details = TRUE"],
+      status: "passed"
+    },
+    {
+      name: "the first bad given wins, journey first",
+      lines: ["given journey = elsewhere", 'given options for applicant_name = ("a")'],
+      status: "error",
+      reason: "scenario.unknownJourney"
+    },
+    {
+      name: "the first bad given wins, options first",
+      lines: ['given options for applicant_name = ("a")', "given journey = elsewhere"],
+      status: "error",
+      reason: "scenario.badGiven"
+    }
   ];
   for (const probe of probes) {
     it(probe.name, async () => {
@@ -714,7 +855,10 @@ describe("coded refusals, start errors and unknown names agree on both sides", (
   }
 
   it("a refused row removal carries the same reason on both sides", async () => {
-    const pair = await runBoth(FORM_TESTS_FIXTURE, ['test "r"', "  given journey = none", "  add row to items", "  remove row 3 of items"].join("\n"));
+    const pair = await runBoth(
+      FORM_TESTS_FIXTURE,
+      ['test "r"', "  given journey = none", "  add row to items", "  remove row 3 of items"].join("\n")
+    );
     expect(pair.browser.steps.at(-1)).toEqual({
       line: 4,
       status: "error",
@@ -742,7 +886,9 @@ describe("coded refusals, start errors and unknown names agree on both sides", (
       expect(result).toMatchObject({ status: "error", reason: "scenario.formulaInvalid", steps: [] });
     }
     expect(pair.kernel.params).toEqual(pair.browser.params);
-    expect((pair.browser.params as { problems: Array<{ where: string }> }).problems[0]?.where).toBe("rules:broken_calc:value");
+    expect((pair.browser.params as { problems: Array<{ where: string }> }).problems[0]?.where).toBe(
+      "rules:broken_calc:value"
+    );
   });
 });
 
@@ -783,7 +929,16 @@ const FORMULA_GRID_FORM = {
 
 describe("a grid whose maximum is a formula refuses the same add on both sides", () => {
   it("a constant formula bound", async () => {
-    const pair = await runBoth(FORMULA_GRID_FORM, ['test "fixed"', "  given journey = none", "  add row to fixed", "  add row to fixed", "  expect rows of fixed = 2"].join("\n"));
+    const pair = await runBoth(
+      FORMULA_GRID_FORM,
+      [
+        'test "fixed"',
+        "  given journey = none",
+        "  add row to fixed",
+        "  add row to fixed",
+        "  expect rows of fixed = 2"
+      ].join("\n")
+    );
     expect(pair.kernel.steps, JSON.stringify(pair)).toEqual(pair.browser.steps);
     expect(pair.browser.status, JSON.stringify(pair)).toBe("error");
     expect(pair.browser.steps.at(-1)).toEqual({
@@ -798,7 +953,14 @@ describe("a grid whose maximum is a formula refuses the same add on both sides",
   it("a bound that follows an answer", async () => {
     const pair = await runBoth(
       FORMULA_GRID_FORM,
-      ['test "follows"', "  given journey = none", "  set limit = 2", "  add row to lines", "  add row to lines", "  add row to lines"].join("\n")
+      [
+        'test "follows"',
+        "  given journey = none",
+        "  set limit = 2",
+        "  add row to lines",
+        "  add row to lines",
+        "  add row to lines"
+      ].join("\n")
     );
     expect(pair.kernel.steps, JSON.stringify(pair)).toEqual(pair.browser.steps);
     expect(pair.browser.steps.map((step) => step.status)).toEqual(["ran", "ran", "ran", "error"]);
@@ -808,7 +970,15 @@ describe("a grid whose maximum is a formula refuses the same add on both sides",
   it("a bound that moves with the answer lets the next add in", async () => {
     const pair = await runBoth(
       FORMULA_GRID_FORM,
-      ['test "moves"', "  given journey = none", "  set limit = 1", "  add row to lines", "  set limit = 2", "  add row to lines", "  expect rows of lines = 2"].join("\n")
+      [
+        'test "moves"',
+        "  given journey = none",
+        "  set limit = 1",
+        "  add row to lines",
+        "  set limit = 2",
+        "  add row to lines",
+        "  expect rows of lines = 2"
+      ].join("\n")
     );
     expect(pair.kernel.steps, JSON.stringify(pair)).toEqual(pair.browser.steps);
     expect(pair.browser.status, JSON.stringify(pair)).toBe("passed");
@@ -817,7 +987,9 @@ describe("a grid whose maximum is a formula refuses the same add on both sides",
 });
 
 describe("the canonical translations fixture: both drivers word a message from the map alike", () => {
-  const intake = JSON.parse(readFileSync(new URL("../fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+  const intake = JSON.parse(
+    readFileSync(new URL("../fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+  ) as FormDefinition;
   const cases: Array<[string, string]> = [
     ["en", "Enter your full name."],
     ["fr-CA", "Entrez votre nom complet."],
@@ -829,7 +1001,13 @@ describe("the canonical translations fixture: both drivers word a message from t
     it(`required on fullName in ${locale}`, async () => {
       const pair = await runBoth(
         intake,
-        [`test "required in ${locale}"`, `  given locale = "${locale}"`, "  check", "  expect error on fullName: required", `  expect message on fullName = "${expected}"`].join("\n")
+        [
+          `test "required in ${locale}"`,
+          `  given locale = "${locale}"`,
+          "  check",
+          "  expect error on fullName: required",
+          `  expect message on fullName = "${expected}"`
+        ].join("\n")
       );
       expect(pair.kernel.steps, JSON.stringify(pair)).toEqual(pair.browser.steps);
       expect(pair.browser.status, JSON.stringify(pair)).toBe("passed");

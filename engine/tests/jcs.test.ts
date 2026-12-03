@@ -8,7 +8,9 @@ interface JcsVector {
   canonical: string;
 }
 
-const vectors = JSON.parse(readFileSync(new URL("./fixtures/jcs-vectors.json", import.meta.url), "utf8")) as JcsVector[];
+const vectors = JSON.parse(
+  readFileSync(new URL("./fixtures/jcs-vectors.json", import.meta.url), "utf8")
+) as JcsVector[];
 
 /** Bits → number, the way RFC 8785 Appendix B lists its test values. */
 function fromBits(hex: string): number {
@@ -24,18 +26,20 @@ describe("canonicalizeJcs (RFC 8785)", () => {
       string: "€$\u000F\u000aA'B\x22\x5c\\\"/",
       literals: [null, true, false]
     };
-    expect(canonicalizeJcs(input)).toBe('{"literals":[null,true,false],"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27],"string":"€$\\u000f\\nA\'B\\"\\\\\\\\\\"/"}');
+    expect(canonicalizeJcs(input)).toBe(
+      '{"literals":[null,true,false],"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27],"string":"€$\\u000f\\nA\'B\\"\\\\\\\\\\"/"}'
+    );
   });
 
   it("sorts member names by UTF-16 code units, non-BMP included (§3.2.3)", () => {
     const input = {
       "€": "Euro Sign",
       "\r": "Carriage Return",
-      "דּ": "Hebrew Letter Dalet With Dagesh",
+      דּ: "Hebrew Letter Dalet With Dagesh",
       "1": "One",
       "😀": "Emoji: Grinning Face",
       "\u0080": "Control",
-      "ö": "Latin Small Letter O With Diaeresis"
+      ö: "Latin Small Letter O With Diaeresis"
     };
     // Read the order from the text: JSON.parse would put the integer-like "1" first again.
     const text = canonicalizeJcs(input);
@@ -105,6 +109,8 @@ describe("canonicalizeJcs (RFC 8785)", () => {
       // The canonical text is a fixed point.
       expect(canonicalizeJcs(JSON.parse(vector.canonical)), vector.name).toBe(vector.canonical);
     }
-    expect(vectors.find((vector) => vector.name === "repo-keys")?.canonical).toBe('{"10":8,"2":9,"B":2,"Text2":3,"a":1,"a-b":6,"a_b":7,"text1":5,"text_1":4}');
+    expect(vectors.find((vector) => vector.name === "repo-keys")?.canonical).toBe(
+      '{"10":8,"2":9,"B":2,"Text2":3,"a":1,"a-b":6,"a_b":7,"text1":5,"text_1":4}'
+    );
   });
 });

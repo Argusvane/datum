@@ -3,12 +3,8 @@ import { assertValidComponentId } from "./component-id.js";
 import { assertSafePropertyPath } from "./prototype-names.js";
 import { ensureSlot, slotChildren } from "./slots.js";
 
-function cloneChildren(
-  children: Record<string, ComponentNode[]>
-): Record<string, ComponentNode[]> {
-  return Object.fromEntries(
-    Object.entries(children).map(([slotId, group]) => [slotId, group.map(cloneNode)])
-  );
+function cloneChildren(children: Record<string, ComponentNode[]>): Record<string, ComponentNode[]> {
+  return Object.fromEntries(Object.entries(children).map(([slotId, group]) => [slotId, group.map(cloneNode)]));
 }
 
 /**
@@ -26,7 +22,9 @@ function cloneNode(node: ComponentNode): ComponentNode {
   // assignment can) would be copied for ever; the nodes on the way down are known, and one
   // met again there ends the copy with an error that names it.
   const onPath = new WeakSet<ComponentNode>();
-  const stack: Array<{ source: ComponentNode; target: ComponentNode; leaving?: true }> = [{ source: node, target: top }];
+  const stack: Array<{ source: ComponentNode; target: ComponentNode; leaving?: true }> = [
+    { source: node, target: top }
+  ];
   while (stack.length > 0) {
     const entry = stack.pop() as { source: ComponentNode; target: ComponentNode; leaving?: true };
     const { source, target } = entry;
@@ -35,7 +33,9 @@ function cloneNode(node: ComponentNode): ComponentNode {
       continue;
     }
     if (onPath.has(source)) {
-      throw new Error(`The definition contains a cycle at component "${String(source.id)}": a component cannot be its own ancestor.`);
+      throw new Error(
+        `The definition contains a cycle at component "${String(source.id)}": a component cannot be its own ancestor.`
+      );
     }
     if (!source.children) {
       continue;
@@ -74,7 +74,9 @@ export function assertAcyclicComponentTree(root: ComponentNode): void {
       continue;
     }
     if (onPath.has(entry.node)) {
-      throw new Error(`The definition contains a cycle at component "${String(entry.node.id)}": a component cannot be its own ancestor.`);
+      throw new Error(
+        `The definition contains a cycle at component "${String(entry.node.id)}": a component cannot be its own ancestor.`
+      );
     }
     if (!entry.node.children) {
       continue;
@@ -183,7 +185,9 @@ export function assertListSegment(list: readonly unknown[], segment: string, pat
     throw new Error(`Invalid property path "${path}": "${segment}" is not an index of the list it steps into.`);
   }
   if (Number(segment) > list.length + LIST_GAP_MAX) {
-    throw new Error(`Invalid property path "${path}": index ${segment} is too far past the end of a list of ${list.length}.`);
+    throw new Error(
+      `Invalid property path "${path}": index ${segment} is too far past the end of a list of ${list.length}.`
+    );
   }
 }
 
@@ -231,7 +235,9 @@ function getNestedValue(target: Record<string, unknown>, path: string): unknown 
     }
     // Own keys only: `constructor` and `__proto__` are inherited, not part of the configuration.
     // hasOwnProperty, not Object.hasOwn: this module is in the PDF program, which runs on an older QuickJS.
-    cursor = Object.prototype.hasOwnProperty.call(cursor as object, part) ? (cursor as Record<string, unknown>)[part] : undefined;
+    cursor = Object.prototype.hasOwnProperty.call(cursor as object, part)
+      ? (cursor as Record<string, unknown>)[part]
+      : undefined;
   }
 
   return cursor;
@@ -467,10 +473,7 @@ export class ComponentTree {
    * into the one before it); identity is not re-checked, so a caller introducing new nodes
    * must go through {@link insert}.
    */
-  public replaceChildren(
-    componentId: string,
-    children: Record<string, ComponentNode[]> | undefined
-  ): void {
+  public replaceChildren(componentId: string, children: Record<string, ComponentNode[]> | undefined): void {
     const node = this.findMutable(componentId);
     if (!children) {
       delete node.children;
@@ -537,7 +540,12 @@ export class ComponentTree {
   }
 
   private findLocation(id: string): NodeLocation | undefined {
-    const visit = (node: ComponentNode, parent?: ComponentNode, slotId?: string, index?: number): NodeLocation | undefined => {
+    const visit = (
+      node: ComponentNode,
+      parent?: ComponentNode,
+      slotId?: string,
+      index?: number
+    ): NodeLocation | undefined => {
       if (node.id === id) {
         return { node, parent, slotId, index };
       }

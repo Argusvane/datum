@@ -37,7 +37,14 @@ export function minifyEsOutput(target: string, keepLegalComments = false): Plugi
         }
         // charset utf8, as Vite's own pass prints: esbuild's default escapes every non-ASCII
         // character, which bloats the text a bundle carries (the sandbox's most of all).
-        const result = await transform(code, { minify: true, format: "esm", target, legalComments: keepLegalComments ? "inline" : "none", sourcemap: true, charset: "utf8" });
+        const result = await transform(code, {
+          minify: true,
+          format: "esm",
+          target,
+          legalComments: keepLegalComments ? "inline" : "none",
+          sourcemap: true,
+          charset: "utf8"
+        });
         return { code: result.code, map: result.map };
       }
     }
@@ -75,7 +82,11 @@ export function legalCommentsSidecar(base: string): Plugin {
       return null;
     },
     generateBundle(output) {
-      this.emitFile({ type: "asset", fileName: `${base}.legal-comments.${output.format}.txt`, source: `${[...found].join("\n\n")}\n` });
+      this.emitFile({
+        type: "asset",
+        fileName: `${base}.legal-comments.${output.format}.txt`,
+        source: `${[...found].join("\n\n")}\n`
+      });
     }
   };
 }
@@ -104,7 +115,10 @@ export function coreModules(): (id: string) => boolean {
   return (id) => ids.has(id) || id.includes("rolldown:runtime");
 }
 
-type RolldownOutput = Exclude<NonNullable<NonNullable<NonNullable<UserConfig["build"]>["rolldownOptions"]>["output"]>, readonly unknown[]>;
+type RolldownOutput = Exclude<
+  NonNullable<NonNullable<NonNullable<UserConfig["build"]>["rolldownOptions"]>["output"]>,
+  readonly unknown[]
+>;
 
 /**
  * A module build's chunk layout: one `core` chunk beside the entry. Rollup kept every module the
@@ -152,7 +166,12 @@ export function libraryBuild(options: LibraryBuild): UserConfig {
     ...(keepLegal ? { esbuild: { legalComments: "inline" as const } } : {}),
     // The CSS strip runs on every bundle: the engine CSS reaches the form, the builder, the PDF
     // designer and the component bundles (scripts/strip-css-literals.ts).
-    plugins: [stripCssLiteralsPlugin(), ...(options.plugins ?? []), legalCommentsSidecar(options.base), minifyEsOutput(options.target, keepLegal)],
+    plugins: [
+      stripCssLiteralsPlugin(),
+      ...(options.plugins ?? []),
+      legalCommentsSidecar(options.base),
+      minifyEsOutput(options.target, keepLegal)
+    ],
     build: {
       lib: {
         entry: options.entry,

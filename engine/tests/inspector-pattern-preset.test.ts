@@ -40,13 +40,20 @@ describe("the Format box (Email preset)", () => {
 
   it("is not offered when the component has no Pattern box", () => {
     const bare = buildInspectorModel(text({}), standardFieldCapabilities({}));
-    expect(bare.sections.flatMap((section) => section.fields).map((field) => field.propertyPath)).not.toContain(PATTERN_PRESET_PATH);
+    expect(bare.sections.flatMap((section) => section.fields).map((field) => field.propertyPath)).not.toContain(
+      PATTERN_PRESET_PATH
+    );
     // A component with the default fields (no capabilities) has none either.
-    expect(buildInspectorModel(text({})).sections.flatMap((section) => section.fields).map((field) => field.propertyPath)).not.toContain(PATTERN_PRESET_PATH);
+    expect(
+      buildInspectorModel(text({}))
+        .sections.flatMap((section) => section.fields)
+        .map((field) => field.propertyPath)
+    ).not.toContain(PATTERN_PRESET_PATH);
   });
 
   it("reads its value back from the stored pattern: none, a preset's, or custom", () => {
-    const valueOf = (configuration: Record<string, unknown>) => fieldsOf(text(configuration)).find((field) => field.propertyPath === PATTERN_PRESET_PATH);
+    const valueOf = (configuration: Record<string, unknown>) =>
+      fieldsOf(text(configuration)).find((field) => field.propertyPath === PATTERN_PRESET_PATH);
     expect(valueOf({})?.value).toBe("");
     expect(valueOf({ pattern: "" })?.value).toBe("");
     expect(valueOf({ pattern: EMAIL_PRESET_PATTERN })?.value).toBe("email");
@@ -55,10 +62,15 @@ describe("the Format box (Email preset)", () => {
   });
 
   it("offers Any text and each preset, and Custom pattern only while the stored pattern is none of theirs", () => {
-    const choices = (configuration: Record<string, unknown>) => fieldsOf(text(configuration)).find((field) => field.propertyPath === PATTERN_PRESET_PATH)?.choices.map((choice) => choice.value);
+    const choices = (configuration: Record<string, unknown>) =>
+      fieldsOf(text(configuration))
+        .find((field) => field.propertyPath === PATTERN_PRESET_PATH)
+        ?.choices.map((choice) => choice.value);
     expect(choices({})).toEqual(["", ...PATTERN_PRESETS.map((preset) => preset.id)]);
     expect(choices({ pattern: "[A-Z]{3}" })).toEqual(["", "email", "custom"]);
-    const labels = fieldsOf(text({})).find((field) => field.propertyPath === PATTERN_PRESET_PATH)?.choices.map((choice) => choice.label);
+    const labels = fieldsOf(text({}))
+      .find((field) => field.propertyPath === PATTERN_PRESET_PATH)
+      ?.choices.map((choice) => choice.label);
     expect(labels).toEqual(["Any text", "Email address"]);
   });
 
@@ -68,8 +80,12 @@ describe("the Format box (Email preset)", () => {
   });
 
   it("words itself from the builder's catalog", () => {
-    const model = buildInspectorModel(text({}), capabilities, undefined, "en", { words: { locale: "fr", catalog: { fr: { "inspector.preset.email": "Adresse courriel" } } } });
-    const field = model.sections.flatMap((section) => section.fields).find((entry) => entry.propertyPath === PATTERN_PRESET_PATH);
+    const model = buildInspectorModel(text({}), capabilities, undefined, "en", {
+      words: { locale: "fr", catalog: { fr: { "inspector.preset.email": "Adresse courriel" } } }
+    });
+    const field = model.sections
+      .flatMap((section) => section.fields)
+      .find((entry) => entry.propertyPath === PATTERN_PRESET_PATH);
     expect(field?.choices.map((choice) => choice.label)).toContain("Adresse courriel");
   });
 });
@@ -83,15 +99,21 @@ describe("patternPresetWrites", () => {
   });
 
   it("keeps a message the author wrote", () => {
-    expect(patternPresetWrites(text({ patternMessage: "Use your work address" }), "email")).toEqual([{ path: "pattern", value: EMAIL_PRESET_PATTERN }]);
+    expect(patternPresetWrites(text({ patternMessage: "Use your work address" }), "email")).toEqual([
+      { path: "pattern", value: EMAIL_PRESET_PATTERN }
+    ]);
   });
 
   it("Any text takes the pattern away, and the message too while it is a preset's own", () => {
-    expect(patternPresetWrites(text({ pattern: EMAIL_PRESET_PATTERN, patternMessage: EMAIL_PRESET_MESSAGE }), "")).toEqual([
+    expect(
+      patternPresetWrites(text({ pattern: EMAIL_PRESET_PATTERN, patternMessage: EMAIL_PRESET_MESSAGE }), "")
+    ).toEqual([
       { path: "pattern", value: undefined },
       { path: "patternMessage", value: undefined }
     ]);
-    expect(patternPresetWrites(text({ pattern: "[A-Z]{3}", patternMessage: "Three capitals" }), "")).toEqual([{ path: "pattern", value: undefined }]);
+    expect(patternPresetWrites(text({ pattern: "[A-Z]{3}", patternMessage: "Three capitals" }), "")).toEqual([
+      { path: "pattern", value: undefined }
+    ]);
   });
 
   it("writes nothing for Custom pattern or a choice it does not know", () => {
@@ -105,12 +127,26 @@ describe("patternPresetWrites", () => {
     for (const write of patternPresetWrites(node, "email")) {
       configuration[write.path] = write.value;
     }
-    const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ ...node, configuration }] } };
-    const errors = (values: Record<string, unknown>) => (createFieldConstraintsStage(root).validate({ formId: "f", values, locale: "en" }) as { errors: Array<{ code: string }> }).errors.map((entry) => entry.code);
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ ...node, configuration }] }
+    };
+    const errors = (values: Record<string, unknown>) =>
+      (
+        createFieldConstraintsStage(root).validate({ formId: "f", values, locale: "en" }) as {
+          errors: Array<{ code: string }>;
+        }
+      ).errors.map((entry) => entry.code);
     expect(errors({ email: "abc" })).toEqual(["pattern"]);
     expect(errors({ email: "a@b.ca" })).toEqual([]);
     // The server's kernel reads the same stored definition and agrees.
-    expect(runKernel({ formId: "f", values: { email: "abc" }, locale: "en", form: root }, []).errors.map((entry) => entry.code)).toEqual(["pattern"]);
+    expect(
+      runKernel({ formId: "f", values: { email: "abc" }, locale: "en", form: root }, []).errors.map(
+        (entry) => entry.code
+      )
+    ).toEqual(["pattern"]);
     expect(runKernel({ formId: "f", values: { email: "a@b.ca" }, locale: "en", form: root }, []).errors).toEqual([]);
   });
 });
@@ -134,7 +170,9 @@ describe("the Email keyboard's suggestion", () => {
     expect(inspectorHints(text({ inputmode: "email", pattern: "[a-z]+" }))).toEqual([]);
     expect(inspectorHints(text({ inputmode: "tel" }))).toEqual([]);
     expect(inspectorHints(text({}))).toEqual([]);
-    expect(inspectorHints({ id: "area", type: "textarea", configuration: { label: "Notes", inputmode: "email" } })).toEqual([]);
+    expect(
+      inspectorHints({ id: "area", type: "textarea", configuration: { label: "Notes", inputmode: "email" } })
+    ).toEqual([]);
   });
 
   it("never applies the preset by itself: choosing the keyboard stores nothing but the keyboard", () => {
@@ -144,6 +182,11 @@ describe("the Email keyboard's suggestion", () => {
   });
 
   it("is worded from the builder's catalog", () => {
-    expect(inspectorHints(text({ inputmode: "email" }), { locale: "fr", catalog: { fr: { "inspector.hint.presetEmail": "Suggestion : valider comme courriel" } } })[0]?.message).toBe("Suggestion : valider comme courriel");
+    expect(
+      inspectorHints(text({ inputmode: "email" }), {
+        locale: "fr",
+        catalog: { fr: { "inspector.hint.presetEmail": "Suggestion : valider comme courriel" } }
+      })[0]?.message
+    ).toBe("Suggestion : valider comme courriel");
   });
 });

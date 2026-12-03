@@ -28,7 +28,11 @@ const SKIPPED_FILES = new Set([
   "datum-webauthn.js" // the WebAuthn functions with no element, for a host's own code; a page fetches the lazy chunk instead
 ]);
 
-const isBuilderFile = (file) => file === "datum-builder.js" || file === "datum-builder.css" || file.startsWith("datum-builder-") || file.startsWith("builder-fonts/");
+const isBuilderFile = (file) =>
+  file === "datum-builder.js" ||
+  file === "datum-builder.css" ||
+  file.startsWith("datum-builder-") ||
+  file.startsWith("builder-fonts/");
 export { isBuilderFile };
 
 /**
@@ -38,7 +42,13 @@ export { isBuilderFile };
  * @returns {{buckets: Record<string, string[]>, unclaimed: string[]}}
  */
 export const allocateDistFiles = ({ distFiles, pdfFeatureFiles, omittedFiles = new Set() }) => {
-  const buckets = { "argusvane-datum-programs": [], "argusvane-datum-assets-ui": [], "argusvane-datum-assets-pdf": [], skip: [], omitted: [] };
+  const buckets = {
+    "argusvane-datum-programs": [],
+    "argusvane-datum-assets-ui": [],
+    "argusvane-datum-assets-pdf": [],
+    skip: [],
+    omitted: []
+  };
   const unclaimed = [];
   const owner = (file) => {
     const top = file.split("/")[0];
@@ -54,7 +64,16 @@ export const allocateDistFiles = ({ distFiles, pdfFeatureFiles, omittedFiles = n
     if (pdfFeatureFiles.has(file)) {
       return "argusvane-datum-assets-pdf";
     }
-    if (file === "datum-wasm.js" || file === "datum-form.css" || file === "datum-form.js" || file.startsWith("datum-form-") || file === "datum-builder.css" || file === "datum-builder.js" || file.startsWith("datum-builder-") || top === "builder-fonts") {
+    if (
+      file === "datum-wasm.js" ||
+      file === "datum-form.css" ||
+      file === "datum-form.js" ||
+      file.startsWith("datum-form-") ||
+      file === "datum-builder.css" ||
+      file === "datum-builder.js" ||
+      file.startsWith("datum-builder-") ||
+      top === "builder-fonts"
+    ) {
       return "argusvane-datum-assets-ui";
     }
     return null;

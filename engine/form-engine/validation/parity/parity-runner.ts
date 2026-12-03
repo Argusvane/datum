@@ -37,9 +37,7 @@ export async function runParity(
     }
 
     const reference = JSON.stringify(Object.values(signatures)[0] ?? []);
-    const allMatch = Object.values(signatures).every(
-      (signature) => JSON.stringify(signature) === reference
-    );
+    const allMatch = Object.values(signatures).every((signature) => JSON.stringify(signature) === reference);
     if (!allMatch) {
       mismatches.push({ vectorId: vector.id, signatures });
     }

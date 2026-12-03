@@ -146,13 +146,31 @@ export function kernelFormulaMessage(code: string, params: FormulaParams): strin
       const max = Number(params.max);
       const got = Number(params.got);
       if (min === max) {
-        return name + " takes " + String(max) + (max === 1 ? " argument" : " arguments") + " but was given " + String(got) + ".";
+        return (
+          name +
+          " takes " +
+          String(max) +
+          (max === 1 ? " argument" : " arguments") +
+          " but was given " +
+          String(got) +
+          "."
+        );
       }
-      return name + " takes between " + String(min) + " and " + String(max) + " arguments but was given " + String(got) + ".";
+      return (
+        name + " takes between " + String(min) + " and " + String(max) + " arguments but was given " + String(got) + "."
+      );
     }
     case "arityMin": {
       const min = Number(params.min);
-      return name + " needs at least " + String(min) + (min === 1 ? " argument" : " arguments") + " but was given " + String(params.got) + ".";
+      return (
+        name +
+        " needs at least " +
+        String(min) +
+        (min === 1 ? " argument" : " arguments") +
+        " but was given " +
+        String(params.got) +
+        "."
+      );
     }
     case "betweenAnd":
       return 'Expected "and" after the lower bound of between' + tail;
@@ -218,7 +236,14 @@ export function kernelFormulaTokenize(state: FormulaParserState): void {
       if (end < 0) {
         return;
       }
-      state.tokens.push({ type: "string", text: text.slice(start, end), value: kernelFormulaStringValue(text, start, end), quoted: false, start, end });
+      state.tokens.push({
+        type: "string",
+        text: text.slice(start, end),
+        value: kernelFormulaStringValue(text, start, end),
+        quoted: false,
+        start,
+        end
+      });
       i = end;
       continue;
     }
@@ -232,7 +257,14 @@ export function kernelFormulaTokenize(state: FormulaParserState): void {
       if (end < 0) {
         return;
       }
-      state.tokens.push({ type: "date", text: text.slice(start, end), value: kernelFormulaStringValue(text, start + 1, end), quoted: false, start, end });
+      state.tokens.push({
+        type: "date",
+        text: text.slice(start, end),
+        value: kernelFormulaStringValue(text, start + 1, end),
+        quoted: false,
+        start,
+        end
+      });
       i = end;
       continue;
     }
@@ -258,7 +290,14 @@ export function kernelFormulaTokenize(state: FormulaParserState): void {
     const number = numberPattern.exec(text);
     if (number !== null) {
       const spelling = number[0];
-      state.tokens.push({ type: "number", text: spelling, value: spelling, quoted: false, start, end: start + spelling.length });
+      state.tokens.push({
+        type: "number",
+        text: spelling,
+        value: spelling,
+        quoted: false,
+        start,
+        end: start + spelling.length
+      });
       i += spelling.length;
       continue;
     }
@@ -267,7 +306,14 @@ export function kernelFormulaTokenize(state: FormulaParserState): void {
     if (name !== null) {
       const spelling = name[0];
       const keyword = kernelFormulaIsKeywordWord(spelling);
-      state.tokens.push({ type: keyword ? "keyword" : "name", text: spelling, value: spelling, quoted: false, start, end: start + spelling.length });
+      state.tokens.push({
+        type: keyword ? "keyword" : "name",
+        text: spelling,
+        value: spelling,
+        quoted: false,
+        start,
+        end: start + spelling.length
+      });
       i += spelling.length;
       continue;
     }
@@ -465,7 +511,10 @@ export function kernelFormulaClone(expression: Expression): Expression {
     { from: expression as unknown as Record<string, unknown>, into: root as Record<string, unknown> }
   ];
   while (stack.length > 0) {
-    const frame = stack.pop() as { from: Record<string, unknown> | unknown[]; into: Record<string, unknown> | unknown[] };
+    const frame = stack.pop() as {
+      from: Record<string, unknown> | unknown[];
+      into: Record<string, unknown> | unknown[];
+    };
     if (Array.isArray(frame.from)) {
       const into = frame.into as unknown[];
       for (let i = 0; i < frame.from.length; i += 1) {
@@ -506,7 +555,11 @@ export function kernelFormulaLogical(operator: "and" | "or", left: Expression, r
   return { kind: "logical", operator, left, right };
 }
 
-export function kernelFormulaArithmetic(operator: "add" | "subtract" | "multiply" | "divide", left: Expression, right: Expression): Expression {
+export function kernelFormulaArithmetic(
+  operator: "add" | "subtract" | "multiply" | "divide",
+  left: Expression,
+  right: Expression
+): Expression {
   return { kind: "arithmetic", operator, left, right };
 }
 
@@ -577,7 +630,13 @@ export function kernelFormulaParseComparison(state: FormulaParserState): Express
     }
     const joiner = kernelFormulaPeek(state);
     if (!kernelFormulaIsKeyword(joiner, "and")) {
-      kernelFormulaFail(state, "betweenAnd", joiner.type === "end" ? {} : { token: joiner.text }, joiner.start, joiner.end);
+      kernelFormulaFail(
+        state,
+        "betweenAnd",
+        joiner.type === "end" ? {} : { token: joiner.text },
+        joiner.start,
+        joiner.end
+      );
       return undefined;
     }
     kernelFormulaNext(state);
@@ -585,7 +644,11 @@ export function kernelFormulaParseComparison(state: FormulaParserState): Express
     if (high === undefined) {
       return undefined;
     }
-    result = kernelFormulaLogical("and", kernelFormulaBinary("gte", left, low), kernelFormulaBinary("lte", kernelFormulaClone(left), high));
+    result = kernelFormulaLogical(
+      "and",
+      kernelFormulaBinary("gte", left, low),
+      kernelFormulaBinary("lte", kernelFormulaClone(left), high)
+    );
   } else if (kernelFormulaIsKeyword(token, "in")) {
     kernelFormulaNext(state);
     if (!kernelFormulaEnter(state, kernelFormulaPeek(state))) {
@@ -600,7 +663,11 @@ export function kernelFormulaParseComparison(state: FormulaParserState): Express
     return left;
   }
   const after = kernelFormulaPeek(state);
-  if (kernelFormulaComparisonOperator(after) !== "" || kernelFormulaIsKeyword(after, "between") || kernelFormulaIsKeyword(after, "in")) {
+  if (
+    kernelFormulaComparisonOperator(after) !== "" ||
+    kernelFormulaIsKeyword(after, "between") ||
+    kernelFormulaIsKeyword(after, "in")
+  ) {
     kernelFormulaFail(state, "chainedCompare", { token: after.text }, after.start, after.end);
     return undefined;
   }
@@ -639,10 +706,20 @@ export function kernelFormulaParseInTests(state: FormulaParserState, left: Expre
     kernelFormulaNext(state);
     const lowOperator = open.text === "[" ? "gte" : "gt";
     const highOperator = close.text === "]" ? "lte" : "lt";
-    return kernelFormulaLogical("and", kernelFormulaBinary(lowOperator, left, first), kernelFormulaBinary(highOperator, kernelFormulaClone(left), high));
+    return kernelFormulaLogical(
+      "and",
+      kernelFormulaBinary(lowOperator, left, first),
+      kernelFormulaBinary(highOperator, kernelFormulaClone(left), high)
+    );
   }
   if (open.text !== "(") {
-    kernelFormulaFail(state, "intervalDots", separator.type === "end" ? {} : { token: separator.text }, separator.start, separator.end);
+    kernelFormulaFail(
+      state,
+      "intervalDots",
+      separator.type === "end" ? {} : { token: separator.text },
+      separator.start,
+      separator.end
+    );
     return undefined;
   }
   let result = kernelFormulaBinary("eq", left, first);
@@ -858,7 +935,11 @@ export function kernelFormulaParseCall(state: FormulaParserState): Expression | 
   const name = kernelFormulaNext(state);
   let signature: FormulaFunctionSignature | undefined;
   for (const candidate of state.signatures) {
-    if (candidate !== null && typeof candidate === "object" && (candidate as unknown as Record<string, unknown>).name === name.text) {
+    if (
+      candidate !== null &&
+      typeof candidate === "object" &&
+      (candidate as unknown as Record<string, unknown>).name === name.text
+    ) {
       signature = candidate;
       break;
     }
@@ -895,12 +976,24 @@ export function kernelFormulaParseCall(state: FormulaParserState): Expression | 
     if (max === Number.POSITIVE_INFINITY) {
       kernelFormulaFail(state, "arityMin", { name: name.text, min, got: args.length }, name.start, close.end);
     } else {
-      kernelFormulaFail(state, "arity", kernelFormulaArityParams(name.text, min, max, args.length), name.start, close.end);
+      kernelFormulaFail(
+        state,
+        "arity",
+        kernelFormulaArityParams(name.text, min, max, args.length),
+        name.start,
+        close.end
+      );
     }
     return undefined;
   }
   if (args.length > max) {
-    kernelFormulaFail(state, "arity", kernelFormulaArityParams(name.text, min, max, args.length), name.start, close.end);
+    kernelFormulaFail(
+      state,
+      "arity",
+      kernelFormulaArityParams(name.text, min, max, args.length),
+      name.start,
+      close.end
+    );
     return undefined;
   }
   if ((name.text === "dateAdd" || name.text === "dateDiff") && args.length === 3) {
@@ -936,7 +1029,13 @@ export function kernelFormulaParseIf(state: FormulaParserState): Expression | un
     }
     const thenToken = kernelFormulaPeek(state);
     if (!kernelFormulaIsKeyword(thenToken, "then")) {
-      kernelFormulaFail(state, "ifThen", thenToken.type === "end" ? {} : { token: thenToken.text }, thenToken.start, thenToken.end);
+      kernelFormulaFail(
+        state,
+        "ifThen",
+        thenToken.type === "end" ? {} : { token: thenToken.text },
+        thenToken.start,
+        thenToken.end
+      );
       return undefined;
     }
     kernelFormulaNext(state);
@@ -984,7 +1083,11 @@ export function kernelBuiltInFunctionSignatures(): FormulaFunctionSignature[] {
   const out: FormulaFunctionSignature[] = [];
   for (let i = 0; i < words.length; i += 1) {
     const parts = (words[i] as string).split(":");
-    out.push({ name: parts[0] as string, min: Number(parts[1]), max: parts[2] === "" ? Number.POSITIVE_INFINITY : Number(parts[2]) });
+    out.push({
+      name: parts[0] as string,
+      min: Number(parts[1]),
+      max: parts[2] === "" ? Number.POSITIVE_INFINITY : Number(parts[2])
+    });
   }
   return out;
 }

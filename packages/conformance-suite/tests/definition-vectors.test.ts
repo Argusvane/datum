@@ -10,17 +10,29 @@ import { runSuite } from "../src/run.js";
 import { VECTORS } from "../src/vectors/index.js";
 import { WASM_ABI_VERSION } from "@argusvane/datum-engine";
 import { builtProgramText } from "./helpers/programs.js";
-import { publicServesSecrets, throwsOnProto, unboundedProblems, withoutStructure } from "./helpers/definition-programs.js";
+import {
+  publicServesSecrets,
+  throwsOnProto,
+  unboundedProblems,
+  withoutStructure
+} from "./helpers/definition-programs.js";
 import { REPO_ROOT } from "./helpers/paths.js";
 
 const DEF_IDS = VECTORS.filter((vector) => vector.class === "definition").map((vector) => vector.id);
 
 async function run(text: string, options: { only?: string[]; gate?: "release" | "full" } = {}): Promise<Report> {
-  return runSuite({ program: programFromText(text, "double.js", "file"), only: options.only ?? ["DEF"], gate: options.gate ?? "full", heavy: true });
+  return runSuite({
+    program: programFromText(text, "double.js", "file"),
+    only: options.only ?? ["DEF"],
+    gate: options.gate ?? "full",
+    heavy: true
+  });
 }
 
-const resultOf = (report: Report, id: string): VectorResult => report.results.find((entry) => entry.id === id) as VectorResult;
-const variantStatuses = (result: VectorResult): Record<string, string> => Object.fromEntries((result.variants ?? []).map((variant) => [variant.id, variant.status]));
+const resultOf = (report: Report, id: string): VectorResult =>
+  report.results.find((entry) => entry.id === id) as VectorResult;
+const variantStatuses = (result: VectorResult): Record<string, string> =>
+  Object.fromEntries((result.variants ?? []).map((variant) => [variant.id, variant.status]));
 
 describe("a program without the structure pass", () => {
   it("FAILS every row that needs the pass, under the release gate, and still passes the rows the problems decide", async () => {
@@ -33,7 +45,11 @@ describe("a program without the structure pass", () => {
       expect(entry.status, id).toBe("FAIL");
     }
     expect(variantStatuses(resultOf(report, "DEF-02"))).toMatchObject({ string: "PASS", "root-type-is-group": "FAIL" });
-    expect(variantStatuses(resultOf(report, "DEF-09"))).toMatchObject({ "secret-rule-at-depth-31": "PASS", "object-form-with-extra-keys": "PASS", "a-secret-rule-in-a-slot-that-is-not-a-list-is-a-structure-problem": "FAIL" });
+    expect(variantStatuses(resultOf(report, "DEF-09"))).toMatchObject({
+      "secret-rule-at-depth-31": "PASS",
+      "object-form-with-extra-keys": "PASS",
+      "a-secret-rule-in-a-slot-that-is-not-a-list-is-a-structure-problem": "FAIL"
+    });
   }, 120_000);
 
   it("holds every DEF vector to an enforced gate", () => {
@@ -51,7 +67,11 @@ describe("the DEF catalogue on the real program", () => {
   it("passes every row under the release gate: nothing pending is left", async () => {
     const report = await run(builtProgramText(), { gate: "release" });
     expect(report.program?.detectedAbi).toBe(WASM_ABI_VERSION);
-    expect(report.results.filter((entry) => entry.status !== "PASS").map((entry) => `${entry.id} ${entry.status}: ${entry.notes ?? ""}`)).toEqual([]);
+    expect(
+      report.results
+        .filter((entry) => entry.status !== "PASS")
+        .map((entry) => `${entry.id} ${entry.status}: ${entry.notes ?? ""}`)
+    ).toEqual([]);
   }, 120_000);
 });
 
@@ -88,15 +108,47 @@ describe("the DEF predicates", () => {
   const answer = (json: unknown) => ({ kind: "answer" as const, json: json as never });
 
   it("reads problem lists as code@where tokens, exact or by prefix", () => {
-    const checked = answer({ structure: [{ code: "journey.route.backward", where: "journey:main:page:b:route:0" }, { code: "definition.problemsTruncated", where: "" }] });
-    expect(evaluate({ op: "answerProblems", list: "structure", includes: ["journey.route.backward@journey:main:page:b:route:*"] }, checked).pass).toBe(true);
-    expect(evaluate({ op: "answerProblems", list: "structure", includes: ["journey.route.backward@journey:main:page:c"] }, checked).pass).toBe(false);
-    expect(evaluate({ op: "answerProblems", list: "structure", includes: ["journey.route.backward"] }, checked).pass).toBe(true);
-    expect(evaluate({ op: "answerProblems", list: "structure", exactly: ["journey.route.backward", "definition.problemsTruncated"] }, checked).pass).toBe(true);
-    expect(evaluate({ op: "answerProblems", list: "structure", exactly: ["journey.route.backward"] }, checked).pass).toBe(false);
+    const checked = answer({
+      structure: [
+        { code: "journey.route.backward", where: "journey:main:page:b:route:0" },
+        { code: "definition.problemsTruncated", where: "" }
+      ]
+    });
+    expect(
+      evaluate(
+        { op: "answerProblems", list: "structure", includes: ["journey.route.backward@journey:main:page:b:route:*"] },
+        checked
+      ).pass
+    ).toBe(true);
+    expect(
+      evaluate(
+        { op: "answerProblems", list: "structure", includes: ["journey.route.backward@journey:main:page:c"] },
+        checked
+      ).pass
+    ).toBe(false);
+    expect(
+      evaluate({ op: "answerProblems", list: "structure", includes: ["journey.route.backward"] }, checked).pass
+    ).toBe(true);
+    expect(
+      evaluate(
+        {
+          op: "answerProblems",
+          list: "structure",
+          exactly: ["journey.route.backward", "definition.problemsTruncated"]
+        },
+        checked
+      ).pass
+    ).toBe(true);
+    expect(
+      evaluate({ op: "answerProblems", list: "structure", exactly: ["journey.route.backward"] }, checked).pass
+    ).toBe(false);
     expect(evaluate({ op: "answerProblems", list: "structure", max: 1 }, checked).pass).toBe(false);
-    expect(evaluate({ op: "answerProblems", list: "structure", last: "definition.problemsTruncated" }, checked).pass).toBe(true);
-    expect(evaluate({ op: "answerProblems", list: "structure", excludes: ["component.id.duplicate"] }, checked).pass).toBe(true);
+    expect(
+      evaluate({ op: "answerProblems", list: "structure", last: "definition.problemsTruncated" }, checked).pass
+    ).toBe(true);
+    expect(
+      evaluate({ op: "answerProblems", list: "structure", excludes: ["component.id.duplicate"] }, checked).pass
+    ).toBe(true);
   });
 
   it("fails includes, exactly and last on a list the answer does not have, and passes excludes and max", () => {
@@ -120,8 +172,17 @@ describe("the DEF predicates", () => {
   });
 
   it("the refusal predicate can require every listed code", () => {
-    const refused = { kind: "refusal" as const, refusal: "definition_refused" as const, code: "a", codes: ["a", "b@x"], http: 422, detail: "" };
-    expect(evaluate({ op: "refusal", anyOf: ["definition_refused"], includesCodes: ["a", "b"] }, refused).pass).toBe(true);
+    const refused = {
+      kind: "refusal" as const,
+      refusal: "definition_refused" as const,
+      code: "a",
+      codes: ["a", "b@x"],
+      http: 422,
+      detail: ""
+    };
+    expect(evaluate({ op: "refusal", anyOf: ["definition_refused"], includesCodes: ["a", "b"] }, refused).pass).toBe(
+      true
+    );
     expect(evaluate({ op: "refusal", anyOf: ["definition_refused"], includesCodes: ["c"] }, refused).pass).toBe(false);
   });
 });
@@ -145,7 +206,10 @@ describe("the catalogue rules for the DEF class", () => {
   });
 
   it("keeps the secret decoys and the lone-surrogate escape as text", () => {
-    const source = readFileSync(join(REPO_ROOT, "packages", "conformance-suite", "src", "fixtures", "definitions.ts"), "utf8");
+    const source = readFileSync(
+      join(REPO_ROOT, "packages", "conformance-suite", "src", "fixtures", "definitions.ts"),
+      "utf8"
+    );
     expect(source).toContain("lone\\\\ud800id");
   });
 });

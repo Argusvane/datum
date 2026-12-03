@@ -19,7 +19,11 @@ import { runnerImport } from "vite";
 const here = dirname(fileURLToPath(import.meta.url));
 const engineRoot = resolve(here, "..");
 
-const { module } = await runnerImport(resolve(here, "agent-tools-reference.ts"), { root: engineRoot, configFile: false, logLevel: "error" });
+const { module } = await runnerImport(resolve(here, "agent-tools-reference.ts"), {
+  root: engineRoot,
+  configFile: false,
+  logLevel: "error"
+});
 const { CHECK_COMMAND, REFERENCE_PATH, REWRITE_COMMAND, diffSummary, renderAgentToolsReference } = module;
 
 let exit = 0;
@@ -28,7 +32,15 @@ try {
   const committed = existsSync(REFERENCE_PATH) ? readFileSync(REFERENCE_PATH, "utf8") : "";
   if (process.argv.includes("--check")) {
     if (committed !== fresh) {
-      console.error("docs/reference/agent-tools.md is stale (" + CHECK_COMMAND + ").\n" + diffSummary(committed, fresh) + "\nRun `" + REWRITE_COMMAND + "` in engine/ and commit the result.");
+      console.error(
+        "docs/reference/agent-tools.md is stale (" +
+          CHECK_COMMAND +
+          ").\n" +
+          diffSummary(committed, fresh) +
+          "\nRun `" +
+          REWRITE_COMMAND +
+          "` in engine/ and commit the result."
+      );
       exit = 1;
     } else {
       console.log("docs/reference/agent-tools.md is current.");

@@ -22,13 +22,23 @@ function state(values: Record<string, unknown>): FormState {
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
 
 async function fieldSpecs(content: ComponentNode[], values: Record<string, unknown>): Promise<PdfFormFieldSpec[]> {
-  const body = content.map((node) => ({ id: `f-${node.id}`, type: "pdf-field", configuration: { componentId: node.id, rendition: "field" } }));
+  const body = content.map((node) => ({
+    id: `f-${node.id}`,
+    type: "pdf-field",
+    configuration: { componentId: node.id, rendition: "field" }
+  }));
   const model = await buildPdfRenderModel(
     { id: "root", type: "form", configuration: { title: "T" }, children: { content } },
     state(values),
     resolver,
     {},
-    { layout: { id: "l", kind: "generated", root: { id: "d", type: "pdf-document", configuration: {}, children: { body } } } }
+    {
+      layout: {
+        id: "l",
+        kind: "generated",
+        root: { id: "d", type: "pdf-document", configuration: {}, children: { body } }
+      }
+    }
   );
   const out: PdfFormFieldSpec[] = [];
   walkPdfBlocks(model.document?.blocks ?? [], (block: PdfBlock) => {
@@ -42,7 +52,21 @@ async function fieldSpecs(content: ComponentNode[], values: Record<string, unkno
 describe("a checkboxes component's per-option widgets", () => {
   it("name each option in one part of the field name, with no dot and no two alike", async () => {
     const specs = await fieldSpecs(
-      [{ id: "pets", type: "checkboxes", configuration: { label: "Pets", options: [{ value: "U.S.", label: "US" }, { value: "a", label: "A" }, { value: "a.b", label: "AB" }, { value: "a%2Eb", label: "Literal" }] } }],
+      [
+        {
+          id: "pets",
+          type: "checkboxes",
+          configuration: {
+            label: "Pets",
+            options: [
+              { value: "U.S.", label: "US" },
+              { value: "a", label: "A" },
+              { value: "a.b", label: "AB" },
+              { value: "a%2Eb", label: "Literal" }
+            ]
+          }
+        }
+      ],
       { pets: ["U.S.", "a.b"] }
     );
     const names = specs.map((spec) => spec.name);
@@ -62,7 +86,20 @@ describe("a checkboxes component's per-option widgets", () => {
 
   it("mark no single option required when the field is: one ticked is enough", async () => {
     const specs = await fieldSpecs(
-      [{ id: "pets", type: "checkboxes", configuration: { label: "Pets", required: true, options: [{ value: "cat", label: "Cat" }, { value: "dog", label: "Dog" }] } }],
+      [
+        {
+          id: "pets",
+          type: "checkboxes",
+          configuration: {
+            label: "Pets",
+            required: true,
+            options: [
+              { value: "cat", label: "Cat" },
+              { value: "dog", label: "Dog" }
+            ]
+          }
+        }
+      ],
       {}
     );
     expect(specs).toHaveLength(2);

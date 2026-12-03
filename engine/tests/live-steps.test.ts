@@ -6,9 +6,21 @@ import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/t
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import type { FieldAdapter, GroupAdapter, LiveBinding, StepsAdapter, TextFieldState } from "../form-engine/render/live/contract.js";
+import type {
+  FieldAdapter,
+  GroupAdapter,
+  LiveBinding,
+  StepsAdapter,
+  TextFieldState
+} from "../form-engine/render/live/contract.js";
 import { lit, type Lit } from "../form-engine/render/live/lit.js";
-import { mountLive, type LiveContext, type LiveFeature, type LiveForm, type LiveMountOptions } from "../form-engine/render/live/mount.js";
+import {
+  mountLive,
+  type LiveContext,
+  type LiveFeature,
+  type LiveForm,
+  type LiveMountOptions
+} from "../form-engine/render/live/mount.js";
 import { defaultStepsAdapter, stepsFeature } from "../form-engine/render/live/steps.js";
 
 /*
@@ -33,22 +45,32 @@ function textAdapter({ html, live, ifDefined, nothing }: Lit): FieldAdapter<Text
 }
 
 function buttonAdapter({ html }: Lit): FieldAdapter {
-  return { kind: "field", name: "ds-button", template: (s) => html`<button type="button" id=${s.id}>${s.label}</button>` };
+  return {
+    kind: "field",
+    name: "ds-button",
+    template: (s) => html`<button type="button" id=${s.id}>${s.label}</button>`
+  };
 }
 
 function stepsAdapter({ html, nothing }: Lit): StepsAdapter {
   return {
     kind: "steps",
     name: "ds-steps",
-    template: (s) => html`<div class="ds-steps" data-flat=${s.flat ? "yes" : nothing} data-active=${s.activeStepId ?? ""}>
-      ${s.flat
-        ? nothing
-        : html`<ol>${s.steps.map(
-            (step) => html`<li data-step=${step.id} data-status=${step.status} data-selectable=${step.select ? "yes" : "no"}><button type="button" class="entry" @click=${() => step.select?.()}>${step.label}</button></li>`
-          )}</ol>
-          <p class="progress">${s.progress}</p>`}
+    template: (
+      s
+    ) => html`<div class="ds-steps" data-flat=${s.flat ? "yes" : nothing} data-active=${s.activeStepId ?? ""}>
+      ${
+        s.flat
+          ? nothing
+          : html`<ol>${s.steps.map(
+              (step) =>
+                html`<li data-step=${step.id} data-status=${step.status} data-selectable=${step.select ? "yes" : "no"}><button type="button" class="entry" @click=${() => step.select?.()}>${step.label}</button></li>`
+            )}</ol>
+          <p class="progress">${s.progress}</p>`
+      }
       ${s.eachStep(
-        (step) => html`<section class="panel" data-panel=${step.id} ?hidden=${!step.shown}><h2 id=${step.headingId} tabindex="-1" data-tag=${step.tag}>${step.label}</h2>${step.content}</section>`
+        (step) =>
+          html`<section class="panel" data-panel=${step.id} ?hidden=${!step.shown}><h2 id=${step.headingId} tabindex="-1" data-tag=${step.tag}>${step.label}</h2>${step.content}</section>`
       )}
       ${s.others}
       ${s.back ? html`<button type="button" class="back" @click=${() => s.back?.go()}>${s.back.label}</button>` : nothing}
@@ -58,7 +80,12 @@ function stepsAdapter({ html, nothing }: Lit): StepsAdapter {
 }
 
 function createTestBinding(l: Lit, extra: Partial<LiveBinding> = {}): LiveBinding {
-  return { id: "test-ds", label: "Test DS", components: { text: textAdapter(l), button: buttonAdapter(l), steps: stepsAdapter(l) }, ...extra };
+  return {
+    id: "test-ds",
+    label: "Test DS",
+    components: { text: textAdapter(l), button: buttonAdapter(l), steps: stepsAdapter(l) },
+    ...extra
+  };
 }
 
 /** Datum's stand-in: a container adapter and nothing for steps, so the renderer's own look draws them. */
@@ -67,7 +94,8 @@ function createDatumStandIn(l: Lit): LiveBinding {
   const fieldset: GroupAdapter = {
     kind: "group",
     name: "datum-fieldset",
-    template: (s, children) => html`<fieldset>${s.legend !== undefined ? html`<legend>${s.legend}</legend>` : nothing}${children}</fieldset>`
+    template: (s, children) =>
+      html`<fieldset>${s.legend !== undefined ? html`<legend>${s.legend}</legend>` : nothing}${children}</fieldset>`
   };
   return { id: "datum", label: "Datum", components: { text: textAdapter(l), fieldset } };
 }
@@ -91,9 +119,28 @@ function steppedForm(children?: ComponentNode[]): FormDefinition {
             configuration: {},
             children: {
               content: [
-                { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] } },
-                { id: "where", type: "step", configuration: { label: "Where" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City", required: true } }] } },
-                { id: "done", type: "step", configuration: { label: "Done" }, children: { content: [{ id: "note", type: "text", configuration: { label: "Note" } }] } }
+                {
+                  id: "about",
+                  type: "step",
+                  configuration: { label: "About you" },
+                  children: {
+                    content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }]
+                  }
+                },
+                {
+                  id: "where",
+                  type: "step",
+                  configuration: { label: "Where" },
+                  children: {
+                    content: [{ id: "city", type: "text", configuration: { label: "City", required: true } }]
+                  }
+                },
+                {
+                  id: "done",
+                  type: "step",
+                  configuration: { label: "Done" },
+                  children: { content: [{ id: "note", type: "text", configuration: { label: "Note" } }] }
+                }
               ]
             }
           },
@@ -112,14 +159,22 @@ const requiredStage: ValidationStage = {
   validate: (context) => ({
     errors: ["name", "city"]
       .filter((id) => context.values[id] === undefined || context.values[id] === "")
-      .map((id) => ({ code: "validation.required", componentId: id, stage: "field" as const, source: "client" as const }))
+      .map((id) => ({
+        code: "validation.required",
+        componentId: id,
+        stage: "field" as const,
+        source: "client" as const
+      }))
   })
 };
 
 function runtimeOf(definition: FormDefinition): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([requiredStage]) });
+  return new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([requiredStage])
+  });
 }
 
 /** The runtime as a host that cannot navigate sees it (the builder's preview): no `navigate`, no `markStepCompleted`. */
@@ -145,7 +200,10 @@ interface Mounted {
 
 const forms: LiveForm[] = [];
 
-async function mounted(definition: FormDefinition, options: Partial<LiveMountOptions> & { runtime?: FormRuntime; blind?: boolean } = {}): Promise<Mounted> {
+async function mounted(
+  definition: FormDefinition,
+  options: Partial<LiveMountOptions> & { runtime?: FormRuntime; blind?: boolean } = {}
+): Promise<Mounted> {
   const real = options.runtime ?? runtimeOf(definition);
   const runtime = options.blind ? withoutNavigation(real) : real;
   const host = document.createElement("div");
@@ -184,10 +242,18 @@ async function until(form: LiveForm, check: () => boolean): Promise<void> {
   }
 }
 
-const panel = (root: ShadowRoot, id: string): HTMLElement => root.querySelector<HTMLElement>(`[data-panel="${id}"]`) as HTMLElement;
-const shown = (root: ShadowRoot): string[] => Array.from(root.querySelectorAll<HTMLElement>("[data-panel]")).filter((p) => !p.hidden).map((p) => p.dataset.panel as string);
-const input = (root: ShadowRoot, id: string): HTMLInputElement => root.querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`)!.querySelector("input") as HTMLInputElement;
-const click = (root: ShadowRoot, selector: string): void => (root.querySelector<HTMLElement>(selector) as HTMLElement).click();
+const panel = (root: ShadowRoot, id: string): HTMLElement =>
+  root.querySelector<HTMLElement>(`[data-panel="${id}"]`) as HTMLElement;
+const shown = (root: ShadowRoot): string[] =>
+  Array.from(root.querySelectorAll<HTMLElement>("[data-panel]"))
+    .filter((p) => !p.hidden)
+    .map((p) => p.dataset.panel as string);
+const input = (root: ShadowRoot, id: string): HTMLInputElement =>
+  root
+    .querySelector<HTMLElement>(`.datum-live-field[data-component-id="${id}"]`)!
+    .querySelector("input") as HTMLInputElement;
+const click = (root: ShadowRoot, selector: string): void =>
+  (root.querySelector<HTMLElement>(selector) as HTMLElement).click();
 
 function type(element: HTMLInputElement, value: string): void {
   element.value = value;
@@ -214,9 +280,17 @@ describe("live steps: a runtime that navigates", () => {
     quiet();
     const { root, form } = await mounted(steppedForm());
     expect(shown(root)).toEqual(["about"]);
-    expect(Array.from(root.querySelectorAll("[data-panel]")).map((p) => (p as HTMLElement).dataset.panel)).toEqual(["about", "where", "done"]);
+    expect(Array.from(root.querySelectorAll("[data-panel]")).map((p) => (p as HTMLElement).dataset.panel)).toEqual([
+      "about",
+      "where",
+      "done"
+    ]);
     expect(root.querySelector(".progress")?.textContent).toBe("Step 1 of 3");
-    expect(Array.from(root.querySelectorAll("li[data-step]")).map((li) => (li as HTMLElement).dataset.status)).toEqual(["active", "upcoming", "upcoming"]);
+    expect(Array.from(root.querySelectorAll("li[data-step]")).map((li) => (li as HTMLElement).dataset.status)).toEqual([
+      "active",
+      "upcoming",
+      "upcoming"
+    ]);
     // The DOM contract: the container, and each step inside it, carry their ids.
     const container = root.querySelector<HTMLElement>('[data-container-id="journey"]');
     expect(container?.getAttribute("data-kind")).toBe("steps");
@@ -229,7 +303,9 @@ describe("live steps: a runtime that navigates", () => {
     expect(root.querySelector(".back")).toBeNull();
     expect(root.querySelector(".next")?.textContent).toBe("Continue");
     // The headings carry the step tag the adapter was given.
-    expect(root.querySelector<HTMLElement>("#" + CSS.escape(panel(root, "where").querySelector("h2")!.id))?.dataset.tag).toBe("Step 2 of 3");
+    expect(
+      root.querySelector<HTMLElement>("#" + CSS.escape(panel(root, "where").querySelector("h2")!.id))?.dataset.tag
+    ).toBe("Step 2 of 3");
   });
 
   it("checks the step on show when Continue is pressed, and goes to its first error instead of advancing", async () => {
@@ -254,7 +330,11 @@ describe("live steps: a runtime that navigates", () => {
     expect(shown(root)).toEqual(["where"]);
     expect(runtime.state().navigation.currentStepId).toBe("where");
     expect([...runtime.state().navigation.completedSteps]).toContain("about");
-    expect(Array.from(root.querySelectorAll("li[data-step]")).map((li) => (li as HTMLElement).dataset.status)).toEqual(["completed", "active", "upcoming"]);
+    expect(Array.from(root.querySelectorAll("li[data-step]")).map((li) => (li as HTMLElement).dataset.status)).toEqual([
+      "completed",
+      "active",
+      "upcoming"
+    ]);
     expect(root.querySelector(".progress")?.textContent).toBe("Step 2 of 3");
     expect(root.activeElement).toBe(panel(root, "where").querySelector("h2"));
     // Back opens the previous step with no check, even with this step's field empty.
@@ -267,7 +347,8 @@ describe("live steps: a runtime that navigates", () => {
   it("offers an indicator entry only for a step already reached, never an upcoming one", async () => {
     quiet();
     const { root, form } = await mounted(steppedForm());
-    const selectable = (): string[] => Array.from(root.querySelectorAll<HTMLElement>("li[data-step]")).map((li) => li.dataset.selectable as string);
+    const selectable = (): string[] =>
+      Array.from(root.querySelectorAll<HTMLElement>("li[data-step]")).map((li) => li.dataset.selectable as string);
     expect(selectable()).toEqual(["no", "no", "no"]);
     type(input(root, "name"), "Ada");
     await settled(form);
@@ -294,7 +375,11 @@ describe("live steps: a runtime that navigates", () => {
 
     // A runtime that refuses the move leaves the step where it was.
     const refusing = runtimeOf(steppedForm());
-    vi.spyOn(refusing, "navigate").mockResolvedValue({ ok: false, currentStepId: "about", reason: "gating-rule" } as Awaited<ReturnType<FormRuntime["navigate"]>>);
+    vi.spyOn(refusing, "navigate").mockResolvedValue({
+      ok: false,
+      currentStepId: "about",
+      reason: "gating-rule"
+    } as Awaited<ReturnType<FormRuntime["navigate"]>>);
     const second = await mounted(steppedForm(), { runtime: refusing });
     second.live().focusField("city");
     await settled(second.form);
@@ -340,7 +425,11 @@ describe("live steps: in place, where nothing navigates", () => {
     await until(form, () => shown(root)[0] === "where");
     expect(shown(root)).toEqual(["where"]);
     // The step was reached and passed: the indicator says so, and offers it.
-    expect(Array.from(root.querySelectorAll("li[data-step]")).map((li) => (li as HTMLElement).dataset.status)).toEqual(["completed", "active", "upcoming"]);
+    expect(Array.from(root.querySelectorAll("li[data-step]")).map((li) => (li as HTMLElement).dataset.status)).toEqual([
+      "completed",
+      "active",
+      "upcoming"
+    ]);
     // A value typed on the second step draws the form again; it stays on the second step.
     type(input(root, "city"), "Ottawa");
     await settled(form);
@@ -365,7 +454,11 @@ describe("live steps: in place, where nothing navigates", () => {
       canvasHooks: { decorateField: (_model, content) => content }
     });
     // Nothing reached, yet every entry opens its step; Continue does not validate.
-    expect(Array.from(root.querySelectorAll<HTMLElement>("li[data-step]")).map((li) => li.dataset.selectable)).toEqual(["no", "yes", "yes"]);
+    expect(Array.from(root.querySelectorAll<HTMLElement>("li[data-step]")).map((li) => li.dataset.selectable)).toEqual([
+      "no",
+      "yes",
+      "yes"
+    ]);
     click(root, 'li[data-step="done"] .entry');
     await until(form, () => shown(root)[0] === "done");
     expect(shown(root)).toEqual(["done"]);
@@ -411,7 +504,9 @@ describe("live steps: a review and a print draw every step", () => {
 describe("live steps: Datum's look stands in", () => {
   it("draws the steps by the renderer's adapter when neither binding has one, and records it", async () => {
     quiet();
-    const { root, form } = await mounted(steppedForm(), { binding: createTestBinding(lit, { components: { text: textAdapter(lit) } }) });
+    const { root, form } = await mounted(steppedForm(), {
+      binding: createTestBinding(lit, { components: { text: textAdapter(lit) } })
+    });
     expect(root.querySelector(".datum-form__steps")).not.toBeNull();
     expect(root.querySelectorAll(".datum-form__step-list > li")).toHaveLength(3);
     expect(root.querySelector(".datum-form__step-progress-text")?.textContent).toBe("Step 1 of 3");
@@ -423,25 +518,47 @@ describe("live steps: Datum's look stands in", () => {
     // The console hears it once, as for tabs and a data grid no adapter draws.
     const heard = vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('draws "steps"'));
     expect(heard).toHaveLength(1);
-    expect(String(heard[0]![0])).toContain('No adapter of this binding draws "steps" (component "journey"): Datum\'s draws it.');
+    expect(String(heard[0]![0])).toContain(
+      'No adapter of this binding draws "steps" (component "journey"): Datum\'s draws it.'
+    );
     // The default Continue works like any adapter's.
     type(input(root, "name"), "Ada");
     await settled(form);
     click(root, ".datum-form__step-continue");
-    await until(form, () => root.querySelector<HTMLElement>(".datum-form__step-panel[data-step-panel='where']")?.hidden === false);
+    await until(
+      form,
+      () => root.querySelector<HTMLElement>(".datum-form__step-panel[data-step-panel='where']")?.hidden === false
+    );
     expect(root.querySelector<HTMLElement>(".datum-form__step-panel[data-step-panel='where']")?.hidden).toBe(false);
     expect(root.querySelector(".datum-form__step-back")).not.toBeNull();
   });
 
   it("falls back to it, and reports, when the binding's steps template throws", async () => {
     quiet();
-    const broken: StepsAdapter = { kind: "steps", name: "broken", template: () => { throw new Error("no steps today"); } };
+    const broken: StepsAdapter = {
+      kind: "steps",
+      name: "broken",
+      template: () => {
+        throw new Error("no steps today");
+      }
+    };
     const errors: string[] = [];
     const host = document.createElement("div");
     document.body.append(host);
-    host.addEventListener("datum-binding-error", (event) => errors.push((event as CustomEvent<{ hook: string; message: string }>).detail.hook + ": " + (event as CustomEvent<{ message: string }>).detail.message));
+    host.addEventListener("datum-binding-error", (event) =>
+      errors.push(
+        (event as CustomEvent<{ hook: string; message: string }>).detail.hook +
+          ": " +
+          (event as CustomEvent<{ message: string }>).detail.message
+      )
+    );
     const root = host.attachShadow({ mode: "open" });
-    const form = mountLive(root, { runtime: runtimeOf(steppedForm()), binding: createTestBinding(lit, { components: { text: textAdapter(lit), steps: broken } }), datum: createDatumStandIn(lit), features: [stepsFeature()] });
+    const form = mountLive(root, {
+      runtime: runtimeOf(steppedForm()),
+      binding: createTestBinding(lit, { components: { text: textAdapter(lit), steps: broken } }),
+      datum: createDatumStandIn(lit),
+      features: [stepsFeature()]
+    });
     forms.push(form);
     await form.ready;
     expect(errors).toEqual(["template: no steps today"]);
@@ -471,9 +588,19 @@ describe("live groups: the children one by one", () => {
     const list: GroupAdapter = {
       kind: "group",
       name: "ds-list",
-      template: (s) => lit.html`<ul class="ds-button-group" data-count=${s.items.length}>${s.eachItem((item) => lit.html`<li class="ds-item">${item.content}</li>`)}</ul>`
+      template: (s) =>
+        lit.html`<ul class="ds-button-group" data-count=${s.items.length}>${s.eachItem((item) => lit.html`<li class="ds-item">${item.content}</li>`)}</ul>`
     };
-    const { root, form } = await mounted(steppedForm([actions]), { binding: createTestBinding(lit, { components: { text: textAdapter(lit), button: buttonAdapter(lit), steps: stepsAdapter(lit), "button-group": list } }) });
+    const { root, form } = await mounted(steppedForm([actions]), {
+      binding: createTestBinding(lit, {
+        components: {
+          text: textAdapter(lit),
+          button: buttonAdapter(lit),
+          steps: stepsAdapter(lit),
+          "button-group": list
+        }
+      })
+    });
     const group = root.querySelector<HTMLElement>('[data-container-id="actions"]');
     expect(group?.getAttribute("data-kind")).toBe("button-group");
     const items = Array.from(group?.querySelectorAll("ul.ds-button-group > li.ds-item") ?? []);
@@ -489,8 +616,21 @@ describe("live groups: the children one by one", () => {
 
   it("still gives an adapter that only wants the children the same drawing as before", async () => {
     quiet();
-    const plain: GroupAdapter = { kind: "group", name: "ds-plain", template: (_s, children) => lit.html`<div class="ds-plain">${children}</div>` };
-    const { root } = await mounted(steppedForm([actions]), { binding: createTestBinding(lit, { components: { text: textAdapter(lit), button: buttonAdapter(lit), steps: stepsAdapter(lit), "button-group": plain } }) });
+    const plain: GroupAdapter = {
+      kind: "group",
+      name: "ds-plain",
+      template: (_s, children) => lit.html`<div class="ds-plain">${children}</div>`
+    };
+    const { root } = await mounted(steppedForm([actions]), {
+      binding: createTestBinding(lit, {
+        components: {
+          text: textAdapter(lit),
+          button: buttonAdapter(lit),
+          steps: stepsAdapter(lit),
+          "button-group": plain
+        }
+      })
+    });
     expect(Array.from(root.querySelectorAll(".ds-plain button")).map((b) => b.textContent)).toEqual(["Save", "Cancel"]);
   });
 });

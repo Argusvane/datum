@@ -42,7 +42,10 @@ export const SHARE_CARDS: Record<string, { image: string; alt: string }> = {
   "partners.html": { image: "og/partners.png", alt: "Datum partners: run it, embed it, deliver it." }
 };
 
-export const DEFAULT_SHARE_CARD = { image: "og/datum.png", alt: "Datum: sovereign forms. Your forms, your data, your environment." };
+export const DEFAULT_SHARE_CARD = {
+  image: "og/datum.png",
+  alt: "Datum: sovereign forms. Your forms, your data, your environment."
+};
 
 /** The cards' size, as `scripts/render-share-cards.mjs` draws them. */
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 };
@@ -76,7 +79,12 @@ export function shareCardTags(html: string, page: string, siteUrl: string | unde
   }
   const base = siteUrl?.trim().replace(/\/+$/, "");
   if (page === "index.html") {
-    tags.push({ tag: "script", attrs: { type: "application/ld+json" }, children: siteRecord(base ? `${base}/` : undefined), injectTo: "head" });
+    tags.push({
+      tag: "script",
+      attrs: { type: "application/ld+json" },
+      children: siteRecord(base ? `${base}/` : undefined),
+      injectTo: "head"
+    });
   }
   if (!base) {
     tags.push(meta("name", "twitter:card", "summary"));

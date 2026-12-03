@@ -283,7 +283,11 @@ export function kernelInspectTreeNodes(root: unknown): Record<string, unknown>[]
  * value marked `server-secret`, {@link kernelHoldsSecretSource}), every problem at a `journey:` or
  * `pdf:` site. A new list; the problems given are not changed.
  */
-export function kernelRedactSecretProblems(problems: FormulaProblem[], root: unknown, sectionsHoldSecret?: boolean): FormulaProblem[] {
+export function kernelRedactSecretProblems(
+  problems: FormulaProblem[],
+  root: unknown,
+  sectionsHoldSecret?: boolean
+): FormulaProblem[] {
   const secret: Record<string, boolean> = {};
   const nodes = kernelInspectTreeNodes(root);
   for (let n = 0; n < nodes.length; n += 1) {
@@ -306,8 +310,16 @@ export function kernelRedactSecretProblems(problems: FormulaProblem[], root: unk
     const cut = typeof where === "string" ? where.lastIndexOf(":") : -1;
     // A secret value written in the journeys or PDF layouts: no rule there may be secret,
     // but the text is, so every problem at a journey or PDF site loses its text.
-    const misplaced = sectionsHoldSecret === true && typeof where === "string" && (where.indexOf("journey:") === 0 || where.indexOf("pdf:") === 0);
-    if (misplaced || (cut > 6 && where.indexOf("rules:") === 0 && Object.prototype.hasOwnProperty.call(secret, JSON.stringify([where.slice(6, cut), where.slice(cut + 1)])))) {
+    const misplaced =
+      sectionsHoldSecret === true &&
+      typeof where === "string" &&
+      (where.indexOf("journey:") === 0 || where.indexOf("pdf:") === 0);
+    if (
+      misplaced ||
+      (cut > 6 &&
+        where.indexOf("rules:") === 0 &&
+        Object.prototype.hasOwnProperty.call(secret, JSON.stringify([where.slice(6, cut), where.slice(cut + 1)])))
+    ) {
       redacted.push({ where: problem.where, code: problem.code, message: "The details of this problem are withheld." });
     } else {
       redacted.push(problem);
@@ -403,7 +415,11 @@ export function kernelInspectAddUnique(into: string[], names: string[]): void {
  * The inventory exists to say which functions a definition needs, so a call to a function no
  * plugin here provides must still be read; `check` parses strictly and reports it.
  */
-export function kernelInspectParse(text: string, signatures: FormulaFunctionSignature[], parse: FormulaParser): FormulaParseResult {
+export function kernelInspectParse(
+  text: string,
+  signatures: FormulaFunctionSignature[],
+  parse: FormulaParser
+): FormulaParseResult {
   let known = signatures;
   const added: string[] = [];
   let parsed = parse(text, known);
@@ -443,7 +459,13 @@ export function kernelRulesInventory(
   const lenient: FormulaParser = function (text: string, known: FormulaFunctionSignature[]): FormulaParseResult {
     return kernelInspectParse(text, known, parse);
   };
-  const compiled = kernelCompileDefinition(definition.root, definition.journey, definition.pdf, lenient, signatures).definition;
+  const compiled = kernelCompileDefinition(
+    definition.root,
+    definition.journey,
+    definition.pdf,
+    lenient,
+    signatures
+  ).definition;
   const rules: InspectedRule[] = [];
   const used: string[] = [];
 
@@ -509,14 +531,20 @@ export function kernelRulesInventory(
             for (let o = 0; o < own.length; o += 1) {
               const node = own[o] as Record<string, unknown>;
               if (node.type === "journey-value" && kernelIsPlainRecord(node.configuration)) {
-                kernelInspectAddUnique(used, kernelExprInventory(kernelRuleExpression(node.configuration.value, lenient, signatures)).names);
+                kernelInspectAddUnique(
+                  used,
+                  kernelExprInventory(kernelRuleExpression(node.configuration.value, lenient, signatures)).names
+                );
               }
               if (!kernelIsPlainRecord(node.rules)) {
                 continue;
               }
               for (const key of Object.keys(node.rules)) {
                 if (kernelIsRuleKey(key)) {
-                  kernelInspectAddUnique(used, kernelExprInventory(kernelRuleExpression(node.rules[key], lenient, signatures)).names);
+                  kernelInspectAddUnique(
+                    used,
+                    kernelExprInventory(kernelRuleExpression(node.rules[key], lenient, signatures)).names
+                  );
                 }
               }
             }
@@ -526,7 +554,10 @@ export function kernelRulesInventory(
           for (let r = 0; r < page.routes.length; r += 1) {
             const route: unknown = page.routes[r];
             if (kernelIsPlainRecord(route)) {
-              kernelInspectAddUnique(used, kernelExprInventory(kernelRuleExpression(route.when, lenient, signatures)).names);
+              kernelInspectAddUnique(
+                used,
+                kernelExprInventory(kernelRuleExpression(route.when, lenient, signatures)).names
+              );
             }
           }
         }
@@ -555,8 +586,15 @@ export function kernelRulesInventory(
       }
       for (let b = 0; b < bindings.length; b += 1) {
         const binding = bindings[b];
-        if (kernelIsPlainRecord(binding) && kernelIsPlainRecord(binding.source) && binding.source.kind === "expression") {
-          kernelInspectAddUnique(used, kernelExprInventory(kernelRuleExpression(binding.source.expression, lenient, signatures)).names);
+        if (
+          kernelIsPlainRecord(binding) &&
+          kernelIsPlainRecord(binding.source) &&
+          binding.source.kind === "expression"
+        ) {
+          kernelInspectAddUnique(
+            used,
+            kernelExprInventory(kernelRuleExpression(binding.source.expression, lenient, signatures)).names
+          );
         }
       }
     }
@@ -583,7 +621,12 @@ export function kernelRulesInventory(
 }
 
 /** An error answer, for the shape checks; `where` and `limit` are for `definition.tooDeep`. */
-export function kernelInspectError(code: InspectErrorCode, message: string, where?: string, limit?: number): DefinitionInspectResponse {
+export function kernelInspectError(
+  code: InspectErrorCode,
+  message: string,
+  where?: string,
+  limit?: number
+): DefinitionInspectResponse {
   const error: { code: InspectErrorCode; message: string; where?: string; limit?: number } = { code, message };
   if (where !== undefined) {
     error.where = where;
@@ -622,11 +665,18 @@ export function kernelInspectSizeGate(definition: Record<string, unknown>): Defi
 export function kernelInspectSizeRefusal(structure: DefinitionProblem[]): DefinitionInspectResponse {
   const first = structure[0];
   if (first === undefined) {
-    return kernelInspectError("invalid_request", "The definition is past a size cap, so its tests are not run", "definition");
+    return kernelInspectError(
+      "invalid_request",
+      "The definition is past a size cap, so its tests are not run",
+      "definition"
+    );
   }
   return kernelInspectError(
     "invalid_request",
-    "The definition is past a size cap, so its tests are not run (" + first.code + (first.message === undefined ? "" : ": " + first.message) + ")",
+    "The definition is past a size cap, so its tests are not run (" +
+      first.code +
+      (first.message === undefined ? "" : ": " + first.message) +
+      ")",
     "definition",
     first.limit
   );
@@ -665,17 +715,27 @@ export function kernelInspectDefinition(
   test?: (request: Record<string, unknown>, definition: FormDefinition) => DefinitionInspectResponse
 ): DefinitionInspectResponse {
   if (!kernelIsPlainRecord(request)) {
-    return kernelInspectError("invalid_request", "The request is a JSON object { abi, op, definition, formulaErrors? }");
+    return kernelInspectError(
+      "invalid_request",
+      "The request is a JSON object { abi, op, definition, formulaErrors? }"
+    );
   }
   if (!kernelInspectAbiAccepts(request.abi, kernelInspectAbi())) {
     return kernelInspectError(
       "abi_mismatch",
-      "This program answers sandbox ABI " + kernelInspectAbi() + "; the request names " + (typeof request.abi === "string" ? request.abi : "no ABI")
+      "This program answers sandbox ABI " +
+        kernelInspectAbi() +
+        "; the request names " +
+        (typeof request.abi === "string" ? request.abi : "no ABI")
     );
   }
   const op = request.op;
   if (op !== "public" && op !== "check" && op !== "inspect" && op !== "test") {
-    return kernelInspectError("invalid_request", 'The op is "public", "check", "inspect" or "test"; the request names ' + JSON.stringify(op === undefined ? null : op));
+    return kernelInspectError(
+      "invalid_request",
+      'The op is "public", "check", "inspect" or "test"; the request names ' +
+        JSON.stringify(op === undefined ? null : op)
+    );
   }
   const definition = request.definition;
   if (!kernelIsPlainRecord(definition) || !kernelIsPlainRecord(definition.root)) {
@@ -683,13 +743,21 @@ export function kernelInspectDefinition(
   }
   // The definition as the run reads it: a copy with the normalized root when a grid
   // was bound, every other key as written; the request's own objects are never changed.
-  const root = typeof normalize === "function" ? normalize(definition.root as unknown as FormDefinition["root"]) : (definition.root as unknown as FormDefinition["root"]);
+  const root =
+    typeof normalize === "function"
+      ? normalize(definition.root as unknown as FormDefinition["root"])
+      : (definition.root as unknown as FormDefinition["root"]);
   let read: Record<string, unknown> = definition;
   if ((root as unknown) !== definition.root) {
     read = {};
     const keys = Object.keys(definition);
     for (let k = 0; k < keys.length; k += 1) {
-      Object.defineProperty(read, keys[k] as string, { value: definition[keys[k] as string], writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(read, keys[k] as string, {
+        value: definition[keys[k] as string],
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
     }
     read.root = root;
   }
@@ -697,13 +765,27 @@ export function kernelInspectDefinition(
   if (deep !== undefined) {
     return kernelInspectError(
       "definition.tooDeep",
-      "Components nest more than " + kernelMaxComponentDepth() + " levels deep (at " + deep + "): the validator reads at most " + kernelMaxComponentDepth() + ".",
+      "Components nest more than " +
+        kernelMaxComponentDepth() +
+        " levels deep (at " +
+        deep +
+        "): the validator reads at most " +
+        kernelMaxComponentDepth() +
+        ".",
       deep,
       kernelMaxComponentDepth()
     );
   }
-  if (op === "check" && request.types !== undefined && request.types !== null && !kernelStructureTypesValid(request.types)) {
-    return kernelInspectError("invalid_request", "The types are a list of at most 4096 component type names of at most 128 characters");
+  if (
+    op === "check" &&
+    request.types !== undefined &&
+    request.types !== null &&
+    !kernelStructureTypesValid(request.types)
+  ) {
+    return kernelInspectError(
+      "invalid_request",
+      "The types are a list of at most 4096 component type names of at most 128 characters"
+    );
   }
   if (op === "public") {
     return { ok: true, op: "public", definition: kernelPublicDefinition(read as unknown as FormDefinition) };
@@ -728,10 +810,15 @@ export function kernelInspectDefinition(
     // problems alone, so nothing below runs over it. Past the gate the structure pass compiles
     // the formulas once, to refuse any nested past its cap, and the compile is kept for below.
     let compiled: ReturnType<typeof kernelCompileDefinition> | undefined;
-    const found = kernelStructureCheck(read, Array.isArray(request.types) ? (request.types as string[]) : undefined, isJourney, function () {
-      compiled = kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
-      return compiled.problems;
-    });
+    const found = kernelStructureCheck(
+      read,
+      Array.isArray(request.types) ? (request.types as string[]) : undefined,
+      isJourney,
+      function () {
+        compiled = kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
+        return compiled.problems;
+      }
+    );
     if (found.sizeGate) {
       return {
         ok: true,
@@ -745,10 +832,15 @@ export function kernelInspectDefinition(
         verdict: "fail"
       };
     }
-    const checked = compiled ?? kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
+    const checked =
+      compiled ?? kernelCompileDefinition(form.root, form.journey, form.pdf, parse, signatures, request.riskyPatterns);
     const misplacedSecret = kernelHoldsSecretSource(form.journey) || kernelHoldsSecretSource(form.pdf);
     const problems = kernelRedactSecretProblems(checked.problems, form.root, misplacedSecret);
-    const warnings = kernelRedactSecretProblems(checked.warnings === undefined ? [] : checked.warnings, form.root, misplacedSecret);
+    const warnings = kernelRedactSecretProblems(
+      checked.warnings === undefined ? [] : checked.warnings,
+      form.root,
+      misplacedSecret
+    );
     const policy = kernelFormulaPolicy(form.root.configuration, request.formulaErrors);
     let verdict: InspectVerdict = problems.length === 0 ? "ok" : policy === "fail" ? "fail" : "warn";
     if (verdict === "warn") {
@@ -783,7 +875,14 @@ export function kernelInspectDefinition(
   }
   const inventory = kernelRulesInventory(form, parse, signatures, builtins);
   const paths = typeof pathsOf === "function" ? pathsOf(form.root) : [];
-  return { ok: true, op: "inspect", rules: inventory.rules, functionsUsed: inventory.functionsUsed, pluginsNeeded: inventory.pluginsNeeded, paths };
+  return {
+    ok: true,
+    op: "inspect",
+    rules: inventory.rules,
+    functionsUsed: inventory.functionsUsed,
+    pluginsNeeded: inventory.pluginsNeeded,
+    paths
+  };
 }
 
 /** This module's kernel functions, for `PORTABLE_KERNEL_FUNCTIONS`. */

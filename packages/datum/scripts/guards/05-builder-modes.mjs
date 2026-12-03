@@ -42,15 +42,30 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb }) {
     [PDF_MODE, "the PDF mode", PDF_MODE_CHUNK_BUDGET_KB],
     [JOURNEY_MODE, "the Journeys mode", JOURNEY_MODE_CHUNK_BUDGET_KB]
   ]) {
-    expect(!builder.includes(sentinel), `datum-builder.js (with its core chunk) carries ${what} statically (${sentinel}); it must stay in the lazy chunk its loader fetches`);
-    expect(!form.includes(sentinel), `datum-form.js (with its core chunk) carries ${what} (${sentinel}); the renderer has no builder modes`);
+    expect(
+      !builder.includes(sentinel),
+      `datum-builder.js (with its core chunk) carries ${what} statically (${sentinel}); it must stay in the lazy chunk its loader fetches`
+    );
+    expect(
+      !form.includes(sentinel),
+      `datum-form.js (with its core chunk) carries ${what} (${sentinel}); the renderer has no builder modes`
+    );
     for (const name of chunksOf("datum-form")) {
-      expect(!read(name).includes(sentinel), `${name} carries ${what} (${sentinel}); the renderer has no builder modes`);
+      expect(
+        !read(name).includes(sentinel),
+        `${name} carries ${what} (${sentinel}); the renderer has no builder modes`
+      );
     }
     const chunks = chunksOf("datum-builder").filter((name) => read(name).includes(sentinel));
-    expect(chunks.length === 1, `exactly one datum-builder-*.js chunk should carry ${what} (${sentinel}); found ${chunks.length}`);
+    expect(
+      chunks.length === 1,
+      `exactly one datum-builder-*.js chunk should carry ${what} (${sentinel}); found ${chunks.length}`
+    );
     for (const name of chunks) {
-      expect(sizeKb(name) <= budget, `${name} is ${sizeKb(name).toFixed(1)} KB, over ${what}'s ${budget} KB budget; its chunk has taken in more than the mode`);
+      expect(
+        sizeKb(name) <= budget,
+        `${name} is ${sizeKb(name).toFixed(1)} KB, over ${what}'s ${budget} KB budget; its chunk has taken in more than the mode`
+      );
     }
     expect(read("datum-builder.iife.js").includes(sentinel), `datum-builder.iife.js should carry ${what} inline`);
   }
@@ -58,10 +73,19 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb }) {
   for (const name of chunksOf("datum-builder").filter((chunk) => read(chunk).includes(PDF_MODE))) {
     expect(!read(name).includes(JOURNEY_MODE), `${name} carries both builder modes; each is a chunk of its own`);
   }
-  expect(!builder.includes(PIPELINE), "datum-builder.js (with its core chunk) carries the PDF render pipeline statically; since the PDF mode is a chunk it is a lazy chunk the mode and Preview PDF share");
+  expect(
+    !builder.includes(PIPELINE),
+    "datum-builder.js (with its core chunk) carries the PDF render pipeline statically; since the PDF mode is a chunk it is a lazy chunk the mode and Preview PDF share"
+  );
   const pipelineChunks = chunksOf("datum-builder").filter((name) => read(name).includes(PIPELINE));
-  expect(pipelineChunks.length === 1, `exactly one datum-builder-*.js chunk should carry the PDF render pipeline; found ${pipelineChunks.length}`);
+  expect(
+    pipelineChunks.length === 1,
+    `exactly one datum-builder-*.js chunk should carry the PDF render pipeline; found ${pipelineChunks.length}`
+  );
   for (const name of pipelineChunks) {
-    expect(sizeKb(name) <= PIPELINE_CHUNK_BUDGET_KB, `${name} is ${sizeKb(name).toFixed(1)} KB, over the builder PDF pipeline chunk's ${PIPELINE_CHUNK_BUDGET_KB} KB budget`);
+    expect(
+      sizeKb(name) <= PIPELINE_CHUNK_BUDGET_KB,
+      `${name} is ${sizeKb(name).toFixed(1)} KB, over the builder PDF pipeline chunk's ${PIPELINE_CHUNK_BUDGET_KB} KB budget`
+    );
   }
 }

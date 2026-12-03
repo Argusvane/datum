@@ -29,15 +29,33 @@ describe("the fonts a template fill asks for", () => {
       version: "1.0.0",
       target: "pdf",
       assets: { fonts: [{ family: "Lato", file: "lato.woff" }] },
-      pdf: { typography: { body: { family: "Lato", size: 10 }, label: { family: "Lato", size: 9 }, heading: { family: "Lato", size: 14 } } }
+      pdf: {
+        typography: {
+          body: { family: "Lato", size: 10 },
+          label: { family: "Lato", size: 9 },
+          heading: { family: "Lato", size: 14 }
+        }
+      }
     } as PdfThemeDefinition;
-    const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] } };
+    const root: ComponentNode = {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "a", type: "text", configuration: { label: "A" } }] }
+    };
     const layout: PdfTemplateLayout = {
       id: "t",
       kind: "template",
       template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" },
       fields: [],
-      areas: [{ id: "ar", page: 1, rect: { x: 10, y: 10, width: 100, height: 20 }, source: { kind: "component", componentId: "a" } }]
+      areas: [
+        {
+          id: "ar",
+          page: 1,
+          rect: { x: 10, y: 10, width: 100, height: 20 },
+          source: { kind: "component", componentId: "a" }
+        }
+      ]
     };
     const model = await buildPdfRenderModel(root, state({ a: "hello" }), resolver, {}, { layout, theme });
     const need = pdfFillFontNeed(model.fill!);

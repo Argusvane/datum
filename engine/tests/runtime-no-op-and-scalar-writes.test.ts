@@ -23,7 +23,16 @@ function form(): FormDefinition {
         { id: "colour", type: "select", configuration: { options: [{ value: "red", label: "Red" }] } },
         { id: "size", type: "radio", configuration: { options: [{ value: "s", label: "S" }] } },
         { id: "agree", type: "checkbox", configuration: {} },
-        { id: "pets", type: "checkboxes", configuration: { options: [{ value: "cat", label: "Cat" }, { value: "dog", label: "Dog" }] } },
+        {
+          id: "pets",
+          type: "checkboxes",
+          configuration: {
+            options: [
+              { value: "cat", label: "Cat" },
+              { value: "dog", label: "Dog" }
+            ]
+          }
+        },
         {
           id: "items",
           type: "dataGrid",
@@ -45,8 +54,10 @@ function build(): { runtime: FormRuntime; seen: FormEvent[] } {
   return { runtime, seen };
 }
 
-const changes = (seen: FormEvent[]): FormEvent[] => seen.filter((event) => event.type === FormEventType.COMPONENT_CHANGED);
-const recomputes = (seen: FormEvent[]): number => seen.filter((event) => event.type === FormEventType.RECOMPUTE_COMPLETED).length;
+const changes = (seen: FormEvent[]): FormEvent[] =>
+  seen.filter((event) => event.type === FormEventType.COMPONENT_CHANGED);
+const recomputes = (seen: FormEvent[]): number =>
+  seen.filter((event) => event.type === FormEventType.RECOMPUTE_COMPLETED).length;
 
 describe("a write of the value already stored is silent", () => {
   it("publishes no change and recomputes nothing for the same scalar, final or interim", () => {
@@ -159,7 +170,16 @@ describe("a write of the value already stored is silent", () => {
 });
 
 describe("a non-scalar answer for a field that holds one value is refused when written", () => {
-  const poisoned: unknown[] = [{ toString: "x" }, { valueOf: 1, toString: 2 }, [{ toString: "x" }], Object.create(null), { a: 1 }, ["a"], () => "x", Symbol("s")];
+  const poisoned: unknown[] = [
+    { toString: "x" },
+    { valueOf: 1, toString: 2 },
+    [{ toString: "x" }],
+    Object.create(null),
+    { a: 1 },
+    ["a"],
+    () => "x",
+    Symbol("s")
+  ];
 
   it("throws a typed failure from setValue for every scalar field type, and writes nothing", () => {
     const { runtime, seen } = build();
@@ -204,7 +224,14 @@ describe("a non-scalar answer for a field that holds one value is refused when w
     runtime.setValue("pets", ["cat"]);
     // A key no component owns is the host's own (an extra kept beside the answers).
     runtime.setValue("extra", { anything: [1, 2] });
-    expect(runtime.state().values).toMatchObject({ name: "Ada", age: 12, agree: true, born: null, pets: { cat: true, dog: false }, extra: { anything: [1, 2] } });
+    expect(runtime.state().values).toMatchObject({
+      name: "Ada",
+      age: 12,
+      agree: true,
+      born: null,
+      pets: { cat: true, dog: false },
+      extra: { anything: [1, 2] }
+    });
   });
 
   it("refuses one in a row's field too, whether written by key or with the rows whole", () => {
@@ -233,7 +260,13 @@ describe("a non-scalar answer for a field that holds one value is refused when w
       formVersion: "1",
       runtime: { schemaVersion: "1", rendererVersion: "1" },
       locale: "en",
-      values: { name: "Ada", age: { toString: "x" }, "items[0].sku": [{ toString: "x" }], "items[1].sku": "B", extra: { kept: true } },
+      values: {
+        name: "Ada",
+        age: { toString: "x" },
+        "items[0].sku": [{ toString: "x" }],
+        "items[1].sku": "B",
+        extra: { kept: true }
+      },
       state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     } as unknown as FormDraft;
@@ -270,7 +303,8 @@ describe("a non-scalar answer for a field that holds one value is refused when w
 });
 
 describe("a collection's rows written whole, unchanged, are silent too", () => {
-  const collectionEvents = (seen: FormEvent[]): FormEvent[] => seen.filter((event) => event.type === FormEventType.COLLECTION_CHANGED);
+  const collectionEvents = (seen: FormEvent[]): FormEvent[] =>
+    seen.filter((event) => event.type === FormEventType.COLLECTION_CHANGED);
 
   it("publishes no change and recomputes nothing for the same rows", () => {
     const { runtime, seen } = build();
@@ -310,7 +344,10 @@ describe("a collection's rows written whole, unchanged, are silent too", () => {
       writes += 1;
       runtime.setValue(
         "items",
-        value.map((row: Record<string, unknown>) => ({ ...row, sku: typeof row.sku === "string" ? row.sku.toUpperCase() : row.sku }))
+        value.map((row: Record<string, unknown>) => ({
+          ...row,
+          sku: typeof row.sku === "string" ? row.sku.toUpperCase() : row.sku
+        }))
       );
     });
 
@@ -346,7 +383,12 @@ describe("a row added with a non-scalar cell is refused", () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(NonScalarAnswerError);
-    expect(thrown).toMatchObject({ code: "value.notScalar", path: "items[2].sku", componentId: "sku", componentType: "text" });
+    expect(thrown).toMatchObject({
+      code: "value.notScalar",
+      path: "items[2].sku",
+      componentId: "sku",
+      componentType: "text"
+    });
     expect(runtime.rows("items")).toHaveLength(2);
     expect(seen.filter((event) => event.type === FormEventType.COLLECTION_CHANGED)).toEqual([]);
   });

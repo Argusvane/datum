@@ -12,7 +12,8 @@ import { JsonWasmAbi, WASM_ABI_VERSION, stableStringify } from "../form-engine/v
  */
 
 const instance = new InProcessWasmHostAdapter().instantiate([], new JsonWasmAbi());
-const ask = (request: Record<string, unknown>): any => JSON.parse(instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", ...request })) as string);
+const ask = (request: Record<string, unknown>): any =>
+  JSON.parse(instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", ...request })) as string);
 
 function definition(configuration: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -23,7 +24,17 @@ function definition(configuration: Record<string, unknown>): Record<string, unkn
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "items", type: "dataGrid", collection: {}, configuration, children: { content: [{ id: "sku", type: "text", configuration: {} }] } }] }
+      children: {
+        content: [
+          {
+            id: "items",
+            type: "dataGrid",
+            collection: {},
+            configuration,
+            children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+          }
+        ]
+      }
     }
   };
 }
@@ -47,23 +58,34 @@ describe("the test op: a set past the last row", () => {
     const answer = ask({ definition: definition(configuration), tests: scenario(index) });
     expect(Date.now() - started).toBeLessThan(2000);
     expect(answer.report.scenarios[0].steps).toEqual([
-      { code: "action.refused", line: 2, params: { action: "set", max, path: "items", reason: "rows.max" }, status: "error" }
+      {
+        code: "action.refused",
+        line: 2,
+        params: { action: "set", max, path: "items", reason: "rows.max" },
+        status: "error"
+      }
     ]);
   });
 });
 
 describe("the test op: index spellings the row reader does not take", () => {
-  it.each(["items[0000300000].sku", "items[300000]", "items.300000.sku"])("set %s is a plain answer, never two hundred thousand rows, and finishes quickly", (path) => {
-    const started = Date.now();
-    const answer = ask({ definition: definition({ maxRows: 3 }), tests: `test "rows"\n  set ${path} = "x"\n` });
-    expect(Date.now() - started).toBeLessThan(500);
-    expect(answer.report.scenarios[0].steps).toEqual([{ line: 2, status: "ran" }]);
-  });
+  it.each(["items[0000300000].sku", "items[300000]", "items.300000.sku"])(
+    "set %s is a plain answer, never two hundred thousand rows, and finishes quickly",
+    (path) => {
+      const started = Date.now();
+      const answer = ask({ definition: definition({ maxRows: 3 }), tests: `test "rows"\n  set ${path} = "x"\n` });
+      expect(Date.now() - started).toBeLessThan(500);
+      expect(answer.report.scenarios[0].steps).toEqual([{ line: 2, status: "ran" }]);
+    }
+  );
 });
 
 describe("kernelFormTestServerWrite: a row write past the last row", () => {
   const lists = { items: true } as Record<string, true>;
-  const answers = (): { flat: Record<string, unknown>; rows: Record<string, Array<Record<string, unknown>>> } => ({ flat: {}, rows: {} });
+  const answers = (): { flat: Record<string, unknown>; rows: Record<string, Array<Record<string, unknown>>> } => ({
+    flat: {},
+    rows: {}
+  });
 
   it("adds rows up to the index within the limit it is given, else the cap every collection is drawn to", () => {
     const held = answers();

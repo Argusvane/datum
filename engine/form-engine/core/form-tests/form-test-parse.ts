@@ -84,7 +84,10 @@ type FormTestLiteral =
  * Parse `text`, the source of the form's tests (a definition's scenario sources joined, or a
  * `.datum-test` file), against the declared formula function `signatures`. Never throws.
  */
-export function kernelParseFormTests(text: string, signatures: readonly FormulaFunctionSignature[]): FormTestParseResult {
+export function kernelParseFormTests(
+  text: string,
+  signatures: readonly FormulaFunctionSignature[]
+): FormTestParseResult {
   const source = typeof text === "string" ? text : "";
   const state: FormTestParserState = {
     text: source,
@@ -130,11 +133,13 @@ export function kernelParseFormTests(text: string, signatures: readonly FormulaF
 
 /** Plain English for the kernel log and the CLI; the builder words the same codes from its catalog. */
 export function kernelFormTestMessage(code: string, params: FormTestParams | undefined): string {
-  const p = params === undefined ? Object.create(null) as FormTestParams : params;
+  const p = params === undefined ? (Object.create(null) as FormTestParams) : params;
   const token = typeof p.token === "string" && p.token !== "" ? ' "' + p.token + '"' : "";
   switch (code) {
     case "unknownStatement":
-      return typeof p.word === "string" && p.word !== "" ? 'Unknown statement "' + p.word + '".' : "This line is not a statement.";
+      return typeof p.word === "string" && p.word !== ""
+        ? 'Unknown statement "' + p.word + '".'
+        : "This line is not a statement.";
     case "expectedName":
       return 'A test needs a name in quotes: test "name".';
     case "duplicateName":
@@ -142,7 +147,9 @@ export function kernelFormTestMessage(code: string, params: FormTestParams | und
     case "expectedPath":
       return "Expected a field path" + token + " (for example total or items[0].qty).";
     case "expectedValue":
-      return p.expected === "list" ? "Expected a list in brackets, like (1, 2)." : "Expected a value" + token + " (text in quotes, a number, true, false, null or a date).";
+      return p.expected === "list"
+        ? "Expected a list in brackets, like (1, 2)."
+        : "Expected a value" + token + " (text in quotes, a number, true, false, null or a date).";
     case "expectedPage":
       return "Expected a page id" + token + ".";
     case "expectedNumber":
@@ -152,11 +159,23 @@ export function kernelFormTestMessage(code: string, params: FormTestParams | und
     case "expectedKeyword":
       return 'Expected the word "' + String(p.expected ?? "") + '"' + (token === "" ? "." : " but found" + token + ".");
     case "badState":
-      return 'Unknown state "' + String(p.word ?? "") + '"; use visible, hidden, required, optional, enabled, disabled, readonly, editable, empty or not empty.';
+      return (
+        'Unknown state "' +
+        String(p.word ?? "") +
+        '"; use visible, hidden, required, optional, enabled, disabled, readonly, editable, empty or not empty.'
+      );
     case "badCode":
-      return "An error code is letters, digits, dots, underscores and hyphens" + (typeof p.code === "string" && p.code !== "" ? ', not "' + p.code + '"' : "") + ".";
+      return (
+        "An error code is letters, digits, dots, underscores and hyphens" +
+        (typeof p.code === "string" && p.code !== "" ? ', not "' + p.code + '"' : "") +
+        "."
+      );
     case "badGiven":
-      return "A given sets today, locale, journey, host.<name> or options for <field>" + (typeof p.key === "string" && p.key !== "" ? "; the value for " + p.key + " is not usable" : "") + ".";
+      return (
+        "A given sets today, locale, journey, host.<name> or options for <field>" +
+        (typeof p.key === "string" && p.key !== "" ? "; the value for " + p.key + " is not usable" : "") +
+        "."
+      );
     case "givenAfterStep":
       return "A given belongs at the top of the test, before any action or expectation.";
     case "duplicateGiven":
@@ -166,7 +185,9 @@ export function kernelFormTestMessage(code: string, params: FormTestParams | und
     case "stepOutsideTest":
       return 'This statement is outside a test; start with test "name".';
     case "unterminatedString":
-      return p.curly === 1 ? "A curly quote is not a quote here; use straight quotes." : "A quoted text has no closing quote.";
+      return p.curly === 1
+        ? "A curly quote is not a quote here; use straight quotes."
+        : "A quoted text has no closing quote.";
     case "unclosedList":
       return p.tooDeep === 1 ? "The list nests too deeply." : 'A list is not closed with ")".';
     case "badFormula": {
@@ -178,9 +199,17 @@ export function kernelFormTestMessage(code: string, params: FormTestParams | und
     case "tooLong":
       return "The tests are longer than " + String(p.max ?? 200000) + " characters.";
     case "tests.set.unknownPath":
-      return "No field stores an answer at " + String(p.path ?? "") + ", so the form keeps nothing there; the step still runs.";
+      return (
+        "No field stores an answer at " +
+        String(p.path ?? "") +
+        ", so the form keeps nothing there; the step still runs."
+      );
     case "tests.change.unknownPath":
-      return "No field stores an answer at " + String(p.path ?? "") + ", so no Check answers step lists it; the step is refused.";
+      return (
+        "No field stores an answer at " +
+        String(p.path ?? "") +
+        ", so no Check answers step lists it; the step is refused."
+      );
     default:
       return "This line could not be read.";
   }
@@ -237,7 +266,9 @@ export function kernelFormTestParseLine(state: FormTestParserState, from: number
     return;
   }
   if (!kernelFormTestIsStatementWord(word)) {
-    kernelFormTestFail(state, "unknownStatement", keyword.start, kernelFormTestSpanEnd(state, keyword), { word: keyword.text });
+    kernelFormTestFail(state, "unknownStatement", keyword.start, kernelFormTestSpanEnd(state, keyword), {
+      word: keyword.text
+    });
     return;
   }
   if (state.current === undefined) {
@@ -458,7 +489,15 @@ export function kernelFormTestStateOf(word: string): FormTestState | "" {
 
 /** Words that, after a path, open a formula (`x in (1, 2)`, `x and y`), never a state. */
 export function kernelFormTestIsFormulaWord(word: string): boolean {
-  return word === "and" || word === "or" || word === "in" || word === "between" || word === "if" || word === "then" || word === "else";
+  return (
+    word === "and" ||
+    word === "or" ||
+    word === "in" ||
+    word === "between" ||
+    word === "if" ||
+    word === "then" ||
+    word === "else"
+  );
 }
 
 /** The component-id grammar: letters, digits, underscore, hyphen and dot. */
@@ -662,7 +701,10 @@ export function kernelFormTestReadValue(state: FormTestParserState): { value: Fo
 }
 
 /** Read a quoted text at the cursor; `missing` is the code for anything else. Records its problem. */
-export function kernelFormTestReadQuoted(state: FormTestParserState, missing: "expectedName" | "expectedValue"): string | undefined {
+export function kernelFormTestReadQuoted(
+  state: FormTestParserState,
+  missing: "expectedName" | "expectedValue"
+): string | undefined {
   const at = kernelFormTestNextIndex(state, state.pos);
   const ch = state.text.charAt(at);
   if (at >= state.end || (ch !== '"' && ch !== "'")) {
@@ -704,7 +746,13 @@ export function kernelFormTestAddRef(
 export function kernelFormTestReadPathRef(state: FormTestParserState, kind: "path" | "collection"): string | undefined {
   const token = kernelFormTestTokenAt(state, state.pos);
   if (token.text === "" || !kernelFormTestIsPath(token.text)) {
-    kernelFormTestFail(state, "expectedPath", token.start, kernelFormTestSpanEnd(state, token), token.text === "" ? undefined : { token: token.text });
+    kernelFormTestFail(
+      state,
+      "expectedPath",
+      token.start,
+      kernelFormTestSpanEnd(state, token),
+      token.text === "" ? undefined : { token: token.text }
+    );
     return undefined;
   }
   state.pos = token.end;
@@ -720,7 +768,13 @@ export function kernelFormTestReadIdRef(
 ): string | undefined {
   const token = kernelFormTestTokenAt(state, state.pos);
   if (token.text === "" || !kernelFormTestIsId(token.text)) {
-    kernelFormTestFail(state, missing, token.start, kernelFormTestSpanEnd(state, token), token.text === "" ? undefined : { token: token.text });
+    kernelFormTestFail(
+      state,
+      missing,
+      token.start,
+      kernelFormTestSpanEnd(state, token),
+      token.text === "" ? undefined : { token: token.text }
+    );
     return undefined;
   }
   state.pos = token.end;
@@ -761,7 +815,9 @@ export function kernelFormTestExpectKeyword(state: FormTestParserState, word: st
 export function kernelFormTestFinish(state: FormTestParserState): boolean {
   const at = kernelFormTestNextIndex(state, state.pos);
   if (at < state.end) {
-    kernelFormTestFail(state, "trailingText", at, state.end, { token: state.text.slice(at, Math.min(state.end, at + 40)) });
+    kernelFormTestFail(state, "trailingText", at, state.end, {
+      token: state.text.slice(at, Math.min(state.end, at + 40))
+    });
     return false;
   }
   return true;
@@ -850,7 +906,8 @@ export function kernelFormTestParseGiven(state: FormTestParserState, keyword: Fo
       return;
     }
     key = word;
-    given = word === "today" ? { kind: "given", key: "today", value, line } : { kind: "given", key: "locale", value, line };
+    given =
+      word === "today" ? { kind: "given", key: "today", value, line } : { kind: "given", key: "locale", value, line };
   } else if (word === "journey") {
     state.pos = target.end;
     if (!kernelFormTestExpectEquals(state)) {
@@ -858,7 +915,13 @@ export function kernelFormTestParseGiven(state: FormTestParserState, keyword: Fo
     }
     const idToken = kernelFormTestTokenAt(state, state.pos);
     if (idToken.text === "" || !kernelFormTestIsId(idToken.text)) {
-      kernelFormTestFail(state, "expectedValue", idToken.start, kernelFormTestSpanEnd(state, idToken), idToken.text === "" ? undefined : { token: idToken.text });
+      kernelFormTestFail(
+        state,
+        "expectedValue",
+        idToken.start,
+        kernelFormTestSpanEnd(state, idToken),
+        idToken.text === "" ? undefined : { token: idToken.text }
+      );
       return;
     }
     state.pos = idToken.end;
@@ -908,7 +971,13 @@ export function kernelFormTestParseGiven(state: FormTestParserState, keyword: Fo
     key = "options for " + path;
     given = { kind: "given", key: "options", path, values, line };
   } else {
-    kernelFormTestFail(state, "badGiven", target.start, target.end > target.start ? target.end : state.end, target.text === "" ? undefined : { word: target.text });
+    kernelFormTestFail(
+      state,
+      "badGiven",
+      target.start,
+      target.end > target.start ? target.end : state.end,
+      target.text === "" ? undefined : { word: target.text }
+    );
     return;
   }
   if (!kernelFormTestFinish(state)) {
@@ -997,7 +1066,13 @@ export function kernelFormTestParseAddRow(state: FormTestParserState): FormTestA
   while (true) {
     const key = kernelFormTestTokenAt(state, state.pos);
     if (key.text === "" || !kernelFormTestIsPath(key.text)) {
-      kernelFormTestFail(state, "expectedPath", key.start, kernelFormTestSpanEnd(state, key), key.text === "" ? undefined : { token: key.text });
+      kernelFormTestFail(
+        state,
+        "expectedPath",
+        key.start,
+        kernelFormTestSpanEnd(state, key),
+        key.text === "" ? undefined : { token: key.text }
+      );
       return undefined;
     }
     state.pos = key.end;
@@ -1034,7 +1109,13 @@ export function kernelFormTestParseRemoveRow(state: FormTestParserState): FormTe
   }
   const number = kernelFormTestTokenAt(state, state.pos);
   if (!/^\d{1,9}$/.test(number.text)) {
-    kernelFormTestFail(state, "expectedNumber", number.start, kernelFormTestSpanEnd(state, number), number.text === "" ? undefined : { token: number.text });
+    kernelFormTestFail(
+      state,
+      "expectedNumber",
+      number.start,
+      kernelFormTestSpanEnd(state, number),
+      number.text === "" ? undefined : { token: number.text }
+    );
     return undefined;
   }
   state.pos = number.end;
@@ -1094,7 +1175,9 @@ export function kernelFormTestParseExpect(state: FormTestParserState): FormTestE
       return undefined;
     }
     const message = kernelFormTestReadQuoted(state, "expectedValue");
-    return message !== undefined && kernelFormTestFinish(state) ? { kind: "expectMessage", path, message, line } : undefined;
+    return message !== undefined && kernelFormTestFinish(state)
+      ? { kind: "expectMessage", path, message, line }
+      : undefined;
   }
   // 5. The page.
   if (w1 === "page" && kernelFormTestAtEquals(state, first.end) >= 0) {
@@ -1112,7 +1195,9 @@ export function kernelFormTestParseExpect(state: FormTestParserState): FormTestE
     if (kernelFormTestLower(third.text) === "path") {
       kernelFormTestAddRef(state, "page", first.text, first.start, first.end);
       state.pos = third.end;
-      return kernelFormTestFinish(state) ? { kind: "expectOnPath", page: first.text, on: w2 === "on", line } : undefined;
+      return kernelFormTestFinish(state)
+        ? { kind: "expectOnPath", page: first.text, on: w2 === "on", line }
+        : undefined;
     }
   }
   // 8. What went out: `submitted <path> = <literal>`.
@@ -1147,7 +1232,13 @@ export function kernelFormTestParseExpect(state: FormTestParserState): FormTestE
     }
     const count = kernelFormTestTokenAt(state, state.pos);
     if (!/^\d{1,9}$/.test(count.text)) {
-      kernelFormTestFail(state, "expectedNumber", count.start, kernelFormTestSpanEnd(state, count), count.text === "" ? undefined : { token: count.text });
+      kernelFormTestFail(
+        state,
+        "expectedNumber",
+        count.start,
+        kernelFormTestSpanEnd(state, count),
+        count.text === "" ? undefined : { token: count.text }
+      );
       return undefined;
     }
     state.pos = count.end;
@@ -1305,14 +1396,24 @@ export function kernelFormTestParseExpectField(
       }
       kernelFormTestAddRef(state, "path", first.text, first.start, first.end);
       state.pos = third.end;
-      return kernelFormTestFinish(state) ? { kind: "expectState", path: first.text, state: "notEmpty", line } : undefined;
+      return kernelFormTestFinish(state)
+        ? { kind: "expectState", path: first.text, state: "notEmpty", line }
+        : undefined;
     }
     const checked = kernelFormTestParseExpectValue(state, first.text, first.start, first.end, first.end);
     if (checked !== undefined) {
       return checked.statement;
     }
-    if (kernelFormTestAtEquals(state, first.end) < 0 && !kernelFormTestAtNotEquals(state, first.end) && /^[A-Za-z]+$/.test(second.text) && !kernelFormTestIsFormulaWord(w2)) {
-      const probe = kernelParseFormula(kernelFormTestFormulaText(state.text.slice(first.start, state.end)), state.signatures);
+    if (
+      kernelFormTestAtEquals(state, first.end) < 0 &&
+      !kernelFormTestAtNotEquals(state, first.end) &&
+      /^[A-Za-z]+$/.test(second.text) &&
+      !kernelFormTestIsFormulaWord(w2)
+    ) {
+      const probe = kernelParseFormula(
+        kernelFormTestFormulaText(state.text.slice(first.start, state.end)),
+        state.signatures
+      );
       if (!probe.ok) {
         kernelFormTestFail(state, "badState", second.start, second.end, { word: second.text });
         return undefined;
@@ -1356,14 +1457,20 @@ export function kernelFormTestParseExpectValue(
   if (equals < 0 && !notEquals) {
     return undefined;
   }
-  const literal = kernelFormTestReadLiteral(state, equals >= 0 ? equals + 1 : kernelFormTestNextIndex(state, after) + 2, 0);
+  const literal = kernelFormTestReadLiteral(
+    state,
+    equals >= 0 ? equals + 1 : kernelFormTestNextIndex(state, after) + 2,
+    0
+  );
   if (literal.ok) {
     if (kernelFormTestNextIndex(state, literal.end) < state.end) {
       return undefined;
     }
     kernelFormTestAddRef(state, "path", path, start, end);
     state.pos = literal.end;
-    return { statement: { kind: "expectValue", path, op: equals >= 0 ? "eq" : "ne", value: literal.value, line: state.line } };
+    return {
+      statement: { kind: "expectValue", path, op: equals >= 0 ? "eq" : "ne", value: literal.value, line: state.line }
+    };
   }
   if (literal.lexical) {
     kernelFormTestFailLiteral(state, literal);
@@ -1373,7 +1480,10 @@ export function kernelFormTestParseExpectValue(
 }
 
 /** `expect <formula>`: the rest of the line from `from` goes to the formula parser; its paths become path refs. */
-export function kernelFormTestParseExpectFormula(state: FormTestParserState, from: number): FormTestExpectation | undefined {
+export function kernelFormTestParseExpectFormula(
+  state: FormTestParserState,
+  from: number
+): FormTestExpectation | undefined {
   const formula = state.text.slice(from, state.end);
   const result = kernelParseFormula(kernelFormTestFormulaText(formula), state.signatures);
   if (!result.ok) {

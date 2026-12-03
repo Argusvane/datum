@@ -16,7 +16,11 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function gridForm(configuration: Record<string, unknown> = {}, rules?: Record<string, unknown>, before: FormDefinition["root"][] = []): FormDefinition {
+function gridForm(
+  configuration: Record<string, unknown> = {},
+  rules?: Record<string, unknown>,
+  before: FormDefinition["root"][] = []
+): FormDefinition {
   return {
     id: "grid-form",
     version: "1.0.0",
@@ -39,7 +43,12 @@ function gridForm(configuration: Record<string, unknown> = {}, rules?: Record<st
               content: [
                 { id: "sku", type: "text", configuration: { label: "SKU", required: true } },
                 { id: "qty", type: "number", configuration: { label: "Quantity" } },
-                { id: "total", type: "number", configuration: { label: "Total", readOnly: true }, rules: { value: "row.qty * 2" } }
+                {
+                  id: "total",
+                  type: "number",
+                  configuration: { label: "Total", readOnly: true },
+                  rules: { value: "row.qty * 2" }
+                }
               ]
             }
           }
@@ -49,7 +58,9 @@ function gridForm(configuration: Record<string, unknown> = {}, rules?: Record<st
   };
 }
 
-function mount(configure: (element: DatumFormElement) => void = (element) => (element.definition = gridForm())): DatumFormElement {
+function mount(
+  configure: (element: DatumFormElement) => void = (element) => (element.definition = gridForm())
+): DatumFormElement {
   const element = document.createElement("datum-form") as DatumFormElement;
   configure(element);
   document.body.append(element);
@@ -84,7 +95,9 @@ describe("<datum-form> data grid rows", () => {
     action(form, "add").click();
     await until(() => rows(form).length === 2);
     await until(() => form.activeElement === skuInputs(form)[1]);
-    expect(skuInputs(form).map((input) => input.closest("[data-value-path]")!.getAttribute("data-value-path"))).toEqual(["items[0].sku", "items[1].sku"]);
+    expect(skuInputs(form).map((input) => input.closest("[data-value-path]")!.getAttribute("data-value-path"))).toEqual(
+      ["items[0].sku", "items[1].sku"]
+    );
   });
 
   it("removes a row and puts focus on the first control at that row position, else on Add", async () => {
@@ -115,15 +128,30 @@ describe("<datum-form> data grid rows", () => {
     await until(() => element.values["items[2].sku"] === "C");
     // Down from the first row: the moved row is in the middle, so its Move down is still enabled and keeps focus.
     press(action(form, "down", 0));
-    await until(() => skuInputs(form).map((input) => input.value).join("") === "BAC");
+    await until(
+      () =>
+        skuInputs(form)
+          .map((input) => input.value)
+          .join("") === "BAC"
+    );
     await until(() => form.activeElement === action(form, "down", 1));
     // Down again: the moved row is now last, its Move down is disabled, so its first control takes focus.
     press(action(form, "down", 1));
-    await until(() => skuInputs(form).map((input) => input.value).join("") === "BCA");
+    await until(
+      () =>
+        skuInputs(form)
+          .map((input) => input.value)
+          .join("") === "BCA"
+    );
     await until(() => form.activeElement === skuInputs(form)[2]);
     // Up from the last row: the moved row is in the middle and its Move up keeps focus.
     press(action(form, "up", 2));
-    await until(() => skuInputs(form).map((input) => input.value).join("") === "BAC");
+    await until(
+      () =>
+        skuInputs(form)
+          .map((input) => input.value)
+          .join("") === "BAC"
+    );
     await until(() => form.activeElement === action(form, "up", 1));
   });
 
@@ -135,7 +163,11 @@ describe("<datum-form> data grid rows", () => {
     const second = skuInputs(form)[1]!;
     type(second, "x");
     await until(() => element.values["items[1].sku"] === "x");
-    await until(() => (form.activeElement as HTMLElement | null)?.closest("[data-value-path]")?.getAttribute("data-value-path") === "items[1].sku");
+    await until(
+      () =>
+        (form.activeElement as HTMLElement | null)?.closest("[data-value-path]")?.getAttribute("data-value-path") ===
+        "items[1].sku"
+    );
     expect(element.values["items[0].sku"]).toBeUndefined();
   });
 
@@ -144,11 +176,15 @@ describe("<datum-form> data grid rows", () => {
     const form = await painted(element);
     const changes: Array<{ path: string | undefined; value: unknown; values: Record<string, unknown> }> = [];
     element.addEventListener("datum-change", (event) => {
-      const detail = (event as CustomEvent<{ path: string | undefined; value: unknown; values: Record<string, unknown> }>).detail;
+      const detail = (
+        event as CustomEvent<{ path: string | undefined; value: unknown; values: Record<string, unknown> }>
+      ).detail;
       changes.push({ path: detail.path, value: detail.value, values: detail.values });
     });
     type(form.querySelector<HTMLInputElement>('[data-value-path="items[0].qty"] input')!, "3");
-    form.querySelector<HTMLInputElement>('[data-value-path="items[0].qty"] input')!.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    form
+      .querySelector<HTMLInputElement>('[data-value-path="items[0].qty"] input')!
+      .dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
     await until(() => changes.some((change) => change.path === "items[0].qty"));
     changes.length = 0;
     action(form, "add").click();
@@ -159,7 +195,11 @@ describe("<datum-form> data grid rows", () => {
     const rowsValue = added.value as Array<Record<string, unknown>>;
     expect(rowsValue).toHaveLength(2);
     expect(rowsValue[0]).toMatchObject({ qty: 3, total: 6 });
-    expect(Object.keys(added.values).filter((key) => key.startsWith("items[1]")).sort()).toEqual(["items[1].qty", "items[1].sku", "items[1].total"]);
+    expect(
+      Object.keys(added.values)
+        .filter((key) => key.startsWith("items[1]"))
+        .sort()
+    ).toEqual(["items[1].qty", "items[1].sku", "items[1].total"]);
     expect(changes.filter((change) => change.path === "items")).toHaveLength(1);
   });
 
@@ -173,7 +213,9 @@ describe("<datum-form> data grid rows", () => {
     await element.validate();
     const entry = await (async () => {
       await until(() => form.querySelector('[role="alert"] a'));
-      return [...form.querySelectorAll<HTMLAnchorElement>('[role="alert"] a')].find((link) => link.textContent!.startsWith("Row 2"))!;
+      return [...form.querySelectorAll<HTMLAnchorElement>('[role="alert"] a')].find((link) =>
+        link.textContent!.startsWith("Row 2")
+      )!;
     })();
     expect(entry.textContent).toBe("Row 2: SKU: This field is required");
     entry.click();
@@ -251,7 +293,9 @@ describe("<datum-form> data grid rows", () => {
   it("sends focus for a cell error no row owns to the grid's Add button", async () => {
     const element = mount();
     const form = await painted(element);
-    element.runtime!.setErrors([{ code: "option.notAllowed", componentId: "sku", path: "items.sku", parameters: { keys: ["items[0].sku"] } }]);
+    element.runtime!.setErrors([
+      { code: "option.notAllowed", componentId: "sku", path: "items.sku", parameters: { keys: ["items[0].sku"] } }
+    ]);
     await until(() => form.querySelector('[data-container-id="items"] > fieldset > [role="alert"]'));
     element.renderer!.focusFirstError();
     // Focus goes to the error summary first (errorFocus "summary"); its entry then goes to the Add button.

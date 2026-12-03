@@ -85,7 +85,11 @@ export interface AgentAttachment<R extends FormRegistration> {
 export type FormAgentAttachment = AgentAttachment<FormRegistration>;
 export type BuilderAgentAttachment = AgentAttachment<BuilderRegistration>;
 
-function toolsDetail(binding: BindingState, target: "form" | "builder", registration: FormRegistration): DatumAgentToolsDetail {
+function toolsDetail(
+  binding: BindingState,
+  target: "form" | "builder",
+  registration: FormRegistration
+): DatumAgentToolsDetail {
   const access = registration.access();
   return {
     registered: binding.registered,
@@ -214,7 +218,13 @@ export function attach<R extends FormRegistration>(
       // The withdrawn registration's banner (a summary's Undo all, a stopped Allow again) goes with
       // it: its buttons are bound to a journal the registrar no longer holds.
       cleanup();
-      emit<DatumAgentToolsDetail>(element, "datum-agent-tools", { registered: false, tools: [], target, handle: registration.handle, access: "off" });
+      emit<DatumAgentToolsDetail>(element, "datum-agent-tools", {
+        registered: false,
+        tools: [],
+        target,
+        handle: registration.handle,
+        access: "off"
+      });
     }
   };
 }

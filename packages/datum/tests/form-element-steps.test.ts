@@ -31,13 +31,29 @@ function journey(): FormDefinition {
             configuration: {},
             children: {
               content: [
-                { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] } },
-                { id: "where", type: "step", configuration: { label: "Where you live" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City", required: true } }] } },
+                {
+                  id: "about",
+                  type: "step",
+                  configuration: { label: "About you" },
+                  children: {
+                    content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }]
+                  }
+                },
+                {
+                  id: "where",
+                  type: "step",
+                  configuration: { label: "Where you live" },
+                  children: {
+                    content: [{ id: "city", type: "text", configuration: { label: "City", required: true } }]
+                  }
+                },
                 {
                   id: "review",
                   type: "step",
                   configuration: { label: "Review" },
-                  children: { content: [{ id: "send", type: "button", configuration: { label: "Send", action: "submit" } }] }
+                  children: {
+                    content: [{ id: "send", type: "button", configuration: { label: "Send", action: "submit" } }]
+                  }
                 }
               ]
             }
@@ -60,15 +76,28 @@ async function paintedForm(element: DatumFormElement): Promise<ShadowRoot> {
   return element.renderer!.shadowRoot!;
 }
 
-const panels = (form: ShadowRoot) => Array.from(form.querySelectorAll<HTMLElement>("[data-step-panel]")).map((panel) => `${panel.dataset.stepPanel}:${panel.hidden ? "hidden" : "shown"}`);
-const statuses = (form: ShadowRoot) => Array.from(form.querySelectorAll<HTMLElement>("[data-step-status]")).map((entry) => entry.dataset.stepStatus);
+const panels = (form: ShadowRoot) =>
+  Array.from(form.querySelectorAll<HTMLElement>("[data-step-panel]")).map(
+    (panel) => `${panel.dataset.stepPanel}:${panel.hidden ? "hidden" : "shown"}`
+  );
+const statuses = (form: ShadowRoot) =>
+  Array.from(form.querySelectorAll<HTMLElement>("[data-step-status]")).map((entry) => entry.dataset.stepStatus);
 /** The progress line: the polite region that says which step of how many is showing. */
-const progress = (form: ShadowRoot): string => [...form.querySelectorAll('[aria-live="polite"]')].find((region) => /Step \d+ of \d+/.test(region.textContent ?? ""))?.textContent ?? "";
+const progress = (form: ShadowRoot): string =>
+  [...form.querySelectorAll('[aria-live="polite"]')].find((region) => /Step \d+ of \d+/.test(region.textContent ?? ""))
+    ?.textContent ?? "";
 /** The fields the form reports invalid (the state hook), by component id. */
-const invalidIds = (form: ShadowRoot): string[] => [...form.querySelectorAll<HTMLElement>("[data-component-id][data-invalid]")].map((field) => field.dataset.componentId!);
-const inSummary = (form: ShadowRoot): boolean => form.querySelector("[data-datum-summary]")?.contains(form.activeElement) === true;
+const invalidIds = (form: ShadowRoot): string[] =>
+  [...form.querySelectorAll<HTMLElement>("[data-component-id][data-invalid]")].map(
+    (field) => field.dataset.componentId!
+  );
+const inSummary = (form: ShadowRoot): boolean =>
+  form.querySelector("[data-datum-summary]")?.contains(form.activeElement) === true;
 /** A move is over once Continue and Back are no longer marked busy. */
-const moveOver = (form: ShadowRoot): Promise<void> => until(() => form.querySelector('[data-step-next][aria-disabled="true"], [data-step-prev][aria-disabled="true"]') === null);
+const moveOver = (form: ShadowRoot): Promise<void> =>
+  until(
+    () => form.querySelector('[data-step-next][aria-disabled="true"], [data-step-prev][aria-disabled="true"]') === null
+  );
 const isHeading = (element: Element | null): boolean => /^H[1-6]$/.test(element?.tagName ?? "");
 
 // A multi-step form navigates through the runtime, one step at a time.
@@ -135,7 +164,9 @@ describe("<datum-form> steps", () => {
     const builder = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     builder.definition = journey();
     document.body.append(builder);
-    const canvas = () => builder.builder?.shadowRoot?.querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot?: () => ShadowRoot | undefined }) | null;
+    const canvas = () =>
+      builder.builder?.shadowRoot?.querySelector("datum-builder-canvas") as
+        (HTMLElement & { previewRoot?: () => ShadowRoot | undefined }) | null;
     // The builder's first boot in a run loads its panels; give it room.
     await until(() => canvas()?.previewRoot?.()?.querySelector("[data-step-container]"), 15000);
     const preview = canvas()!.previewRoot!()!;
@@ -154,7 +185,9 @@ describe("<datum-form> steps", () => {
     await moveOver(preview);
     preview.querySelector<HTMLElement>('[data-step-select="about"]')!.click();
     await until(() => panels(preview).join() === "about:shown,where:hidden,review:hidden");
-    expect(preview.querySelector('[aria-current="step"] [data-step-select]')?.getAttribute("data-step-select")).toBe("about");
+    expect(preview.querySelector('[aria-current="step"] [data-step-select]')?.getAttribute("data-step-select")).toBe(
+      "about"
+    );
     expect(progress(preview)).toContain("Step 1 of 3");
     expect(preview.querySelector("[data-step-next]")).not.toBeNull();
   });
@@ -163,11 +196,14 @@ describe("<datum-form> steps", () => {
     const builder = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     builder.definition = journey();
     document.body.append(builder);
-    const canvas = () => builder.builder?.shadowRoot?.querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot?: () => ShadowRoot | undefined }) | null;
+    const canvas = () =>
+      builder.builder?.shadowRoot?.querySelector("datum-builder-canvas") as
+        (HTMLElement & { previewRoot?: () => ShadowRoot | undefined }) | null;
     await until(() => canvas()?.previewRoot?.()?.querySelector("[data-step-container]"), 15000);
     const preview = canvas()!.previewRoot!()!;
     const controller = builder.controller!;
-    const labelOf = (id: string) => preview.querySelector(`.db-node[data-component-id="${id}"] label`)?.textContent ?? "";
+    const labelOf = (id: string) =>
+      preview.querySelector(`.db-node[data-component-id="${id}"] label`)?.textContent ?? "";
 
     // The author opens the second step, then edits a component on the first: the repaint the
     // edit causes (a rebuild of the preview) leaves them where they were.
@@ -230,7 +266,12 @@ describe("<datum-form> tabs across a repaint", () => {
             {
               id: "sections",
               type: "tabs",
-              configuration: { tabs: [{ id: "tab_1", label: "First" }, { id: "tab_2", label: "Second" }] },
+              configuration: {
+                tabs: [
+                  { id: "tab_1", label: "First" },
+                  { id: "tab_2", label: "Second" }
+                ]
+              },
               children: {
                 tab_1: [{ id: "first", type: "text", configuration: { label: "First field" } }],
                 tab_2: [{ id: "second", type: "text", configuration: { label: "Second field" } }]
@@ -241,7 +282,8 @@ describe("<datum-form> tabs across a repaint", () => {
       }
     };
   }
-  const selectedTab = (form: ShadowRoot) => form.querySelector<HTMLElement>('[data-tab-select][aria-selected="true"]')?.dataset.tabSelect;
+  const selectedTab = (form: ShadowRoot) =>
+    form.querySelector<HTMLElement>('[data-tab-select][aria-selected="true"]')?.dataset.tabSelect;
 
   it("keeps the tab being typed on, the caret with it", async () => {
     const element = document.createElement("datum-form") as DatumFormElement;

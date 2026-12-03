@@ -19,7 +19,12 @@ const holder = (type: string): ComponentDefinition => ({
   capabilities: [],
   children: { slots: [{ id: "content", multiple: true }] }
 });
-const field = (type: string): ComponentDefinition => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: standardFieldCapabilities() });
+const field = (type: string): ComponentDefinition => ({
+  type,
+  version: "1.0.0",
+  createDefault: () => ({ id: type, type, configuration: {} }),
+  capabilities: standardFieldCapabilities()
+});
 const DEFINITIONS: ComponentDefinition[] = [holder("form"), holder("container"), field("text"), field("number")];
 
 function controller(): BuilderController {
@@ -37,17 +42,29 @@ function controller(): BuilderController {
             children: {
               content: [
                 { id: "amount", type: "number", configuration: { label: "Amount", dataKey: "items" } },
-                { id: "total", type: "number", configuration: { label: "Total" }, rules: { visibleWhen: "amount > 1" } as ComponentRules }
+                {
+                  id: "total",
+                  type: "number",
+                  configuration: { label: "Total" },
+                  rules: { visibleWhen: "amount > 1" } as ComponentRules
+                }
               ]
             }
           },
-          { id: "note", type: "text", configuration: { label: "Note" }, rules: { requiredWhen: "amount = 2 and total > 0", visibleWhen: "amount > 0" } as ComponentRules }
+          {
+            id: "note",
+            type: "text",
+            configuration: { label: "Note" },
+            rules: { requiredWhen: "amount = 2 and total > 0", visibleWhen: "amount > 0" } as ComponentRules
+          }
         ]
       }
     },
     componentDefinitions: DEFINITIONS,
     localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] },
-    translations: { fr: { components: { amount: { label: "Montant" }, total: { label: "Total" }, note: { label: "Remarque" } } } } as never
+    translations: {
+      fr: { components: { amount: { label: "Montant" }, total: { label: "Total" }, note: { label: "Remarque" } } }
+    } as never
   });
 }
 
@@ -79,7 +96,8 @@ function find(root: ComponentNode, id: string): ComponentNode | undefined {
   return undefined;
 }
 
-const configurationOf = (ctrl: BuilderController, id: string): Record<string, unknown> => find(ctrl.snapshot(), id)!.configuration as Record<string, unknown>;
+const configurationOf = (ctrl: BuilderController, id: string): Record<string, unknown> =>
+  find(ctrl.snapshot(), id)!.configuration as Record<string, unknown>;
 
 /** Undoes every step the history holds, checks the start, redoes them all, checks the end. */
 function undoAllAndBack(ctrl: BuilderController, start: string): void {

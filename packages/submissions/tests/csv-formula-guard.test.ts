@@ -29,7 +29,13 @@ function record(values: Record<string, unknown>, extra: Partial<SubmissionRecord
     formVersion: "1.0.0",
     receivedAt: "2026-09-13T09:00:00.000Z",
     status: "accepted",
-    document: { versionContext: { form: { id: "survey", version: "1.0.0" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } }, submission: { locale: "en", values } },
+    document: {
+      versionContext: {
+        form: { id: "survey", version: "1.0.0" },
+        client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+      },
+      submission: { locale: "en", values }
+    },
     digest: "d-r1",
     submissionKey: "k-r1",
     locale: "en",

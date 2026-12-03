@@ -5,7 +5,11 @@ import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { DATUM_FORM_HOST_TAG, defineDatumFormHostElement, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  DATUM_FORM_HOST_TAG,
+  defineDatumFormHostElement,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 import type { DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
 
 /*
@@ -34,7 +38,12 @@ function runtimeOf(print?: Record<string, unknown>): FormRuntime {
           {
             id: "sections",
             type: "tabs",
-            configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] },
+            configuration: {
+              tabs: [
+                { id: "a", label: "A" },
+                { id: "b", label: "B" }
+              ]
+            },
             children: {
               a: [{ id: "email", type: "text", configuration: { label: "Email" } }],
               b: [{ id: "phone", type: "text", configuration: { label: "Phone" } }]
@@ -57,8 +66,10 @@ function hostWith(runtime: FormRuntime, parent: Element = document.body): DatumF
   return host;
 }
 
-const inner = (host: DatumFormHostElement): DatumFormRendererElement => host.shadowRoot!.querySelector("datum-form-renderer") as DatumFormRendererElement;
-const press = (host: DatumFormHostElement, selector: string): void => host.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+const inner = (host: DatumFormHostElement): DatumFormRendererElement =>
+  host.shadowRoot!.querySelector("datum-form-renderer") as DatumFormRendererElement;
+const press = (host: DatumFormHostElement, selector: string): void =>
+  host.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 const tabsSelected = (renderer: DatumFormRendererElement): string =>
   [...renderer.shadowRoot!.querySelectorAll('[role="tab"]')].map((tab) => tab.getAttribute("aria-selected")).join(",");
 

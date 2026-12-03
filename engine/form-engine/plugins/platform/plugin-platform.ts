@@ -12,7 +12,10 @@ import type { DataSourceProviderRegistry } from "../../data/providers/data-sourc
 import type { ComponentRegistry } from "../../registry/components/component-registry.js";
 import type { DataSourceRegistry } from "../../registry/data-sources/data-source-registry.js";
 import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
-import type { BuilderThemeDefinition, BuilderThemeRegistry } from "../../builder/web-component/builder-theme-registry.js";
+import type {
+  BuilderThemeDefinition,
+  BuilderThemeRegistry
+} from "../../builder/web-component/builder-theme-registry.js";
 import type { PdfThemeDefinition } from "../../render/pdf/pdf-theme-defaults.js";
 import type { PdfThemeRegistry } from "../../render/pdf/pdf-theme-registry.js";
 import type { ValidatorRegistry } from "../../registry/validators/validator-registry.js";
@@ -87,7 +90,15 @@ function snapshotRegistry(registry: object): Array<[Held, Held]> {
   const out: Array<[Held, Held]> = [];
   for (const value of Object.values(registry)) {
     if (value instanceof Map) {
-      out.push([value, new Map([...value].map(([key, entry]) => [key, Array.isArray(entry) ? [...entry] : entry instanceof Map ? new Map(entry) : entry]))]);
+      out.push([
+        value,
+        new Map(
+          [...value].map(([key, entry]) => [
+            key,
+            Array.isArray(entry) ? [...entry] : entry instanceof Map ? new Map(entry) : entry
+          ])
+        )
+      ]);
     } else if (value instanceof Set) {
       out.push([value, new Set(value)]);
     }
@@ -141,17 +152,11 @@ export class PluginPlatform {
     return versions;
   }
 
-  private checkCompatibility(
-    plugin: FormPlugin,
-    context: PluginContext
-  ): string | undefined {
+  private checkCompatibility(plugin: FormPlugin, context: PluginContext): string | undefined {
     if (plugin.environments && !plugin.environments.includes(context.environment)) {
       return `plugin does not support environment "${context.environment}"`;
     }
-    if (
-      plugin.engineRange &&
-      !satisfies(this.policy.engineVersion ?? ENGINE_VERSION, plugin.engineRange)
-    ) {
+    if (plugin.engineRange && !satisfies(this.policy.engineVersion ?? ENGINE_VERSION, plugin.engineRange)) {
       return `engine ${this.policy.engineVersion ?? ENGINE_VERSION} does not satisfy ${plugin.engineRange}`;
     }
     return undefined;

@@ -176,10 +176,7 @@ export class FormStateStore {
    * stays consistent with the collection runtime after a structural row op
    * (add / remove / reorder). Marks the collection path dirty.
    */
-  public replaceCollectionValues(
-    collectionPath: string,
-    rows: ReadonlyArray<Record<string, unknown>>
-  ): void {
+  public replaceCollectionValues(collectionPath: string, rows: ReadonlyArray<Record<string, unknown>>): void {
     // A row field's key is `collectionPath[<digits>].field`: found by prefix and a digit run,
     // not a pattern built and run against every key of the form.
     const prefix = `${collectionPath}[`;

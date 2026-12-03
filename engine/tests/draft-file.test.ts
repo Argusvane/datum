@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  parseDraftFile,
-  serializeDraftFile
-} from "../form-engine/persistence/file-draft/draft-file.js";
+import { parseDraftFile, serializeDraftFile } from "../form-engine/persistence/file-draft/draft-file.js";
 
 describe("draft file serialization", () => {
   it("serializes deterministically", () => {
@@ -14,7 +11,14 @@ describe("draft file serialization", () => {
       runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
       locale: "fr-CA",
       values: { b: 2, a: 1 },
-      state: { mode: "wizard" as const, currentStep: "s1", touched: ["a"], dirty: ["a"], visitedSteps: ["s1"], completedSteps: [] },
+      state: {
+        mode: "wizard" as const,
+        currentStep: "s1",
+        touched: ["a"],
+        dirty: ["a"],
+        visitedSteps: ["s1"],
+        completedSteps: []
+      },
       updatedAt: 1
     };
 
@@ -54,7 +58,16 @@ describe("draft file serialization", () => {
     });
 
     const parsed = JSON.parse(payload) as { values: Record<string, unknown> & { z: Record<string, unknown> } };
-    expect(Object.keys(parsed)).toEqual(["formId", "formVersion", "id", "locale", "runtime", "state", "updatedAt", "values"]);
+    expect(Object.keys(parsed)).toEqual([
+      "formId",
+      "formVersion",
+      "id",
+      "locale",
+      "runtime",
+      "state",
+      "updatedAt",
+      "values"
+    ]);
     expect(Object.keys(parsed.values)).toEqual(["B", "_x", "a", "b", "z", "\u00e9"]);
     expect(Object.keys(parsed.values.z)).toEqual(["Y", "y"]);
   });

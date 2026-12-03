@@ -42,7 +42,11 @@ export const ENGINE_VALIDATION_CODES: ReadonlyArray<ValidationCodeDescription> =
   // Raised by the validation kernel alone: an attachment whose declared size is negative or not a whole number.
   { code: "fileSize", label: "A file declares a size no file has", parameters: ["file", "size"] },
   // Inline bytes much larger than the declared size.
-  { code: "file.sizeMismatch", label: "A file holds more bytes than it declares", parameters: ["file", "size", "actual"] },
+  {
+    code: "file.sizeMismatch",
+    label: "A file holds more bytes than it declares",
+    parameters: ["file", "size", "actual"]
+  },
   // A file answer is attachments, and no more than the field takes.
   { code: "file", label: "The answer is not an uploaded file", parameters: [] },
   { code: "fileCount", label: "More files than the field takes", parameters: ["count", "maxFiles"] },
@@ -132,8 +136,10 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
   "journey.exit": "You cannot send this form with these answers.",
   "journey.unknown": "This version of the form cannot be sent. Reload the page and try again.",
   "wasm.values-missing": "Your answers could not be checked. Try again.",
-  "fold.unsettled": "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
-  "map.unsettled": "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
+  "fold.unsettled":
+    "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
+  "map.unsettled":
+    "Your answers could not be checked: some questions depend on each other. Change an answer and try again.",
   "validator.failed": "This answer could not be checked. Try again later.",
   rule: "Check this answer",
   "rows.min": "Too few rows: add at least {min}.",
@@ -146,7 +152,14 @@ export const DEFAULT_VALIDATION_MESSAGES: Readonly<Record<string, string>> = {
  * `setErrors`) keeps it over the built-in sentence; the built-in only stands where nothing else
  * words the code. The other engine codes are the engine's to word (see {@link resolveValidationMessage}).
  */
-const HOST_WORDED_CODES: ReadonlySet<string> = new Set(["required", "minLength", "maxLength", "pattern", "fileType", "maxFileSize"]);
+const HOST_WORDED_CODES: ReadonlySet<string> = new Set([
+  "required",
+  "minLength",
+  "maxLength",
+  "pattern",
+  "fileType",
+  "maxFileSize"
+]);
 
 /**
  * The engine's own sentence for `code` in `locale`, or `undefined` for a code it does not word:
@@ -158,7 +171,9 @@ export function defaultValidationMessage(code: string, locale: string, words?: E
   if (!Object.prototype.hasOwnProperty.call(DEFAULT_VALIDATION_MESSAGES, code)) {
     return undefined;
   }
-  return engineWord(addressOf.engineMessage(code), code, locale, words, "messages") ?? DEFAULT_VALIDATION_MESSAGES[code];
+  return (
+    engineWord(addressOf.engineMessage(code), code, locale, words, "messages") ?? DEFAULT_VALIDATION_MESSAGES[code]
+  );
 }
 
 /**
@@ -179,7 +194,10 @@ function isLocalizedText(value: unknown): value is LocalizedText {
   return typeof value === "string" || (isRecord(value) && typeof value.default === "string");
 }
 
-function parseMessages(value: unknown, accepts: (text: unknown) => text is LocalizedText): ValidationMessageCatalog | undefined {
+function parseMessages(
+  value: unknown,
+  accepts: (text: unknown) => text is LocalizedText
+): ValidationMessageCatalog | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -224,7 +242,10 @@ export interface MessageTranslation {
  * so a catalog layered from several owners holds finished text. `undefined` when the
  * configuration authors nothing usable.
  */
-export function readValidationMessages(configuration: unknown, translate?: MessageTranslation): ValidationMessageCatalog | undefined {
+export function readValidationMessages(
+  configuration: unknown,
+  translate?: MessageTranslation
+): ValidationMessageCatalog | undefined {
   if (!isRecord(configuration)) {
     return undefined;
   }
@@ -233,13 +254,23 @@ export function readValidationMessages(configuration: unknown, translate?: Messa
     const { ownerId, locale, sources } = translate;
     for (const [code, text] of Object.entries(catalog) as Array<[string, string]>) {
       const address = ownerId === undefined ? addressOf.formMessage(code) : addressOf.message(ownerId, code);
-      Object.defineProperty(catalog, code, { value: resolveText(text, address, locale, sources), enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(catalog, code, {
+        value: resolveText(text, address, locale, sources),
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
     }
   }
   if (catalog.pattern === undefined && typeof configuration.patternMessage === "string") {
     catalog.pattern =
       translate && translate.ownerId !== undefined
-        ? resolveText(configuration.patternMessage, addressOf.component(translate.ownerId, "patternMessage"), translate.locale, translate.sources)
+        ? resolveText(
+            configuration.patternMessage,
+            addressOf.component(translate.ownerId, "patternMessage"),
+            translate.locale,
+            translate.sources
+          )
         : configuration.patternMessage;
   }
   return Object.keys(catalog).length > 0 ? catalog : undefined;
@@ -312,8 +343,7 @@ export function resolveValidationMessage(
   // with holes.
   // The exception is a field's declared limits (`HOST_WORDED_CODES`): a message one of those
   // carries was written for it (a pattern's, a host's `setErrors`), so it outranks the built-in.
-  const engineFits =
-    engine !== undefined && !/\{[A-Za-z_][A-Za-z0-9_]*\}/.test(interpolate(engine, error.parameters));
+  const engineFits = engine !== undefined && !/\{[A-Za-z_][A-Za-z0-9_]*\}/.test(interpolate(engine, error.parameters));
   const text = HOST_WORDED_CODES.has(error.code)
     ? (resolved ?? error.message ?? (engineFits ? engine : parameterless(error.code)) ?? error.code)
     : ENGINE_CODE_SET.has(error.code)

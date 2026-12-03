@@ -156,7 +156,9 @@ describe("parseBuilderFeatures", () => {
 
   it("words every token in the summary, the opt-in one as such", () => {
     expect(Object.keys(BUILDER_FEATURE_SUMMARY).sort()).toEqual([...BUILDER_FEATURES].sort());
-    expect(BUILDER_FEATURE_SUMMARY.agent).toBe("the agent tools (WebMCP) over the builder, a lazy chunk; opt-in, not part of all");
+    expect(BUILDER_FEATURE_SUMMARY.agent).toBe(
+      "the agent tools (WebMCP) over the builder, a lazy chunk; opt-in, not part of all"
+    );
   });
 });
 
@@ -258,15 +260,30 @@ describe("builderSides: the list is the master, a hidden workspace only restrict
   });
 
   it("the journeys side follows the list and the hidden workspaces alone", () => {
-    expect(builderSides({ features: parseBuilderFeatures("journeys"), pdf: undefined, hiddenWorkspaces: [] }).journeys).toBe(true);
-    expect(builderSides({ features: parseBuilderFeatures("journeys"), pdf: undefined, hiddenWorkspaces: ["journeys"] }).journeys).toBe(false);
-    expect(builderSides({ features: parseBuilderFeatures("pdf"), pdf: undefined, hiddenWorkspaces: [] }).journeys).toBe(false);
-    expect(builderSides({ features: parseBuilderFeatures("-journeys"), pdf: undefined, hiddenWorkspaces: [] })).toEqual({ pdf: true, journeys: false });
+    expect(
+      builderSides({ features: parseBuilderFeatures("journeys"), pdf: undefined, hiddenWorkspaces: [] }).journeys
+    ).toBe(true);
+    expect(
+      builderSides({ features: parseBuilderFeatures("journeys"), pdf: undefined, hiddenWorkspaces: ["journeys"] })
+        .journeys
+    ).toBe(false);
+    expect(builderSides({ features: parseBuilderFeatures("pdf"), pdf: undefined, hiddenWorkspaces: [] }).journeys).toBe(
+      false
+    );
+    expect(builderSides({ features: parseBuilderFeatures("-journeys"), pdf: undefined, hiddenWorkspaces: [] })).toEqual(
+      { pdf: true, journeys: false }
+    );
   });
 
   it("has both sides without a list", () => {
-    expect(builderSides({ features: undefined, pdf: undefined, hiddenWorkspaces: [] })).toEqual({ pdf: true, journeys: true });
-    expect(builderSides({ features: undefined, pdf: undefined, hiddenWorkspaces: ["pdf", "journeys"] })).toEqual({ pdf: false, journeys: false });
+    expect(builderSides({ features: undefined, pdf: undefined, hiddenWorkspaces: [] })).toEqual({
+      pdf: true,
+      journeys: true
+    });
+    expect(builderSides({ features: undefined, pdf: undefined, hiddenWorkspaces: ["pdf", "journeys"] })).toEqual({
+      pdf: false,
+      journeys: false
+    });
     expect(warn).not.toHaveBeenCalled();
   });
 

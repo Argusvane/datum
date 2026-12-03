@@ -29,7 +29,14 @@ import { collectFormReferences, formNodeAt } from "../references/collect-form.js
 import { collectJourneyReferences } from "../references/collect-journeys.js";
 import { collectPdfReferences } from "../references/collect-pdf.js";
 import { applyDocumentEdits, type DocumentEdit } from "../references/document-edits.js";
-import { answerPathReads, referenceReadsRemoval, removalOf, textWithout, textsOf, type Removal } from "../references/removal.js";
+import {
+  answerPathReads,
+  referenceReadsRemoval,
+  removalOf,
+  textWithout,
+  textsOf,
+  type Removal
+} from "../references/removal.js";
 import { clearPrintSlotReferences } from "../references/rewrite-print.js";
 import type { Reference, ReferenceKindId } from "../references/reference-types.js";
 
@@ -106,7 +113,12 @@ export interface TestDependent {
 export type Dependent = RuleDependent | JourneyDependent | PdfDependent | PrintDependent | TestDependent;
 
 /** The kinds of a scenario's reference that name a component or its data, as the test runner reads them; a `pluck` key and a page, journey or language name none. */
-const TEST_KINDS: ReadonlySet<ReferenceKindId> = new Set(["test-path", "test-collection", "test-row-key", "test-formula-read"]);
+const TEST_KINDS: ReadonlySet<ReferenceKindId> = new Set([
+  "test-path",
+  "test-collection",
+  "test-row-key",
+  "test-formula-read"
+]);
 
 /** What each owner holds once the references to a component are cleared. `undefined` blocks: unchanged. */
 export interface WithoutDependents {
@@ -139,7 +151,12 @@ const PDF_WHERE: Partial<Record<ReferenceKindId, PdfDependent["where"]>> = {
 };
 
 /** The kinds of a template layout's sources: listed by the list they are in, for a layout whose kind is `template`. */
-const PDF_SOURCE_KINDS: ReadonlySet<ReferenceKindId> = new Set(["pdf-source-component", "pdf-source-path", "pdf-source-template", "pdf-source-expression"]);
+const PDF_SOURCE_KINDS: ReadonlySet<ReferenceKindId> = new Set([
+  "pdf-source-component",
+  "pdf-source-path",
+  "pdf-source-template",
+  "pdf-source-expression"
+]);
 
 /** The order a layout's dependents are listed in: its condition, its tree's bound nodes, their texts, their computed texts, a template's fields, its areas. */
 const PDF_ORDER: readonly PdfDependent["where"][] = ["when", "node", "text", "expression", "field", "area"];
@@ -161,7 +178,10 @@ function nameOfText(value: unknown): string | undefined {
  * layout's sources are looked at for a layout whose kind is `template`.
  */
 function readersOf(source: DependentsSource, removal: Removal): Reference[] {
-  const references = collectPdfReferences(source.pdf, collectJourneyReferences(source.journey, collectFormReferences(source.root)));
+  const references = collectPdfReferences(
+    source.pdf,
+    collectJourneyReferences(source.journey, collectFormReferences(source.root))
+  );
   return references.filter((reference) => {
     if (reference.kind === "rule") {
       return !removal.ids.has(reference.site.nodeId!) && referenceReadsRemoval(reference, removal);
@@ -173,7 +193,9 @@ function readersOf(source: DependentsSource, removal: Removal): Reference[] {
       return JOURNEY_WHERE[reference.kind] !== undefined && referenceReadsRemoval(reference, removal);
     }
     if (reference.site.document === "pdf") {
-      const listed = PDF_WHERE[reference.kind] !== undefined || (PDF_SOURCE_KINDS.has(reference.kind) && reference.site.layout?.kind === "template");
+      const listed =
+        PDF_WHERE[reference.kind] !== undefined ||
+        (PDF_SOURCE_KINDS.has(reference.kind) && reference.site.layout?.kind === "template");
       return listed && referenceReadsRemoval(reference, removal);
     }
     return false;
@@ -195,21 +217,38 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
   const out: Dependent[] = [];
   // A page lists each kind of reference once; a layout lists its condition, then its tree, then its mappings.
   const pages = new Map<string, { base: Omit<JourneyDependent, "where">; wheres: Set<JourneyDependent["where"]> }>();
-  const layouts = new Map<number, { layoutId: string; layoutName: string; found: Array<{ where: PdfDependent["where"]; detail: string | undefined }> }>();
+  const layouts = new Map<
+    number,
+    { layoutId: string; layoutName: string; found: Array<{ where: PdfDependent["where"]; detail: string | undefined }> }
+  >();
   const bands = new Set<PrintDependent["band"]>();
   for (const reference of readersOf(source, removal)) {
     const { site } = reference;
     if (reference.kind === "print-slot") {
       bands.add(site.path[2] as PrintDependent["band"]);
     } else if (reference.kind === "rule") {
-      out.push({ kind: "rule", componentId: site.nodeId!, name: nameOfNode(formNodeAt(source.root, site.path)), rule: site.property! });
+      out.push({
+        kind: "rule",
+        componentId: site.nodeId!,
+        name: nameOfNode(formNodeAt(source.root, site.path)),
+        rule: site.property!
+      });
     } else if (site.document === "journeys") {
       const key = JSON.stringify([site.journey!.index, site.page!.index]);
       let page = pages.get(key);
       if (!page) {
         const journeyId = site.journey!.id;
         const pageId = site.page!.id;
-        page = { base: { kind: "journey", journeyId, journeyName: nameOfText(site.journey!.name) ?? journeyId, pageId, pageName: nameOfText(site.page!.title) ?? pageId }, wheres: new Set() };
+        page = {
+          base: {
+            kind: "journey",
+            journeyId,
+            journeyName: nameOfText(site.journey!.name) ?? journeyId,
+            pageId,
+            pageName: nameOfText(site.page!.title) ?? pageId
+          },
+          wheres: new Set()
+        };
         pages.set(key, page);
       }
       page.wheres.add(JOURNEY_WHERE[reference.kind]!);
@@ -222,7 +261,15 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
         layouts.set(layoutSite.index, layout);
       }
       const where = PDF_WHERE[reference.kind] ?? (site.binding!.list === "fields" ? "field" : "area");
-      layout.found.push({ where, detail: where === "when" ? undefined : where === "node" || where === "text" || where === "expression" ? site.nodeId : site.binding!.name });
+      layout.found.push({
+        where,
+        detail:
+          where === "when"
+            ? undefined
+            : where === "node" || where === "text" || where === "expression"
+              ? site.nodeId
+              : site.binding!.name
+      });
     }
   }
   // The header and footer, once each, before the journeys: they are the form's own.
@@ -238,7 +285,13 @@ export function dependentsOf(source: DependentsSource, componentId: string): Dep
   for (const layout of [...layouts.entries()].sort(([a], [b]) => a - b).map(([, entry]) => entry)) {
     for (const where of PDF_ORDER) {
       for (const found of layout.found.filter((entry) => entry.where === where)) {
-        out.push({ kind: "pdf", layoutId: layout.layoutId, layoutName: layout.layoutName, where, ...(found.detail !== undefined ? { detail: found.detail } : {}) });
+        out.push({
+          kind: "pdf",
+          layoutId: layout.layoutId,
+          layoutName: layout.layoutName,
+          where,
+          ...(found.detail !== undefined ? { detail: found.detail } : {})
+        });
       }
     }
   }
@@ -288,12 +341,25 @@ export function withoutDependents(source: DependentsSource, componentId: string)
   }
   for (const { node, keys } of dropped.values()) {
     const kept = Object.entries(node.rules as ComponentRules).filter(([key]) => !keys.has(key));
-    rules.push({ componentId: node.id, rules: kept.length === 0 ? undefined : (Object.fromEntries(kept) as ComponentRules) });
+    rules.push({
+      componentId: node.id,
+      rules: kept.length === 0 ? undefined : (Object.fromEntries(kept) as ComponentRules)
+    });
   }
-  const journey = applyDocumentEdits(source.journey, readers.filter((reference) => reference.site.document === "journeys").map(journeyClearing));
-  const pdf = applyDocumentEdits(source.pdf, readers.filter((reference) => reference.site.document === "pdf").flatMap((reference) => pdfClearing(reference, removal)));
+  const journey = applyDocumentEdits(
+    source.journey,
+    readers.filter((reference) => reference.site.document === "journeys").map(journeyClearing)
+  );
+  const pdf = applyDocumentEdits(
+    source.pdf,
+    readers
+      .filter((reference) => reference.site.document === "pdf")
+      .flatMap((reference) => pdfClearing(reference, removal))
+  );
   // The header and footer lose the placeholders that read it (`clearPrintSlotReferences`).
-  const print = readers.some((reference) => reference.kind === "print-slot") ? clearPrintSlotReferences(source.root, undefined, (path) => answerPathReads(path, removal)).print : undefined;
+  const print = readers.some((reference) => reference.kind === "print-slot")
+    ? clearPrintSlotReferences(source.root, undefined, (path) => answerPathReads(path, removal)).print
+    : undefined;
   return {
     rules,
     ...(journey !== source.journey && journey !== undefined ? { journey } : {}),
@@ -347,11 +413,19 @@ function pdfClearing(reference: Reference, removal: Removal): DocumentEdit[] {
       // The block prints its own text again, as it does with no expression.
       return [{ path, op: "delete" }];
     case "pdf-text":
-      return [{ path, op: "set", value: textWithout(reference.target.type === "template" ? reference.target.text : undefined, removal.ids) }];
+      return [
+        {
+          path,
+          op: "set",
+          value: textWithout(reference.target.type === "template" ? reference.target.text : undefined, removal.ids)
+        }
+      ];
     case "pdf-source-template": {
       const text = textWithout(reference.target.type === "template" ? reference.target.text : undefined, removal.ids);
       // A fill left with no words fills nothing (the designer reads blank text as no source): unmapped too.
-      return textsOf(text).some((entry) => entry.trim() !== "") ? [{ path, op: "set", value: text }] : [{ path: path.slice(0, -2), op: "drop" }];
+      return textsOf(text).some((entry) => entry.trim() !== "")
+        ? [{ path, op: "set", value: text }]
+        : [{ path: path.slice(0, -2), op: "drop" }];
     }
     default:
       // A component, path or formula source: the mapping or area goes.

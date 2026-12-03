@@ -45,9 +45,7 @@ export function readHtmlTag(configuration: unknown): string {
     return "div";
   }
   const tag = (configuration as { tag?: unknown }).tag;
-  return typeof tag === "string" && HTML_BLOCK_TAG_SET.has(tag.toLowerCase())
-    ? tag.toLowerCase()
-    : "div";
+  return typeof tag === "string" && HTML_BLOCK_TAG_SET.has(tag.toLowerCase()) ? tag.toLowerCase() : "div";
 }
 
 /**
@@ -117,14 +115,7 @@ const SELF_CLOSING_TAGS: ReadonlySet<string> = new Set(["br", "col", "hr", "img"
  * binding, and `cssClass` (plus the binding's own CSS) is the supported route to styling — see
  * the `cssClass` capability.
  */
-const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set([
-  "class",
-  "id",
-  "title",
-  "dir",
-  "lang",
-  "role"
-]);
+const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set(["class", "id", "title", "dir", "lang", "role"]);
 
 /** Per-element attributes, beyond the global ones. */
 const ELEMENT_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
@@ -238,8 +229,7 @@ const NAMED_REFERENCES: Readonly<Record<string, string>> = {
 function decodeCharacterReferences(value: string): string {
   return value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);?/gi, (match: string, body: string) => {
     if (body.startsWith("#")) {
-      const codePoint =
-        body[1]?.toLowerCase() === "x" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      const codePoint = body[1]?.toLowerCase() === "x" ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
       return Number.isFinite(codePoint) && codePoint > 0 && codePoint <= 0x10ffff
         ? String.fromCodePoint(codePoint)
         : "";
@@ -440,16 +430,13 @@ function keepAttribute(tag: string, attribute: ParsedAttribute): boolean {
     return false;
   }
   const allowed =
-    GLOBAL_ATTRIBUTES.has(name) ||
-    ELEMENT_ATTRIBUTES[tag]?.has(name) === true ||
-    name.startsWith("aria-");
+    GLOBAL_ATTRIBUTES.has(name) || ELEMENT_ATTRIBUTES[tag]?.has(name) === true || name.startsWith("aria-");
   if (!allowed) {
     return false;
   }
   if (URL_ATTRIBUTES.has(name)) {
     return (
-      attribute.value !== undefined &&
-      isSafeUrl(attribute.value, tag === "img" && name === "src" ? "image" : "link")
+      attribute.value !== undefined && isSafeUrl(attribute.value, tag === "img" && name === "src" ? "image" : "link")
     );
   }
   return true;
@@ -459,8 +446,7 @@ function serializeTag(tag: ParsedTag): string {
   // A link that opens a new tab never hands the page it came from to the tab it opens: the
   // author's own `rel` is rewritten to carry `noopener` and `noreferrer` whatever else it says,
   // and loses `opener`, which would give the new tab `window.opener` again.
-  const guardsLink =
-    tag.name === "a" && tag.attributes.some((attribute) => attribute.name === "target");
+  const guardsLink = tag.name === "a" && tag.attributes.some((attribute) => attribute.name === "target");
   const attributes = tag.attributes
     .filter((attribute) => !(guardsLink && attribute.name === "rel"))
     .filter((attribute) => keepAttribute(tag.name, attribute))

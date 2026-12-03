@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import { defineDatumFormRendererElement, DATUM_FORM_RENDERER_TAG, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  defineDatumFormRendererElement,
+  DATUM_FORM_RENDERER_TAG,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
 
 /**
  * The print pipeline is a chunk the renderer loads on the first `print()`, as the PDF service is.
@@ -37,11 +41,19 @@ function runtime(): FormRuntime {
   const definition = {
     id: "f",
     version: "1",
-    root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+    root: {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    }
   };
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition as never, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+  return new FormRuntime(definition as never, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([])
+  });
 }
 
 describe("the renderer without its print pipeline chunk", () => {

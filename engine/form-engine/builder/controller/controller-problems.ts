@@ -4,7 +4,12 @@
  * component and keeps the answer for a revision.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
-import { kernelStructureLimitsInverted, kernelStructureMessage, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
+import {
+  kernelStructureLimitsInverted,
+  kernelStructureMessage,
+  kernelStructureNameMax,
+  kernelStructureVersionMax
+} from "../../core/expressions/definition-structure.js";
 import { isPrototypeName } from "../../core/tree/prototype-names.js";
 import { validationCodesRaisedBy } from "../../validation/core/field-constraints.js";
 import { ENGINE_VALIDATION_CODES } from "../../core/localization/validation-messages.js";
@@ -19,7 +24,13 @@ import { kernelParseFormula } from "../../core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../../core/expressions/function-table.js";
 import { ruleText } from "../property-editor/rule-source.js";
 import { formulaErrorText } from "../logic/builder-texts.js";
-import { SCOPE_DATA_PROPERTY, rowBoundOf, renameDataProblem, checkDataKeyFor, checkScopeDataFor } from "./controller-data-paths.js";
+import {
+  SCOPE_DATA_PROPERTY,
+  rowBoundOf,
+  renameDataProblem,
+  checkDataKeyFor,
+  checkScopeDataFor
+} from "./controller-data-paths.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { isPlainObject, canonicalJson, getNestedValue } from "./controller-property-paths.js";
 import { ancestorsOf } from "./controller-tree-shape.js";
@@ -74,7 +85,9 @@ export function invertedLimitNotes(node: ComponentNode): BuilderNote[] {
   const code = "component.limits.inverted";
   const message = kernelStructureMessage(code, undefined);
   const notes: BuilderNote[] = [];
-  if (kernelStructureLimitsInverted(node.type, { minLength: configuration.minLength, maxLength: configuration.maxLength })) {
+  if (
+    kernelStructureLimitsInverted(node.type, { minLength: configuration.minLength, maxLength: configuration.maxLength })
+  ) {
     notes.push({ target: "maxLength", message, severity: "warning", code });
   }
   if (kernelStructureLimitsInverted(node.type, { min: configuration.min, max: configuration.max })) {
@@ -138,7 +151,10 @@ export function problemsOf(controller: ControllerInternals, componentId: string 
     // problem), but every edit by that id reaches the first only, so the id box
     // says so until a draft gives the twin an id of its own.
     if (twins > 1 && (draft === undefined || draft.id.trim() === componentId)) {
-      problems.push({ target: "id", message: `${twins} components have the id "${componentId}"; give each an id of its own (edits by this id reach the first one only).` });
+      problems.push({
+        target: "id",
+        message: `${twins} components have the id "${componentId}"; give each an id of its own (edits by this id reach the first one only).`
+      });
     }
   }
   const cssProblem = controller.checkCssClassesFor(componentId).error;
@@ -216,7 +232,8 @@ export function nestingProblemsFor(controller: ControllerInternals, componentId:
   // The component's record (three levels per ancestor, the root's at 1), then `configuration`
   // or `rules`, then the setting or rule itself.
   const holder = 3 * controller.editor.componentTree().ancestorsOf(componentId).length + 2;
-  const words = (what: string) => `The value for "${what}" nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`;
+  const words = (what: string) =>
+    `The value for "${what}" nests more than ${NESTING_MAX} levels deep, counted from the form's root (rules, settings and components together).`;
   const problems: BuilderProblem[] = [];
   for (const [key, value] of Object.entries(isPlainObject(draft.configuration) ? draft.configuration : {})) {
     if (nestsPast(value, NESTING_MAX - holder)) {
@@ -294,7 +311,12 @@ export function refuseReservedPageId(controller: ControllerInternals, before: un
 }
 
 /** Throws, before any step is made, when a write to the root would repeat a part id the committed chrome did not ({@link chromeIdProblemsFor}). */
-export function refuseRepeatedChromeId(controller: ControllerInternals, componentId: string, before: unknown, after: unknown): void {
+export function refuseRepeatedChromeId(
+  controller: ControllerInternals,
+  componentId: string,
+  before: unknown,
+  after: unknown
+): void {
   if (componentId !== controller.rootId()) {
     return;
   }
@@ -374,7 +396,10 @@ export function ruleProblemsFor(controller: ControllerInternals, componentId: st
     }
     const parsed = kernelParseFormula(text, formulaFunctionSignatures());
     if (!parsed.ok && parsed.code !== "unknownFunction") {
-      problems.push({ target: `rules:${path}`, message: formulaErrorText(parsed.code, parsed.params, controller.builderWords().options()) });
+      problems.push({
+        target: `rules:${path}`,
+        message: formulaErrorText(parsed.code, parsed.params, controller.builderWords().options())
+      });
     }
   }
   for (const [key, rule] of Object.entries((draft.rules ?? {}) as Record<string, unknown>)) {
@@ -387,7 +412,10 @@ export function ruleProblemsFor(controller: ControllerInternals, componentId: st
     }
     const parsed = kernelParseFormula(text, formulaFunctionSignatures());
     if (!parsed.ok && parsed.code !== "unknownFunction") {
-      problems.push({ target: `rules:${key}`, message: formulaErrorText(parsed.code, parsed.params, controller.builderWords().options()) });
+      problems.push({
+        target: `rules:${key}`,
+        message: formulaErrorText(parsed.code, parsed.params, controller.builderWords().options())
+      });
     }
   }
   return problems;
@@ -408,7 +436,8 @@ export function hookProblemsFor(controller: ControllerInternals, componentId: st
   const changes = (target: string): boolean =>
     target === "id"
       ? draft.id.trim() !== node.id
-      : JSON.stringify(getNestedValue(draft.configuration, target) ?? null) !== JSON.stringify(getNestedValue(node.configuration, target) ?? null);
+      : JSON.stringify(getNestedValue(draft.configuration, target) ?? null) !==
+        JSON.stringify(getNestedValue(node.configuration, target) ?? null);
   return hook(edited, controller.editor.snapshot(), componentId)
     .filter((problem) => changes(problem.target))
     .map((problem) => ({ target: problem.target, message: problem.message }));
@@ -444,7 +473,9 @@ export function notesOf(controller: ControllerInternals, componentId: string | u
     ...unwordedErrorNotes(controller, edited, tree, componentId),
     ...tabLabelNotes(controller, edited),
     ...invertedLimitNotes(edited),
-    ...(controller.drawingSource !== undefined ? controller.drawingNotes(controller.composeInspectorModel(edited), componentId) : [])
+    ...(controller.drawingSource !== undefined
+      ? controller.drawingNotes(controller.composeInspectorModel(edited), componentId)
+      : [])
   ];
 }
 
@@ -461,7 +492,10 @@ export function tabLabelNotes(controller: ControllerInternals, edited: Component
   Object.keys(edited.children ?? {}).forEach((slotId, index) => {
     const caption = descriptors.find((tab) => tab.id === slotId)?.label;
     if (typeof caption !== "string" || caption.trim() === "") {
-      notes.push({ message: controller.builderWords().text("i18n.tab.noLabel", { n: index + 1 }), severity: "warning" });
+      notes.push({
+        message: controller.builderWords().text("i18n.tab.noLabel", { n: index + 1 }),
+        severity: "warning"
+      });
     }
   });
   return notes;
@@ -474,7 +508,12 @@ export function tabLabelNotes(controller: ControllerInternals, edited: Component
  * it, which apply to it too. Under the messages box; the engine's wording stands in on the
  * form meanwhile.
  */
-export function unwordedErrorNotes(controller: ControllerInternals, edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderNote[] {
+export function unwordedErrorNotes(
+  controller: ControllerInternals,
+  edited: ComponentNode,
+  tree: ComponentNode,
+  componentId: string
+): BuilderNote[] {
   if (controller.chosenBindingObject()?.unwordedErrors !== "noted" || edited.type === FORM_ROOT_COMPONENT_TYPE) {
     return [];
   }
@@ -484,11 +523,16 @@ export function unwordedErrorNotes(controller: ControllerInternals, edited: Comp
     return [];
   }
   const worded = (value: unknown): boolean =>
-    typeof value === "string" ? value.trim() !== "" : value !== undefined && value !== null && typeof value === "object";
-  const configurationOf = (node: ComponentNode): Record<string, unknown> => (node.configuration ?? {}) as Record<string, unknown>;
+    typeof value === "string"
+      ? value.trim() !== ""
+      : value !== undefined && value !== null && typeof value === "object";
+  const configurationOf = (node: ComponentNode): Record<string, unknown> =>
+    (node.configuration ?? {}) as Record<string, unknown>;
   const catalogs = [edited, ...ancestorsOf(tree, componentId)].map((node) => configurationOf(node).messages);
   const authored = (code: string): boolean =>
-    catalogs.some((catalog) => catalog !== null && typeof catalog === "object" && worded((catalog as Record<string, unknown>)[code])) ||
+    catalogs.some(
+      (catalog) => catalog !== null && typeof catalog === "object" && worded((catalog as Record<string, unknown>)[code])
+    ) ||
     (code === "pattern" && worded(configurationOf(edited).patternMessage));
   const unworded = raised.filter((code) => !authored(code));
   if (unworded.length === 0) {

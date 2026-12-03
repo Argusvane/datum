@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createDatumDateAdapter, normalizeDatePartOrder, parseIsoDateParts } from "../form-engine/render/live/datum/date.js";
+import {
+  createDatumDateAdapter,
+  normalizeDatePartOrder,
+  parseIsoDateParts
+} from "../form-engine/render/live/datum/date.js";
 import { createNumberAdapter, createTextAdapter } from "../form-engine/render/live/datum/text-fields.js";
 import { resolveFieldOptions } from "../form-engine/render/live/datum/field-scaffold.js";
 import { createBinding, definitionOf, runtimeOf, settled, quiet, unmountAll, wrapper } from "./live-chrome-harness.js";
@@ -40,9 +44,11 @@ const box = (facts: Partial<ControlFacts>): ControlFacts => ({
   autocomplete: null,
   ...facts
 });
-const form = (...children: Array<ReturnType<typeof dateField> | Record<string, unknown>>) => definitionOf(children as never);
+const form = (...children: Array<ReturnType<typeof dateField> | Record<string, unknown>>) =>
+  definitionOf(children as never);
 
-const part = (root: ShadowRoot, name: string): HTMLInputElement => wrapper(root, "born").querySelector(`[data-value-part="${name}"]`) as HTMLInputElement;
+const part = (root: ShadowRoot, name: string): HTMLInputElement =>
+  wrapper(root, "born").querySelector(`[data-value-part="${name}"]`) as HTMLInputElement;
 const typeIn = (element: HTMLInputElement, value: string): void => {
   element.value = value;
   element.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -58,14 +64,33 @@ describe("date: the browser's own box", () => {
     const runtime = runtimeOf(definition);
     runtime.setValue("born", "2024-03-07");
     const m = await mountDatum(definition, { runtime, date: { control: "native" } });
-    const native = { type: "date", id: "born", name: "Date of birth *", required: "true", min: "2020-01-01", max: "2030-12-31" };
-    expect(controlFacts(m.root)).toEqual([box({ ...native, describedBy: ["born__description"], describedText: ["For example, 7 3 2024"], value: "2024-03-07" })]);
+    const native = {
+      type: "date",
+      id: "born",
+      name: "Date of birth *",
+      required: "true",
+      min: "2020-01-01",
+      max: "2030-12-31"
+    };
+    expect(controlFacts(m.root)).toEqual([
+      box({
+        ...native,
+        describedBy: ["born__description"],
+        describedText: ["For example, 7 3 2024"],
+        value: "2024-03-07"
+      })
+    ]);
     await runtime.validate();
     runtime.setValue("born", "");
     await runtime.validate();
     await settled(m.form);
     expect(controlFacts(m.root)).toEqual([
-      box({ ...native, describedBy: ["born__description", "born__error"], describedText: ["For example, 7 3 2024", "This field is required"], invalid: "true" })
+      box({
+        ...native,
+        describedBy: ["born__description", "born__error"],
+        describedText: ["For example, 7 3 2024", "This field is required"],
+        invalid: "true"
+      })
     ]);
     expect(alertsOf(m.root)).toEqual(["This field is required"]);
   });
@@ -77,7 +102,7 @@ describe("date: the browser's own box", () => {
     typeIn(box, "2024-03-07");
     await settled(m.form);
     expect(m.runtime.state().values["born"]).toBe("2024-03-07");
-    expect(m.root.querySelector('[data-value-part]')).toBeNull();
+    expect(m.root.querySelector("[data-value-part]")).toBeNull();
   });
 });
 
@@ -93,14 +118,25 @@ describe("date: three boxes", () => {
       box({ id: "born__month", name: "Month", value: "03", inputMode: "numeric" }),
       box({ id: "born__year", name: "Year", value: "2024", inputMode: "numeric" })
     ]);
-    expect(groupFacts(m.root)).toEqual([{ legend: "Date of birth *", name: "Date of birth *", describedBy: ["born__description"], describedText: ["For example, 7 3 2024"], invalid: "false" }]);
+    expect(groupFacts(m.root)).toEqual([
+      {
+        legend: "Date of birth *",
+        name: "Date of birth *",
+        describedBy: ["born__description"],
+        describedText: ["For example, 7 3 2024"],
+        invalid: "false"
+      }
+    ]);
     expect(controlFacts(m.root).map((c) => [c.id, c.name, c.value, c.inputMode])).toEqual([
       ["born__day", "Day", "07", "numeric"],
       ["born__month", "Month", "03", "numeric"],
       ["born__year", "Year", "2024", "numeric"]
     ]);
     // The legend names the group with the required mark; the description is the group's.
-    expect(groupFacts(m.root)[0]).toMatchObject({ legend: "Date of birth *", describedText: ["For example, 7 3 2024"] });
+    expect(groupFacts(m.root)[0]).toMatchObject({
+      legend: "Date of birth *",
+      describedText: ["For example, 7 3 2024"]
+    });
   });
 
   it("draws an error with the group invalid, each part described by the message, one alert", async () => {
@@ -109,10 +145,25 @@ describe("date: three boxes", () => {
     const m = await mountDatum(form(dateField()), { runtime });
     await runtime.validate();
     await settled(m.form);
-    const errored = { describedBy: ["born__error"], describedText: ["This field is required"], invalid: "true", inputMode: "numeric" };
-    expect(controlFacts(m.root)).toEqual([box({ ...errored, id: "born__day", name: "Day" }), box({ ...errored, id: "born__month", name: "Month" }), box({ ...errored, id: "born__year", name: "Year" })]);
+    const errored = {
+      describedBy: ["born__error"],
+      describedText: ["This field is required"],
+      invalid: "true",
+      inputMode: "numeric"
+    };
+    expect(controlFacts(m.root)).toEqual([
+      box({ ...errored, id: "born__day", name: "Day" }),
+      box({ ...errored, id: "born__month", name: "Month" }),
+      box({ ...errored, id: "born__year", name: "Year" })
+    ]);
     expect(groupFacts(m.root)).toEqual([
-      { legend: "Date of birth *", name: "Date of birth *", describedBy: ["born__description", "born__error"], describedText: ["For example, 7 3 2024", "This field is required"], invalid: "true" }
+      {
+        legend: "Date of birth *",
+        name: "Date of birth *",
+        describedBy: ["born__description", "born__error"],
+        describedText: ["For example, 7 3 2024", "This field is required"],
+        invalid: "true"
+      }
     ]);
     expect(alertsOf(m.root)).toEqual(["This field is required"]);
     expect(controlFacts(m.root).every((c) => c.invalid === "true" && c.describedBy.includes("born__error"))).toBe(true);
@@ -145,8 +196,19 @@ describe("date: three boxes", () => {
 describe("date: the seams", () => {
   it("draws the parts in the order the locale gives, and a select of month names for the month", async () => {
     quiet();
-    const order = (locale: string) => (locale === "en" ? (["month", "day", "year"] as const) : (["day", "month", "year"] as const));
-    const m = await mountDatum(form(dateField()), { date: { order, month: "select", monthLabel: "numbered", sizes: { year: 5 }, partClass: (name) => `width-${name}`, autocomplete: "bday", partHints: true } });
+    const order = (locale: string) =>
+      locale === "en" ? (["month", "day", "year"] as const) : (["day", "month", "year"] as const);
+    const m = await mountDatum(form(dateField()), {
+      date: {
+        order,
+        month: "select",
+        monthLabel: "numbered",
+        sizes: { year: 5 },
+        partClass: (name) => `width-${name}`,
+        autocomplete: "bday",
+        partHints: true
+      }
+    });
     const runtime = m.runtime;
     runtime.setValue("born", "2024-03-07");
     await settled(m.form);
@@ -154,7 +216,11 @@ describe("date: the seams", () => {
     expect(ids).toEqual(["born__month", "born__day", "born__year"]);
     const month = m.root.querySelector("select") as HTMLSelectElement;
     expect(month.value).toBe("03");
-    expect(Array.from(month.options).map((o) => o.textContent).slice(0, 3)).toEqual(["Select a month", "01 - January", "02 - February"]);
+    expect(
+      Array.from(month.options)
+        .map((o) => o.textContent)
+        .slice(0, 3)
+    ).toEqual(["Select a month", "01 - January", "02 - February"]);
     expect(month.getAttribute("autocomplete")).toBe("bday-month");
     expect(part(m.root, "year").getAttribute("size")).toBe("5");
     expect(m.root.querySelector(".width-day")).not.toBeNull();
@@ -191,13 +257,22 @@ describe("date: the seams", () => {
 
   it("follows the field order the binding gives, and puts a group's error under its legend when asked", async () => {
     quiet();
-    const m = await mountDatum(form(dateField()), { fields: { fieldOrder: ["label", "control", "description", "error"], controls: { groupError: "afterLegend" } } });
+    const m = await mountDatum(form(dateField()), {
+      fields: { fieldOrder: ["label", "control", "description", "error"], controls: { groupError: "afterLegend" } }
+    });
     await m.runtime.validate();
     await settled(m.form);
     const fieldset = m.root.querySelector("fieldset") as HTMLElement;
-    const kinds = Array.from(fieldset.children).map((child) => child.className.split(" ")[0] || child.tagName.toLowerCase());
+    const kinds = Array.from(fieldset.children).map(
+      (child) => child.className.split(" ")[0] || child.tagName.toLowerCase()
+    );
     // afterLegend: label, error, control, description.
-    expect(kinds).toEqual(["datum-form__label", "datum-form__error", "datum-form__date-parts", "datum-form__description"]);
+    expect(kinds).toEqual([
+      "datum-form__label",
+      "datum-form__error",
+      "datum-form__date-parts",
+      "datum-form__description"
+    ]);
   });
 
   it("carries the ARIA states as the design system's controls say", async () => {
@@ -306,7 +381,11 @@ describe("date: the writes", () => {
     const m = await mountDatum(definition, { runtime, mode: "readonly", date: { month: "select" } });
     // Read-only is never disabled: the boxes are readonly, the select is aria-readonly.
     expect(controlFacts(m.root).every((c) => !c.disabled)).toBe(true);
-    expect(controlFacts(m.root).filter((c) => c.tag === "input").every((c) => c.readOnly)).toBe(true);
+    expect(
+      controlFacts(m.root)
+        .filter((c) => c.tag === "input")
+        .every((c) => c.readOnly)
+    ).toBe(true);
     const month = part(m.root, "month") as unknown as HTMLSelectElement;
     expect(month.getAttribute("aria-readonly")).toBe("true");
     const key = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
@@ -344,7 +423,14 @@ describe("number: the composed DOM", () => {
     const runtime = runtimeOf(definition);
     runtime.setValue("qty", 4);
     const m = await mountDatum(definition, { runtime, fields: { controls: { number: "number" } } });
-    const quantity = { id: "qty", name: "Quantity *", describedBy: ["qty__description"], describedText: ["How many"], required: "true", value: "4" };
+    const quantity = {
+      id: "qty",
+      name: "Quantity *",
+      describedBy: ["qty__description"],
+      describedText: ["How many"],
+      required: "true",
+      value: "4"
+    };
     expect(controlFacts(m.root)).toEqual([box({ ...quantity, type: "number", min: "1", max: "10" })]);
     expect(Array.from(m.root.querySelectorAll(".datum-form__affix")).map((a) => a.textContent)).toEqual(["#", "units"]);
     expect(wrapper(m.root, "qty").getAttribute("data-kind")).toBe("number");
@@ -363,7 +449,17 @@ describe("number: the composed DOM", () => {
     await runtime.validate();
     await settled(m.form);
     expect(controlFacts(m.root)).toEqual([
-      box({ type: "number", id: "qty", name: "Quantity *", describedBy: ["qty__description", "qty__error"], describedText: ["How many", "This field is required"], invalid: "true", required: "true", min: "1", max: "10" })
+      box({
+        type: "number",
+        id: "qty",
+        name: "Quantity *",
+        describedBy: ["qty__description", "qty__error"],
+        describedText: ["How many", "This field is required"],
+        invalid: "true",
+        required: "true",
+        min: "1",
+        max: "10"
+      })
     ]);
     expect(alertsOf(m.root)).toEqual(["This field is required"]);
     expect(textOf(m.root.querySelector("label"))).toContain("Quantity");

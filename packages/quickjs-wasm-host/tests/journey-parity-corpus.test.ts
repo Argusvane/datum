@@ -50,10 +50,11 @@ const HOSTILE = ["constructor", "__proto__", "toString", "hasOwnProperty", "valu
 
 function gen(seed: number, simple: boolean): Case {
   const r = rng(seed);
-  const pick = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const pick = <T>(xs: T[]): T => xs[Math.floor(r() * xs.length)] as T;
   const n = 3 + Math.floor(r() * 5);
   const ids: string[] = [];
-  for (let i = 0; i < n; i += 1) ids.push(simple && r() < 0.15 ? pick(HOSTILE.filter((h) => !ids.includes(h))) : "f" + i);
+  for (let i = 0; i < n; i += 1)
+    ids.push(simple && r() < 0.15 ? pick(HOSTILE.filter((h) => !ids.includes(h))) : "f" + i);
   const fields: Case["fields"] = [];
   const nodes: ComponentNode[] = [];
   const keyOf: Record<string, string> = {};
@@ -79,7 +80,12 @@ function gen(seed: number, simple: boolean): Case {
   if (!simple && n >= 4 && r() < 0.5) {
     const a = nodes[1] as ComponentNode;
     const b = nodes[2] as ComponentNode;
-    const box: ComponentNode = { id: "box", type: "container", configuration: {}, children: { content: [a, b] } } as ComponentNode;
+    const box: ComponentNode = {
+      id: "box",
+      type: "container",
+      configuration: {},
+      children: { content: [a, b] }
+    } as ComponentNode;
     content.push(nodes[0] as ComponentNode, box, ...nodes.slice(3));
     units.push(ids[0] as string, "box", ...ids.slice(3));
     for (const id of [a.id, b.id]) {
@@ -93,7 +99,8 @@ function gen(seed: number, simple: boolean): Case {
   content.push({ id: "bye", type: "html", configuration: {} } as ComponentNode);
   const nPages = 2 + Math.floor(r() * 4);
   const pageIds: string[] = [];
-  for (let i = 0; i < nPages; i += 1) pageIds.push(simple && r() < 0.1 ? pick(HOSTILE.filter((h) => !pageIds.includes(h))) : "p" + i);
+  for (let i = 0; i < nPages; i += 1)
+    pageIds.push(simple && r() < 0.1 ? pick(HOSTILE.filter((h) => !pageIds.includes(h))) : "p" + i);
   const pages: Journey["pages"] = pageIds.map((id) => ({ id, components: [] as string[] })) as Journey["pages"];
   for (const u of units) {
     const roll = r();
@@ -124,7 +131,11 @@ function gen(seed: number, simple: boolean): Case {
   if (r() < 0.15) {
     pages.push({ id: "gone", kind: "exit", components: ["bye"] } as any);
   }
-  const journey: Journey = { id: "j", pages, ...(r() < 0.5 ? { offPathValues: pick(["retain", "clear", "exclude-from-submission"]) as any } : {}) } as Journey;
+  const journey: Journey = {
+    id: "j",
+    pages,
+    ...(r() < 0.5 ? { offPathValues: pick(["retain", "clear", "exclude-from-submission"]) as any } : {})
+  } as Journey;
   const form: FormDefinition = {
     id: "fz",
     version: "1",
@@ -134,7 +145,13 @@ function gen(seed: number, simple: boolean): Case {
   } as unknown as FormDefinition;
   const values: Record<string, unknown> = {};
   for (const id of ids) {
-    if (r() < 0.75) Object.defineProperty(values, keyOf[id] as string, { value: pick(["a", "b", "ab", ""]), enumerable: true, writable: true, configurable: true });
+    if (r() < 0.75)
+      Object.defineProperty(values, keyOf[id] as string, {
+        value: pick(["a", "b", "ab", ""]),
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
   }
   const pageFields: Record<string, string[]> = Object.create(null);
   for (const page of pages) pageFields[page.id] = ((page as any).components as string[]).filter((c) => ids.includes(c));
@@ -146,12 +163,21 @@ function oracle(c: Case) {
   const view: Record<string, unknown> = Object.create(null);
   const own: Record<string, string[]> = Object.create(null);
   const placed = new Set<string>();
-  for (const [p, fs] of Object.entries(c.pageFields)) for (const f of fs) { (own[f] ??= []).push(p); placed.add(f); }
+  for (const [p, fs] of Object.entries(c.pageFields))
+    for (const f of fs) {
+      (own[f] ??= []).push(p);
+      placed.add(f);
+    }
   const pending = new Set<string>();
-  for (const f of c.fields) { if (!placed.has(f.id)) view[f.id] = Object.hasOwn(c.values, f.id) ? c.values[f.id] : undefined; else pending.add(f.id); }
+  for (const f of c.fields) {
+    if (!placed.has(f.id)) view[f.id] = Object.hasOwn(c.values, f.id) ? c.values[f.id] : undefined;
+    else pending.add(f.id);
+  }
   const pages = c.journey.pages as any[];
   const idx = new Map<string, number>();
-  pages.forEach((p, i) => { if (!idx.has(p.id)) idx.set(p.id, i); });
+  pages.forEach((p, i) => {
+    if (!idx.has(p.id)) idx.set(p.id, i);
+  });
   const test = (when: string) => {
     const [, p, v] = /^(\S+) = "(.*)"$/.exec(when) as RegExpExecArray;
     return Object.hasOwn(view, p as string) && view[p as string] === v;
@@ -163,8 +189,15 @@ function oracle(c: Case) {
     const page = pages[i];
     // Every page the walk reaches is on the path, one with nothing of the form on it included.
     onPath.push(page.id);
-    for (const f of [...pending]) if (own[f]!.includes(page.id)) { view[f] = Object.hasOwn(c.values, f) ? c.values[f] : undefined; pending.delete(f); }
-    if (page.kind === "exit") { end = "exit"; break; }
+    for (const f of [...pending])
+      if (own[f]!.includes(page.id)) {
+        view[f] = Object.hasOwn(c.values, f) ? c.values[f] : undefined;
+        pending.delete(f);
+      }
+    if (page.kind === "exit") {
+      end = "exit";
+      break;
+    }
     let next = i + 1;
     for (const route of page.routes ?? []) {
       const t = route.to === "$end" ? pages.length : idx.get(route.to);
@@ -179,7 +212,10 @@ function oracle(c: Case) {
   return { onPath, end, off };
 }
 
-const envelope = { form: { id: "fz", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } };
+const envelope = {
+  form: { id: "fz", version: "1" },
+  client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+};
 
 function runtimeVerdict(form: FormDefinition, values: Record<string, unknown>) {
   const modes = new SubmissionModeRegistry();
@@ -194,9 +230,12 @@ function runtimeVerdict(form: FormDefinition, values: Record<string, unknown>) {
     for (const [k, v] of Object.entries(values)) rt.setValue(k, v);
     return rt;
   };
-  return { started: () => make().journeyView() !== undefined, submit: () => make().submit("submit", envelope as never), send: () => make().submit("send", envelope as never) };
+  return {
+    started: () => make().journeyView() !== undefined,
+    submit: () => make().submit("submit", envelope as never),
+    send: () => make().submit("send", envelope as never)
+  };
 }
-
 
 // ---- Calculations that read later pages ----
 // Random journeys with 1-3 chained calculations, page and route conditions over fields and
@@ -205,11 +244,12 @@ function runtimeVerdict(form: FormDefinition, values: Record<string, unknown>) {
 // agreeing on both sides, in-process == QuickJS byte for byte on a slice, and a filler who forges
 // the derived values gets the honest verdict.
 const SYMBOL: Record<string, string> = { gt: ">", lt: "<", eq: "=", add: "+", subtract: "-", multiply: "*" };
-const bin = (operator: string, left: string | number, right: string | number): string => `${left} ${SYMBOL[operator]} ${right}`;
+const bin = (operator: string, left: string | number, right: string | number): string =>
+  `${left} ${SYMBOL[operator]} ${right}`;
 
 function genCalc(seed: number, rich: boolean) {
   const r = rng(seed);
-  const pick = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)] as T;
+  const pick = <T>(xs: T[]): T => xs[Math.floor(r() * xs.length)] as T;
   const fields = Array.from({ length: 3 + Math.floor(r() * 3) }, (_, i) => "n" + i);
   const calcs = Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => "c" + i);
   const nodes: ComponentNode[] = [];
@@ -227,7 +267,12 @@ function genCalc(seed: number, rich: boolean) {
     const a = pick(reads);
     const b = pick(reads);
     const op = pick(["add", "subtract", "multiply"]);
-    nodes.push({ id, type: "number", configuration: { required: false }, rules: { value: r() < 0.3 ? bin(op, a, 2) : bin(op, a, b) } } as never);
+    nodes.push({
+      id,
+      type: "number",
+      configuration: { required: false },
+      rules: { value: r() < 0.3 ? bin(op, a, 2) : bin(op, a, b) }
+    } as never);
     reads.push(id);
   }
   nodes.push({ id: "tail", type: "text", configuration: { required: false } } as never);
@@ -243,12 +288,23 @@ function genCalc(seed: number, rich: boolean) {
     // the one it was with those conditions left out.
     if (i > 0 && r() < 0.6) void [pick(["gt", "lt", "eq"]), pick(reads), pick([0, 1, 2, 3, 4, 5, 6])];
     if (r() < 0.3) {
-      p.routes = [{ ...(r() < 0.8 ? { when: bin("gt", pick(reads), pick([1, 2, 3])) } : {}), to: pick([...pages.map((x) => x.id), "$end"]) }];
+      p.routes = [
+        {
+          ...(r() < 0.8 ? { when: bin("gt", pick(reads), pick([1, 2, 3])) } : {}),
+          to: pick([...pages.map((x) => x.id), "$end"])
+        }
+      ];
     }
   });
-  const journey = { id: "j", pages, ...(r() < 0.4 ? { offPathValues: pick(["retain", "clear", "exclude-from-submission"]) } : {}) } as unknown as Journey;
+  const journey = {
+    id: "j",
+    pages,
+    ...(r() < 0.4 ? { offPathValues: pick(["retain", "clear", "exclude-from-submission"]) } : {})
+  } as unknown as Journey;
   const form = {
-    id: "fz", version: "1", schemaVersion: "1",
+    id: "fz",
+    version: "1",
+    schemaVersion: "1",
     root: { id: "form", type: "form", configuration: {}, children: { content: nodes } } as ComponentNode,
     journey: { journeys: [journey] }
   } as unknown as FormDefinition;
@@ -264,7 +320,10 @@ describe("journey fold corpus", async () => {
   const inProc = new InProcessWasmHostAdapter().instantiate([], abi);
   const quick = await new QuickJsWasmHostAdapter().instantiate([], abi);
   const ctx = (c: Case, values: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
-    abi.serializeContext({ formId: "fz", values, locale: "en", form: c.form.root, journey: c.journey, ...extra } as never, WasmValidationHost.STRICT_POLICY);
+    abi.serializeContext(
+      { formId: "fz", values, locale: "en", form: c.form.root, journey: c.journey, ...extra } as never,
+      WasmValidationHost.STRICT_POLICY
+    );
 
   it("A+B: oracle (rule-free) and in-process vs QuickJS byte-for-byte, 300 cases x 3 unknown modes", async () => {
     const bad: string[] = [];
@@ -292,7 +351,13 @@ describe("journey fold corpus", async () => {
           const empty = !has || values[f.id] === "";
           const hasReq = errIds.some((e) => e.startsWith(f.id + ":") && e.endsWith(":required"));
           const expectReq = f.required && empty && !o.off(f.id);
-          if (hasReq !== expectReq) { if (process.env.J1_DUMP === "A" + seed) console.log(JSON.stringify({ values, journey: c.journey, fields: c.fields, o, errIds, outv: out.values })); bad.push(`A seed ${seed} required ${f.id} got ${hasReq} want ${expectReq}`); }
+          if (hasReq !== expectReq) {
+            if (process.env.J1_DUMP === "A" + seed)
+              console.log(
+                JSON.stringify({ values, journey: c.journey, fields: c.fields, o, errIds, outv: out.values })
+              );
+            bad.push(`A seed ${seed} required ${f.id} got ${hasReq} want ${expectReq}`);
+          }
           // withheld off-path under the default or "exclude"; journey offPathValues decides
           const stored = out.values !== undefined && Object.hasOwn(out.values, f.id) && out.values[f.id] !== undefined;
           if (out.values !== undefined && o.off(f.id) && has) {
@@ -314,28 +379,74 @@ describe("journey fold corpus", async () => {
       const c = gen(seed, false);
       const fold = kernelFoldSubmission(c.form.root, c.values, c.journey);
       // Harness artefacts: an empty path starts no journey in the browser (it falls back to the whole form); an exit path submits nothing.
-      if ((fold.trace?.pages.length ?? 0) === 0) { skippedEmpty += 1; continue; }
+      if ((fold.trace?.pages.length ?? 0) === 0) {
+        skippedEmpty += 1;
+        continue;
+      }
       const rt = runtimeVerdict(c.form, c.values);
-      if (!rt.started()) { notStarted += 1; continue; }
+      if (!rt.started()) {
+        notStarted += 1;
+        continue;
+      }
       const submitted = await rt.submit();
       const browserErrors = submitted.errors.map((e) => `${e.componentId ?? "-"}:${e.code}`).sort();
       let sent: Record<string, unknown>;
       let fromEnvelope = true;
-      if (submitted.accepted && submitted.canonicalSubmission) sent = submitted.canonicalSubmission.submission.values as Record<string, unknown>;
+      if (submitted.accepted && submitted.canonicalSubmission)
+        sent = submitted.canonicalSubmission.submission.values as Record<string, unknown>;
       else {
         const u = await rt.send();
         if (u.canonicalSubmission) sent = u.canonicalSubmission.submission.values as Record<string, unknown>;
-        else { sent = c.values; fromEnvelope = false; }
+        else {
+          sent = c.values;
+          fromEnvelope = false;
+        }
       }
       const out = abi.deserializeOutcome(await quick.run(ctx(c, sent)));
-      const serverErrors = out.errors.filter((e) => (e.severity ?? "error") === "error").map((e) => `${e.componentId ?? "-"}:${e.code}`).sort();
+      const serverErrors = out.errors
+        .filter((e) => (e.severity ?? "error") === "error")
+        .map((e) => `${e.componentId ?? "-"}:${e.code}`)
+        .sort();
       const serverAccepted = serverErrors.length === 0 && out.values !== undefined;
-      if (!fromEnvelope) { if (serverAccepted) bad.push(`C seed ${seed} exit accepted`); continue; }
-      if (serverAccepted !== submitted.accepted || (JSON.stringify(serverErrors) !== JSON.stringify(browserErrors))) {
-        if (process.env.J1_DUMP === String(seed)) console.log(JSON.stringify({ values: c.values, sent, journey: c.journey, root: c.form.root, outErr: out.errors, outVals: out.values }, null, 1));
-        bad.push(`C seed ${seed} browser=${submitted.accepted}${JSON.stringify(browserErrors)} server=${serverAccepted}${JSON.stringify(serverErrors)} fromEnvelope=${fromEnvelope}`);
+      if (!fromEnvelope) {
+        if (serverAccepted) bad.push(`C seed ${seed} exit accepted`);
+        continue;
+      }
+      if (serverAccepted !== submitted.accepted || JSON.stringify(serverErrors) !== JSON.stringify(browserErrors)) {
+        if (process.env.J1_DUMP === String(seed))
+          console.log(
+            JSON.stringify(
+              {
+                values: c.values,
+                sent,
+                journey: c.journey,
+                root: c.form.root,
+                outErr: out.errors,
+                outVals: out.values
+              },
+              null,
+              1
+            )
+          );
+        bad.push(
+          `C seed ${seed} browser=${submitted.accepted}${JSON.stringify(browserErrors)} server=${serverAccepted}${JSON.stringify(serverErrors)} fromEnvelope=${fromEnvelope}`
+        );
       } else if (serverAccepted && JSON.stringify(out.values) !== JSON.stringify(sent)) {
-        if (process.env.J1_DUMP === String(seed)) console.log(JSON.stringify({ values: c.values, sent, journey: c.journey, root: c.form.root, outErr: out.errors, outVals: out.values }, null, 1));
+        if (process.env.J1_DUMP === String(seed))
+          console.log(
+            JSON.stringify(
+              {
+                values: c.values,
+                sent,
+                journey: c.journey,
+                root: c.form.root,
+                outErr: out.errors,
+                outVals: out.values
+              },
+              null,
+              1
+            )
+          );
         bad.push(`C seed ${seed} values differ`);
       }
     }
@@ -346,7 +457,8 @@ describe("journey fold corpus", async () => {
     it(`D: calculations reading later pages (${rich ? "rich" : "plain"}): browser == server == QuickJS, forged calculations dropped, N=300`, async () => {
       const bad: string[] = [];
       const strip = (o: unknown) => JSON.parse(JSON.stringify(o ?? null)) as Record<string, unknown>;
-      const sorted = (o: unknown) => JSON.stringify(Object.fromEntries(Object.entries(strip(o)).sort(([a], [b]) => a.localeCompare(b))));
+      const sorted = (o: unknown) =>
+        JSON.stringify(Object.fromEntries(Object.entries(strip(o)).sort(([a], [b]) => a.localeCompare(b))));
       let compared = 0;
       let unsettled = 0;
       const total = Number(process.env.J1_N ?? 300);
@@ -372,10 +484,13 @@ describe("journey fold corpus", async () => {
         compared += 1;
         const forged = abi.deserializeOutcome(inProc.run(ctx(cx, c.forged)) as string) as any;
         const fromEnvelope = abi.deserializeOutcome(inProc.run(ctx(cx, sent)) as string) as any;
-        if (sorted(honest.values) !== sorted(sent)) bad.push(`seed ${seed}: server(raw) ${sorted(honest.values)} != browser ${sorted(sent)}`);
+        if (sorted(honest.values) !== sorted(sent))
+          bad.push(`seed ${seed}: server(raw) ${sorted(honest.values)} != browser ${sorted(sent)}`);
         // A hideable input that excludes or clears its hidden answer is a maybe-withheld read the server takes on trust, so a forged calculation over one is out of the plain-form claim.
-        if (!rich && sorted(forged.values) !== sorted(sent)) bad.push(`seed ${seed}: server(forged) ${sorted(forged.values)} != browser ${sorted(sent)}`);
-        if (sorted(fromEnvelope.values) !== sorted(sent)) bad.push(`seed ${seed}: server(envelope) ${sorted(fromEnvelope.values)} != browser ${sorted(sent)}`);
+        if (!rich && sorted(forged.values) !== sorted(sent))
+          bad.push(`seed ${seed}: server(forged) ${sorted(forged.values)} != browser ${sorted(sent)}`);
+        if (sorted(fromEnvelope.values) !== sorted(sent))
+          bad.push(`seed ${seed}: server(envelope) ${sorted(fromEnvelope.values)} != browser ${sorted(sent)}`);
         if (seed % 5 === 0) {
           const payload = ctx(cx, c.forged);
           if ((await quick.run(payload)) !== inProc.run(payload)) bad.push(`seed ${seed}: quickjs != in-process`);

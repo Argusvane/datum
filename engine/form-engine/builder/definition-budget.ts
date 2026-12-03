@@ -36,9 +36,19 @@ export function sizeWords(bytes: number, direction: "up" | "down"): string {
  * The refusal for a file of `bytes` bytes, said under `key`, when the form would weigh more than
  * `budget.limit` with it in; `undefined` when it fits or when nothing says what the form would weigh.
  */
-export function embeddedBytesProblem(key: BuilderTextKey, name: string, bytes: number, budget: DefinitionBudget | undefined, text?: BuilderTextOptions): string | undefined {
+export function embeddedBytesProblem(
+  key: BuilderTextKey,
+  name: string,
+  bytes: number,
+  budget: DefinitionBudget | undefined,
+  text?: BuilderTextOptions
+): string | undefined {
   if (budget === undefined || budget.size <= budget.limit) {
     return undefined;
   }
-  return builderText(key, { name, size: sizeWords(bytes, "up"), total: sizeWords(budget.size, "up"), limit: sizeWords(budget.limit, "down") }, text);
+  return builderText(
+    key,
+    { name, size: sizeWords(bytes, "up"), total: sizeWords(budget.size, "up"), limit: sizeWords(budget.limit, "down") },
+    text
+  );
 }

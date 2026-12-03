@@ -59,7 +59,10 @@ export function pem(label: string, der: Uint8Array): string {
 export async function mintServerKey(options: ServerKeyOptions = {}): Promise<StoredKeyMaterial> {
   const subtle = subtleOf(options);
   const now = (options.clock ?? (() => new Date()))();
-  const pair = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const pair = (await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify"
+  ])) as CryptoKeyPair;
   const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
   const pkcs8 = new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey));
   const notAfter = new Date(now.getTime() + (options.days ?? 3650) * 86_400_000);
@@ -68,10 +71,14 @@ export async function mintServerKey(options: ServerKeyOptions = {}): Promise<Sto
   const notBefore = new Date(now.getTime() - NOT_BEFORE_SKEW_MS);
   const der = await mintSelfSignedCertificate({
     spki,
-    subject: { commonName: options.commonName ?? "Datum Data tab (demo)", organization: options.organization ?? "Datum" },
+    subject: {
+      commonName: options.commonName ?? "Datum Data tab (demo)",
+      organization: options.organization ?? "Datum"
+    },
     notBefore: notBefore.toISOString(),
     notAfter: notAfter.toISOString(),
-    sign: async (tbs) => new Uint8Array(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, tbs as BufferSource))
+    sign: async (tbs) =>
+      new Uint8Array(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, tbs as BufferSource))
   });
   return {
     algorithm: "ECDSA-P256-SHA256",
@@ -84,7 +91,11 @@ export async function mintServerKey(options: ServerKeyOptions = {}): Promise<Sto
 
 /** A `PdfSigner` over stored material: WebCrypto with the key imported once. */
 export function createServerSigner(material: StoredKeyMaterial, subtle?: SubtleCrypto): PdfSigner {
-  return createWebCryptoPdfSigner({ privateKey: material.privateKeyPkcs8, certificates: [material.certificateDer], ...(subtle ? { subtle } : {}) });
+  return createWebCryptoPdfSigner({
+    privateKey: material.privateKeyPkcs8,
+    certificates: [material.certificateDer],
+    ...(subtle ? { subtle } : {})
+  });
 }
 
 export function createServerKeys(store: SubmissionStore, options: ServerKeyOptions = {}): ServerKeys {
@@ -94,7 +105,11 @@ export function createServerKeys(store: SubmissionStore, options: ServerKeyOptio
   let sound: string | undefined;
   const load = async (): Promise<StoredKeyMaterial> => {
     const existing = await store.getKeyMaterial();
-    if (existing && (existing.certificateDer === sound || (await verifySelfSignedCertificate(base64ToBytes(existing.certificateDer), subtleOf(options))))) {
+    if (
+      existing &&
+      (existing.certificateDer === sound ||
+        (await verifySelfSignedCertificate(base64ToBytes(existing.certificateDer), subtleOf(options))))
+    ) {
       sound = existing.certificateDer;
       return existing;
     }
@@ -134,7 +149,9 @@ export function createServerKeys(store: SubmissionStore, options: ServerKeyOptio
     },
     async certificate() {
       const current = await store.getKeyMaterial();
-      return current ? { der: current.certificateDer, subject: current.subject, createdAt: current.createdAt } : undefined;
+      return current
+        ? { der: current.certificateDer, subject: current.subject, createdAt: current.createdAt }
+        : undefined;
     }
   };
 }

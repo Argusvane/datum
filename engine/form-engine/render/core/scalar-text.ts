@@ -8,7 +8,10 @@
  * anything else draws empty and is left for validation to judge.
  */
 export function scalarText(value: unknown): string {
-  return typeof value === "string" || typeof value === "number" || typeof value === "boolean" || typeof value === "bigint"
+  return typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint"
     ? String(value)
     : "";
 }

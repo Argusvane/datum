@@ -33,7 +33,10 @@ export interface BuilderThemeDefinition {
 }
 
 /** A builder theme that `extends` another, merged over its base: its tokens over the base's, its other fields where set. */
-export function mergeBuilderThemeOverBase(variant: BuilderThemeDefinition, base: BuilderThemeDefinition): BuilderThemeDefinition {
+export function mergeBuilderThemeOverBase(
+  variant: BuilderThemeDefinition,
+  base: BuilderThemeDefinition
+): BuilderThemeDefinition {
   return { ...base, ...variant, tokens: { ...base.tokens, ...variant.tokens } };
 }
 

@@ -7,7 +7,19 @@ import { createJourneyPageFeature } from "../form-engine/render/live/journey-pag
 import { lit } from "../form-engine/render/live/lit.js";
 import { createSummaryFeature } from "../form-engine/render/live/summary.js";
 import type { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { createBinding, definitionOf, inputOf, mounted, presses, quiet, runtimeOf, settled, type, unmountAll, wrapper } from "./live-chrome-harness.js";
+import {
+  createBinding,
+  definitionOf,
+  inputOf,
+  mounted,
+  presses,
+  quiet,
+  runtimeOf,
+  settled,
+  type,
+  unmountAll,
+  wrapper
+} from "./live-chrome-harness.js";
 
 /*
  * A journey page (render/live/journey-page.ts): the heading, the
@@ -34,7 +46,11 @@ const fields = () => [
   { id: "b", type: "text", configuration: { label: "B" } }
 ];
 
-function journeyRuntime(journey: Journey, extraComponents: Array<Record<string, unknown>> = [], start: string | undefined = undefined): FormRuntime {
+function journeyRuntime(
+  journey: Journey,
+  extraComponents: Array<Record<string, unknown>> = [],
+  start: string | undefined = undefined
+): FormRuntime {
   const definition = definitionOf([...fields(), ...extraComponents] as never, { journey: { journeys: [journey] } });
   const runtime = runtimeOf(definition);
   runtime.startJourney("apply", start !== undefined ? { pageId: start } : {});
@@ -42,9 +58,12 @@ function journeyRuntime(journey: Journey, extraComponents: Array<Record<string, 
 }
 
 const heading = (root: ShadowRoot): HTMLElement | null => root.querySelector<HTMLElement>("[data-journey-heading]");
-const continueButton = (root: ShadowRoot): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>("[data-journey-continue]");
-const backButton = (root: ShadowRoot): HTMLButtonElement | null => root.querySelector<HTMLButtonElement>("[data-journey-back]");
-const drawnIds = (root: ShadowRoot): string[] => Array.from(root.querySelectorAll(".datum-live-field")).map((e) => e.getAttribute("data-component-id") as string);
+const continueButton = (root: ShadowRoot): HTMLButtonElement | null =>
+  root.querySelector<HTMLButtonElement>("[data-journey-continue]");
+const backButton = (root: ShadowRoot): HTMLButtonElement | null =>
+  root.querySelector<HTMLButtonElement>("[data-journey-back]");
+const drawnIds = (root: ShadowRoot): string[] =>
+  Array.from(root.querySelectorAll(".datum-live-field")).map((e) => e.getAttribute("data-component-id") as string);
 
 function features() {
   const page = createJourneyPageFeature();
@@ -83,7 +102,12 @@ describe("a journey page: what it draws", () => {
     expect(continueButton(m.root)?.textContent).toBe("Submit");
     expect(backButton(m.root)?.textContent).toBe("Back");
 
-    const exit = journeyRuntime(apply({}, [{ id: "one", title: "Question", components: ["a"], routes: [{ to: "bye" }] }, { id: "bye", title: "Not eligible", kind: "exit", components: [] }]));
+    const exit = journeyRuntime(
+      apply({}, [
+        { id: "one", title: "Question", components: ["a"], routes: [{ to: "bye" }] },
+        { id: "bye", title: "Not eligible", kind: "exit", components: [] }
+      ])
+    );
     const e = await mounted(m0(), { runtime: exit, features: features().list });
     type(inputOf(e.root, "a"), "Ada");
     continueButton(e.root)?.click();
@@ -116,12 +140,26 @@ describe("a journey page: what it draws", () => {
     const seen: PageState[] = [];
     const binding = createBinding(lit, {
       page: {
-        heading: (p) => (seen.push(p), lit.html`<h1 class="ds-heading" id=${p.headingId} tabindex="-1">${p.title}</h1>`),
-        actions: (p) => lit.html`<div class="ds-actions">${p.back ? lit.html`<button id="ds-back" @click=${p.back}>${p.backLabel}</button>` : lit.nothing}${p.next ? lit.html`<button id="ds-next" @click=${p.next}>${p.nextLabel}</button>` : lit.nothing}</div>`
+        heading: (p) => (
+          seen.push(p),
+          lit.html`<h1 class="ds-heading" id=${p.headingId} tabindex="-1">${p.title}</h1>`
+        ),
+        actions: (p) =>
+          lit.html`<div class="ds-actions">${p.back ? lit.html`<button id="ds-back" @click=${p.back}>${p.backLabel}</button>` : lit.nothing}${p.next ? lit.html`<button id="ds-next" @click=${p.next}>${p.nextLabel}</button>` : lit.nothing}</div>`
       }
     });
     const m = await mounted(m0(), { runtime: journeyRuntime(apply()), binding, features: features().list });
-    expect(seen[0]).toMatchObject({ journeyId: "apply", pageId: "one", title: "About you", description: "Tell us who you are", headingId: "one__page-heading", backLabel: "Back", nextLabel: "Continue", final: false, busy: false });
+    expect(seen[0]).toMatchObject({
+      journeyId: "apply",
+      pageId: "one",
+      title: "About you",
+      description: "Tell us who you are",
+      headingId: "one__page-heading",
+      backLabel: "Back",
+      nextLabel: "Continue",
+      final: false,
+      busy: false
+    });
     expect(seen[0]?.progress).toBe("Step 1 of 2");
     expect(seen[0]?.back).toBeUndefined();
     expect(seen[0]?.next).toBeTypeOf("function");
@@ -191,15 +229,23 @@ describe("a journey page: Continue, Back, Submit", () => {
     await settled(m.form);
     continueButton(m.root)?.click();
     await settled(m.form);
-    expect(m.events("datum-form-action").map((e) => e.detail)).toEqual([{ componentId: "root", action: "submit", journey: { journeyId: "apply", pageId: "two" } }]);
+    expect(m.events("datum-form-action").map((e) => e.detail)).toEqual([
+      { componentId: "root", action: "submit", journey: { journeyId: "apply", pageId: "two" } }
+    ]);
     expect(submit).not.toHaveBeenCalled();
   });
 
   it("leaves the last page's action to a submit button of its own: no Submit drawn, and Enter in a box presses that button", async () => {
     quiet();
     const own = { id: "send", type: "button", configuration: { label: "Send it", action: "submit" } };
-    const journey = apply({}, [{ id: "one", title: "One", components: ["a"] }, { id: "two", title: "Two", components: ["b", "send"] }]);
-    const m = await mounted(definitionOf([...fields(), own] as never, { journey: { journeys: [journey] } }), { runtime: journeyRuntime(journey, [own]), features: features().list });
+    const journey = apply({}, [
+      { id: "one", title: "One", components: ["a"] },
+      { id: "two", title: "Two", components: ["b", "send"] }
+    ]);
+    const m = await mounted(definitionOf([...fields(), own] as never, { journey: { journeys: [journey] } }), {
+      runtime: journeyRuntime(journey, [own]),
+      features: features().list
+    });
     type(inputOf(m.root, "a"), "Ada");
     continueButton(m.root)?.click();
     await settled(m.form);
@@ -218,7 +264,13 @@ describe("a journey page: Continue, Back, Submit", () => {
     const m = await mounted(m0(), { runtime: journeyRuntime(apply()), features: features().list });
     type(inputOf(m.root, "a"), "Ada");
     const enter = (target: Element, init: KeyboardEventInit = {}): KeyboardEvent => {
-      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true, ...init });
+      const event = new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        ...init
+      });
       target.dispatchEvent(event);
       return event;
     };
@@ -272,13 +324,18 @@ describe("a journey page: busy", () => {
 
   it("draws the page busy while the host's server checks it, with the checking line", async () => {
     quiet();
-    const journey = apply({}, [{ id: "one", title: "One", components: ["a"], validation: { server: true } }, { id: "two", title: "Two", components: ["b"] }]);
+    const journey = apply({}, [
+      { id: "one", title: "One", components: ["a"], validation: { server: true } },
+      { id: "two", title: "Two", components: ["b"] }
+    ]);
     const runtime = journeyRuntime(journey);
     let answer: ((verdict: { ok: boolean; errors?: never[] }) => void) | undefined;
-    runtime.setJourneyServerValidator((() =>
-      new Promise((resolve) => {
-        answer = resolve as typeof answer;
-      })) as never);
+    runtime.setJourneyServerValidator(
+      (() =>
+        new Promise((resolve) => {
+          answer = resolve as typeof answer;
+        })) as never
+    );
     const m = await mounted(m0(), { runtime, features: features().list });
     type(inputOf(m.root, "a"), "Ada");
     continueButton(m.root)?.click();
@@ -355,7 +412,12 @@ describe("a journey page: focus after a page change", () => {
 
   it("falls back to the form, reporting it, when the binding's heading cannot take focus", async () => {
     quiet();
-    const binding = createBinding(lit, { page: { heading: (p) => lit.html`<h2 id=${p.headingId}>${p.title}</h2>`, actions: (p) => lit.html`<button id="next" @click=${() => p.next?.()}>${p.nextLabel}</button>` } });
+    const binding = createBinding(lit, {
+      page: {
+        heading: (p) => lit.html`<h2 id=${p.headingId}>${p.title}</h2>`,
+        actions: (p) => lit.html`<button id="next" @click=${() => p.next?.()}>${p.nextLabel}</button>`
+      }
+    });
     const runtime = journeyRuntime(apply());
     const m = await mounted(m0(), { runtime, binding, features: features().list });
     type(inputOf(m.root, "a"), "Ada");

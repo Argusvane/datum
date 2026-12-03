@@ -38,7 +38,11 @@ export const evaluatePdfLayoutCondition: PdfConditionEvaluate = (expression, val
  * functions it may call. Form scope, no host context. Without `today`, a condition that reads
  * the clock evaluates to no answer and never holds.
  */
-export function pdfLayoutConditionEvaluator(today?: string, functions?: PdfFormulaFunctions, riskyPatterns?: "refuse" | "allow"): PdfConditionEvaluate {
+export function pdfLayoutConditionEvaluator(
+  today?: string,
+  functions?: PdfFormulaFunctions,
+  riskyPatterns?: "refuse" | "allow"
+): PdfConditionEvaluate {
   // One cache for the evaluator: a pattern of a catastrophic shape is refused at the call.
   const regexCache = pdfRegexCache(riskyPatterns);
   return (expression, values) =>
@@ -81,7 +85,11 @@ export function selectPdfLayoutForValues(
   return selectPdfLayout(root === definition.root ? definition : { ...definition, root }, {
     layoutId: options.layoutId,
     values: () =>
-      valuesByComponentId(kernelJsonAnswers(kernelPartitionValues(values, root).known), buildComponentIdsByPath(root), buildCollectionOwners(root)),
+      valuesByComponentId(
+        kernelJsonAnswers(kernelPartitionValues(values, root).known),
+        buildComponentIdsByPath(root),
+        buildCollectionOwners(root)
+      ),
     evaluate: pdfLayoutConditionEvaluator(options.today, options.functions, options.riskyPatterns),
     ...(options.functions ? { functions: Object.keys(options.functions) } : {})
   });

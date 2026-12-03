@@ -34,7 +34,14 @@ import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-
 import type { FormDefinition } from "../../core/schema/types.js";
 import { ToolRefusal, type ToolContext, type ToolData } from "../tool-types.js";
 import type { ToolBody } from "../lazy-tool.js";
-import { draftRefusal, pendingDraftRefusal, promptRefusal, type BuilderCallScope, type BuilderToolsShared, type ShowRequest } from "./context.js";
+import {
+  draftRefusal,
+  pendingDraftRefusal,
+  promptRefusal,
+  type BuilderCallScope,
+  type BuilderToolsShared,
+  type ShowRequest
+} from "./context.js";
 import type { BuilderToolHost, DesignerAdapter, JourneyActions, PdfActions } from "./host.js";
 import type {
   DesignerState,
@@ -48,7 +55,18 @@ import type {
   ToolFields,
   UndoInfo
 } from "./types.js";
-import { canonicalJson, clampIndex, copyOf, declaredDefaults, defaultAfterRemoving, localizationWithout, nonEmptyAnswer, within, withDefaults, type DocumentSide } from "./documents-support.js";
+import {
+  canonicalJson,
+  clampIndex,
+  copyOf,
+  declaredDefaults,
+  defaultAfterRemoving,
+  localizationWithout,
+  nonEmptyAnswer,
+  within,
+  withDefaults,
+  type DocumentSide
+} from "./documents-support.js";
 
 type Input = Record<string, unknown>;
 type Ctx = ToolContext<BuilderToolHost>;
@@ -65,8 +83,28 @@ const TEMPLATE_WAIT_MS = 10_000;
 const PREVIEW_MS = 30_000;
 
 /** Every action, in the schema's order; a journey has these but the PDF-only four. */
-const JOURNEY_ACTIONS: readonly DocumentsAction[] = ["list", "open", "new", "duplicate", "rename", "set_default", "restore_removed"];
-const PDF_ACTIONS: readonly DocumentsAction[] = ["list", "open", "new", "duplicate", "rename", "set_default", "move", "map_fields", "create_form_fields", "preview_pdf", "restore_removed"];
+const JOURNEY_ACTIONS: readonly DocumentsAction[] = [
+  "list",
+  "open",
+  "new",
+  "duplicate",
+  "rename",
+  "set_default",
+  "restore_removed"
+];
+const PDF_ACTIONS: readonly DocumentsAction[] = [
+  "list",
+  "open",
+  "new",
+  "duplicate",
+  "rename",
+  "set_default",
+  "move",
+  "map_fields",
+  "create_form_fields",
+  "preview_pdf",
+  "restore_removed"
+];
 
 /** The folded convention's grammar for `documents`. */
 const NEEDS: Record<string, readonly string[]> = {
@@ -83,11 +121,23 @@ const READS: Record<string, readonly string[]> = {
   duplicate: ["name", "discardTriedAnswers"],
   preview_pdf: ["id", "answers"]
 };
-const KIND_ONLY: Record<string, string> = { shape: "journey", from: "pdf_layout", templateId: "pdf_layout", toIndex: "pdf_layout", answers: "pdf_layout" };
+const KIND_ONLY: Record<string, string> = {
+  shape: "journey",
+  from: "pdf_layout",
+  templateId: "pdf_layout",
+  toIndex: "pdf_layout",
+  answers: "pdf_layout"
+};
 
 /** A designer on the page and answering, with its side's actions. */
 type Designer =
-  | { kind: "journey"; side: "journeys"; feature: "journeys"; adapter: DesignerAdapter<JourneyActions>; actions: JourneyActions }
+  | {
+      kind: "journey";
+      side: "journeys";
+      feature: "journeys";
+      adapter: DesignerAdapter<JourneyActions>;
+      actions: JourneyActions;
+    }
   | { kind: "pdf_layout"; side: "pdf"; feature: "pdf"; adapter: DesignerAdapter<PdfActions>; actions: PdfActions };
 
 // ---- refusals (hints exact) ------
@@ -96,11 +146,21 @@ type Designer =
 type ArgumentProblem = { key: string; expected: string };
 
 function badInput(problems: readonly ArgumentProblem[], message: string): ToolRefusal {
-  return new ToolRefusal("bad-input", message, "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", { problems: problems.map((problem) => ({ ...problem })) });
+  return new ToolRefusal(
+    "bad-input",
+    message,
+    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+    { problems: problems.map((problem) => ({ ...problem })) }
+  );
 }
 
 function cancelled(): ToolRefusal {
-  return new ToolRefusal("cancelled", "The call was cancelled before anything changed.", "The call was cancelled; call documents { action: 'list' } before retrying.", {});
+  return new ToolRefusal(
+    "cancelled",
+    "The call was cancelled before anything changed.",
+    "The call was cancelled; call documents { action: 'list' } before retrying.",
+    {}
+  );
 }
 
 function featureOff(feature: string, hidden?: true): ToolRefusal {
@@ -113,26 +173,43 @@ function featureOff(feature: string, hidden?: true): ToolRefusal {
 }
 
 function noUi(): ToolRefusal {
-  return new ToolRefusal("no-ui", "This builder has no designers on its page.", "This builder runs without its page; journeys and PDF layouts cannot be changed here. Tell the person.", {});
+  return new ToolRefusal(
+    "no-ui",
+    "This builder has no designers on its page.",
+    "This builder runs without its page; journeys and PDF layouts cannot be changed here. Tell the person.",
+    {}
+  );
 }
 
 function chunkUnavailable(what: string, state: "loading" | "failed"): ToolRefusal {
   return new ToolRefusal(
     "chunk-unavailable",
-    state === "loading" ? "That part of the builder is still loading." : "That part of the builder could not be loaded.",
-    state === "loading" ? "That part of the builder is still loading; call again in a moment." : "Try once more; if it fails again the host removed that file: tell the person.",
+    state === "loading"
+      ? "That part of the builder is still loading."
+      : "That part of the builder could not be loaded.",
+    state === "loading"
+      ? "That part of the builder is still loading; call again in a moment."
+      : "Try once more; if it fails again the host removed that file: tell the person.",
     { what, state }
   );
 }
 
 function timedOut(afterMs: number): ToolRefusal {
-  return new ToolRefusal("timeout", `The call did not finish within ${afterMs} ms.`, "The builder is still working. Call documents { action: 'list' } to see where things stand.", {
-    afterMs,
-    stillRunning: true
-  });
+  return new ToolRefusal(
+    "timeout",
+    `The call did not finish within ${afterMs} ms.`,
+    "The builder is still working. Call documents { action: 'list' } to see where things stand.",
+    {
+      afterMs,
+      stillRunning: true
+    }
+  );
 }
 
-function refused(message: string, hint = "Read message; tell the person if it names something only they can change."): ToolRefusal {
+function refused(
+  message: string,
+  hint = "Read message; tell the person if it names something only they can change."
+): ToolRefusal {
   const text = message.length > 300 ? `${message.slice(0, 299)}…` : message;
   return new ToolRefusal("refused", text, hint, { message: text });
 }
@@ -160,15 +237,22 @@ function triedAnswersRefusal(byPerson: number, byAssistant: number, removing: bo
 }
 
 function documentNotOpen(): ToolRefusal {
-  return new ToolRefusal("document-not-open", "No PDF layout is open in the PDF designer; nothing was changed.", "Open it first with documents { action: 'open', kind: 'pdf_layout', id }.", {
-    kind: "pdf_layout"
-  });
+  return new ToolRefusal(
+    "document-not-open",
+    "No PDF layout is open in the PDF designer; nothing was changed.",
+    "Open it first with documents { action: 'open', kind: 'pdf_layout', id }.",
+    {
+      kind: "pdf_layout"
+    }
+  );
 }
 
 function notATemplate(id: string, fields: number): ToolRefusal {
   return new ToolRefusal(
     "not-a-template",
-    fields === 0 && id !== "" ? `The PDF layout "${id}" has no fillable PDF fields; nothing was changed.` : "The open layout is not a fillable PDF; nothing was changed.",
+    fields === 0 && id !== ""
+      ? `The PDF layout "${id}" has no fillable PDF fields; nothing was changed.`
+      : "The open layout is not a fillable PDF; nothing was changed.",
     "These actions fill a fillable PDF's fields; this layout has none, so tell the person.",
     { id, fields }
   );
@@ -182,7 +266,12 @@ function catalogRefusal(error: unknown, unknown: (id: string) => ToolRefusal): T
   const message = error instanceof Error ? error.message : String(error);
   const quoted = /"([^"]*)"/.exec(message)?.[1] ?? "";
   if (/cannot be a journey id|cannot be a PDF layout id|layout needs an id/.test(message)) {
-    return new ToolRefusal("invalid-id", message, "Use a letter, then letters, digits, _ or -, at most 128 characters; or omit id to have one generated.", { id: quoted });
+    return new ToolRefusal(
+      "invalid-id",
+      message,
+      "Use a letter, then letters, digits, _ or -, at most 128 characters; or omit id to have one generated.",
+      { id: quoted }
+    );
   }
   if (/already exists/.test(message)) {
     return new ToolRefusal("duplicate-id", message, "Pick another id or omit it.", { id: quoted });
@@ -197,7 +286,10 @@ function catalogRefusal(error: unknown, unknown: (id: string) => ToolRefusal): T
     return badInput([{ key: "toIndex", expected: "a whole number" }], "The arguments do not fit documents.");
   }
   if (/There is no (journey|layout) to copy/.test(message)) {
-    return badInput([{ key: "from", expected: "a document open in the designer to copy" }], "The arguments do not fit documents.");
+    return badInput(
+      [{ key: "from", expected: "a document open in the designer to copy" }],
+      "The arguments do not fit documents."
+    );
   }
   return refused(message);
 }
@@ -218,8 +310,20 @@ function designerFor(host: BuilderToolHost, kind: DocumentKind): Designer {
   switch (side.state) {
     case "ready":
       return kind === "journey"
-        ? { kind, side: "journeys", feature: "journeys", adapter: side as DesignerAdapter<JourneyActions>, actions: (side as DesignerAdapter<JourneyActions>).actions }
-        : { kind, side: "pdf", feature: "pdf", adapter: side as DesignerAdapter<PdfActions>, actions: (side as DesignerAdapter<PdfActions>).actions };
+        ? {
+            kind,
+            side: "journeys",
+            feature: "journeys",
+            adapter: side as DesignerAdapter<JourneyActions>,
+            actions: (side as DesignerAdapter<JourneyActions>).actions
+          }
+        : {
+            kind,
+            side: "pdf",
+            feature: "pdf",
+            adapter: side as DesignerAdapter<PdfActions>,
+            actions: (side as DesignerAdapter<PdfActions>).actions
+          };
     case "off":
       throw featureOff(feature);
     case "hidden":
@@ -247,7 +351,13 @@ function documentRows(designer: Designer): DocumentEntry[] {
     return designer.actions
       .list()
       .slice(0, LIST_CAP)
-      .map((doc) => ({ id: doc.id, name: doc.label, isDefault: doc.isDefault === true, open: doc.id === openId, pages: journeys.find((journey) => journey.id === doc.id)?.pages.length ?? 0 }));
+      .map((doc) => ({
+        id: doc.id,
+        name: doc.label,
+        isDefault: doc.isDefault === true,
+        open: doc.id === openId,
+        pages: journeys.find((journey) => journey.id === doc.id)?.pages.length ?? 0
+      }));
   }
   const layouts = designer.actions.layouts();
   return designer.actions
@@ -255,13 +365,22 @@ function documentRows(designer: Designer): DocumentEntry[] {
     .slice(0, LIST_CAP)
     .map((doc) => {
       const layout = layouts.find((candidate) => candidate.id === doc.id);
-      return { id: doc.id, name: doc.label, isDefault: doc.isDefault === true, open: doc.id === openId, layoutKind: layout?.kind ?? "generated", conditional: layout?.when !== undefined };
+      return {
+        id: doc.id,
+        name: doc.label,
+        isDefault: doc.isDefault === true,
+        open: doc.id === openId,
+        layoutKind: layout?.kind ?? "generated",
+        conditional: layout?.when !== undefined
+      };
     });
 }
 
 /** The committed catalog of the side, as a plain copy. */
 function configurationOf(designer: Designer): Record<string, unknown> {
-  return copyOf((designer.kind === "journey" ? designer.actions.configuration() : designer.actions.configuration()) ?? {}) as Record<string, unknown>;
+  return copyOf(
+    (designer.kind === "journey" ? designer.actions.configuration() : designer.actions.configuration()) ?? {}
+  ) as Record<string, unknown>;
 }
 
 function docsOf(designer: Designer, configuration: Record<string, unknown>): Array<Journey | PdfLayoutDocument> {
@@ -283,7 +402,12 @@ function unknownDocument(designer: Designer, id: string): ToolRefusal {
     .list()
     .slice(0, LIST_CAP)
     .map((doc) => ({ id: doc.id, name: doc.label }));
-  return new ToolRefusal("unknown-document", `No ${nounOf(designer.kind)} has the id "${id}".`, "Use an id from documents { action: 'list', kind }.", { kind: designer.kind, id, known });
+  return new ToolRefusal(
+    "unknown-document",
+    `No ${nounOf(designer.kind)} has the id "${id}".`,
+    "Use an id from documents { action: 'list', kind }.",
+    { kind: designer.kind, id, known }
+  );
 }
 
 /** The open document's own controller when `id` is the one open (its prompt, drafts and leave guard count). */
@@ -343,7 +467,11 @@ function triedSplit(shared: BuilderToolsShared): { byPerson: number; byAssistant
 }
 
 /** The undo state of a call whose change is in the outside journal. */
-function journaledUndo(shared: BuilderToolsShared, scope: BuilderCallScope, steps: number): UndoInfo & { journaled: true } {
+function journaledUndo(
+  shared: BuilderToolsShared,
+  scope: BuilderCallScope,
+  steps: number
+): UndoInfo & { journaled: true } {
   return { ...shared.undoInfo(scope, steps), journaled: true };
 }
 
@@ -353,13 +481,27 @@ function journaledUndo(shared: BuilderToolsShared, scope: BuilderCallScope, step
  * designer takes and the catalog seam), which the form's Undo takes back and the journal entry
  * leaves to it; else journaled.
  */
-function catalogUndo(shared: BuilderToolsShared, scope: BuilderCallScope, steps: number): UndoInfo & { journaled?: true } {
+function catalogUndo(
+  shared: BuilderToolsShared,
+  scope: BuilderCallScope,
+  steps: number
+): UndoInfo & { journaled?: true } {
   return steps > 0 ? shared.undoInfo(scope, steps) : journaledUndo(shared, scope, 0);
 }
 
 /** Shows a write with a notice whose button runs this call's journal entries. */
-function showJournaled(shared: BuilderToolsShared, scope: BuilderCallScope, announce: string, options: { ids?: readonly string[]; undoSteps?: number; restore?: true } = {}): { componentId?: string } | undefined {
-  const request: ShowRequest = { ids: options.ids ?? [], announce, undoSteps: options.undoSteps ?? 0, journaled: options.restore === true ? { call: scope.call, restore: true } : { call: scope.call } };
+function showJournaled(
+  shared: BuilderToolsShared,
+  scope: BuilderCallScope,
+  announce: string,
+  options: { ids?: readonly string[]; undoSteps?: number; restore?: true } = {}
+): { componentId?: string } | undefined {
+  const request: ShowRequest = {
+    ids: options.ids ?? [],
+    announce,
+    undoSteps: options.undoSteps ?? 0,
+    journaled: options.restore === true ? { call: scope.call, restore: true } : { call: scope.call }
+  };
   return shared.show(scope, request);
 }
 
@@ -412,14 +554,24 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       }
     }
     if (problems.length > 0) {
-      const byKind = problems.some((problem) => problem.expected.startsWith("an action for kind") || problem.expected.startsWith("kind '"));
-      throw badInput(problems, byKind ? `The arguments do not fit documents for kind '${kind}'.` : `The arguments do not fit documents for action '${action}'.`);
+      const byKind = problems.some(
+        (problem) => problem.expected.startsWith("an action for kind") || problem.expected.startsWith("kind '")
+      );
+      throw badInput(
+        problems,
+        byKind
+          ? `The arguments do not fit documents for kind '${kind}'.`
+          : `The arguments do not fit documents for action '${action}'.`
+      );
     }
     return warnings;
   };
 
   /** The fields every result carries: the list as it is now and the designer. */
-  const listed = (designer: Designer, action: DocumentsAction): Pick<DocumentsResult, "kind" | "action" | "documents" | "designer" | "opensAs"> => {
+  const listed = (
+    designer: Designer,
+    action: DocumentsAction
+  ): Pick<DocumentsResult, "kind" | "action" | "documents" | "designer" | "opensAs"> => {
     const openId = designer.adapter.openId();
     return {
       kind: designer.kind,
@@ -439,7 +591,9 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
   /** What `next` says after a document opened or was made, by kind and layout kind. */
   const nextFor = (designer: Designer, id: string, made: boolean): string[] => {
     if (designer.kind === "journey") {
-      return made ? ["try_it { action: 'fill' } tries it page by page; check_form reports journey problems."] : ["try_it { action: 'fill' } tries it page by page."];
+      return made
+        ? ["try_it { action: 'fill' } tries it page by page; check_form reports journey problems."]
+        : ["try_it { action: 'fill' } tries it page by page."];
     }
     const layout = designer.actions.layouts().find((candidate) => candidate.id === id);
     if (layout?.kind === "template") {
@@ -463,7 +617,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     made: boolean
   ): Promise<{ opened: true } | { opened: false; note: string }> => {
     const ui = host.ui;
-    const blocked = { opened: false as const, note: "Made; open it with documents { action: 'open' } when the person is free." };
+    const blocked = {
+      opened: false as const,
+      note: "Made; open it with documents { action: 'open' } when the person is free."
+    };
     if (ui?.selectDocument === undefined) {
       if (made) {
         return blocked;
@@ -510,7 +667,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     }
     if (outcome.status === "timeout") {
       if (made) {
-        return { opened: false, note: "Made; it is still opening in its designer: documents { action: 'list' } shows when it is open." };
+        return {
+          opened: false,
+          note: "Made; it is still opening in its designer: documents { action: 'list' } shows when it is open."
+        };
       }
       throw timedOut(10_000);
     }
@@ -521,8 +681,19 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
   };
 
   /** A made document's result: journaled, reversed through `remove_part`, opened unless something holds it. */
-  const madeResult = async (designer: Designer, scope: BuilderCallScope, ctx: Ctx, action: "new" | "duplicate" | "restore_removed", id: string, discard: boolean, notes: string[], steps: number): Promise<ToolFields<DocumentsResult>> => {
-    const shown = showJournaled(shared, scope, scope.words.text("agent.did.document", { name: nameOf(designer, id) }), { undoSteps: steps });
+  const madeResult = async (
+    designer: Designer,
+    scope: BuilderCallScope,
+    ctx: Ctx,
+    action: "new" | "duplicate" | "restore_removed",
+    id: string,
+    discard: boolean,
+    notes: string[],
+    steps: number
+  ): Promise<ToolFields<DocumentsResult>> => {
+    const shown = showJournaled(shared, scope, scope.words.text("agent.did.document", { name: nameOf(designer, id) }), {
+      undoSteps: steps
+    });
     const open = action === "restore_removed" ? undefined : await openDocument(designer, scope, ctx, id, discard, true);
     const note = [...notes, ...(open !== undefined && !open.opened ? [open.note] : [])];
     const payload = shared.payload(scope, steps, shown);
@@ -535,16 +706,34 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       ...payload,
       undo: catalogUndo(shared, scope, steps),
       ...(note.length > 0 ? { note } : {}),
-      next: action === "restore_removed" ? ["documents { action: 'list', kind } shows the list as it is now."] : nextFor(designer, id, true)
+      next:
+        action === "restore_removed"
+          ? ["documents { action: 'list', kind } shows the list as it is now."]
+          : nextFor(designer, id, true)
     };
   };
 
   /** A list change's result (`rename`, `set_default`, `move`), journaled when it changed anything. */
-  const changedResult = (designer: Designer, scope: BuilderCallScope, action: DocumentsAction, id: string, reverse: Record<string, unknown> | undefined, extra: Partial<ToolFields<DocumentsResult>> = {}, steps = 0): ToolFields<DocumentsResult> => {
+  const changedResult = (
+    designer: Designer,
+    scope: BuilderCallScope,
+    action: DocumentsAction,
+    id: string,
+    reverse: Record<string, unknown> | undefined,
+    extra: Partial<ToolFields<DocumentsResult>> = {},
+    steps = 0
+  ): ToolFields<DocumentsResult> => {
     if (reverse === undefined) {
-      return { ...listed(designer, action), changed: false, document: documentOf(designer, id), next: ["documents { action: 'list', kind } shows the list as it is now."] };
+      return {
+        ...listed(designer, action),
+        changed: false,
+        document: documentOf(designer, id),
+        next: ["documents { action: 'list', kind } shows the list as it is now."]
+      };
     }
-    const shown = showJournaled(shared, scope, scope.words.text("agent.did.document", { name: nameOf(designer, id) }), { undoSteps: steps });
+    const shown = showJournaled(shared, scope, scope.words.text("agent.did.document", { name: nameOf(designer, id) }), {
+      undoSteps: steps
+    });
     return {
       ...listed(designer, action),
       changed: true,
@@ -577,7 +766,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       result.findings =
         diagnostics === undefined
           ? { checked: false }
-          : { errors: diagnostics.filter((entry) => entry.severity === "error").length, warnings: diagnostics.filter((entry) => entry.severity !== "error").length };
+          : {
+              errors: diagnostics.filter((entry) => entry.severity === "error").length,
+              warnings: diagnostics.filter((entry) => entry.severity !== "error").length
+            };
     } else {
       const findings = ui?.pdfFindings?.();
       // A layout finding is advisory: none holds a Save back.
@@ -587,30 +779,57 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
         if (answered === undefined) {
           warnings.push("templates-unanswered: the site's template list did not answer");
         } else {
-          result.templates = answered.value.slice(0, LIST_CAP).map((template) => ({ templateId: template.templateId, label: template.label }));
+          result.templates = answered.value
+            .slice(0, LIST_CAP)
+            .map((template) => ({ templateId: template.templateId, label: template.label }));
         }
       }
     }
-    return { ...result, next: ["documents { action: 'open', kind, id } shows one to the person."], ...(warnings.length > 0 ? { warnings } : {}) } as ToolFields<DocumentsResult>;
+    return {
+      ...result,
+      next: ["documents { action: 'open', kind, id } shows one to the person."],
+      ...(warnings.length > 0 ? { warnings } : {})
+    } as ToolFields<DocumentsResult>;
   };
 
-  const open = async (designer: Designer, scope: BuilderCallScope, ctx: Ctx, input: Input): Promise<ToolFields<DocumentsResult>> => {
+  const open = async (
+    designer: Designer,
+    scope: BuilderCallScope,
+    ctx: Ctx,
+    input: Input
+  ): Promise<ToolFields<DocumentsResult>> => {
     const id = input.id as string;
     // The order checks run in: the person's state before an unknown id.
     shared.yieldToPerson(scope, "catalog");
     requireDocument(designer, id);
     await openDocument(designer, scope, ctx, id, input.discardTriedAnswers === true, false);
-    return { ...listed(designer, "open"), changed: false, document: documentOf(designer, id), opened: true, next: nextFor(designer, id, false) };
+    return {
+      ...listed(designer, "open"),
+      changed: false,
+      document: documentOf(designer, id),
+      opened: true,
+      next: nextFor(designer, id, false)
+    };
   };
 
-  const create = async (designer: Designer, scope: BuilderCallScope, ctx: Ctx, input: Input): Promise<ToolFields<DocumentsResult>> => {
+  const create = async (
+    designer: Designer,
+    scope: BuilderCallScope,
+    ctx: Ctx,
+    input: Input
+  ): Promise<ToolFields<DocumentsResult>> => {
     const name = typeof input.name === "string" && input.name.trim() !== "" ? input.name : undefined;
     const discard = input.discardTriedAnswers === true;
     const openId = designer.adapter.openId();
     if (designer.kind === "journey") {
-      const shape = (input.shape as "sections" | "questions" | "one-page" | "questions-one-page" | "copy" | undefined) ?? "sections";
+      const shape =
+        (input.shape as "sections" | "questions" | "one-page" | "questions-one-page" | "copy" | undefined) ??
+        "sections";
       if (shape === "copy" && openId === undefined) {
-        throw badInput([{ key: "shape", expected: "'copy' copies the journey open in the designer, and none is open" }], "The arguments do not fit documents for action 'new'.");
+        throw badInput(
+          [{ key: "shape", expected: "'copy' copies the journey open in the designer, and none is open" }],
+          "The arguments do not fit documents for action 'new'."
+        );
       }
       shared.yieldToPerson(scope, "catalog");
       const first = designer.actions.journeys().length === 0;
@@ -634,7 +853,14 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
           void work.then(
             (late) => {
               if (before !== undefined) {
-                journal.record(scope, { kind: "catalog", side: "journeys", action: "new", id: late.id, before, stepped: steps });
+                journal.record(scope, {
+                  kind: "catalog",
+                  side: "journeys",
+                  action: "new",
+                  id: late.id,
+                  before,
+                  stepped: steps
+                });
               }
             },
             () => undefined
@@ -647,16 +873,27 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
           throw error;
         }
         // Nothing was written: the designer's chunk did not load (or the form gave it nothing to build).
-        throw stepped ? catalogRefusal(error, (id) => unknownDocument(designer, id)) : chunkUnavailable("journey-designer", "failed");
+        throw stepped
+          ? catalogRefusal(error, (id) => unknownDocument(designer, id))
+          : chunkUnavailable("journey-designer", "failed");
       }
       if (before !== undefined) {
-        journal.record(scope, { kind: "catalog", side: "journeys", action: "new", id: made.id, before, stepped: steps });
+        journal.record(scope, {
+          kind: "catalog",
+          side: "journeys",
+          action: "new",
+          id: made.id,
+          before,
+          stepped: steps
+        });
       }
       // Read after the make: a declared `opensAs: "form"` (left behind when the person removed
       // their last journey) still opens the form whole, and the note would be false.
       const notes =
         first && actions.opensAs() === "journey"
-          ? ["The form now opens as this journey (its first journey); documents { action: 'set_default', kind: 'journey', id: 'form' } opens it on one page again."]
+          ? [
+              "The form now opens as this journey (its first journey); documents { action: 'set_default', kind: 'journey', id: 'form' } opens it on one page again."
+            ]
           : [];
       return madeResult(designer, scope, ctx, "new", made.id, discard, notes, steps);
     }
@@ -668,7 +905,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     shared.yieldToPerson(scope, "catalog");
     if (from === "template") {
       const templateId = input.templateId as string;
-      const answered = host.ui?.pdfTemplates === undefined ? { value: [] } : await within(host.ui.pdfTemplates(), TEMPLATES_MS).catch(() => undefined);
+      const answered =
+        host.ui?.pdfTemplates === undefined
+          ? { value: [] }
+          : await within(host.ui.pdfTemplates(), TEMPLATES_MS).catch(() => undefined);
       const templates = answered?.value ?? [];
       const option = templates.find((template) => template.templateId === templateId);
       if (option === undefined) {
@@ -676,13 +916,21 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
           "unknown-template",
           `The site offers no template "${templateId}".`,
           "Use a templateId from documents { action: 'list', kind: 'pdf_layout' }; files cannot be uploaded by an assistant.",
-          { templateId, known: templates.slice(0, LIST_CAP).map((template) => ({ templateId: template.templateId, label: template.label })) }
+          {
+            templateId,
+            known: templates
+              .slice(0, LIST_CAP)
+              .map((template) => ({ templateId: template.templateId, label: template.label }))
+          }
         );
       }
       source = { templateId, source: option.source };
       checkSignal(ctx);
     } else if (from === "copy" && openId === undefined) {
-      throw badInput([{ key: "from", expected: "'copy' copies the layout open in the designer, and none is open" }], "The arguments do not fit documents for action 'new'.");
+      throw badInput(
+        [{ key: "from", expected: "'copy' copies the layout open in the designer, and none is open" }],
+        "The arguments do not fit documents for action 'new'."
+      );
     }
     shared.yieldToPerson(scope, "catalog");
     const before = journal.captureCatalog("pdf", "");
@@ -690,14 +938,32 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const made =
       source !== undefined
         ? catalogWrite(designer, scope, () => actions.addTemplate(source.source, name ?? ""))
-        : catalogWrite(designer, scope, () => actions.newLayout({ name: name ?? scope.words.text(from === "blank" ? "pdf.newName.blank" : "pdf.newName.custom"), from: from === "template" ? "form" : from, select: false }));
+        : catalogWrite(designer, scope, () =>
+            actions.newLayout({
+              name: name ?? scope.words.text(from === "blank" ? "pdf.newName.blank" : "pdf.newName.custom"),
+              from: from === "template" ? "form" : from,
+              select: false
+            })
+          );
     if (before !== undefined) {
-      journal.record(scope, { kind: "catalog", side: "pdf", action: "new", id: made.value.id, before, stepped: made.steps });
+      journal.record(scope, {
+        kind: "catalog",
+        side: "pdf",
+        action: "new",
+        id: made.value.id,
+        before,
+        stepped: made.steps
+      });
     }
     return madeResult(designer, scope, ctx, "new", made.value.id, discard, [], made.steps);
   };
 
-  const duplicate = async (designer: Designer, scope: BuilderCallScope, ctx: Ctx, input: Input): Promise<ToolFields<DocumentsResult>> => {
+  const duplicate = async (
+    designer: Designer,
+    scope: BuilderCallScope,
+    ctx: Ctx,
+    input: Input
+  ): Promise<ToolFields<DocumentsResult>> => {
     const id = input.id as string;
     // The order checks run in: the person's state before an unknown id (an unknown
     // id is never the open document, so the yield reads the active controller alone).
@@ -707,12 +973,32 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const before = journal.captureCatalog(designer.side, "");
     const copy =
       designer.kind === "journey"
-        ? catalogWrite(designer, scope, () => designer.actions.duplicate(id, { ...(name !== undefined ? { name } : {}), select: false }))
-        : catalogWrite(designer, scope, () => designer.actions.duplicate(id, { ...(name !== undefined ? { name } : {}), select: false }));
+        ? catalogWrite(designer, scope, () =>
+            designer.actions.duplicate(id, { ...(name !== undefined ? { name } : {}), select: false })
+          )
+        : catalogWrite(designer, scope, () =>
+            designer.actions.duplicate(id, { ...(name !== undefined ? { name } : {}), select: false })
+          );
     if (before !== undefined) {
-      journal.record(scope, { kind: "catalog", side: designer.side, action: "duplicate", id: copy.value.id, before, stepped: copy.steps });
+      journal.record(scope, {
+        kind: "catalog",
+        side: designer.side,
+        action: "duplicate",
+        id: copy.value.id,
+        before,
+        stepped: copy.steps
+      });
     }
-    return madeResult(designer, scope, ctx, "duplicate", copy.value.id, input.discardTriedAnswers === true, [], copy.steps);
+    return madeResult(
+      designer,
+      scope,
+      ctx,
+      "duplicate",
+      copy.value.id,
+      input.discardTriedAnswers === true,
+      [],
+      copy.steps
+    );
   };
 
   const rename = (designer: Designer, scope: BuilderCallScope, input: Input): ToolFields<DocumentsResult> => {
@@ -721,7 +1007,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     // `renameJourney`), and the tool documents that rename needs one.
     const name = (input.name as string).trim();
     if (name === "") {
-      throw badInput([{ key: "name", expected: "a name that is not empty" }], "The arguments do not fit documents for action 'rename'.");
+      throw badInput(
+        [{ key: "name", expected: "a name that is not empty" }],
+        "The arguments do not fit documents for action 'rename'."
+      );
     }
     // The order checks run in: the person's state before an unknown id.
     shared.yieldToPerson(scope, "catalog", catalogYield(designer, id));
@@ -730,7 +1019,9 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     // entry of its own, so nothing lands on a layout's history here.
     const before = journal.captureCatalog(designer.side, id);
     const docBefore = canonicalJson(docsOf(designer, configurationOf(designer)).find((doc) => doc.id === id));
-    const { steps } = catalogWrite(designer, scope, () => (designer.kind === "journey" ? designer.actions.rename(id, name) : designer.actions.rename(id, name)));
+    const { steps } = catalogWrite(designer, scope, () =>
+      designer.kind === "journey" ? designer.actions.rename(id, name) : designer.actions.rename(id, name)
+    );
     const docAfter = canonicalJson(docsOf(designer, configurationOf(designer)).find((doc) => doc.id === id));
     if (docAfter === docBefore) {
       return changedResult(designer, scope, "rename", id, undefined);
@@ -738,7 +1029,15 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     if (before !== undefined) {
       journal.record(scope, { kind: "catalog", side: designer.side, action: "rename", id, before, stepped: steps });
     }
-    return changedResult(designer, scope, "rename", id, { action: "rename", kind: designer.kind, id, name: row.name }, {}, steps);
+    return changedResult(
+      designer,
+      scope,
+      "rename",
+      id,
+      { action: "rename", kind: designer.kind, id, name: row.name },
+      {},
+      steps
+    );
   };
 
   const setDefault = (designer: Designer, scope: BuilderCallScope, input: Input): ToolFields<DocumentsResult> => {
@@ -758,15 +1057,36 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       return changedResult(designer, scope, "set_default", id, undefined);
     }
     const before = journal.captureCatalog(designer.side, whole ? "" : id);
-    const { steps } = catalogWrite(designer, scope, () => (designer.kind === "journey" ? designer.actions.chooseOpensAs(id) : designer.actions.setDefault(id)));
+    const { steps } = catalogWrite(designer, scope, () =>
+      designer.kind === "journey" ? designer.actions.chooseOpensAs(id) : designer.actions.setDefault(id)
+    );
     if (before !== undefined) {
-      journal.record(scope, { kind: "catalog", side: designer.side, action: "set_default", id, before, stepped: steps });
+      journal.record(scope, {
+        kind: "catalog",
+        side: designer.side,
+        action: "set_default",
+        id,
+        before,
+        stepped: steps
+      });
     }
     const back = effective ?? (designer.kind === "journey" ? "form" : id);
-    return changedResult(designer, scope, "set_default", id, { action: "set_default", kind: designer.kind, id: back }, {}, steps);
+    return changedResult(
+      designer,
+      scope,
+      "set_default",
+      id,
+      { action: "set_default", kind: designer.kind, id: back },
+      {},
+      steps
+    );
   };
 
-  const move = (designer: Designer & { kind: "pdf_layout" }, scope: BuilderCallScope, input: Input): ToolFields<DocumentsResult> => {
+  const move = (
+    designer: Designer & { kind: "pdf_layout" },
+    scope: BuilderCallScope,
+    input: Input
+  ): ToolFields<DocumentsResult> => {
     const id = input.id as string;
     const toIndex = input.toIndex as number;
     // The order checks run in: the person's state before an unknown id.
@@ -783,17 +1103,35 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     if (before !== undefined) {
       journal.record(scope, { kind: "catalog", side: "pdf", action: "move", id, before, stepped: steps });
     }
-    return changedResult(designer, scope, "move", id, { action: "move", kind: "pdf_layout", id, toIndex: from }, {}, steps);
+    return changedResult(
+      designer,
+      scope,
+      "move",
+      id,
+      { action: "move", kind: "pdf_layout", id, toIndex: from },
+      {},
+      steps
+    );
   };
 
-  const restoreRemoved = async (designer: Designer, scope: BuilderCallScope, ctx: Ctx, input: Input): Promise<ToolFields<DocumentsResult>> => {
+  const restoreRemoved = async (
+    designer: Designer,
+    scope: BuilderCallScope,
+    ctx: Ctx,
+    input: Input
+  ): Promise<ToolFields<DocumentsResult>> => {
     const id = input.id as string;
     const held = journal.restorable(designer.kind, id);
     if (held === undefined) {
-      throw new ToolRefusal("nothing-to-restore", `Nothing removed is held for the ${nounOf(designer.kind)} "${id}".`, "Nothing you removed is held for that id; it cannot be brought back from here.", {
-        kind: designer.kind,
-        id
-      });
+      throw new ToolRefusal(
+        "nothing-to-restore",
+        `Nothing removed is held for the ${nounOf(designer.kind)} "${id}".`,
+        "Nothing you removed is held for that id; it cannot be brought back from here.",
+        {
+          kind: designer.kind,
+          id
+        }
+      );
     }
     shared.yieldToPerson(scope, "catalog");
     const before = journal.captureCatalog(designer.side, id);
@@ -803,18 +1141,36 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const configuration = configurationOf(designer);
     const docs = [...docsOf(designer, configuration)];
     docs.splice(clampIndex(held.index, docs.length), 0, copyOf(held.json));
-    const next: Record<string, unknown> = { ...configuration, [designer.kind === "journey" ? "journeys" : "layouts"]: docs };
-    const declared = canonicalJson(declaredDefaults(designer.side, configuration as JourneyConfiguration & PdfConfiguration));
+    const next: Record<string, unknown> = {
+      ...configuration,
+      [designer.kind === "journey" ? "journeys" : "layouts"]: docs
+    };
+    const declared = canonicalJson(
+      declaredDefaults(designer.side, configuration as JourneyConfiguration & PdfConfiguration)
+    );
     const untouched = held.leftDefaults === undefined || declared === canonicalJson(held.leftDefaults);
     const warnings: string[] = [];
     if (untouched) {
       withDefaults(designer.side, next, held.defaults as Record<string, unknown>);
     } else if (canonicalJson(held.defaults) !== canonicalJson(held.leftDefaults)) {
-      warnings.push(`default-kept: the default ${nounOf(designer.kind)} the person chose since the removal stays; ${id} is not made the default again`);
+      warnings.push(
+        `default-kept: the default ${nounOf(designer.kind)} the person chose since the removal stays; ${id} is not made the default again`
+      );
     }
-    const { steps } = catalogWrite(designer, scope, () => (designer.kind === "journey" ? designer.actions.applyCatalog(next as JourneyConfiguration, id) : designer.actions.applyCatalog(next as PdfConfiguration, id)));
+    const { steps } = catalogWrite(designer, scope, () =>
+      designer.kind === "journey"
+        ? designer.actions.applyCatalog(next as JourneyConfiguration, id)
+        : designer.actions.applyCatalog(next as PdfConfiguration, id)
+    );
     if (before !== undefined) {
-      journal.record(scope, { kind: "catalog", side: designer.side, action: "restore_removed", id, before, stepped: steps });
+      journal.record(scope, {
+        kind: "catalog",
+        side: designer.side,
+        action: "restore_removed",
+        id,
+        before,
+        stepped: steps
+      });
     }
     const result = await madeResult(designer, scope, ctx, "restore_removed", id, false, [], steps);
     return { ...result, ...(warnings.length > 0 ? { warnings } : {}) } as ToolFields<DocumentsResult>;
@@ -826,7 +1182,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
    * { pdf-template }` (retryable); a generated layout, or a PDF read with no fields, is
    * `not-a-template`.
    */
-  const openTemplate = async (designer: Designer & { kind: "pdf_layout" }, ctx: Ctx): Promise<{ id: string; controller: BuilderController; fields: number }> => {
+  const openTemplate = async (
+    designer: Designer & { kind: "pdf_layout" },
+    ctx: Ctx
+  ): Promise<{ id: string; controller: BuilderController; fields: number }> => {
     const actions = designer.actions;
     let state = actions.openState();
     const id = state.id ?? designer.adapter.openId();
@@ -863,7 +1222,11 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     return { id, controller, fields };
   };
 
-  const mapFields = async (designer: Designer & { kind: "pdf_layout" }, scope: BuilderCallScope, ctx: Ctx): Promise<ToolFields<DocumentsResult>> => {
+  const mapFields = async (
+    designer: Designer & { kind: "pdf_layout" },
+    scope: BuilderCallScope,
+    ctx: Ctx
+  ): Promise<ToolFields<DocumentsResult>> => {
     const open = await openTemplate(designer, ctx);
     // PBM's `suggestMappings` writes the layout with no draft check (PBM:1076): the layout
     // controller's prompt, drafts and leave guard are read here.
@@ -879,14 +1242,20 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     }
     const layout = designer.actions.layouts().find((candidate) => candidate.id === open.id);
     const left = Math.max(0, open.fields - (layout?.kind === "template" ? layout.fields.length : 0));
-    const next = left > 0 ? ["documents { action: 'create_form_fields', kind: 'pdf_layout' } adds form fields for the PDF fields left unmapped."] : ["documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."];
+    const next =
+      left > 0
+        ? [
+            "documents { action: 'create_form_fields', kind: 'pdf_layout' } adds form fields for the PDF fields left unmapped."
+          ]
+        : ["documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."];
     if (mapped === 0 && steps === 0) {
       return { ...listed(designer, "map_fields"), changed: false, mapped: 0, next };
     }
     // The notice's Undo runs the journaled layout step; a mapping no step of which the journal
     // could follow (none expected) is announced without one.
     const announce = scope.words.plural("agent.did.mapFields", mapped, { count: mapped });
-    const shown = steps > 0 ? showJournaled(shared, scope, announce) : shared.show(scope, { ids: [], announce, undoSteps: 0 });
+    const shown =
+      steps > 0 ? showJournaled(shared, scope, announce) : shared.show(scope, { ids: [], announce, undoSteps: 0 });
     return {
       ...listed(designer, "map_fields"),
       changed: true,
@@ -905,7 +1274,11 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     };
   };
 
-  const createFormFields = async (designer: Designer & { kind: "pdf_layout" }, scope: BuilderCallScope, ctx: Ctx): Promise<ToolFields<DocumentsResult>> => {
+  const createFormFields = async (
+    designer: Designer & { kind: "pdf_layout" },
+    scope: BuilderCallScope,
+    ctx: Ctx
+  ): Promise<ToolFields<DocumentsResult>> => {
     const open = await openTemplate(designer, ctx);
     // The `fields` kind, never `wrong-mode` (the PDF designer is on the page), with the
     // layout's controller, whose drafts PBM does not read for the form insert.
@@ -943,7 +1316,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       // The code, never PBM's words.
       switch (outcome.errorCode) {
         case "form-unsaved":
-          throw pendingDraftRefusal(scope.controller) ?? draftRefusal(scope.controller.selectedComponentId() ?? scope.controller.rootId());
+          throw (
+            pendingDraftRefusal(scope.controller) ??
+            draftRefusal(scope.controller.selectedComponentId() ?? scope.controller.rootId())
+          );
         case "layout-unsaved":
           throw pendingDraftRefusal(open.controller, open.id) ?? draftRefusal(`${open.id}/${open.controller.rootId()}`);
         case "holding": {
@@ -960,7 +1336,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
         case "no-form":
           throw notATemplate(open.id, open.fields);
         default:
-          throw refused("The builder did not add the form fields; nothing was changed.", "Tell the person; the PDF designer's Create form fields button says why.");
+          throw refused(
+            "The builder did not add the form fields; nothing was changed.",
+            "Tell the person; the PDF designer's Create form fields button says why."
+          );
       }
     }
     const added = [...outcome.added];
@@ -971,7 +1350,13 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       skipped: outcome.skipped.slice(0, LIST_CAP).map((entry) => ({ pdfField: entry.pdfField, reason: entry.reason }))
     };
     if (formSteps === 0 && layoutSteps === 0) {
-      return { ...listed(designer, "create_form_fields"), changed: false, formFields, ...shared.payload(scope, 0), next: ["documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."] };
+      return {
+        ...listed(designer, "create_form_fields"),
+        changed: false,
+        formFields,
+        ...shared.payload(scope, 0),
+        next: ["documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."]
+      };
     }
     const shown = shared.show(scope, {
       ids: added,
@@ -986,15 +1371,26 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       formFields,
       ...(layoutSteps > 0 ? { elsewhere: { what: `PDF layout ${open.id}`, steps: layoutSteps } } : {}),
       ...(layoutSteps > 0
-        ? { note: ["The new form fields are on history; their mappings are one step on the PDF layout's own undo history: the person undoes that in the PDF designer; end_session { undo: true } takes it back while it is the latest there."] }
+        ? {
+            note: [
+              "The new form fields are on history; their mappings are one step on the PDF layout's own undo history: the person undoes that in the PDF designer; end_session { undo: true } takes it back while it is the latest there."
+            ]
+          }
         : {}),
       ...payload,
       ...(layoutSteps > 0 ? { undo: journaledUndo(shared, scope, formSteps) } : {}),
-      next: ["get_form shows the new fields; set labels and rules with set_properties.", "documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."]
+      next: [
+        "get_form shows the new fields; set labels and rules with set_properties.",
+        "documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."
+      ]
     };
   };
 
-  const previewPdf = async (designer: Designer & { kind: "pdf_layout" }, ctx: Ctx, input: Input): Promise<ToolFields<DocumentsResult>> => {
+  const previewPdf = async (
+    designer: Designer & { kind: "pdf_layout" },
+    ctx: Ctx,
+    input: Input
+  ): Promise<ToolFields<DocumentsResult>> => {
     const id = typeof input.id === "string" ? input.id : undefined;
     if (id !== undefined) {
       requireDocument(designer, id);
@@ -1011,7 +1407,13 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const runtime = answers === "tried" ? tried : ui?.hostRuntimeForPdf?.();
     checkSignal(ctx);
     // Never a `signature` (the builder's previews never sign, PBM:1270): the seam takes the layout and the answers only.
-    const answered = await within(designer.actions.previewReport({ ...(id !== undefined ? { layoutId: id } : {}), ...(runtime !== undefined ? { runtime } : {}) }), PREVIEW_MS).catch(() => ({
+    const answered = await within(
+      designer.actions.previewReport({
+        ...(id !== undefined ? { layoutId: id } : {}),
+        ...(runtime !== undefined ? { runtime } : {})
+      }),
+      PREVIEW_MS
+    ).catch(() => ({
       value: { error: "failed" } as { error: string; busy?: true }
     }));
     if (answered === undefined) {
@@ -1020,10 +1422,18 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const report = answered.value;
     if ("error" in report) {
       if (report.busy === true) {
-        throw new ToolRefusal("busy", "A PDF preview is already being made.", "Wait a moment for the preview the builder is making, then call again.", { because: "pdf-preview" });
+        throw new ToolRefusal(
+          "busy",
+          "A PDF preview is already being made.",
+          "Wait a moment for the preview the builder is making, then call again.",
+          { because: "pdf-preview" }
+        );
       }
       // The render's own words (a kernel's, the service's) are never quoted.
-      throw refused("The PDF preview could not be made; nothing was shown.", "Tell the person; Preview PDF in the PDF designer shows them what went wrong.");
+      throw refused(
+        "The PDF preview could not be made; nothing was shown.",
+        "Tell the person; Preview PDF in the PDF designer shows them what went wrong."
+      );
     }
     const preview: DocumentsPreview = {
       layoutId: report.layoutId,
@@ -1033,7 +1443,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       pageCount: report.pageCount,
       answers: runtime === undefined ? "none" : answers,
       // Codes and component ids, never a warning's message.
-      warnings: report.warnings.slice(0, 20).map((warning) => ({ code: String(warning.code), ...(typeof warning.componentId === "string" ? { componentId: warning.componentId } : {}) })),
+      warnings: report.warnings.slice(0, 20).map((warning) => ({
+        code: String(warning.code),
+        ...(typeof warning.componentId === "string" ? { componentId: warning.componentId } : {})
+      })),
       ...(report.fields !== undefined ? { fields: { filled: report.fields.filled, empty: report.fields.empty } } : {})
     };
     return {
@@ -1078,7 +1491,10 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
         default: {
           // The PDF-only actions; the grammar refused them for a journey.
           if (designer.kind !== "pdf_layout") {
-            throw badInput([{ key: "action", expected: `an action for kind 'journey': ${JOURNEY_ACTIONS.join(", ")}` }], "The arguments do not fit documents for kind 'journey'.");
+            throw badInput(
+              [{ key: "action", expected: `an action for kind 'journey': ${JOURNEY_ACTIONS.join(", ")}` }],
+              "The arguments do not fit documents for kind 'journey'."
+            );
           }
           if (action === "move") {
             result = move(designer, scope, input);
@@ -1117,10 +1533,15 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
     const controller = scope.controller;
     const config = controller.localization();
     if (!supportedLocaleEntries(config).some((entry) => entry.code === code)) {
-      throw new ToolRefusal("locale-unsupported", `The form has no language "${code}".`, "Use one of the form's language codes; languages { action: 'add' } adds one.", {
-        locale: code,
-        supported: supportedLocaleOptions(config)
-      });
+      throw new ToolRefusal(
+        "locale-unsupported",
+        `The form has no language "${code}".`,
+        "Use one of the form's language codes; languages { action: 'add' } adds one.",
+        {
+          locale: code,
+          supported: supportedLocaleOptions(config)
+        }
+      );
     }
     shared.yieldToPerson(scope, "languages");
     // The translations are one map the controller holds, so a removal reaches the journeys' and the
@@ -1168,8 +1589,15 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
       // The language's own refused removal: nothing is left behind.
       throw refused("The builder did not remove the language; nothing was changed.");
     }
-    const shown = shared.show(scope, { ids: [], announce: scope.words.text("agent.did.removePart", { name }), undoSteps: steps });
-    const warnings = notReached.map((side) => `outside-not-swapped: the ${side === "journeys" ? "journeys" : "PDF layouts"} are not loaded, so their texts keep the old source wording.`);
+    const shown = shared.show(scope, {
+      ids: [],
+      announce: scope.words.text("agent.did.removePart", { name }),
+      undoSteps: steps
+    });
+    const warnings = notReached.map(
+      (side) =>
+        `outside-not-swapped: the ${side === "journeys" ? "journeys" : "PDF layouts"} are not loaded, so their texts keep the old source wording.`
+    );
     return {
       kind: "language",
       id: code,
@@ -1183,7 +1611,9 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
       },
       restorable: "history",
       ...shared.payload(scope, steps, shown),
-      next: ["history { action: 'undo' } puts the language and its translations back if the person changes their mind."],
+      next: [
+        "history { action: 'undo' } puts the language and its translations back if the person changes their mind."
+      ],
       ...(warnings.length > 0 ? { warnings } : {})
     } as ToolFields<RemovePartResult>;
   };
@@ -1198,7 +1628,10 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
     const tryIt = ui?.tryIt?.();
     if (ui !== undefined && ui.trying() && tryIt !== undefined) {
       const where = tryIt.where();
-      const over = kind === "journey" ? where.workspace === "journeys" && where.journeyId === id : where.workspace === "pdf" && designer.adapter.openId() === id;
+      const over =
+        kind === "journey"
+          ? where.workspace === "journeys" && where.journeyId === id
+          : where.workspace === "pdf" && designer.adapter.openId() === id;
       if (over) {
         const tried = triedSplit(shared);
         if (tried.byPerson > 0) {
@@ -1212,17 +1645,30 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
     }
     let steps: number;
     try {
-      steps = shared.write(scope, () => (designer.kind === "journey" ? designer.actions.remove(id) : designer.actions.remove(id))).steps;
+      steps = shared.write(scope, () =>
+        designer.kind === "journey" ? designer.actions.remove(id) : designer.actions.remove(id)
+      ).steps;
     } catch (error) {
       throw catalogRefusal(error, (missing) => unknownDocument(designer, missing));
     }
     journal.record(scope, { kind: "removed", ...capture, stepped: steps });
     const rows = designer.actions.list();
     const newDefault = row.isDefault ? rows.find((doc) => doc.isDefault === true)?.id : undefined;
-    const shown = shared.show(scope, { ids: [], announce: scope.words.text("agent.did.removePart", { name: row.name }), undoSteps: steps, journaled: { call: scope.call, restore: true } });
+    const shown = shared.show(scope, {
+      ids: [],
+      announce: scope.words.text("agent.did.removePart", { name: row.name }),
+      undoSteps: steps,
+      journaled: { call: scope.call, restore: true }
+    });
     const details =
       designer.kind === "journey"
-        ? { journey: { pages: (capture.json as Journey).pages?.length ?? 0, opensAs: designer.actions.opensAs(), ...(newDefault !== undefined ? { newDefault } : {}) } }
+        ? {
+            journey: {
+              pages: (capture.json as Journey).pages?.length ?? 0,
+              opensAs: designer.actions.opensAs(),
+              ...(newDefault !== undefined ? { newDefault } : {})
+            }
+          }
         : { layout: { layoutsLeft: rows.length, ...(newDefault !== undefined ? { newDefault } : {}) } };
     return {
       kind,
@@ -1234,7 +1680,9 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
       reverse: { tool: "documents", input: { action: "restore_removed", kind, id } },
       ...shared.payload(scope, steps, shown),
       undo: catalogUndo(shared, scope, steps),
-      next: ["Tell the person it is gone; documents { action: 'restore_removed' } brings it back while this page stays open."]
+      next: [
+        "Tell the person it is gone; documents { action: 'restore_removed' } brings it back while this page stays open."
+      ]
     };
   };
 
@@ -1243,7 +1691,13 @@ export function removePartBody(shared: BuilderToolsShared): ToolBody<Input, Buil
       const kind = input.kind as RemovePartKind;
       const id = input.id as string;
       // The folded convention with `kind` as the action: every kind reads `id`.
-      const check = shared.folded(input, { key: "kind", action: kind, needs: {}, reads: {}, always: ["builder", "expectedRevision", "kind", "id"] });
+      const check = shared.folded(input, {
+        key: "kind",
+        action: kind,
+        needs: {},
+        reads: {},
+        always: ["builder", "expectedRevision", "kind", "id"]
+      });
       if (check.problems.length > 0) {
         throw badInput(check.problems, `The arguments do not fit remove_part for kind '${kind}'.`);
       }

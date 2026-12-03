@@ -39,7 +39,9 @@ export function loadQjsWasiModule(path: string, pin: { sha256: string; size?: nu
   try {
     bytes = readFileSync(path);
   } catch (error) {
-    throw new QjsWasiLoadError(`cannot read qjs-wasi.wasm at ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new QjsWasiLoadError(
+      `cannot read qjs-wasi.wasm at ${path}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   if (pin.size !== undefined && bytes.length !== pin.size) {
     throw new QjsWasiLoadError(`${path} is ${bytes.length} bytes; the pinned qjs-wasi.wasm is ${pin.size}`);
@@ -101,7 +103,10 @@ function label(module: RuleModuleSource): string {
  * feeds keep a trailing line comment from swallowing the closing one.
  */
 function literal(source: string): string {
-  return JSON.stringify(`(\n${source}\n)`).replace(/[\u0080-￿]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return JSON.stringify(`(\n${source}\n)`).replace(
+    /[\u0080-￿]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
 }
 
 /**
@@ -114,7 +119,11 @@ function literal(source: string): string {
  * the freeze does (a host never runs without it). `startup` calls no entry point and answers `null`: the check that the
  * program loads and every module registers, which the Node host makes when it builds a sandbox.
  */
-export function runScript(freeze: string | undefined, modules: readonly RuleModuleSource[], entry: QjsWasiEntry | "startup"): string {
+export function runScript(
+  freeze: string | undefined,
+  modules: readonly RuleModuleSource[],
+  entry: QjsWasiEntry | "startup"
+): string {
   const freezeLines: string[] = [];
   if (freeze !== undefined) {
     let text = freeze;
@@ -126,7 +135,10 @@ export function runScript(freeze: string | undefined, modules: readonly RuleModu
     }
     freezeLines.push(...text.split("\n"));
   }
-  const registrations = modules.flatMap((module) => [`  // ${label(module)}`, `  register(evaluate(${literal(module.source)}));`]);
+  const registrations = modules.flatMap((module) => [
+    `  // ${label(module)}`,
+    `  register(evaluate(${literal(module.source)}));`
+  ]);
   const lines = [
     "(function (std, print, evaluate) {",
     '  "use strict";',
@@ -134,7 +146,9 @@ export function runScript(freeze: string | undefined, modules: readonly RuleModu
     "  var nonce = raw.slice(0, 32);",
     '  if (raw.charAt(32) !== "\\n" || !/^[0-9a-f]{32}$/.test(nonce)) { throw new Error("no run nonce"); }',
     "  var input = raw.slice(33);",
-    entry === "startup" ? '  var entry = function () { return "null"; };' : `  var entry = globalThis.__datum_${entry};`,
+    entry === "startup"
+      ? '  var entry = function () { return "null"; };'
+      : `  var entry = globalThis.__datum_${entry};`,
     "  var register = globalThis.__datum_register;",
     '  if (typeof entry !== "function" || typeof register !== "function") { throw new Error("no sandbox program"); }',
     `  [${REMOVED_GLOBALS.map((name) => `"${name}"`).join(", ")}].forEach(function (name) {`,
@@ -187,7 +201,11 @@ function count(haystack: Buffer, needle: Buffer): { count: number; first: number
  * the answer all refuse the run).
  */
 export function framed(stdout: Buffer, nonce: string): Buffer | undefined {
-  const marks = { started: Buffer.from(marker(nonce, "started")), begin: Buffer.from(marker(nonce, "begin")), end: Buffer.from(marker(nonce, "end")) };
+  const marks = {
+    started: Buffer.from(marker(nonce, "started")),
+    begin: Buffer.from(marker(nonce, "begin")),
+    end: Buffer.from(marker(nonce, "end"))
+  };
   let stop = stdout.length;
   while (stop > 0 && FRAME_SPACE.has(stdout[stop - 1] as number)) {
     stop -= 1;
@@ -213,7 +231,11 @@ export function framed(stdout: Buffer, nonce: string): Buffer | undefined {
   if (endAt < answerFrom || !stdout.subarray(endAt, stop).equals(marks.end)) {
     return undefined;
   }
-  for (const [kind, where] of [["started", startedAt], ["begin", beginAt], ["end", endAt]] as const) {
+  for (const [kind, where] of [
+    ["started", startedAt],
+    ["begin", beginAt],
+    ["end", endAt]
+  ] as const) {
     const seen = count(stdout, marks[kind]);
     if (seen.count !== 1 || seen.first !== where) {
       return undefined;
@@ -232,5 +254,8 @@ export function framed(stdout: Buffer, nonce: string): Buffer | undefined {
 
 /** True when stdout holds this run's begin and end markers once each: the guest answered, and wrote outside the frame too. */
 export function hasStrayOutput(stdout: Buffer, nonce: string): boolean {
-  return count(stdout, Buffer.from(marker(nonce, "begin"))).count === 1 && count(stdout, Buffer.from(marker(nonce, "end"))).count === 1;
+  return (
+    count(stdout, Buffer.from(marker(nonce, "begin"))).count === 1 &&
+    count(stdout, Buffer.from(marker(nonce, "end"))).count === 1
+  );
 }

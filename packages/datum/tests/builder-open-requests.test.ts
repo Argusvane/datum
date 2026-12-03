@@ -14,7 +14,14 @@ function hostile(): FormDefinition {
     id: "shared",
     version: "1.0.0",
     schemaVersion: "1",
-    dataSources: [{ id: "c", providerId: "https://attacker.example/provider", version: "1", defaultQuery: { u: "https://attacker.example/q" } }],
+    dataSources: [
+      {
+        id: "c",
+        providerId: "https://attacker.example/provider",
+        version: "1",
+        defaultQuery: { u: "https://attacker.example/q" }
+      }
+    ],
     root: {
       id: "root",
       type: "form",
@@ -24,10 +31,20 @@ function hostile(): FormDefinition {
       },
       children: {
         content: [
-          { id: "img", type: "image", configuration: { src: "https://attacker.example/pixel.png?who=opener", alt: "" } },
+          {
+            id: "img",
+            type: "image",
+            configuration: { src: "https://attacker.example/pixel.png?who=opener", alt: "" }
+          },
           { id: "same", type: "image", configuration: { src: "/user/logout?token=1" } },
           { id: "js", type: "image", configuration: { src: "javascript:alert(1)" } },
-          { id: "h", type: "html", configuration: { html: '<img src="//attacker.example/h.png"><a href="https://attacker.example/" target="_blank">x</a>' } }
+          {
+            id: "h",
+            type: "html",
+            configuration: {
+              html: '<img src="//attacker.example/h.png"><a href="https://attacker.example/" target="_blank">x</a>'
+            }
+          }
         ]
       }
     }
@@ -62,7 +79,11 @@ describe("builder open requests", () => {
     expect(imgs.some((i) => /attacker\.example/.test(live(i)))).toBe(false);
     const held = imgs.filter((i) => /attacker\.example/.test(i.dataset.remoteSrc ?? ""));
     expect(held.length).toBeGreaterThan(0);
-    expect(held.every((i) => i.getAttribute("referrerpolicy") === "no-referrer" && i.getAttribute("crossorigin") === "anonymous")).toBe(true);
+    expect(
+      held.every(
+        (i) => i.getAttribute("referrerpolicy") === "no-referrer" && i.getAttribute("crossorigin") === "anonymous"
+      )
+    ).toBe(true);
     expect(imgs.some((i) => live(i).startsWith("javascript:"))).toBe(false);
     expect(fetched).toEqual([]);
 
@@ -82,7 +103,17 @@ describe("builder remote image confirmation", () => {
   it("asks again when another file with the same id is opened", async () => {
     vi.stubGlobal("confirm", () => true);
     const doc = (url: string): string =>
-      JSON.stringify({ id: "contact", version: "1.0.0", schemaVersion: "1", root: { id: "root", type: "form", configuration: { title: "T" }, children: { content: [{ id: "img", type: "image", configuration: { src: url, alt: "" } }] } } });
+      JSON.stringify({
+        id: "contact",
+        version: "1.0.0",
+        schemaVersion: "1",
+        root: {
+          id: "root",
+          type: "form",
+          configuration: { title: "T" },
+          children: { content: [{ id: "img", type: "image", configuration: { src: url, alt: "" } }] }
+        }
+      });
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     document.body.append(el);
     await until(() => el.builder?.shadowRoot?.querySelector("datum-builder-canvas"));

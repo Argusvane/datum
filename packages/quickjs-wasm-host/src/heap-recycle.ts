@@ -24,7 +24,8 @@ export class SandboxRecycler<S extends { host: QuickJsProgramHost }> {
     private current: S,
     private readonly rebuild: () => Promise<S>,
     private readonly thresholdBytes: number = HEAP_RECYCLE_BYTES,
-    private readonly onError: (error: unknown) => void = (error) => console.warn("datum: sandbox heap recycle failed, retrying after the next run:", error)
+    private readonly onError: (error: unknown) => void = (error) =>
+      console.warn("datum: sandbox heap recycle failed, retrying after the next run:", error)
   ) {}
 
   public get sandbox(): S {
@@ -40,7 +41,10 @@ export class SandboxRecycler<S extends { host: QuickJsProgramHost }> {
   public usable(): S {
     if (this.current.host.poisoned) {
       this.afterRun();
-      throw new QuickJsExecutionError("runtime_error", "The sandbox is being replaced after a failure that left its runtime unusable; try again");
+      throw new QuickJsExecutionError(
+        "runtime_error",
+        "The sandbox is being replaced after a failure that left its runtime unusable; try again"
+      );
     }
     return this.current;
   }
@@ -66,25 +70,27 @@ export class SandboxRecycler<S extends { host: QuickJsProgramHost }> {
       }
     }
     this.current.host.discardModule();
-    this.rebuilding = this.rebuild().then(
-      (next) => {
-        if (this.disposed) {
-          next.host.dispose();
-          return;
-        }
-        const old = this.current;
-        this.current = next;
-        try {
-          old.host.dispose();
-        } catch (error) {
-          // A host poisoned while the rebuild ran can abort on dispose; the swap already happened.
-          this.onError(error);
-        }
-      },
-      (error: unknown) => this.onError(error)
-    ).finally(() => {
-      this.rebuilding = undefined;
-    });
+    this.rebuilding = this.rebuild()
+      .then(
+        (next) => {
+          if (this.disposed) {
+            next.host.dispose();
+            return;
+          }
+          const old = this.current;
+          this.current = next;
+          try {
+            old.host.dispose();
+          } catch (error) {
+            // A host poisoned while the rebuild ran can abort on dispose; the swap already happened.
+            this.onError(error);
+          }
+        },
+        (error: unknown) => this.onError(error)
+      )
+      .finally(() => {
+        this.rebuilding = undefined;
+      });
   }
 
   public dispose(): void {

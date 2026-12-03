@@ -84,7 +84,19 @@ describe("gcds plugin components never write an unsafe address into an attribute
   });
 
   it("keeps http, https, mailto, tel, relative and fragment addresses", () => {
-    for (const address of ["https://canada.ca/x?y=1&z=2", "http://example.ca", "mailto:a@b.ca", "tel:+16135550100", "/terms", "terms.html", "terms&conditions.html", "a&b/c", "../up", "#top", "?q=1"]) {
+    for (const address of [
+      "https://canada.ca/x?y=1&z=2",
+      "http://example.ca",
+      "mailto:a@b.ca",
+      "tel:+16135550100",
+      "/terms",
+      "terms.html",
+      "terms&conditions.html",
+      "a&b/c",
+      "../up",
+      "#top",
+      "?q=1"
+    ]) {
       expect(draw("gcds-link", { text: "x", href: address })).toContain(`href="${address}"`);
       expect(draw("gcds-header", { langHref: address, skipToHref: address })).toContain(`lang-href="${address}"`);
       expect(draw("gcds-card", { href: address })).toContain(`href="${address}"`);
@@ -99,7 +111,23 @@ describe("gcds plugin components never write an unsafe address into an attribute
 });
 
 describe("the binding's address rule never accepts what the engine's isSafeUrl refuses", () => {
-  const CASES = [...BAD, "https://canada.ca", "mailto:a@b.ca", "tel:123", "/path", "#frag", "page.html", "data:image/png;base64,AAAA", "ftp://example.ca/x", "file:///etc/passwd", "blob:https://x/y", "custom:thing", "&#106;avascript:alert(1)", "j&Tab;avascript:alert(1)", "x&unknown;y:z"];
+  const CASES = [
+    ...BAD,
+    "https://canada.ca",
+    "mailto:a@b.ca",
+    "tel:123",
+    "/path",
+    "#frag",
+    "page.html",
+    "data:image/png;base64,AAAA",
+    "ftp://example.ca/x",
+    "file:///etc/passwd",
+    "blob:https://x/y",
+    "custom:thing",
+    "&#106;avascript:alert(1)",
+    "j&Tab;avascript:alert(1)",
+    "x&unknown;y:z"
+  ];
   it.each(CASES)("%j", (address) => {
     if (isSafeAddress(address)) {
       expect(isSafeUrl(address)).toBe(true);

@@ -29,5 +29,9 @@ export function builderConfigFor(url: string, overrides: Partial<BuilderConfig> 
   };
 }
 
-export const statusOf = (results: readonly VectorResult[], id: string): string | undefined => results.find((result) => result.id === id)?.status;
-export const rowStatuses = (results: readonly VectorResult[], id: string): Record<string, string> => Object.fromEntries((results.find((result) => result.id === id)?.variants ?? []).map((variant) => [variant.id, variant.status]));
+export const statusOf = (results: readonly VectorResult[], id: string): string | undefined =>
+  results.find((result) => result.id === id)?.status;
+export const rowStatuses = (results: readonly VectorResult[], id: string): Record<string, string> =>
+  Object.fromEntries(
+    (results.find((result) => result.id === id)?.variants ?? []).map((variant) => [variant.id, variant.status])
+  );

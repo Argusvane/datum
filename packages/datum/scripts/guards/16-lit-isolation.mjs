@@ -53,7 +53,9 @@ export const DOM_FREE_ROOTS = [
   "render/live/contract.ts",
   "render/live/index.ts",
   "render/live/binding-registry.ts"
-].map((path) => join(engine, ...path.split("/"))).concat([join(repo, "packages", "pdf-kernel", "src", "program", "main.ts")]);
+]
+  .map((path) => join(engine, ...path.split("/")))
+  .concat([join(repo, "packages", "pdf-kernel", "src", "program", "main.ts")]);
 /** The render barrel, whose own re-exports from render/live/ must be DOM-free. */
 const RENDER_BARREL = join(engine, "render", "index.ts");
 const LIVE_DIR = join(engine, "render", "live");
@@ -62,7 +64,22 @@ const LIVE_DIR = join(engine, "render", "live");
 const LIT_IMPORT = /(?:from\s*|import\s*\(\s*|import\s+)["'`]lit-html(?:\/[^"'`]*)?["'`]/;
 
 /** Keywords after which a `/` starts a regular expression, not a division. */
-const REGEX_AFTER_WORD = new Set(["return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "instanceof", "yield", "await"]);
+const REGEX_AFTER_WORD = new Set([
+  "return",
+  "typeof",
+  "case",
+  "do",
+  "else",
+  "in",
+  "of",
+  "new",
+  "delete",
+  "void",
+  "throw",
+  "instanceof",
+  "yield",
+  "await"
+]);
 
 /**
  * The source with its comments blanked: each one becomes a space (its line breaks kept), so a
@@ -216,7 +233,10 @@ export function runtimeSpecifiers(text) {
     }
     const named = /^\{([\s\S]*)\}$/.exec(clause.trim());
     if (named) {
-      const names = named[1].split(",").map((part) => part.trim()).filter((part) => part !== "");
+      const names = named[1]
+        .split(",")
+        .map((part) => part.trim())
+        .filter((part) => part !== "");
       if (names.length > 0 && names.every((part) => part.startsWith("type "))) {
         continue;
       }
@@ -310,17 +330,26 @@ export default function guard({ files, read, expect }) {
   for (const name of files.filter((file) => ISOLATED.some((pattern) => pattern.test(file)))) {
     const text = read(name);
     const hit = LIT_SENTINELS.find((pattern) => pattern.test(text));
-    expect(hit === undefined, `${name} carries lit-html (${hit}); lit-html belongs to the live renderer alone and must never reach a QuickJS program or the sandbox module`);
+    expect(
+      hit === undefined,
+      `${name} carries lit-html (${hit}); lit-html belongs to the live renderer alone and must never reach a QuickJS program or the sandbox module`
+    );
   }
 
   for (const start of DOM_FREE_ROOTS.filter((file) => existsSync(file))) {
     const chain = chainToLit(start);
-    expect(chain === undefined, `${relative(repo, start)} reaches lit-html at run time (${chain?.join(" -> ")}); a DOM-free entry stays free of the live renderer`);
+    expect(
+      chain === undefined,
+      `${relative(repo, start)} reaches lit-html at run time (${chain?.join(" -> ")}); a DOM-free entry stays free of the live renderer`
+    );
   }
 
   for (const live of liveReexportsOf(RENDER_BARREL)) {
     const chain = chainToLit(live);
-    expect(chain === undefined, `render/index.ts re-exports ${relative(repo, live)}, which reaches lit-html (${chain?.join(" -> ")}); the barrel re-exports the live renderer's DOM-free pieces only`);
+    expect(
+      chain === undefined,
+      `render/index.ts re-exports ${relative(repo, live)}, which reaches lit-html (${chain?.join(" -> ")}); the barrel re-exports the live renderer's DOM-free pieces only`
+    );
   }
 
   const sources = [...sourcesUnder(engine), ...sourcesUnder(join(repo, "packages", "datum", "src"))];
@@ -328,6 +357,9 @@ export default function guard({ files, read, expect }) {
     if (file === ONE_COPY) {
       continue;
     }
-    expect(!LIT_IMPORT.test(stripComments(readFileSync(file, "utf8"))), `${relative(repo, file)} imports lit-html; import it from engine/form-engine/render/live/lit.ts, the one copy (a binding takes it through createBinding(lit))`);
+    expect(
+      !LIT_IMPORT.test(stripComments(readFileSync(file, "utf8"))),
+      `${relative(repo, file)} imports lit-html; import it from engine/form-engine/render/live/lit.ts, the one copy (a binding takes it through createBinding(lit))`
+    );
   }
 }

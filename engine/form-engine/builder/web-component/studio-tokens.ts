@@ -30,11 +30,23 @@ export interface StudioToken {
   what: string;
 }
 
-const token = (name: string, value: string, tier: StudioTokenTier, group: StudioToken["group"], what: string): StudioToken => ({ name, value, tier, group, what });
+const token = (
+  name: string,
+  value: string,
+  tier: StudioTokenTier,
+  group: StudioToken["group"],
+  what: string
+): StudioToken => ({ name, value, tier, group, what });
 
 export const STUDIO_TOKENS: readonly StudioToken[] = [
   // --- Colour -------------------------------------------------------------------------------------
-  token("db-backdrop", "#edeff2", "theme", "colour", "The page behind the cards (surface 1.15:1): decorative, so it holds no contrast floor; board A's soft grey"),
+  token(
+    "db-backdrop",
+    "#edeff2",
+    "theme",
+    "colour",
+    "The page behind the cards (surface 1.15:1): decorative, so it holds no contrast floor; board A's soft grey"
+  ),
   token("db-backdrop-dot", "#d2d6dc", "theme", "colour", "The backdrop's dot grid (decorative)"),
   token("db-surface", "#ffffff", "theme", "colour", "Cards, bar pills, drawers, controls"),
   token("db-surface-sunken", "#eceef1", "theme", "colour", "Wells: chips, code, read-only boxes (surface 1.16:1)"),
@@ -66,9 +78,21 @@ export const STUDIO_TOKENS: readonly StudioToken[] = [
   token("db-scrim", "rgba(22, 23, 26, .42)", "theme", "colour", "Behind sheets and dialogs"),
   token("db-code-string", "#1b6f4a", "theme", "colour", "JSON strings (sunken 5.9:1)"),
   token("db-code-literal", "#7a3aa8", "theme", "colour", "JSON numbers, booleans, null (sunken 6.2:1)"),
-  token("db-color-scheme", "light", "theme", "colour", "The css color-scheme of every builder root: what the native parts a stylesheet cannot reach (scrollbars, select popups, date pickers) follow; the dark look sets dark"),
+  token(
+    "db-color-scheme",
+    "light",
+    "theme",
+    "colour",
+    "The css color-scheme of every builder root: what the native parts a stylesheet cannot reach (scrollbars, select popups, date pickers) follow; the dark look sets dark"
+  ),
   // --- Type ---------------------------------------------------------------------------------------
-  token("db-font", '"Geist", system-ui, -apple-system, "Segoe UI", sans-serif', "public", "type", "The builder's face; the system face until Geist is loaded"),
+  token(
+    "db-font",
+    '"Geist", system-ui, -apple-system, "Segoe UI", sans-serif',
+    "public",
+    "type",
+    "The builder's face; the system face until Geist is loaded"
+  ),
   token("db-font-mono", '"Geist Mono", ui-monospace, Menlo, monospace', "public", "type", "Keys and code"),
   token("db-text-xs", "11px", "theme", "type", "The smallest text the builder draws"),
   token("db-text-sm", "12px", "theme", "type", "Labels, captions"),
@@ -97,9 +121,27 @@ export const STUDIO_TOKENS: readonly StudioToken[] = [
   token("db-shadow-pill", "0 10px 24px -16px rgb(22 23 26 / .28)", "theme", "elevation", "Bar pills"),
   token("db-shadow-card", "0 18px 40px -28px rgb(22 23 26 / .35)", "theme", "elevation", "Cards and the rail"),
   token("db-shadow-sheet", "0 30px 60px -40px rgb(22 23 26 / .45)", "theme", "elevation", "The canvas sheet"),
-  token("db-shadow-drawer", "0 -20px 40px -20px rgb(22 23 26 / .45)", "theme", "elevation", "A bottom sheet and its handle on the phone tier, and the Logic and Data surfaces' sheets"),
-  token("db-shadow-drawer-side", "24px 0 48px -20px rgb(22 23 26 / .45)", "theme", "elevation", "The phone menu drawer from the start edge"),
-  token("db-shadow-overlay", "0 24px 48px -20px rgb(22 23 26 / .45)", "theme", "elevation", "Popovers, dialogs, drawers over the canvas"),
+  token(
+    "db-shadow-drawer",
+    "0 -20px 40px -20px rgb(22 23 26 / .45)",
+    "theme",
+    "elevation",
+    "A bottom sheet and its handle on the phone tier, and the Logic and Data surfaces' sheets"
+  ),
+  token(
+    "db-shadow-drawer-side",
+    "24px 0 48px -20px rgb(22 23 26 / .45)",
+    "theme",
+    "elevation",
+    "The phone menu drawer from the start edge"
+  ),
+  token(
+    "db-shadow-overlay",
+    "0 24px 48px -20px rgb(22 23 26 / .45)",
+    "theme",
+    "elevation",
+    "Popovers, dialogs, drawers over the canvas"
+  ),
   token("db-z-canvas-ui", "10", "theme", "layer", "Selection bar, drop line"),
   token("db-z-chrome", "20", "theme", "layer", "Bar, rail"),
   token("db-z-drawer", "30", "theme", "layer", "Drawers over the canvas"),
@@ -108,17 +150,24 @@ export const STUDIO_TOKENS: readonly StudioToken[] = [
   token("db-motion-fast", "120ms", "theme", "motion", "Hover, press; 0ms under reduced motion"),
   token("db-motion-base", "180ms", "theme", "motion", "Drawers, menus; 0ms under reduced motion"),
   token("db-ease", "cubic-bezier(.2, 0, 0, 1)", "theme", "motion", ""),
-  token("db-control-h", "var(--db-density-control-h, 40px)", "theme", "size", "A control's height: 40 comfortable, 34 compact (Short), 44 touch; the shell sets the density, which every panel inherits"),
+  token(
+    "db-control-h",
+    "var(--db-density-control-h, 40px)",
+    "theme",
+    "size",
+    "A control's height: 40 comfortable, 34 compact (Short), 44 touch; the shell sets the density, which every panel inherits"
+  ),
   token("db-icon-size", "16px", "theme", "size", "The glyph size icons draw at"),
   token("db-icon-btn-w", "30px", "theme", "size", "The canvas toggles' box"),
   token("db-icon-btn-h", "28px", "theme", "size", "The canvas toggles' box (WCAG 2.5.8: at least 24px)"),
   token("db-editor-min", "300px", "theme", "size", "An editor column: minmax(min, max)"),
-  token("db-editor-max", "360px", "theme", "size", ""),
-
+  token("db-editor-max", "360px", "theme", "size", "")
 ];
 
 /** The tokens of the public tier: what a host may set and rely on. */
-export const PUBLIC_STUDIO_TOKENS: readonly string[] = STUDIO_TOKENS.filter((entry) => entry.tier === "public").map((entry) => entry.name);
+export const PUBLIC_STUDIO_TOKENS: readonly string[] = STUDIO_TOKENS.filter((entry) => entry.tier === "public").map(
+  (entry) => entry.name
+);
 
 /**
  * One token's light value: for the places that draw on a surface which stays light whatever the
@@ -165,4 +214,3 @@ export function studioTokenRules(): string {
       }
     }`;
 }
-

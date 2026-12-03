@@ -50,7 +50,13 @@ function build(deps: Partial<FormRuntimeDependencies> = {}): FormRuntime {
 }
 
 describe("FormRuntime.submitWaitsOnHost()", () => {
-  for (const hook of ["beforeSubmit", "transformValues", "beforeValidation", "afterValidation", "afterSubmit"] as const) {
+  for (const hook of [
+    "beforeSubmit",
+    "transformValues",
+    "beforeValidation",
+    "afterValidation",
+    "afterSubmit"
+  ] as const) {
     it(`is true while a submission waits on a ${hook} hook, and false before and after`, async () => {
       let runtime!: FormRuntime;
       const seen: boolean[] = [];
@@ -70,7 +76,9 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
   it("is false while a hook runs outside a submission (a page's own validate)", async () => {
     let runtime!: FormRuntime;
     const seen: boolean[] = [];
-    runtime = build({ hooks: { beforeValidation: [async () => void seen.push(runtime.submitWaitsOnHost())] } as Hooks });
+    runtime = build({
+      hooks: { beforeValidation: [async () => void seen.push(runtime.submitWaitsOnHost())] } as Hooks
+    });
     await runtime.validate();
     expect(seen).toEqual([false]);
   });

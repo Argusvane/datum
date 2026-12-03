@@ -18,7 +18,10 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { serializeCanonicalSubmission, signedCanonicalOf } from "../../../engine/form-engine/core/submission/canonical-submission.ts";
+import {
+  serializeCanonicalSubmission,
+  signedCanonicalOf
+} from "../../../engine/form-engine/core/submission/canonical-submission.ts";
 import type { SubmissionSigningScope } from "../../../engine/form-engine/core/submission/signing.ts";
 import { bytesToBase64Url } from "../../../engine/form-engine/core/submission/webauthn-assertion.ts";
 import { registerCredential } from "../../../engine/form-engine/render/webauthn/registration.ts";
@@ -55,31 +58,85 @@ const copies = (dir: string): Array<[source: string, copy: string]> => [
 ];
 if (check) {
   if (copyTo.length === 0) throw new Error("canonical-fixtures: --check needs at least one --copy-to <dir>");
-  const drifted = copyTo.flatMap(copies).filter(([source, copy]) => !existsSync(copy) || !readFileSync(source).equals(readFileSync(copy)));
+  const drifted = copyTo
+    .flatMap(copies)
+    .filter(([source, copy]) => !existsSync(copy) || !readFileSync(source).equals(readFileSync(copy)));
   for (const [source, copy] of drifted) console.error(`canonical-fixtures: ${copy} is not a copy of ${source}`);
   if (drifted.length > 0) {
-    console.error("canonical-fixtures: run npm run shared:canonical-fixtures, which writes the shared fixtures and every copy");
+    console.error(
+      "canonical-fixtures: run npm run shared:canonical-fixtures, which writes the shared fixtures and every copy"
+    );
     process.exit(1);
   }
-  console.log(`canonical-fixtures: the copies in ${copyTo.length} director${copyTo.length === 1 ? "y are" : "ies are"} the shared fixtures, byte for byte`);
+  console.log(
+    `canonical-fixtures: the copies in ${copyTo.length} director${copyTo.length === 1 ? "y are" : "ies are"} the shared fixtures, byte for byte`
+  );
   process.exit(0);
 }
 mkdirSync(outDir, { recursive: true });
 
 const envelope = (values: Record<string, unknown>) => ({
-  versionContext: { form: { id: "f", version: "1.0.0" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: "f", version: "1.0.0" },
+    client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+  },
   submission: { locale: "en", values }
 });
 
 const cases: Array<{ name: string; input: unknown }> = [
   { name: "plain", input: envelope({ fullName: "Ada Lovelace", email: "ada@example.com" }) },
-  { name: "nested and lists", input: envelope({ "items[0].sku": "A-1", "items[1].sku": "B-2", tags: ["b", "a"], address: { street: "1 Main", city: "Ottawa" } }) },
+  {
+    name: "nested and lists",
+    input: envelope({
+      "items[0].sku": "A-1",
+      "items[1].sku": "B-2",
+      tags: ["b", "a"],
+      address: { street: "1 Main", city: "Ottawa" }
+    })
+  },
   { name: "empty object and array", input: envelope({ empty: {}, list: [], nothing: null }) },
-  { name: "integer-like keys first", input: envelope({ "10": "ten", "2": "two", b: 1, "1": "one", a: 2, "01": "zero-one" }) },
-  { name: "numbers", input: envelope({ int: 42, neg: -7, frac: 0.1, third: 1 / 3, big: 1e21, bigger: 1.5e300, small: 1e-7, smallish: 0.000001, e20: 123456789012345680000, zero: 0, negZero: -0, whole: 5.0 }) },
-  { name: "strings", input: envelope({ quote: "say \"hi\"", slash: "a/b\\c", nl: "line\nbreak\ttab", ctl: "\u0001\u001f", unicode: "café 你好 🙂", sep: "a b c", html: "<b>&amp;</b>" }) },
+  {
+    name: "integer-like keys first",
+    input: envelope({ "10": "ten", "2": "two", b: 1, "1": "one", a: 2, "01": "zero-one" })
+  },
+  {
+    name: "numbers",
+    input: envelope({
+      int: 42,
+      neg: -7,
+      frac: 0.1,
+      third: 1 / 3,
+      big: 1e21,
+      bigger: 1.5e300,
+      small: 1e-7,
+      smallish: 0.000001,
+      e20: 123456789012345680000,
+      zero: 0,
+      negZero: -0,
+      whole: 5.0
+    })
+  },
+  {
+    name: "strings",
+    input: envelope({
+      quote: 'say "hi"',
+      slash: "a/b\\c",
+      nl: "line\nbreak\ttab",
+      ctl: "\u0001\u001f",
+      unicode: "café 你好 🙂",
+      sep: "a b c",
+      html: "<b>&amp;</b>"
+    })
+  },
   { name: "booleans", input: envelope({ yes: true, no: false }) },
-  { name: "wrapper", input: { format: { scope: "envelope", placement: "wrapper" }, payload: envelope({ x: 1 }), signatures: [{ provider: "demo", value: "abc" }] } },
+  {
+    name: "wrapper",
+    input: {
+      format: { scope: "envelope", placement: "wrapper" },
+      payload: envelope({ x: 1 }),
+      signatures: [{ provider: "demo", value: "abc" }]
+    }
+  },
   { name: "case", input: envelope({ B: 1, a: 2, Ab: 3, aa: 4 }) },
   { name: "punctuation", input: envelope({ "a-b": 1, ab: 2, a_b: 3, "a.b": 4, "a b": 5 }) },
   { name: "astral", input: envelope({ "\u{1F600}": "emoji key", "�": "replacement", z: "z" }) }
@@ -101,7 +158,14 @@ const out = cases.map(({ name, input }) => {
 });
 const target = join(outDir, "canonical.json");
 writeFileSync(target, `${JSON.stringify(out, null, 2)}\n`);
-console.log(`canonical-fixtures: ${out.length} cases, ${out.filter((c) => c.divergent).map((c) => c.name).join(", ") || "none"} divergent`);
+console.log(
+  `canonical-fixtures: ${out.length} cases, ${
+    out
+      .filter((c) => c.divergent)
+      .map((c) => c.name)
+      .join(", ") || "none"
+  } divergent`
+);
 
 // Passkeys and signatures made by the engine: what a browser running the bundle sends a host.
 // The keys are new each run; a host's test checks the registrations against the challenge, and each
@@ -111,20 +175,47 @@ const origin = "http://localhost";
 const challenge = bytesToBase64Url(new Uint8Array(32).fill(7));
 const userHandle = bytesToBase64Url(new TextEncoder().encode("a random handle!"));
 const signedEnvelope = {
-  versionContext: { form: { id: "petition", version: "1.0.0" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: "petition", version: "1.0.0" },
+    client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+  },
   submission: {
     locale: "fr",
-    values: { fullName: "Zoë Ångström", B: 1, a: 2, text_1: "x", text1: "y", "10": 10, "2": 2, ratio: 0.1, big: 1e21, items: [{ sku: "A-1", qty: 3 }], agreed: true, note: null, emoji: "\u{1F600}", quote: "say \"hi\" / \\" }
+    values: {
+      fullName: "Zoë Ångström",
+      B: 1,
+      a: 2,
+      text_1: "x",
+      text1: "y",
+      "10": 10,
+      "2": 2,
+      ratio: 0.1,
+      big: 1e21,
+      items: [{ sku: "A-1", qty: 3 }],
+      agreed: true,
+      note: null,
+      emoji: "\u{1F600}",
+      quote: 'say "hi" / \\'
+    }
   }
 };
 const signingCases: Array<{ name: string; scope: SubmissionSigningScope; statement?: string }> = [
   { name: "envelope with a statement", scope: "envelope", statement: "I confirm these answers are true." },
   { name: "values, no statement", scope: "values" },
-  { name: "submission, a statement with quotes and accents", scope: "submission", statement: "Je confirme « ces réponses » — \"vraies\"." }
+  {
+    name: "submission, a statement with quotes and accents",
+    scope: "submission",
+    statement: 'Je confirme « ces réponses » — "vraies".'
+  }
 ];
 const credentials = [];
 for (const algorithm of ["ES256", "RS256"] as const) {
-  const authenticator = await createSoftwareAuthenticator({ rpId, origin, algorithm, transports: ["internal", "hybrid"] });
+  const authenticator = await createSoftwareAuthenticator({
+    rpId,
+    origin,
+    algorithm,
+    transports: ["internal", "hybrid"]
+  });
   const container = authenticator.container();
   const registered = await registerCredential({
     rpId,
@@ -139,19 +230,48 @@ for (const algorithm of ["ES256", "RS256"] as const) {
   const provider = createWebAuthnSigningProvider({ rpId, discoverable: true, credentialsContainer: container });
   const documents = [];
   for (const { name, scope, statement } of signingCases) {
-    const format = { scope, placement: "embedded" as const, digest: "sha-256" as const, canonicalization: "jcs" as const };
+    const format = {
+      scope,
+      placement: "embedded" as const,
+      digest: "sha-256" as const,
+      canonicalization: "jcs" as const
+    };
     const canonical = signedCanonicalOf(signedEnvelope as never, scope, statement);
-    const results = await provider.sign({ canonical, participants: [], modeId: "interactive", format, ...(statement !== undefined ? { statement } : {}) });
-    documents.push({ name, scope, statement: statement ?? null, canonical, document: { ...signedEnvelope, signatures: results } });
+    const results = await provider.sign({
+      canonical,
+      participants: [],
+      modeId: "interactive",
+      format,
+      ...(statement !== undefined ? { statement } : {})
+    });
+    documents.push({
+      name,
+      scope,
+      statement: statement ?? null,
+      canonical,
+      document: { ...signedEnvelope, signatures: results }
+    });
   }
   credentials.push({
     algorithm: registered.algorithm,
-    registration: { id: registered.id, publicKey: registered.publicKey, algorithm: registered.algorithm, transports: registered.transports, userHandle: registered.userHandle, response: registered.response },
+    registration: {
+      id: registered.id,
+      publicKey: registered.publicKey,
+      algorithm: registered.algorithm,
+      transports: registered.transports,
+      userHandle: registered.userHandle,
+      response: registered.response
+    },
     documents
   });
 }
-writeFileSync(join(dirname(target), "webauthn-engine.json"), `${JSON.stringify({ rpId, origin, challenge, userHandle, credentials }, null, 2)}\n`);
-console.log(`canonical-fixtures: wrote webauthn-engine.json (${credentials.length} passkeys, ${signingCases.length} signed documents each)`);
+writeFileSync(
+  join(dirname(target), "webauthn-engine.json"),
+  `${JSON.stringify({ rpId, origin, challenge, userHandle, credentials }, null, 2)}\n`
+);
+console.log(
+  `canonical-fixtures: wrote webauthn-engine.json (${credentials.length} passkeys, ${signingCases.length} signed documents each)`
+);
 
 // The copies a host's own test tree reads (its tests may run where only that tree is mounted).
 for (const dir of copyTo) {

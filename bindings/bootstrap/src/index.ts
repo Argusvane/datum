@@ -70,7 +70,8 @@ const FALLBACK_TOKENS: Readonly<Record<string, string>> = {
   "--color-info": "var(--bs-info, #0dcaf0)",
   "--color-disabled-bg": "var(--bs-secondary-bg, #e9ecef)",
   "--focus-ring-color": "var(--bs-focus-ring-color, rgba(13, 110, 253, 0.25))",
-  "--font-family": "var(--bs-body-font-family, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif)",
+  "--font-family":
+    "var(--bs-body-font-family, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif)",
   "--font-size": "1rem",
   "--line-height": "1.5",
   "--radius-control": "var(--bs-border-radius, 0.375rem)",
@@ -97,7 +98,10 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
   const form = createForm(lit);
 
   // A collection-bound container of any group type is a data grid: the lookup picks the adapter of the node's kind.
-  const withGrid = (adapter: AdapterEntry): AdapterEntry => [...(Array.isArray(adapter) ? adapter : [adapter]), containers.grid];
+  const withGrid = (adapter: AdapterEntry): AdapterEntry => [
+    ...(Array.isArray(adapter) ? adapter : [adapter]),
+    containers.grid
+  ];
 
   return {
     id: "bootstrap",

@@ -7,7 +7,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { FASTAPI_PIN, JVM_POM, parseArgs, pinDifferences, readJvmPin, readPins } from "../../../shared/scripts/pin-runtime.mjs";
+import {
+  FASTAPI_PIN,
+  JVM_POM,
+  parseArgs,
+  pinDifferences,
+  readJvmPin,
+  readPins
+} from "../../../shared/scripts/pin-runtime.mjs";
 
 test("runtime.json and the JVM pom pin the same qjs-wasi.wasm: version, sha256 and size", () => {
   const pins = readPins();
@@ -63,7 +70,9 @@ test("pin-runtime.mjs writes both pins unless one target is named", () => {
   assert.equal(parseArgs(["--target=fastapi"]).target, "fastapi");
   assert.throws(() => parseArgs(["--target", "python"]), /--target must be jvm, fastapi or all/);
   // The npm scripts name no target, so each writes both.
-  const scripts = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "package.json"), "utf8")).scripts;
+  const scripts = JSON.parse(
+    readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "package.json"), "utf8")
+  ).scripts;
   for (const name of ["jvm:pin-runtime", "fastapi:pin-runtime"]) {
     assert.match(scripts[name], /pin-runtime\.mjs$/, name);
   }

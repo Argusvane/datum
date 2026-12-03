@@ -10,7 +10,8 @@ import { agentBuilder, okOf, refusalOf } from "./fixtures/agent-builder.js";
  * list would be, and must already be the options the runtime reads.
  */
 
-const options = (builder: ReturnType<typeof agentBuilder>): unknown => builder.controller.getProperty("topic", "options");
+const options = (builder: ReturnType<typeof agentBuilder>): unknown =>
+  builder.controller.getProperty("topic", "options");
 
 describe("set_properties on one option", () => {
   it.each([
@@ -22,14 +23,25 @@ describe("set_properties on one option", () => {
   ])("refuses %s as bad-input and writes nothing", async (_name, propertyPath, value) => {
     const builder = agentBuilder();
     const before = JSON.stringify(options(builder));
-    const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath, value }] }));
-    expect(refused).toMatchObject({ code: "bad-input", details: { problems: [{ key: "edits[0].value", expected: expect.stringMatching(/^an option written as/) }] } });
+    const refused = refusalOf(
+      await builder.execute("set_properties", { edits: [{ componentId: "topic", propertyPath, value }] })
+    );
+    expect(refused).toMatchObject({
+      code: "bad-input",
+      details: { problems: [{ key: "edits[0].value", expected: expect.stringMatching(/^an option written as/) }] }
+    });
     expect(JSON.stringify(options(builder))).toBe(before);
   });
 
   it("refuses an entry written where the component has no list, which would make an object of options", async () => {
     const builder = agentBuilder();
-    expect(refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "full_name", propertyPath: "options.0", value: { value: "a", label: "A" } }] })).code).toBe("bad-input");
+    expect(
+      refusalOf(
+        await builder.execute("set_properties", {
+          edits: [{ componentId: "full_name", propertyPath: "options.0", value: { value: "a", label: "A" } }]
+        })
+      ).code
+    ).toBe("bad-input");
     expect(builder.controller.getProperty("full_name", "options")).toBeUndefined();
   });
 

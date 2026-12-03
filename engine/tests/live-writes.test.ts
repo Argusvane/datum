@@ -5,7 +5,18 @@ import { FormEventType } from "../form-engine/core/events/event-types.js";
 import type { DateFieldState, FieldAdapter } from "../form-engine/render/live/contract.js";
 import { lit } from "../form-engine/render/live/lit.js";
 import type { LiveFeature } from "../form-engine/render/live/mount.js";
-import { bindingOf, cleanUp, definitionOf, handed, input, mounted, settled, textAdapter, type, wrapper } from "./live-extras-kit.js";
+import {
+  bindingOf,
+  cleanUp,
+  definitionOf,
+  handed,
+  input,
+  mounted,
+  settled,
+  textAdapter,
+  type,
+  wrapper
+} from "./live-extras-kit.js";
 
 /*
  * What the renderer does with the writes an adapter reports (render/live/mount.ts): an interim
@@ -18,7 +29,9 @@ afterEach(cleanUp);
 
 const text = () => definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }]);
 
-function committed(runtime: { events(): { subscribe(type: string, listener: (event: { path?: unknown }) => void): () => void } }): string[] {
+function committed(runtime: {
+  events(): { subscribe(type: string, listener: (event: { path?: unknown }) => void): () => void };
+}): string[] {
   const paths: string[] = [];
   runtime.events().subscribe(FormEventType.COMPONENT_COMMITTED, (event) => paths.push(JSON.stringify(event.path)));
   return paths;
@@ -79,7 +92,9 @@ describe("live writes: interim and commit", () => {
   });
 
   it("does not report a typed answer that a read-only field refused", async () => {
-    const { root, runtime } = await mounted(definitionOf([{ id: "kept", type: "text", configuration: { label: "Kept", readOnly: true } }]));
+    const { root, runtime } = await mounted(
+      definitionOf([{ id: "kept", type: "text", configuration: { label: "Kept", readOnly: true } }])
+    );
     const heard = committed(runtime as never);
     handed.get("kept")?.input("x", { interim: true });
     handed.get("kept")?.commit();
@@ -89,7 +104,9 @@ describe("live writes: interim and commit", () => {
 });
 
 describe("live writes: the leave-field check follows validateOn", () => {
-  const started = (runtime: { events(): { subscribe(type: string, listener: (event: { data?: unknown }) => void): () => void } }): unknown[] => {
+  const started = (runtime: {
+    events(): { subscribe(type: string, listener: (event: { data?: unknown }) => void): () => void };
+  }): unknown[] => {
     const seen: unknown[] = [];
     runtime.events().subscribe(FormEventType.VALIDATION_STARTED, (event) => seen.push(event.data));
     return seen;
@@ -165,7 +182,11 @@ describe("live writes: a date typed in part", () => {
         return undefined;
       }
       const [year = "", month = "", day = ""] = state.value.split("-");
-      return { ...state, parts: draw.live.typedParts(state.key, state.value) ?? { year, month, day }, missingParts: [] } as DateFieldState;
+      return {
+        ...state,
+        parts: draw.live.typedParts(state.key, state.value) ?? { year, month, day },
+        missingParts: []
+      } as DateFieldState;
     }
   };
   const definition = () => definitionOf([{ id: "born", type: "date", configuration: { label: "Born" } }]);
@@ -195,7 +216,9 @@ describe("live writes: a date typed in part", () => {
     expect(runtime.state().values["born"]).toBe("2020-02-05");
     expect(runtime.inputState("born")).toBeUndefined();
     expect(heard).toEqual([]);
-    wrapper(root, "born").querySelector("fieldset")?.dispatchEvent(new Event("focusout", { bubbles: true }));
+    wrapper(root, "born")
+      .querySelector("fieldset")
+      ?.dispatchEvent(new Event("focusout", { bubbles: true }));
     expect(heard).toEqual([{ value: "2020-02-05" }]);
   });
 
@@ -212,7 +235,10 @@ describe("live writes: a date typed in part", () => {
   });
 
   it("refuses a date typed into a read-only field and draws the stored answer back", async () => {
-    const m = await mounted(definitionOf([{ id: "born", type: "date", configuration: { label: "Born", readOnly: true } }]), { binding: binding(), features: [dateState] });
+    const m = await mounted(
+      definitionOf([{ id: "born", type: "date", configuration: { label: "Born", readOnly: true } }]),
+      { binding: binding(), features: [dateState] }
+    );
     typePart(m.root, "day", "5");
     await settled(m.form);
     expect(m.runtime.state().values["born"]).toBeUndefined();

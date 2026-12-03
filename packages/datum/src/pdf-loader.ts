@@ -41,11 +41,19 @@ function remembered<T>(cache: Map<string, Promise<T>>, key: string, make: () => 
   return load;
 }
 
-const pinKey = (url: string, pin: PdfModuleIntegrity): string => [url, pin.integrity?.trim(), pin.manifestIntegrity?.trim() && pin.manifest?.trim(), pin.manifestIntegrity?.trim()].join("\n");
+const pinKey = (url: string, pin: PdfModuleIntegrity): string =>
+  [
+    url,
+    pin.integrity?.trim(),
+    pin.manifestIntegrity?.trim() && pin.manifest?.trim(),
+    pin.manifestIntegrity?.trim()
+  ].join("\n");
 
 /** What a module at `url` is built with under `pin` (see integrity.ts, pinnedModuleOptions); nothing when nothing is pinned. */
 function moduleOptions(url: string, pin: PdfModuleIntegrity): Promise<ModuleOptions> | undefined {
-  return pin.integrity?.trim() || pin.manifestIntegrity?.trim() ? import("./integrity.js").then(({ pinnedModuleOptions }) => pinnedModuleOptions(url, pin)) : undefined;
+  return pin.integrity?.trim() || pin.manifestIntegrity?.trim()
+    ? import("./integrity.js").then(({ pinnedModuleOptions }) => pinnedModuleOptions(url, pin))
+    : undefined;
 }
 
 /**
@@ -56,11 +64,15 @@ function moduleOptions(url: string, pin: PdfModuleIntegrity): Promise<ModuleOpti
  */
 function importModule<T>(url: string, integrity: string | undefined, what: string): Promise<T> {
   const imported: Promise<T> = integrity
-    ? import("./integrity.js").then(({ importWithIntegrity }) => importWithIntegrity<T>(importUrl(url), integrity, `${what} at ${url}`))
+    ? import("./integrity.js").then(({ importWithIntegrity }) =>
+        importWithIntegrity<T>(importUrl(url), integrity, `${what} at ${url}`)
+      )
     : import(/* @vite-ignore */ importUrl(url));
   return imported.catch((error: unknown): never => {
     noteImportFailure(url);
-    throw error instanceof Error && error.name === "IntegrityError" ? error : new ChunkLoadError(`${what} (${url})`, error);
+    throw error instanceof Error && error.name === "IntegrityError"
+      ? error
+      : new ChunkLoadError(`${what} (${url})`, error);
   });
 }
 
@@ -79,7 +91,9 @@ export function resolvePdfModuleUrl(spec: string): string {
 }
 
 function loadPdfModule(url: string, pin: PdfModuleIntegrity): Promise<PdfModule> {
-  return remembered(modules, pinKey(url, pin), () => importModule<PdfModule>(url, pin.integrity?.trim(), "The PDF module"));
+  return remembered(modules, pinKey(url, pin), () =>
+    importModule<PdfModule>(url, pin.integrity?.trim(), "The PDF module")
+  );
 }
 
 /**
@@ -110,9 +124,20 @@ export function loadPdfSupport(spec: string, pin: PdfModuleIntegrity = {}): Prom
  */
 export async function renderPdf(
   runtime: RenderableRuntime,
-  options: RenderPdfOptions & { pdf?: string | undefined; pdfIntegrity?: string | undefined; pdfManifest?: string | undefined; pdfManifestIntegrity?: string | undefined } = {}
+  options: RenderPdfOptions & {
+    pdf?: string | undefined;
+    pdfIntegrity?: string | undefined;
+    pdfManifest?: string | undefined;
+    pdfManifestIntegrity?: string | undefined;
+  } = {}
 ): Promise<RenderFormPdfResult> {
-  const { pdf = "auto", pdfIntegrity: integrity, pdfManifest: manifest, pdfManifestIntegrity: manifestIntegrity, ...rest } = options;
+  const {
+    pdf = "auto",
+    pdfIntegrity: integrity,
+    pdfManifest: manifest,
+    pdfManifestIntegrity: manifestIntegrity,
+    ...rest
+  } = options;
   const pin = { integrity, manifest, manifestIntegrity };
   const support = rest.support ?? (await loadPdfSupport(pdf, pin));
   // The very module loadPdfSupport built the support from: a checked one runs from a blob: URL.
@@ -137,7 +162,11 @@ export function resolvePdfPagesModuleUrl(spec: string | undefined, pdfModuleUrl:
 /** Loads the page imagery module at `url` and builds its rasteriser once, held to `pin` (see {@link PdfModuleIntegrity}). */
 export function loadPdfPageRasterizer(url: string, pin: PdfModuleIntegrity = {}): Promise<PdfPageRasterizer> {
   return remembered(pageLoads, pinKey(url, pin), () =>
-    importModule<{ createPdfPageRasterizer?: (options?: ModuleOptions) => PdfPageRasterizer }>(url, pin.integrity?.trim(), "The PDF pages module").then(async (module) => {
+    importModule<{ createPdfPageRasterizer?: (options?: ModuleOptions) => PdfPageRasterizer }>(
+      url,
+      pin.integrity?.trim(),
+      "The PDF pages module"
+    ).then(async (module) => {
       if (typeof module.createPdfPageRasterizer !== "function") {
         throw new Error(`The PDF pages module at ${url} does not export createPdfPageRasterizer()`);
       }

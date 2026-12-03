@@ -12,7 +12,13 @@ export const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"
  * the French rendering (theme `texts`, `lang` attributes, the language switcher's links).
  */
 export const AUDIT_STATES = [
-  { id: "interactive", mode: "interactive", locale: "en", invalid: true, label: "Interactive, after an invalid submit" },
+  {
+    id: "interactive",
+    mode: "interactive",
+    locale: "en",
+    invalid: true,
+    label: "Interactive, after an invalid submit"
+  },
   { id: "readonly", mode: "readonly", locale: "en", invalid: false, label: "Readonly review" },
   { id: "fr-CA", mode: "interactive", locale: "fr-CA", invalid: true, label: "French (fr-CA), after an invalid submit" }
 ];
@@ -44,7 +50,23 @@ export function criteriaFromTags(tags) {
  * chrome) maps by class.
  */
 export const FIXTURE_PARTS = [
-  { id: "text", label: "Text field", components: ["fullName", "hiddenLabel", "disabledField", "readOnlyField", "street", "city", "email", "phone", "employer", "nickname", "jobTitle"] },
+  {
+    id: "text",
+    label: "Text field",
+    components: [
+      "fullName",
+      "hiddenLabel",
+      "disabledField",
+      "readOnlyField",
+      "street",
+      "city",
+      "email",
+      "phone",
+      "employer",
+      "nickname",
+      "jobTitle"
+    ]
+  },
   { id: "number", label: "Number + affixes", components: ["amount"] },
   { id: "textarea", label: "Textarea + count", components: ["bio", "notes"] },
   { id: "select", label: "Select", components: ["province"] },
@@ -55,7 +77,23 @@ export const FIXTURE_PARTS = [
   { id: "checkbox", label: "Checkbox", components: ["agree", "resident", "consent"] },
   { id: "html", label: "HTML content", components: ["intro"] },
   { id: "image", label: "Image", components: ["logo"] },
-  { id: "buttons", label: "Buttons", components: ["submit", "buttonSecondary", "buttonSuccess", "buttonDanger", "buttonWarning", "buttonInfo", "buttonLight", "buttonDark", "buttonLink", "buttonSmall", "buttonGroup"] },
+  {
+    id: "buttons",
+    label: "Buttons",
+    components: [
+      "submit",
+      "buttonSecondary",
+      "buttonSuccess",
+      "buttonDanger",
+      "buttonWarning",
+      "buttonInfo",
+      "buttonLight",
+      "buttonDark",
+      "buttonLink",
+      "buttonSmall",
+      "buttonGroup"
+    ]
+  },
   { id: "fieldset", label: "Fieldset", components: ["group"] },
   { id: "grid", label: "Grid", components: ["grid"] },
   { id: "panel", label: "Panel", components: ["panel"] },
@@ -116,7 +154,11 @@ export function attributeNode(node) {
   for (const element of chain) {
     const componentId = element.getAttribute("data-component-id") ?? element.getAttribute("data-container-id");
     if (componentId) return { componentId, part: PART_BY_COMPONENT.get(componentId) ?? "form" };
-    for (const derived of [element.getAttribute("id"), element.getAttribute("for"), element.getAttribute("data-count-for")]) {
+    for (const derived of [
+      element.getAttribute("id"),
+      element.getAttribute("for"),
+      element.getAttribute("data-count-for")
+    ]) {
       const base = derived ? derived.split("__")[0] : undefined;
       if (base && PART_BY_COMPONENT.has(base)) return { componentId: base, part: PART_BY_COMPONENT.get(base) };
     }
@@ -154,7 +196,9 @@ export function normaliseAxeResults(results, resolve) {
       rule.nodes.map((node) => {
         const element = resolve(node);
         const where = element ? attributeNode(element) : { componentId: undefined, part: "form" };
-        const check = [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])].find((entry) => entry.data && typeof entry.data === "object");
+        const check = [...(node.any ?? []), ...(node.all ?? []), ...(node.none ?? [])].find(
+          (entry) => entry.data && typeof entry.data === "object"
+        );
         const data = check?.data ?? {};
         const entry = {
           ruleId: rule.id,
@@ -169,7 +213,8 @@ export function normaliseAxeResults(results, resolve) {
           entry.contrast = {
             foreground: data.fgColor,
             background: data.bgColor,
-            ratio: typeof data.contrastRatio === "number" ? Math.round(data.contrastRatio * 100) / 100 : data.contrastRatio,
+            ratio:
+              typeof data.contrastRatio === "number" ? Math.round(data.contrastRatio * 100) / 100 : data.contrastRatio,
             expected: data.expectedContrastRatio,
             fontSize: data.fontSize,
             fontWeight: data.fontWeight

@@ -19,7 +19,10 @@ export interface ChunkSlot<M> {
 export function lazyChunk<M>(slot: ChunkSlot<M>, subject: string, load: () => Promise<M>): Promise<M> {
   if (!slot.pending) {
     const attempt = load().catch((error: unknown): never => {
-      throw Object.assign(new Error(`${subject} could not be loaded: ${messageOf(error)}`), { name: "ChunkLoadError", cause: error });
+      throw Object.assign(new Error(`${subject} could not be loaded: ${messageOf(error)}`), {
+        name: "ChunkLoadError",
+        cause: error
+      });
     });
     attempt.catch(() => {
       if (slot.pending === attempt) {

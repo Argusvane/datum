@@ -34,7 +34,10 @@ describe("a loaded translations map takes the declared spelling", () => {
   });
 
   it("through replaceTranslations, silent or as an edit", () => {
-    const ctrl = new BuilderController({ initialRoot: root(), localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } });
+    const ctrl = new BuilderController({
+      initialRoot: root(),
+      localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] }
+    });
     ctrl.replaceTranslations({ FR: entry("Nom") } as never, { silent: true });
     expect(Object.keys(ctrl.translations() ?? {})).toEqual(["fr"]);
     expect(ctrl.translationsDropped()).toEqual({ count: 0, first: [] });

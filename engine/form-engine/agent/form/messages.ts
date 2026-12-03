@@ -8,7 +8,10 @@
 
 import type { FormError } from "../../core/errors/form-error.js";
 import type { FormTextCatalog } from "../../core/localization/form-texts.js";
-import { resolveValidationMessage, type ValidationMessageCatalog } from "../../core/localization/validation-messages.js";
+import {
+  resolveValidationMessage,
+  type ValidationMessageCatalog
+} from "../../core/localization/validation-messages.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { FormTranslations, LanguagePack } from "../../core/localization/translations.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
@@ -54,9 +57,19 @@ function resolverFor(memo: RenderMemo, context: MessageContext): ComponentMessag
 }
 
 /** Words one error the way the renderer does: the component's catalog layering, then the engine's defaults, in `locale`. */
-export function wordError(error: FormError, memo: RenderMemo, resolver: ComponentMessageResolver, context: MessageContext, pages: PageContext | undefined): WordedError {
+export function wordError(
+  error: FormError,
+  memo: RenderMemo,
+  resolver: ComponentMessageResolver,
+  context: MessageContext,
+  pages: PageContext | undefined
+): WordedError {
   const model = error.componentId !== undefined ? memo.modelById.get(error.componentId) : undefined;
-  const text = resolveValidationMessage(error, resolver.forModel(model), context.locale, { translations: context.translations, catalog: context.translationCatalog, pack: context.pack });
+  const text = resolveValidationMessage(error, resolver.forModel(model), context.locale, {
+    translations: context.translations,
+    catalog: context.translationCatalog,
+    pack: context.pack
+  });
   const worded: WordedError = {
     code: error.code,
     message: cutString(text, MESSAGE_CAP),
@@ -81,7 +94,12 @@ export function wordError(error: FormError, memo: RenderMemo, resolver: Componen
 }
 
 /** Words a list of errors with one resolver (the catalogs are memoised per component inside it). */
-export function wordErrors(errors: readonly FormError[], memo: RenderMemo, context: MessageContext, pages: PageContext | undefined): WordedError[] {
+export function wordErrors(
+  errors: readonly FormError[],
+  memo: RenderMemo,
+  context: MessageContext,
+  pages: PageContext | undefined
+): WordedError[] {
   if (errors.length === 0) {
     return [];
   }

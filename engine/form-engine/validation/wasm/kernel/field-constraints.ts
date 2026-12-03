@@ -16,7 +16,12 @@
 
 import { kernelIsPlainRecord, kernelRegexTooDeep, kernelRegexRisky } from "../../../core/expressions/compile.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { kernelRecord, kernelFoldHoldsOwnAnswer, kernelOwn, kernelJsonValue } from "../../../core/state/submittable-fold.js";
+import {
+  kernelRecord,
+  kernelFoldHoldsOwnAnswer,
+  kernelOwn,
+  kernelJsonValue
+} from "../../../core/state/submittable-fold.js";
 import type { EffectiveNodeState } from "../../../core/state/effective-state.js";
 import type { FormulaErrorPolicy } from "../../../core/expressions/expression.js";
 import { kernelKindBase } from "../../../core/schema/component-kinds.js";
@@ -59,7 +64,13 @@ export interface KernelTextAddress {
  * browser: the sandbox program splices the kernel's functions, not the localization modules.
  */
 export function kernelIsSafeSegment(segment: unknown): boolean {
-  return typeof segment === "string" && segment.length > 0 && segment !== "__proto__" && segment !== "constructor" && segment !== "prototype";
+  return (
+    typeof segment === "string" &&
+    segment.length > 0 &&
+    segment !== "__proto__" &&
+    segment !== "constructor" &&
+    segment !== "prototype"
+  );
 }
 
 /**
@@ -68,7 +79,11 @@ export function kernelIsSafeSegment(segment: unknown): boolean {
  * primary). Tags compare case-insensitively with `_` read as `-`; a key spelled exactly as asked
  * wins over another spelling of the same tag; an unsafe key is never one.
  */
-export function kernelTranslationLocaleKey(map: Record<string, unknown>, locale: string, exact: boolean): string | undefined {
+export function kernelTranslationLocaleKey(
+  map: Record<string, unknown>,
+  locale: string,
+  exact: boolean
+): string | undefined {
   const normalized = locale.replace(/_/g, "-").toLowerCase();
   let wanted = normalized;
   if (!exact) {
@@ -96,7 +111,11 @@ export function kernelTranslationLocaleKey(map: Record<string, unknown>, locale:
  * at `keys` under the map's locale `key`, read by own properties only (an option valued
  * `toString` is not the method); an empty text is no text.
  */
-export function kernelTranslationText(map: Record<string, unknown>, key: string | undefined, keys: readonly string[]): string | undefined {
+export function kernelTranslationText(
+  map: Record<string, unknown>,
+  key: string | undefined,
+  keys: readonly string[]
+): string | undefined {
   if (key === undefined) {
     return undefined;
   }
@@ -118,7 +137,11 @@ export function kernelTranslationText(map: Record<string, unknown>, key: string 
  * under its locale `key`, read by own properties only. A catalog leaf is a plain string (the map's
  * entries are `{ text, source }`); an empty string is no text.
  */
-export function kernelCatalogText(catalog: Record<string, unknown>, key: string | undefined, keys: readonly string[]): string | undefined {
+export function kernelCatalogText(
+  catalog: Record<string, unknown>,
+  key: string | undefined,
+  keys: readonly string[]
+): string | undefined {
   if (key === undefined) {
     return undefined;
   }
@@ -142,14 +165,32 @@ export function kernelCatalogText(catalog: Record<string, unknown>, key: string 
  * is skipped (its rungs read as no text), an address with an unknown kind, an unsafe owner or
  * segment, or no path, is read as no translation: the default, never a throw.
  */
-export function kernelResolveText(defaultText: string, address: KernelTextAddress, locale: string, translations: unknown, catalog?: unknown): string {
+export function kernelResolveText(
+  defaultText: string,
+  address: KernelTextAddress,
+  locale: string,
+  translations: unknown,
+  catalog?: unknown
+): string {
   const map = kernelIsPlainRecord(translations) ? translations : undefined;
   const host = kernelIsPlainRecord(catalog) ? catalog : undefined;
-  if ((map === undefined && host === undefined) || !kernelIsPlainRecord(address) || !Array.isArray(address.path) || address.path.length === 0) {
+  if (
+    (map === undefined && host === undefined) ||
+    !kernelIsPlainRecord(address) ||
+    !Array.isArray(address.path) ||
+    address.path.length === 0
+  ) {
     return defaultText;
   }
   const kind = address.kind;
-  if (kind !== "form" && kind !== "components" && kind !== "chrome" && kind !== "journeys" && kind !== "pdf" && kind !== "texts") {
+  if (
+    kind !== "form" &&
+    kind !== "components" &&
+    kind !== "chrome" &&
+    kind !== "journeys" &&
+    kind !== "pdf" &&
+    kind !== "texts"
+  ) {
     return defaultText;
   }
   if (kind === "form" ? address.owner !== undefined : !kernelIsSafeSegment(address.owner)) {
@@ -203,9 +244,10 @@ export function kernelCompilePattern(source: string): RegExp | null {
 /** Mirrors `readLengthLimits` (core/schema/length-limits.ts): floored, at least one, and
  * neither when the minimum exceeds the maximum. `null` stands in for "no limit" because the
  * value crosses no ABI and the kernel avoids `undefined` in object shapes. */
-export function kernelReadLengthLimits(
-  configuration: Record<string, unknown>
-): { minLength: number | null; maxLength: number | null } {
+export function kernelReadLengthLimits(configuration: Record<string, unknown>): {
+  minLength: number | null;
+  maxLength: number | null;
+} {
   function limit(key: string): number | null {
     const raw = configuration[key];
     if (typeof raw !== "number" || !Number.isFinite(raw)) {
@@ -257,14 +299,14 @@ export function kernelReadAcceptTokens(raw: unknown): string[] {
  * single-file field (`multiple` not `true`) holds one file, a multi-file one `maxFiles` (a
  * whole number of 1 or more, floored) else 100, the cap a list is held to when the author
  * set none. */
-export function kernelReadFileLimits(
-  configuration: Record<string, unknown>
-): { maxFileSize: number | null; accept: string[]; maxFiles: number } {
+export function kernelReadFileLimits(configuration: Record<string, unknown>): {
+  maxFileSize: number | null;
+  accept: string[];
+  maxFiles: number;
+} {
   const megabytes = configuration.maxFileSizeMb;
   const bytes =
-    typeof megabytes === "number" && Number.isFinite(megabytes) && megabytes > 0
-      ? Math.floor(megabytes * 1048576)
-      : 0;
+    typeof megabytes === "number" && Number.isFinite(megabytes) && megabytes > 0 ? Math.floor(megabytes * 1048576) : 0;
   const declared = configuration.maxFiles;
   const maxFiles =
     configuration.multiple !== true
@@ -637,13 +679,19 @@ export function kernelRunFieldConstraints(
         const node = stack.pop() as ComponentNode;
         // Only a grid whose row count is checked: a validated one by its bounds, one held to the
         // shape of what it still submits by the row cap alone.
-        const state = effective !== undefined && Object.prototype.hasOwnProperty.call(effective, node.id) ? (effective[node.id] as EffectiveNodeState) : undefined;
+        const state =
+          effective !== undefined && Object.prototype.hasOwnProperty.call(effective, node.id)
+            ? (effective[node.id] as EffectiveNodeState)
+            : undefined;
         const shapeOnly = state !== undefined && !state.runValidation && state.submitValue && !state.clearValue;
         if (node.type === "dataGrid" && (state === undefined || state.runValidation || shapeOnly)) {
           const path = kernelCollectionPathOf(node);
           const max = shapeOnly
             ? undefined
-            : kernelResolveDataGridRowBounds(kernelDataGridRowBounds(node), boundsBy !== undefined ? kernelOwn(boundsBy, node.id) : undefined).max;
+            : kernelResolveDataGridRowBounds(
+                kernelDataGridRowBounds(node),
+                boundsBy !== undefined ? kernelOwn(boundsBy, node.id) : undefined
+              ).max;
           if (path !== undefined) {
             rowMax[path] = max !== undefined ? max : kernelDataGridRowsCap();
           }
@@ -711,7 +759,12 @@ export function kernelRunFieldConstraints(
    * of a data grid is a field of a repeating section: checked per entry, as
    * {@link kernelRowFields} places it.
    */
-  function checkField(node: ComponentNode, componentId: string, state: EffectiveNodeState | undefined, shapeOnly: boolean): void {
+  function checkField(
+    node: ComponentNode,
+    componentId: string,
+    state: EffectiveNodeState | undefined,
+    shapeOnly: boolean
+  ): void {
     const requiredApplies = (state === undefined || state.requiredApplies) && !shapeOnly;
     const configuration = kernelConfigurationOf(node);
     // Required OR Required when: the rule adds to the flag, never removes it.
@@ -721,9 +774,7 @@ export function kernelRunFieldConstraints(
     const folded = requiredBy !== undefined ? kernelOwn(requiredBy, node.id) : undefined;
     const required = folded !== undefined ? folded === true : configuration.required === true;
     const patternSource =
-      typeof configuration.pattern === "string" && configuration.pattern.length > 0
-        ? configuration.pattern
-        : undefined;
+      typeof configuration.pattern === "string" && configuration.pattern.length > 0 ? configuration.pattern : undefined;
     // Compiled once per component checked, so an uncompilable pattern is logged whether or
     // not an answer reaches the check; the same message on every engine (no RegExp error
     // text, which differs between QuickJS and V8).
@@ -731,7 +782,12 @@ export function kernelRunFieldConstraints(
     if (patternSource !== undefined && !riskyAllowed) {
       // The verdict on a source is the same in every run of a prepared definition: asked once
       // (the analysis is not free in the sandbox).
-      const verdicts = kernelPreparedGet(prepared, root, "riskyPatterns", () => kernelRecord() as Record<string, boolean>);
+      const verdicts = kernelPreparedGet(
+        prepared,
+        root,
+        "riskyPatterns",
+        () => kernelRecord() as Record<string, boolean>
+      );
       const known = kernelOwn(verdicts, patternSource);
       risky = known !== undefined ? known : kernelRegexRisky(patternSource);
       if (known === undefined) {
@@ -740,7 +796,10 @@ export function kernelRunFieldConstraints(
     }
     const pattern = patternSource !== undefined && !risky ? kernelCompilePattern(patternSource) : null;
     if (patternSource !== undefined && pattern === null && log !== undefined) {
-      log.warn((risky ? "pattern is risky: " : "pattern does not compile: ") + componentId, { componentId: componentId, pattern: patternSource });
+      log.warn((risky ? "pattern is risky: " : "pattern does not compile: ") + componentId, {
+        componentId: componentId,
+        pattern: patternSource
+      });
     }
     const limits = kernelReadLengthLimits(configuration);
     // The engine type the component is read as: its own, or its base in the definition's map.
@@ -773,7 +832,8 @@ export function kernelRunFieldConstraints(
       const kind = empty ? null : kernelAnswerKindCode(type, value);
       // A bound is no format: a hidden answer held only to its shape is not held to
       // it, as the browser's hidden policy drops it (a server is never stricter).
-      const bound = empty || kind !== null || shapeOnly ? null : kernelAnswerBoundCode(type, value, bounds.min, bounds.max);
+      const bound =
+        empty || kind !== null || shapeOnly ? null : kernelAnswerBoundCode(type, value, bounds.min, bounds.max);
 
       if (required && empty) {
         // Empty and required: nothing else applies to an empty answer, so where requiredness
@@ -909,7 +969,13 @@ export function kernelRunFieldConstraints(
             const authoredMessage = configuration.patternMessage;
             const message =
               typeof authoredMessage === "string"
-                ? kernelResolveText(authoredMessage, { kind: "components", owner: componentId, path: ["patternMessage"] }, locale, translations, catalog)
+                ? kernelResolveText(
+                    authoredMessage,
+                    { kind: "components", owner: componentId, path: ["patternMessage"] },
+                    locale,
+                    translations,
+                    catalog
+                  )
                 : undefined;
             errors.push({
               code: "pattern",
@@ -930,7 +996,14 @@ export function kernelRunFieldConstraints(
       // The field's own check across answers, last: a non-empty answer nothing above
       // refused, on a component the fold read the rule for (never a row field). A hidden answer
       // held only to its shape is not held to it: `rule` is no format check.
-      if (!empty && !shapeOnly && row === undefined && errors.length === raised && invalidBy !== undefined && kernelOwn(invalidBy, componentId) === true) {
+      if (
+        !empty &&
+        !shapeOnly &&
+        row === undefined &&
+        errors.length === raised &&
+        invalidBy !== undefined &&
+        kernelOwn(invalidBy, componentId) === true
+      ) {
         errors.push({ code: "rule", componentId: componentId, path, stage: "field-constraints", source: "wasm" });
       }
     }

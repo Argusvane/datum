@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BuilderPreviewRuntime } from "../form-engine/builder/preview/builder-preview-runtime.js";
 import { buildRuntimeRenderOutput } from "../form-engine/render/core/runtime-render-bridge.js";
 import { buildRenderOutput } from "../form-engine/render/core/render-orchestrator.js";
-import { DATUM_FORM_RENDERER_TAG, defineDatumFormRendererElement, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  DATUM_FORM_RENDERER_TAG,
+  defineDatumFormRendererElement,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
 import { FormStateStore } from "../form-engine/core/state/form-state.js";
 import { FormEventType } from "../form-engine/core/events/event-types.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -97,7 +101,8 @@ async function drawn(preview: BuilderPreviewRuntime): Promise<{ root: ShadowRoot
   return { root: element.shadowRoot!, settle };
 }
 
-const field = (root: ShadowRoot, id: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-component-id="${id}"]`);
+const field = (root: ShadowRoot, id: string): HTMLElement | null =>
+  root.querySelector<HTMLElement>(`[data-component-id="${id}"]`);
 
 // The canvas draws through the live renderer with the binding's own markup (builder-canvas-hooks.test.ts).
 describe("builder preview model", () => {
@@ -127,7 +132,12 @@ describe("BuilderPreviewRuntime", () => {
     const contactIs = (value: string): string => `contact = "${value}"`;
     const tree = form([
       { id: "contact", type: "text", configuration: { label: "Contact" } },
-      { id: "both", type: "text", configuration: { label: "Both", required: true }, rules: { requiredWhen: contactIs("never") } },
+      {
+        id: "both",
+        type: "text",
+        configuration: { label: "Both", required: true },
+        rules: { requiredWhen: contactIs("never") }
+      },
       { id: "phone", type: "text", configuration: { label: "Phone" }, rules: { requiredWhen: contactIs("phone") } }
     ]);
     const preview = new BuilderPreviewRuntime(tree);
@@ -224,7 +234,9 @@ describe("BuilderPreviewRuntime", () => {
   it("previews a select with only its placeholder when no resolver is supplied", async () => {
     const preview = new BuilderPreviewRuntime(ROOT, { dataSourceResolver: emptyResolver });
     const { root } = await drawn(preview);
-    const options = [...(field(root, "country")?.querySelectorAll("option") ?? [])].map((option) => option.textContent?.trim());
+    const options = [...(field(root, "country")?.querySelectorAll("option") ?? [])].map((option) =>
+      option.textContent?.trim()
+    );
     expect(options).toEqual(["Select…"]);
   });
 
@@ -234,10 +246,21 @@ describe("BuilderPreviewRuntime", () => {
       type: "form",
       configuration: {},
       children: {
-        content: [{ id: "soon", type: "text", configuration: { label: "Soon" }, rules: { visibleWhen: 'today() < "2027-01-01"' } }]
+        content: [
+          {
+            id: "soon",
+            type: "text",
+            configuration: { label: "Soon" },
+            rules: { visibleWhen: 'today() < "2027-01-01"' }
+          }
+        ]
       }
     } as unknown as ComponentNode;
-    expect(new BuilderPreviewRuntime(root, { today: "2026-10-07" }).effectiveStatesMap().get("soon")?.visible).toBe(true);
-    expect(new BuilderPreviewRuntime(root, { today: "2028-01-01" }).effectiveStatesMap().get("soon")?.visible).toBe(false);
+    expect(new BuilderPreviewRuntime(root, { today: "2026-10-07" }).effectiveStatesMap().get("soon")?.visible).toBe(
+      true
+    );
+    expect(new BuilderPreviewRuntime(root, { today: "2028-01-01" }).effectiveStatesMap().get("soon")?.visible).toBe(
+      false
+    );
   });
 });

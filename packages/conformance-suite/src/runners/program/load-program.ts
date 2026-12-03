@@ -40,7 +40,9 @@ export function loadProgram(path: string): LoadedProgram {
   try {
     text = readFileSync(path, "utf8");
   } catch (error) {
-    throw new ProgramLoadError(`cannot read the program file ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new ProgramLoadError(
+      `cannot read the program file ${path}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   if (text.trim() === "") {
     throw new ProgramLoadError(`the program file ${path} is empty`);

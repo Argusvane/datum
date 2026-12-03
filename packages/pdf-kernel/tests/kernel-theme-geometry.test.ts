@@ -1,4 +1,12 @@
-import { PDFDict, PDFName, PDFNumber, PDFRawStream, PDFString, decodePDFRawStream, type PDFDocument } from "@cantoo/pdf-lib";
+import {
+  PDFDict,
+  PDFName,
+  PDFNumber,
+  PDFRawStream,
+  PDFString,
+  decodePDFRawStream,
+  type PDFDocument
+} from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 
 import { PDF_KERNEL_FALLBACKS, type PdfBlock, type PdfDocument } from "@argusvane/datum-engine/render";
@@ -9,10 +17,40 @@ import { resolveLayoutSettings } from "../src/kernel/settings.js";
 import { ENV, document, extractText, fonts, paragraph, reload } from "./helpers.js";
 
 /** The theme geometry a document from the new engine carries: the form look at print size. */
-const FORM_LOOK: Pick<PdfDocument, "controls" | "choice" | "fields" | "headings" | "table" | "box" | "panel" | "list" | "spacing"> = {
-  controls: { borderWidth: 0.75, radius: 2, padding: 4, minHeight: 22, textareaRows: 3, fontSize: 10, valueFrame: "box", selectMark: "chevron" },
-  choice: { size: 11, widgetSize: 11, borderWidth: 0.75, radius: 2, markStroke: 1.5, dotSize: 5, labelGap: 5, optionGap: 4, legendGap: 3, columns: 1 },
-  fields: { labelToValue: 2, labelToControl: 2, labelToHint: 1, hintToControl: 3, hints: "shown", hintPosition: "afterLabel" },
+const FORM_LOOK: Pick<
+  PdfDocument,
+  "controls" | "choice" | "fields" | "headings" | "table" | "box" | "panel" | "list" | "spacing"
+> = {
+  controls: {
+    borderWidth: 0.75,
+    radius: 2,
+    padding: 4,
+    minHeight: 22,
+    textareaRows: 3,
+    fontSize: 10,
+    valueFrame: "box",
+    selectMark: "chevron"
+  },
+  choice: {
+    size: 11,
+    widgetSize: 11,
+    borderWidth: 0.75,
+    radius: 2,
+    markStroke: 1.5,
+    dotSize: 5,
+    labelGap: 5,
+    optionGap: 4,
+    legendGap: 3,
+    columns: 1
+  },
+  fields: {
+    labelToValue: 2,
+    labelToControl: 2,
+    labelToHint: 1,
+    hintToControl: 3,
+    hints: "shown",
+    hintPosition: "afterLabel"
+  },
   headings: { numbered: true, band: "surface", bandPadding: 3, titleRule: true, titleRuleWidth: 1 },
   table: { cellPadding: 4, borderWidth: 0.5, rowMinHeight: 12, headerWeight: 700 },
   box: { borderWidth: 0.75, padding: 6, radius: 2 },
@@ -41,7 +79,8 @@ async function drawables(doc: PdfDocument): Promise<Drawable[]> {
 /** A page's content streams, inflated and joined. */
 function contentOf(pdf: PDFDocument, index = 0): string {
   const contents = pdf.getPage(index).node.Contents();
-  const streams = contents instanceof PDFRawStream ? [contents] : (contents as unknown as { asArray(): unknown[] }).asArray();
+  const streams =
+    contents instanceof PDFRawStream ? [contents] : (contents as unknown as { asArray(): unknown[] }).asArray();
   return streams
     .map((entry: unknown) => {
       const stream = pdf.context.lookup(entry as never) as PDFRawStream;
@@ -50,17 +89,39 @@ function contentOf(pdf: PDFDocument, index = 0): string {
     .join("\n");
 }
 
-const rects = (list: Drawable[]) => list.filter((entry): entry is Extract<Drawable, { kind: "rect" }> => entry.kind === "rect");
-const lines = (list: Drawable[]) => list.filter((entry): entry is Extract<Drawable, { kind: "line" }> => entry.kind === "line");
-const texts = (list: Drawable[]) => list.filter((entry): entry is Extract<Drawable, { kind: "text" }> => entry.kind === "text");
-const marks = (list: Drawable[]) => list.filter((entry): entry is Extract<Drawable, { kind: "checkmark" }> => entry.kind === "checkmark");
+const rects = (list: Drawable[]) =>
+  list.filter((entry): entry is Extract<Drawable, { kind: "rect" }> => entry.kind === "rect");
+const lines = (list: Drawable[]) =>
+  list.filter((entry): entry is Extract<Drawable, { kind: "line" }> => entry.kind === "line");
+const texts = (list: Drawable[]) =>
+  list.filter((entry): entry is Extract<Drawable, { kind: "text" }> => entry.kind === "text");
+const marks = (list: Drawable[]) =>
+  list.filter((entry): entry is Extract<Drawable, { kind: "checkmark" }> => entry.kind === "checkmark");
 
 describe("framed values", () => {
   it("draws the answer inside the theme's box: the column wide, rounded, filled and stroked, no shorter than the minimum", async () => {
-    const doc = document([{ id: "v", kind: "labelValue", label: "Name", value: [{ text: "Ada" }], arrangement: "stacked", frame: true, control: "text" }], FORM_LOOK);
+    const doc = document(
+      [
+        {
+          id: "v",
+          kind: "labelValue",
+          label: "Name",
+          value: [{ text: "Ada" }],
+          arrangement: "stacked",
+          frame: true,
+          control: "text"
+        }
+      ],
+      FORM_LOOK
+    );
     const drawn = await drawables(doc);
     const [box] = rects(drawn);
-    expect(box).toMatchObject({ rect: { x: 54, width: 612 - 108 }, fill: "#ffffff", stroke: { width: 0.75, color: "#999999" }, radius: 2 });
+    expect(box).toMatchObject({
+      rect: { x: 54, width: 612 - 108 },
+      fill: "#ffffff",
+      stroke: { width: 0.75, color: "#999999" },
+      radius: 2
+    });
     expect(box!.rect.height).toBe(22);
     // The label sits above the box, the answer inside it.
     const [label, value] = texts(drawn);
@@ -75,8 +136,24 @@ describe("framed values", () => {
     const long = "word ".repeat(120).trim();
     const doc = document(
       [
-        { id: "a", kind: "labelValue", label: "Long", value: [{ text: long }], arrangement: "stacked", frame: true, control: "text" },
-        { id: "b", kind: "labelValue", label: "Notes", value: [{ text: "one line" }], arrangement: "stacked", frame: true, control: "textarea" }
+        {
+          id: "a",
+          kind: "labelValue",
+          label: "Long",
+          value: [{ text: long }],
+          arrangement: "stacked",
+          frame: true,
+          control: "text"
+        },
+        {
+          id: "b",
+          kind: "labelValue",
+          label: "Notes",
+          value: [{ text: "one line" }],
+          arrangement: "stacked",
+          frame: true,
+          control: "textarea"
+        }
       ],
       FORM_LOOK
     );
@@ -91,7 +168,21 @@ describe("framed values", () => {
 
   it("moves a box that fits a page but not what is left of it to the next page, whole, with its label", async () => {
     const filler = Array.from({ length: 52 }, (_, index) => paragraph(`f${index}`, `Filler ${index}`));
-    const doc = document([...filler, { id: "v", kind: "labelValue", label: "Tail", value: [{ text: "x\ny\nz" }], arrangement: "stacked", frame: true, control: "textarea" }], FORM_LOOK);
+    const doc = document(
+      [
+        ...filler,
+        {
+          id: "v",
+          kind: "labelValue",
+          label: "Tail",
+          value: [{ text: "x\ny\nz" }],
+          arrangement: "stacked",
+          frame: true,
+          control: "textarea"
+        }
+      ],
+      FORM_LOOK
+    );
     const laid = await layoutOnly(doc, await fonts());
     const pagesWithValue = laid.pages.filter((page) => page.blockIds.includes("v"));
     expect(pagesWithValue).toHaveLength(1);
@@ -99,7 +190,20 @@ describe("framed values", () => {
   });
 
   it("flows an answer taller than a page without its frame and says so", async () => {
-    const doc = document([{ id: "v", kind: "labelValue", label: "Essay", value: [{ text: "line\n".repeat(200) }], arrangement: "stacked", frame: true, control: "textarea" }], FORM_LOOK);
+    const doc = document(
+      [
+        {
+          id: "v",
+          kind: "labelValue",
+          label: "Essay",
+          value: [{ text: "line\n".repeat(200) }],
+          arrangement: "stacked",
+          frame: true,
+          control: "textarea"
+        }
+      ],
+      FORM_LOOK
+    );
     const laid = await layoutOnly(doc, await fonts());
     expect(laid.warnings.map((warning) => warning.code)).toContain("frame.overflow");
     expect(laid.pages.length).toBeGreaterThan(1);
@@ -108,8 +212,27 @@ describe("framed values", () => {
   it("marks a select with a chevron, prints affixes with the value, and the required marker after the label at regular weight", async () => {
     const doc = document(
       [
-        { id: "s", kind: "labelValue", label: "Province", labelSuffix: " *", value: [{ text: "BC" }], arrangement: "stacked", frame: true, control: "select" },
-        { id: "m", kind: "labelValue", label: "Amount", prefix: "$", suffix: "CAD", value: [{ text: "1250" }], arrangement: "stacked", frame: true, control: "text" }
+        {
+          id: "s",
+          kind: "labelValue",
+          label: "Province",
+          labelSuffix: " *",
+          value: [{ text: "BC" }],
+          arrangement: "stacked",
+          frame: true,
+          control: "select"
+        },
+        {
+          id: "m",
+          kind: "labelValue",
+          label: "Amount",
+          prefix: "$",
+          suffix: "CAD",
+          value: [{ text: "1250" }],
+          arrangement: "stacked",
+          frame: true,
+          control: "text"
+        }
       ],
       FORM_LOOK
     );
@@ -126,8 +249,25 @@ describe("framed values", () => {
   });
 
   it("prints a hint under the label, or under the control when the theme says so", async () => {
-    const above = document([{ id: "v", kind: "labelValue", label: "Name", hint: "As on your ID", value: [{ text: "Ada" }], arrangement: "stacked", frame: true, control: "text" }], FORM_LOOK);
-    const order = (drawn: Drawable[]) => texts(drawn).sort((a, b) => a.baselineY - b.baselineY).map((entry) => entry.piece.text);
+    const above = document(
+      [
+        {
+          id: "v",
+          kind: "labelValue",
+          label: "Name",
+          hint: "As on your ID",
+          value: [{ text: "Ada" }],
+          arrangement: "stacked",
+          frame: true,
+          control: "text"
+        }
+      ],
+      FORM_LOOK
+    );
+    const order = (drawn: Drawable[]) =>
+      texts(drawn)
+        .sort((a, b) => a.baselineY - b.baselineY)
+        .map((entry) => entry.piece.text);
     expect(order(await drawables(above))).toEqual(["Name", "As on your ID", "Ada"]);
     const below = { ...above, fields: { ...FORM_LOOK.fields!, hintPosition: "afterControl" as const } };
     expect(order(await drawables(below))).toEqual(["Name", "Ada", "As on your ID"]);
@@ -136,7 +276,10 @@ describe("framed values", () => {
   });
 
   it("keeps the label and value on one line for the inline arrangement, or in a label column when the theme gives one", async () => {
-    const inline = document([{ id: "v", kind: "labelValue", label: "Name", value: [{ text: "Ada" }], arrangement: "inline" }], FORM_LOOK);
+    const inline = document(
+      [{ id: "v", kind: "labelValue", label: "Name", value: [{ text: "Ada" }], arrangement: "inline" }],
+      FORM_LOOK
+    );
     const runTogether = texts(await drawables(inline));
     expect(new Set(runTogether.map((entry) => entry.baselineY)).size).toBe(1);
     const column = { ...inline, fields: { ...FORM_LOOK.fields!, inlineLabelWidth: { fraction: 0.25 } } };
@@ -152,14 +295,30 @@ describe("choice marks and columns", () => {
   it("draws radios as circles with a dot in the mark colour, check boxes as rounded squares, at the theme's size", async () => {
     const doc = document(
       [
-        { id: "r", kind: "checklist", label: "Contact", marker: "radio", items: [{ label: "Email", checked: true }, { label: "Phone", checked: false }] },
+        {
+          id: "r",
+          kind: "checklist",
+          label: "Contact",
+          marker: "radio",
+          items: [
+            { label: "Email", checked: true },
+            { label: "Phone", checked: false }
+          ]
+        },
         { id: "c", kind: "checkmark", label: "I agree", checked: true }
       ],
       { ...FORM_LOOK, colors: { ...PDF_KERNEL_FALLBACKS.colors, choiceMark: "#000000" } }
     );
     const drawn = await drawables(doc);
     const [email, phone, agree] = marks(drawn);
-    expect(email).toMatchObject({ shape: "circle", checked: true, markColor: "#000000", dotSize: 5, borderWidth: 0.75, rect: { width: 11, height: 11 } });
+    expect(email).toMatchObject({
+      shape: "circle",
+      checked: true,
+      markColor: "#000000",
+      dotSize: 5,
+      borderWidth: 0.75,
+      rect: { width: 11, height: 11 }
+    });
     expect(phone).toMatchObject({ shape: "circle", checked: false });
     expect(agree).toMatchObject({ shape: "square", checked: true, radius: 2, markStroke: 1.5 });
     // A circle is drawn with Bézier curves, a square with a rectangle path.
@@ -172,7 +331,10 @@ describe("choice marks and columns", () => {
     const stacked = document([{ id: "l", kind: "checklist", items }], FORM_LOOK);
     const stackedTops = marks(await drawables(stacked)).map((mark) => mark.rect.y);
     expect(new Set(stackedTops).size).toBe(5);
-    const twoUp = document([{ id: "l", kind: "checklist", items }], { ...FORM_LOOK, choice: { ...FORM_LOOK.choice!, columns: 2 } });
+    const twoUp = document([{ id: "l", kind: "checklist", items }], {
+      ...FORM_LOOK,
+      choice: { ...FORM_LOOK.choice!, columns: 2 }
+    });
     const twoUpMarks = marks(await drawables(twoUp));
     expect(twoUpMarks.map((mark) => mark.rect.x)).toEqual([54, 54 + (612 - 108) / 2, 54, 54 + (612 - 108) / 2, 54]);
     expect(twoUpMarks[0]!.rect.y).toBe(twoUpMarks[1]!.rect.y);
@@ -182,9 +344,20 @@ describe("choice marks and columns", () => {
   it("draws AcroForm choice widgets at the theme's widget size, with the control border", async () => {
     const doc = document(
       [
-        { id: "cb", kind: "widget", label: "Agree", labelPosition: "after", field: { name: "agree", kind: "checkbox", value: true } },
+        {
+          id: "cb",
+          kind: "widget",
+          label: "Agree",
+          labelPosition: "after",
+          field: { name: "agree", kind: "checkbox", value: true }
+        },
         { id: "tx", kind: "widget", label: "Name", field: { name: "name", kind: "text", value: "Ada" } },
-        { id: "ta", kind: "widget", label: "Notes", field: { name: "notes", kind: "multiline", value: "a\nb\nc\nd\ne" } }
+        {
+          id: "ta",
+          kind: "widget",
+          label: "Notes",
+          field: { name: "notes", kind: "multiline", value: "a\nb\nc\nd\ne" }
+        }
       ],
       { ...FORM_LOOK, colors: { ...PDF_KERNEL_FALLBACKS.colors, controlBorder: "#333333" } }
     );
@@ -213,7 +386,15 @@ describe("headings, lists and panels", () => {
     const doc = document(
       [
         { id: "t", kind: "heading", level: 1, runs: [{ text: "Form" }], rule: true },
-        { id: "s", kind: "heading", level: 2, runs: [{ text: "Address" }], number: "1", band: true, tag: "Step 1 of 2" },
+        {
+          id: "s",
+          kind: "heading",
+          level: 2,
+          runs: [{ text: "Address" }],
+          number: "1",
+          band: true,
+          tag: "Step 1 of 2"
+        },
         paragraph("p", "body")
       ],
       FORM_LOOK
@@ -242,7 +423,10 @@ describe("headings, lists and panels", () => {
           ordered: true,
           items: [
             { runs: [{ text: "First" }] },
-            { runs: [{ text: "Second" }], blocks: [{ id: "n", kind: "list", ordered: false, items: [{ runs: [{ text: "Inner" }] }] }] }
+            {
+              runs: [{ text: "Second" }],
+              blocks: [{ id: "n", kind: "list", ordered: false, items: [{ runs: [{ text: "Inner" }] }] }]
+            }
           ]
         }
       ],
@@ -268,7 +452,11 @@ describe("headings, lists and panels", () => {
           border: { width: 0.75, color: "#999999" },
           padding: 6,
           radius: 2,
-          header: { blocks: [{ id: "h", kind: "heading", level: 2, runs: [{ text: "Employment" }] }], fill: "#f2f2f2", padding: 4 },
+          header: {
+            blocks: [{ id: "h", kind: "heading", level: 2, runs: [{ text: "Employment" }] }],
+            fill: "#f2f2f2",
+            padding: 4
+          },
           blocks: [paragraph("p", "Employer")]
         }
       ],
@@ -286,13 +474,38 @@ describe("headings, lists and panels", () => {
   });
 
   it("pads, borders and stripes a table as the theme says, weighting plain header runs", async () => {
-    const rows = ["one", "two", "three"].map((text, index) => ({ id: `r${index}`, cells: [{ id: `c${index}`, blocks: [paragraph(`p${index}`, text)] }] }));
+    const rows = ["one", "two", "three"].map((text, index) => ({
+      id: `r${index}`,
+      cells: [{ id: `c${index}`, blocks: [paragraph(`p${index}`, text)] }]
+    }));
     const doc = document(
-      [{ id: "t", kind: "table", columns: [{}], header: { id: "h", cells: [{ id: "hc", header: true, blocks: [paragraph("hp", "Head")] }] }, rows, repeatHeader: false, borders: "all" }],
-      { ...FORM_LOOK, table: { cellPadding: 8, borderWidth: 1.5, rowMinHeight: 30, headerWeight: 700, headerFill: "#eeeeee", stripeFill: "#f8f8f8" } }
+      [
+        {
+          id: "t",
+          kind: "table",
+          columns: [{}],
+          header: { id: "h", cells: [{ id: "hc", header: true, blocks: [paragraph("hp", "Head")] }] },
+          rows,
+          repeatHeader: false,
+          borders: "all"
+        }
+      ],
+      {
+        ...FORM_LOOK,
+        table: {
+          cellPadding: 8,
+          borderWidth: 1.5,
+          rowMinHeight: 30,
+          headerWeight: 700,
+          headerFill: "#eeeeee",
+          stripeFill: "#f8f8f8"
+        }
+      }
     );
     const drawn = await drawables(doc);
-    const fills = rects(drawn).filter((rect) => rect.fill).map((rect) => rect.fill);
+    const fills = rects(drawn)
+      .filter((rect) => rect.fill)
+      .map((rect) => rect.fill);
     expect(fills).toEqual(["#eeeeee", "#f8f8f8"]);
     const borders = rects(drawn).filter((rect) => rect.stroke);
     expect(borders.every((rect) => rect.stroke!.width === 1.5 && rect.rect.height >= 30)).toBe(true);
@@ -306,10 +519,21 @@ describe("weights and transforms", () => {
   it("picks the nearest weight a family offers and uppercases what a style asks for", async () => {
     const doc = document(
       [
-        { id: "l", kind: "labelValue", label: "Caption", value: [{ text: "value", weight: 600 }], arrangement: "stacked" },
+        {
+          id: "l",
+          kind: "labelValue",
+          label: "Caption",
+          value: [{ text: "value", weight: 600 }],
+          arrangement: "stacked"
+        },
         { id: "p", kind: "paragraph", runs: [{ text: "Shout", transform: "uppercase" }] }
       ],
-      { typography: { ...PDF_KERNEL_FALLBACKS.typography, label: { family: "sans-serif", size: 8, weight: 700, transform: "uppercase" } } }
+      {
+        typography: {
+          ...PDF_KERNEL_FALLBACKS.typography,
+          label: { family: "sans-serif", size: 8, weight: 700, transform: "uppercase" }
+        }
+      }
     );
     const drawn = await drawables(doc);
     const pieces = texts(drawn).map((entry) => entry.piece);

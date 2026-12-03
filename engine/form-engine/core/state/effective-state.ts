@@ -22,8 +22,13 @@ export const DEFAULT_HIDDEN_VALUE_BEHAVIOR: HiddenValueBehavior = "exclude-from-
  * would make its Required impossible to meet and its checks read nothing.
  */
 export function defaultHiddenValueBehaviorFor(configuration: unknown): HiddenValueBehavior {
-  const record = configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
-  return record.hiddenRequiredBehavior === "required" || record.hiddenValidationBehavior === "validate" ? "retain" : DEFAULT_HIDDEN_VALUE_BEHAVIOR;
+  const record =
+    configuration && typeof configuration === "object" && !Array.isArray(configuration)
+      ? (configuration as Record<string, unknown>)
+      : {};
+  return record.hiddenRequiredBehavior === "required" || record.hiddenValidationBehavior === "validate"
+    ? "retain"
+    : DEFAULT_HIDDEN_VALUE_BEHAVIOR;
 }
 
 export type HiddenValidationBehavior = "validate" | "skip";
@@ -66,7 +71,10 @@ export function computeEffectiveNodeState(
   // that asks to be required or validated while hidden keeps and sends it: its hidden answer is
   // the one those checks read (`defaultHiddenValueBehaviorFor`, the same rule for the builder).
   const hiddenValueBehavior =
-    own.hiddenValueBehavior ?? (hiddenRequiredBehavior === "required" || hiddenValidationBehavior === "validate" ? "retain" : "exclude-from-submission");
+    own.hiddenValueBehavior ??
+    (hiddenRequiredBehavior === "required" || hiddenValidationBehavior === "validate"
+      ? "retain"
+      : "exclude-from-submission");
 
   if (visible) {
     return {

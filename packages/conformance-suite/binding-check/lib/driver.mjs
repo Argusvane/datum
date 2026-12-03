@@ -14,7 +14,8 @@ export { PreflightError };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const BROWSERS = ["chromium", "firefox", "webkit"];
-const INSTALL_HINT = "install it beside the suite (npm install --save-dev playwright) and fetch a browser (npx playwright install chromium)";
+const INSTALL_HINT =
+  "install it beside the suite (npm install --save-dev playwright) and fetch a browser (npx playwright install chromium)";
 
 /** Playwright as the suite's own location resolves it (beside the suite, as a peer is installed); a preflight error when it is not there. */
 export async function loadPlaywright() {
@@ -22,7 +23,9 @@ export async function loadPlaywright() {
     return createRequire(import.meta.url)("playwright");
   } catch (error) {
     if (error?.code !== "MODULE_NOT_FOUND") throw error;
-    throw new PreflightError(`datum-binding-check needs Playwright, an optional peer dependency of @argusvane/datum-conformance-suite: ${INSTALL_HINT}.`);
+    throw new PreflightError(
+      `datum-binding-check needs Playwright, an optional peer dependency of @argusvane/datum-conformance-suite: ${INSTALL_HINT}.`
+    );
   }
 }
 
@@ -33,9 +36,19 @@ export async function loadPlaywright() {
  * assets file lists them); every context the browser makes, `context` and `newContext(options)`, carries them.
  * Resolves to `{ server, browser, context, routing, version, newContext(options), open(path), close() }`.
  */
-export async function startBrowser({ port = 0, roots = [], builds = [], browserName = "chromium", playwright, routes = [], network = [], offline = false } = {}) {
+export async function startBrowser({
+  port = 0,
+  roots = [],
+  builds = [],
+  browserName = "chromium",
+  playwright,
+  routes = [],
+  network = [],
+  offline = false
+} = {}) {
   const pw = playwright ?? (await loadPlaywright());
-  if (!BROWSERS.includes(browserName)) throw new PreflightError(`unknown browser "${browserName}" (one of ${BROWSERS.join(", ")})`);
+  if (!BROWSERS.includes(browserName))
+    throw new PreflightError(`unknown browser "${browserName}" (one of ${BROWSERS.join(", ")})`);
   const files = new Map();
   for (const build of builds) for (const [name, file] of build.files) files.set(name, file);
   const server = await listen(port, roots, files);
@@ -45,7 +58,9 @@ export async function startBrowser({ port = 0, roots = [], builds = [], browserN
   } catch (error) {
     await server.close();
     const first = String(error?.message ?? error).split("\n")[0];
-    throw new PreflightError(`could not start ${browserName} through Playwright: ${first}. ${/executable/i.test(first) ? `Fetch the browser: npx playwright install ${browserName}.` : ""}`.trim());
+    throw new PreflightError(
+      `could not start ${browserName} through Playwright: ${first}. ${/executable/i.test(first) ? `Fetch the browser: npx playwright install ${browserName}.` : ""}`.trim()
+    );
   }
   const routing = createRouting({ origin: `http://127.0.0.1:${server.port}`, roots, routes, network, offline });
   const newContext = async (options) => {
@@ -98,22 +113,41 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
   if (pageLang) await page.evaluate(`document.documentElement.lang = ${JSON.stringify(pageLang)}`);
   // The host page template's own precondition of a design system (GOV.UK: <body class="govuk-frontend-supported">).
   if (bodyClass) await page.evaluate(`document.body.className = ${JSON.stringify(bodyClass)}`);
-  const info = await page.evaluate(`bc.load(${JSON.stringify(hostUrl)}, ${JSON.stringify(bindingUrl)}, ${JSON.stringify(assets)})`);
+  const info = await page.evaluate(
+    `bc.load(${JSON.stringify(hostUrl)}, ${JSON.stringify(bindingUrl)}, ${JSON.stringify(assets)})`
+  );
   const c = {
-    page, info, assets, console: [], pageLang,
+    page,
+    info,
+    assets,
+    console: [],
+    pageLang,
     // The binding package's print and PDF theme modules, built beside it (the assets file's "print" and "pdf").
     modules,
     ev: (expr) => page.evaluate(expr),
     sleep,
-    assert(condition, message) { if (!condition) throw new Fail(message); },
-    eq(actual, expected, what) {
-      if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Fail(`${what ?? "value"}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    assert(condition, message) {
+      if (!condition) throw new Fail(message);
     },
-    skip(reason) { throw new Skip(reason); },
+    eq(actual, expected, what) {
+      if (JSON.stringify(actual) !== JSON.stringify(expected))
+        throw new Fail(`${what ?? "value"}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    },
+    skip(reason) {
+      throw new Skip(reason);
+    },
     fixture: (name) => structuredClone(FIXTURES[name].definition),
     async mount(name, options = {}) {
       const fixture = FIXTURES[name];
-      const payload = { definition: structuredClone(fixture.definition), preset: options.preset ?? fixture.preset, mode: options.mode, locale: options.locale, assets: options.assets, expectFailure: options.expectFailure, stages: options.stages ?? fixture.stages };
+      const payload = {
+        definition: structuredClone(fixture.definition),
+        preset: options.preset ?? fixture.preset,
+        mode: options.mode,
+        locale: options.locale,
+        assets: options.assets,
+        expectFailure: options.expectFailure,
+        stages: options.stages ?? fixture.stages
+      };
       let outcome;
       try {
         outcome = await page.evaluate(`bc.mount(${JSON.stringify(payload)})`);
@@ -123,7 +157,10 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
       if (!options.keepConsole) await c.takeConsole();
       return outcome;
     },
-    async takeConsole() { c.console.push(...(await page.evaluate("bc.consoleTake()"))); return c.console; },
+    async takeConsole() {
+      c.console.push(...(await page.evaluate("bc.consoleTake()")));
+      return c.console;
+    },
     settle: (ms) => page.evaluate(`bc.settle(${ms ?? 150})`),
     validate: () => page.evaluate("bc.validate()"),
     values: () => page.evaluate("bc.values()"),
@@ -143,7 +180,9 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
     },
     /** A real pointer click at the middle of the element `expr` finds (scrolled into view first). */
     async click(expr, what = expr) {
-      const rect = await page.evaluate(`(() => { const el = (${expr}); if (!el) return null; el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; })()`);
+      const rect = await page.evaluate(
+        `(() => { const el = (${expr}); if (!el) return null; el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; })()`
+      );
       if (!rect) throw new Fail(`not found: ${what}`);
       if (rect.w === 0 || rect.h === 0) throw new Fail(`not clickable (no size): ${what}`);
       await c.mouse(rect.x, rect.y);
@@ -151,13 +190,18 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
     },
     /** A script click (for a control a design system hides behind its own tile). */
     async clickEl(expr, what = expr) {
-      const ok = await page.evaluate(`(() => { const el = (${expr}); if (!el) return false; el.click(); return true; })()`);
+      const ok = await page.evaluate(
+        `(() => { const el = (${expr}); if (!el) return false; el.click(); return true; })()`
+      );
       if (!ok) throw new Fail(`not found: ${what}`);
       await sleep(60);
     },
     /** Types one character at a time as inserted text (beforeinput/input events, the way an input method delivers it). */
     async type(text, gap = 25) {
-      for (const ch of text) { await page.keyboard.insertText(ch); await sleep(gap); }
+      for (const ch of text) {
+        await page.keyboard.insertText(ch);
+        await sleep(gap);
+      }
     },
     async key(name) {
       await page.keyboard.press(KEY_NAMES[name] ?? name);
@@ -165,12 +209,18 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
     },
     async focus(id, index = 0, which = 0) {
       const ok = await page.evaluate(`bc.focusControl(${JSON.stringify(id)}, ${index}, ${which})`);
-      if (!ok) throw new Fail(`could not focus the control of "${id}"${index ? ` (row ${index + 1})` : ""}: none found, or focus did not reach it`);
+      if (!ok)
+        throw new Fail(
+          `could not focus the control of "${id}"${index ? ` (row ${index + 1})` : ""}: none found, or focus did not reach it`
+        );
     },
     async typeInto(id, text, { index = 0, which = 0, commit = true } = {}) {
       await c.focus(id, index, which);
       await c.type(text);
-      if (commit) { await page.evaluate("bc.blur()"); await c.settle(); }
+      if (commit) {
+        await page.evaluate("bc.blur()");
+        await c.settle();
+      }
     },
     active: () => page.evaluate("bc.active()"),
     /** A PNG screenshot of the viewport, base64. */

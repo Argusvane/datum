@@ -8,9 +8,7 @@ const doc = readFileSync(resolve(__dirname, "../../docs/formulas.md"), "utf8");
 
 describe("docs/formulas.md", () => {
   it("lists every built-in function of the table, so the doc and the table cannot drift", () => {
-    const missing = FORMULA_FUNCTION_TABLE.map((row) => row.name).filter(
-      (name) => !doc.includes("`" + name + "(")
-    );
+    const missing = FORMULA_FUNCTION_TABLE.map((row) => row.name).filter((name) => !doc.includes("`" + name + "("));
     expect(missing).toEqual([]);
   });
 

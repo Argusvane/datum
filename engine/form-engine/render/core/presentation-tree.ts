@@ -203,10 +203,7 @@ function blockingCount(nodes: readonly PresentationNode[]): number {
 }
 
 /** Folds a render output into its worded presentation tree. */
-export function foldPresentation(
-  output: PresentationFoldInput,
-  options: PresentationFoldOptions
-): PresentationTree {
+export function foldPresentation(output: PresentationFoldInput, options: PresentationFoldOptions): PresentationTree {
   const locale = options.locale;
   const kit = options.journeyKit ?? defaultJourneyRenderKit();
   const journey = options.pages === undefined ? output.meta.journey : undefined;
@@ -294,7 +291,10 @@ export function foldPresentation(
     (scope.childrenOf.get(model.id)?.length ?? 0) > 0;
 
   /** A container's children grouped by slot: declared slots first, then any a child occupies. */
-  const slotsOf = (model: RenderComponentModel, scope: Scope): Array<{ slotId: string; models: RenderComponentModel[] }> => {
+  const slotsOf = (
+    model: RenderComponentModel,
+    scope: Scope
+  ): Array<{ slotId: string; models: RenderComponentModel[] }> => {
     const children = scope.childrenOf.get(model.id) ?? [];
     const bySlot = new Map<string, RenderComponentModel[]>();
     for (const child of children) {
@@ -306,14 +306,21 @@ export function foldPresentation(
         bySlot.set(slotId, [child]);
       }
     }
-    const slotIds = [...new Set([...declaredSlotIds(model.node, drawnBaseOf(model.node, options.kinds)), ...bySlot.keys()])];
+    const slotIds = [
+      ...new Set([...declaredSlotIds(model.node, drawnBaseOf(model.node, options.kinds)), ...bySlot.keys()])
+    ];
     return slotIds.map((slotId) => ({ slotId, models: bySlot.get(slotId) ?? [] }));
   };
 
   const foldSlots = (model: RenderComponentModel, scope: Scope, inner: Scope): PresentationSlot[] =>
-    slotsOf(model, scope).map(({ slotId, models }) => ({ slotId, children: models.flatMap((child) => foldOne(child, inner)) }));
+    slotsOf(model, scope).map(({ slotId, models }) => ({
+      slotId,
+      children: models.flatMap((child) => foldOne(child, inner))
+    }));
 
-  const legendOf = (model: RenderComponentModel): Pick<PresentationGroup, "legend" | "hint" | "hideLegend" | "legendMark"> => {
+  const legendOf = (
+    model: RenderComponentModel
+  ): Pick<PresentationGroup, "legend" | "hint" | "hideLegend" | "legendMark"> => {
     const named = hasConfiguredLabel(model.node);
     const mark = legendMarkOf(model.node);
     return {
@@ -337,20 +344,37 @@ export function foldPresentation(
     const declared = readTabDescriptors(model.node);
     const { legend, hint, hideLegend } = legendOf(model);
     const tabs = slotsOf(model, scope).map(({ slotId, models }, index): PresentationTab => {
-      const inner: Scope = { ...scope, level: scope.level + 1, reveal: [...scope.reveal, { kind: "tab", tabsId: model.id, slotId }] };
+      const inner: Scope = {
+        ...scope,
+        level: scope.level + 1,
+        reveal: [...scope.reveal, { kind: "tab", tabsId: model.id, slotId }]
+      };
       const children = models.flatMap((child) => foldOne(child, inner));
       const authored = declared.find((tab) => tab.id === slotId)?.label;
       const label =
         authored !== undefined
-          ? resolveText(authored, { kind: "components", owner: model.id, path: ["tabs", slotId, "label"] }, locale, sources)
+          ? resolveText(
+              authored,
+              { kind: "components", owner: model.id, path: ["tabs", slotId, "label"] },
+              locale,
+              sources
+            )
           : undefined;
       // A tab the descriptor leaves untitled is named by the label of the `tab` component that is
       // its content, when the author gave it one; the tab container draws no legend of its own.
-      const own = models.length === 1 && models[0]?.type === "tab" && hasConfiguredLabel(models[0].node) ? models[0].label : undefined;
+      const own =
+        models.length === 1 && models[0]?.type === "tab" && hasConfiguredLabel(models[0].node)
+          ? models[0].label
+          : undefined;
       return {
         slotId,
         // An untitled tab is named by its place, never its id.
-        label: label !== undefined && label.length > 0 ? label : own !== undefined && own.length > 0 ? own : text("tabFallback", { n: index + 1 }),
+        label:
+          label !== undefined && label.length > 0
+            ? label
+            : own !== undefined && own.length > 0
+              ? own
+              : text("tabFallback", { n: index + 1 }),
         errorCount: blockingCount(children),
         children
       };
@@ -386,8 +410,13 @@ export function foldPresentation(
     const active =
       asked === undefined || open(asked)
         ? asked
-        : (stepNodes.slice(askedIndex + 1).find((step) => open(step.id)) ?? stepNodes.slice(0, askedIndex).reverse().find((step) => open(step.id)))?.id ??
-          asked;
+        : ((
+            stepNodes.slice(askedIndex + 1).find((step) => open(step.id)) ??
+            stepNodes
+              .slice(0, askedIndex)
+              .reverse()
+              .find((step) => open(step.id))
+          )?.id ?? asked);
     const total = stepNodes.length;
     const steps: PresentationStep[] = [];
     const others: PresentationNode[] = [];
@@ -399,7 +428,11 @@ export function foldPresentation(
           continue;
         }
         // Every step is listed, as the indicator lists them; a hidden one holds nothing.
-        const inner: Scope = { ...scope, level: scope.level + 1, reveal: [...scope.reveal, { kind: "step", stepsId: model.id, stepId: child.id }] };
+        const inner: Scope = {
+          ...scope,
+          level: scope.level + 1,
+          reveal: [...scope.reveal, { kind: "step", stepsId: model.id, stepId: child.id }]
+        };
         const slots = shown(child) || includeHidden ? foldSlots(child, scope, inner) : [];
         const status = stepStatus(child.id, active, navigation);
         steps.push({
@@ -407,7 +440,8 @@ export function foldPresentation(
           model: child,
           label: hasConfiguredLabel(child.node) ? child.label : text("stepFallback", { n: index + 1 }),
           status,
-          statusText: status === "completed" ? text("stepCompleted") : status === "active" ? "" : text("stepNotCompleted"),
+          statusText:
+            status === "completed" ? text("stepCompleted") : status === "active" ? "" : text("stepNotCompleted"),
           tag: text("stepOf", { n: index + 1, total }),
           visible: shown(child),
           ...(paperOnly(child) ? { paperOnly: true as const } : {}),
@@ -422,8 +456,16 @@ export function foldPresentation(
     if (steps.every((step) => step.children.length === 0) && others.length === 0 && !(keepEmpty && steps.length > 0)) {
       return undefined;
     }
-    const activeIndex = Math.max(0, stepNodes.findIndex((step) => step.id === active));
-    const previous = review ? undefined : stepNodes.slice(0, activeIndex).reverse().find((step) => open(step.id));
+    const activeIndex = Math.max(
+      0,
+      stepNodes.findIndex((step) => step.id === active)
+    );
+    const previous = review
+      ? undefined
+      : stepNodes
+          .slice(0, activeIndex)
+          .reverse()
+          .find((step) => open(step.id));
     const following = review ? undefined : stepNodes.slice(activeIndex + 1).find((step) => open(step.id));
     return {
       kind: "steps",
@@ -445,7 +487,9 @@ export function foldPresentation(
     const settings = isDataGrid ? dataGridSettingsOf(model.node) : undefined;
     const given = options.dataGridRowBounds;
     // Own keys only: a grid called `constructor` reads no prototype's.
-    const bounds = (isDataGrid && given && Object.prototype.hasOwnProperty.call(given, model.id) ? given[model.id] : undefined) ?? settings;
+    const bounds =
+      (isDataGrid && given && Object.prototype.hasOwnProperty.call(given, model.id) ? given[model.id] : undefined) ??
+      settings;
     const minRows = bounds?.minRows ?? 0;
     const maxRows = bounds?.maxRows;
     const operations = rowOperationsOf(model.node);
@@ -469,7 +513,12 @@ export function foldPresentation(
     /** The template's children at their own ids, as the grid's one row. */
     const templateRow = (): PresentationGridRow => {
       const label = rowHeadingOf(model.node, 1, locale, sources, text);
-      const rowScope: Scope = { childrenOf: scope.childrenOf, level: scope.level + 1, reveal: scope.reveal, rowLabel: label };
+      const rowScope: Scope = {
+        childrenOf: scope.childrenOf,
+        level: scope.level + 1,
+        reveal: scope.reveal,
+        rowLabel: label
+      };
       return {
         index: 0,
         key: `${instanceKeyOf(model, scope.rowKey)}#template`,
@@ -480,31 +529,33 @@ export function foldPresentation(
         canMoveDown: false
       };
     };
-    const rowsOut = template ? [templateRow()] : rows.entries.map((entry, index): PresentationGridRow => {
-      const label = rowHeadingOf(model.node, index + 1, locale, sources, text);
-      const entryKey = entry.find((candidate) => candidate.row?.rowKey !== undefined)?.row?.rowKey;
-      const stableKey = entryKey !== undefined ? `${instanceKeyOf(model, scope.rowKey)}#${entryKey}` : undefined;
-      const rowScope: Scope = {
-        childrenOf: childrenMapOf(entry),
-        level: scope.level + 1,
-        reveal: scope.reveal,
-        rowLabel: label,
-        ...(stableKey !== undefined ? { rowKey: stableKey } : {})
-      };
-      const cells = columns.map((column) => {
-        const cell = entry.find((candidate) => candidate.parentId === model.id && candidate.id === column.id);
-        return { columnId: column.id, children: cell ? foldOne(cell, rowScope) : [] };
-      });
-      return {
-        index,
-        key: stableKey ?? `${rows.collectionPath}[${index}]`,
-        label,
-        cells,
-        canRemove: actions.remove && !locked && count > minRows,
-        canMoveUp: actions.reorder && !locked && index > 0,
-        canMoveDown: actions.reorder && !locked && index < count - 1
-      };
-    });
+    const rowsOut = template
+      ? [templateRow()]
+      : rows.entries.map((entry, index): PresentationGridRow => {
+          const label = rowHeadingOf(model.node, index + 1, locale, sources, text);
+          const entryKey = entry.find((candidate) => candidate.row?.rowKey !== undefined)?.row?.rowKey;
+          const stableKey = entryKey !== undefined ? `${instanceKeyOf(model, scope.rowKey)}#${entryKey}` : undefined;
+          const rowScope: Scope = {
+            childrenOf: childrenMapOf(entry),
+            level: scope.level + 1,
+            reveal: scope.reveal,
+            rowLabel: label,
+            ...(stableKey !== undefined ? { rowKey: stableKey } : {})
+          };
+          const cells = columns.map((column) => {
+            const cell = entry.find((candidate) => candidate.parentId === model.id && candidate.id === column.id);
+            return { columnId: column.id, children: cell ? foldOne(cell, rowScope) : [] };
+          });
+          return {
+            index,
+            key: stableKey ?? `${rows.collectionPath}[${index}]`,
+            label,
+            cells,
+            canRemove: actions.remove && !locked && count > minRows,
+            canMoveUp: actions.reorder && !locked && index > 0,
+            canMoveDown: actions.reorder && !locked && index < count - 1
+          };
+        });
     // The grid's own errors, then each cell error no drawn row owns, worded by its field's catalog.
     const own = model.errorMessages ?? [];
     const cellMessages = cellMessagesOf(model.id);
@@ -527,7 +578,11 @@ export function foldPresentation(
       columns,
       rows: rowsOut,
       actions,
-      canAdd: actions.add && !locked && count < (maxRows ?? DATA_GRID_ROWS_CAP) && holdsAnswers(Object.values(model.node.children ?? {}).flat()),
+      canAdd:
+        actions.add &&
+        !locked &&
+        count < (maxRows ?? DATA_GRID_ROWS_CAP) &&
+        holdsAnswers(Object.values(model.node.children ?? {}).flat()),
       minRows,
       maxRows,
       locked,
@@ -596,7 +651,12 @@ export function foldPresentation(
       return [field];
     }
     const type = drawnBaseOf(model.node, options.kinds);
-    const folded = type === "tabs" ? foldTabs(model, scope) : type === STEPS_COMPONENT_TYPE ? foldSteps(model, scope) : foldGroup(model, scope);
+    const folded =
+      type === "tabs"
+        ? foldTabs(model, scope)
+        : type === STEPS_COMPONENT_TYPE
+          ? foldSteps(model, scope)
+          : foldGroup(model, scope);
     return folded ? [folded] : [];
   };
 
@@ -645,7 +705,10 @@ export function foldPresentation(
   };
 
   // The form's place in the page's outline: the levels below count from it.
-  const formLevel = Math.min(6, Math.max(1, Math.round(Number.isFinite(options.headingLevel) ? (options.headingLevel as number) : 1)));
+  const formLevel = Math.min(
+    6,
+    Math.max(1, Math.round(Number.isFinite(options.headingLevel) ? (options.headingLevel as number) : 1))
+  );
   let nodes: PresentationNode[];
   let page: PresentationPage | undefined;
   if (options.pages !== undefined) {
@@ -655,7 +718,9 @@ export function foldPresentation(
     const placed = new Set<string>();
     nodes = options.pages.map((entry) => {
       const members = entry.members.filter((id) => !placed.has(id));
-      const drawn = kit.pageComponents(output.components, { members }).filter((model) => model.parentId === undefined || !placed.has(model.id));
+      const drawn = kit
+        .pageComponents(output.components, { members })
+        .filter((model) => model.parentId === undefined || !placed.has(model.id));
       for (const model of drawn) {
         if (model.parentId !== undefined) {
           placed.add(model.id);
@@ -685,7 +750,9 @@ export function foldPresentation(
       title: journey.title,
       ...(journey.description !== undefined ? { description: journey.description } : {}),
       // An exit page is no question and has no place in the count.
-      ...(journey.progress === "count" && questions ? { progress: text("pageOf", { n: journey.number, total: journey.total }) } : {}),
+      ...(journey.progress === "count" && questions
+        ? { progress: text("pageOf", { n: journey.number, total: journey.total }) }
+        : {}),
       heading: journey.heading,
       ...(journey.backPageId !== undefined ? { back: { pageId: journey.backPageId, label: text("back") } } : {}),
       ...(questions && !journey.final
@@ -740,4 +807,3 @@ export function presentationNodes(nodes: readonly PresentationNode[]): Presentat
   nodes.forEach(visit);
   return out;
 }
-

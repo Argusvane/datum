@@ -16,7 +16,13 @@ import { buildSandboxProgram } from "@argusvane/datum-quickjs-wasm-host";
 import { ladderRoot, ladderValues } from "@argusvane/datum-engine/tests/fixtures/feel-ladder";
 
 import { sandboxProgramHost } from "./fixtures/sandbox-host.js";
-import { InMemorySubmissionStore, createKernelValidator, createProgramHostValidator, createSubmissionService, type SubmissionValidator } from "../src/index.js";
+import {
+  InMemorySubmissionStore,
+  createKernelValidator,
+  createProgramHostValidator,
+  createSubmissionService,
+  type SubmissionValidator
+} from "../src/index.js";
 
 /**
  * The prepared-definition cache at the server: the service sends the sandbox the compiled
@@ -39,12 +45,21 @@ function definitionOf(index: number): FormDefinition {
 
 function envelopeOf(definition: FormDefinition, values: Record<string, unknown>): CanonicalSubmission {
   return {
-    versionContext: { form: { id: definition.id, version: definition.version }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } },
+    versionContext: {
+      form: { id: definition.id, version: definition.version },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+    },
     submission: { locale: "en", values }
   };
 }
 
-const answers: Record<string, unknown> = { ...ladderValues(10), total: 99, "rows[0].rowText": "a", "rows[0].rowAmount": 5, stray: "x" };
+const answers: Record<string, unknown> = {
+  ...ladderValues(10),
+  total: 99,
+  "rows[0].rowText": "a",
+  "rows[0].rowAmount": 5,
+  stray: "x"
+};
 
 // The cache is a closure local; this test reads it through the test-only view.
 const quickJsPromise = sandboxProgramHost(buildSandboxProgram({ exposePrepared: true }));
@@ -55,7 +70,9 @@ afterAll(async () => {
 
 async function cacheStats(): Promise<{ entries: number; hits: number; misses: number }> {
   const host = await quickJsPromise;
-  const handle = host.evaluateHandle("JSON.stringify({ entries: __datum_prepared.entries.length, hits: __datum_prepared.hits, misses: __datum_prepared.misses })");
+  const handle = host.evaluateHandle(
+    "JSON.stringify({ entries: __datum_prepared.entries.length, hits: __datum_prepared.hits, misses: __datum_prepared.misses })"
+  );
   try {
     return JSON.parse(host.vm.dump(handle) as string) as { entries: number; hits: number; misses: number };
   } finally {
@@ -109,7 +126,9 @@ describe("SubmissionService over a sandbox that remembers prepared definitions",
     for (let pass = 0; pass < 2; pass += 1) {
       for (const definition of definitions) {
         const document = envelopeOf(definition, answers);
-        expect(await service.validate({ document }), `${definition.id} pass ${String(pass)}`).toEqual(await kernel.validate({ document }));
+        expect(await service.validate({ document }), `${definition.id} pass ${String(pass)}`).toEqual(
+          await kernel.validate({ document })
+        );
       }
     }
     expect((await cacheStats()).entries).toBeLessThanOrEqual(16);

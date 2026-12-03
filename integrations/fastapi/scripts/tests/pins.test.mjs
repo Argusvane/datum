@@ -21,7 +21,10 @@ test("editing one pin makes the check fail, naming the pin", () => {
   const members = readMembers();
   const target = members.find((member) => findPins(member.text).length > 0);
   const first = findPins(target.text)[0];
-  const edited = target.text.replace(`${first.name}${first.extras}==${first.version}`, `${first.name}${first.extras}==${first.version}.1`);
+  const edited = target.text.replace(
+    `${first.name}${first.extras}==${first.version}`,
+    `${first.name}${first.extras}==${first.version}.1`
+  );
   assert.notEqual(edited, target.text);
   const problems = pinProblems(members.map((member) => (member === target ? { ...member, text: edited } : member)));
   assert.equal(problems.length, 1);
@@ -30,7 +33,9 @@ test("editing one pin makes the check fail, naming the pin", () => {
 
 test("editing one member's version fails every pin that names it", () => {
   const members = readMembers();
-  const bumped = members.map((member) => (member.name === "argusvane-datum-core" ? { ...member, version: "9.9.9" } : member));
+  const bumped = members.map((member) =>
+    member.name === "argusvane-datum-core" ? { ...member, version: "9.9.9" } : member
+  );
   const problems = pinProblems(bumped);
   assert.ok(problems.some((problem) => /disagree/.test(problem)));
   assert.ok(problems.some((problem) => /pins argusvane-datum-core.*but argusvane-datum-core is 9\.9\.9/.test(problem)));
@@ -38,32 +43,51 @@ test("editing one member's version fails every pin that names it", () => {
 
 test("rewritePins sets every sibling pin and leaves third-party pins and extras references alone", () => {
   const names = ["argusvane-datum-core", "argusvane-datum-fastapi"];
-  const text = 'dependencies = ["argusvane-datum-core[aio]==0.1.0", "pydantic==2.0", "argusvane-datum-fastapi[ui]", "other==1.0"]\nx = ["argusvane-datum-core==0.1.0"]';
+  const text =
+    'dependencies = ["argusvane-datum-core[aio]==0.1.0", "pydantic==2.0", "argusvane-datum-fastapi[ui]", "other==1.0"]\nx = ["argusvane-datum-core==0.1.0"]';
   const out = rewritePins(text, names, "0.2.0.dev1");
-  assert.equal(out, 'dependencies = ["argusvane-datum-core[aio]==0.2.0.dev1", "pydantic==2.0", "argusvane-datum-fastapi[ui]", "other==1.0"]\nx = ["argusvane-datum-core==0.2.0.dev1"]');
-  assert.deepEqual(findPins(out).map((pin) => pin.version), ["0.2.0.dev1", "0.2.0.dev1"]);
+  assert.equal(
+    out,
+    'dependencies = ["argusvane-datum-core[aio]==0.2.0.dev1", "pydantic==2.0", "argusvane-datum-fastapi[ui]", "other==1.0"]\nx = ["argusvane-datum-core==0.2.0.dev1"]'
+  );
+  assert.deepEqual(
+    findPins(out).map((pin) => pin.version),
+    ["0.2.0.dev1", "0.2.0.dev1"]
+  );
 });
 
 test("pinProblems with an expected version names every member that is not at it", () => {
   const members = readMembers();
   const problems = pinProblems(members, "9.9.9");
   for (const member of members) {
-    assert.ok(problems.some((problem) => problem.startsWith(`${member.name}: version ${member.version}, expected 9.9.9`)), member.name);
+    assert.ok(
+      problems.some((problem) => problem.startsWith(`${member.name}: version ${member.version}, expected 9.9.9`)),
+      member.name
+    );
   }
 });
 
 test("a pin naming a non-member and a member without a static version are reported", () => {
   const members = readMembers();
   const target = members[0];
-  const withStray = members.map((member) => (member === target ? { ...member, text: `${member.text}\n"argusvane-datum-other==1.0"` } : member));
-  assert.ok(pinProblems(withStray).some((problem) => problem === `${target.name}: pins argusvane-datum-other, which is not a member`));
+  const withStray = members.map((member) =>
+    member === target ? { ...member, text: `${member.text}\n"argusvane-datum-other==1.0"` } : member
+  );
+  assert.ok(
+    pinProblems(withStray).some(
+      (problem) => problem === `${target.name}: pins argusvane-datum-other, which is not a member`
+    )
+  );
   const withoutVersion = members.map((member) => (member === target ? { ...member, version: undefined } : member));
   assert.ok(pinProblems(withoutVersion).some((problem) => problem === `${target.name}: no static [project] version`));
 });
 
 test("rewritePins leaves a pin on a non-member that matches the pin pattern alone", () => {
   const text = 'x = ["argusvane-datum-other==1.0", "argusvane-datum-core==1.0"]';
-  assert.equal(rewritePins(text, ["argusvane-datum-core"], "2.0"), 'x = ["argusvane-datum-other==1.0", "argusvane-datum-core==2.0"]');
+  assert.equal(
+    rewritePins(text, ["argusvane-datum-core"], "2.0"),
+    'x = ["argusvane-datum-other==1.0", "argusvane-datum-core==2.0"]'
+  );
 });
 
 test("VERSION_PATTERN accepts publishable PEP 440 versions and refuses epochs, local parts and non-PEP 440 spellings", () => {

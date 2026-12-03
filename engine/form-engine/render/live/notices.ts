@@ -24,7 +24,8 @@ export function noticesView(state: Pick<FieldState, "notices" | "noticeId" | "wo
   }
   return html`<div id=${state.noticeId ?? nothing} class="datum-live-notices" data-notices>
     ${state.notices.map(
-      (notice) => html`<p class="datum-live-notice" data-severity=${notice.severity}><strong>${state.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</strong>${notice.message}</p>`
+      (notice) =>
+        html`<p class="datum-live-notice" data-severity=${notice.severity}><strong>${state.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</strong>${notice.message}</p>`
     )}
   </div>`;
 }

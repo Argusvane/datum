@@ -54,17 +54,27 @@ export function indexOfBytes(haystack: Uint8Array, needle: Uint8Array, from = 0)
  * attributes, a token when one is expected, rounded up to a kilobyte, never under 8 KiB
  * nor over 64 KiB. An explicit ask is honoured when the certificates fit in it.
  */
-export function placeholderBytes(certificates: readonly Uint8Array[], asked: number | undefined, timestamp: boolean): number {
+export function placeholderBytes(
+  certificates: readonly Uint8Array[],
+  asked: number | undefined,
+  timestamp: boolean
+): number {
   let total = 0;
   for (const certificate of certificates) {
     total += certificate.length;
   }
   if (asked !== undefined) {
     if (!Number.isInteger(asked) || asked <= 0 || asked > MAX_PLACEHOLDER_BYTES) {
-      throw new PdfKernelError("signature", `placeholderBytes must be a whole number of bytes up to ${MAX_PLACEHOLDER_BYTES}`);
+      throw new PdfKernelError(
+        "signature",
+        `placeholderBytes must be a whole number of bytes up to ${MAX_PLACEHOLDER_BYTES}`
+      );
     }
     if (asked < total + 1024) {
-      throw new PdfKernelError("signature", `placeholderBytes (${asked}) leaves no room for the signature beside ${total} bytes of certificates`);
+      throw new PdfKernelError(
+        "signature",
+        `placeholderBytes (${asked}) leaves no room for the signature beside ${total} bytes of certificates`
+      );
     }
     return asked;
   }
@@ -148,12 +158,27 @@ export function locateUnfilled(bytes: Uint8Array): UnfilledSignature | undefined
     const close = indexOfBytes(bytes, ascii("]"), arrayAt);
     if (close >= 0 && close - arrayAt < 64) {
       const text = String.fromCharCode(...bytes.subarray(arrayAt + 1, close));
-      const numbers = text.trim().split(/\s+/).map((part) => Number(part));
+      const numbers = text
+        .trim()
+        .split(/\s+/)
+        .map((part) => Number(part));
       if (numbers.length === 4 && numbers.every((n) => Number.isInteger(n) && n >= 0) && numbers[0] === 0) {
         const range = numbers as ByteRange;
         const [, start, end] = range;
-        if (end > start && end <= bytes.length && bytes[start] === 0x3c && bytes[end - 1] === 0x3e && blankHex(bytes, start + 1, end - 1)) {
-          found.push({ byteRange: range, byteRangeAt: arrayAt, contentsStart: start, contentsEnd: end, hexLength: end - start - 2 });
+        if (
+          end > start &&
+          end <= bytes.length &&
+          bytes[start] === 0x3c &&
+          bytes[end - 1] === 0x3e &&
+          blankHex(bytes, start + 1, end - 1)
+        ) {
+          found.push({
+            byteRange: range,
+            byteRangeAt: arrayAt,
+            contentsStart: start,
+            contentsEnd: end,
+            hexLength: end - start - 2
+          });
         }
       }
     }
@@ -177,20 +202,32 @@ function blankHex(bytes: Uint8Array, from: number, to: number): boolean {
 /** SHA-256 over the two spans the range names. */
 export function digestOverRanges(bytes: Uint8Array, range: ByteRange): Uint8Array {
   const [start0, length0, start1, length1] = range;
-  return new Sha256().update(bytes.subarray(start0, start0 + length0)).update(bytes.subarray(start1, start1 + length1)).digest();
+  return new Sha256()
+    .update(bytes.subarray(start0, start0 + length0))
+    .update(bytes.subarray(start1, start1 + length1))
+    .digest();
 }
 
 /** Whether the range is the ISO 32000-2 / PAdES shape: from 0, around the hex string, to `length` at most. */
 export function rangeIsWellFormed(bytes: Uint8Array, range: ByteRange): boolean {
   const [start0, length0, start1, length1] = range;
-  return start0 === 0 && length0 < start1 && start1 + length1 <= bytes.length && bytes[length0] === 0x3c && bytes[start1 - 1] === 0x3e;
+  return (
+    start0 === 0 &&
+    length0 < start1 &&
+    start1 + length1 <= bytes.length &&
+    bytes[length0] === 0x3c &&
+    bytes[start1 - 1] === 0x3e
+  );
 }
 
 /** The CMS, hex, into the placeholder; zeros fill what is left. */
 export function writeContents(bytes: Uint8Array, located: LocatedPlaceholder, cms: Uint8Array): void {
   const hex = toHex(cms);
   if (hex.length > located.hexLength) {
-    throw new PdfKernelError("signature", `The signature (${cms.length} bytes) does not fit the ${located.hexLength / 2}-byte placeholder; prepare it again with a larger placeholderBytes`);
+    throw new PdfKernelError(
+      "signature",
+      `The signature (${cms.length} bytes) does not fit the ${located.hexLength / 2}-byte placeholder; prepare it again with a larger placeholderBytes`
+    );
   }
   bytes.set(ascii(hex.padEnd(located.hexLength, "0")), located.contentsStart + 1);
 }

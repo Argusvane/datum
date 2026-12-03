@@ -51,14 +51,23 @@ export interface ModalBox {
 
 function viewportBox(): ModalBox {
   const root = document.documentElement;
-  return { left: 0, top: 0, width: root?.clientWidth || window.innerWidth || 0, height: root?.clientHeight || window.innerHeight || 0 };
+  return {
+    left: 0,
+    top: 0,
+    width: root?.clientWidth || window.innerWidth || 0,
+    height: root?.clientHeight || window.innerHeight || 0
+  };
 }
 
 /** The builder shell a node belongs to, through however many shadow roots; the outermost host where there is no shell (a designer on its own). */
 function frameOf(node: Node): Element | undefined {
   let outermost: Element | undefined;
   // A shadow root is told by its host, not by `instanceof`: the panels also run where there is no ShadowRoot global.
-  for (let host = (node.getRootNode() as Partial<ShadowRoot>).host; host; host = (host.getRootNode() as Partial<ShadowRoot>).host) {
+  for (
+    let host = (node.getRootNode() as Partial<ShadowRoot>).host;
+    host;
+    host = (host.getRootNode() as Partial<ShadowRoot>).host
+  ) {
     outermost = host;
     if (host.localName === FRAME_TAG) {
       break;
@@ -106,7 +115,10 @@ export function placeModal(dialog: HTMLElement): void {
   const view = viewportBox();
   const px = (value: number): string => `${Math.max(0, Math.round(value * 100) / 100)}px`;
   // One value, in the order `inset` takes its four: top, right, bottom, left.
-  dialog.style.setProperty("--db-modal-inset", [box.top, view.width - box.left - box.width, view.height - box.top - box.height, box.left].map(px).join(" "));
+  dialog.style.setProperty(
+    "--db-modal-inset",
+    [box.top, view.width - box.left - box.width, view.height - box.top - box.height, box.left].map(px).join(" ")
+  );
   dialog.style.setProperty("--db-modal-w", px(box.width));
   dialog.style.setProperty("--db-modal-h", px(box.height));
 }

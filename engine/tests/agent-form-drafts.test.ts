@@ -5,7 +5,15 @@ import type { FormAgentDrafts } from "../form-engine/agent/form/host.js";
 import type { AgentActionDetail } from "../form-engine/agent/registrar.js";
 import type { DraftStore, FormDraft } from "../form-engine/persistence/core/draft-store.js";
 import { InMemoryDraftStore } from "../form-engine/persistence/local-storage/in-memory-draft-store.js";
-import { AGENT_JOURNEY_FORM, AGENT_VERSION_CONTEXT, TRAVEL_CLAIM_FORM, agentSetup as baseSetup, personTypes, type AgentSetup, type AgentSetupOptions } from "./fixtures/agent-form.js";
+import {
+  AGENT_JOURNEY_FORM,
+  AGENT_VERSION_CONTEXT,
+  TRAVEL_CLAIM_FORM,
+  agentSetup as baseSetup,
+  personTypes,
+  type AgentSetup,
+  type AgentSetupOptions
+} from "./fixtures/agent-form.js";
 
 /**
  * `drafts`: save, restore and clear
@@ -79,7 +87,10 @@ function draftOf(values: Row, overrides: Partial<FormDraft> = {}): FormDraft {
     id: KEY,
     formId: "travel-claim",
     formVersion: AGENT_VERSION_CONTEXT.formVersion,
-    runtime: { schemaVersion: AGENT_VERSION_CONTEXT.schemaVersion, rendererVersion: AGENT_VERSION_CONTEXT.rendererVersion },
+    runtime: {
+      schemaVersion: AGENT_VERSION_CONTEXT.schemaVersion,
+      rendererVersion: AGENT_VERSION_CONTEXT.rendererVersion
+    },
     locale: "en",
     values,
     state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
@@ -89,7 +100,9 @@ function draftOf(values: Row, overrides: Partial<FormDraft> = {}): FormDraft {
 }
 
 function actions(setup: AgentSetup): AgentActionDetail[] {
-  return setup.host.calls.filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action").map((call) => call.args[1] as AgentActionDetail);
+  return setup.host.calls
+    .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
+    .map((call) => call.args[1] as AgentActionDetail);
 }
 
 describe("drafts { save }", () => {
@@ -102,10 +115,24 @@ describe("drafts { save }", () => {
     expect(save).toHaveBeenCalledTimes(1);
     const saved = save.mock.calls[0]?.[0] as FormDraft;
     expect(saved.id).toBe(KEY);
-    expect(result).toMatchObject({ ok: true, tool: "drafts", action: "save", changed: true, store: "page", undoable: false, savedAt: saved.updatedAt, answered: 2 });
+    expect(result).toMatchObject({
+      ok: true,
+      tool: "drafts",
+      action: "save",
+      changed: true,
+      store: "page",
+      undoable: false,
+      savedAt: saved.updatedAt,
+      answered: 2
+    });
     expect(result.next).toEqual(["Tell the person the draft is saved on the site."]);
-    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain("An assistant saved your draft");
-    expect(actions(setup).find((detail) => detail.tool === "drafts")).toMatchObject({ consequential: true, readOnly: false });
+    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain(
+      "An assistant saved your draft"
+    );
+    expect(actions(setup).find((detail) => detail.tool === "drafts")).toMatchObject({
+      consequential: true,
+      readOnly: false
+    });
     expectNothingLeaks(result, ["C-77"]);
     // The saved record is the runtime's draft; no provenance rides in it.
     for (const text of strings(saved)) {
@@ -126,7 +153,10 @@ describe("drafts { save }", () => {
     const store = new InMemoryDraftStore();
     const save = vi.spyOn(store, "save");
     const off = agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store }, host: { allows: { drafts: false } } });
-    expect(await off.refused("drafts", { action: "save" })).toMatchObject({ code: "feature-off", details: { feature: "drafts" } });
+    expect(await off.refused("drafts", { action: "save" })).toMatchObject({
+      code: "feature-off",
+      details: { feature: "drafts" }
+    });
     const none = agentSetup(TRAVEL_CLAIM_FORM);
     expect(await none.refused("drafts", { action: "restore" })).toMatchObject({
       code: "no-drafts",
@@ -139,10 +169,19 @@ describe("drafts { save }", () => {
 
   it("a store failure is draft-failed with the status and never the store's words or URL; a beforeDraftSave hook's throw is the host's", async () => {
     const failing: DraftStore = {
-      save: () => Promise.reject(new Error(`Saving the draft failed: 503 Service Unavailable https://forms.example.ca/api/drafts/${KEY}`)),
-      load: () => Promise.reject(new Error(`Loading the draft failed: 500 Internal Server Error https://forms.example.ca/api/drafts/${KEY}`)),
+      save: () =>
+        Promise.reject(
+          new Error(`Saving the draft failed: 503 Service Unavailable https://forms.example.ca/api/drafts/${KEY}`)
+        ),
+      load: () =>
+        Promise.reject(
+          new Error(`Loading the draft failed: 500 Internal Server Error https://forms.example.ca/api/drafts/${KEY}`)
+        ),
       list: () => Promise.resolve([]),
-      delete: () => Promise.reject(new Error(`Deleting the draft failed: 502 Bad Gateway https://forms.example.ca/api/drafts/${KEY}`))
+      delete: () =>
+        Promise.reject(
+          new Error(`Deleting the draft failed: 502 Bad Gateway https://forms.example.ca/api/drafts/${KEY}`)
+        )
     };
     const setup = agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: failing } });
     const save = await setup.refused("drafts", { action: "save" });
@@ -195,13 +234,29 @@ describe("drafts { restore }", () => {
     const setup = agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store } });
     const before = await setup.ok("describe_form");
     const result = await setup.ok("drafts", { action: "restore" });
-    expect(result).toMatchObject({ action: "restore", changed: true, store: "page", undoable: false, savedAt: 1_792_530_000_000, answered: 2, locale: "en" });
+    expect(result).toMatchObject({
+      action: "restore",
+      changed: true,
+      store: "page",
+      undoable: false,
+      savedAt: 1_792_530_000_000,
+      answered: 2,
+      locale: "en"
+    });
     expect(result).not.toHaveProperty("page");
-    expect(result.next).toEqual(["Call describe_form to see the restored answers before changing any.", "check { scope: 'form' } shows what is still missing."]);
+    expect(result.next).toEqual([
+      "Call describe_form to see the restored answers before changing any.",
+      "check { scope: 'form' } shows what is still missing."
+    ]);
     expect(result.revision as number).toBeGreaterThan(before.revision as number);
     expect(setup.runtime.formValues()).toMatchObject({ traveller: "Ana", amount: 40 });
-    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain("An assistant restored your saved draft");
-    expect(actions(setup).find((detail) => detail.tool === "drafts")).toMatchObject({ consequential: true, changed: true });
+    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain(
+      "An assistant restored your saved draft"
+    );
+    expect(actions(setup).find((detail) => detail.tool === "drafts")).toMatchObject({
+      consequential: true,
+      changed: true
+    });
     expectNothingLeaks(result);
   });
 
@@ -250,14 +305,18 @@ describe("drafts { restore }", () => {
     });
     const other = new InMemoryDraftStore();
     await other.save(draftOf({ traveller: "X" }, { formId: "another-form" }));
-    expect(await agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: other } }).refused("drafts", { action: "restore" })).toMatchObject({
+    expect(
+      await agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: other } }).refused("drafts", { action: "restore" })
+    ).toMatchObject({
       code: "draft-incompatible",
       hint: "The saved draft cannot be restored into this version of the form; tell the person.",
       details: { reason: "other-form" }
     });
     const older = new InMemoryDraftStore();
     await older.save(draftOf({ traveller: "X" }, { runtime: { schemaVersion: "0.9.0", rendererVersion: "old" } }));
-    expect(await agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: older } }).refused("drafts", { action: "restore" })).toMatchObject({
+    expect(
+      await agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: older } }).refused("drafts", { action: "restore" })
+    ).toMatchObject({
       code: "draft-incompatible",
       details: { reason: "form-changed" }
     });
@@ -270,7 +329,9 @@ describe("drafts { restore }", () => {
       list: () => Promise.resolve([]),
       delete: () => Promise.resolve()
     };
-    const result = await agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: plain } }).refused("drafts", { action: "restore" });
+    const result = await agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: plain } }).refused("drafts", {
+      action: "restore"
+    });
     expect(result).toMatchObject({ code: "no-draft" });
     expectNothingLeaks(result);
   });
@@ -279,7 +340,10 @@ describe("drafts { restore }", () => {
     const store = new InMemoryDraftStore();
     const load = vi.spyOn(store, "load");
     const setup = agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store }, host: { focusedValuePath: () => "traveller" } });
-    expect(await setup.refused("drafts", { action: "restore", replaceAnswers: true })).toMatchObject({ code: "field-in-use", details: { path: "traveller" } });
+    expect(await setup.refused("drafts", { action: "restore", replaceAnswers: true })).toMatchObject({
+      code: "field-in-use",
+      details: { path: "traveller" }
+    });
     expect(load).not.toHaveBeenCalled();
   });
 
@@ -294,7 +358,11 @@ describe("drafts { restore }", () => {
       expect(answer).not.toHaveProperty("lastWriter");
     }
     const undo = await setup.refused("undo_agent_changes");
-    expect(undo).toMatchObject({ code: "draft-restored", retryable: false, hint: "A saved draft replaced the answers; changes made before it cannot be undone." });
+    expect(undo).toMatchObject({
+      code: "draft-restored",
+      retryable: false,
+      hint: "A saved draft replaced the answers; changes made before it cannot be undone."
+    });
     expect(typeof (undo.details as Row).restoredAt).toBe("number");
     await setup.ok("set_answers", { answers: { amount: 30 } });
     const undone = await setup.ok("undo_agent_changes");
@@ -330,17 +398,35 @@ describe("drafts { clear }, busy and the autosave note", () => {
     const result = await setup.ok("drafts", { action: "clear" });
     expect(remove).toHaveBeenCalledWith(KEY);
     expect(result).toMatchObject({ action: "clear", changed: true, store: "page", undoable: false });
-    expect(result.next).toEqual(["Tell the person the saved draft is deleted; the form saves a new one as soon as an answer changes."]);
+    expect(result.next).toEqual([
+      "Tell the person the saved draft is deleted; the form saves a new one as soon as an answer changes."
+    ]);
     expect(await store.list()).toEqual([]);
-    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain("An assistant deleted your saved draft");
+    expect(setup.host.calls.filter((call) => call.method === "announce").map((call) => call.args[0])).toContain(
+      "An assistant deleted your saved draft"
+    );
     expectNothingLeaks(result);
   });
 
   it("busy { submission } during a submission, and busy { draft } while the agent's own timed-out save still runs", async () => {
-    const hanging = agentSetup(TRAVEL_CLAIM_FORM, { drafts: {}, hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] } });
+    const hanging = agentSetup(TRAVEL_CLAIM_FORM, {
+      drafts: {},
+      hooks: { beforeSubmit: [() => new Promise<void>(() => undefined)] }
+    });
     personTypes(hanging.runtime, { traveller: "Ana", amount: 3 });
-    void hanging.runtime.submit("embed", { form: { id: "travel-claim", version: "1.0.0" }, client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" } }, {});
-    expect(await hanging.refused("drafts", { action: "save" })).toMatchObject({ code: "busy", retryable: true, details: { because: "submission" } });
+    void hanging.runtime.submit(
+      "embed",
+      {
+        form: { id: "travel-claim", version: "1.0.0" },
+        client: { runtimeVersion: "t", rendererVersion: "t", schemaVersion: "1.0.0" }
+      },
+      {}
+    );
+    expect(await hanging.refused("drafts", { action: "save" })).toMatchObject({
+      code: "busy",
+      retryable: true,
+      details: { because: "submission" }
+    });
 
     vi.useFakeTimers();
     let finish: (() => void) | undefined;
@@ -356,8 +442,16 @@ describe("drafts { clear }, busy and the autosave note", () => {
     const setup = agentSetup(TRAVEL_CLAIM_FORM, { drafts: { store: slow } });
     const first = setup.execute("drafts", { action: "save" });
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(await first).toMatchObject({ ok: false, code: "timeout", retryable: true, details: { afterMs: 15_000, stillRunning: true } });
-    expect(await setup.refused("drafts", { action: "clear" })).toMatchObject({ code: "busy", details: { because: "draft" } });
+    expect(await first).toMatchObject({
+      ok: false,
+      code: "timeout",
+      retryable: true,
+      details: { afterMs: 15_000, stillRunning: true }
+    });
+    expect(await setup.refused("drafts", { action: "clear" })).toMatchObject({
+      code: "busy",
+      details: { because: "draft" }
+    });
     finish?.();
     await vi.advanceTimersByTimeAsync(0);
     expect((await setup.ok("drafts", { action: "clear" })).action).toBe("clear");
@@ -380,7 +474,9 @@ describe("drafts { clear }, busy and the autosave note", () => {
     const seam = browser.host.drafts?.() as FormAgentDrafts;
     browser.host.drafts = () => ({ ...seam, store: "browser" });
     expect(await browser.ok("set_answers", { answers: { traveller: "Ana" } })).not.toHaveProperty("note");
-    expect(await agentSetup(TRAVEL_CLAIM_FORM).ok("set_answers", { answers: { traveller: "Ana" } })).not.toHaveProperty("note");
+    expect(await agentSetup(TRAVEL_CLAIM_FORM).ok("set_answers", { answers: { traveller: "Ana" } })).not.toHaveProperty(
+      "note"
+    );
   });
 });
 

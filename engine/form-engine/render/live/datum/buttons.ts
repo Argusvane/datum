@@ -48,7 +48,11 @@ export function buttonFiguresOf(state: FieldState): ButtonFigures {
 
 /** The class list of a button: the base, its emphasis and its size. */
 export function buttonClassName(figures: Pick<ButtonFigures, "variant" | "size">): string {
-  return classes("datum-form__button", figures.variant ? `datum-form__button--${figures.variant}` : false, figures.size ? `datum-form__button--${figures.size}` : false);
+  return classes(
+    "datum-form__button",
+    figures.variant ? `datum-form__button--${figures.variant}` : false,
+    figures.size ? `datum-form__button--${figures.size}` : false
+  );
 }
 
 /** A form is working on an action: a second press of an action button would race it. */

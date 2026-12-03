@@ -18,7 +18,16 @@ const form: ComponentNode = {
 } as never;
 
 async function request(extra: Partial<PdfDocumentRequest> = {}): Promise<PdfDocumentRequest> {
-  return { abi: PDF_ABI_VERSION, op: "document", form, values: { born: "2024-02-29" }, locale: "en", fonts: await fonts(), env: ENV, ...extra } as PdfDocumentRequest;
+  return {
+    abi: PDF_ABI_VERSION,
+    op: "document",
+    form,
+    values: { born: "2024-02-29" },
+    locale: "en",
+    fonts: await fonts(),
+    env: ENV,
+    ...extra
+  } as PdfDocumentRequest;
 }
 
 describe("the definition's kinds map in the PDF inputs", () => {

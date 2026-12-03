@@ -34,26 +34,47 @@ export function assume(condition: boolean, message: string): asserts condition {
 /** The status is `expected` (or one of them). */
 export function expectStatus(reply: Reply, expected: number | readonly number[], what?: string): void {
   const allowed = typeof expected === "number" ? [expected] : expected;
-  check(allowed.includes(reply.status), () => `${what !== undefined ? `${what}: ` : ""}expected HTTP ${allowed.join(" or ")}, got ${reply.describe()}`);
+  check(
+    allowed.includes(reply.status),
+    () => `${what !== undefined ? `${what}: ` : ""}expected HTTP ${allowed.join(" or ")}, got ${reply.describe()}`
+  );
 }
 
 /** The first error's code is `expected` (or one of them); the body must be a Datum error body. */
 export function expectCode(reply: Reply, expected: string | readonly string[], what?: string): void {
   const allowed = typeof expected === "string" ? [expected] : expected;
   const code = reply.code();
-  check(allowed.includes(code), () => `${what !== undefined ? `${what}: ` : ""}expected code ${allowed.join(" or ")}, got ${code === "" ? "none" : JSON.stringify(code)} in ${reply.describe()}`);
+  check(
+    allowed.includes(code),
+    () =>
+      `${what !== undefined ? `${what}: ` : ""}expected code ${allowed.join(" or ")}, got ${code === "" ? "none" : JSON.stringify(code)} in ${reply.describe()}`
+  );
 }
 
 /**
  * The header is present (and, when `test` is given, its first value equals the string, matches the
  * whole pattern, or passes the function). Returns the value.
  */
-export function expectHeader(reply: Reply, name: string, test?: string | RegExp | ((value: string) => boolean), what?: string): string {
+export function expectHeader(
+  reply: Reply,
+  name: string,
+  test?: string | RegExp | ((value: string) => boolean),
+  what?: string
+): string {
   const value = reply.header(name);
-  check(value !== undefined, () => `${what !== undefined ? `${what}: ` : ""}no ${name} header on ${reply.describe()} (headers: ${reply.headerNames().join(", ")})`);
+  check(
+    value !== undefined,
+    () =>
+      `${what !== undefined ? `${what}: ` : ""}no ${name} header on ${reply.describe()} (headers: ${reply.headerNames().join(", ")})`
+  );
   if (test !== undefined) {
-    const ok = typeof test === "string" ? value === test : test instanceof RegExp ? wholeMatch(test, value) : test(value);
-    check(ok, () => `${what !== undefined ? `${what}: ` : ""}${name} is ${JSON.stringify(value)}, expected ${typeof test === "string" ? JSON.stringify(test) : test instanceof RegExp ? String(test) : "another value"}`);
+    const ok =
+      typeof test === "string" ? value === test : test instanceof RegExp ? wholeMatch(test, value) : test(value);
+    check(
+      ok,
+      () =>
+        `${what !== undefined ? `${what}: ` : ""}${name} is ${JSON.stringify(value)}, expected ${typeof test === "string" ? JSON.stringify(test) : test instanceof RegExp ? String(test) : "another value"}`
+    );
   }
   return value;
 }
@@ -90,7 +111,10 @@ export function expectNotContains(text: string, part: string, what: string): voi
 
 /** Two sorted string sets are equal. */
 export function expectSet(actual: readonly string[], expected: readonly string[], what: string): void {
-  check(actual.length === expected.length && actual.every((item, index) => item === expected[index]), () => `${what}: expected [${expected.join(", ")}], got [${actual.join(", ")}]`);
+  check(
+    actual.length === expected.length && actual.every((item, index) => item === expected[index]),
+    () => `${what}: expected [${expected.join(", ")}], got [${actual.join(", ")}]`
+  );
 }
 
 /** The member's text (Jackson `path(...).asString()`). */

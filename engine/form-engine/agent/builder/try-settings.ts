@@ -15,7 +15,11 @@
  */
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { parseSimulatedOptions } from "../../builder/controller/simulated-options.js";
-import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "../../builder/controller/try-submission.js";
+import {
+  normalizeTrySubmission,
+  type TrySubmissionSettings,
+  type TrySubmissionUpdate
+} from "../../builder/controller/try-submission.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { MAX_IMPORTED_OPTIONS } from "../../core/schema/inline-options.js";
 import type { ComponentNode } from "../../core/schema/types.js";
@@ -33,7 +37,15 @@ const KNOWN_CAP = 50;
 const SOURCES_LISTED_CAP = 100;
 const USED_BY_CAP = 10;
 
-const SUBMISSION_KEYS = ["outcome", "delayMs", "statusText", "statusPlacement", "refusalMessage", "afterAccept", "receipt"] as const;
+const SUBMISSION_KEYS = [
+  "outcome",
+  "delayMs",
+  "statusText",
+  "statusPlacement",
+  "refusalMessage",
+  "afterAccept",
+  "receipt"
+] as const;
 const RECEIPT_KEYS = ["kind", "title", "message", "detailLabel", "referencePattern", "placement"] as const;
 
 /** One `sources[]` item as the schema admits it. */
@@ -268,7 +280,11 @@ export function reverseOf(
     input.trySubmission = JSON.parse(JSON.stringify(submission)) as unknown;
   }
   if (sources.length > 0) {
-    input.sources = sources.map((source) => (source.before === undefined ? { sourceId: source.sourceId, clear: true } : { sourceId: source.sourceId, options: JSON.parse(JSON.stringify(optionsOf(source.before))) as unknown }));
+    input.sources = sources.map((source) =>
+      source.before === undefined
+        ? { sourceId: source.sourceId, clear: true }
+        : { sourceId: source.sourceId, options: JSON.parse(JSON.stringify(optionsOf(source.before))) as unknown }
+    );
   }
   return { tool: "try_it", input };
 }

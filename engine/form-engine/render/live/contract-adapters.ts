@@ -169,7 +169,10 @@ export interface TabState {
   content: TemplateResult;
 }
 
-export interface TabsState extends Omit<GroupState, "slots" | "items" | "eachItem" | "layout" | "spans" | "legendMark"> {
+export interface TabsState extends Omit<
+  GroupState,
+  "slots" | "items" | "eachItem" | "layout" | "spans" | "legendMark"
+> {
   tabs: readonly TabState[];
   /** Below the width the tabs fit (`LiveBinding.tabsNarrowBelow`): the renderer's narrow view, a contents list over the stacked panels. */
   narrow: boolean;
@@ -293,7 +296,10 @@ export interface StepState {
   select?: () => void;
 }
 
-export interface StepsState extends Omit<GroupState, "slots" | "items" | "eachItem" | "layout" | "spans" | "legend" | "hint" | "hintId" | "hideLegend" | "legendMark"> {
+export interface StepsState extends Omit<
+  GroupState,
+  "slots" | "items" | "eachItem" | "layout" | "spans" | "legend" | "hint" | "hintId" | "hideLegend" | "legendMark"
+> {
   /** Every step, drawn: all but the shown one hidden by the adapter (`hidden`). Keyed by `eachStep`. */
   steps: readonly StepState[];
   /** Draws the steps keyed by the renderer: use it rather than mapping `steps`. */

@@ -2,8 +2,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
-import { createPdfBuilderMode, type PdfBuilderMode, type PdfPreviewReportOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderMode,
+  type PdfPreviewReportOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import type { JourneyConfiguration } from "../form-engine/core/schema/journey.js";
 import type { PdfConfiguration, PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.js";
@@ -12,7 +19,14 @@ import type { FormState } from "../form-engine/core/state/form-state.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
 import { AGENT_BUILDER_JOURNEYS, CRA_T2125_SOURCE } from "./fixtures/agent-builder-definitions.js";
-import { documentController, documentsBuilder, gate, journeySide, pdfSide, type DocumentsBuilder } from "./fixtures/agent-builder-documents-fakes.js";
+import {
+  documentController,
+  documentsBuilder,
+  gate,
+  journeySide,
+  pdfSide,
+  type DocumentsBuilder
+} from "./fixtures/agent-builder-documents-fakes.js";
 import { okOf, refusalOf, type AgentBuilder } from "./fixtures/agent-builder.js";
 
 /**
@@ -41,7 +55,10 @@ function contentIds(builder: AgentBuilder): string[] {
 }
 
 /** The template layout `cra-t2125` open in the PDF designer, its PDF read (`fields` fields), over `layout`. */
-function openTemplate(set: DocumentsBuilder, options: { fields?: number; layout?: BuilderController; mappings?: number } = {}): BuilderController {
+function openTemplate(
+  set: DocumentsBuilder,
+  options: { fields?: number; layout?: BuilderController; mappings?: number } = {}
+): BuilderController {
   const layout = options.layout ?? documentController();
   set.page.pdf.designer.openId = "cra-t2125";
   set.page.pdf.state.open = { id: "cra-t2125", ready: true, template: { fields: options.fields ?? 5 } };
@@ -53,8 +70,18 @@ function openTemplate(set: DocumentsBuilder, options: { fields?: number; layout?
 /** A layout with no declared default: two generated layouts. */
 const UNDECLARED: PdfConfiguration = {
   layouts: [
-    { id: "a", kind: "generated", name: "A", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } },
-    { id: "b", kind: "generated", name: "B", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } }
+    {
+      id: "a",
+      kind: "generated",
+      name: "A",
+      root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+    },
+    {
+      id: "b",
+      kind: "generated",
+      name: "B",
+      root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+    }
   ]
 };
 
@@ -62,7 +89,14 @@ const UNDECLARED: PdfConfiguration = {
 const THREE_JOURNEYS: JourneyConfiguration = {
   journeys: [
     { id: "a", name: "A", pages: [{ id: "p", components: ["full_name"] }] },
-    { id: "b", name: "B", pages: [{ id: "p", components: ["email"] }, { id: "q", components: ["topic"] }] },
+    {
+      id: "b",
+      name: "B",
+      pages: [
+        { id: "p", components: ["email"] },
+        { id: "q", components: ["topic"] }
+      ]
+    },
     { id: "c", name: "C", pages: [{ id: "p", components: ["details"] }] }
   ],
   defaultJourneyId: "b",
@@ -94,7 +128,9 @@ describe("list (a read: answers during Stop, never queues)", () => {
       { id: "summary", name: "Summary", isDefault: true, open: false, layoutKind: "generated", conditional: false },
       { id: "cra-t2125", name: "CRA T2125", isDefault: false, open: false, layoutKind: "template", conditional: false }
     ]);
-    expect(result.templates).toEqual([{ templateId: "t2125-2026", label: "T2125 Statement of business activities (2026)" }]);
+    expect(result.templates).toEqual([
+      { templateId: "t2125-2026", label: "T2125 Statement of business activities (2026)" }
+    ]);
     expect(result.findings).toEqual({ errors: 0, warnings: 1 });
     // The template's source (its storage, file name) never reaches the agent.
     expect(JSON.stringify(result)).not.toContain("t2125-fill-25e.pdf");
@@ -128,9 +164,13 @@ describe("list (a read: answers during Stop, never queues)", () => {
     (stub.state.session as { onStop(): void }).onStop();
     const before = builder.host.calls.length;
     okOf(await call(builder, { action: "list", kind: "journey" }));
-    const action = builder.host.calls.slice(before).find((entry) => entry.method === "emit" && entry.args[0] === "datum-agent-action")?.args[1];
+    const action = builder.host.calls
+      .slice(before)
+      .find((entry) => entry.method === "emit" && entry.args[0] === "datum-agent-action")?.args[1];
     expect(action).toMatchObject({ tool: "documents", readOnly: true });
-    expect(refusalOf(await call(builder, { action: "rename", kind: "journey", id: "intake", name: "X" })).code).toBe("stopped");
+    expect(refusalOf(await call(builder, { action: "rename", kind: "journey", id: "intake", name: "X" })).code).toBe(
+      "stopped"
+    );
   });
 });
 
@@ -138,16 +178,25 @@ describe("designer states and the folded grammar", () => {
   it("answers each designer state: off and the feature off, hidden, loading and failed (retryable), no page", async () => {
     const set = documentsBuilder();
     set.page.journeys.designer.state = "off";
-    expect(refusalOf(await call(set.builder, { action: "list", kind: "journey" }))).toMatchObject({ code: "feature-off", details: { feature: "journeys" } });
+    expect(refusalOf(await call(set.builder, { action: "list", kind: "journey" }))).toMatchObject({
+      code: "feature-off",
+      details: { feature: "journeys" }
+    });
     set.page.journeys.designer.state = "hidden";
-    expect(refusalOf(await call(set.builder, { action: "list", kind: "journey" }))).toMatchObject({ code: "feature-off", details: { feature: "journeys", hidden: true } });
+    expect(refusalOf(await call(set.builder, { action: "list", kind: "journey" }))).toMatchObject({
+      code: "feature-off",
+      details: { feature: "journeys", hidden: true }
+    });
     for (const state of ["loading", "failed"] as const) {
       set.page.pdf.designer.state = state;
       const refused = refusalOf(await call(set.builder, { action: "list", kind: "pdf_layout" }));
       expect(refused).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "pdf", state } });
     }
     const off = documentsBuilder({ featureOn: { journeys: false } });
-    expect(refusalOf(await call(off.builder, { action: "list", kind: "journey" }))).toMatchObject({ code: "feature-off", details: { feature: "journeys" } });
+    expect(refusalOf(await call(off.builder, { action: "list", kind: "journey" }))).toMatchObject({
+      code: "feature-off",
+      details: { feature: "journeys" }
+    });
     const { agentBuilder } = await import("./fixtures/agent-builder.js");
     expect(refusalOf(await call(agentBuilder(), { action: "list", kind: "journey" })).code).toBe("no-ui");
   });
@@ -162,12 +211,17 @@ describe("designer states and the folded grammar", () => {
       hint: "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
       details: {
         problems: [
-          { key: "action", expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed" },
+          {
+            key: "action",
+            expected: "an action for kind 'journey': list, open, new, duplicate, rename, set_default, restore_removed"
+          },
           { key: "toIndex", expected: "kind 'pdf_layout' only" }
         ]
       }
     });
-    expect(refusalOf(await call(builder, { action: "new", kind: "pdf_layout", shape: "questions" })).details).toEqual({ problems: [{ key: "shape", expected: "kind 'journey' only" }] });
+    expect(refusalOf(await call(builder, { action: "new", kind: "pdf_layout", shape: "questions" })).details).toEqual({
+      problems: [{ key: "shape", expected: "kind 'journey' only" }]
+    });
     expect(page.journeys.calls).toEqual([]);
     expect(page.pdf.calls).toEqual([]);
   });
@@ -175,7 +229,10 @@ describe("designer states and the folded grammar", () => {
   it("asks for what an action needs, templateId with from 'template', and warns of arguments the action does not read", async () => {
     const { builder } = documentsBuilder();
     const rename = refusalOf(await call(builder, { action: "rename", kind: "journey", id: "intake" }));
-    expect(rename).toMatchObject({ message: "The arguments do not fit documents for action 'rename'.", details: { problems: [{ key: "name", expected: "required for action 'rename'" }] } });
+    expect(rename).toMatchObject({
+      message: "The arguments do not fit documents for action 'rename'.",
+      details: { problems: [{ key: "name", expected: "required for action 'rename'" }] }
+    });
     expect(refusalOf(await call(builder, { action: "move", kind: "pdf_layout" })).details).toEqual({
       problems: [
         { key: "id", expected: "required for action 'move'" },
@@ -186,7 +243,10 @@ describe("designer states and the folded grammar", () => {
       problems: [{ key: "templateId", expected: "required for action 'new' with from 'template'" }]
     });
     const listed = okOf(await call(builder, { action: "list", kind: "journey", name: "x", discardTriedAnswers: true }));
-    expect(listed.warnings).toEqual(["ignored argument for action 'list': name", "ignored argument for action 'list': discardTriedAnswers"]);
+    expect(listed.warnings).toEqual([
+      "ignored argument for action 'list': name",
+      "ignored argument for action 'list': discardTriedAnswers"
+    ]);
   });
 });
 
@@ -204,7 +264,9 @@ describe("open: through the shell's document waiter only", () => {
       next: ["try_it { action: 'fill' } tries it page by page."]
     });
     const layout = okOf(await call(builder, { action: "open", kind: "pdf_layout", id: "cra-t2125" }));
-    expect(layout.next).toEqual(["documents { action: 'map_fields', kind: 'pdf_layout' } fills its PDF fields from matching form fields."]);
+    expect(layout.next).toEqual([
+      "documents { action: 'map_fields', kind: 'pdf_layout' } fills its PDF fields from matching form fields."
+    ]);
     expect(page.calls.filter((entry) => entry.method === "selectDocument").map((entry) => entry.args)).toEqual([
       ["journeys", "intake"],
       ["pdf", "cra-t2125"]
@@ -220,7 +282,14 @@ describe("open: through the shell's document waiter only", () => {
     expect(refusalOf(await call(builder, { action: "open", kind: "pdf_layout", id: "nope" }))).toMatchObject({
       code: "unknown-document",
       hint: "Use an id from documents { action: 'list', kind }.",
-      details: { kind: "pdf_layout", id: "nope", known: [{ id: "summary", name: "Summary" }, { id: "cra-t2125", name: "CRA T2125" }] }
+      details: {
+        kind: "pdf_layout",
+        id: "nope",
+        known: [
+          { id: "summary", name: "Summary" },
+          { id: "cra-t2125", name: "CRA T2125" }
+        ]
+      }
     });
   });
 
@@ -233,14 +302,19 @@ describe("open: through the shell's document waiter only", () => {
     designer.select("title");
     designer.setDraftProperty("title", "label", "typed");
     const refused = refusalOf(await call(set.builder, { action: "open", kind: "pdf_layout", id: "cra-t2125" }));
-    expect(refused).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "summary/title" } });
+    expect(refused).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "summary/title" }
+    });
     expect(designer.unsavedChangesPrompt()).toBeUndefined();
     expect(set.builder.controller.unsavedChangesPrompt()).toBeUndefined();
     expect(set.page.calls.filter((entry) => entry.method === "selectDocument")).toEqual([]);
   });
 
   it("ends Try it first: refuses tried-answers over the person's typed answers, clears them with the flag; the agent's own need none", async () => {
-    const set = documentsBuilder({ stub: { trying: true, triedAnswers: { full_name: "Ana", email: "ana@example.org" } } });
+    const set = documentsBuilder({
+      stub: { trying: true, triedAnswers: { full_name: "Ana", email: "ana@example.org" } }
+    });
     set.builder.catalogue.shared.memory.tried.set("email", JSON.stringify("ana@example.org"));
     const refused = refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" }));
     expect(refused).toMatchObject({
@@ -262,13 +336,22 @@ describe("open: through the shell's document waiter only", () => {
   it("counts the tried runtime's answers as the try body does: the agent's still holding its value, the person's typed keys and table cells", async () => {
     const set = documentsBuilder({ tryIt: { trying: true }, stub: { trying: true } });
     const runtime = set.page.tryIt?.runtime;
-    runtime?.replaceValues({ full_name: "Ana", email: "ana@example.org", topic: "sales", subscribe: false }, ["full_name", "email"]);
+    runtime?.replaceValues({ full_name: "Ana", email: "ana@example.org", topic: "sales", subscribe: false }, [
+      "full_name",
+      "email"
+    ]);
     // The agent's value for email, a calculated-looking topic nobody typed, an unticked box.
     set.builder.catalogue.shared.memory.tried.set("email", JSON.stringify("ana@example.org"));
-    expect(refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" })).details).toEqual({ byPerson: 1, byAssistant: 1 });
+    expect(refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" })).details).toEqual({
+      byPerson: 1,
+      byAssistant: 1
+    });
     // The person changed the agent's answer since: theirs now.
     runtime?.replaceValues({ full_name: "", email: "ana@other.example" }, ["email"]);
-    expect(refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" })).details).toEqual({ byPerson: 1, byAssistant: 0 });
+    expect(refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" })).details).toEqual({
+      byPerson: 1,
+      byAssistant: 0
+    });
   });
 
   it("answers a designer that did not load chunk-unavailable, a waiter past its time timeout, a prompt raised in the race unsaved-draft", async () => {
@@ -280,7 +363,11 @@ describe("open: through the shell's document waiter only", () => {
       details: { what: "journey-designer", state: "failed" }
     });
     set.page.state.select = { status: "timeout" };
-    expect(refusalOf(await call(set.builder, { action: "open", kind: "pdf_layout", id: "summary" }))).toMatchObject({ code: "timeout", retryable: true, details: { afterMs: 10_000, stillRunning: true } });
+    expect(refusalOf(await call(set.builder, { action: "open", kind: "pdf_layout", id: "summary" }))).toMatchObject({
+      code: "timeout",
+      retryable: true,
+      details: { afterMs: 10_000, stillRunning: true }
+    });
     // The person's edit came up while the shell asked to leave: the prompt is answered stay, and refused.
     const form = set.builder.controller;
     set.ui.selectDocument = () => {
@@ -289,7 +376,10 @@ describe("open: through the shell's document waiter only", () => {
       form.requestSelect("topic");
       return Promise.resolve({ status: "failed", message: "held" });
     };
-    expect(refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" }))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
+    expect(refusalOf(await call(set.builder, { action: "open", kind: "journey", id: "intake" }))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
     expect(form.unsavedChangesPrompt()).toBeUndefined();
   });
 });
@@ -299,7 +389,9 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
     const { builder, page } = documentsBuilder();
     const before = JSON_OF(page.journeys.configuration);
     okOf(await builder.execute("begin_session", { purpose: "Journeys" }));
-    const made = okOf(await call(builder, { action: "new", kind: "journey", name: "Short version", shape: "questions" }));
+    const made = okOf(
+      await call(builder, { action: "new", kind: "journey", name: "Short version", shape: "questions" })
+    );
     expect(made).toMatchObject({
       action: "new",
       changed: true,
@@ -310,8 +402,13 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
       next: ["try_it { action: 'fill' } tries it page by page; check_form reports journey problems."]
     });
     expect(made).not.toHaveProperty("note");
-    expect(page.journeys.calls[0]).toEqual({ method: "newJourney", args: [{ name: "Short version", from: "questions", select: false, around: true }] });
-    expect(page.calls.filter((entry) => entry.method === "selectDocument").map((entry) => entry.args)).toEqual([["journeys", "journey-1"]]);
+    expect(page.journeys.calls[0]).toEqual({
+      method: "newJourney",
+      args: [{ name: "Short version", from: "questions", select: false, around: true }]
+    });
+    expect(page.calls.filter((entry) => entry.method === "selectDocument").map((entry) => entry.args)).toEqual([
+      ["journeys", "journey-1"]
+    ]);
     expect(builder.catalogue.shared.memory.outside.map((entry) => entry.kind)).toEqual(["catalog"]);
     okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(JSON_OF(page.journeys.configuration)).toEqual(before);
@@ -320,7 +417,9 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
   it("says the form now opens as a first journey", async () => {
     const { builder } = documentsBuilder({ journeys: { journeys: [] } });
     const made = okOf(await call(builder, { action: "new", kind: "journey" }));
-    expect(made.note).toEqual(["The form now opens as this journey (its first journey); documents { action: 'set_default', kind: 'journey', id: 'form' } opens it on one page again."]);
+    expect(made.note).toEqual([
+      "The form now opens as this journey (its first journey); documents { action: 'set_default', kind: 'journey', id: 'form' } opens it on one page again."
+    ]);
   });
 
   it("leaves the first-journey note out when a declared opensAs 'form' keeps the form opening whole", async () => {
@@ -347,20 +446,33 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
     };
     const pending = call(builder, { action: "new", kind: "journey", name: "Late" });
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(refusalOf(await pending)).toMatchObject({ code: "timeout", details: { afterMs: 20_000, stillRunning: true } });
+    expect(refusalOf(await pending)).toMatchObject({
+      code: "timeout",
+      details: { afterMs: 20_000, stillRunning: true }
+    });
     expect(memory.outside).toEqual([]);
     expect(page.journeys.configuration.journeys?.map((journey) => journey.id)).not.toContain("journey-1");
     loaded.open();
     await work;
     await vi.advanceTimersByTimeAsync(0);
     expect(page.journeys.configuration.journeys?.map((journey) => journey.id)).toContain("journey-1");
-    expect(memory.outside.map((entry) => ({ kind: entry.kind, id: (entry as { id?: string }).id, action: (entry as { action?: string }).action }))).toEqual([{ kind: "catalog", id: "journey-1", action: "new" }]);
+    expect(
+      memory.outside.map((entry) => ({
+        kind: entry.kind,
+        id: (entry as { id?: string }).id,
+        action: (entry as { action?: string }).action
+      }))
+    ).toEqual([{ kind: "catalog", id: "journey-1", action: "new" }]);
   });
 
   it("still makes it but answers opened: false with the note while the person's typed Try it answers hold the page", async () => {
     const set = documentsBuilder({ stub: { trying: true, triedAnswers: { full_name: "Ana" } } });
     const made = okOf(await call(set.builder, { action: "new", kind: "pdf_layout", from: "blank" }));
-    expect(made).toMatchObject({ changed: true, opened: false, note: ["Made; open it with documents { action: 'open' } when the person is free."] });
+    expect(made).toMatchObject({
+      changed: true,
+      opened: false,
+      note: ["Made; open it with documents { action: 'open' } when the person is free."]
+    });
     expect(set.page.pdf.configuration.layouts?.map((layout) => layout.id)).toContain("layout-1");
     expect(set.stub.state.trying).toBe(true);
     expect(set.page.calls.filter((entry) => entry.method === "selectDocument")).toEqual([]);
@@ -368,7 +480,9 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
 
   it("clears the person's typed answers with discardTriedAnswers: true, ends Try it and opens what it made", async () => {
     const set = documentsBuilder({ stub: { trying: true, triedAnswers: { full_name: "Ana" } } });
-    const made = okOf(await call(set.builder, { action: "duplicate", kind: "journey", id: "intake", discardTriedAnswers: true }));
+    const made = okOf(
+      await call(set.builder, { action: "duplicate", kind: "journey", id: "intake", discardTriedAnswers: true })
+    );
     expect(made).toMatchObject({ opened: true, document: { id: "intake-copy" } });
     expect(set.stub.callsOf("clearTriedAnswers")).toHaveLength(1);
     expect(set.stub.state.trying).toBe(false);
@@ -406,25 +520,48 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
       { name: "Custom layout", from: "form", select: false },
       { name: "Blank layout", from: "blank", select: false }
     ]);
-    const template = okOf(await call(set.builder, { action: "new", kind: "pdf_layout", from: "template", templateId: "t2125-2026" }));
+    const template = okOf(
+      await call(set.builder, { action: "new", kind: "pdf_layout", from: "template", templateId: "t2125-2026" })
+    );
     expect(set.page.pdf.calls.find((entry) => entry.method === "addTemplate")?.args).toEqual([CRA_T2125_SOURCE, ""]);
-    expect(template).toMatchObject({ document: { id: "template-3", name: "Paper form" }, next: ["documents { action: 'map_fields', kind: 'pdf_layout' } fills its PDF fields from matching form fields."] });
-    expect(refusalOf(await call(set.builder, { action: "new", kind: "pdf_layout", from: "template", templateId: "upload.pdf" }))).toMatchObject({
+    expect(template).toMatchObject({
+      document: { id: "template-3", name: "Paper form" },
+      next: ["documents { action: 'map_fields', kind: 'pdf_layout' } fills its PDF fields from matching form fields."]
+    });
+    expect(
+      refusalOf(
+        await call(set.builder, { action: "new", kind: "pdf_layout", from: "template", templateId: "upload.pdf" })
+      )
+    ).toMatchObject({
       code: "unknown-template",
       hint: "Use a templateId from documents { action: 'list', kind: 'pdf_layout' }; files cannot be uploaded by an assistant.",
-      details: { templateId: "upload.pdf", known: [{ templateId: "t2125-2026", label: "T2125 Statement of business activities (2026)" }] }
+      details: {
+        templateId: "upload.pdf",
+        known: [{ templateId: "t2125-2026", label: "T2125 Statement of business activities (2026)" }]
+      }
     });
     // A copy is of the layout open in the designer: none is open now.
     set.page.pdf.designer.openId = undefined;
-    expect(refusalOf(await call(set.builder, { action: "new", kind: "pdf_layout", from: "copy" })).code).toBe("bad-input");
-    expect(refusalOf(await call(set.builder, { action: "new", kind: "journey", shape: "copy" })).code).toBe("bad-input");
+    expect(refusalOf(await call(set.builder, { action: "new", kind: "pdf_layout", from: "copy" })).code).toBe(
+      "bad-input"
+    );
+    expect(refusalOf(await call(set.builder, { action: "new", kind: "journey", shape: "copy" })).code).toBe(
+      "bad-input"
+    );
   });
 
   it("duplicates and opens the copy, journaled, reversed through remove_part", async () => {
     const { builder, page } = documentsBuilder();
     const before = JSON_OF(page.pdf.configuration);
-    const copy = okOf(await call(builder, { action: "duplicate", kind: "pdf_layout", id: "summary", name: "Summary 2" }));
-    expect(copy).toMatchObject({ action: "duplicate", document: { id: "summary-copy", name: "Summary 2" }, opened: true, reverse: { tool: "remove_part", input: { kind: "pdf_layout", id: "summary-copy" } } });
+    const copy = okOf(
+      await call(builder, { action: "duplicate", kind: "pdf_layout", id: "summary", name: "Summary 2" })
+    );
+    expect(copy).toMatchObject({
+      action: "duplicate",
+      document: { id: "summary-copy", name: "Summary 2" },
+      opened: true,
+      reverse: { tool: "remove_part", input: { kind: "pdf_layout", id: "summary-copy" } }
+    });
     okOf(await builder.execute("remove_part", (copy.reverse as { input: Record<string, unknown> }).input));
     expect(JSON_OF(page.pdf.configuration)).toEqual(before);
   });
@@ -440,7 +577,10 @@ describe("new and duplicate: made, journaled, opened unless something holds it",
       page.journeys.actions.duplicate = () => {
         throw new Error(message);
       };
-      expect(refusalOf(await call(builder, { action: "duplicate", kind: "journey", id: "intake" })), message).toMatchObject({ code });
+      expect(
+        refusalOf(await call(builder, { action: "duplicate", kind: "journey", id: "intake" })),
+        message
+      ).toMatchObject({ code });
     }
     expect(builder.catalogue.shared.memory.outside).toEqual([]);
   });
@@ -470,12 +610,18 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
   it("refuses a blank name on rename as bad-input, writing nothing (the modes would delete the name); surrounding spaces go", async () => {
     const { builder, page } = documentsBuilder();
     for (const name of ["", "   "]) {
-      expect(refusalOf(await call(builder, { action: "rename", kind: "pdf_layout", id: "summary", name })), JSON.stringify(name)).toMatchObject({
+      expect(
+        refusalOf(await call(builder, { action: "rename", kind: "pdf_layout", id: "summary", name })),
+        JSON.stringify(name)
+      ).toMatchObject({
         code: "bad-input",
         message: "The arguments do not fit documents for action 'rename'.",
         details: { problems: [{ key: "name", expected: "a name that is not empty" }] }
       });
-      expect(refusalOf(await call(builder, { action: "rename", kind: "journey", id: "intake", name })), JSON.stringify(name)).toMatchObject({ code: "bad-input" });
+      expect(
+        refusalOf(await call(builder, { action: "rename", kind: "journey", id: "intake", name })),
+        JSON.stringify(name)
+      ).toMatchObject({ code: "bad-input" });
     }
     expect(page.pdf.calls.filter((entry) => entry.method === "rename")).toEqual([]);
     expect(page.journeys.calls.filter((entry) => entry.method === "rename")).toEqual([]);
@@ -490,7 +636,12 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
     set.stub.state.activeController = designer;
     designer.select("title");
     designer.setDraftProperty("title", "label", "typed");
-    const current = (okOf(await call(set.builder, { action: "list", kind: "pdf_layout" })).documents as Array<{ id: string; isDefault: boolean }>).find((doc) => doc.isDefault)?.id;
+    const current = (
+      okOf(await call(set.builder, { action: "list", kind: "pdf_layout" })).documents as Array<{
+        id: string;
+        isDefault: boolean;
+      }>
+    ).find((doc) => doc.isDefault)?.id;
     expect(current).toBeDefined();
     const inputs: Array<Record<string, unknown>> = [
       { action: "rename", kind: "pdf_layout", id: "nope", name: "X" },
@@ -501,7 +652,10 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
       { action: "new", kind: "pdf_layout", from: "template", templateId: "nope" }
     ];
     for (const input of inputs) {
-      expect(refusalOf(await call(set.builder, input)), String(input.action)).toMatchObject({ code: "unsaved-draft", details: { reason: "draft" } });
+      expect(refusalOf(await call(set.builder, input)), String(input.action)).toMatchObject({
+        code: "unsaved-draft",
+        details: { reason: "draft" }
+      });
     }
     designer.discardDraft("title");
     const after: unknown[] = [];
@@ -509,18 +663,33 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
       const answered = await call(set.builder, input);
       after.push(input.action === "set_default" ? okOf(answered).changed : refusalOf(answered).code);
     }
-    expect(after).toEqual(["unknown-document", "unknown-document", "unknown-document", "unknown-document", false, "unknown-template"]);
+    expect(after).toEqual([
+      "unknown-document",
+      "unknown-document",
+      "unknown-document",
+      "unknown-document",
+      false,
+      "unknown-template"
+    ]);
   });
 
   it("sets the default journey, 'form' included, with the old default as the reverse; the default already set changes nothing", async () => {
     const { builder, page } = documentsBuilder({ journeys: THREE_JOURNEYS });
     const whole = okOf(await call(builder, { action: "set_default", kind: "journey", id: "form" }));
-    expect(whole).toMatchObject({ changed: true, opensAs: "form", reverse: { tool: "documents", input: { action: "set_default", kind: "journey", id: "b" } } });
+    expect(whole).toMatchObject({
+      changed: true,
+      opensAs: "form",
+      reverse: { tool: "documents", input: { action: "set_default", kind: "journey", id: "b" } }
+    });
     const back = okOf(await call(builder, (whole.reverse as { input: Record<string, unknown> }).input));
     expect(back).toMatchObject({ opensAs: "journey", reverse: { input: { id: "form" } } });
     expect(page.journeys.configuration.defaultJourneyId).toBe("b");
-    expect(okOf(await call(builder, { action: "set_default", kind: "journey", id: "b" }))).toMatchObject({ changed: false });
-    expect(refusalOf(await call(builder, { action: "set_default", kind: "pdf_layout", id: "form" })).code).toBe("unknown-document");
+    expect(okOf(await call(builder, { action: "set_default", kind: "journey", id: "b" }))).toMatchObject({
+      changed: false
+    });
+    expect(refusalOf(await call(builder, { action: "set_default", kind: "pdf_layout", id: "form" })).code).toBe(
+      "unknown-document"
+    );
   });
 
   it("move and set_default on a catalog with no declared default come back JSON-equal through end_session { undo: true }", async () => {
@@ -528,10 +697,15 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
     const before = JSON_OF(page.pdf.configuration);
     okOf(await builder.execute("begin_session", { purpose: "Order" }));
     const moved = okOf(await call(builder, { action: "move", kind: "pdf_layout", id: "b", toIndex: 0 }));
-    expect(moved).toMatchObject({ changed: true, reverse: { input: { action: "move", kind: "pdf_layout", id: "b", toIndex: 1 } } });
+    expect(moved).toMatchObject({
+      changed: true,
+      reverse: { input: { action: "move", kind: "pdf_layout", id: "b", toIndex: 1 } }
+    });
     expect(page.pdf.configuration.defaultLayoutId).toBe("a");
     okOf(await call(builder, { action: "set_default", kind: "pdf_layout", id: "b" }));
-    expect(okOf(await call(builder, { action: "move", kind: "pdf_layout", id: "b", toIndex: 0 }))).toMatchObject({ changed: false });
+    expect(okOf(await call(builder, { action: "move", kind: "pdf_layout", id: "b", toIndex: 0 }))).toMatchObject({
+      changed: false
+    });
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 2 });
     expect(JSON_OF(page.pdf.configuration)).toEqual(before);
@@ -541,10 +715,19 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
   it("restore_removed puts a removed journey back at its index with the default and opens-as it had", async () => {
     const { builder, page } = documentsBuilder({ journeys: THREE_JOURNEYS });
     const removed = okOf(await builder.execute("remove_part", { kind: "journey", id: "b" }));
-    expect(removed.reverse).toEqual({ tool: "documents", input: { action: "restore_removed", kind: "journey", id: "b" } });
+    expect(removed.reverse).toEqual({
+      tool: "documents",
+      input: { action: "restore_removed", kind: "journey", id: "b" }
+    });
     expect(page.journeys.configuration.journeys?.map((journey) => journey.id)).toEqual(["a", "c"]);
     const restored = okOf(await call(builder, (removed.reverse as { input: Record<string, unknown> }).input));
-    expect(restored).toMatchObject({ action: "restore_removed", changed: true, document: { id: "b", isDefault: true }, reverse: { tool: "remove_part", input: { kind: "journey", id: "b" } }, undo: { journaled: true } });
+    expect(restored).toMatchObject({
+      action: "restore_removed",
+      changed: true,
+      document: { id: "b", isDefault: true },
+      reverse: { tool: "remove_part", input: { kind: "journey", id: "b" } },
+      undo: { journaled: true }
+    });
     expect(JSON_OF(page.journeys.configuration)).toEqual(JSON_OF(THREE_JOURNEYS));
     expect(page.journeys.calls.at(-1)?.method).toBe("applyCatalog");
     // Nothing more is held for it now that its id is back.
@@ -561,7 +744,9 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
     expect(page.journeys.configuration).not.toHaveProperty("defaultJourneyId");
     page.journeys.actions.chooseOpensAs("a");
     const restored = okOf(await call(builder, { action: "restore_removed", kind: "journey", id: "b" }));
-    expect(restored.warnings).toEqual(["default-kept: the default journey the person chose since the removal stays; b is not made the default again"]);
+    expect(restored.warnings).toEqual([
+      "default-kept: the default journey the person chose since the removal stays; b is not made the default again"
+    ]);
     expect(restored.document).toMatchObject({ id: "b", isDefault: false });
     expect(page.journeys.configuration.defaultJourneyId).toBe("a");
     expect(page.journeys.configuration.journeys?.map((journey) => journey.id)).toEqual(["a", "b", "c"]);
@@ -578,7 +763,14 @@ describe("rename, set_default, move and restore_removed: list changes on no hist
     okOf(await call(builder, { action: "new", kind: "pdf_layout", from: "blank" }));
     okOf(await call(builder, { action: "move", kind: "pdf_layout", id: "cra-t2125", toIndex: 0 }));
     okOf(await call(builder, { action: "rename", kind: "pdf_layout", id: "summary", name: "Short summary" }));
-    expect(builder.catalogue.shared.memory.outside.map((entry) => entry.kind)).toEqual(["catalog", "catalog", "catalog", "catalog", "catalog", "catalog"]);
+    expect(builder.catalogue.shared.memory.outside.map((entry) => entry.kind)).toEqual([
+      "catalog",
+      "catalog",
+      "catalog",
+      "catalog",
+      "catalog",
+      "catalog"
+    ]);
     const ended = okOf(await builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(ended.session).toMatchObject({ undone: 6 });
     expect(JSON_OF(page.journeys.configuration)).toEqual(journeysBefore);
@@ -607,8 +799,13 @@ describe("map_fields: the open template layout's fields, one step on its own his
       details: { id: "summary", fields: 0 }
     });
     openTemplate(set, { fields: 0 });
-    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({ code: "not-a-template", details: { id: "cra-t2125", fields: 0 } });
-    expect(set.page.pdf.calls.filter((entry) => entry.method === "suggestMappings" || entry.method === "createFormFields")).toEqual([]);
+    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "not-a-template",
+      details: { id: "cra-t2125", fields: 0 }
+    });
+    expect(
+      set.page.pdf.calls.filter((entry) => entry.method === "suggestMappings" || entry.method === "createFormFields")
+    ).toEqual([]);
   });
 
   it("waits up to 10 s for a template still being read, then answers chunk-unavailable { pdf-template } (retryable)", async () => {
@@ -616,10 +813,20 @@ describe("map_fields: the open template layout's fields, one step on its own his
     const layout = openTemplate(set);
     set.page.pdf.state.open = { id: "cra-t2125", ready: false };
     set.page.pdf.state.ready = "loading";
-    expect(refusalOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "pdf-template", state: "loading" } });
+    expect(refusalOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "chunk-unavailable",
+      retryable: true,
+      details: { what: "pdf-template", state: "loading" }
+    });
     set.page.pdf.state.ready = "failed";
-    expect(refusalOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({ code: "chunk-unavailable", details: { what: "pdf-template", state: "failed" } });
-    expect(set.page.pdf.calls.filter((entry) => entry.method === "whenOpenReady").map((entry) => entry.args)).toEqual([[10_000], [10_000]]);
+    expect(refusalOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "chunk-unavailable",
+      details: { what: "pdf-template", state: "failed" }
+    });
+    expect(set.page.pdf.calls.filter((entry) => entry.method === "whenOpenReady").map((entry) => entry.args)).toEqual([
+      [10_000],
+      [10_000]
+    ]);
     // Right after `new` from a template: the read finishes during the wait, and the mapping goes on.
     const original = set.page.pdf.actions.whenOpenReady;
     set.page.pdf.actions.whenOpenReady = async (timeoutMs) => {
@@ -627,7 +834,10 @@ describe("map_fields: the open template layout's fields, one step on its own his
       set.page.pdf.state.ready = "ready";
       return original(timeoutMs);
     };
-    expect(okOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({ changed: true, mapped: 3 });
+    expect(okOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({
+      changed: true,
+      mapped: 3
+    });
     expect(layout.canUndo()).toBe(true);
   });
 
@@ -643,11 +853,17 @@ describe("map_fields: the open template layout's fields, one step on its own his
       changed: true,
       mapped: 3,
       elsewhere: { what: "PDF layout cra-t2125", steps: 1 },
-      note: ["The 3 mappings are one step on the PDF layout's own undo history: the person undoes it in the PDF designer; end_session { undo: true } takes it back while it is the latest there."],
+      note: [
+        "The 3 mappings are one step on the PDF layout's own undo history: the person undoes it in the PDF designer; end_session { undo: true } takes it back while it is the latest there."
+      ],
       undo: { steps: 0, journaled: true },
-      next: ["documents { action: 'create_form_fields', kind: 'pdf_layout' } adds form fields for the PDF fields left unmapped."]
+      next: [
+        "documents { action: 'create_form_fields', kind: 'pdf_layout' } adds form fields for the PDF fields left unmapped."
+      ]
     });
-    expect(set.page.pdf.calls.find((entry) => entry.method === "suggestMappings")?.args).toEqual([{ batch: true, around: true }]);
+    expect(set.page.pdf.calls.find((entry) => entry.method === "suggestMappings")?.args).toEqual([
+      { batch: true, around: true }
+    ]);
     expect(set.builder.catalogue.shared.memory.outside.map((entry) => entry.kind)).toEqual(["layout-steps"]);
     okOf(await set.builder.execute("end_session", { summary: "Done.", undo: true }));
     expect(JSON.stringify(layout.snapshot())).toBe(body);
@@ -657,7 +873,10 @@ describe("map_fields: the open template layout's fields, one step on its own his
   it("answers changed: false and journals nothing when no field matched", async () => {
     const set = documentsBuilder();
     openTemplate(set, { mappings: 0 });
-    expect(okOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({ changed: false, mapped: 0 });
+    expect(okOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({
+      changed: false,
+      mapped: 0
+    });
     expect(set.builder.catalogue.shared.memory.outside).toEqual([]);
   });
 
@@ -666,7 +885,10 @@ describe("map_fields: the open template layout's fields, one step on its own his
     const layout = openTemplate(set);
     layout.select("title");
     layout.setDraftProperty("title", "label", "typed");
-    expect(refusalOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "cra-t2125/title" } });
+    expect(refusalOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "cra-t2125/title" }
+    });
     expect(layout.unsavedChangesPrompt()).toBeUndefined();
     expect(set.page.pdf.calls.filter((entry) => entry.method === "suggestMappings")).toEqual([]);
   });
@@ -677,7 +899,11 @@ describe("map_fields: the open template layout's fields, one step on its own his
     okOf(await set.builder.execute("begin_session", { purpose: "Map" }));
     okOf(await call(set.builder, { action: "map_fields", kind: "pdf_layout" }));
     layout.setProperties([{ componentId: "title", propertyPath: "label", value: "The person's" }]);
-    const kept = set.builder.catalogue.shared.journal.undo(undefined, [...set.builder.catalogue.shared.memory.outside], "undo-all");
+    const kept = set.builder.catalogue.shared.journal.undo(
+      undefined,
+      [...set.builder.catalogue.shared.memory.outside],
+      "undo-all"
+    );
     expect(kept.kept.map((entry) => entry.reason)).toEqual(["person-edited"]);
     expect((layout.snapshot().children?.content?.[0]?.configuration as { label: string }).label).toBe("The person's");
 
@@ -685,7 +911,11 @@ describe("map_fields: the open template layout's fields, one step on its own his
     openTemplate(again);
     okOf(await call(again.builder, { action: "map_fields", kind: "pdf_layout" }));
     again.page.pdf.state.layoutController = documentController();
-    const gone = again.builder.catalogue.shared.journal.undo(undefined, [...again.builder.catalogue.shared.memory.outside], "undo-all");
+    const gone = again.builder.catalogue.shared.journal.undo(
+      undefined,
+      [...again.builder.catalogue.shared.memory.outside],
+      "undo-all"
+    );
     expect(gone.kept.map((entry) => entry.reason)).toEqual(["history-gone"]);
   });
 });
@@ -696,15 +926,23 @@ describe("create_form_fields: one form step on history and one layout step journ
     const layout = openTemplate(set);
     set.stub.state.activeController = layout;
     set.page.pdf.state.formFields = { added: [], mapped: 0, matched: 0, skipped: [] };
-    expect(okOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" })).action).toBe("create_form_fields");
+    expect(okOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" })).action).toBe(
+      "create_form_fields"
+    );
     set.stub.state.trying = true;
     set.stub.state.triedAnswers = { full_name: "Ana" };
-    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({ code: "try-it-on", details: { triedPaths: 1 } });
+    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "try-it-on",
+      details: { triedPaths: 1 }
+    });
     set.stub.state.trying = false;
     const form = set.builder.controller;
     form.select("email");
     form.setDraftProperty("email", "label", "typed");
-    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({ code: "unsaved-draft", details: { reason: "draft", componentId: "email" } });
+    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "draft", componentId: "email" }
+    });
     expect(form.unsavedChangesPrompt()).toBeUndefined();
   });
 
@@ -731,10 +969,18 @@ describe("create_form_fields: one form step on history and one layout step journ
     const result = okOf(await pending);
     expect(result).toMatchObject({
       changed: true,
-      formFields: { added: [added], mapped: 2, matched: 1, skipped: [{ pdfField: "Line9", reason: "no matching field" }] },
+      formFields: {
+        added: [added],
+        mapped: 2,
+        matched: 1,
+        skipped: [{ pdfField: "Line9", reason: "no matching field" }]
+      },
       elsewhere: { what: "PDF layout cra-t2125", steps: 1 },
       undo: { steps: 1, ownSteps: 2, journaled: true },
-      next: ["get_form shows the new fields; set labels and rules with set_properties.", "documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."]
+      next: [
+        "get_form shows the new fields; set labels and rules with set_properties.",
+        "documents { action: 'preview_pdf', kind: 'pdf_layout' } shows the person the filled PDF."
+      ]
     });
     expect(result).not.toHaveProperty("alsoChanged");
     expect(shared.memory.outside.map((entry) => entry.kind)).toEqual(["layout-steps"]);
@@ -768,7 +1014,8 @@ describe("create_form_fields: one form step on history and one layout step journ
     const refused = refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }));
     expect(refused).toMatchObject({
       code: "refused",
-      message: "The builder did not finish adding the form fields; the fields it added are on the form's undo history, their PDF mappings were not written.",
+      message:
+        "The builder did not finish adding the form fields; the fields it added are on the form's undo history, their PDF mappings were not written.",
       hint: "Tell the person; the PDF designer's Create form fields button says why."
     });
     expect(JSON.stringify(refused)).not.toContain("templates offline");
@@ -777,7 +1024,10 @@ describe("create_form_fields: one form step on history and one layout step journ
     expect(layout.canUndo()).toBe(false);
     // A rejection before any insert: nothing was changed.
     set.page.pdf.actions.createFormFields = () => Promise.reject(new Error("offline"));
-    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({ code: "refused", message: "The builder did not add the form fields; nothing was changed." });
+    expect(refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }))).toMatchObject({
+      code: "refused",
+      message: "The builder did not add the form fields; nothing was changed."
+    });
     expect(contentIds(set.builder)).toHaveLength(before.length + 1);
   });
 
@@ -791,7 +1041,14 @@ describe("create_form_fields: one form step on history and one layout step journ
       ["no-form", "not-a-template", { id: "cra-t2125", fields: 5 }],
       ["refused", "refused", {}]
     ] as const) {
-      set.page.pdf.state.formFields = { added: [], mapped: 0, matched: 0, skipped: [], error: `pdf.fill words for ${errorCode}`, errorCode };
+      set.page.pdf.state.formFields = {
+        added: [],
+        mapped: 0,
+        matched: 0,
+        skipped: [],
+        error: `pdf.fill words for ${errorCode}`,
+        errorCode
+      };
       const refused = refusalOf(await call(set.builder, { action: "create_form_fields", kind: "pdf_layout" }));
       expect(refused, errorCode).toMatchObject({ code, details });
       expect(JSON.stringify(refused), errorCode).not.toContain("pdf.fill words");
@@ -816,14 +1073,27 @@ describe("preview_pdf: the person's preview, metadata only", () => {
       layoutChoice: "asked",
       layoutKind: "template",
       pageCount: 2,
-      warnings: [{ code: "font.fallback", componentId: "full_name", message: "Kernel says: secret wording" } as { code: string; componentId: string }],
+      warnings: [
+        { code: "font.fallback", componentId: "full_name", message: "Kernel says: secret wording" } as {
+          code: string;
+          componentId: string;
+        }
+      ],
       fields: { filled: 7, empty: 3 }
     };
     const result = okOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout", id: "cra-t2125" }));
     expect(result).toMatchObject({
       action: "preview_pdf",
       changed: false,
-      preview: { layoutId: "cra-t2125", layoutChoice: "given", layoutKind: "template", pageCount: 2, answers: "host", warnings: [{ code: "font.fallback", componentId: "full_name" }], fields: { filled: 7, empty: 3 } },
+      preview: {
+        layoutId: "cra-t2125",
+        layoutChoice: "given",
+        layoutKind: "template",
+        pageCount: 2,
+        answers: "host",
+        warnings: [{ code: "font.fallback", componentId: "full_name" }],
+        fields: { filled: 7, empty: 3 }
+      },
       next: ["Tell the person the preview is open; downloading it from there is theirs."]
     });
     expect(JSON.stringify(result)).not.toContain("secret wording");
@@ -844,23 +1114,40 @@ describe("preview_pdf: the person's preview, metadata only", () => {
       runtimes.push(options.runtime);
       return original(options);
     };
-    expect((okOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout" })).preview as { answers: string }).answers).toBe("tried");
-    expect((okOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout", answers: "host" })).preview as { answers: string }).answers).toBe("host");
+    expect(
+      (okOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout" })).preview as { answers: string })
+        .answers
+    ).toBe("tried");
+    expect(
+      (
+        okOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout", answers: "host" })).preview as {
+          answers: string;
+        }
+      ).answers
+    ).toBe("host");
     expect(runtimes).toEqual([tried, sample]);
     set.ui.triedRuntimeForPdf = () => undefined;
     const fallback = okOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout", answers: "tried" }));
-    expect(fallback.warnings).toEqual(["no-tried-answers: Try it holds no answers; the preview prints the page's sample answers"]);
+    expect(fallback.warnings).toEqual([
+      "no-tried-answers: Try it holds no answers; the preview prints the page's sample answers"
+    ]);
   });
 
   it("answers busy { pdf-preview } while a preview renders, words a failed render itself, and refuses an unknown id", async () => {
     const set = documentsBuilder();
     set.page.pdf.state.preview = { error: "Another preview", busy: true };
-    expect(refusalOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout" }))).toMatchObject({ code: "busy", retryable: true, details: { because: "pdf-preview" } });
+    expect(refusalOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout" }))).toMatchObject({
+      code: "busy",
+      retryable: true,
+      details: { because: "pdf-preview" }
+    });
     set.page.pdf.state.preview = { error: "PDF kernel: font table 0x2f broken" };
     const refused = refusalOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout" }));
     expect(refused.code).toBe("refused");
     expect(JSON.stringify(refused)).not.toContain("0x2f");
-    expect(refusalOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout", id: "nope" })).code).toBe("unknown-document");
+    expect(refusalOf(await call(set.builder, { action: "preview_pdf", kind: "pdf_layout", id: "nope" })).code).toBe(
+      "unknown-document"
+    );
   });
 });
 
@@ -874,7 +1161,12 @@ const MODE_FORM: ComponentNode = {
 };
 
 function modeLayout(id: string, name: string): PdfGeneratedLayout {
-  return { id, kind: "generated", name, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+  return {
+    id,
+    kind: "generated",
+    name,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+  };
 }
 
 async function until(check: () => unknown): Promise<void> {
@@ -906,13 +1198,23 @@ async function realPdfMode(pdf: PdfConfiguration): Promise<PdfBuilderMode> {
     resolveDataSource: async () => undefined,
     pdfConfiguration: () => mode?.pdfConfiguration
   };
-  const made = createPdfBuilderMode({ formRoot: () => structuredClone(MODE_FORM), runtime: () => runtime, locale: () => "en", pdf });
+  const made = createPdfBuilderMode({
+    formRoot: () => structuredClone(MODE_FORM),
+    runtime: () => runtime,
+    locale: () => "en",
+    pdf
+  });
   mode = made;
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   root.append(...(made.overlays ?? []));
-  await made.activate!({ host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+  await made.activate!({
+    host,
+    root,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  });
   await until(() => made.ready);
   return made;
 }
@@ -933,11 +1235,21 @@ describe("over the real modes (the adapters' 1:1 calls)", () => {
     set.ui.journeys = () => journeySide(mode);
     const selectJourney = vi.spyOn(mode, "selectJourney");
     // A French name lives in the definition's map and is not touched by the rename (it goes stale instead).
-    set.builder.controller.setOptions({ translations: { "fr-CA": { journeys: { intake: { name: { text: "Accueil", source: sourceHash("Intake") } } } } } });
-    const renamed = okOf(await call(set.builder, { action: "rename", kind: "journey", id: "intake", name: "Intake 2" }));
-    expect(renamed).toMatchObject({ document: { id: "intake", name: "Intake 2" }, reverse: { input: { name: "Intake" } } });
+    set.builder.controller.setOptions({
+      translations: { "fr-CA": { journeys: { intake: { name: { text: "Accueil", source: sourceHash("Intake") } } } } }
+    });
+    const renamed = okOf(
+      await call(set.builder, { action: "rename", kind: "journey", id: "intake", name: "Intake 2" })
+    );
+    expect(renamed).toMatchObject({
+      document: { id: "intake", name: "Intake 2" },
+      reverse: { input: { name: "Intake" } }
+    });
     expect(mode.journeyConfiguration?.journeys?.[0]?.name).toBe("Intake 2");
-    expect(set.builder.controller.translations()?.["fr-CA"]?.journeys?.intake?.name).toEqual({ text: "Accueil", source: sourceHash("Intake") });
+    expect(set.builder.controller.translations()?.["fr-CA"]?.journeys?.intake?.name).toEqual({
+      text: "Accueil",
+      source: sourceHash("Intake")
+    });
     okOf(await call(set.builder, (renamed.reverse as { input: Record<string, unknown> }).input));
     expect(JSON_OF(mode.journeyConfiguration)).toEqual(JSON_OF(block));
     // Opening goes through the shell's waiter, never the mode's own select (which has no guard).
@@ -971,7 +1283,10 @@ describe("over the real modes (the adapters' 1:1 calls)", () => {
 
   it("the real PDF mode makes an unnamed layout under the builder's default words; a rename of the open layout writes no step on its tree", async () => {
     const set = documentsBuilder({ stub: { mode: "pdf", workspace: "pdf" } });
-    const mode = await realPdfMode({ layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" });
+    const mode = await realPdfMode({
+      layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")],
+      defaultLayoutId: "a"
+    });
     modes.push(mode);
     set.ui.pdfLayouts = () => pdfSide(mode);
     set.ui.selectDocument = () => Promise.resolve({ status: "opened" });
@@ -993,7 +1308,10 @@ describe("over the real modes (the adapters' 1:1 calls)", () => {
 
   it("a rename of the open layout is one record: Undo all puts the name back through the catalog seam, pushing nothing on the layout's history", async () => {
     const set = documentsBuilder({ stub: { mode: "pdf", workspace: "pdf" } });
-    const mode = await realPdfMode({ layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")], defaultLayoutId: "a" });
+    const mode = await realPdfMode({
+      layouts: [modeLayout("a", "Summary"), modeLayout("b", "Full")],
+      defaultLayoutId: "a"
+    });
     modes.push(mode);
     set.ui.pdfLayouts = () => pdfSide(mode);
     set.ui.selectDocument = () => Promise.resolve({ status: "opened" });

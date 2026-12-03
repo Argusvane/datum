@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { lazyTool, type ToolBody } from "../form-engine/agent/lazy-tool.js";
 import { createAgentRegistrar } from "../form-engine/agent/registrar.js";
-import { ToolRefusal, type AgentCatalogue, type AgentTool, type ToolContext, type ToolData } from "../form-engine/agent/tool-types.js";
+import {
+  ToolRefusal,
+  type AgentCatalogue,
+  type AgentTool,
+  type ToolContext,
+  type ToolData
+} from "../form-engine/agent/tool-types.js";
 import { stubFormCatalogue, stubHost, type StubHost } from "./fixtures/agent-stub-catalogue.js";
 
 /**
@@ -34,7 +40,12 @@ function context(signal: AbortSignal = new AbortController().signal): ToolContex
 }
 
 /** A load the test lands by hand, so a call can be caught while its body is still on the way. */
-function heldLoad<H = unknown>(): { load: () => Promise<ToolBody<Record<string, unknown>, H>>; land: (body: ToolBody<Record<string, unknown>, H>) => void; fail: (error: unknown) => void; loads: () => number } {
+function heldLoad<H = unknown>(): {
+  load: () => Promise<ToolBody<Record<string, unknown>, H>>;
+  land: (body: ToolBody<Record<string, unknown>, H>) => void;
+  fail: (error: unknown) => void;
+  loads: () => number;
+} {
   let land: (body: ToolBody<Record<string, unknown>, H>) => void = () => undefined;
   let fail: (error: unknown) => void = () => undefined;
   const pending = new Promise<ToolBody<Record<string, unknown>, H>>((resolve, reject) => {
@@ -104,7 +115,10 @@ describe("lazyTool", () => {
     );
     const tool = lazyTool(DESCRIPTOR, load, "agent-try");
     const ctx = context();
-    const [first, second] = await Promise.all([tool.execute({ action: "list" }, ctx), tool.execute({ action: "save" }, ctx)]);
+    const [first, second] = await Promise.all([
+      tool.execute({ action: "list" }, ctx),
+      tool.execute({ action: "save" }, ctx)
+    ]);
     expect(first).toEqual({ ran: "list" });
     expect(second).toEqual({ ran: "save" });
     expect(await tool.execute({ action: "list" }, ctx)).toEqual({ ran: "list" });
@@ -118,7 +132,9 @@ describe("lazyTool", () => {
     let attempts = 0;
     const load = vi.fn(() => {
       attempts += 1;
-      return attempts === 1 ? Promise.reject(new TypeError("Failed to fetch dynamically imported module")) : Promise.resolve(echoBody());
+      return attempts === 1
+        ? Promise.reject(new TypeError("Failed to fetch dynamically imported module"))
+        : Promise.resolve(echoBody());
     });
     const tool = lazyTool(DESCRIPTOR, load, "agent-languages");
     const refused = await refusalOf(tool.execute({ action: "list" }, context()));
@@ -144,8 +160,14 @@ describe("lazyTool", () => {
     ];
     let attempt = 0;
     const tool = lazyTool(DESCRIPTOR, () => (outcomes[attempt++] as () => Promise<ToolBody>)(), "agent-documents");
-    expect((await refusalOf(tool.execute({ action: "list" }, context()))).details).toEqual({ what: "agent-documents", state: "failed" });
-    expect((await refusalOf(tool.execute({ action: "list" }, context()))).details).toEqual({ what: "agent-documents", state: "failed" });
+    expect((await refusalOf(tool.execute({ action: "list" }, context()))).details).toEqual({
+      what: "agent-documents",
+      state: "failed"
+    });
+    expect((await refusalOf(tool.execute({ action: "list" }, context()))).details).toEqual({
+      what: "agent-documents",
+      state: "failed"
+    });
     expect(await tool.execute({ action: "list" }, context())).toEqual({ ran: "list" });
     expect(attempt).toBe(3);
     error.mockRestore();
@@ -166,7 +188,12 @@ describe("lazyTool", () => {
       "agent-documents"
     );
     const refused = await refusalOf(tool.execute({ action: "save" }, context()));
-    expect(refused).toMatchObject({ code: "unknown-document", message: "No journey has that id.", hint: "Use an id from list.", details: { id: "x" } });
+    expect(refused).toMatchObject({
+      code: "unknown-document",
+      message: "No journey has that id.",
+      hint: "Use an id from list.",
+      details: { id: "x" }
+    });
     expect(await tool.execute({ action: "list" }, context())).toEqual({ action: "list", changed: false });
   });
 
@@ -175,7 +202,12 @@ describe("lazyTool", () => {
     let fail = true;
     const tool = lazyTool<Record<string, unknown>, StubHost>(
       { ...DESCRIPTOR, inputSchema: DESCRIPTOR.inputSchema },
-      () => (fail ? Promise.reject(new Error("offline")) : Promise.resolve<ToolBody<Record<string, unknown>, StubHost>>({ run: (input) => ({ action: input.action }) })),
+      () =>
+        fail
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve<ToolBody<Record<string, unknown>, StubHost>>({
+              run: (input) => ({ action: input.action })
+            }),
       "agent-try"
     );
     const catalogue = (host: StubHost): AgentCatalogue<StubHost> => {
@@ -192,8 +224,18 @@ describe("lazyTool", () => {
       }
     });
     const refused = await registrar.execute("lazy_probe", { action: "list" });
-    expect(refused).toMatchObject({ ok: false, code: "chunk-unavailable", retryable: true, details: { what: "agent-try", state: "failed" }, form: "form-1" });
-    expect(actions.at(-1)).toMatchObject({ tool: "lazy_probe", readOnly: true, outcome: { ok: false, code: "chunk-unavailable" } });
+    expect(refused).toMatchObject({
+      ok: false,
+      code: "chunk-unavailable",
+      retryable: true,
+      details: { what: "agent-try", state: "failed" },
+      form: "form-1"
+    });
+    expect(actions.at(-1)).toMatchObject({
+      tool: "lazy_probe",
+      readOnly: true,
+      outcome: { ok: false, code: "chunk-unavailable" }
+    });
     fail = false;
     expect(await registrar.execute("lazy_probe", { action: "save" })).toMatchObject({ ok: true, action: "save" });
     expect(actions.at(-1)).toMatchObject({ tool: "lazy_probe", readOnly: false, outcome: { ok: true } });
@@ -231,13 +273,17 @@ describe("lazyTool", () => {
     const unstarted = heldLoad();
     const already = new AbortController();
     already.abort();
-    const early = await rejectionOf(lazyTool(DESCRIPTOR, unstarted.load, "agent-try").execute({ action: "list" }, context(already.signal)));
+    const early = await rejectionOf(
+      lazyTool(DESCRIPTOR, unstarted.load, "agent-try").execute({ action: "list" }, context(already.signal))
+    );
     expect((early as { name?: unknown }).name).toBe("AbortError");
     expect(unstarted.loads()).toBe(0);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const failing = heldLoad();
     const late = new AbortController();
-    const lateCall = rejectionOf(lazyTool(DESCRIPTOR, failing.load, "agent-languages").execute({ action: "list" }, context(late.signal)));
+    const lateCall = rejectionOf(
+      lazyTool(DESCRIPTOR, failing.load, "agent-languages").execute({ action: "list" }, context(late.signal))
+    );
     await tick();
     late.abort();
     failing.fail(new TypeError("Failed to fetch dynamically imported module"));

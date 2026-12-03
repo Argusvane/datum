@@ -7,11 +7,20 @@ import { SubmissionModeRegistry } from "../form-engine/core/submission/submissio
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { ComponentRegistry } from "../form-engine/registry/components/component-registry.js";
-import { componentAdapterProblem, componentDrawingOf, isComponentAdapter, withComponentDrawing } from "../form-engine/plugins/component-adapters.js";
+import {
+  componentAdapterProblem,
+  componentDrawingOf,
+  isComponentAdapter,
+  withComponentDrawing
+} from "../form-engine/plugins/component-adapters.js";
 import { createDatumBinding } from "../form-engine/render/live/datum/options.js";
 import type { FieldAdapter, FieldState } from "../form-engine/render/live/contract.js";
 import { html, lit } from "../form-engine/render/live/lit.js";
-import { defineDatumFormRendererElement, DATUM_FORM_RENDERER_TAG, type DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
+import {
+  defineDatumFormRendererElement,
+  DATUM_FORM_RENDERER_TAG,
+  type DatumFormRendererElement
+} from "../form-engine/render/web-component/form-renderer-element.js";
 
 /*
  * A host's or a plugin's own component type is drawn by its definition's adapter:
@@ -63,7 +72,10 @@ function ratingDefinition(extra: Partial<ComponentDefinition> = {}): ComponentDe
 
 describe("componentDrawingOf", () => {
   it("takes each definition's adapter by type and its stylesheets in order", () => {
-    const drawing = componentDrawingOf([ratingDefinition({ css: [".rating { gap: 1px; }"] }), { ...ratingDefinition(), type: "plain", adapter: undefined, css: [".plain {}"] }]);
+    const drawing = componentDrawingOf([
+      ratingDefinition({ css: [".rating { gap: 1px; }"] }),
+      { ...ratingDefinition(), type: "plain", adapter: undefined, css: [".plain {}"] }
+    ]);
     expect(Object.keys(drawing.adapters)).toEqual(["rating"]);
     expect(drawing.adapters.rating).toBe(ratingAdapter);
     expect(drawing.css).toEqual([".rating { gap: 1px; }", ".plain {}"]);
@@ -90,7 +102,18 @@ describe("componentDrawingOf", () => {
     expect(drawing.adapters.rating).toBe(ratingAdapter);
     expect(seen).toEqual([lit, datum]);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const throwing = componentDrawingOf([{ ...ratingDefinition(), type: "throws", adapter: () => { throw new Error("no lit here"); } }], { lit, datum });
+    const throwing = componentDrawingOf(
+      [
+        {
+          ...ratingDefinition(),
+          type: "throws",
+          adapter: () => {
+            throw new Error("no lit here");
+          }
+        }
+      ],
+      { lit, datum }
+    );
     expect(throwing.adapters).toEqual({});
     expect(String(warn.mock.calls[0]?.[0])).toContain("its adapter factory threw (no lit here)");
   });
@@ -110,7 +133,10 @@ describe("withComponentDrawing", () => {
   it("lays the adapters over the binding's own, keeps the binding's id, and adds the stylesheets after its css", () => {
     const binding = createDatumBinding();
     const own = createDatumBinding().components.text;
-    const drawing = componentDrawingOf([ratingDefinition({ css: [".rating {}"] }), { ...ratingDefinition(), type: "text", adapter: ratingAdapter }]);
+    const drawing = componentDrawingOf([
+      ratingDefinition({ css: [".rating {}"] }),
+      { ...ratingDefinition(), type: "text", adapter: ratingAdapter }
+    ]);
     const laid = withComponentDrawing(binding, drawing);
     expect(laid.id).toBe(binding.id);
     expect(laid.components.rating).toBe(ratingAdapter);
@@ -135,7 +161,13 @@ describe("withComponentDrawing", () => {
 describe("the builder controller's drawing of its definitions", () => {
   it("is the definitions' adapters, the same object until the definitions change", async () => {
     const { BuilderController } = await import("../form-engine/builder/controller/builder-controller.js");
-    const form: ComponentDefinition = { type: "form", version: "1.0.0", createDefault: () => ({ id: "root", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } } as ComponentDefinition;
+    const form: ComponentDefinition = {
+      type: "form",
+      version: "1.0.0",
+      createDefault: () => ({ id: "root", type: "form", configuration: {} }),
+      capabilities: [],
+      children: { slots: [{ id: "content", multiple: true }] }
+    } as ComponentDefinition;
     const ctrl = new BuilderController({ componentDefinitions: [form, ratingDefinition()] });
     const drawing = ctrl.componentDrawing();
     expect(drawing?.adapters.rating).toBe(ratingAdapter);
@@ -164,7 +196,11 @@ describe("<datum-form-renderer> draws the runtime's own component types", () => 
     for (const entry of definitions) {
       componentRegistry.register(entry);
     }
-    return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]), componentRegistry });
+    return new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([]),
+      componentRegistry
+    });
   }
 
   function mount(runtime: FormRuntime): DatumFormRendererElement {
@@ -179,7 +215,9 @@ describe("<datum-form-renderer> draws the runtime's own component types", () => 
     const runtime = runtimeWith([ratingDefinition({ css: [".rating__star.is-on { font-weight: bold; }"] })]);
     const element = mount(runtime);
     const stars = await until(() => {
-      const found = element.shadowRoot?.querySelectorAll<HTMLButtonElement>('[data-component-id="stars"] .rating__star');
+      const found = element.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+        '[data-component-id="stars"] .rating__star'
+      );
       return found && found.length === 3 ? found : undefined;
     });
     expect(element.shadowRoot?.querySelector('[data-component-id="stars"] [role="note"]')).toBeNull();

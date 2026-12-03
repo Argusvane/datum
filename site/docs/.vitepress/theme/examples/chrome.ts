@@ -8,11 +8,20 @@ const PLAIN_URL = "/forms/customer-intake.json";
 const LOGO = "/acme-logo.svg";
 
 const SWITCHER = { type: "language-switcher", label: { default: "Language", locales: { "fr-CA": "Langue" } } };
-const LOGO_PART = { type: "image", src: LOGO, alt: { default: "Acme Forms", locales: { "fr-CA": "Formulaires Acme" } }, height: 32 };
+const LOGO_PART = {
+  type: "image",
+  src: LOGO,
+  alt: { default: "Acme Forms", locales: { "fr-CA": "Formulaires Acme" } },
+  height: 32
+};
 
 const INSTRUCTIONS = {
-  default: '<p>Fill in every field marked <strong>required</strong>. See the <a href="#help">help page</a> if you get stuck.</p>',
-  locales: { "fr-CA": '<p>Remplissez chaque champ marqué <strong>obligatoire</strong>. Consultez la <a href="#help">page d’aide</a> au besoin.</p>' }
+  default:
+    '<p>Fill in every field marked <strong>required</strong>. See the <a href="#help">help page</a> if you get stuck.</p>',
+  locales: {
+    "fr-CA":
+      '<p>Remplissez chaque champ marqué <strong>obligatoire</strong>. Consultez la <a href="#help">page d’aide</a> au besoin.</p>'
+  }
 };
 
 const SCENARIOS = [
@@ -27,7 +36,13 @@ const SCENARIOS = [
 function hostChrome(scenario: string): Record<string, unknown> | undefined {
   switch (scenario) {
     case "host":
-      return { header: [{ type: "group", parts: [LOGO_PART, SWITCHER] }, { type: "form-title" }, { type: "html", html: INSTRUCTIONS }] };
+      return {
+        header: [
+          { type: "group", parts: [LOGO_PART, SWITCHER] },
+          { type: "form-title" },
+          { type: "html", html: INSTRUCTIONS }
+        ]
+      };
     case "footer":
       return {
         header: [{ type: "form-title" }],
@@ -35,14 +50,32 @@ function hostChrome(scenario: string): Record<string, unknown> | undefined {
           {
             type: "group",
             justify: "space-between",
-            parts: [{ type: "text", text: { default: "Questions? Write to forms@acme.example.", locales: { "fr-CA": "Des questions? Écrivez à forms@acme.example." } } }, SWITCHER]
+            parts: [
+              {
+                type: "text",
+                text: {
+                  default: "Questions? Write to forms@acme.example.",
+                  locales: { "fr-CA": "Des questions? Écrivez à forms@acme.example." }
+                }
+              },
+              SWITCHER
+            ]
           }
         ]
       };
     case "replace":
       return {
         formChrome: "exclude",
-        header: [{ type: "heading", text: { default: "Acme Forms: customer intake", locales: { "fr-CA": "Formulaires Acme : admission des clients" } } }, SWITCHER]
+        header: [
+          {
+            type: "heading",
+            text: {
+              default: "Acme Forms: customer intake",
+              locales: { "fr-CA": "Formulaires Acme : admission des clients" }
+            }
+          },
+          SWITCHER
+        ]
       };
     default:
       return undefined;
@@ -53,9 +86,32 @@ export const chromeExample: ExampleSpec = {
   title: "A form with a header and footer",
   options: [
     { key: "scenario", label: "Who composes it", default: "host", choices: SCENARIOS },
-    { key: "locale", label: "Locale", default: "en", choices: [{ value: "en", label: "English" }, { value: "fr-CA", label: "Français" }] },
-    { key: "frame", label: "Frame", default: "none", choices: [{ value: "none", label: "The page sets none" }, { value: "seamless", label: "Seamless" }, { value: "outlined", label: "Outlined" }, { value: "paper", label: "Paper" }] },
-    { key: "fixed", label: "Frame fixed (wins over the author's)", default: false, when: (options) => options.frame !== "none" }
+    {
+      key: "locale",
+      label: "Locale",
+      default: "en",
+      choices: [
+        { value: "en", label: "English" },
+        { value: "fr-CA", label: "Français" }
+      ]
+    },
+    {
+      key: "frame",
+      label: "Frame",
+      default: "none",
+      choices: [
+        { value: "none", label: "The page sets none" },
+        { value: "seamless", label: "Seamless" },
+        { value: "outlined", label: "Outlined" },
+        { value: "paper", label: "Paper" }
+      ]
+    },
+    {
+      key: "fixed",
+      label: "Frame fixed (wins over the author's)",
+      default: false,
+      when: (options) => options.frame !== "none"
+    }
   ],
   rewrites: { [LOGO]: "docs/acme-logo.svg" },
   page(options) {
@@ -68,7 +124,10 @@ export const chromeExample: ExampleSpec = {
     // The short form: the attribute adds a switcher to the header.
     if (scenario === "both") attributes.push("language-switcher");
 
-    const script = [`const form = document.getElementById("intake");`, `form.dataSources = ${jsLiteral(SAMPLE_DATA_SOURCES)};`];
+    const script = [
+      `const form = document.getElementById("intake");`,
+      `form.dataSources = ${jsLiteral(SAMPLE_DATA_SOURCES)};`
+    ];
     const chrome = hostChrome(scenario);
     if (chrome) {
       script.push(
@@ -79,6 +138,10 @@ export const chromeExample: ExampleSpec = {
         `form.chrome = ${jsLiteral(chrome)};`
       );
     }
-    return htmlDocument("Customer intake", bundleTags("form"), [`${openTag("datum-form", attributes)}</datum-form>`, ``, moduleScript(script)]);
+    return htmlDocument("Customer intake", bundleTags("form"), [
+      `${openTag("datum-form", attributes)}</datum-form>`,
+      ``,
+      moduleScript(script)
+    ]);
   }
 };

@@ -5,7 +5,17 @@ import type { CharacterCount, TextFieldState } from "../form-engine/render/live/
 import { createAnnouncerFeature } from "../form-engine/render/live/announcer.js";
 import type { LiveFeature } from "../form-engine/render/live/mount.js";
 import { lit } from "../form-engine/render/live/lit.js";
-import { bindingOf, cleanUp, definitionOf, input, mounted, pause, settled, textAdapter, type } from "./live-extras-kit.js";
+import {
+  bindingOf,
+  cleanUp,
+  definitionOf,
+  input,
+  mounted,
+  pause,
+  settled,
+  textAdapter,
+  type
+} from "./live-extras-kit.js";
 
 /*
  * The character-count announcer (render/live/announcer.ts): one polite region for the
@@ -28,12 +38,21 @@ const counts: LiveFeature = {
   fieldState: (state) => {
     const max = 10;
     const count = [...state.value].length;
-    const characterCount: CharacterCount = { max, count, left: max - count, over: count > max, limit: `Up to ${max}`, limitId: `${state.id}__count`, status: `${max - count} left` };
+    const characterCount: CharacterCount = {
+      max,
+      count,
+      left: max - count,
+      over: count > max,
+      limit: `Up to ${max}`,
+      limitId: `${state.id}__count`,
+      status: `${max - count} left`
+    };
     return { ...state, characterCount } as TextFieldState;
   }
 };
 
-const region = (root: ShadowRoot): HTMLElement => root.querySelector<HTMLElement>("[data-count-announcer]") as HTMLElement;
+const region = (root: ShadowRoot): HTMLElement =>
+  root.querySelector<HTMLElement>("[data-count-announcer]") as HTMLElement;
 
 async function typed(root: ShadowRoot, form: Parameters<typeof settled>[0], id: string, value: string): Promise<void> {
   const box = input(root, id);
@@ -52,7 +71,9 @@ describe("live announcer", () => {
   });
 
   it("reads the count of the field being typed in once typing pauses, with the words as they then stand", async () => {
-    const { root, form } = await mounted(definition(), { features: [counts, createAnnouncerFeature({ delayMs: DELAY })] });
+    const { root, form } = await mounted(definition(), {
+      features: [counts, createAnnouncerFeature({ delayMs: DELAY })]
+    });
     await typed(root, form, "bio", "ab");
     await typed(root, form, "bio", "abc");
     expect(region(root).textContent).toBe("");
@@ -61,7 +82,9 @@ describe("live announcer", () => {
   });
 
   it("restarts the wait on each keystroke", async () => {
-    const { root, form } = await mounted(definition(), { features: [counts, createAnnouncerFeature({ delayMs: DELAY * 3 })] });
+    const { root, form } = await mounted(definition(), {
+      features: [counts, createAnnouncerFeature({ delayMs: DELAY * 3 })]
+    });
     await typed(root, form, "bio", "a");
     await pause(DELAY * 2);
     await typed(root, form, "bio", "ab");
@@ -72,7 +95,9 @@ describe("live announcer", () => {
   });
 
   it("announces nothing for a value set elsewhere, for a field without focus, or on the first draw", async () => {
-    const { root, runtime, form } = await mounted(definition(), { features: [counts, createAnnouncerFeature({ delayMs: DELAY })] });
+    const { root, runtime, form } = await mounted(definition(), {
+      features: [counts, createAnnouncerFeature({ delayMs: DELAY })]
+    });
     runtime.setValue("bio", "set by a rule");
     await settled(form);
     input(root, "other").focus();
@@ -88,7 +113,10 @@ describe("live announcer", () => {
       textAdapter(lit, { capabilities: { characterCount: "degraded" } }),
       textAdapter(lit, { capabilities: { characterCount: "none" } })
     ]) {
-      const { root, form } = await mounted(definition(), { binding: bindingOf(lit, adapter), features: [counts, createAnnouncerFeature({ delayMs: DELAY })] });
+      const { root, form } = await mounted(definition(), {
+        binding: bindingOf(lit, adapter),
+        features: [counts, createAnnouncerFeature({ delayMs: DELAY })]
+      });
       await typed(root, form, "bio", "abc");
       await pause(DELAY * 3);
       expect(region(root).textContent).toBe("");
@@ -97,7 +125,9 @@ describe("live announcer", () => {
   });
 
   it("does not write after the form unmounts, and does not write a count again that has not changed", async () => {
-    const { root, form } = await mounted(definition(), { features: [counts, createAnnouncerFeature({ delayMs: DELAY })] });
+    const { root, form } = await mounted(definition(), {
+      features: [counts, createAnnouncerFeature({ delayMs: DELAY })]
+    });
     await typed(root, form, "bio", "abc");
     const live = region(root);
     form.unmount();
@@ -108,7 +138,10 @@ describe("live announcer", () => {
     const writes: string[] = [];
     await typed(again.root, again.form, "bio", "abc");
     const target = region(again.root);
-    new MutationObserver((records) => records.forEach(() => writes.push(target.textContent ?? ""))).observe(target, { childList: true, characterData: true });
+    new MutationObserver((records) => records.forEach(() => writes.push(target.textContent ?? ""))).observe(target, {
+      childList: true,
+      characterData: true
+    });
     await pause(DELAY * 3);
     await typed(again.root, again.form, "bio", "abcd");
     await typed(again.root, again.form, "bio", "abc");

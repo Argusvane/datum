@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
-import type { AgentProvenance, AfterSubmitHookContext, BeforeDraftSaveHookContext, BeforeSubmitHookContext } from "../form-engine/core/events/hooks.js";
+import type {
+  AgentProvenance,
+  AfterSubmitHookContext,
+  BeforeDraftSaveHookContext,
+  BeforeSubmitHookContext
+} from "../form-engine/core/events/hooks.js";
 import type { FormEvent } from "../form-engine/core/events/event-bus.js";
 import type { SigningProvider, SigningRequest } from "../form-engine/core/submission/signing.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
@@ -197,7 +202,11 @@ describe("FormRuntime.submit with agent provenance", () => {
     expect(seen.before[1]!.agent!.paths).toEqual(["agent-only-marker", "name"]);
     // The contexts' `agent` is itself fixed, not only the object it holds.
     for (const context of [seen.before[0]!, seen.after[0]!]) {
-      expect(Object.getOwnPropertyDescriptor(context, "agent")).toMatchObject({ enumerable: true, writable: false, configurable: false });
+      expect(Object.getOwnPropertyDescriptor(context, "agent")).toMatchObject({
+        enumerable: true,
+        writable: false,
+        configurable: false
+      });
     }
 
     // The caller changing its own object after the call changes neither context.
@@ -224,7 +233,10 @@ describe("FormRuntime.submit with agent provenance", () => {
     expectNoProvenance(seen.signingRequests, "the signing request");
     expectNoProvenance(seen.transformInputs, "the transformValues input");
     expectNoProvenance(seen.handled, "the submission handler's submission and context");
-    expectNoProvenance(seen.events.map((event) => event.data), "the runtime's events");
+    expectNoProvenance(
+      seen.events.map((event) => event.data),
+      "the runtime's events"
+    );
     // The hook contexts' values are the form's values, untouched by it.
     expect(seen.before[0]!.values).toEqual({ name: "Ada" });
     expectNoProvenance(seen.before[0]!.values, "the hook context's values");

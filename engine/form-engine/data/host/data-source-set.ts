@@ -66,12 +66,12 @@ function toResult(value: DataSourceResult | DataSourceItems): DataSourceResult {
  * shared, registered sources for the enterprise lookups and a set defined at wiring time for
  * the page's own.
  */
-export function defineDataSources(
-  sources: DataSourceInputs,
-  options: DefineDataSourcesOptions = {}
-): DataSourceSet {
+export function defineDataSources(sources: DataSourceInputs, options: DefineDataSourcesOptions = {}): DataSourceSet {
   const environment = options.environment ?? "client";
-  const loaders = new Map<string, (request: DataSourceRequest, context: DataSourceContext) => Promise<DataSourceResult>>();
+  const loaders = new Map<
+    string,
+    (request: DataSourceRequest, context: DataSourceContext) => Promise<DataSourceResult>
+  >();
 
   for (const [id, input] of Object.entries(sources)) {
     if (Array.isArray(input)) {
@@ -81,18 +81,14 @@ export function defineDataSources(
     } else if (isProvider(input)) {
       loaders.set(id, async (request, context) => {
         if (input.environments && !input.environments.includes(context.environment)) {
-          throw new Error(
-            `Data source "${id}" is not available in the ${context.environment} environment`
-          );
+          throw new Error(`Data source "${id}" is not available in the ${context.environment} environment`);
         }
         return input.load(request, context);
       });
     } else if (typeof input === "function") {
       loaders.set(id, async (request, context) => toResult(await input(request, context)));
     } else {
-      throw new Error(
-        `Data source "${id}" must be an array of items, a loader function, or a data source provider`
-      );
+      throw new Error(`Data source "${id}" must be an array of items, a loader function, or a data source provider`);
     }
   }
 

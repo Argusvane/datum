@@ -41,12 +41,18 @@ function quoted(name: string): string {
  * `text` with each match of the global `pattern` replaced by `say(found, ...groups)`, but only outside its quotes:
  * a quoted id is a name, looked up as it is written (`"About page 2"`), so a match inside one is left as it is.
  */
-function replaceOutsideQuotes(text: string, pattern: RegExp, say: (found: string, ...groups: string[]) => string): string {
+function replaceOutsideQuotes(
+  text: string,
+  pattern: RegExp,
+  say: (found: string, ...groups: string[]) => string
+): string {
   const quotes = [...text.matchAll(/"[^"\n]+"/g)].map((quote) => [quote.index, quote.index + quote[0].length] as const);
   return text.replace(pattern, (found: string, ...rest: unknown[]) => {
     const at = rest.findIndex((part) => typeof part === "number");
     const offset = rest[at] as number;
-    return quotes.some(([start, end]) => offset > start && offset < end) ? found : say(found, ...(rest.slice(0, at) as string[]));
+    return quotes.some(([start, end]) => offset > start && offset < end)
+      ? found
+      : say(found, ...(rest.slice(0, at) as string[]));
   });
 }
 
@@ -54,16 +60,47 @@ function replaceOutsideQuotes(text: string, pattern: RegExp, say: (found: string
 const PAGE_WORD = /(?<![\w\-.“"])(Page|page)(s?)(?![\w\-]|\.\w|["”])/g;
 
 /** The words the diagnostics' own sentences are made of that a component could also be called: left as words. */
-const MESSAGE_WORDS: ReadonlySet<string> = new Set(["form", "page", "pages", "step", "steps", "journey", "default", "required", "rule", "rules", "host", "server", "answer", "answers", "field", "fields", "browser", "path", "value", "title", "label", "hidden", "id"]);
+const MESSAGE_WORDS: ReadonlySet<string> = new Set([
+  "form",
+  "page",
+  "pages",
+  "step",
+  "steps",
+  "journey",
+  "default",
+  "required",
+  "rule",
+  "rules",
+  "host",
+  "server",
+  "answer",
+  "answers",
+  "field",
+  "fields",
+  "browser",
+  "path",
+  "value",
+  "title",
+  "label",
+  "hidden",
+  "id"
+]);
 
 /** The words of `diagnostic` for the builder's author (see the module comment). */
 export function wordDiagnostic(diagnostic: JourneyDiagnostic, names: FindingNames): string {
   let text = diagnostic.message;
   if (diagnostic.journeyId !== "") {
-    text = text.replace(new RegExp(`([Jj])ourney "${escapeRegExp(diagnostic.journeyId)}"`, "g"), (_found, initial: string) => `${initial === "J" ? "This" : "this"} journey`);
+    text = text.replace(
+      new RegExp(`([Jj])ourney "${escapeRegExp(diagnostic.journeyId)}"`, "g"),
+      (_found, initial: string) => `${initial === "J" ? "This" : "this"} journey`
+    );
   }
   // Outside the quotes: a quoted id is looked up below as it is written, and may hold the word itself.
-  text = replaceOutsideQuotes(text, PAGE_WORD, (_found, word, plural) => `${word === "Page" ? "Step" : "step"}${plural}`);
+  text = replaceOutsideQuotes(
+    text,
+    PAGE_WORD,
+    (_found, word, plural) => `${word === "Page" ? "Step" : "step"}${plural}`
+  );
   // The fields the finding is about, said bare in most messages ("fullName is on no page"): wherever they stand outside
   // the quotes, but not as a call (`age()`) and not an id that is also a word of the messages themselves.
   for (const id of new Set([diagnostic.componentId, diagnostic.requiredField])) {

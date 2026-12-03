@@ -19,7 +19,9 @@ import type {
 /** How often a recompute lets the worked-out values and the fold go round before giving up. */
 const MAPPING_ROUNDS = 3;
 
-const OWN_HIDDEN: Readonly<Pick<EffectiveNodeState, "visible" | "runValidation" | "requiredApplies" | "submitValue" | "clearValue">> = {
+const OWN_HIDDEN: Readonly<
+  Pick<EffectiveNodeState, "visible" | "runValidation" | "requiredApplies" | "submitValue" | "clearValue">
+> = {
   visible: false,
   runValidation: false,
   requiredApplies: false,
@@ -79,12 +81,22 @@ export class PresentationOverlayRunner implements PresentationOverlay {
    * Worked-out values, the form's own calculations, the fold, the overlay — and round again
    * while which sources show keeps changing with what was written.
    */
-  public recompute({ presentation, working, stored, written: before, locale, note, runValueRules, fold: foldOver }: PresentationRoundsInput): PresentationRoundsResult {
+  public recompute({
+    presentation,
+    working,
+    stored,
+    written: before,
+    locale,
+    note,
+    runValueRules,
+    fold: foldOver
+  }: PresentationRoundsInput): PresentationRoundsResult {
     let fold: KernelFoldResult;
     let overlay: Record<string, PresentationNodeState>;
     const mappings = presentation.workedOut;
     const written: Record<string, unknown> = { ...(before ?? {}) };
-    let readable = this.lastReadable !== undefined && this.lastReadable.index === presentation ? this.lastReadable.ids : undefined;
+    let readable =
+      this.lastReadable !== undefined && this.lastReadable.index === presentation ? this.lastReadable.ids : undefined;
     let settled = mappings.length === 0;
     let round = 0;
     for (;;) {
@@ -278,7 +290,11 @@ export class PresentationOverlayRunner implements PresentationOverlay {
       ...(host.functions !== undefined ? { functions: host.functions } : {})
     };
 
-    const hidden = (disabled: boolean, readonly: boolean): EffectiveNodeState => ({ ...OWN_HIDDEN, disabled, readonly });
+    const hidden = (disabled: boolean, readonly: boolean): EffectiveNodeState => ({
+      ...OWN_HIDDEN,
+      disabled,
+      readonly
+    });
     const states = Object.create(null) as Record<string, PresentationNodeState>;
     for (const id of presentation.order) {
       const node = presentation.nodeById[id] as ComponentNode;
@@ -286,10 +302,15 @@ export class PresentationOverlayRunner implements PresentationOverlay {
       const shown = kernelOwn(onPath, presentation.pageOf[id] as string) === true;
 
       if (kind === "reference" || kind === "worked-out") {
-        const targetId = kind === "reference" ? (presentation.referenceOf[id] as { componentId: string }).componentId : (presentation.workedOutOf[id] as { targetId: string }).targetId;
+        const targetId =
+          kind === "reference"
+            ? (presentation.referenceOf[id] as { componentId: string }).componentId
+            : (presentation.workedOutOf[id] as { targetId: string }).targetId;
         const target = kernelOwn(fold.effective, targetId);
         const effective: EffectiveNodeState =
-          shown && target !== undefined ? { ...target, ...(kind === "worked-out" ? { readonly: true } : {}) } : hidden(target?.disabled ?? false, kind === "worked-out" || (target?.readonly ?? false));
+          shown && target !== undefined
+            ? { ...target, ...(kind === "worked-out" ? { readonly: true } : {}) }
+            : hidden(target?.disabled ?? false, kind === "worked-out" || (target?.readonly ?? false));
         states[id] = { effective, required: kernelOwn(fold.required, targetId) === true, ownRequired: false };
         continue;
       }
@@ -309,7 +330,10 @@ export class PresentationOverlayRunner implements PresentationOverlay {
         // required): those opt-ins are the form's, about its own field; the alias's own
         // Required and checks never block from a node nobody sees.
         states[id] = {
-          effective: shown && target !== undefined && target.visible ? { ...target } : hidden(target?.disabled ?? false, target?.readonly ?? false),
+          effective:
+            shown && target !== undefined && target.visible
+              ? { ...target }
+              : hidden(target?.disabled ?? false, target?.readonly ?? false),
           required: ownRequired || kernelOwn(fold.required, targetId) === true,
           ownRequired
         };
@@ -322,10 +346,21 @@ export class PresentationOverlayRunner implements PresentationOverlay {
       const disabled = own.disabled || parent?.disabled === true;
       const readonly = own.readonly || parent?.readonly === true;
       // A node that is, or holds, something mapped to the form shows whenever its page does.
-      const visible = shown && (kernelOwn(presentation.mapped, id) === true || own.visible) && parent?.visible !== false;
+      const visible =
+        shown && (kernelOwn(presentation.mapped, id) === true || own.visible) && parent?.visible !== false;
       states[id] = {
         // Never submitted, shown or not: an own answer stays in the browser.
-        effective: visible ? { visible: true, disabled, readonly, runValidation: true, requiredApplies: true, submitValue: false, clearValue: false } : hidden(disabled, readonly),
+        effective: visible
+          ? {
+              visible: true,
+              disabled,
+              readonly,
+              runValidation: true,
+              requiredApplies: true,
+              submitValue: false,
+              clearValue: false
+            }
+          : hidden(disabled, readonly),
         required: ownRequired,
         ownRequired
       };

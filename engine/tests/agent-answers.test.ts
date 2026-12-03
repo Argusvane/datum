@@ -154,7 +154,10 @@ interface Built {
   memo: RenderMemo;
 }
 
-async function build(scenario: Scenario, definition = fromJson(golden.definitions[scenario.definition]) as FormDefinition): Promise<Built> {
+async function build(
+  scenario: Scenario,
+  definition = fromJson(golden.definitions[scenario.definition]) as FormDefinition
+): Promise<Built> {
   const dataSources =
     scenario.dataSources === "none"
       ? false
@@ -167,7 +170,10 @@ async function build(scenario: Scenario, definition = fromJson(golden.definition
               }
             })
           : defineDataSources({ provinces: PROVINCES });
-  const runtime = agentRuntime(definition, { dataSources, ...(scenario.journey !== undefined ? { journey: scenario.journey } : {}) });
+  const runtime = agentRuntime(definition, {
+    dataSources,
+    ...(scenario.journey !== undefined ? { journey: scenario.journey } : {})
+  });
   if (scenario.locale !== undefined) {
     runtime.setLocale(scenario.locale);
   }
@@ -214,7 +220,11 @@ function modelOf(memo: RenderMemo, target: Target, override?: Override): RenderC
     return model;
   }
   const { optionState, ...rest } = fromJson(override) as Override;
-  return { ...model, ...rest, ...(optionState !== undefined ? { optionState: { ...model.optionState, ...optionState } } : {}) } as RenderComponentModel;
+  return {
+    ...model,
+    ...rest,
+    ...(optionState !== undefined ? { optionState: { ...model.optionState, ...optionState } } : {})
+  } as RenderComponentModel;
 }
 
 function label(group: Group): string {
@@ -255,7 +265,10 @@ function expectProblemMatches(problem: AnswerProblem, refusal: GoldenRefusal, wh
   if (problem.expected !== undefined || details.expected !== undefined) {
     expect(problem.expected, where).toBe(details.expected);
   }
-  if (problem.got !== undefined || (details.got !== undefined && problem.code !== "options-loading" && problem.code !== "options-failed")) {
+  if (
+    problem.got !== undefined ||
+    (details.got !== undefined && problem.code !== "options-loading" && problem.code !== "options-failed")
+  ) {
     expect(toJson(problem.got), where).toEqual(details.got);
   }
 }
@@ -299,7 +312,13 @@ describe("kinds, options and static writability (agent/answers)", () => {
       const model = modelOf(memo, run.target as Target, run.override as Override | undefined);
       expect(model.valuePath, where).toBe(run.path);
       const kind = kindOf(model);
-      const renderer = { kindOf: kind, writabilityOf: writabilityOf(model, kind), optionsOf: optionsOf(model), unfillableStaticKind: unfillableStaticKind(model), isNestedCollection: isNestedCollection(model) };
+      const renderer = {
+        kindOf: kind,
+        writabilityOf: writabilityOf(model, kind),
+        optionsOf: optionsOf(model),
+        unfillableStaticKind: unfillableStaticKind(model),
+        isNestedCollection: isNestedCollection(model)
+      };
       expectSameJson(renderer, run.result, where);
       const shared = {
         kindOf: kindOfNode(model),
@@ -323,7 +342,11 @@ describe("coerceScalar (renderer wording) and coerceAnswer (hint-free)", () => {
       const where = `${label(group)} raw ${JSON.stringify(run.raw).slice(0, 80)}`;
       const raw = fromJson(run.raw);
       expectSameJson(coerceScalar(model, kind, raw, group.path as string, options), run.result, where);
-      expectAnswerMatches(coerceAnswer(model, kind, fromJson(run.raw), group.path as string, options), run.result, where);
+      expectAnswerMatches(
+        coerceAnswer(model, kind, fromJson(run.raw), group.path as string, options),
+        run.result,
+        where
+      );
     }
   });
 });
@@ -336,7 +359,14 @@ describe("matchOption: the renderer's wrapper and the answers function", () => {
     for (const run of group.runs) {
       const where = `${label(group)} raw ${JSON.stringify(run.raw)}`;
       expectSameJson(matchOption(model, fromJson(run.raw), group.path as string, free), run.result, where);
-      expectAnswerMatches(answersMatchOption(model, fromJson(run.raw), group.path as string, { acceptsFreeText: free, locale: memo.locale }), run.result, where);
+      expectAnswerMatches(
+        answersMatchOption(model, fromJson(run.raw), group.path as string, {
+          acceptsFreeText: free,
+          locale: memo.locale
+        }),
+        run.result,
+        where
+      );
     }
   });
 });
@@ -346,11 +376,19 @@ describe("coerceRows (renderer wording) and coerceRowsAnswer (hint-free)", () =>
     const { memo } = scenarioOf(group.scenario);
     const columns = fromJson(group.columns) as FieldColumn[];
     const free = group.freeColumns ?? [];
-    const cellModel = (column: FieldColumn): RenderComponentModel | undefined => (column.key === group.missingCell ? undefined : memo.modelById.get(column.id));
-    const options = { locale: group.locale as string, acceptsFreeText: (column: FieldColumn) => free.includes(column.key) };
+    const cellModel = (column: FieldColumn): RenderComponentModel | undefined =>
+      column.key === group.missingCell ? undefined : memo.modelById.get(column.id);
+    const options = {
+      locale: group.locale as string,
+      acceptsFreeText: (column: FieldColumn) => free.includes(column.key)
+    };
     for (const run of group.runs) {
       const where = `${label(group)} raw ${JSON.stringify(run.raw).slice(0, 80)}`;
-      expectSameJson(coerceRows(fromJson(run.raw), group.path as string, columns, cellModel, options), run.result, where);
+      expectSameJson(
+        coerceRows(fromJson(run.raw), group.path as string, columns, cellModel, options),
+        run.result,
+        where
+      );
       const shared = coerceRowsAnswer(fromJson(run.raw), group.path as string, columns, cellModel, options);
       const expected = run.result as { rows?: Json; refusal?: GoldenRefusal };
       if (expected.refusal !== undefined) {
@@ -381,7 +419,10 @@ describe("writeGuard (renderer wording) and writabilityOfState (hint-free)", () 
         continue;
       }
       expect(toJson({ path: resolved.path, id: resolved.id, row: resolved.row }), where).toEqual(run.resolved);
-      const guard = writeGuard(resolved, memo, runtime, { focused: context.focused ?? undefined, dataSourcesAllowed: context.dataSourcesAllowed });
+      const guard = writeGuard(resolved, memo, runtime, {
+        focused: context.focused ?? undefined,
+        dataSourcesAllowed: context.dataSourcesAllowed
+      });
       expectSameJson(guard, run.result, where);
       // The effective-state half alone, read as writeGuard reads it (here the memo and the
       // runtime agree; the lagging memo is the next block's).
@@ -392,7 +433,11 @@ describe("writeGuard (renderer wording) and writabilityOfState (hint-free)", () 
       const refusal = run.result as GoldenRefusal | { $undefined: true };
       if ("code" in refusal && refusal.code === "not-writable") {
         const details = refusal.details as { reason: string; unfillableKind?: string };
-        expect(toJson(writability), where).toEqual({ writable: false, why: details.reason, ...(details.unfillableKind !== undefined ? { unfillableKind: details.unfillableKind } : {}) });
+        expect(toJson(writability), where).toEqual({
+          writable: false,
+          why: details.reason,
+          ...(details.unfillableKind !== undefined ? { unfillableKind: details.unfillableKind } : {})
+        });
       } else {
         expect(writability, where).toEqual({ writable: true });
       }
@@ -407,14 +452,21 @@ describe("writabilityOfState reads the fresh state the memo lags (writeGuard's e
    * A memo built at one revision, then the runtime moved on by `change` through `setValue`: the
    * memo's model still says writable, the runtime's effective state no longer does.
    */
-  async function lagging(scenario: Scenario, ref: string, change: Record<string, unknown>, definition?: FormDefinition) {
+  async function lagging(
+    scenario: Scenario,
+    ref: string,
+    change: Record<string, unknown>,
+    definition?: FormDefinition
+  ) {
     const { runtime, memo } = await build(scenario, definition);
     const resolved = resolveRef(ref, memo, runtime);
     if (resolved === undefined) {
       throw new Error(`no ref ${ref}`);
     }
     const kind = kindOfNode(resolved.model);
-    expect(writabilityOf(resolved.model, kind), `${ref}: the memo, built before the change`).toEqual({ writable: true });
+    expect(writabilityOf(resolved.model, kind), `${ref}: the memo, built before the change`).toEqual({
+      writable: true
+    });
     for (const [path, value] of Object.entries(change)) {
       runtime.setValue(path, value);
       runtime.commitValue(path);
@@ -426,9 +478,27 @@ describe("writabilityOfState reads the fresh state the memo lags (writeGuard's e
   }
 
   it.each<[string, Scenario, string, Record<string, unknown>, "hidden" | "disabled" | "readonly"]>([
-    ["a visibleWhen hides the field", { definition: "single", dataSources: "default", values: { has_other: true } }, "other", { has_other: false }, "hidden"],
-    ["an enabledWhen disables it", { definition: "journey", dataSources: "default", values: { wants_details: true } }, "nickname", { wants_details: false }, "disabled"],
-    ["a readonlyWhen makes it read-only", { definition: "journey", dataSources: "default", values: { wants_details: true } }, "nickname", { applicant_name: "Locked" }, "readonly"]
+    [
+      "a visibleWhen hides the field",
+      { definition: "single", dataSources: "default", values: { has_other: true } },
+      "other",
+      { has_other: false },
+      "hidden"
+    ],
+    [
+      "an enabledWhen disables it",
+      { definition: "journey", dataSources: "default", values: { wants_details: true } },
+      "nickname",
+      { wants_details: false },
+      "disabled"
+    ],
+    [
+      "a readonlyWhen makes it read-only",
+      { definition: "journey", dataSources: "default", values: { wants_details: true } },
+      "nickname",
+      { applicant_name: "Locked" },
+      "readonly"
+    ]
   ])("%s after the memo was built", async (_title, scenario, ref, change, why) => {
     const { runtime, memo, resolved, kind, state } = await lagging(scenario, ref, change);
     expect(writabilityOfState(resolved.model, kind, state)).toEqual({ writable: false, why });
@@ -443,13 +513,24 @@ describe("writabilityOfState reads the fresh state the memo lags (writeGuard's e
       throw new Error("no grid cell 'when' in the single definition");
     }
     when.rules = { visibleWhen: "has_other = false" };
-    const { runtime, memo, resolved, kind, state, cell } = await lagging({ definition: "single", dataSources: "default", values: { has_other: false } }, "grid[0].when", { has_other: true }, definition);
+    const { runtime, memo, resolved, kind, state, cell } = await lagging(
+      { definition: "single", dataSources: "default", values: { has_other: false } },
+      "grid[0].when",
+      { has_other: true },
+      definition
+    );
     expect(resolved.row?.ownerId).toBe("grid");
     expect(state?.visible).toBe(true);
     expect(cell?.visible).toBe(false);
-    expect(writabilityOfState(resolved.model, kind, state, undefined), "the table's state alone").toEqual({ writable: true });
+    expect(writabilityOfState(resolved.model, kind, state, undefined), "the table's state alone").toEqual({
+      writable: true
+    });
     expect(writabilityOfState(resolved.model, kind, state, cell)).toEqual({ writable: false, why: "hidden" });
-    expectSameJson(writeGuard(resolved, memo, runtime, context), toJson(notWritable("grid[0].when", "hidden")), "grid[0].when");
+    expectSameJson(
+      writeGuard(resolved, memo, runtime, context),
+      toJson(notWritable("grid[0].when", "hidden")),
+      "grid[0].when"
+    );
   });
 });
 
@@ -462,7 +543,17 @@ describe("writabilityOfState: each flag on its own, from the field's state or th
 
   // [title, scenario, model id, model override, state, cell, expected]; `when` is the single
   // form's grid cell (its model is the row template's), `double` its calculated field.
-  it.each<[string, string, string, Partial<RenderComponentModel> | undefined, WritableState | undefined, WritableState | undefined, Writability]>([
+  it.each<
+    [
+      string,
+      string,
+      string,
+      Partial<RenderComponentModel> | undefined,
+      WritableState | undefined,
+      WritableState | undefined,
+      Writability
+    ]
+  >([
     ["a writable field, no state", "single", "name", undefined, undefined, undefined, { writable: true }],
     ["a writable field, every flag clear", "single", "name", undefined, clear, clear, { writable: true }],
     ["state hidden", "single", "name", undefined, { visible: false }, undefined, hidden],
@@ -472,19 +563,99 @@ describe("writabilityOfState: each flag on its own, from the field's state or th
     ["cell hidden, no state", "single", "when", undefined, undefined, { visible: false }, hidden],
     ["cell disabled, no state", "single", "when", undefined, undefined, { disabled: true }, disabled],
     ["cell read-only, no state", "single", "when", undefined, undefined, { readonly: true }, readonly],
-    ["hidden before disabled before read-only", "single", "name", undefined, { visible: false, disabled: true, readonly: true }, undefined, hidden],
-    ["disabled before read-only, across state and cell", "single", "when", undefined, { readonly: true }, { disabled: true }, disabled],
-    ["a calculated field answers calculated, read-only state or not", "single", "double", undefined, { readonly: true }, undefined, calculated],
-    ["a calculation is static: no state lifts it, whatever the memo's readOnly", "single", "double", { readOnly: false }, undefined, undefined, calculated],
-    ["a table's state read-only leaves it writable (its cells are judged per cell)", "single", "grid", undefined, { readonly: true }, undefined, { writable: true }],
+    [
+      "hidden before disabled before read-only",
+      "single",
+      "name",
+      undefined,
+      { visible: false, disabled: true, readonly: true },
+      undefined,
+      hidden
+    ],
+    [
+      "disabled before read-only, across state and cell",
+      "single",
+      "when",
+      undefined,
+      { readonly: true },
+      { disabled: true },
+      disabled
+    ],
+    [
+      "a calculated field answers calculated, read-only state or not",
+      "single",
+      "double",
+      undefined,
+      { readonly: true },
+      undefined,
+      calculated
+    ],
+    [
+      "a calculation is static: no state lifts it, whatever the memo's readOnly",
+      "single",
+      "double",
+      { readOnly: false },
+      undefined,
+      undefined,
+      calculated
+    ],
+    [
+      "a table's state read-only leaves it writable (its cells are judged per cell)",
+      "single",
+      "grid",
+      undefined,
+      { readonly: true },
+      undefined,
+      { writable: true }
+    ],
     ["a table read-only by its own model", "single", "grid", { readOnly: true }, clear, undefined, readonly],
     ["a table hidden", "single", "grid", undefined, { visible: false }, undefined, hidden],
     ["a table disabled", "single", "grid", undefined, { disabled: true }, undefined, disabled],
-    ["a button keeps its static reason", "single", "send", undefined, { visible: false, disabled: true }, { visible: false }, { writable: false, why: "unfillable", unfillableKind: "button" }],
-    ["a static drawing keeps its static reason", "single", "blurb", undefined, { visible: false }, undefined, { writable: false, why: "unfillable", unfillableKind: "static" }],
-    ["a file field keeps its static reason", "single", "receipt", undefined, { visible: false }, undefined, { writable: false, why: "unfillable", unfillableKind: "file" }],
-    ["a group keeps its static reason", "single", "dates", undefined, { visible: false }, undefined, { writable: false, why: "group" }],
-    ["a presentation's own field keeps its static reason", "presentation", "m1", undefined, { visible: false }, undefined, { writable: false, why: "presentation" }]
+    [
+      "a button keeps its static reason",
+      "single",
+      "send",
+      undefined,
+      { visible: false, disabled: true },
+      { visible: false },
+      { writable: false, why: "unfillable", unfillableKind: "button" }
+    ],
+    [
+      "a static drawing keeps its static reason",
+      "single",
+      "blurb",
+      undefined,
+      { visible: false },
+      undefined,
+      { writable: false, why: "unfillable", unfillableKind: "static" }
+    ],
+    [
+      "a file field keeps its static reason",
+      "single",
+      "receipt",
+      undefined,
+      { visible: false },
+      undefined,
+      { writable: false, why: "unfillable", unfillableKind: "file" }
+    ],
+    [
+      "a group keeps its static reason",
+      "single",
+      "dates",
+      undefined,
+      { visible: false },
+      undefined,
+      { writable: false, why: "group" }
+    ],
+    [
+      "a presentation's own field keeps its static reason",
+      "presentation",
+      "m1",
+      undefined,
+      { visible: false },
+      undefined,
+      { writable: false, why: "presentation" }
+    ]
   ])("%s", (title, scenario, id, override, state, cell, expected) => {
     const found = modelOf(scenarioOf(scenario).memo, { id });
     const model = (override === undefined ? found : { ...found, ...override }) as RenderComponentModel;
@@ -500,7 +671,9 @@ describe("writabilityOfState: each flag on its own, from the field's state or th
  * a side-effect `import "…"`, and a dynamic `import("…")`.
  */
 function specifiersOf(text: string): string[] {
-  return [...text.matchAll(/\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)/gu)].map((match) => match[1] ?? match[2] ?? match[3] ?? "");
+  return [
+    ...text.matchAll(/\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)/gu)
+  ].map((match) => match[1] ?? match[2] ?? match[3] ?? "");
 }
 
 /** The source file a relative specifier names (`./x.js` is `./x.ts`); undefined for a package. */
@@ -521,7 +694,11 @@ function sourceOf(from: string, specifier: string, exists: (path: string) => boo
  * (the file first). Type-only edges are followed too: the module is meant to stand apart from
  * the renderer's and the builder's tool modules entirely, not only in what a bundle carries.
  */
-function closureOf(entries: string[], read: (path: string) => string, exists: (path: string) => boolean): Map<string, string[]> {
+function closureOf(
+  entries: string[],
+  read: (path: string) => string,
+  exists: (path: string) => boolean
+): Map<string, string[]> {
   const reached = new Map<string, string[]>(entries.map((entry) => [entry, [entry]]));
   const queue = [...entries];
   for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
@@ -543,7 +720,9 @@ describe("agent/answers stays hint-free and catalogue-free", () => {
   const forbidden = (path: string) => path.startsWith(`${agent}/form/`) || path.startsWith(`${agent}/builder/`);
 
   it("holds the module files", () => {
-    expect(files.sort()).toEqual(expect.arrayContaining(["coerce.ts", "index.ts", "kinds.ts", "match.ts", "writability.ts"]));
+    expect(files.sort()).toEqual(
+      expect.arrayContaining(["coerce.ts", "index.ts", "kinds.ts", "match.ts", "writability.ts"])
+    );
   });
 
   it("reads every form of import, and the walk follows a re-export through the agent barrel", () => {
@@ -555,32 +734,46 @@ describe("agent/answers stays hint-free and catalogue-free", () => {
       'import {\n  z\n} from "./z.js";',
       'export * from "./w.js";'
     ].join("\n");
-    expect(specifiersOf(sample)).toEqual(["../form/tools.js", "../index.js", "./x.js", "../builder/y.js", "./z.js", "./w.js"]);
+    expect(specifiersOf(sample)).toEqual([
+      "../form/tools.js",
+      "../index.js",
+      "./x.js",
+      "../builder/y.js",
+      "./z.js",
+      "./w.js"
+    ]);
     const fake = new Map([
       [`${dir}/match.ts`, 'export { agentText as _x } from "../index.js";\nimport { cutString } from "pkg";'],
       [`${agent}/index.ts`, 'export * from "./form/tools.js";'],
       [`${agent}/form/tools.ts`, 'import "./host.js";'],
       [`${agent}/form/host.ts`, ""]
     ]);
-    const reached = closureOf([`${dir}/match.ts`], (path) => fake.get(path) ?? "", (path) => fake.has(path));
+    const reached = closureOf(
+      [`${dir}/match.ts`],
+      (path) => fake.get(path) ?? "",
+      (path) => fake.has(path)
+    );
     expect([...reached.keys()].filter(forbidden)).toEqual([`${agent}/form/tools.ts`, `${agent}/form/host.ts`]);
   });
 
-  it.each(files)("%s imports nothing from agent/form/ or agent/builder/ and spells no tool name the builder bundle must not carry", (name) => {
-    const text = readFileSync(resolve(dir, name), "utf8");
-    const specifiers = specifiersOf(text);
-    expect(specifiers.length).toBeGreaterThan(0);
-    for (const specifier of specifiers) {
-      expect(specifier.startsWith("."), `${name}: ${specifier} (the engine imports by relative path)`).toBe(true);
-      const target = resolve(dir, specifier);
-      for (const root of [resolve(agent, "form"), resolve(agent, "builder")]) {
-        expect(target === root || target.startsWith(`${root}/`), `${name}: ${specifier}`).toBe(false);
+  it.each(files)(
+    "%s imports nothing from agent/form/ or agent/builder/ and spells no tool name the builder bundle must not carry",
+    (name) => {
+      const text = readFileSync(resolve(dir, name), "utf8");
+      const specifiers = specifiersOf(text);
+      expect(specifiers.length).toBeGreaterThan(0);
+      for (const specifier of specifiers) {
+        expect(specifier.startsWith("."), `${name}: ${specifier} (the engine imports by relative path)`).toBe(true);
+        const target = resolve(dir, specifier);
+        for (const root of [resolve(agent, "form"), resolve(agent, "builder")]) {
+          expect(target === root || target.startsWith(`${root}/`), `${name}: ${specifier}`).toBe(false);
+        }
+      }
+      for (const word of ["set_answers", "describe_form", "describe_builder"]) {
+        expect(text.includes(word), `${name} spells ${word}`).toBe(false);
       }
     }
-    for (const word of ["set_answers", "describe_form", "describe_builder"]) {
-      expect(text.includes(word), `${name} spells ${word}`).toBe(false);
-    }
-  });
+  );
 
   it("reaches no file under agent/form/ or agent/builder/ through any chain of imports", () => {
     const reached = closureOf(

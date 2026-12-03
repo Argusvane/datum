@@ -37,7 +37,10 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
   const form = createForm(lit);
 
   // A collection-bound container of any group type is a data grid: the lookup picks the adapter of the node's kind.
-  const withGrid = (adapter: AdapterEntry): AdapterEntry => [...(Array.isArray(adapter) ? adapter : [adapter]), containers.grid];
+  const withGrid = (adapter: AdapterEntry): AdapterEntry => [
+    ...(Array.isArray(adapter) ? adapter : [adapter]),
+    containers.grid
+  ];
 
   return {
     id: "nova-scotia",
@@ -52,7 +55,11 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
         root.append(probe);
         const colour = getComputedStyle(probe).color;
         probe.remove();
-        return colour === "rgb(169, 68, 66)" ? [] : [`the stylesheet's .has-error colour is ${colour}, not the library's #a94442 (saltire.css is not the stylesheet)`];
+        return colour === "rgb(169, 68, 66)"
+          ? []
+          : [
+              `the stylesheet's .has-error colour is ${colour}, not the library's #a94442 (saltire.css is not the stylesheet)`
+            ];
       }
     },
     components: {

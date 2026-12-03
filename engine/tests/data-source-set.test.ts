@@ -6,7 +6,12 @@ import { RemoteDataSourceProvider } from "../form-engine/data/providers/remote-d
 import { DataSourceProviderRegistry } from "../form-engine/data/providers/data-source-provider-registry.js";
 import { DataSourceRegistry } from "../form-engine/registry/data-sources/data-source-registry.js";
 import { RegisteredClientDataSourceRuntime } from "../form-engine/data/client/registered-client-data-source-runtime.js";
-import { createHostDataSourceResolver, resolveThroughDataSourceSet, timedDataSourceSet, withDataSourceTimeout } from "../form-engine/render/core/host-data-sources.js";
+import {
+  createHostDataSourceResolver,
+  resolveThroughDataSourceSet,
+  timedDataSourceSet,
+  withDataSourceTimeout
+} from "../form-engine/render/core/host-data-sources.js";
 import { buildRuntimeRenderOutput } from "../form-engine/render/core/runtime-render-bridge.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
@@ -49,14 +54,26 @@ describe("defineDataSources", () => {
   it("wraps a provider, honouring the environment it declares", async () => {
     const sources = defineDataSources({
       countries: new StaticDataSourceProvider("static-countries", COUNTRIES),
-      products: new RemoteDataSourceProvider("products", "https://example.test/options", async () => new Response("{}"), {
-        environments: ["server"]
-      })
+      products: new RemoteDataSourceProvider(
+        "products",
+        "https://example.test/options",
+        async () => new Response("{}"),
+        {
+          environments: ["server"]
+        }
+      )
     });
     expect((await sources.load("countries")).items).toEqual(COUNTRIES);
     await expect(sources.load("products")).rejects.toThrow(/not available in the client environment/);
     const server = defineDataSources(
-      { products: new RemoteDataSourceProvider("products", "https://example.test/options", async () => new Response('{"items":[]}'), { environments: ["server"] }) },
+      {
+        products: new RemoteDataSourceProvider(
+          "products",
+          "https://example.test/options",
+          async () => new Response('{"items":[]}'),
+          { environments: ["server"] }
+        )
+      },
       { environment: "server" }
     );
     expect((await server.load("products")).items).toEqual([]);
@@ -64,7 +81,7 @@ describe("defineDataSources", () => {
 
   it("refuses an id it does not hold, and an input it cannot read", async () => {
     const sources = defineDataSources({ countries: COUNTRIES });
-    await expect(sources.load("cities")).rejects.toThrow('No data source defined for id: cities');
+    await expect(sources.load("cities")).rejects.toThrow("No data source defined for id: cities");
     expect(() => defineDataSources({ broken: "nope" as unknown as never })).toThrow(/must be an array of items/);
   });
 });
@@ -112,7 +129,9 @@ describe("host data sources in the render bridge", () => {
     const runtime = makeRuntime(root, registered());
     const resolver = createHostDataSourceResolver(runtime, defineDataSources({ countries: COUNTRIES }));
     expect((await resolver.resolveDataSource({ componentId: "country" }))?.items).toEqual(COUNTRIES);
-    expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([{ value: "email", label: "Email" }]);
+    expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([
+      { value: "email", label: "Email" }
+    ]);
     expect(await resolver.resolveDataSource({ componentId: "answer" })).toBeUndefined();
   });
 
@@ -120,7 +139,9 @@ describe("host data sources in the render bridge", () => {
     const runtime = makeRuntime(root, registered());
     const find = vi.fn(() => undefined);
     const resolver = createHostDataSourceResolver(runtime, undefined, () => ({ find }));
-    expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([{ value: "email", label: "Email" }]);
+    expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([
+      { value: "email", label: "Email" }
+    ]);
     expect(await resolver.resolveDataSource({ componentId: "answer" })).toBeUndefined();
     expect(find).not.toHaveBeenCalled();
   });
@@ -169,7 +190,13 @@ describe("timedDataSourceSet", () => {
   it("is the set itself for no limit, and passes a synchronous throw on as a rejection", async () => {
     const set = defineDataSources({ x: COUNTRIES });
     expect(timedDataSourceSet(set, 0)).toBe(set);
-    const throwing = { has: () => true, ids: () => ["t"], load: () => { throw new Error("sync"); } };
+    const throwing = {
+      has: () => true,
+      ids: () => ["t"],
+      load: () => {
+        throw new Error("sync");
+      }
+    };
     await expect(timedDataSourceSet(throwing as never, 30).load("t")).rejects.toThrow("sync");
   });
 
@@ -187,10 +214,16 @@ describe("a source that answers nothing has failed", () => {
     values: {}
   };
 
-  it.each([["null", null], ["undefined", undefined]])("a host loader answering %s rejects, naming the source, instead of reading as no source", async (_name, answer) => {
-    const set = defineDataSources({ src: (() => answer) as never });
-    await expect(resolveThroughDataSourceSet(set, lookup)).rejects.toThrow('The data source "src" answered nothing');
-  });
+  it.each([
+    ["null", null],
+    ["undefined", undefined]
+  ])(
+    "a host loader answering %s rejects, naming the source, instead of reading as no source",
+    async (_name, answer) => {
+      const set = defineDataSources({ src: (() => answer) as never });
+      await expect(resolveThroughDataSourceSet(set, lookup)).rejects.toThrow('The data source "src" answered nothing');
+    }
+  );
 
   it("still answers undefined, the no-source signal, for an id the set does not hold", () => {
     expect(resolveThroughDataSourceSet(defineDataSources({ other: COUNTRIES }), lookup)).toBeUndefined();

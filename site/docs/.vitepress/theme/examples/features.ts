@@ -1,5 +1,13 @@
 /** A form or a builder with parts left out: only what `features` lists exists. */
-import { BUILDER_HEIGHT, SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript } from "./page";
+import {
+  BUILDER_HEIGHT,
+  SAMPLE_DATA_SOURCES,
+  SAMPLE_DEFINITION_URL,
+  bundleTags,
+  htmlDocument,
+  jsLiteral,
+  moduleScript
+} from "./page";
 import type { ExampleSpec } from "./types";
 
 const BUILDER_FEATURES: Record<string, string> = {
@@ -11,7 +19,15 @@ const BUILDER_FEATURES: Record<string, string> = {
 export const featuresExample: ExampleSpec = {
   title: "A page with parts left out",
   options: [
-    { key: "element", label: "Element", default: "form", choices: [{ value: "form", label: "The form" }, { value: "builder", label: "The builder" }] },
+    {
+      key: "element",
+      label: "Element",
+      default: "form",
+      choices: [
+        { value: "form", label: "The form" },
+        { value: "builder", label: "The builder" }
+      ]
+    },
     {
       key: "builderFeatures",
       label: "Builder features",

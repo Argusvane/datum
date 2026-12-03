@@ -27,7 +27,8 @@ interface LogicSurface extends HTMLElement {
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 const surfaceElement = (element: DatumFormBuilderElement): LogicSurface | undefined =>
   (shell(element).querySelector("datum-builder-logic") as LogicSurface | null) ?? undefined;
-const surface = (element: DatumFormBuilderElement): ShadowRoot | undefined => surfaceElement(element)?.shadowRoot ?? undefined;
+const surface = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
+  surfaceElement(element)?.shadowRoot ?? undefined;
 const logic = (element: DatumFormBuilderElement): ShadowRoot => surface(element)!;
 const fire = (target: Element, type: "input" | "change" | "blur"): void => {
   target.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
@@ -56,12 +57,15 @@ async function mountInLogic(editorLoader: (() => Promise<unknown>) | null = offl
 const ruleCard = (element: DatumFormBuilderElement): HTMLButtonElement =>
   logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:email:visibleWhen"]')!;
 
-const box = (element: DatumFormBuilderElement): HTMLTextAreaElement => logic(element).querySelector<HTMLTextAreaElement>(".formula-textarea")!;
+const box = (element: DatumFormBuilderElement): HTMLTextAreaElement =>
+  logic(element).querySelector<HTMLTextAreaElement>(".formula-textarea")!;
 
-const apply = (element: DatumFormBuilderElement): HTMLButtonElement => logic(element).querySelector<HTMLButtonElement>("[data-logic-apply]")!;
+const apply = (element: DatumFormBuilderElement): HTMLButtonElement =>
+  logic(element).querySelector<HTMLButtonElement>("[data-logic-apply]")!;
 
 /** The problem under the formula box before Try it; the summary line above Apply repeats it. */
-const problemLine = (element: DatumFormBuilderElement): HTMLElement => logic(element).querySelector<HTMLElement>("[data-logic-problem]")!;
+const problemLine = (element: DatumFormBuilderElement): HTMLElement =>
+  logic(element).querySelector<HTMLElement>("[data-logic-problem]")!;
 
 const readsAs = (element: DatumFormBuilderElement): string =>
   [...logic(element).querySelector("[data-logic-reads]")!.children].map((token) => token.textContent).join(" ");
@@ -73,7 +77,10 @@ function type(element: DatumFormBuilderElement, text: string): void {
 }
 
 function nodeOf(element: DatumFormBuilderElement, id: string): Record<string, unknown> {
-  return element.builder!.controller.snapshot().children!.content!.find((node) => node.id === id) as unknown as Record<string, unknown>;
+  return element.builder!.controller.snapshot().children!.content!.find((node) => node.id === id) as unknown as Record<
+    string,
+    unknown
+  >;
 }
 
 async function startNew(element: DatumFormBuilderElement, kind: string, target: string): Promise<void> {
@@ -93,21 +100,29 @@ describe("the Logic workspace", () => {
     expect(element.builder!.panel).toBeUndefined();
     const card = ruleCard(element);
     expect(card.querySelector(".verb")!.textContent).toBe("Show");
-    expect([...card.querySelectorAll(".token--field")].map((token) => token.textContent)).toEqual(["Email", "Subscribe"]);
+    expect([...card.querySelectorAll(".token--field")].map((token) => token.textContent)).toEqual([
+      "Email",
+      "Subscribe"
+    ]);
     const all = logic(element).querySelector('[data-logic-filter="all"]')!;
     expect(all.getAttribute("aria-pressed")).toBe("true");
     expect(all.querySelector(".filter-count")!.textContent).toBe("1");
     expect(logic(element).querySelector('[data-logic-filter="require"] .filter-count')!.textContent).toBe("0");
     // Show, Hide, Require, Validate, Calculate, Start at; no Show step without steps.
-    expect(logic(element).querySelectorAll('[data-logic-new-kind]').length).toBe(6);
-    expect(logic(element).querySelector('[data-logic-new-kind="validate"] strong')!.textContent).toBe("Validate a field");
+    expect(logic(element).querySelectorAll("[data-logic-new-kind]").length).toBe(6);
+    expect(logic(element).querySelector('[data-logic-new-kind="validate"] strong')!.textContent).toBe(
+      "Validate a field"
+    );
     expect(logic(element).querySelector('[data-logic-new-kind="hide"] strong')!.textContent).toBe("Hide a field");
-    expect(logic(element).querySelector('[data-logic-new-kind="default"] strong')!.textContent).toBe("Start a field at a value");
+    expect(logic(element).querySelector('[data-logic-new-kind="default"] strong')!.textContent).toBe(
+      "Start a field at a value"
+    );
   });
 
   it("lists the Journeys and PDF filters only for the features the builder has", async () => {
     const element = await mountInLogic();
-    const filters = (): string[] => [...logic(element).querySelectorAll<HTMLElement>("[data-logic-filter]")].map((f) => f.dataset.logicFilter!);
+    const filters = (): string[] =>
+      [...logic(element).querySelectorAll<HTMLElement>("[data-logic-filter]")].map((f) => f.dataset.logicFilter!);
     expect(filters()).toContain("pdf");
     expect(filters()).toContain("journeys");
     surfaceElement(element)!.openableDocuments = { pdf: false, journeys: false };
@@ -159,7 +174,9 @@ describe("the Logic workspace", () => {
     expect(readsAs(element)).toBe("Show Email when Subscribe is ticked and Full name is Ada");
     expect(apply(element).disabled).toBe(false);
     apply(element).click();
-    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe('subscribe and fullName = "Ada"');
+    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe(
+      'subscribe and fullName = "Ada"'
+    );
     await until(() => ruleCard(element).querySelectorAll(".token--field").length === 3);
     controller.undo();
     expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe("subscribe");
@@ -174,7 +191,8 @@ describe("the Logic workspace", () => {
     apply(element).click();
     const stored = (nodeOf(element, "country").rules as Record<string, unknown>).visibleWhen;
     expect(stored).toBe("not(empty(fullName))");
-    const card = (): HTMLButtonElement => logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:country:visibleWhen"]')!;
+    const card = (): HTMLButtonElement =>
+      logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:country:visibleWhen"]')!;
     await until(() => card());
     card().click();
     await until(() => logic(element).querySelector("[data-logic-editor]"));
@@ -198,7 +216,8 @@ describe("the Logic workspace", () => {
     const country = other.root.children!.content!.find((node) => node.id === "country")!;
     country.rules = { visibleWhen: stored } as never;
     element.definition = other;
-    const card = (): HTMLButtonElement | null => logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:country:visibleWhen"]');
+    const card = (): HTMLButtonElement | null =>
+      logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:country:visibleWhen"]');
     await until(() => card() !== null && card()!.querySelector(".verb")?.textContent === "Hide");
     expect(card()!.querySelector(".verb")!.textContent).toBe("Hide");
   });
@@ -212,7 +231,9 @@ describe("the Logic workspace", () => {
   it("offers value chips, not yes/no chips, for a Calculate rule", async () => {
     const element = await mountInLogic();
     await startNew(element, "calculate", "fullName");
-    const chips = [...logic(element).querySelectorAll<HTMLElement>("[data-logic-try-one]")].map((chip) => chip.dataset.logicTryOne!);
+    const chips = [...logic(element).querySelectorAll<HTMLElement>("[data-logic-try-one]")].map(
+      (chip) => chip.dataset.logicTryOne!
+    );
     expect(chips.length).toBeGreaterThan(0);
     expect(chips.some((chip) => chip.startsWith("not(empty("))).toBe(false);
     expect(chips.some((chip) => / > 10$/.test(chip))).toBe(false);
@@ -276,7 +297,9 @@ describe("the Logic workspace", () => {
     // A value chip before the comma takes it beside itself, not in a gap.
     type(element, 'if fullName = "Ada" then "yes" else "no"');
     expect(readsAs(element)).toBe("Start Full name at yes when Full name is Ada, otherwise no");
-    expect(logic(element).querySelector("[data-logic-reads] .with-mark")!.innerHTML).toBe('<span class="ref-chip token--value">Ada</span>,');
+    expect(logic(element).querySelector("[data-logic-reads] .with-mark")!.innerHTML).toBe(
+      '<span class="ref-chip token--value">Ada</span>,'
+    );
     type(element, 'if subscribe then "yes" else "no"');
     const result = (): string => logic(element).querySelector("[data-logic-try-result]")!.textContent!;
     expect(result()).toBe("Full name is noon both sides");
@@ -285,7 +308,9 @@ describe("the Logic workspace", () => {
     fire(tick, "change");
     expect(result()).toBe("Full name is yeson both sides");
     apply(element).click();
-    expect((nodeOf(element, "fullName").rules as Record<string, unknown>).defaultValue).toBe('if subscribe then "yes" else "no"');
+    expect((nodeOf(element, "fullName").rules as Record<string, unknown>).defaultValue).toBe(
+      'if subscribe then "yes" else "no"'
+    );
   });
 
   it("shows a parse problem under the box and above Apply, which leads to it rather than writing", async () => {
@@ -306,16 +331,21 @@ describe("the Logic workspace", () => {
     // It sits directly under the box, before "Reads as" and Try it; the summary line is the repeat for the eye.
     expect(problem.closest(".formula-row")).not.toBeNull();
     expect(problem.previousElementSibling).toBe(logic(element).querySelector("[data-logic-formula-slot]"));
-    expect(problem.compareDocumentPosition(logic(element).querySelector("[data-logic-reads]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      problem.compareDocumentPosition(logic(element).querySelector("[data-logic-reads]")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     expect(apply(element).disabled).toBe(false);
     apply(element).click();
     expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe("subscribe");
     expect(logic(element).querySelector("[data-logic-editor]")).not.toBeNull();
     // Fixed, Apply writes it as one undo step, and undo brings the rule back.
-    type(element, "subscribe and country = \"CA\"");
+    type(element, 'subscribe and country = "CA"');
     expect(problemLine(element).hidden).toBe(true);
     apply(element).click();
-    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe('subscribe and country = "CA"');
+    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe(
+      'subscribe and country = "CA"'
+    );
     element.builder!.controller.undo();
     expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe("subscribe");
   });
@@ -329,17 +359,24 @@ describe("the Logic workspace", () => {
     expect(problemLine(element).hidden).toBe(false);
     expect(problemLine(element).dataset.severity).toBe("warning");
     expect(problemLine(element).getAttribute("role")).toBeNull();
-    expect(problemLine(element).querySelector("[data-logic-problem-text]")!.textContent).toBe("No field is called subscrib. Did you mean Subscribe?");
+    expect(problemLine(element).querySelector("[data-logic-problem-text]")!.textContent).toBe(
+      "No field is called subscrib. Did you mean Subscribe?"
+    );
     // The Reads as line draws the unknown field in the danger wash, not as an ordinary field chip.
     const unknown = logic(element).querySelector<HTMLElement>("[data-logic-reads] .token--unknown")!;
     expect(unknown.textContent).toBe("subscrib");
     expect(unknown.classList.contains("token--field")).toBe(true);
     const fieldTokens = [...logic(element).querySelectorAll("[data-logic-reads] .token--field")];
-    expect(fieldTokens.map((token) => `${token.textContent}:${token.classList.contains("token--unknown")}`)).toEqual(["Email:false", "subscrib:true"]);
+    expect(fieldTokens.map((token) => `${token.textContent}:${token.classList.contains("token--unknown")}`)).toEqual([
+      "Email:false",
+      "subscrib:true"
+    ]);
     apply(element).click();
     expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toBe("subscrib");
     await until(() => logic(element).querySelector('[data-logic-diagnostic="reads-missing-field"]'));
-    expect(logic(element).querySelector('[data-logic-diagnostic="reads-missing-field"]')!.textContent).toContain("Email's rule reads subscrib, which no field in the form stores.");
+    expect(logic(element).querySelector('[data-logic-diagnostic="reads-missing-field"]')!.textContent).toContain(
+      "Email's rule reads subscrib, which no field in the form stores."
+    );
   });
 
   it("sets where the rule runs, writing the object form and chips on the card", async () => {
@@ -348,23 +385,38 @@ describe("the Logic workspace", () => {
     logic(element).querySelector<HTMLButtonElement>("[data-logic-run-btn]")!.click();
     const menu = logic(element).querySelector<HTMLElement>("[data-logic-run-menu]")!;
     expect(menu.hidden).toBe(false);
-    expect([...menu.querySelectorAll("strong")].map((item) => item.textContent)).toEqual(["Browser and server", "Browser only", "Server only", "Server only, secret"]);
+    expect([...menu.querySelectorAll("strong")].map((item) => item.textContent)).toEqual([
+      "Browser and server",
+      "Browser only",
+      "Server only",
+      "Server only, secret"
+    ]);
     logic(element).querySelector<HTMLButtonElement>('[data-logic-run="server"]')!.click();
     expect(logic(element).querySelector("[data-logic-run-btn] span")!.textContent).toBe("Server only");
     expect(readsAs(element)).toBe("Show Email when Subscribe is ticked");
     apply(element).click();
-    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toEqual({ formula: "subscribe", run: "server" });
+    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toEqual({
+      formula: "subscribe",
+      run: "server"
+    });
     await until(() => logic(element).querySelector('[data-logic-run-chip="server"]'));
     expect(logic(element).querySelector("[data-logic-try-result] .side")!.textContent).toBe("server only");
 
     logic(element).querySelector<HTMLButtonElement>("[data-logic-run-btn]")!.click();
     logic(element).querySelector<HTMLButtonElement>('[data-logic-run="server-secret"]')!.click();
-    expect(logic(element).querySelector("[data-logic-secret-note]")!.textContent).toContain("A PDF printed from the browser leaves this field blank.");
+    expect(logic(element).querySelector("[data-logic-secret-note]")!.textContent).toContain(
+      "A PDF printed from the browser leaves this field blank."
+    );
     expect(readsAs(element)).toBe("Show Email when a formula the server keeps");
     apply(element).click();
-    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toEqual({ formula: "subscribe", run: "server-secret" });
+    expect((nodeOf(element, "email").rules as Record<string, unknown>).visibleWhen).toEqual({
+      formula: "subscribe",
+      run: "server-secret"
+    });
     await until(() => logic(element).querySelector('[data-logic-run-chip="server-secret"]'));
-    expect(logic(element).querySelector('[data-logic-run-chip="server-secret"]')!.textContent).toBe("Server only, secret");
+    expect(logic(element).querySelector('[data-logic-run-chip="server-secret"]')!.textContent).toBe(
+      "Server only, secret"
+    );
     expect(ruleCard(element).textContent).toContain("a formula the server keeps");
   });
 
@@ -373,11 +425,16 @@ describe("the Logic workspace", () => {
     const controller = element.builder!.controller;
     const email = (): Record<string, unknown> => nodeOf(element, "email").configuration as Record<string, unknown>;
     const whenHidden = (): { value: unknown; choices: Array<{ value: string; label: string }> } | undefined =>
-      controller.inspectorModel("email")!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "hiddenValueBehavior");
+      controller
+        .inspectorModel("email")!
+        .sections.flatMap((section) => section.fields)
+        .find((field) => field.propertyPath === "hiddenValueBehavior");
 
     ruleCard(element).click();
     // Nothing set: the default is checked and the inspector shows the default choice.
-    expect(logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="exclude-from-submission"]')!.checked).toBe(true);
+    expect(
+      logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="exclude-from-submission"]')!.checked
+    ).toBe(true);
     expect(whenHidden()!.value).toBe("exclude-from-submission");
     expect(whenHidden()!.choices.map((choice) => choice.value)).toEqual(["exclude-from-submission", "retain", "clear"]);
 
@@ -394,7 +451,11 @@ describe("the Logic workspace", () => {
     expect(email()).not.toHaveProperty("hiddenValueBehavior");
     expect(whenHidden()!.value).toBe("exclude-from-submission");
     // The editor still open, and clean, follows the stored key at once.
-    await until(() => logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="exclude-from-submission"]')?.checked === true);
+    await until(
+      () =>
+        logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="exclude-from-submission"]')
+          ?.checked === true
+    );
     expect(logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="retain"]')!.checked).toBe(false);
     expect(logic(element).querySelector<HTMLElement>("[data-logic-dirty]")!.hidden).toBe(true);
     // Closed and opened again, it reads the same.
@@ -402,7 +463,9 @@ describe("the Logic workspace", () => {
     await until(() => logic(element).querySelector("[data-logic-editor]") === null);
     ruleCard(element).click();
     await until(() => logic(element).querySelector('[data-logic-hidden][value="exclude-from-submission"]'));
-    expect(logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="exclude-from-submission"]')!.checked).toBe(true);
+    expect(
+      logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="exclude-from-submission"]')!.checked
+    ).toBe(true);
     expect(logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="retain"]')!.checked).toBe(false);
     expect(logic(element).querySelector<HTMLElement>("[data-logic-dirty]")!.hidden).toBe(true);
   });
@@ -466,7 +529,8 @@ describe("the Logic workspace", () => {
     expect(controller.translations()?.["fr-CA"]?.components?.fullName?.label).toMatchObject({ text: "Nom complet" });
 
     // Read back: the list's sentence, and the editor opened again holds the formula and the message.
-    const card = (): HTMLButtonElement | null => logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:fullName:validWhen"]');
+    const card = (): HTMLButtonElement | null =>
+      logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:fullName:validWhen"]');
     await until(() => card());
     logic(element).querySelector<HTMLButtonElement>("[data-logic-close], [data-logic-discard]")!.click();
     card()!.click();
@@ -489,7 +553,8 @@ describe("the Logic workspace", () => {
     ]);
     // Its French is an entry of the form's translations map, at the message's own address.
     controller.setTranslations([{ locale: "fr-CA", address: addressOf.message("fullName", "rule"), text: "Pas Bob." }]);
-    const card = (): HTMLButtonElement | null => logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:fullName:validWhen"]');
+    const card = (): HTMLButtonElement | null =>
+      logic(element).querySelector<HTMLButtonElement>('[data-logic-rule="form:fullName:validWhen"]');
     await until(() => card());
     card()!.click();
     await until(() => box(element));
@@ -502,7 +567,9 @@ describe("the Logic workspace", () => {
     const configuration = nodeOf(element, "fullName").configuration as Record<string, unknown>;
     expect(configuration.messages).toEqual({ rule: "Anyone but Bob." });
     // The French stays in the map (flagged as answering the old wording, which Languages shows).
-    expect(controller.translations()?.["fr-CA"]?.components?.fullName?.messages).toMatchObject({ rule: { text: "Pas Bob." } });
+    expect(controller.translations()?.["fr-CA"]?.components?.fullName?.messages).toMatchObject({
+      rule: { text: "Pas Bob." }
+    });
     // The rule's own text was not touched, so it was not rewritten.
     expect((nodeOf(element, "fullName").rules as Record<string, unknown>).validWhen).toBe('fullName != "Bob"');
   });
@@ -525,13 +592,19 @@ describe("the Logic workspace", () => {
     surfaceElement(element)!.formulaEditorLoader = offline;
     await startNew(element, "validate", "agree");
     type(element, "agree");
-    expect(logic(element).querySelector("[data-logic-try-result] span")!.textContent).toBe("Agree is empty, so it is not checked");
+    expect(logic(element).querySelector("[data-logic-try-result] span")!.textContent).toBe(
+      "Agree is empty, so it is not checked"
+    );
   });
 
   it("Validate: choosing a field that already has a rule message starts the box from it and Apply does not rewrite it", async () => {
     const element = await mountInLogic();
-    element.builder!.controller.setProperties([{ componentId: "fullName", propertyPath: "messages.rule", value: "Not Bob." }]);
-    element.builder!.controller.setTranslations([{ locale: "fr-CA", address: addressOf.message("fullName", "rule"), text: "Pas Bob." }]);
+    element.builder!.controller.setProperties([
+      { componentId: "fullName", propertyPath: "messages.rule", value: "Not Bob." }
+    ]);
+    element.builder!.controller.setTranslations([
+      { locale: "fr-CA", address: addressOf.message("fullName", "rule"), text: "Pas Bob." }
+    ]);
     await startNew(element, "validate", "fullName");
     const message = logic(element).querySelector<HTMLInputElement>("[data-logic-message]")!;
     expect(message.value).toBe("Not Bob.");
@@ -539,7 +612,9 @@ describe("the Logic workspace", () => {
     const own = logic(element).querySelector<HTMLInputElement>('[data-logic-try="fullName"]')!;
     own.value = "Bob";
     fire(own, "input");
-    expect(logic(element).querySelector("[data-logic-try-result] span")!.textContent).toBe("Full name is refused: Not Bob.");
+    expect(logic(element).querySelector("[data-logic-try-result] span")!.textContent).toBe(
+      "Full name is refused: Not Bob."
+    );
     apply(element).click();
     const configuration = nodeOf(element, "fullName").configuration as Record<string, unknown>;
     expect(configuration.messages).toEqual({ rule: "Not Bob." });
@@ -596,7 +671,9 @@ describe("the Logic workspace", () => {
     const choices = (kind: string): string[] => {
       logic(element).querySelector<HTMLButtonElement>("[data-logic-new]")!.click();
       logic(element).querySelector<HTMLButtonElement>(`[data-logic-new-kind="${kind}"]`)!.click();
-      return [...logic(element).querySelectorAll<HTMLOptionElement>("[data-logic-target] option")].map((option) => option.value);
+      return [...logic(element).querySelectorAll<HTMLOptionElement>("[data-logic-target] option")].map(
+        (option) => option.value
+      );
     };
     expect(choices("validate")).toContain("fullName");
     expect(choices("validate")).not.toContain("sku");
@@ -635,7 +712,7 @@ describe("the Logic workspace", () => {
       expect(states).toHaveBeenCalledTimes(1);
       // A keystroke changing the fields read redraws the boxes and still runs once.
       states.mockClear();
-      type(element, "subscribe or fullName = \"Ada\"");
+      type(element, 'subscribe or fullName = "Ada"');
       expect(states).toHaveBeenCalledTimes(1);
       expect(logic(element).querySelector(".logic")).toBe(host);
     } finally {
@@ -652,7 +729,10 @@ describe("the Logic workspace", () => {
     fire(paper, "change");
     apply(element).click();
     const email = nodeOf(element, "email");
-    expect((email.configuration as Record<string, unknown>).print).toEqual({ show: "always", note: "Complete only if Subscribe is ticked." });
+    expect((email.configuration as Record<string, unknown>).print).toEqual({
+      show: "always",
+      note: "Complete only if Subscribe is ticked."
+    });
     // Unticked again, the field prints as on screen; the note the author may have reworded stays.
     await until(() => logic(element).querySelector<HTMLInputElement>("[data-logic-paper]")?.checked === true);
     const again = logic(element).querySelector<HTMLInputElement>("[data-logic-paper]")!;
@@ -660,13 +740,17 @@ describe("the Logic workspace", () => {
     fire(again, "change");
     apply(element).click();
     const after = nodeOf(element, "email");
-    expect((after.configuration as Record<string, unknown>).print).toEqual({ note: "Complete only if Subscribe is ticked." });
+    expect((after.configuration as Record<string, unknown>).print).toEqual({
+      note: "Complete only if Subscribe is ticked."
+    });
   });
 
   it("asks before another rule replaces a copy not applied", async () => {
     const element = await mountInLogic();
     const controller = element.builder!.controller;
-    controller.setProperties([{ componentId: "country", propertyPath: "requiredWhen", value: "subscribe", target: "rules" }]);
+    controller.setProperties([
+      { componentId: "country", propertyPath: "requiredWhen", value: "subscribe", target: "rules" }
+    ]);
     await until(() => logic(element).querySelector('[data-logic-rule="form:country:requiredWhen"]'));
     ruleCard(element).click();
     const clear = logic(element).querySelector<HTMLInputElement>('[data-logic-hidden][value="clear"]')!;
@@ -685,7 +769,9 @@ describe("the Logic workspace", () => {
     ruleCard(element).click();
     expect(box(element)).not.toBeNull();
     await until(() => logic(element).querySelector("[data-logic-editor-failed]"));
-    expect(logic(element).querySelector("[data-logic-editor-failed]")!.textContent).toContain("The formula editor could not load; the plain box still works.");
+    expect(logic(element).querySelector("[data-logic-editor-failed]")!.textContent).toContain(
+      "The formula editor could not load; the plain box still works."
+    );
     // The box still works meanwhile.
     type(element, "not(subscribe)");
     expect(readsAs(element)).toBe("Show Email when Subscribe is not ticked");
@@ -732,13 +818,18 @@ describe("the Logic workspace", () => {
     logicEl.locale = "xx";
     expect(logic(element).querySelector("[data-logic-new]")!.textContent).toBe("Nouvelle règle");
     expect(logic(element).querySelector('[data-logic-new-kind="hide"] strong')!.textContent).toBe("Masquer un champ");
-    expect(logic(element).querySelector('[data-logic-filter="all"] .filter-count')!.getAttribute("aria-label")).toBe("1 règle");
+    expect(logic(element).querySelector('[data-logic-filter="all"] .filter-count')!.getAttribute("aria-label")).toBe(
+      "1 règle"
+    );
     ruleCard(element).click();
     await until(() => box(element));
     expect(logic(element).querySelector("#editor-title")!.textContent).toBe("Afficher un champ");
     expect(logic(element).querySelector(".editor-head .card-lead")!.textContent).toBe("Caché jusqu'à la condition.");
     expect(logic(element).querySelector("#logic-formula-lead")!.textContent).toBe("Afficher Email lorsque");
-    expect([...logic(element).querySelectorAll(".head-row .field-label")].map((label) => label.textContent)).toEqual(["Champ", "Exécution"]);
+    expect([...logic(element).querySelectorAll(".head-row .field-label")].map((label) => label.textContent)).toEqual([
+      "Champ",
+      "Exécution"
+    ]);
     expect(logic(element).querySelector(".formula-lead .card-lead")!.textContent).toBe("Écrire une formule");
     expect(box(element).getAttribute("aria-label")).toBe("Formule");
     expect(logic(element).querySelector(".hidden-choice legend")!.textContent).toBe("Une fois caché, la réponse est");
@@ -770,7 +861,7 @@ describe("the Logic workspace", () => {
     const editor = logic(element).querySelector(".formula-editor .cm-editor");
     // A change elsewhere repaints the surface; the same editor DOM is moved, not rebuilt.
     element.builder!.controller.setProperties([{ componentId: "country", propertyPath: "label", value: "Nation" }]);
-    await until(() => logic(element).querySelector('[data-logic-editor]'));
+    await until(() => logic(element).querySelector("[data-logic-editor]"));
     expect(logic(element).querySelector(".formula-editor .cm-editor")).toBe(editor);
   });
 });
@@ -804,10 +895,11 @@ describe("the Logic filters at the narrow tiers", () => {
     builder.panel = undefined;
     expect(wrap.hasAttribute("data-drawer-open")).toBe(false);
     const css = [...shell(element).querySelectorAll("style")].map((style) => style.textContent).join("\n");
-    expect(css).toMatch(/\.wrap\[data-drawer-open\]:not\(\[data-narrow\]\):is\(\[data-workspace="logic"\], \[data-workspace="data"\], \[data-workspace="languages"\], \[data-workspace="print"\]\) \.logic-host \{\s*margin-left: calc\(2 \* var\(--db-gap\) \+ min\(var\(--db-side-w\)/);
+    expect(css).toMatch(
+      /\.wrap\[data-drawer-open\]:not\(\[data-narrow\]\):is\(\[data-workspace="logic"\], \[data-workspace="data"\], \[data-workspace="languages"\], \[data-workspace="print"\]\) \.logic-host \{\s*margin-left: calc\(2 \* var\(--db-gap\) \+ min\(var\(--db-side-w\)/
+    );
   });
 });
-
 
 /**
  * A journey's Go to rules in the Logic editor: listed with the form's
@@ -826,7 +918,12 @@ describe("Go to rules in the Logic workspace", () => {
             id: "flow",
             name: "Flow",
             pages: [
-              { id: "start", title: "Start", components: ["fullName", "subscribe"], routes: [{ when: subscribed, to: "news" }, { to: "plain" }] },
+              {
+                id: "start",
+                title: "Start",
+                components: ["fullName", "subscribe"],
+                routes: [{ when: subscribed, to: "news" }, { to: "plain" }]
+              },
               { id: "plain", title: "Plain", components: ["country"] },
               { id: "news", title: "News", components: ["email"] }
             ]
@@ -855,7 +952,8 @@ describe("Go to rules in the Logic workspace", () => {
   const journey = (element: DatumFormBuilderElement) => element.journeyMode!.journey!;
   const startRoutes = (element: DatumFormBuilderElement) => journey(element).pages[0]!.routes!;
   const routesJson = (element: DatumFormBuilderElement): string => JSON.stringify(startRoutes(element));
-  const toSelect = (element: DatumFormBuilderElement): HTMLSelectElement => logic(element).querySelector<HTMLSelectElement>("[data-logic-to]")!;
+  const toSelect = (element: DatumFormBuilderElement): HTMLSelectElement =>
+    logic(element).querySelector<HTMLSelectElement>("[data-logic-to]")!;
   const optionValues = (select: HTMLSelectElement): string[] => [...select.options].map((option) => option.value);
   const words = (node: Element | null): string => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
   /** Undoes once on the journey's controller; the history holds nothing more when a second undo leaves the journey as the first did. */
@@ -868,7 +966,10 @@ describe("Go to rules in the Logic workspace", () => {
 
   it("lists a journey's rules with the form's, one with no condition too, each opening in this editor instead of the designer", async () => {
     const element = await mountJourneyLogic();
-    expect([0, 1].map((index) => words(routeCard(element, index)))).toEqual(["Go to News when Subscribe is ticked", "Go to Plain always"]);
+    expect([0, 1].map((index) => words(routeCard(element, index)))).toEqual([
+      "Go to News when Subscribe is ticked",
+      "Go to Plain always"
+    ]);
     expect(logic(element).querySelector("[data-logic-open-doc]")).toBeNull();
     expect(logic(element).querySelector('[data-logic-filter="journeys"] .filter-count')!.textContent).toBe("2");
     expect(routeCard(element, 0).classList.contains("rule--readonly")).toBe(false);
@@ -945,7 +1046,7 @@ describe("Go to rules in the Logic workspace", () => {
     routeCard(element, 0).click();
     toSelect(element).value = "plain";
     fire(toSelect(element), "change");
-    type(element, "country = \"CA\"");
+    type(element, 'country = "CA"');
     apply(element).click();
     expect(startRoutes(element)[0]).toEqual({ when: 'country = "CA"', to: "plain" });
     undone = undoOnce(element);
@@ -964,7 +1065,9 @@ describe("Go to rules in the Logic workspace", () => {
     expect(words(logic(element).querySelector("[data-logic-order]"))).toContain("Tried 2nd of 2 from this step");
     expect(logic(element).querySelector<HTMLButtonElement>('[data-logic-move="1"]')!.disabled).toBe(true);
     expect(logic(element).querySelector<HTMLButtonElement>('[data-logic-move="-1"]')!.disabled).toBe(false);
-    expect(logic(element).querySelector(`[data-logic-rule="journeys:flow:start:route:1"]`)!.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      logic(element).querySelector(`[data-logic-rule="journeys:flow:start:route:1"]`)!.getAttribute("aria-pressed")
+    ).toBe("true");
     const undone = undoOnce(element);
     expect(JSON.stringify(startRoutes(element))).toBe(before);
     expect(undone.afterSecond).toBe(undone.afterFirst);
@@ -1012,7 +1115,11 @@ describe("Go to rules in the Logic workspace", () => {
     await until(() => box(element));
     type(element, "not(subscribe)");
     apply(element).click();
-    expect(startRoutes(element)).toEqual([{ when: subscribed, to: "news" }, { when: "not(subscribe)", to: "plain" }, { to: "plain" }]);
+    expect(startRoutes(element)).toEqual([
+      { when: subscribed, to: "news" },
+      { when: "not(subscribe)", to: "plain" },
+      { to: "plain" }
+    ]);
     // Saved: the editor is the rule's own now, third of three... second of three.
     expect(words(logic(element).querySelector("[data-logic-from-fixed]"))).toBe("Start");
     expect(words(logic(element).querySelector("[data-logic-order]"))).toContain("Tried 2nd of 3 from this step");
@@ -1035,7 +1142,10 @@ describe("Go to rules in the Logic workspace", () => {
     toSelect(element).value = "$end";
     fire(toSelect(element), "change");
     apply(element).click();
-    expect(startRoutes(element).map((route) => [route.to, route.when === undefined ? "always" : "when"])).toEqual([["news", "when"], ["$end", "always"]]);
+    expect(startRoutes(element).map((route) => [route.to, route.when === undefined ? "always" : "when"])).toEqual([
+      ["news", "when"],
+      ["$end", "always"]
+    ]);
   });
 
   it("removes a rule as one undo step, and says so", async () => {
@@ -1067,7 +1177,11 @@ describe("Go to rules in the Logic workspace", () => {
   });
 
   /** The journey of the first describe with other routes on its first step, and extra steps after the others. */
-  async function mountWith(routes: unknown[], extra: unknown[] = [], attributes: Record<string, string> = {}): Promise<DatumFormBuilderElement> {
+  async function mountWith(
+    routes: unknown[],
+    extra: unknown[] = [],
+    attributes: Record<string, string> = {}
+  ): Promise<DatumFormBuilderElement> {
     const element = document.createElement("datum-form-builder");
     element.setAttribute("features", "-pdf");
     for (const [name, value] of Object.entries(attributes)) {
@@ -1102,7 +1216,13 @@ describe("Go to rules in the Logic workspace", () => {
     const element = await mountJourneyLogic();
     const form = element.builder!.controller;
     form.setProperties([{ componentId: "fullName", propertyPath: "label", value: "Name X" }]);
-    const label = (): unknown => (form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as Record<string, unknown>).label;
+    const label = (): unknown =>
+      (
+        form.snapshot().children!.content!.find((node) => node.id === "fullName")!.configuration as Record<
+          string,
+          unknown
+        >
+      ).label;
     const before = routesJson(element);
     routeCard(element, 0).click();
     type(element, "not(subscribe)");
@@ -1147,12 +1267,18 @@ describe("Go to rules in the Logic workspace", () => {
   });
 
   it("takes up the journeys when the Journeys mode arrives after the surface looked", async () => {
-    const element = await mountWith([{ when: subscribed, to: "news" }, { to: "plain" }], [], { features: "-pdf -journeys" });
+    const element = await mountWith([{ when: subscribed, to: "news" }, { to: "plain" }], [], {
+      features: "-pdf -journeys"
+    });
     // No mode yet: the rules are listed as the definition has them, read-only, and New rule has no Go to a step.
     expect(element.journeyMode).toBeUndefined();
     expect(routeCard(element, 0).classList.contains("rule--readonly")).toBe(true);
     element.setAttribute("features", "-pdf");
-    await until(() => element.journeyMode !== undefined && !logic(element).querySelector('[data-logic-rule^="journeys:"].rule--readonly'));
+    await until(
+      () =>
+        element.journeyMode !== undefined &&
+        !logic(element).querySelector('[data-logic-rule^="journeys:"].rule--readonly')
+    );
     logic(element).querySelector<HTMLButtonElement>("[data-logic-new]")!.click();
     expect(logic(element).querySelector('[data-logic-new-kind="route"]')).not.toBeNull();
     // And editable: a click opens the editor, which writes.
@@ -1164,7 +1290,14 @@ describe("Go to rules in the Logic workspace", () => {
   });
 
   it("offers no step to leave from a review step or an exit step: the path takes no rule from either", async () => {
-    const element = await mountWith([{ to: "plain" }], [{ id: "check", kind: "review" }, { id: "bye", kind: "exit", title: "Bye" }, { id: "after", title: "After", components: ["phone"] }]);
+    const element = await mountWith(
+      [{ to: "plain" }],
+      [
+        { id: "check", kind: "review" },
+        { id: "bye", kind: "exit", title: "Bye" },
+        { id: "after", title: "After", components: ["phone"] }
+      ]
+    );
     await until(() => !logic(element).querySelector('[data-logic-rule^="journeys:"].rule--readonly'));
     logic(element).querySelector<HTMLButtonElement>("[data-logic-new]")!.click();
     logic(element).querySelector<HTMLButtonElement>('[data-logic-new-kind="route"]')!.click();
@@ -1232,8 +1365,14 @@ describe("Go to rules in the Logic workspace", () => {
   it("lists the rules read-only, with the button to the designer, for a surface the Journeys mode has no host for", async () => {
     const element = await mountJourneyLogic();
     // A surface over another controller: no mode registered a host under it, so it lists the definition's journeys as it always did.
-    const bare = document.createElement("datum-builder-logic") as HTMLElement & { controller: unknown; definition: unknown };
-    bare.controller = new BuilderController({ componentTypes: [], initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } } });
+    const bare = document.createElement("datum-builder-logic") as HTMLElement & {
+      controller: unknown;
+      definition: unknown;
+    };
+    bare.controller = new BuilderController({
+      componentTypes: [],
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+    });
     bare.definition = () => journeyDefinition();
     document.body.append(bare);
     const root = bare.shadowRoot!;

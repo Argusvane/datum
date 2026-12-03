@@ -58,7 +58,10 @@ export function tarEntry(path, data, mtime) {
   if (split !== undefined) return Buffer.concat([header({ ...split, size: data.length, mtime }), padded(data)]);
   const pax = Buffer.from(paxRecord("path", path), "utf8");
   // The name of the entry itself is a truncation: a reader that knows pax takes the path from the record.
-  const short = Buffer.from(path, "utf8").subarray(-100).toString("utf8").replace(/^[^/]*\//, "");
+  const short = Buffer.from(path, "utf8")
+    .subarray(-100)
+    .toString("utf8")
+    .replace(/^[^/]*\//, "");
   return Buffer.concat([
     header({ name: "PaxHeader", size: pax.length, mtime, type: "x" }),
     padded(pax),

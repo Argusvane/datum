@@ -4,7 +4,12 @@
  * behind the mode's chrome is testable under Node. `createPdfBuilderMode` draws it.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
-import { readPdfConfiguration, validatePdfLayout, type PdfConfiguration, type PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
+import {
+  readPdfConfiguration,
+  validatePdfLayout,
+  type PdfConfiguration,
+  type PdfLayoutDocument
+} from "../../core/schema/pdf-layout.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutsOf, replacePdfLayout } from "./layout-catalog.js";
 
 export interface PdfModeSeed {
@@ -23,7 +28,11 @@ export interface PdfModeSeed {
  * `unusable` says which and why ("paper: areas[0] … needs a rect …"), so the mode can tell the
  * author on every seed, the first included: a definition saved from here no longer has them.
  */
-export function seededPdfConfiguration(seed: PdfModeSeed): { configuration: PdfConfiguration; dropped: number; unusable: string[] } {
+export function seededPdfConfiguration(seed: PdfModeSeed): {
+  configuration: PdfConfiguration;
+  dropped: number;
+  unusable: string[];
+} {
   const declared = seed.pdf;
   const layouts = readPdfConfiguration({ pdf: declared });
   const declaredLayouts: unknown[] = Array.isArray(declared?.layouts) ? declared.layouts : [];
@@ -31,7 +40,10 @@ export function seededPdfConfiguration(seed: PdfModeSeed): { configuration: PdfC
   declaredLayouts.forEach((layout, index) => {
     const problems = validatePdfLayout(layout);
     if (problems.length > 0) {
-      const id = typeof (layout as { id?: unknown } | null)?.id === "string" && (layout as { id: string }).id !== "" ? (layout as { id: string }).id : `#${index + 1}`;
+      const id =
+        typeof (layout as { id?: unknown } | null)?.id === "string" && (layout as { id: string }).id !== ""
+          ? (layout as { id: string }).id
+          : `#${index + 1}`;
       unusable.push(`${id}: ${problems.join("; ")}`);
     }
   });
@@ -143,7 +155,8 @@ export class PdfModeModel {
     const sameLayout = before !== undefined && after !== undefined && !moved;
     const sansName = (layout: PdfLayoutDocument): string => JSON.stringify({ ...layout, name: undefined });
     const structural = sameLayout && sansName(before) !== sansName(after);
-    const renamed = sameLayout && !structural && JSON.stringify(before.name ?? null) !== JSON.stringify(after.name ?? null);
+    const renamed =
+      sameLayout && !structural && JSON.stringify(before.name ?? null) !== JSON.stringify(after.name ?? null);
     return { before, after, rebuild: moved || structural, renamed };
   }
 
@@ -155,7 +168,10 @@ export class PdfModeModel {
    * and `ready` would then describe a layout the canvas does not show. Returns the pinned id.
    */
   public pinShown(): string | undefined {
-    if (this.layoutIdValue === undefined || !pdfLayoutsOf(this.pdfValue).some((layout) => layout.id === this.layoutIdValue)) {
+    if (
+      this.layoutIdValue === undefined ||
+      !pdfLayoutsOf(this.pdfValue).some((layout) => layout.id === this.layoutIdValue)
+    ) {
       this.layoutIdValue = this.selected()?.id;
       this.pinnedOnly = this.layoutIdValue !== undefined;
     }
@@ -180,13 +196,21 @@ export class PdfModeModel {
    * with `declareDefault: false`, since opening a layout is no edit and must not write a
    * default the definition lacks (see `replacePdfLayout`).
    */
-  public replaceQuietly(id: string, layout: PdfLayoutDocument, options: { declareDefault?: boolean | undefined } = {}): void {
+  public replaceQuietly(
+    id: string,
+    layout: PdfLayoutDocument,
+    options: { declareDefault?: boolean | undefined } = {}
+  ): void {
     const onPage = this.selected()?.id === id;
     if (onPage) {
       this.pinShown();
     }
     const current = pdfLayoutsOf(this.pdfValue).find((entry) => entry.id === id);
-    if (current !== undefined && options.declareDefault === false && JSON.stringify(current) === JSON.stringify(layout)) {
+    if (
+      current !== undefined &&
+      options.declareDefault === false &&
+      JSON.stringify(current) === JSON.stringify(layout)
+    ) {
       // Handed back as the catalog holds it (a layout opened): nothing is written, so the
       // configuration stays the object, and the bytes, it was.
       return;

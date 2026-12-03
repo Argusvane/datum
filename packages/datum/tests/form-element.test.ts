@@ -26,7 +26,23 @@ import "./fixtures/acme-theme-bundle.js";
 
 import { mount, paintedForm, sampleDefinition, until, withEngineWords } from "./helpers.js";
 import { createDatumBinding } from "../../../engine/form-engine/render/live/renderer.js";
-import { box, control, describedBy, headingText, inSummary, inputOf, invalidIds, noticeOf, receiptsTitled, selectOf, standsBefore, statusLinesSaying, summaryCopies, summaryOf, type } from "./live-dom.js";
+import {
+  box,
+  control,
+  describedBy,
+  headingText,
+  inSummary,
+  inputOf,
+  invalidIds,
+  noticeOf,
+  receiptsTitled,
+  selectOf,
+  standsBefore,
+  statusLinesSaying,
+  summaryCopies,
+  summaryOf,
+  type
+} from "./live-dom.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
 
 const COUNTRIES = [
@@ -116,7 +132,13 @@ describe("<datum-form>", () => {
   });
 
   it("loads the definition from src", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify(sampleDefinition()), { status: 200, headers: { "content-type": "application/json" } }));
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify(sampleDefinition()), {
+          status: 200,
+          headers: { "content-type": "application/json" }
+        })
+    );
     vi.stubGlobal("fetch", fetchMock);
     const element = mount((el) => {
       el.setAttribute("src", "/forms/sample.json");
@@ -161,9 +183,15 @@ describe("<datum-form>", () => {
 
   it("words a validation error from the page's messages over the form's, and from the form's for a code the page leaves out", async () => {
     const definition = sampleDefinition();
-    definition.root.configuration = { ...(definition.root.configuration as object), messages: { required: "The form says: needed." } };
+    definition.root.configuration = {
+      ...(definition.root.configuration as object),
+      messages: { required: "The form says: needed." }
+    };
     const fullName = definition.root.children!.content!.find((node) => node.id === "fullName")!;
-    fullName.configuration = { ...(fullName.configuration as object), messages: { required: "The field says: your name." } };
+    fullName.configuration = {
+      ...(fullName.configuration as object),
+      messages: { required: "The field says: your name." }
+    };
     const element = mount((el) => {
       el.messages = { required: "The page says: required." };
       el.definition = definition;
@@ -201,7 +229,9 @@ describe("<datum-form>", () => {
     form.querySelector<HTMLElement>('[data-button-action="submit"]')!.click();
     await until(() => submits.length === 1);
     expect(submits[0]!.accepted).toBe(false);
-    expect(submits[0]!.errors.some((error) => error.code === "required" && error.componentId === "fullName")).toBe(true);
+    expect(submits[0]!.errors.some((error) => error.code === "required" && error.componentId === "fullName")).toBe(
+      true
+    );
     // The element acted on the submit itself; the raw engine event did not leak out.
     expect(rawActions).toEqual([]);
 
@@ -313,7 +343,8 @@ describe("<datum-form>", () => {
 
     // Nowhere to deliver it: an error of the form's own, listed in the summary, which takes focus.
     element.setErrors([{ code: "delivery.failed", message: "The form could not be sent." }]);
-    const formError = () => [...(summaryOf(form)?.querySelectorAll("li") ?? [])].find((item) => item.querySelector("a") === null);
+    const formError = () =>
+      [...(summaryOf(form)?.querySelectorAll("li") ?? [])].find((item) => item.querySelector("a") === null);
     await until(() => formError());
     expect(formError()!.textContent?.trim()).toBe("The form could not be sent.");
     expect(control(form, "fullName")!.getAttribute("aria-invalid")).toBe("false");
@@ -427,7 +458,10 @@ describe("<datum-form>", () => {
 
   it("frames the form from the frame attribute as a default, fixed when asked, chrome.frame winning", async () => {
     const authored = sampleDefinition();
-    authored.root.configuration = { ...(authored.root.configuration as Record<string, unknown>), chrome: { frame: "outlined" } };
+    authored.root.configuration = {
+      ...(authored.root.configuration as Record<string, unknown>),
+      chrome: { frame: "outlined" }
+    };
     const element = mount((el) => {
       el.setAttribute("frame", "paper");
       el.definition = authored;
@@ -451,7 +485,10 @@ describe("<datum-form>", () => {
 
   it("merges language-switcher, frame and frame-fixed into a chrome the page sets, chrome winning where both give the setting", async () => {
     const authored = sampleDefinition();
-    authored.root.configuration = { ...(authored.root.configuration as Record<string, unknown>), chrome: { frame: "outlined" } };
+    authored.root.configuration = {
+      ...(authored.root.configuration as Record<string, unknown>),
+      chrome: { frame: "outlined" }
+    };
     const element = mount((el) => {
       el.setAttribute("language-switcher", "");
       el.setAttribute("frame", "paper");
@@ -462,9 +499,17 @@ describe("<datum-form>", () => {
     const frame = () => form.querySelector("form")?.getAttribute("data-frame");
     // chrome names no switcher and no frame: the attributes add theirs. The frame is a default
     // the author's own pick (outlined) beats, as it is with no chrome.
-    await until(() => form.querySelector('[data-chrome-part="heading"]') !== null && form.querySelector("[data-locale-switch]") !== null);
+    await until(
+      () =>
+        form.querySelector('[data-chrome-part="heading"]') !== null &&
+        form.querySelector("[data-locale-switch]") !== null
+    );
     expect(form.querySelectorAll("[data-locale-switch]")).toHaveLength(1);
-    expect(form.querySelector('[data-chrome-part="heading"]')!.compareDocumentPosition(form.querySelector("[data-locale-switch]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      form
+        .querySelector('[data-chrome-part="heading"]')!
+        .compareDocumentPosition(form.querySelector("[data-locale-switch]")!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     await until(() => frame() === "outlined");
     // frame-fixed still makes the attribute's frame win over the author's.
     element.setAttribute("frame-fixed", "");
@@ -486,7 +531,14 @@ describe("<datum-form>", () => {
       ...(authored.root.configuration as Record<string, unknown>),
       chrome: {
         header: [
-          { id: "brand", type: "group", parts: [{ id: "logo", type: "image", src: "/logo.svg", alt: "Acme" }, { id: "switcher", type: "language-switcher" }] },
+          {
+            id: "brand",
+            type: "group",
+            parts: [
+              { id: "logo", type: "image", src: "/logo.svg", alt: "Acme" },
+              { id: "switcher", type: "language-switcher" }
+            ]
+          },
           { id: "title", type: "form-title" }
         ]
       }
@@ -501,10 +553,18 @@ describe("<datum-form>", () => {
     expect(form.querySelectorAll("[data-locale-switch]")).toHaveLength(1);
     // The page's short form fills the author's slot rather than adding a second switcher.
     element.languageSwitcher = true;
-    await until(() => form.querySelectorAll("[data-locale-switch]").length === 1 && form.querySelector('[data-chrome-part="image"]') !== null);
+    await until(
+      () =>
+        form.querySelectorAll("[data-locale-switch]").length === 1 &&
+        form.querySelector('[data-chrome-part="image"]') !== null
+    );
     expect(form.querySelectorAll("[data-locale-switch]")).toHaveLength(1);
     // It stays in the author's group, beside the logo.
-    expect(form.querySelector('[data-chrome-part="image"]')!.parentElement!.contains(form.querySelector("[data-locale-switch]"))).toBe(true);
+    expect(
+      form
+        .querySelector('[data-chrome-part="image"]')!
+        .parentElement!.contains(form.querySelector("[data-locale-switch]"))
+    ).toBe(true);
   });
 
   it("accepts any locale string when the form declares none", async () => {
@@ -543,7 +603,9 @@ describe("<datum-form>", () => {
       });
       await paintedForm(element);
       const applied: string[] = [];
-      element.addEventListener("datum-locale-applied", (event) => applied.push((event as CustomEvent<{ locale: string }>).detail.locale));
+      element.addEventListener("datum-locale-applied", (event) =>
+        applied.push((event as CustomEvent<{ locale: string }>).detail.locale)
+      );
       element.locale = "FR";
       await until(() => element.activeLocale === "fr-CA");
       expect(element.locale).toBe("FR");
@@ -572,9 +634,9 @@ describe("<datum-form>", () => {
       const open = mount((el) => {
         el.setAttribute("locale", "auto");
         {
-        const { localization: _none, ...rest } = sampleDefinition();
-        el.definition = rest;
-      }
+          const { localization: _none, ...rest } = sampleDefinition();
+          el.definition = rest;
+        }
       });
       await paintedForm(open);
       await until(() => open.runtime!.state().locale === "de-DE");
@@ -736,7 +798,13 @@ describe("<datum-form> PDFs", () => {
         abiVersion: "1.0.0",
         render: async (request: unknown) => {
           seen.push(request);
-          return { bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" };
+          return {
+            bytes: new TextEncoder().encode("%PDF-fake"),
+            pageCount: 1,
+            pages: [],
+            warnings: [],
+            providerId: "fake"
+          };
         }
       }
     } as unknown as import("../src/pdf.js").DatumPdfSupport;
@@ -800,7 +868,12 @@ describe("<datum-form> PDFs", () => {
       id,
       kind: "generated" as const,
       ...(when ? { when } : {}),
-      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "t", type: "pdf-text", configuration: { text: id } }] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: { body: [{ id: "t", type: "pdf-text", configuration: { text: id } }] }
+      }
     });
     const element = mount((el) => {
       el.definition = {
@@ -815,10 +888,7 @@ describe("<datum-form> PDFs", () => {
           }
         },
         pdf: {
-          layouts: [
-            layout("standard"),
-            layout("alternate", 'fullName = "Other"')
-          ],
+          layouts: [layout("standard"), layout("alternate", 'fullName = "Other"')],
           defaultLayoutId: "standard"
         }
       };
@@ -859,7 +929,15 @@ describe("<datum-form> PDFs", () => {
   });
 
   it("signs through pdfSigner: the handoff reaches the signer, the completed bytes download, datum-pdf carries the signature", async () => {
-    const HANDOFF = { field: "Signature1", byteRange: [0, 10, 20, 5], digest: "ZGlnZXN0", toBeSigned: "dG8tYmUtc2lnbmVk", toBeSignedDigest: "dGJzLWRpZ2VzdA==", signatureAlgorithm: "RSASSA-PKCS1-v1_5-SHA256", subFilter: "ETSI.CAdES.detached" };
+    const HANDOFF = {
+      field: "Signature1",
+      byteRange: [0, 10, 20, 5],
+      digest: "ZGlnZXN0",
+      toBeSigned: "dG8tYmUtc2lnbmVk",
+      toBeSignedDigest: "dGJzLWRpZ2VzdA==",
+      signatureAlgorithm: "RSASSA-PKCS1-v1_5-SHA256",
+      subFilter: "ETSI.CAdES.detached"
+    };
     const seen: Array<{ op?: string; signature?: unknown; signing?: { value?: string; certificates?: string[] } }> = [];
     const support = {
       provider: {
@@ -867,11 +945,24 @@ describe("<datum-form> PDFs", () => {
         abiVersion: "1.0.0",
         render: async (request: { signature?: unknown }) => {
           seen.push({ op: "render", signature: request.signature });
-          return { bytes: new TextEncoder().encode("%PDF-prepared"), pageCount: 1, pages: [], warnings: [], providerId: "fake", ...(request.signature ? { signing: HANDOFF } : {}) };
+          return {
+            bytes: new TextEncoder().encode("%PDF-prepared"),
+            pageCount: 1,
+            pages: [],
+            warnings: [],
+            providerId: "fake",
+            ...(request.signature ? { signing: HANDOFF } : {})
+          };
         },
         complete: async (request: { signing: { value?: string; certificates?: string[] } }) => {
           seen.push({ op: "complete", signing: request.signing });
-          return { bytes: new TextEncoder().encode("%PDF-signed"), field: "Signature1", cms: "Y21z", timestamped: false, providerId: "fake" };
+          return {
+            bytes: new TextEncoder().encode("%PDF-signed"),
+            field: "Signature1",
+            cms: "Y21z",
+            timestamped: false,
+            providerId: "fake"
+          };
         }
       }
     } as unknown as import("../src/pdf.js").DatumPdfSupport;
@@ -898,7 +989,13 @@ describe("<datum-form> PDFs", () => {
     element.addEventListener("datum-pdf", (event) => event.preventDefault());
     const download = await element.downloadPdf();
     expect(new TextDecoder().decode(download.bytes)).toBe("%PDF-signed");
-    expect(download.signature).toEqual({ field: "Signature1", algorithm: "RSASSA-PKCS1-v1_5-SHA256", subFilter: "ETSI.CAdES.detached", certificates: ["Y2VydA=="], timestamped: false });
+    expect(download.signature).toEqual({
+      field: "Signature1",
+      algorithm: "RSASSA-PKCS1-v1_5-SHA256",
+      subFilter: "ETSI.CAdES.detached",
+      certificates: ["Y2VydA=="],
+      timestamped: false
+    });
     expect(pdfs[0]?.signature?.field).toBe("Signature1");
     expect(calls).toEqual([["to-be-signed", "RSASSA-PKCS1-v1_5-SHA256"]]);
     expect(seen[0]?.signature).toEqual({ reason: "Approved", certificates: ["Y2VydA=="] });
@@ -924,7 +1021,12 @@ describe("<datum-form> PDFs", () => {
         ...sampleDefinition(),
         root: {
           ...sampleDefinition().root,
-          children: { content: [...(sampleDefinition().root.children?.content ?? []), { id: "stars", type: "rating", configuration: { label: "Stars" } }] }
+          children: {
+            content: [
+              ...(sampleDefinition().root.children?.content ?? []),
+              { id: "stars", type: "rating", configuration: { label: "Stars" } }
+            ]
+          }
         }
       };
       el.values = { fullName: "Ada Lovelace", stars: 4 };
@@ -934,7 +1036,9 @@ describe("<datum-form> PDFs", () => {
 
     // Unset: the type the page never defined a rendition for is drawn generically, with a warning.
     const warned = await element.renderPdf();
-    expect(warned.warnings).toContainEqual(expect.objectContaining({ code: "component.unknown", componentId: "stars" }));
+    expect(warned.warnings).toContainEqual(
+      expect.objectContaining({ code: "component.unknown", componentId: "stars" })
+    );
     expect(JSON.stringify(seen[0])).toContain("Stars");
 
     element.setAttribute("pdf-unknown-components", "fail");
@@ -942,7 +1046,11 @@ describe("<datum-form> PDFs", () => {
     await expect(element.renderPdf()).rejects.toMatchObject({ code: "unknown_component" });
     expect(seen).toHaveLength(1);
     // A per-call policy wins over the attribute.
-    expect((await element.renderPdf({ unknownComponents: "ignore" })).warnings.some((warning) => warning.code === "component.unknown")).toBe(false);
+    expect(
+      (await element.renderPdf({ unknownComponents: "ignore" })).warnings.some(
+        (warning) => warning.code === "component.unknown"
+      )
+    ).toBe(false);
 
     const errors = listen<DatumErrorDetail>(element, "datum-error");
     element.setAttribute("pdf-unknown-components", "shrug");
@@ -986,7 +1094,13 @@ describe("<datum-form> PDFs", () => {
             id: "stars",
             render: (_node, context) => {
               const ctx = context as { nextId(): string; value: { text: string } };
-              return [{ id: ctx.nextId(), kind: "paragraph", runs: [{ text: `${"*".repeat(Number(ctx.value.text))} (${ctx.value.text})` }] }];
+              return [
+                {
+                  id: ctx.nextId(),
+                  kind: "paragraph",
+                  runs: [{ text: `${"*".repeat(Number(ctx.value.text))} (${ctx.value.text})` }]
+                }
+              ];
             }
           }
         ]
@@ -998,7 +1112,12 @@ describe("<datum-form> PDFs", () => {
         ...sampleDefinition(),
         root: {
           ...sampleDefinition().root,
-          children: { content: [...(sampleDefinition().root.children?.content ?? []), { id: "stars", type: "rating", configuration: { label: "Stars" } }] }
+          children: {
+            content: [
+              ...(sampleDefinition().root.children?.content ?? []),
+              { id: "stars", type: "rating", configuration: { label: "Stars" } }
+            ]
+          }
         }
       };
       el.values = { fullName: "Ada Lovelace", stars: 4 };
@@ -1096,7 +1215,9 @@ describe("<datum-form> sandboxed validation", () => {
     await until(() => element.values.fullName === "Ada");
     const rejected = await submitted(element);
     expect(rejected.accepted).toBe(false);
-    expect(rejected.errors).toMatchObject([{ code: "custom.fullNameIncomplete", componentId: "fullName", source: "custom" }]);
+    expect(rejected.errors).toMatchObject([
+      { code: "custom.fullNameIncomplete", componentId: "fullName", source: "custom" }
+    ]);
     await until(() => describedBy(control(form, "fullName")) === "Enter your first and last name.");
     expect(injected).toMatchObject([{ formId: "sample-form", values: { fullName: "Ada" }, locale: "en" }]);
 
@@ -1104,7 +1225,9 @@ describe("<datum-form> sandboxed validation", () => {
     type(control(form, "fullName")!, "Ada Lovelace");
     await until(() => element.values.fullName === "Ada Lovelace");
     runtime.setValue("country", "US");
-    expect((await submitted(element)).errors).toMatchObject([{ code: "custom.countryNotAllowed", componentId: "country" }]);
+    expect((await submitted(element)).errors).toMatchObject([
+      { code: "custom.countryNotAllowed", componentId: "country" }
+    ]);
 
     // Accepted: the submission holds the sanitized values, keys the form does not define gone.
     runtime.setValue("country", "CA");
@@ -1195,10 +1318,12 @@ describe("<datum-form> sandboxed validation", () => {
 
   it("waits for a sandbox still arriving, and fails closed when it never does", async () => {
     // A promise of a host is enough to build the form with a sandbox stage: the submit waits.
-    let arrive!: (host: Awaited<ReturnType<typeof import("../src/wasm.js")["createWasmValidationHost"]>>) => void;
-    const arriving = new Promise<Awaited<ReturnType<typeof import("../src/wasm.js")["createWasmValidationHost"]>>>((resolve) => {
-      arrive = resolve;
-    });
+    let arrive!: (host: Awaited<ReturnType<(typeof import("../src/wasm.js"))["createWasmValidationHost"]>>) => void;
+    const arriving = new Promise<Awaited<ReturnType<(typeof import("../src/wasm.js"))["createWasmValidationHost"]>>>(
+      (resolve) => {
+        arrive = resolve;
+      }
+    );
     const element = mount((el) => {
       el.dataSources = { countries: COUNTRIES };
       el.wasmValidationHost = arriving;
@@ -1430,7 +1555,10 @@ describe("<datum-form> a submission in flight", () => {
   it("words the status line from texts, per locale, through the attribute or the property", async () => {
     const element = mount((el) => {
       el.dataSources = { countries: COUNTRIES };
-      el.setAttribute("texts", JSON.stringify({ submitting: { default: "Sending…", locales: { "fr-CA": "Envoi en cours…" } } }));
+      el.setAttribute(
+        "texts",
+        JSON.stringify({ submitting: { default: "Sending…", locales: { "fr-CA": "Envoi en cours…" } } })
+      );
       el.setAttribute("locale", "fr-CA");
       el.definition = sampleDefinition();
     });
@@ -1508,7 +1636,9 @@ describe("<datum-form> a submission in flight", () => {
 
     // An end that is not one: reported, the placement left as it was.
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     element.setAttribute("submitting-placement", "middle");
     expect(errors[0]).toContain('not "middle"');
     expect(element.submittingPlacement).toEqual(["bottom"]);
@@ -1544,7 +1674,9 @@ describe("<datum-form> a submission in flight", () => {
     await until(() => summaryCopies(form).length === 1);
     expect(standsBefore(box(form, "fullName"), summaryCopies(form)[0]!)).toBe(true);
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     element.setAttribute("error-summary", "sideways");
     await until(() => errors.length === 1);
     expect(errors[0]).toContain('error-summary lists "top" and/or "bottom", or "none"');
@@ -1564,7 +1696,9 @@ describe("<datum-form> a submission in flight", () => {
     element.setNotice({
       title: { default: "Application received", locales: { "fr-CA": "Demande reçue" } },
       message: "Keep this number for your records.",
-      details: [{ label: { default: "Confirmation number", locales: { "fr-CA": "Numéro de confirmation" } }, value: "GC-48213" }]
+      details: [
+        { label: { default: "Confirmation number", locales: { "fr-CA": "Numéro de confirmation" } }, value: "GC-48213" }
+      ]
     });
     expect(element.notice?.details?.[0]?.value).toBe("GC-48213");
     await until(() => noticeOf(form));
@@ -1689,14 +1823,23 @@ describe("<datum-form> signing", () => {
     definition.root.children = {
       content: [
         ...(definition.root.children?.content ?? []),
-        { id: "sign", type: "button", configuration: { label: "Submit with passkey", action: "submit", signature: "webauthn" } }
+        {
+          id: "sign",
+          type: "button",
+          configuration: { label: "Submit with passkey", action: "submit", signature: "webauthn" }
+        }
       ]
     };
     return definition;
   }
 
   it("a button's signature option signs through the provider of that id, and the format the page set shapes the result", async () => {
-    const requests: Array<{ canonical: string; signWith?: string; trigger?: { componentId?: string }; format: { scope: string; placement: string } }> = [];
+    const requests: Array<{
+      canonical: string;
+      signWith?: string;
+      trigger?: { componentId?: string };
+      format: { scope: string; placement: string };
+    }> = [];
     const passkey = {
       id: "webauthn",
       sign: async (request: (typeof requests)[number]) => {
@@ -1714,7 +1857,9 @@ describe("<datum-form> signing", () => {
     const form = await paintedForm(element);
     const submits = listen<DatumFormSubmitDetail>(element, "datum-submit");
     expect(element.signing).toEqual({ scope: "values" });
-    expect(box(form, "sign").querySelector("[data-button-signature]")?.getAttribute("data-button-signature")).toBe("webauthn");
+    expect(box(form, "sign").querySelector("[data-button-signature]")?.getAttribute("data-button-signature")).toBe(
+      "webauthn"
+    );
 
     // The plain submit button signs nothing: the embed's mode does not force it.
     form.querySelector<HTMLElement>('[data-button-action="submit"]:not([data-button-signature])')!.click();
@@ -1727,9 +1872,21 @@ describe("<datum-form> signing", () => {
     form.querySelector<HTMLElement>('[data-button-signature="webauthn"]')!.click();
     await until(() => submits.length === 2);
     expect(submits[1]!.accepted).toBe(true);
-    expect(submits[1]!.submission?.signatures).toEqual([{ signature: "sig", algorithm: "webauthn-es256", signedAt: 1, participantId: "submitter", format: { scope: "values", placement: "embedded", digest: "sha-256", canonicalization: "jcs" } }]);
+    expect(submits[1]!.submission?.signatures).toEqual([
+      {
+        signature: "sig",
+        algorithm: "webauthn-es256",
+        signedAt: 1,
+        participantId: "submitter",
+        format: { scope: "values", placement: "embedded", digest: "sha-256", canonicalization: "jcs" }
+      }
+    ]);
     expect(submits[1]!.signed).toBeUndefined();
-    expect(requests[0]).toMatchObject({ signWith: "webauthn", trigger: { componentId: "sign" }, format: { scope: "values", placement: "embedded" } });
+    expect(requests[0]).toMatchObject({
+      signWith: "webauthn",
+      trigger: { componentId: "sign" },
+      format: { scope: "values", placement: "embedded" }
+    });
     expect(JSON.parse(requests[0]!.canonical)).toMatchObject({ fullName: "Ada Lovelace" });
 
     // The wrapper placement leaves the envelope untouched and hands the signed document over.
@@ -1741,7 +1898,10 @@ describe("<datum-form> signing", () => {
     shadow.querySelector<HTMLElement>('[data-button-signature="webauthn"]')!.click();
     await until(() => submits.length === 3);
     expect(submits[2]!.submission?.signatures).toBeUndefined();
-    expect(submits[2]!.signed).toMatchObject({ format: { scope: "values", placement: "wrapper" }, payload: { submission: { values: { fullName: "Ada Lovelace" } } } });
+    expect(submits[2]!.signed).toMatchObject({
+      format: { scope: "values", placement: "wrapper" },
+      payload: { submission: { values: { fullName: "Ada Lovelace" } } }
+    });
     expect(submits[2]!.signed?.signatures).toHaveLength(1);
 
     // No provider of that id: refused as a missing provider, never silently unsigned.
@@ -1759,7 +1919,10 @@ describe("<datum-form> signing", () => {
       el.dataSources = { countries: COUNTRIES };
       el.definition = sampleDefinition();
       el.values = { fullName: "Ada Lovelace" };
-      el.signingProvider = { id: "stamp", sign: async () => [{ signature: "s", algorithm: "stamp", signedAt: 2, participantId: "p" }] };
+      el.signingProvider = {
+        id: "stamp",
+        sign: async () => [{ signature: "s", algorithm: "stamp", signedAt: 2, participantId: "p" }]
+      };
     });
     await paintedForm(element);
     const detail = await element.submit({ signWith: "stamp" });
@@ -1797,7 +1960,10 @@ describe("<datum-form> signing", () => {
     expect(submits[0]!.accepted).toBe(true);
     expect(submits[0]!.submission?.signatures?.[0]).toMatchObject({ algorithm: "site-alg", statement: "I agree." });
     expect(requests[0]).toMatchObject({ signWith: "site", statement: "I agree." });
-    expect(JSON.parse(requests[0]!.canonical)).toEqual({ document: { fullName: "Ada Lovelace" }, statement: "I agree." });
+    expect(JSON.parse(requests[0]!.canonical)).toEqual({
+      document: { fullName: "Ada Lovelace" },
+      statement: "I agree."
+    });
 
     // A button's own signature option wins for its submit.
     form.querySelector<HTMLElement>('[data-button-signature="webauthn"]')!.click();
@@ -1806,7 +1972,9 @@ describe("<datum-form> signing", () => {
 
     // submit() from script signs too; its own signWith wins.
     expect((await element.submit()).submission?.signatures?.[0]?.algorithm).toBe("site-alg");
-    expect((await element.submit({ signWith: "webauthn" })).submission?.signatures?.[0]?.algorithm).toBe("webauthn-alg");
+    expect((await element.submit({ signWith: "webauthn" })).submission?.signatures?.[0]?.algorithm).toBe(
+      "webauthn-alg"
+    );
 
     // A provider no one registered: refused, never delivered unsigned.
     element.signWith = "missing";
@@ -1837,7 +2005,8 @@ describe("<datum-form heading-level>", () => {
     });
     const form = await paintedForm(element);
     const levelOf = (text: string): string | undefined =>
-      [...form.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((heading) => heading.textContent?.trim() === text)?.tagName;
+      [...form.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((heading) => heading.textContent?.trim() === text)
+        ?.tagName;
     // The form's title sits at the level the page says. (A panel's title stays at the renderer's
     // default level for now: nested group levels do not follow heading-level yet.)
     expect(levelOf("Sample")).toBe("H2");
@@ -1856,7 +2025,12 @@ describe("<datum-form> tabs", () => {
       {
         id: "period",
         type: "tabs",
-        configuration: { tabs: [{ id: "day", label: "Past day" }, { id: "week", label: "Past week" }] },
+        configuration: {
+          tabs: [
+            { id: "day", label: "Past day" },
+            { id: "week", label: "Past week" }
+          ]
+        },
         children: {
           day: [{ id: "dayNote", type: "text", configuration: { label: "Day note" } }],
           week: [{ id: "weekNote", type: "text", configuration: { label: "Week note" } }]
@@ -1917,7 +2091,9 @@ describe("<datum-form> a theme or html block loaded from data", () => {
         }
         if (["href", "src"].includes(attribute.name)) {
           // The DOM has decoded the attribute's character references already, as a click would.
-          const scheme = (/^([a-z][a-z0-9+.-]*):/i.exec(attribute.value.replace(/[\u0000- ]/g, ""))?.[1] ?? "").toLowerCase();
+          const scheme = (
+            /^([a-z][a-z0-9+.-]*):/i.exec(attribute.value.replace(/[\u0000- ]/g, ""))?.[1] ?? ""
+          ).toLowerCase();
           if (scheme === "javascript" || scheme === "vbscript") {
             bad.push(`${element.localName}[${attribute.name}=${attribute.value.slice(0, 40)}]`);
           }
@@ -1929,7 +2105,10 @@ describe("<datum-form> a theme or html block loaded from data", () => {
 
   function withHtml(html: string): FormDefinition {
     const definition = sampleDefinition();
-    const root = definition.root as unknown as { configuration: Record<string, unknown>; children?: { content: unknown[] } };
+    const root = definition.root as unknown as {
+      configuration: Record<string, unknown>;
+      children?: { content: unknown[] };
+    };
     root.configuration.chrome = { footer: [{ id: "legal", type: "html", html }] };
     root.children!.content.push({ id: "blurb", type: "html", configuration: { content: html } });
     return definition;
@@ -1985,7 +2164,9 @@ describe("<datum-form> a theme or html block loaded from data", () => {
     const form = await paintedForm(element);
     // The host's extras (the builder canvas's chrome styles) are the renderer's own property.
     element.renderer!.extraStyles = ".x { color: red } </style><img src=x onerror=window.AUDIT_XSS=1>";
-    await until(() => Array.from(form.querySelectorAll("style")).some((style) => style.textContent?.includes(".x { color: red }")));
+    await until(() =>
+      Array.from(form.querySelectorAll("style")).some((style) => style.textContent?.includes(".x { color: red }"))
+    );
     expect(danger(form)).toEqual([]);
     expect(form.querySelectorAll("img, script")).toHaveLength(0);
     expect((window as unknown as Record<string, unknown>).AUDIT_XSS).toBeUndefined();
@@ -2007,14 +2188,28 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
 
   function countryForm(inline = false): unknown {
     return {
-      id: "ds", version: "1", schemaVersion: "1",
-      root: { id: "root", type: "form", configuration: {}, children: { content: [
-        {
-          id: "country", type: "select",
-          configuration: { label: "Country", data: { sourceId: "src" }, ...(inline ? { options: [{ value: "inline", label: "Inline author list" }] } : {}) }
-        },
-        { id: "name", type: "text", configuration: { label: "Name" } }
-      ] } }
+      id: "ds",
+      version: "1",
+      schemaVersion: "1",
+      root: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [
+            {
+              id: "country",
+              type: "select",
+              configuration: {
+                label: "Country",
+                data: { sourceId: "src" },
+                ...(inline ? { options: [{ value: "inline", label: "Inline author list" }] } : {})
+              }
+            },
+            { id: "name", type: "text", configuration: { label: "Name" } }
+          ]
+        }
+      }
     };
   }
 
@@ -2029,7 +2224,8 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
     return { element, errors, shadow: () => element.renderer!.shadowRoot! };
   }
 
-  const optionLabels = (shadow: ShadowRoot) => Array.from(shadow.querySelectorAll("select option")).map((option) => option.textContent);
+  const optionLabels = (shadow: ShadowRoot) =>
+    Array.from(shadow.querySelectorAll("select option")).map((option) => option.textContent);
 
   afterEach(() => vi.restoreAllMocks());
 
@@ -2058,7 +2254,9 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
 
   it("data-source-wait=all keeps the form back until the sources have answered", async () => {
     let answer: (items: unknown[]) => void = () => undefined;
-    const { element, shadow } = mountSource(() => new Promise<unknown[]>((resolve) => (answer = resolve)), { attributes: { "data-source-wait": "all" } });
+    const { element, shadow } = mountSource(() => new Promise<unknown[]>((resolve) => (answer = resolve)), {
+      attributes: { "data-source-wait": "all" }
+    });
     expect(element.dataSourceWait).toBe("all");
     await tick(150);
     expect(shadow().querySelector("form")).toBeNull();
@@ -2071,17 +2269,27 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
 
   it("data-source-wait=all is bounded by the timeout: the form paints with the failed source shown", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { shadow, errors } = mountSource(() => new Promise(() => undefined), { attributes: { "data-source-wait": "all", "data-source-timeout": "80" } });
+    const { shadow, errors } = mountSource(() => new Promise(() => undefined), {
+      attributes: { "data-source-wait": "all", "data-source-timeout": "80" }
+    });
     await until(() => shadow().querySelector("form"));
     expect(errors.map((e) => e.sourceId)).toContain("src");
     expect(control(shadow(), "name")).not.toBeNull();
   });
 
   it("a source that never answers fails after data-source-timeout: datum-error, a notice under the field, no options", async () => {
-    const { element, shadow, errors } = mountSource(() => new Promise(() => undefined), { attributes: { "data-source-timeout": "80" } });
+    const { element, shadow, errors } = mountSource(() => new Promise(() => undefined), {
+      attributes: { "data-source-timeout": "80" }
+    });
     expect(element.dataSourceTimeout).toBe(80);
     await until(() => shadow().querySelector("[data-source-error]"));
-    expect(errors).toEqual([expect.objectContaining({ sourceId: "src", componentId: "country", message: expect.stringContaining("did not answer within 80 ms") })]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        sourceId: "src",
+        componentId: "country",
+        message: expect.stringContaining("did not answer within 80 ms")
+      })
+    ]);
     expect(box(shadow(), "country").getAttribute("data-source")).toBe("error");
     const note = box(shadow(), "country").querySelector("[data-source-note]")!;
     expect(note.textContent).toContain("The choices could not be loaded");
@@ -2092,8 +2300,18 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
   });
 
   it.each<[string, () => unknown]>([
-    ["throws", () => () => { throw new Error("boom"); }],
-    ["rejects", () => async () => { throw new Error("rejected"); }],
+    [
+      "throws",
+      () => () => {
+        throw new Error("boom");
+      }
+    ],
+    [
+      "rejects",
+      () => async () => {
+        throw new Error("rejected");
+      }
+    ],
     ["answers null", () => () => null],
     ["answers undefined", () => () => undefined]
   ])("a loader that %s is reported and shown, and the author's inline list is not offered", async (_name, make) => {
@@ -2107,7 +2325,11 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
   });
 
   it("a remote source that answers something other than JSON is reported and shown", async () => {
-    const provider = new RemoteDataSourceProvider("remote", "https://example.test/options", async () => new Response("<html>not json</html>", { status: 200 }));
+    const provider = new RemoteDataSourceProvider(
+      "remote",
+      "https://example.test/options",
+      async () => new Response("<html>not json</html>", { status: 200 })
+    );
     const { shadow, errors } = mountSource(provider);
     await until(() => shadow().querySelector("[data-source-error]"));
     expect(errors[0]).toMatchObject({ sourceId: "src" });
@@ -2120,7 +2342,9 @@ describe("<datum-form> data sources: paint first, time out, surface", () => {
     const { shadow } = mountSource(Array.from({ length: total }, (_, i) => ({ value: `v${i}`, label: `Label ${i}` })));
     await until(() => box(shadow(), "country")?.getAttribute("data-source") === "truncated");
     expect(shadow().querySelectorAll("select option").length).toBe(MAX_DATA_SOURCE_ITEMS + 1);
-    expect(box(shadow(), "country").querySelector("[data-source-note]")?.textContent).toBe(`Showing the first ${MAX_DATA_SOURCE_ITEMS} of ${total} choices.`);
+    expect(box(shadow(), "country").querySelector("[data-source-note]")?.textContent).toBe(
+      `Showing the first ${MAX_DATA_SOURCE_ITEMS} of ${total} choices.`
+    );
     expect(warn.mock.calls.some((call) => String(call[0]).includes(String(total)))).toBe(true);
   });
 
@@ -2163,14 +2387,18 @@ describe("<datum-form> sandbox module: bounded wait and the ABI check", () => {
   it("a sandbox module that never arrives ends the wait at wasm-timeout: the submit is refused, the host told", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { element, errors, submit } = await submitWith(
-      moduleUrl(`export const WASM_ABI_VERSION = ${JSON.stringify(WASM_ABI_VERSION)}; await new Promise(() => {}); export function createWasmValidationHost() {}`),
+      moduleUrl(
+        `export const WASM_ABI_VERSION = ${JSON.stringify(WASM_ABI_VERSION)}; await new Promise(() => {}); export function createWasmValidationHost() {}`
+      ),
       { "wasm-timeout": "150" }
     );
     expect(element.wasmTimeout).toBe(150);
     const detail = await submit;
     expect(detail.accepted).toBe(false);
     expect(element.hasAttribute("submitting")).toBe(false);
-    expect(errors.some((e) => /did not load within 150 ms/.test(e.message) || /sandbox could not be loaded/.test(e.message))).toBe(true);
+    expect(
+      errors.some((e) => /did not load within 150 ms/.test(e.message) || /sandbox could not be loaded/.test(e.message))
+    ).toBe(true);
   });
 
   it("a module speaking another ABI is refused before its host is built, and the submit fails closed", async () => {
@@ -2178,7 +2406,9 @@ describe("<datum-form> sandbox module: bounded wait and the ABI check", () => {
     const built = vi.fn();
     (globalThis as unknown as { __abiBuilt: () => void }).__abiBuilt = built;
     const { errors, submit } = await submitWith(
-      moduleUrl(`export const WASM_ABI_VERSION = "0.8.0"; export function createWasmValidationHost() { globalThis.__abiBuilt(); return Promise.resolve({ run: async () => ({ errors: [], values: {} }), dispose() {} }); }`)
+      moduleUrl(
+        `export const WASM_ABI_VERSION = "0.8.0"; export function createWasmValidationHost() { globalThis.__abiBuilt(); return Promise.resolve({ run: async () => ({ errors: [], values: {} }), dispose() {} }); }`
+      )
     );
     expect((await submit).accepted).toBe(false);
     expect(built).not.toHaveBeenCalled();
@@ -2191,7 +2421,9 @@ describe("<datum-form> sandbox module: bounded wait and the ABI check", () => {
     const built = vi.fn();
     (globalThis as unknown as { __abiBuilt: () => void }).__abiBuilt = built;
     const { submit } = await submitWith(
-      moduleUrl(`export function createWasmValidationHost() { globalThis.__abiBuilt(); return Promise.resolve({ run: async () => ({ errors: [], values: {} }), dispose() {} }); }`)
+      moduleUrl(
+        `export function createWasmValidationHost() { globalThis.__abiBuilt(); return Promise.resolve({ run: async () => ({ errors: [], values: {} }), dispose() {} }); }`
+      )
     );
     expect((await submit).accepted).toBe(false);
     expect(built).not.toHaveBeenCalled();

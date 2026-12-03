@@ -70,7 +70,10 @@ export class ErrorStore {
    * a check of one field that finished while the run was out keeps its field's place.
    */
   public replaceAround(owned: (error: FormError) => boolean, errors: FormError[]): void {
-    this.errors = this.placeInFormOrder(errors, this.errors.filter((error) => !owned(error)));
+    this.errors = this.placeInFormOrder(
+      errors,
+      this.errors.filter((error) => !owned(error))
+    );
   }
 
   /**
@@ -127,7 +130,9 @@ export class ErrorStore {
       if (place === undefined) {
         return undefined;
       }
-      const rows = (error.path?.segments ?? []).flatMap((segment) => (segment.index !== undefined ? [segment.index] : []));
+      const rows = (error.path?.segments ?? []).flatMap((segment) =>
+        segment.index !== undefined ? [segment.index] : []
+      );
       return [place, ...rows];
     };
   }
@@ -219,11 +224,7 @@ export class ErrorStore {
   public summaryForStep(stepId: string): StepErrorSummary {
     const errors = this.forSubtree(stepId);
     const componentIds = [
-      ...new Set(
-        errors
-          .map((error) => error.componentId)
-          .filter((id): id is string => id !== undefined)
-      )
+      ...new Set(errors.map((error) => error.componentId).filter((id): id is string => id !== undefined))
     ];
     return { errorCount: errors.length, componentIds };
   }

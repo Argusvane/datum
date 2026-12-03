@@ -43,7 +43,9 @@ describe("the browser's date box holding a date it cannot read", () => {
     expect(m.runtime.inputState("born")).toEqual({ badInput: true });
     expect(m.runtime.state().values["born"] ?? "").toBe("");
     const errors = await m.runtime.validate();
-    expect(errors.filter((error) => error.componentId === "born").map((error) => [error.code, error.parameters])).toEqual([["date", { badInput: true }]]);
+    expect(
+      errors.filter((error) => error.componentId === "born").map((error) => [error.code, error.parameters])
+    ).toEqual([["date", { badInput: true }]]);
     await settled(m.form);
     expect(alertsOf(m.root)).toEqual(["Enter a real date"]);
   });
@@ -108,7 +110,12 @@ describe("the browser's date box holding a date it cannot read", () => {
     const shown = { visibleWhen: "show = true" };
     const definition = definitionOf([
       { id: "show", type: "checkbox", configuration: { label: "Show" } },
-      { id: "born", type: "date", configuration: { label: "Date of birth", hiddenValidationBehavior: "validate" }, rules: shown }
+      {
+        id: "born",
+        type: "date",
+        configuration: { label: "Date of birth", hiddenValidationBehavior: "validate" },
+        rules: shown
+      }
     ] as never);
     const m = await mountDatum(definition, { date: { control: "native" } });
     m.runtime.setValue("show", true);

@@ -67,7 +67,8 @@ export function createDatumSignatureAdapter(input?: DatumFieldOptionsInput): Fie
           control:
             participants.length > 0
               ? html`<ul class="datum-form__signature-participants">${participants.map(
-                  (participant) => html`<li class="datum-form__signature-participant" data-participant=${participant.id}>${participant.role}</li>`
+                  (participant) =>
+                    html`<li class="datum-form__signature-participant" data-participant=${participant.id}>${participant.role}</li>`
                 )}</ul>`
               : nothing,
           error: errorView(state, options)

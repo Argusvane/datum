@@ -100,7 +100,9 @@ export function readersForm(readers: number, filler = 100): FormDefinition {
   }
   for (let i = 0; i < filler; i += 1) {
     const id = `g${String(i)}`;
-    content.push(field(id, "text", i % 3 === 0 ? { requiredWhen: `${i === 0 ? "quiet" : `g${String(i - 1)}`} = "x"` } : undefined));
+    content.push(
+      field(id, "text", i % 3 === 0 ? { requiredWhen: `${i === 0 ? "quiet" : `g${String(i - 1)}`} = "x"` } : undefined)
+    );
   }
   return {
     id: "readers",
@@ -173,7 +175,15 @@ export function ladderValues(n: number): Record<string, unknown> {
   for (let i = 0; i < n; i += 1) {
     const kind = KINDS[i % KINDS.length];
     values[`f${String(i)}`] =
-      kind === "number" ? i : kind === "select" ? "a" : kind === "checkboxes" ? ["a", "b"] : kind === "date" ? "2026-03-01" : `text ${String(i)}`;
+      kind === "number"
+        ? i
+        : kind === "select"
+          ? "a"
+          : kind === "checkboxes"
+            ? ["a", "b"]
+            : kind === "date"
+              ? "2026-03-01"
+              : `text ${String(i)}`;
   }
   return values;
 }

@@ -37,8 +37,20 @@ const lit = {
 const panel = createContainers(lit as never).panel;
 
 const state = (over: Partial<GroupState> = {}): GroupState =>
-  ({ id: "applicant", key: "applicant", type: "panel", base: "panel", legend: "Applicant", hideLegend: false, level: 1, classNames: [], locale: "en", ...over }) as GroupState;
-const draw = (over: Partial<GroupState> = {}): string => (panel.template(state(over), "<i>fields</i>" as never) as unknown as string).replace(/\s+/g, " ");
+  ({
+    id: "applicant",
+    key: "applicant",
+    type: "panel",
+    base: "panel",
+    legend: "Applicant",
+    hideLegend: false,
+    level: 1,
+    classNames: [],
+    locale: "en",
+    ...over
+  }) as GroupState;
+const draw = (over: Partial<GroupState> = {}): string =>
+  (panel.template(state(over), "<i>fields</i>" as never) as unknown as string).replace(/\s+/g, " ");
 
 describe("the GC Design System panel", () => {
   it("is a section named by a real gcds-heading one level under the form, the fields in its body", () => {
@@ -81,7 +93,10 @@ describe("the GC Design System panel", () => {
   });
 
   it("names its hint and its description by the instance, so a panel repeated in a grid's rows has one hint id per row", () => {
-    const rows = [draw({ id: "applicant", key: "rows[0].applicant", hint: "As on your passport" }), draw({ id: "applicant", key: "rows[1].applicant", hint: "As on your passport" })];
+    const rows = [
+      draw({ id: "applicant", key: "rows[0].applicant", hint: "As on your passport" }),
+      draw({ id: "applicant", key: "rows[1].applicant", hint: "As on your passport" })
+    ];
     expect(rows[0]).toContain('<gcds-hint hint-id="rows[0].applicant">');
     expect(rows[0]).toContain('aria-describedby="hint-rows[0].applicant"');
     expect(rows[1]).toContain('<gcds-hint hint-id="rows[1].applicant">');
@@ -99,21 +114,31 @@ describe("the GC Design System panel", () => {
     expect(hidden).toContain('aria-labelledby="applicant__group-label"');
     expect(hidden).toContain("<gcds-heading");
     // A hint beside the hidden heading is something to draw: the band stays.
-    expect(draw({ hideLegend: true, hint: "Hint", classNames: ["panel-card"] })).toContain('<div class="datum-gcds-panel__header">');
+    expect(draw({ hideLegend: true, hint: "Hint", classNames: ["panel-card"] })).toContain(
+      '<div class="datum-gcds-panel__header">'
+    );
     expect(draw({ classNames: ["panel-card"] })).toContain('<div class="datum-gcds-panel__header">');
-    expect(GCDS_CSS).toMatch(/\.datum-gcds-panel\.panel-card > \.datum-gcds-panel__header\.datum-gcds-sr-only \{[^}]*padding: 0[^}]*background: none/);
+    expect(GCDS_CSS).toMatch(
+      /\.datum-gcds-panel\.panel-card > \.datum-gcds-panel__header\.datum-gcds-sr-only \{[^}]*padding: 0[^}]*background: none/
+    );
   });
 
   it("draws only the last look of a hand-written list, the one paper and the Style tab pick, and leaves the other classes alone", () => {
-    expect(draw({ classNames: ["panel-shaded", "acme", "panel-card"] })).toContain('<section class="datum-gcds-panel acme panel-card"');
-    expect(draw({ classNames: ["panel-card", "panel-shaded"] })).toContain('<section class="datum-gcds-panel panel-shaded"');
+    expect(draw({ classNames: ["panel-shaded", "acme", "panel-card"] })).toContain(
+      '<section class="datum-gcds-panel acme panel-card"'
+    );
+    expect(draw({ classNames: ["panel-card", "panel-shaded"] })).toContain(
+      '<section class="datum-gcds-panel panel-shaded"'
+    );
     expect(draw({ classNames: ["panel-shaded", "panel-card"] })).toContain('margin-bottom="0"');
     expect(draw({ classNames: ["panel-card", "panel-shaded"] })).not.toContain('margin-bottom="0"');
   });
 
   it("declares the engine's four looks as one group for a panel, and styles the three boxes from gcds tokens only", () => {
     expect(GCDS_PANEL_LOOKS).toEqual(PANEL_LOOK_CLASSES);
-    expect(bindingClassChoices({ cssClasses: GCDS_PANEL_LOOKS }, { type: "panel" }).map((choice) => choice.name)).toEqual(["panel-plain", "panel-outlined", "panel-shaded", "panel-card"]);
+    expect(
+      bindingClassChoices({ cssClasses: GCDS_PANEL_LOOKS }, { type: "panel" }).map((choice) => choice.name)
+    ).toEqual(["panel-plain", "panel-outlined", "panel-shaded", "panel-card"]);
     expect(bindingClassChoices({ cssClasses: GCDS_PANEL_LOOKS }, { type: "text" })).toEqual([]);
     const rules = GCDS_CSS.split("\n").filter((line) => line.includes(".datum-gcds-panel"));
     expect(rules.length).toBeGreaterThan(0);

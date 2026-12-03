@@ -46,7 +46,9 @@ function memoryStore(draft: FormDraft): DraftStore {
   };
 }
 
-async function mounted(setup?: (el: DatumFormElement) => void): Promise<{ el: DatumFormElement; warnings: DatumWarningDetail[] }> {
+async function mounted(
+  setup?: (el: DatumFormElement) => void
+): Promise<{ el: DatumFormElement; warnings: DatumWarningDetail[] }> {
   const el = document.createElement("datum-form") as DatumFormElement;
   const warnings: DatumWarningDetail[] = [];
   el.addEventListener("datum-warning", (event) => warnings.push((event as CustomEvent<DatumWarningDetail>).detail));

@@ -7,7 +7,12 @@ import {
   unwrapPdfResponse
 } from "../form-engine/render/pdf/pdf-abi.js";
 import type { PdfDocument } from "../form-engine/render/pdf/pdf-document.js";
-import { DEFAULT_PDF_COLORS, DEFAULT_PDF_THEME, DEFAULT_PDF_TYPOGRAPHY, resolvePdfTheme } from "../form-engine/render/pdf/pdf-theme.js";
+import {
+  DEFAULT_PDF_COLORS,
+  DEFAULT_PDF_THEME,
+  DEFAULT_PDF_TYPOGRAPHY,
+  resolvePdfTheme
+} from "../form-engine/render/pdf/pdf-theme.js";
 import {
   BASE64_TEMPLATE_RESOLVER,
   base64ToBytes,
@@ -76,14 +81,24 @@ describe("pdfFontNeed", () => {
   it("lists the theme's families and the scripts the text uses", () => {
     const need = pdfFontNeed(
       document({
-        typography: { ...DEFAULT_PDF_TYPOGRAPHY, heading: { family: "Serif", sizes: [16] }, fallbacks: { Arab: "Noto Naskh" } },
+        typography: {
+          ...DEFAULT_PDF_TYPOGRAPHY,
+          heading: { family: "Serif", sizes: [16] },
+          fallbacks: { Arab: "Noto Naskh" }
+        },
         blocks: [
           { id: "p", kind: "paragraph", runs: [{ text: "Hello مرحبا" }] },
           { id: "lv", kind: "labelValue", label: "שלום", value: [{ text: "Привет" }], arrangement: "stacked" },
           { id: "w", kind: "widget", field: { name: "f", kind: "dropdown", options: [{ value: "a", label: "日本" }] } }
         ],
         footer: [{ id: "f", kind: "paragraph", runs: [{ text: "한국어" }] }],
-        anchored: [{ id: "a", anchor: { page: "first", x: 0, y: 0, width: 1, height: 1 }, box: { id: "b", kind: "box", blocks: [{ id: "q", kind: "checkmark", label: "ελληνικά", checked: true }] } }]
+        anchored: [
+          {
+            id: "a",
+            anchor: { page: "first", x: 0, y: 0, width: 1, height: 1 },
+            box: { id: "b", kind: "box", blocks: [{ id: "q", kind: "checkmark", label: "ελληνικά", checked: true }] }
+          }
+        ]
       })
     );
     expect(need.families).toEqual(["sans-serif", "Serif", "monospace", "Noto Naskh"]);
@@ -120,11 +135,23 @@ describe("requests and environment", () => {
       typography: DEFAULT_PDF_TYPOGRAPHY,
       colors: DEFAULT_PDF_COLORS
     });
-    const area = { id: "a1", page: 1, rect: { x: 10, y: 20, width: 100, height: 14 }, value: "drawn", draw: DEFAULT_PDF_AREA_DRAW };
+    const area = {
+      id: "a1",
+      page: 1,
+      rect: { x: 10, y: 20, width: 100, height: 14 },
+      value: "drawn",
+      draw: DEFAULT_PDF_AREA_DRAW
+    };
     expect(buildPdfFillRequest({ ...plan, areas: [area] }, new Uint8Array([1, 2, 3]), [], env).areas).toEqual([area]);
     // A claim travels only when the plan carries one.
-    expect(buildPdfFillRequest({ ...plan, conformance: { pdfa: "2b" } }, new Uint8Array([1, 2, 3]), [], env).conformance).toEqual({ pdfa: "2b" });
-    expect(buildPdfInspectRequest(new Uint8Array([1]))).toEqual({ abi: PDF_ABI_VERSION, op: "inspect", template: { data: "AQ==" } });
+    expect(
+      buildPdfFillRequest({ ...plan, conformance: { pdfa: "2b" } }, new Uint8Array([1, 2, 3]), [], env).conformance
+    ).toEqual({ pdfa: "2b" });
+    expect(buildPdfInspectRequest(new Uint8Array([1]))).toEqual({
+      abi: PDF_ABI_VERSION,
+      op: "inspect",
+      template: { data: "AQ==" }
+    });
   });
 
   it("asks for the scripts a fill plan's values and areas use", () => {
@@ -132,13 +159,18 @@ describe("requests and environment", () => {
       layoutId: "t",
       template: { storage: "base64", name: "t.pdf", type: "application/pdf", size: 3, data: "AQID" },
       values: { A: "plain", B: ["Привет"], C: true, D: null },
-      areas: [{ id: "a1", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, value: "مرحبا", draw: DEFAULT_PDF_AREA_DRAW }],
+      areas: [
+        { id: "a1", page: 1, rect: { x: 0, y: 0, width: 10, height: 10 }, value: "مرحبا", draw: DEFAULT_PDF_AREA_DRAW }
+      ],
       options: { flatten: false, readOnly: false, appearances: "regenerate" as const },
       typography: DEFAULT_PDF_TYPOGRAPHY,
       colors: DEFAULT_PDF_COLORS
     };
     expect(pdfFillFontNeed(plan)).toEqual({ families: ["sans-serif", "monospace"], scripts: ["Latn", "Cyrl", "Arab"] });
-    expect(pdfFillFontNeed({ ...plan, values: {}, areas: [] })).toEqual({ families: ["sans-serif", "monospace"], scripts: ["Latn"] });
+    expect(pdfFillFontNeed({ ...plan, values: {}, areas: [] })).toEqual({
+      families: ["sans-serif", "monospace"],
+      scripts: ["Latn"]
+    });
   });
 
   it("accepts one ABI major only, refuses another or a malformed version, and unwraps failures as typed errors", () => {
@@ -150,7 +182,9 @@ describe("requests and environment", () => {
       expect(pdfAbiCompatible("1.0.0", malformed), String(malformed)).toBe(false);
     }
     expect(unwrapPdfResponse({ ok: true, op: "layout", pages: [], warnings: [] }).op).toBe("layout");
-    expect(() => unwrapPdfResponse({ ok: false, error: { code: "font", message: "no glyph" } })).toThrow(PdfKernelError);
+    expect(() => unwrapPdfResponse({ ok: false, error: { code: "font", message: "no glyph" } })).toThrow(
+      PdfKernelError
+    );
     try {
       unwrapPdfResponse({ ok: false, error: { code: "template", message: "bad" } });
     } catch (error) {
@@ -170,7 +204,11 @@ describe("template resolvers", () => {
   });
 
   it("lists the PDF forms the host provides, fixed or looked up, and nothing when it provides none", async () => {
-    const paper = { id: "paper", label: "Paper form", source: { storage: "url", name: "paper.pdf", type: "application/pdf", size: 10, ref: "/paper.pdf" } };
+    const paper = {
+      id: "paper",
+      label: "Paper form",
+      source: { storage: "url", name: "paper.pdf", type: "application/pdf", size: 10, ref: "/paper.pdf" }
+    };
     expect(createPdfTemplateResolver().list).toBeUndefined();
     expect(await createPdfTemplateResolver({}, { templates: [paper] }).list?.()).toEqual([paper]);
     const lookedUp = createPdfTemplateResolver({}, { templates: async () => [paper, { ...paper, id: "paper-2" }] });

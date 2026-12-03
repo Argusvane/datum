@@ -4,10 +4,23 @@ import { hasPlaceholders, rewritePlaceholders, scanPlaceholders } from "../form-
 
 describe("scanPlaceholders", () => {
   it("splits text into literal runs and trimmed paths, in order", () => {
-    expect(scanPlaceholders("Page {{page}} of {{ pages }}")).toEqual([{ text: "Page " }, { path: "page" }, { text: " of " }, { path: "pages" }]);
-    expect(scanPlaceholders("{{firstName}} {{lastName}}")).toEqual([{ path: "firstName" }, { text: " " }, { path: "lastName" }]);
+    expect(scanPlaceholders("Page {{page}} of {{ pages }}")).toEqual([
+      { text: "Page " },
+      { path: "page" },
+      { text: " of " },
+      { path: "pages" }
+    ]);
+    expect(scanPlaceholders("{{firstName}} {{lastName}}")).toEqual([
+      { path: "firstName" },
+      { text: " " },
+      { path: "lastName" }
+    ]);
     expect(scanPlaceholders("{{a}}{{b}}")).toEqual([{ path: "a" }, { path: "b" }]);
-    expect(scanPlaceholders("Ref {{receipt.reference}}.")).toEqual([{ text: "Ref " }, { path: "receipt.reference" }, { text: "." }]);
+    expect(scanPlaceholders("Ref {{receipt.reference}}.")).toEqual([
+      { text: "Ref " },
+      { path: "receipt.reference" },
+      { text: "." }
+    ]);
   });
 
   it("is empty for empty text and one run for text without placeholders", () => {
@@ -34,12 +47,16 @@ describe("scanPlaceholders", () => {
 describe("rewritePlaceholders", () => {
   it("rewrites each path inside its own braces and spacing, and keeps the rest byte for byte", () => {
     const rename = (path: string): string => (path === "firstName" ? "givenName" : path);
-    expect(rewritePlaceholders("Dear {{ firstName }}, {{lastName}} {{firstName.x}}", rename)).toBe("Dear {{ givenName }}, {{lastName}} {{firstName.x}}");
+    expect(rewritePlaceholders("Dear {{ firstName }}, {{lastName}} {{firstName.x}}", rename)).toBe(
+      "Dear {{ givenName }}, {{lastName}} {{firstName.x}}"
+    );
     expect(rewritePlaceholders("{{{firstName}}}", rename)).toBe("{{{givenName}}}");
   });
 
   it("takes a placeholder out when the rewrite says null", () => {
-    expect(rewritePlaceholders("Dear {{ firstName }}, see {{page}}", (path) => (path === "firstName" ? null : path))).toBe("Dear , see {{page}}");
+    expect(
+      rewritePlaceholders("Dear {{ firstName }}, see {{page}}", (path) => (path === "firstName" ? null : path))
+    ).toBe("Dear , see {{page}}");
   });
 
   it("is the text itself when nothing changes, and leaves a brace that opens no placeholder alone", () => {

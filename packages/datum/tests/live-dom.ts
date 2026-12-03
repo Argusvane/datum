@@ -109,7 +109,11 @@ export function headingText(scope: ParentNode | null): string | undefined {
  * last (Datum's page adapter draws both as the one forward button, `data-journey-continue`).
  */
 function journeyForward(root: ParentNode, name: string): HTMLElement | null {
-  return [...root.querySelectorAll<HTMLElement>("[data-journey-continue]")].find((button) => button.textContent?.trim() === name) ?? null;
+  return (
+    [...root.querySelectorAll<HTMLElement>("[data-journey-continue]")].find(
+      (button) => button.textContent?.trim() === name
+    ) ?? null
+  );
 }
 
 export function journeyContinue(root: ParentNode): HTMLElement | null {
@@ -127,7 +131,9 @@ export function inSummary(root: ShadowRoot): boolean {
 
 /** The ids of the fields the form marks invalid (the state hook), in document order. */
 export function invalidIds(root: ParentNode): string[] {
-  return [...root.querySelectorAll<HTMLElement>("[data-component-id][data-invalid]")].map((field) => field.dataset.componentId!);
+  return [...root.querySelectorAll<HTMLElement>("[data-component-id][data-invalid]")].map(
+    (field) => field.dataset.componentId!
+  );
 }
 
 /** The summary's links whose text names a field. */
@@ -150,7 +156,11 @@ export function statusLinesSaying(root: ParentNode, text: string): HTMLElement[]
  * copy (hidden from assistive technology) holding the same title, in document order.
  */
 export function receiptsTitled(root: ParentNode, title: string): HTMLElement[] {
-  const heading = (element: Element): string | undefined => element.querySelector("h1, h2, h3, h4, h5, h6")?.textContent?.replace(/^\w+: /, "").trim();
+  const heading = (element: Element): string | undefined =>
+    element
+      .querySelector("h1, h2, h3, h4, h5, h6")
+      ?.textContent?.replace(/^\w+: /, "")
+      .trim();
   return [...root.querySelectorAll<HTMLElement>('[role][tabindex="-1"], [aria-hidden="true"]')].filter(
     (element) => element.closest("[data-datum-summary]") === null && heading(element) === title
   );

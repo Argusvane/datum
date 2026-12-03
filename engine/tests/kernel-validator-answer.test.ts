@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { SLOW_FACTOR } from "./slow-machine.js";
-import { kernelStableStringify, kernelValidatorErrorsCopy, runKernel, type KernelValidator } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  kernelStableStringify,
+  kernelValidatorErrorsCopy,
+  runKernel,
+  type KernelValidator
+} from "../form-engine/validation/wasm/portable-kernel.js";
 
 /**
  * A validator's answer is copied once, every level, by index and own key: what is judged is what
@@ -13,8 +18,19 @@ import { kernelStableStringify, kernelValidatorErrorsCopy, runKernel, type Kerne
  * while the outcome is written.
  */
 
-const root = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: {} }] } } as unknown as ComponentNode;
-const run = (validator: KernelValidator) => runKernel({ formId: "f", values: { a: "x" }, locale: "en", form: root }, [validator], undefined, formulaFunctionSignatures());
+const root = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "a", type: "text", configuration: {} }] }
+} as unknown as ComponentNode;
+const run = (validator: KernelValidator) =>
+  runKernel(
+    { formId: "f", values: { a: "x" }, locale: "en", form: root },
+    [validator],
+    undefined,
+    formulaFunctionSignatures()
+  );
 
 describe("kernelValidatorErrorsCopy", () => {
   it("copies every level into fresh plain data, reading each member once", () => {
@@ -45,7 +61,9 @@ describe("kernelValidatorErrorsCopy", () => {
     for (let i = 0; i < 20; i += 1) {
       shallow = { next: shallow };
     }
-    expect(kernelValidatorErrorsCopy([{ code: "x", parameters: shallow }])).toEqual([{ code: "x", parameters: shallow }]);
+    expect(kernelValidatorErrorsCopy([{ code: "x", parameters: shallow }])).toEqual([
+      { code: "x", parameters: shallow }
+    ]);
     expect(kernelValidatorErrorsCopy([{ code: "x", parameters: { many: new Array(100001).fill(0) } }])).toBeUndefined();
   });
 });
@@ -81,7 +99,9 @@ describe("kernelValidatorErrorsCopy past the member bound", () => {
     // Reading every slot took seconds; weighing the list first takes next to nothing.
     // Scaled by how slow this machine is right now; reading every slot is still far past it.
     expect(performance.now() - started).toBeLessThan(1000 * SLOW_FACTOR);
-    expect(() => run(() => ({ errors: [{ code: "x", parameters: { many: new Array(20_000_000) } }] }) as never)).toThrow(/past 100,000 members/);
+    expect(() =>
+      run(() => ({ errors: [{ code: "x", parameters: { many: new Array(20_000_000) } }] }) as never)
+    ).toThrow(/past 100,000 members/);
   });
 });
 
@@ -124,7 +144,9 @@ describe("a run over a validator's answer", () => {
   it("parameters that hold themselves fail the run closed, and nothing overflows", () => {
     const parameters: Record<string, unknown> = {};
     parameters.self = parameters;
-    expect(() => run(() => ({ errors: [{ code: "x", parameters }] } as never))).toThrow(/validator 1 returned errors nested past 32 levels/);
+    expect(() => run(() => ({ errors: [{ code: "x", parameters }] }) as never)).toThrow(
+      /validator 1 returned errors nested past 32 levels/
+    );
   });
 
   it("parameters a few hundred levels deep fail the run closed too", () => {
@@ -132,12 +154,23 @@ describe("a run over a validator's answer", () => {
     for (let i = 0; i < 500; i += 1) {
       parameters = { next: parameters };
     }
-    expect(() => run(() => ({ errors: [{ code: "x", parameters }] } as never))).toThrow(/validator 1 returned errors/);
+    expect(() => run(() => ({ errors: [{ code: "x", parameters }] }) as never)).toThrow(/validator 1 returned errors/);
   });
 
   it("an honest answer is kept as it was and written as before", () => {
-    const outcome = run(() => ({ errors: [{ code: "plugin.note", severity: "warning", componentId: "a", parameters: { limit: 3, words: ["a", "b"] } }] }) as never);
-    expect(outcome.errors).toEqual([{ code: "plugin.note", severity: "warning", componentId: "a", parameters: { limit: 3, words: ["a", "b"] } }]);
-    expect(kernelStableStringify(outcome.errors)).toBe('[{"code":"plugin.note","componentId":"a","parameters":{"limit":3,"words":["a","b"]},"severity":"warning"}]');
+    const outcome = run(
+      () =>
+        ({
+          errors: [
+            { code: "plugin.note", severity: "warning", componentId: "a", parameters: { limit: 3, words: ["a", "b"] } }
+          ]
+        }) as never
+    );
+    expect(outcome.errors).toEqual([
+      { code: "plugin.note", severity: "warning", componentId: "a", parameters: { limit: 3, words: ["a", "b"] } }
+    ]);
+    expect(kernelStableStringify(outcome.errors)).toBe(
+      '[{"code":"plugin.note","componentId":"a","parameters":{"limit":3,"words":["a","b"]},"severity":"warning"}]'
+    );
   });
 });

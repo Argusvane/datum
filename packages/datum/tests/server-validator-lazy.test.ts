@@ -30,8 +30,18 @@ function checkedJourney(): Journey {
   return {
     id: "apply",
     pages: [
-      { id: "about", title: "About you", components: ["resident"], routes: [{ when: eq("resident", "no"), to: "overseas" }, { to: "contact" }] },
-      { id: "overseas", title: "Where you live abroad", components: ["country"], validation: { continue: "page", server: true } },
+      {
+        id: "about",
+        title: "About you",
+        components: ["resident"],
+        routes: [{ when: eq("resident", "no"), to: "overseas" }, { to: "contact" }]
+      },
+      {
+        id: "overseas",
+        title: "Where you live abroad",
+        components: ["country"],
+        validation: { continue: "page", server: true }
+      },
       { id: "contact", title: "How to reach you", components: ["email"] }
     ]
   };
@@ -117,7 +127,10 @@ describe("the server validator chunk", () => {
   });
 
   it("is requested once when validate-url is applied, however many elements and checks follow", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ errors: [] }), { status: 200, headers: { "content-type": "application/json" } }));
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ errors: [] }), { status: 200, headers: { "content-type": "application/json" } })
+    );
     vi.stubGlobal("fetch", fetchMock);
     const first = mount((el) => {
       el.setAttribute("validate-url", "/api/journey-check");
@@ -132,7 +145,11 @@ describe("the server validator chunk", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     // The chunk posts the delivery a Datum host takes.
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
-    expect(JSON.parse(String(init.body))).toMatchObject({ scope: "page", pageId: "overseas", document: { submission: { values: { country: "Atlantis" } } } });
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      scope: "page",
+      pageId: "overseas",
+      document: { submission: { values: { country: "Atlantis" } } }
+    });
 
     const second = mount((el) => {
       el.setAttribute("validate-url", "/api/other-check");

@@ -54,7 +54,10 @@ export type BuilderThemeRegistration =
   | ReadonlyArray<BuilderThemeDefinition | Pick<FormPlugin, "builderThemes">>;
 
 /** What `pdfThemes.register` takes: a PDF theme, a plugin (its `pdfThemes`), or a list of either. */
-export type PdfThemeRegistration = PdfThemeDefinition | Pick<FormPlugin, "pdfThemes"> | ReadonlyArray<PdfThemeDefinition | Pick<FormPlugin, "pdfThemes">>;
+export type PdfThemeRegistration =
+  | PdfThemeDefinition
+  | Pick<FormPlugin, "pdfThemes">
+  | ReadonlyArray<PdfThemeDefinition | Pick<FormPlugin, "pdfThemes">>;
 
 export interface RegisterThemesOptions {
   /**
@@ -112,13 +115,21 @@ export interface DatumThemeRegistry {
 }
 
 function isPluginWith(input: unknown, slot: string): boolean {
-  return !!input && typeof input === "object" && slot in input && Array.isArray((input as Record<string, unknown>)[slot]);
+  return (
+    !!input && typeof input === "object" && slot in input && Array.isArray((input as Record<string, unknown>)[slot])
+  );
 }
 
 function isTheme(input: unknown): input is RegisteredTheme {
   // By what every theme has (an id, a version, a target), not by its tokens: a PDF theme will have none.
   const theme = input as { id?: unknown; version?: unknown; target?: unknown } | null | undefined;
-  return !!theme && typeof theme === "object" && typeof theme.id === "string" && typeof theme.version === "string" && typeof theme.target === "string";
+  return (
+    !!theme &&
+    typeof theme === "object" &&
+    typeof theme.id === "string" &&
+    typeof theme.version === "string" &&
+    typeof theme.target === "string"
+  );
 }
 
 /** How a picker names a theme: its label in English, else its id. */
@@ -181,7 +192,9 @@ export function createThemeRegistry(): DatumThemeRegistry {
         // Refused before any is taken up, so a list with one wrong entry registers nothing.
         for (const item of items) {
           if (!isPluginWith(item, slot) && !isTheme(item)) {
-            throw new Error(`${slot}.register takes a theme (an id, a version and a target) or a plugin with a ${slot} list`);
+            throw new Error(
+              `${slot}.register takes a theme (an id, a version and a target) or a plugin with a ${slot} list`
+            );
           }
         }
         for (const item of items) {
@@ -212,7 +225,11 @@ export function createThemeRegistry(): DatumThemeRegistry {
     pdfThemes: () => pdfEngine.list(),
     builderThemes: () => builderEngine.list(),
     pdfOptions: () =>
-      pdfEngine.list().map((theme) => ({ id: theme.id === DEFAULT_PDF_THEME.id ? DEFAULT_PDF_THEME_ID : theme.id, label: themeLabel(theme), theme })),
+      pdfEngine.list().map((theme) => ({
+        id: theme.id === DEFAULT_PDF_THEME.id ? DEFAULT_PDF_THEME_ID : theme.id,
+        label: themeLabel(theme),
+        theme
+      })),
     resolvePdf(input) {
       if (input && typeof input === "object") {
         return input;
@@ -273,7 +290,8 @@ const SHARED = Symbol.for("datum.web-components.themes");
  * The page's theme registry, one per page however many bundles are loaded: `datum-form.js` and
  * `datum-builder.js` reach the same object through a global.
  */
-export const themes: DatumThemeRegistry = ((globalThis as Record<symbol, unknown>)[SHARED] as DatumThemeRegistry | undefined) ?? createThemeRegistry();
+export const themes: DatumThemeRegistry =
+  ((globalThis as Record<symbol, unknown>)[SHARED] as DatumThemeRegistry | undefined) ?? createThemeRegistry();
 (globalThis as Record<symbol, unknown>)[SHARED] = themes;
 
 /**
@@ -312,7 +330,9 @@ function forwardPluginThemes(): void {
         pdfThemes.register(plugin, options);
       }
     } catch (error) {
-      console.error(`[datum] The themes of plugin "${plugin.id}" were not registered: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(
+        `[datum] The themes of plugin "${plugin.id}" were not registered: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 }

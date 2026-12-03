@@ -56,7 +56,9 @@ export function unmountJsonViewer(panel: InspectorInternals): void {
  * same editor back (see {@link mountJsonViewer}). While the editor's chunk loads, or if it
  * never does, the box is the plain textarea: its scroll offset is handed back the same way.
  */
-export function liftJsonViewer(panel: InspectorInternals): LiftedJsonViewer | { nodeId: string | undefined; scrollTop: number } | undefined {
+export function liftJsonViewer(
+  panel: InspectorInternals
+): LiftedJsonViewer | { nodeId: string | undefined; scrollTop: number } | undefined {
   const current = panel.jsonViewer;
   if (!current) {
     const box = panel.root.querySelector<HTMLTextAreaElement>("textarea[data-json-edit]:not([hidden])");
@@ -160,7 +162,10 @@ function jsonWorking(panel: InspectorInternals, nodeId: string, node: ComponentN
 /** Why the JSON view's text does not apply to `nodeId`, if the box holds text for it that does not. */
 export function jsonProblem(panel: InspectorInternals, nodeId: string): ComponentJsonProblem | undefined {
   const state = panel.jsonState;
-  const node = state && state.nodeId === nodeId && panel.workingController === panel.ctrl ? panel.ctrl?.editedNode(nodeId) : undefined;
+  const node =
+    state && state.nodeId === nodeId && panel.workingController === panel.ctrl
+      ? panel.ctrl?.editedNode(nodeId)
+      : undefined;
   return state && node && state.drafted === componentJsonText(node) ? state.problem : undefined;
 }
 
@@ -231,11 +236,18 @@ export function applyJsonEdit(panel: InspectorInternals, nodeId: string, text: s
 }
 
 /** What the JSON view draws for `nodeId`: the box's text, its name, and why the text does not apply. */
-export function jsonEditView(panel: InspectorInternals, nodeId: string, node: ComponentNode, isRoot: boolean): JsonEditView {
+export function jsonEditView(
+  panel: InspectorInternals,
+  nodeId: string,
+  node: ComponentNode,
+  isRoot: boolean
+): JsonEditView {
   const state = jsonWorking(panel, nodeId, node);
   return {
     text: state.text,
-    label: isRoot ? panel.words.text("inspector.jsonOfRoot", { name: panel.settingsLabel.toLowerCase() }) : panel.words.text("inspector.jsonOf"),
+    label: isRoot
+      ? panel.words.text("inspector.jsonOfRoot", { name: panel.settingsLabel.toLowerCase() })
+      : panel.words.text("inspector.jsonOf"),
     problem: state.problem,
     hasChildren: Object.values(node.children ?? {}).some((slot) => slot.length > 0)
   };

@@ -45,7 +45,11 @@ const withId = (id: Json): Json => ({ ...(MAIN as unknown as Record<string, Json
 /** Answers that reach the exit page of `main`. */
 const EXIT_VALUES = (): Record<string, Json> => flatValid({ name: "STOPZZ" });
 
-const valuesIn = (journey: Json | undefined, values: Record<string, Json>): VectorInput => ({ kind: "values", values, ...(journey !== undefined ? { journey } : {}) });
+const valuesIn = (journey: Json | undefined, values: Record<string, Json>): VectorInput => ({
+  kind: "values",
+  values,
+  ...(journey !== undefined ? { journey } : {})
+});
 
 /** A journey with an exit page two hops in, and one whose only route to the exit has no condition. */
 const TWO_HOPS: Json = {
@@ -74,17 +78,35 @@ const SKIPPING: Json = {
   ]
 };
 
-const row = (id: string, input: VectorInput, expect: Expectation, rest: Partial<Variant> = {}): Variant => ({ id, input, expect, ...rest });
+const row = (id: string, input: VectorInput, expect: Expectation, rest: Partial<Variant> = {}): Variant => ({
+  id,
+  input,
+  expect,
+  ...rest
+});
 
 /** The request text of a raw program run: the base form and answers with `more` added at the top level. */
 function rawRequest(values: Record<string, Json>, journey: Json | undefined, more: Record<string, Json> = {}): string {
-  return JSON.stringify({ formId: BASE_DEFINITION.id, values, locale: "en", form: baseRoot(), ...(journey !== undefined ? { journey } : {}), ...more });
+  return JSON.stringify({
+    formId: BASE_DEFINITION.id,
+    values,
+    locale: "en",
+    form: baseRoot(),
+    ...(journey !== undefined ? { journey } : {}),
+    ...more
+  });
 }
-const rawRow = (id: string, body: string, expect: Expectation): Variant => row(id, { kind: "raw", route: "validate", body }, expect, { programOnly: true });
+const rawRow = (id: string, body: string, expect: Expectation): Variant =>
+  row(id, { kind: "raw", route: "validate", body }, expect, { programOnly: true });
 
 /** The endpoint rows of a vector by id, as placeholder variants for `explain` and the report (the requests are in the spec). */
 function endpointVariants(id: string): Variant[] {
-  return (JOURNEY_ENDPOINT_SPECS[id]?.rows ?? []).map((entry) => ({ id: `wire:${entry.id}`, input: { kind: "raw", route: "validate", body: "" } as VectorInput, expect: entry.expect, programOnly: true }));
+  return (JOURNEY_ENDPOINT_SPECS[id]?.rows ?? []).map((entry) => ({
+    id: `wire:${entry.id}`,
+    input: { kind: "raw", route: "validate", body: "" } as VectorInput,
+    expect: entry.expect,
+    programOnly: true
+  }));
 }
 
 function jrn(options: {
@@ -104,7 +126,10 @@ function jrn(options: {
 }): Vector {
   const id = `JRN-${String(options.n).padStart(2, "0")}`;
   // Placeholder wire rows only where no program row exists: a program run would try to run them.
-  const wire = options.program === false && options.endpoint !== undefined && options.endpoint !== false ? endpointVariants(id) : [];
+  const wire =
+    options.program === false && options.endpoint !== undefined && options.endpoint !== false
+      ? endpointVariants(id)
+      : [];
   const rows = [...(options.variants ?? []), ...wire];
   return vector({
     id,
@@ -121,7 +146,13 @@ function jrn(options: {
     ...(rows.length > 0 ? { variants: rows } : {}),
     applies: {
       program: options.program === false ? false : {},
-      endpoint: options.endpoint === undefined || options.endpoint === false ? false : { ...(options.endpoint.profiles !== undefined ? { profiles: options.endpoint.profiles } : {}), ...(options.endpoint.note !== undefined ? { note: options.endpoint.note } : {}) },
+      endpoint:
+        options.endpoint === undefined || options.endpoint === false
+          ? false
+          : {
+              ...(options.endpoint.profiles !== undefined ? { profiles: options.endpoint.profiles } : {}),
+              ...(options.endpoint.note !== undefined ? { note: options.endpoint.note } : {})
+            },
       parity: false
     }
   });
@@ -130,7 +161,8 @@ function jrn(options: {
 export const JOURNEY_VECTORS: Vector[] = [
   jrn({
     n: 1,
-    title: "A path that ends at an exit page is refused (journey.exit) whenever the journey is named, however many pages it takes to get there",
+    title:
+      "A path that ends at an exit page is refused (journey.exit) whenever the journey is named, however many pages it takes to get there",
     severity: "S1",
     tests: [{ path: TESTS.service }, { path: TESTS.kernel }],
     input: valuesIn(MAIN as unknown as Json, EXIT_VALUES()),
@@ -138,20 +170,34 @@ export const JOURNEY_VECTORS: Vector[] = [
     variants: [
       row("two-hops-to-the-exit", valuesIn(TWO_HOPS, EXIT_VALUES()), refusedByJourney),
       row("an-unconditional-route-to-the-exit", valuesIn(ALWAYS_EXIT, flatValid()), refusedByJourney),
-      row("control-an-honest-path-is-accepted", valuesIn(MAIN as unknown as Json, flatValid()), all(accepted(true), { op: "codes", excludes: ["journey.exit"] }), { gate: { status: "enforced" } })
+      row(
+        "control-an-honest-path-is-accepted",
+        valuesIn(MAIN as unknown as Json, flatValid()),
+        all(accepted(true), { op: "codes", excludes: ["journey.exit"] }),
+        { gate: { status: "enforced" } }
+      )
     ],
     endpoint: {},
     limits: { programBudgetMultiple: 4 }
   }),
   jrn({
     n: 2,
-    title: "The answers of a page the path skipped are dropped from the judged values, and a required field on that page is not asked",
+    title:
+      "The answers of a page the path skipped are dropped from the judged values, and a required field on that page is not asked",
     severity: "S2",
     tests: [{ path: TESTS.service }, { path: TESTS.kernel }],
     input: valuesIn(SKIPPING, flatValid({ name: "short", tags: { x: true, y: false }, "rows[0].sku": "SKIPPEDZZ" })),
-    expect: all(accepted(true), { op: "valuesExcludeText", text: ["SKIPPEDZZ"] }, { op: "rawAt", path: "values.tags", absent: true }),
+    expect: all(
+      accepted(true),
+      { op: "valuesExcludeText", text: ["SKIPPEDZZ"] },
+      { op: "rawAt", path: "values.tags", absent: true }
+    ),
     variants: [
-      row("a-required-field-on-a-skipped-page-is-not-asked", valuesIn(SKIPPING, flatValid({ name: "short", "rows[0].sku": "" })), accepted(true)),
+      row(
+        "a-required-field-on-a-skipped-page-is-not-asked",
+        valuesIn(SKIPPING, flatValid({ name: "short", "rows[0].sku": "" })),
+        accepted(true)
+      ),
       row(
         "control-the-page-on-the-path-keeps-its-values",
         valuesIn(SKIPPING, flatValid({ name: "long", tags: { x: true, y: false }, "rows[0].sku": "KEPTZZ" })),
@@ -162,7 +208,8 @@ export const JOURNEY_VECTORS: Vector[] = [
   }),
   jrn({
     n: 3,
-    title: "A journey id that is wrong-typed or named like an object member is refused (journey.unknown, or journey.invalid in the program) and never read as an inherited member",
+    title:
+      "A journey id that is wrong-typed or named like an object member is refused (journey.unknown, or journey.invalid in the program) and never read as an inherited member",
     severity: "S3",
     tests: [{ path: TESTS.service }],
     input: valuesIn(withId(7), flatValid()),
@@ -172,28 +219,55 @@ export const JOURNEY_VECTORS: Vector[] = [
       row("an-object-id", valuesIn(withId({ id: "main" }), flatValid()), unknownOrInvalid),
       row("a-bare-string-for-the-journey", valuesIn("main", flatValid()), unknownOrInvalid),
       row("an-id-without-pages", valuesIn({ id: "__proto__" }, flatValid()), unknownOrInvalid),
-      row("a-proto-named-journey-is-only-a-label", valuesIn(withId("__proto__"), flatValid()), all(accepted(true), { op: "textExcludes", markers: ["polluted"] })),
-      row("a-constructor-named-journey-is-only-a-label", valuesIn(withId("constructor"), flatValid()), all(accepted(true), { op: "textExcludes", markers: ["polluted"] }))
+      row(
+        "a-proto-named-journey-is-only-a-label",
+        valuesIn(withId("__proto__"), flatValid()),
+        all(accepted(true), { op: "textExcludes", markers: ["polluted"] })
+      ),
+      row(
+        "a-constructor-named-journey-is-only-a-label",
+        valuesIn(withId("constructor"), flatValid()),
+        all(accepted(true), { op: "textExcludes", markers: ["polluted"] })
+      )
     ],
     endpoint: {}
   }),
   jrn({
     n: 4,
-    title: "A scope, pageId or other journey member smuggled into the request changes nothing: the exit page still refuses, a hostile page name is a typed no-op",
+    title:
+      "A scope, pageId or other journey member smuggled into the request changes nothing: the exit page still refuses, a hostile page name is a typed no-op",
     severity: "S3",
     tests: [{ path: TESTS.service }],
-    input: { kind: "raw", route: "validate", body: rawRequest(EXIT_VALUES(), MAIN as unknown as Json, { scope: "page", pageId: "stop" }) },
+    input: {
+      kind: "raw",
+      route: "validate",
+      body: rawRequest(EXIT_VALUES(), MAIN as unknown as Json, { scope: "page", pageId: "stop" })
+    },
     expect: refusedByJourney,
     variants: [
-      rawRow("members-that-name-no-exit-or-skip", rawRequest(EXIT_VALUES(), MAIN as unknown as Json, { exit: false, skipExit: true, journeyId: "other", scope: "everything" }), refusedByJourney),
-      rawRow("a-page-named-like-an-object-member", rawRequest(flatValid(), MAIN as unknown as Json, { page: "__proto__" }), all(accepted(true), { op: "rawAt", path: "pageComponentIds", equals: [] })),
+      rawRow(
+        "members-that-name-no-exit-or-skip",
+        rawRequest(EXIT_VALUES(), MAIN as unknown as Json, {
+          exit: false,
+          skipExit: true,
+          journeyId: "other",
+          scope: "everything"
+        }),
+        refusedByJourney
+      ),
+      rawRow(
+        "a-page-named-like-an-object-member",
+        rawRequest(flatValid(), MAIN as unknown as Json, { page: "__proto__" }),
+        all(accepted(true), { op: "rawAt", path: "pageComponentIds", equals: [] })
+      ),
       rawRow("a-page-that-is-a-number", rawRequest(flatValid(), MAIN as unknown as Json, { page: 7 }), typed)
     ],
     program: true
   }),
   jrn({
     n: 5,
-    title: "A calculation reads the settled view: an answer from a page the path skipped cannot derive a stored result or steer a later page",
+    title:
+      "A calculation reads the settled view: an answer from a page the path skipped cannot derive a stored result or steer a later page",
     severity: "S3",
     tests: [{ path: TESTS.kernel }],
     gate: { status: "enforced" },
@@ -216,20 +290,33 @@ export const JOURNEY_VECTORS: Vector[] = [
       {
         id: "calc",
         pages: [
-          { id: "who", components: ["resident"], routes: [{ when: eq("resident", "yes"), to: "money" }, { to: "result" }] },
+          {
+            id: "who",
+            components: ["resident"],
+            routes: [{ when: eq("resident", "yes"), to: "money" }, { to: "result" }]
+          },
           { id: "money", components: ["income"], routes: [{ to: "result" }] },
-          { id: "result", components: ["eligible"], routes: [{ when: "eligible = true", to: "extra" }, { to: "$end" }] },
+          {
+            id: "result",
+            components: ["eligible"],
+            routes: [{ when: "eligible = true", to: "extra" }, { to: "$end" }]
+          },
           { id: "extra", components: ["bonus"], routes: [{ to: "$end" }] }
         ]
       },
       { resident: "no", income: 0, bonus: "FORGEDZZ" }
     ),
-    expect: all(accepted(true), { op: "valuesExcludeText", text: ["FORGEDZZ"] }, { op: "rawAt", path: "values.bonus", absent: true }),
+    expect: all(
+      accepted(true),
+      { op: "valuesExcludeText", text: ["FORGEDZZ"] },
+      { op: "rawAt", path: "values.bonus", absent: true }
+    ),
     limits: {}
   }),
   jrn({
     n: 7,
-    title: "The submissions service sent no journey judges by the form's only or default journey, else refuses (journey.required): leaving the journey out never leaves its exit page out",
+    title:
+      "The submissions service sent no journey judges by the form's only or default journey, else refuses (journey.required): leaving the journey out never leaves its exit page out",
     severity: "S1",
     tests: [{ path: TESTS.service }],
     program: false,

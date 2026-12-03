@@ -53,9 +53,19 @@ function listen<T>(element: HTMLElement, type: string): T[] {
 describe("the standard button-group definition", () => {
   it("is a container whose one slot takes buttons alone, with no settings but its classes, in the palette as Button group", () => {
     const group = standardComponentDefinitions().find((entry) => entry.type === "button-group")!;
-    expect(group.children).toEqual({ slots: [{ id: "content", multiple: true, allowedTypes: ["button"], emptyHint: "Drop buttons here." }] });
-    expect(group.createDefault()).toEqual({ id: "button-group", type: "button-group", configuration: {}, children: { content: [] } });
-    expect(group.propertyEditor).toEqual({ mode: "replace", fields: [{ id: "cssClass", type: "text", propertyPath: "cssClass", label: "CSS classes" }] });
+    expect(group.children).toEqual({
+      slots: [{ id: "content", multiple: true, allowedTypes: ["button"], emptyHint: "Drop buttons here." }]
+    });
+    expect(group.createDefault()).toEqual({
+      id: "button-group",
+      type: "button-group",
+      configuration: {},
+      children: { content: [] }
+    });
+    expect(group.propertyEditor).toEqual({
+      mode: "replace",
+      fields: [{ id: "cssClass", type: "text", propertyPath: "cssClass", label: "CSS classes" }]
+    });
     const types = standardComponentTypes().map((entry) => entry.type);
     expect(standardComponentTypes()).toContainEqual({ type: "button-group", label: "Button group" });
     expect(types.indexOf("button-group")).toBe(types.indexOf("grid") + 1);
@@ -74,7 +84,9 @@ describe("<datum-form> and a button group", () => {
     const send = buttonOf("send");
     expect(send).not.toBeNull();
     // Both buttons share one parent: the group's row, with the group's own element around it.
-    expect(buttonOf("later")!.closest("[data-component-id]")!.parentElement).toBe(send!.closest("[data-component-id]")!.parentElement);
+    expect(buttonOf("later")!.closest("[data-component-id]")!.parentElement).toBe(
+      send!.closest("[data-component-id]")!.parentElement
+    );
     expect(buttonOf("later")!.getAttribute("data-button-action")).toBe("download");
     expect(form.querySelector(box)!.getAttribute("style")).toBeNull();
 
@@ -133,7 +145,9 @@ describe("<datum-form-builder> and a button group", () => {
     const builder = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     builder.definition = definition();
     document.body.append(builder);
-    const canvas = () => builder.builder?.shadowRoot?.querySelector("datum-builder-canvas") as (HTMLElement & { previewRoot?: () => ShadowRoot | undefined }) | null;
+    const canvas = () =>
+      builder.builder?.shadowRoot?.querySelector("datum-builder-canvas") as
+        (HTMLElement & { previewRoot?: () => ShadowRoot | undefined }) | null;
     // The builder's first boot in a run loads its panels; give it room.
     await until(() => canvas()?.previewRoot?.()?.querySelector('[data-container-id="actions"]'), 15000);
     return { builder, preview: () => canvas()!.previewRoot!()! };
@@ -166,7 +180,11 @@ describe("<datum-form-builder> and a button group", () => {
 
     // Moving a button of the form's group into the new one, then undoing it.
     controller.applyDrop(
-      { getData: (key: string) => (key === BUILDER_DRAG_MIME_TYPE ? JSON.stringify(controller.dragPayloadForComponent("later")) : ""), setData: () => undefined },
+      {
+        getData: (key: string) =>
+          key === BUILDER_DRAG_MIME_TYPE ? JSON.stringify(controller.dragPayloadForComponent("later")) : "",
+        setData: () => undefined
+      },
       added,
       "content",
       0
@@ -180,14 +198,23 @@ describe("<datum-form-builder> and a button group", () => {
     controller.remove("actions");
     expect(controller.snapshot().children!.content!.some((node) => node.id === "actions")).toBe(false);
     controller.undo();
-    expect(controller.snapshot().children!.content!.find((node) => node.id === "actions")?.children?.content?.map((node) => node.id)).toEqual(["send", "later"]);
+    expect(
+      controller
+        .snapshot()
+        .children!.content!.find((node) => node.id === "actions")
+        ?.children?.content?.map((node) => node.id)
+    ).toEqual(["send", "later"]);
   });
 
   it("draws the group's buttons as nodes in its zone, and a drag over them lands after the last button", async () => {
     const { builder, preview } = await mount();
     const controller = builder.controller!;
-    await until(() => preview().querySelector('[data-container-id="actions"] [data-dropzone="true"][data-parent-id="actions"]'));
-    const zone = preview().querySelector<HTMLElement>('[data-container-id="actions"] [data-dropzone="true"][data-parent-id="actions"]')!;
+    await until(() =>
+      preview().querySelector('[data-container-id="actions"] [data-dropzone="true"][data-parent-id="actions"]')
+    );
+    const zone = preview().querySelector<HTMLElement>(
+      '[data-container-id="actions"] [data-dropzone="true"][data-parent-id="actions"]'
+    )!;
     const items = [...zone.querySelectorAll<HTMLElement>(".db-node")];
     expect(items.map((node) => node.getAttribute("data-component-id"))).toEqual(["send", "later"]);
 
@@ -199,8 +226,14 @@ describe("<datum-form-builder> and a button group", () => {
     expect(marker).not.toBeNull();
     expect(marker!.previousElementSibling?.querySelector('[data-component-id="later"]')).not.toBeNull();
     items[0]!.dispatchEvent(dragEvent("drop", transfer));
-    await until(() => controller.snapshot().children!.content!.find((node) => node.id === "actions")!.children!.content!.length === 3);
-    const ids = controller.snapshot().children!.content!.find((node) => node.id === "actions")!.children!.content!.map((node) => node.id);
+    await until(
+      () =>
+        controller.snapshot().children!.content!.find((node) => node.id === "actions")!.children!.content!.length === 3
+    );
+    const ids = controller
+      .snapshot()
+      .children!.content!.find((node) => node.id === "actions")!
+      .children!.content!.map((node) => node.id);
     expect(ids.slice(0, 2)).toEqual(["send", "later"]);
   });
 });

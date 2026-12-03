@@ -13,9 +13,15 @@ import { mountDatum } from "./live-datum-kit.js";
 
 afterEach(unmountAll);
 
-const tokensDrawn = async (autocomplete: string, control: "parts" | "native", month?: "select"): Promise<Array<string | null>> => {
+const tokensDrawn = async (
+  autocomplete: string,
+  control: "parts" | "native",
+  month?: "select"
+): Promise<Array<string | null>> => {
   quiet();
-  const definition = definitionOf([{ id: "born", type: "date", configuration: { label: "Date of birth", autocomplete } }] as never);
+  const definition = definitionOf([
+    { id: "born", type: "date", configuration: { label: "Date of birth", autocomplete } }
+  ] as never);
   const m = await mountDatum(definition, { date: { control, ...(month ? { month } : {}) } });
   return Array.from(m.root.querySelectorAll("input, select")).map((element) => element.getAttribute("autocomplete"));
 };
@@ -29,7 +35,11 @@ describe("date: autocomplete tokens", () => {
   it("suffixes a token's stem once, whether or not it already names a part", async () => {
     expect(await tokensDrawn("bday", "parts")).toEqual(["bday-day", "bday-month", "bday-year"]);
     expect(await tokensDrawn("bday-day", "parts")).toEqual(["bday-day", "bday-month", "bday-year"]);
-    expect(await tokensDrawn("section-a shipping bday", "parts")).toEqual(["section-a shipping bday-day", "section-a shipping bday-month", "section-a shipping bday-year"]);
+    expect(await tokensDrawn("section-a shipping bday", "parts")).toEqual([
+      "section-a shipping bday-day",
+      "section-a shipping bday-month",
+      "section-a shipping bday-year"
+    ]);
   });
 
   it("writes the stem on the browser's date box", async () => {

@@ -77,7 +77,16 @@ import type {
   PdfTextRun,
   PdfWarning
 } from "./pdf-document.js";
-import { DEFAULT_PDF_RENDER_LIMITS, PDF_DOCUMENT_MODEL_VERSION, PDF_RENDER_LIMIT_CEILING, pdfRenderLimitsOverCeiling, resolvePdfRenderLimits, runsText, walkPdfBlocks, pdfBlocksPrint } from "./pdf-document.js";
+import {
+  DEFAULT_PDF_RENDER_LIMITS,
+  PDF_DOCUMENT_MODEL_VERSION,
+  PDF_RENDER_LIMIT_CEILING,
+  pdfRenderLimitsOverCeiling,
+  resolvePdfRenderLimits,
+  runsText,
+  walkPdfBlocks,
+  pdfBlocksPrint
+} from "./pdf-document.js";
 import { PdfAttachmentCollector, collectFormAttachments } from "./pdf-attachments.js";
 import {
   asPdfRenderer,
@@ -104,7 +113,14 @@ import {
 import { dataGridDefaultRendition } from "../../core/schema/pdf-renditions.js";
 import { STEP_COMPONENT_TYPE, STEPS_COMPONENT_TYPE } from "../../core/schema/steps.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
-import { PdfModelIndex, formatPdfValue, isMaskedPdfAnswer, readCollectionRows, stripAnswerBidi, type PdfFormattedValue } from "./pdf-values.js";
+import {
+  PdfModelIndex,
+  formatPdfValue,
+  isMaskedPdfAnswer,
+  readCollectionRows,
+  stripAnswerBidi,
+  type PdfFormattedValue
+} from "./pdf-values.js";
 import { resolveFieldMappings, resolveTemplateFillOptions, type PdfFillPlan } from "./pdf-template.js";
 import {
   COLLECTION_PDF_RENDITIONS,
@@ -112,7 +128,12 @@ import {
   GENERIC_LEAF_PDF_RENDITIONS,
   PDF_ANSWER_MASK
 } from "./standard-renditions.js";
-import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText, templateSegmentsToRuns } from "./template-text.js";
+import {
+  evaluateTemplateExpression,
+  pdfRegexCache,
+  renderTemplateText,
+  templateSegmentsToRuns
+} from "./template-text.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 import { compilePdfDefinition } from "./pdf-definition-compile.js";
@@ -323,7 +344,10 @@ class LayoutRenderer {
     const value = readText(readConfig(node)[property]);
     return value === undefined
       ? undefined
-      : resolveText(value, pdfNodeTextAddress(this.layoutId, node.id, property), this.locale, { translations: this.translations, catalog: this.translationCatalog });
+      : resolveText(value, pdfNodeTextAddress(this.layoutId, node.id, property), this.locale, {
+          translations: this.translations,
+          catalog: this.translationCatalog
+        });
   }
 
   /**
@@ -367,7 +391,12 @@ class LayoutRenderer {
   private markSectionHeadings(blocks: readonly PdfBlock[], tag: string | undefined): void {
     let first = true;
     for (const block of blocks) {
-      const headings = block.kind === "heading" ? [block] : block.kind === "box" && block.header ? block.header.blocks.filter((inner) => inner.kind === "heading") : [];
+      const headings =
+        block.kind === "heading"
+          ? [block]
+          : block.kind === "box" && block.header
+            ? block.header.blocks.filter((inner) => inner.kind === "heading")
+            : [];
       for (const heading of headings) {
         this.sectionHeadingIds.add(heading.id);
         if (first && tag !== undefined && heading.kind === "heading") {
@@ -392,7 +421,8 @@ class LayoutRenderer {
     // A name's first owner: the component whose widget took it, `undefined` for a signature block.
     const owners = new Map<string, string | undefined>();
     const signatures: string[] = [];
-    const owner = (componentId: string | undefined): string => (componentId !== undefined ? `component "${componentId}"` : "a signature block");
+    const owner = (componentId: string | undefined): string =>
+      componentId !== undefined ? `component "${componentId}"` : "a signature block";
     walkPdfBlocks(blocks, (block) => {
       if (block.kind !== "widget") {
         return;
@@ -442,7 +472,10 @@ class LayoutRenderer {
    * a header and a size are never printed as one.
    */
   private addImage(resource: PdfImageResource): string {
-    const key = "url" in resource ? `url:${resource.url}` : `data:${resource.type}:${resource.data.length}:${contentHash(resource.data)}`;
+    const key =
+      "url" in resource
+        ? `url:${resource.url}`
+        : `data:${resource.type}:${resource.data.length}:${contentHash(resource.data)}`;
     const candidates = this.imageIds.get(key) ?? [];
     const existing = candidates.find((id) => {
       const held = this.images[id];
@@ -496,12 +529,20 @@ class LayoutRenderer {
       formatted = { ...formatted, text: balanced + " [\u2026]", ...(balanced !== head ? { bidiStripped: true } : {}) };
       if (!this.truncatedReported.has(model.id)) {
         this.truncatedReported.add(model.id);
-        this.warn("render.truncated", `The answer of "${model.id}" runs past ${this.answerChars} characters; the rest was left out of the PDF.`, model.id);
+        this.warn(
+          "render.truncated",
+          `The answer of "${model.id}" runs past ${this.answerChars} characters; the rest was left out of the PDF.`,
+          model.id
+        );
       }
     }
     if (formatted.bidiStripped && !this.bidiReported) {
       this.bidiReported = true;
-      this.warn("text.bidiStripped", "Bidirectional embedding, override and isolate control characters typed into an answer were removed; they can reorder the text around them.", model.id);
+      this.warn(
+        "text.bidiStripped",
+        "Bidirectional embedding, override and isolate control characters typed into an answer were removed; they can reorder the text around them.",
+        model.id
+      );
     }
     return formatted;
   }
@@ -516,7 +557,11 @@ class LayoutRenderer {
     }
     // A path names a component by id or value path, or an entry's field by its indexed path
     // (`items[0].note`): the answer is formatted and cut to `limits.answerChars` as that field's.
-    const id = path.startsWith("row.") ? path.slice(4) : path.startsWith("ancestor.") ? path.split(".").pop() ?? path : path;
+    const id = path.startsWith("row.")
+      ? path.slice(4)
+      : path.startsWith("ancestor.")
+        ? (path.split(".").pop() ?? path)
+        : path;
     const model = this.modelIndex.at(id);
     return model ? this.placeholderText(model, raw) : undefined;
   }
@@ -561,11 +606,17 @@ class LayoutRenderer {
    */
   private checkKnown(model: RenderComponentModel, binding: PdfBindingOptions = {}): void {
     const node = model.node;
-    if (this.unknownComponents === "ignore" || this.reportedUnknown.has(model.id) || this.renditions.catalog(node.type).length > 0) {
+    if (
+      this.unknownComponents === "ignore" ||
+      this.reportedUnknown.has(model.id) ||
+      this.renditions.catalog(node.type).length > 0
+    ) {
       return;
     }
     this.reportedUnknown.add(model.id);
-    const generic = node.collection ? this.genericRenditionsFor(node).defaultRendition : this.genericRendition(node, binding).id;
+    const generic = node.collection
+      ? this.genericRenditionsFor(node).defaultRendition
+      : this.genericRendition(node, binding).id;
     if (this.unknownComponents === "fail") {
       throw new PdfKernelError(
         "unknown_component",
@@ -704,7 +755,10 @@ class LayoutRenderer {
     const fieldName =
       binding.widgetName ??
       (scope ? `${scope.collectionPath}[${scope.rowIndex}].${model.rowKey ?? model.valuePath}` : model.valuePath);
-    if (node.type === FILE_COMPONENT_TYPE && (binding.attach ?? readComponentPdfOptions(node.configuration).attach) === true) {
+    if (
+      node.type === FILE_COMPONENT_TYPE &&
+      (binding.attach ?? readComponentPdfOptions(node.configuration).attach) === true
+    ) {
       // Whatever rendition draws it, the files themselves travel as associated files.
       for (const file of readFileAttachments(rowValue)) {
         this.attachmentCollector.add(file, model.id, label ?? model.label);
@@ -725,7 +779,11 @@ class LayoutRenderer {
       model:
         rowValue === model.value
           ? model
-          : { ...model, value: rowValue, file: model.file ? { ...model.file, attachments: readFileAttachments(rowValue) } : model.file },
+          : {
+              ...model,
+              value: rowValue,
+              file: model.file ? { ...model.file, attachments: readFileAttachments(rowValue) } : model.file
+            },
       value,
       label,
       binding,
@@ -747,7 +805,12 @@ class LayoutRenderer {
       format: (other, otherValue) => this.format(other, otherValue),
       addImage: (resource) => this.addImage(resource),
       addAttachment: (file, options) =>
-        this.attachmentCollector.add(file, model.id, options?.description ?? label ?? model.label, options?.relationship)
+        this.attachmentCollector.add(
+          file,
+          model.id,
+          options?.description ?? label ?? model.label,
+          options?.relationship
+        )
     };
     try {
       const blocks = asPdfRenderer(declaration.render)(node, context);
@@ -778,18 +841,31 @@ class LayoutRenderer {
     return [...declared, ...Object.keys(children).filter((slotId) => !declared.includes(slotId))];
   }
 
-  private renderChildren(node: ComponentNode, slotId: string | undefined, scope: RowScope | undefined, headingLevel: number): PdfBlock[] {
+  private renderChildren(
+    node: ComponentNode,
+    slotId: string | undefined,
+    scope: RowScope | undefined,
+    headingLevel: number
+  ): PdfBlock[] {
     const slots = slotId !== undefined ? [slotId] : this.slotIdsOf(node);
     const out: PdfBlock[] = [];
     for (const slot of slots) {
       const children = slotChildren(node, slot) ?? [];
       // A wizard's steps carry the theme's step line above their headings ("Step 2 of 3").
-      const steps = node.type === STEPS_COMPONENT_TYPE && this.texts.stepOf !== "" ? children.filter((child) => child.type === STEP_COMPONENT_TYPE) : [];
+      const steps =
+        node.type === STEPS_COMPONENT_TYPE && this.texts.stepOf !== ""
+          ? children.filter((child) => child.type === STEP_COMPONENT_TYPE)
+          : [];
       for (const child of children) {
         const model = this.modelsById.get(child.id);
         if (model) {
           const index = steps.indexOf(child);
-          const tag = index >= 0 ? this.texts.stepOf.replace(/\{\{\s*n\s*\}\}/g, String(index + 1)).replace(/\{\{\s*total\s*\}\}/g, String(steps.length)) : undefined;
+          const tag =
+            index >= 0
+              ? this.texts.stepOf
+                  .replace(/\{\{\s*n\s*\}\}/g, String(index + 1))
+                  .replace(/\{\{\s*total\s*\}\}/g, String(steps.length))
+              : undefined;
           out.push(...this.renderComponent(model, {}, scope, headingLevel, tag));
         }
       }
@@ -824,7 +900,12 @@ class LayoutRenderer {
 
   // --- The layout tree --------------------------------------------------------------------
 
-  public renderSlot(node: ComponentNode, slotId: string, scope: RowScope | undefined, headingLevel: number): PdfBlock[] {
+  public renderSlot(
+    node: ComponentNode,
+    slotId: string,
+    scope: RowScope | undefined,
+    headingLevel: number
+  ): PdfBlock[] {
     return (slotChildren(node, slotId) ?? []).flatMap((child) => this.renderLayoutNode(child, scope, headingLevel));
   }
 
@@ -850,7 +931,16 @@ class LayoutRenderer {
       binding.attach = config.attach;
     }
     if (isRecord(config.style)) {
-      binding.style = readPdfComponentStyle(config.style, (key, expected) => this.warnings.push(pdfStyleWarning(`binding "${node.id}"`, key, expected, typeof config.componentId === "string" ? config.componentId : undefined)));
+      binding.style = readPdfComponentStyle(config.style, (key, expected) =>
+        this.warnings.push(
+          pdfStyleWarning(
+            `binding "${node.id}"`,
+            key,
+            expected,
+            typeof config.componentId === "string" ? config.componentId : undefined
+          )
+        )
+      );
     }
     return binding;
   }
@@ -893,7 +983,9 @@ class LayoutRenderer {
           }
         ];
       case PDF_SPACER_COMPONENT_TYPE:
-        return [{ id: this.nextId("spacer"), kind: "spacer", artifact: true, height: readNumber(config.height, 12, 1) }];
+        return [
+          { id: this.nextId("spacer"), kind: "spacer", artifact: true, height: readNumber(config.height, 12, 1) }
+        ];
       case PDF_IMAGE_COMPONENT_TYPE:
         return this.renderImage(node);
       case PDF_SIGNATURE_COMPONENT_TYPE:
@@ -902,7 +994,9 @@ class LayoutRenderer {
         // A break's own setup changes what it names; the rest (margins, the header and footer
         // bands, the size or orientation it leaves out) stays the document's.
         const page: ResolvedPdfPageSetup | undefined =
-          config.changePage === true && isRecord(config.page) ? resolvePdfPageSetup(overPageSetting(config.page, this.documentPage)) : undefined;
+          config.changePage === true && isRecord(config.page)
+            ? resolvePdfPageSetup(overPageSetting(config.page, this.documentPage))
+            : undefined;
         return [{ id: this.nextId("break"), kind: "pageBreak", ...(page ? { page } : {}) }];
       }
       case PDF_DOCUMENT_COMPONENT_TYPE:
@@ -914,7 +1008,10 @@ class LayoutRenderer {
         if (model) {
           return this.renderComponent(model, {}, scope, headingLevel);
         }
-        this.warn("layout.unknownType", `Layout node "${node.id}" has type "${node.type}", which the PDF layout does not know; skipped.`);
+        this.warn(
+          "layout.unknownType",
+          `Layout node "${node.id}" has type "${node.type}", which the PDF layout does not know; skipped.`
+        );
         return [];
       }
     }
@@ -924,7 +1021,9 @@ class LayoutRenderer {
     const config = readConfig(node);
     let runs: PdfTextRun[];
     if (isRecord(config.expression) && typeof config.expression.kind === "string") {
-      runs = [{ text: evaluateTemplateExpression(config.expression as unknown as Expression, this.ruleContext(scope)) }];
+      runs = [
+        { text: evaluateTemplateExpression(config.expression as unknown as Expression, this.ruleContext(scope)) }
+      ];
     } else {
       const text = this.nodeText(node, "text") ?? "";
       runs = this.templateRuns(text, scope);
@@ -1004,14 +1103,21 @@ class LayoutRenderer {
       const step = isRecord(config.step) ? config.step : undefined;
       const tag =
         step && this.texts.stepOf !== "" && typeof step.index === "number" && typeof step.total === "number"
-          ? this.texts.stepOf.replace(/\{\{\s*n\s*\}\}/g, String(step.index)).replace(/\{\{\s*total\s*\}\}/g, String(step.total))
+          ? this.texts.stepOf
+              .replace(/\{\{\s*n\s*\}\}/g, String(step.index))
+              .replace(/\{\{\s*total\s*\}\}/g, String(step.total))
           : undefined;
       blocks.push({
         id: headingId,
         kind: "heading",
         level: Math.min(6, Math.max(1, headingLevel)) as 1 | 2 | 3 | 4 | 5 | 6,
         // A fieldset's required legend mark follows its words in the theme's required word, as on screen.
-        runs: [{ text: label }, ...(readLegendMark(config) === "required" && this.texts.required !== "" ? [{ text: ` ${this.texts.required}`, bold: false }] : [])],
+        runs: [
+          { text: label },
+          ...(readLegendMark(config) === "required" && this.texts.required !== ""
+            ? [{ text: ` ${this.texts.required}`, bold: false }]
+            : [])
+        ],
         keepWithNext: true,
         ...(tag !== undefined ? { tag } : {})
       });
@@ -1026,7 +1132,13 @@ class LayoutRenderer {
     return blocks;
   }
 
-  private tableRow(node: ComponentNode, row: number, scope: RowScope | undefined, headingLevel: number, header: boolean): PdfTableRow {
+  private tableRow(
+    node: ComponentNode,
+    row: number,
+    scope: RowScope | undefined,
+    headingLevel: number,
+    header: boolean
+  ): PdfTableRow {
     const cells: PdfTableCell[] = pdfTableRowSlotIds(node.configuration, row).map((slotId) => ({
       id: this.nextId("cell"),
       blocks: this.renderSlot(node, slotId, scope, headingLevel),
@@ -1038,7 +1150,9 @@ class LayoutRenderer {
   private renderTable(node: ComponentNode, scope: RowScope | undefined, headingLevel: number): PdfBlock[] {
     const spec = readPdfTableSpec(node.configuration);
     const columns = Array.from({ length: spec.columns }, (_, index) => ({
-      width: spec.widths ? { fraction: spec.widths[index]! / spec.widths.reduce((a, b) => a + b, 0) } : { fraction: 1 / spec.columns }
+      width: spec.widths
+        ? { fraction: spec.widths[index]! / spec.widths.reduce((a, b) => a + b, 0) }
+        : { fraction: 1 / spec.columns }
     }));
     const header = spec.header ? this.tableRow(node, 1, scope, headingLevel, true) : undefined;
     const firstBodyRow = spec.header ? 2 : 1;
@@ -1062,7 +1176,10 @@ class LayoutRenderer {
     }
     // Skipped when no body cell prints — a collection with no entries, or a grid whose fields
     // are all hidden — whatever captions the header row carries.
-    if (readConfig(node).skipWhenEmpty === true && !rows.some((row) => row.cells.some((cell) => hasPrintableContent(cell.blocks)))) {
+    if (
+      readConfig(node).skipWhenEmpty === true &&
+      !rows.some((row) => row.cells.some((cell) => hasPrintableContent(cell.blocks)))
+    ) {
       return [];
     }
     // A table's own spacing, as a `pdf-text` or `pdf-box` carries it: `style.spacingBefore/After`.
@@ -1131,7 +1248,12 @@ class LayoutRenderer {
       id: this.nextId("repeat-row"),
       kind: "group",
       role: "Div",
-      blocks: this.renderSlot(node, "row", this.rowScope(collectionPath, rowValues, index, rows.length, scope), headingLevel),
+      blocks: this.renderSlot(
+        node,
+        "row",
+        this.rowScope(collectionPath, rowValues, index, rows.length, scope),
+        headingLevel
+      ),
       keepTogether: config.keepRowTogether === true
     }));
   }
@@ -1154,7 +1276,10 @@ class LayoutRenderer {
       padding: readNumber(config.padding, defaults.padding)
     };
     if (config.border !== false) {
-      box.border = { width: readNumber(config.borderWidth, defaults.borderWidth, 0.1), color: readColor(config.borderColor) ?? this.theme.colors.border };
+      box.border = {
+        width: readNumber(config.borderWidth, defaults.borderWidth, 0.1),
+        color: readColor(config.borderColor) ?? this.theme.colors.border
+      };
     }
     const radius = readNumber(config.radius, defaults.radius);
     if (radius > 0) {
@@ -1193,9 +1318,13 @@ class LayoutRenderer {
         }
       ];
     }
-    const fieldName = typeof config.fieldName === "string" && config.fieldName.trim() !== "" ? config.fieldName.trim() : node.id;
+    const fieldName =
+      typeof config.fieldName === "string" && config.fieldName.trim() !== "" ? config.fieldName.trim() : node.id;
     if (this.signatureFields.includes(fieldName)) {
-      this.warn("layout.duplicateWidgetName", `Signature block "${node.id}" names the field "${fieldName}", which another block already uses; only the first is a field.`);
+      this.warn(
+        "layout.duplicateWidgetName",
+        `Signature block "${node.id}" names the field "${fieldName}", which another block already uses; only the first is a field.`
+      );
     }
     this.signatureFields.push(fieldName);
     const themed = pdfThemeChoiceFor(this.theme, PDF_SIGNATURE_COMPONENT_TYPE).style;
@@ -1225,7 +1354,9 @@ class LayoutRenderer {
       return [];
     }
     const resourceId = this.addImage(
-      dataMatch ? { type: dataMatch[1] as "image/png" | "image/jpeg", data: dataMatch[2]!.replace(/\s+/g, "") } : { url: src }
+      dataMatch
+        ? { type: dataMatch[1] as "image/png" | "image/jpeg", data: dataMatch[2]!.replace(/\s+/g, "") }
+        : { url: src }
     );
     const alt = this.nodeText(node, "alt") ?? "";
     return [
@@ -1269,11 +1400,17 @@ export async function buildPdfRenderModel(
   const locale = modelContext.locale ?? state.locale;
   // Both sources of translations, the definition's map and the host's catalog (an entry there wins).
   const sources: TextSources = { translations: modelContext.translations, catalog: modelContext.translationCatalog };
-  const optionStates = await resolveOptionStatesForTree(resolver, root, {}, {}, {
-    locale,
-    translations: modelContext.translations,
-    translationCatalog: modelContext.translationCatalog
-  });
+  const optionStates = await resolveOptionStatesForTree(
+    resolver,
+    root,
+    {},
+    {},
+    {
+      locale,
+      translations: modelContext.translations,
+      translationCatalog: modelContext.translationCatalog
+    }
+  );
   // The locale is passed on explicitly: a caller that left it off the context still gets the
   // component labels in the state's locale, the one every layout text is resolved in.
   const components = buildComponentModels(root, state, optionStates, { ...modelContext, locale, readOnlyByMode: true });
@@ -1286,7 +1423,8 @@ export async function buildPdfRenderModel(
     resolveLocalizedText(options.title, locale) ??
     (formTitle !== undefined ? resolveText(formTitle, addressOf.form("title"), locale, sources) : undefined);
   const title = declaredTitle ?? root.id;
-  const textDirection: TextDirection = modelContext.accessibilityOptions?.textDirection ?? (isRtlLocale(locale) ? "rtl" : "ltr");
+  const textDirection: TextDirection =
+    modelContext.accessibilityOptions?.textDirection ?? (isRtlLocale(locale) ? "rtl" : "ltr");
 
   // Which layout: the one handed over, else the one asked for by id, else the first
   // whose `when` holds on the submittable answers, else the default, else the first.
@@ -1300,11 +1438,16 @@ export async function buildPdfRenderModel(
       });
   const declared = compiled.layout ?? selection?.layout;
   const layoutChoice: PdfLayoutChoice = selection?.choice ?? "given";
-  const warnings: PdfWarning[] = [...compiled.warnings, ...(selection ? layoutSelectionWarnings(selection, options.layoutId) : []), ...optionWarnings(components)];
+  const warnings: PdfWarning[] = [
+    ...compiled.warnings,
+    ...(selection ? layoutSelectionWarnings(selection, options.layoutId) : []),
+    ...optionWarnings(components)
+  ];
 
   // The theme: the call's id, the generated layout's `theme`, the host's default, the PDF theme
   // the form's binding suggests, the engine's.
-  const layoutThemeId = declared && !isPdfTemplateLayout(declared) ? readLayoutSetting<unknown>(declared, "theme") : undefined;
+  const layoutThemeId =
+    declared && !isPdfTemplateLayout(declared) ? readLayoutSetting<unknown>(declared, "theme") : undefined;
   const themeSelection = selectPdfTheme({
     themeId: options.themeId,
     layoutThemeId: typeof layoutThemeId === "string" ? layoutThemeId : undefined,
@@ -1335,10 +1478,22 @@ export async function buildPdfRenderModel(
     // A template keeps its own output intent: a file declares one PDF/A condition, and the
     // template's is the one its content was made for. Only the layout's own is worth a word;
     // a theme's is meant for the documents the theme generates.
-    const conformance = documentConformance(declared, declared.conformance, theme, root, locale, state.values, sources, warnings);
+    const conformance = documentConformance(
+      declared,
+      declared.conformance,
+      theme,
+      root,
+      locale,
+      state.values,
+      sources,
+      warnings
+    );
     if (conformance?.outputIntent) {
       if (resolvePdfConformance(declared.conformance)?.outputIntent) {
-        warnings.push({ code: "pdfa.outputIntent", message: "A template keeps the output intent it declares; the layout's outputIntent was not applied." });
+        warnings.push({
+          code: "pdfa.outputIntent",
+          message: "A template keeps the output intent it declares; the layout's outputIntent was not applied."
+        });
       }
       delete conformance.outputIntent;
     }
@@ -1376,7 +1531,9 @@ export async function buildPdfRenderModel(
 
   // The derived footer's band fits one line of the theme's small type in a table row.
   const small = theme.typography.small ?? theme.typography.label;
-  const footerHeight = Math.ceil(Math.max(theme.table.rowMinHeight, small.size * (small.lineHeight ?? 1.3) + 2 * theme.table.cellPadding) + 2);
+  const footerHeight = Math.ceil(
+    Math.max(theme.table.rowMinHeight, small.size * (small.lineHeight ?? 1.3) + 2 * theme.table.cellPadding) + 2
+  );
   // A derived layout carries the form's own words, already in the language asked for: they are
   // translated under `components` and `form`, where the form keeps them, not under `pdf`.
   const layout: PdfGeneratedLayout =
@@ -1390,7 +1547,10 @@ export async function buildPdfRenderModel(
       pageOf: theme.texts.pageOf
     });
   const renditions = options.renditions ?? createPdfRenditionResolver();
-  const attachmentPolicy = resolvePdfAttachmentPolicy(readLayoutSetting<unknown>(layout, "attachments"), options.attachments);
+  const attachmentPolicy = resolvePdfAttachmentPolicy(
+    readLayoutSetting<unknown>(layout, "attachments"),
+    options.attachments
+  );
   const layoutDefaults = readLayoutSetting<Record<string, string>>(layout, "renditionDefaults");
   const renderer = new LayoutRenderer(
     root,
@@ -1446,8 +1606,20 @@ export async function buildPdfRenderModel(
   const footer = renderer.renderSlot(layout.root, PDF_DOCUMENT_FOOTER_SLOT, undefined, 6);
   const attachments = renderer.attachments();
   // Every widget's field, the signature blocks' and a signature component's `field` rendition's alike.
-  const signatureFields = renderer.checkWidgetNames([...body, ...renderer.anchored.map((entry) => entry.box), ...header, ...footer]);
-  const signature = signatureSettings(readLayoutSetting<unknown>(layout, "signature"), layout.id, locale, sources, signatureFields, warnings);
+  const signatureFields = renderer.checkWidgetNames([
+    ...body,
+    ...renderer.anchored.map((entry) => entry.box),
+    ...header,
+    ...footer
+  ]);
+  const signature = signatureSettings(
+    readLayoutSetting<unknown>(layout, "signature"),
+    layout.id,
+    locale,
+    sources,
+    signatureFields,
+    warnings
+  );
 
   const documentTitle =
     layoutText(accessibility.title, layout.id, "accessibility.title", locale, sources) ??

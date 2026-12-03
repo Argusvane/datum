@@ -8,13 +8,19 @@ import type { Variant, Vector } from "./schema.js";
  * check both go through it. The tokens `$floor`, `$detected`, `$nextMinor`, `$nextMajor` and
  * `$priorMajor` are filled in by the runner from the run's configuration and the detection.
  */
-const PROBE_DEFINITION = { id: "abi-probe", root: { id: "root", type: "form", configuration: {}, children: { content: [] } } };
+const PROBE_DEFINITION = {
+  id: "abi-probe",
+  root: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+};
 const provenance = { tests: [{ path: TESTS.inspect }] };
 
 const refused = (code: "abi_mismatch" | "invalid_request"): Expectation =>
   all({ op: "answerPath", path: "ok", equals: false }, { op: "answerPath", path: "error.code", equals: code });
 
-const withAbi = (abi: unknown): { kind: "inspect"; request: unknown } => ({ kind: "inspect", request: { abi, op: "public", definition: PROBE_DEFINITION } });
+const withAbi = (abi: unknown): { kind: "inspect"; request: unknown } => ({
+  kind: "inspect",
+  request: { abi, op: "public", definition: PROBE_DEFINITION }
+});
 
 const mismatch = (id: string, abi: unknown): Variant => ({ id, input: withAbi(abi) });
 
@@ -72,9 +78,21 @@ export const ABI_VECTORS: Vector[] = [
     expect: refused("invalid_request"),
     variants: [
       { id: "array", input: { kind: "inspect", request: [] } },
-      { id: "unknown-op", input: { kind: "inspect", request: { abi: "$detected", op: "x", definition: PROBE_DEFINITION } } },
-      { id: "no-root", input: { kind: "inspect", request: { abi: "$detected", op: "public", definition: { id: "abi-probe" } } } },
-      { id: "root-not-a-record", input: { kind: "inspect", request: { abi: "$detected", op: "public", definition: { id: "abi-probe", root: "form" } } } }
+      {
+        id: "unknown-op",
+        input: { kind: "inspect", request: { abi: "$detected", op: "x", definition: PROBE_DEFINITION } }
+      },
+      {
+        id: "no-root",
+        input: { kind: "inspect", request: { abi: "$detected", op: "public", definition: { id: "abi-probe" } } }
+      },
+      {
+        id: "root-not-a-record",
+        input: {
+          kind: "inspect",
+          request: { abi: "$detected", op: "public", definition: { id: "abi-probe", root: "form" } }
+        }
+      }
     ]
   })
 ];

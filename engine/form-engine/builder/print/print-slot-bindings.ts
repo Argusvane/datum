@@ -37,7 +37,12 @@ export function printValuePaths(root: ComponentNode): string[] {
 export function missingSlotPaths(text: string, paths: readonly string[]): string[] {
   const out: string[] = [];
   for (const piece of scanPlaceholders(text)) {
-    if ("path" in piece && printSlotReadsAnswer(piece.path) && !reaches(piece.path, paths) && !out.includes(piece.path)) {
+    if (
+      "path" in piece &&
+      printSlotReadsAnswer(piece.path) &&
+      !reaches(piece.path, paths) &&
+      !out.includes(piece.path)
+    ) {
       out.push(piece.path);
     }
   }

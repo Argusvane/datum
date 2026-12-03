@@ -5,12 +5,7 @@ import { parseInlineOptions } from "../../core/schema/inline-options.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { readLengthLimits } from "../../core/schema/length-limits.js";
 import { ruleExpression } from "../property-editor/rule-source.js";
-import {
-  collectionPathOf,
-  dataKeyOf,
-  findDataKeyProblems,
-  isDataScopeContainer
-} from "../../core/tree/data-scope.js";
+import { collectionPathOf, dataKeyOf, findDataKeyProblems, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import {
   addNote,
   emptyDataModelRoot,
@@ -209,7 +204,8 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     model.title = title;
   }
   const byComponent = new Map<string, DataModelNode>();
-  const skippable = options.journeys && options.journeys.length > 0 ? skippableComponents(root, options.journeys) : new Set<string>();
+  const skippable =
+    options.journeys && options.journeys.length > 0 ? skippableComponents(root, options.journeys) : new Set<string>();
 
   /** The object at `path` below the document, made (as an implicit object) where no container stands for it. */
   const objectAt = (path: string): DataModelNode => {
@@ -221,7 +217,13 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
       const children = (holder.children ??= []);
       let next = children.find((child) => child.key === segment && child.kind === "object" && child.format !== "flags");
       if (!next) {
-        next = { key: segment, path: joinDataModelPath(holder.path, segment), kind: "object", children: [], implicit: true };
+        next = {
+          key: segment,
+          path: joinDataModelPath(holder.path, segment),
+          kind: "object",
+          children: [],
+          implicit: true
+        };
         children.push(next);
       }
       holder = next;
@@ -345,7 +347,12 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
           ...(option.label ? { label: option.label } : {})
         }));
       } else if (classification.kind === "array") {
-        out.items = { key: "", path: entriesPath(path), kind: "string", ...(out.options ? { options: out.options } : {}) };
+        out.items = {
+          key: "",
+          path: entriesPath(path),
+          kind: "string",
+          ...(out.options ? { options: out.options } : {})
+        };
       }
     }
     if (classification.kind === "file" && configuration.multiple === true) {
@@ -378,7 +385,13 @@ export function dataModelFromForm(root: ComponentNode, options: DataModelFromFor
     const children = (holder.children ??= []);
     if (classification.role === "scope") {
       // Two containers may share an object: their fields meet in it.
-      let object = children.find((child) => child.key === key && child.kind === "object" && child.format !== "flags" && child.componentType === "container");
+      let object = children.find(
+        (child) =>
+          child.key === key &&
+          child.kind === "object" &&
+          child.format !== "flags" &&
+          child.componentType === "container"
+      );
       const implicit = children.find((child) => child.key === key && child.implicit);
       object ??= implicit;
       if (!object) {

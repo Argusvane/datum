@@ -22,7 +22,14 @@
  * how the map keys it.
  */
 import { setPathValue, type OutsideDefaultEdit, type OutsideText } from "../../core/localization/locale-documents.js";
-import { isSafeSegment, resolveText, type FormTranslations, type TextAddress, type TextSources, type TranslationPrefix } from "../../core/localization/translations.js";
+import {
+  isSafeSegment,
+  resolveText,
+  type FormTranslations,
+  type TextAddress,
+  type TextSources,
+  type TranslationPrefix
+} from "../../core/localization/translations.js";
 import { pdfFillTextAddress, pdfLayoutTextAddress, pdfNodeTextAddress } from "../../render/pdf/pdf-text-addresses.js";
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
@@ -102,7 +109,14 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
     const group = `pdf.${layout.id}`;
     for (const entry of LAYOUT_TEXTS) {
       const value = readPath(layout, entry.propertyPath);
-      add({ group, property: entry.propertyPath, label: entry.label, address: pdfLayoutTextAddress(layout.id, entry.propertyPath), default: typeof value === "string" ? value : "", layout });
+      add({
+        group,
+        property: entry.propertyPath,
+        label: entry.label,
+        address: pdfLayoutTextAddress(layout.id, entry.propertyPath),
+        default: typeof value === "string" ? value : "",
+        layout
+      });
     }
     if (layout.kind === "template") {
       for (const list of ["fields", "areas"] as const) {
@@ -128,7 +142,15 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
     const visit = (node: ComponentNode): void => {
       for (const entry of NODE_TEXTS[node.type] ?? []) {
         const value = configurationOf(node)[entry.propertyPath];
-        add({ group: `${group}.${node.id}`, property: entry.propertyPath, label: entry.label, address: pdfNodeTextAddress(layout.id, node.id, entry.propertyPath), default: typeof value === "string" ? value : "", node, layout });
+        add({
+          group: `${group}.${node.id}`,
+          property: entry.propertyPath,
+          label: entry.label,
+          address: pdfNodeTextAddress(layout.id, node.id, entry.propertyPath),
+          default: typeof value === "string" ? value : "",
+          node,
+          layout
+        });
       }
       for (const children of Object.values(node.children ?? {})) {
         children.forEach(visit);
@@ -145,12 +167,20 @@ function layoutTextEntries(configuration: PdfConfiguration | undefined): LayoutT
  * language and the address its translations live at. `sources` word the layout's name in
  * `locale` for the group's heading.
  */
-export function pdfLayoutTexts(configuration: PdfConfiguration | undefined, locale: string, sources: TextSources, text?: BuilderTextOptions): TranslatableText[] {
+export function pdfLayoutTexts(
+  configuration: PdfConfiguration | undefined,
+  locale: string,
+  sources: TextSources,
+  text?: BuilderTextOptions
+): TranslatableText[] {
   const names = new Map<string, string>();
   const nameOf = (layout: PdfLayoutDocument): string => {
     let shown = names.get(layout.id);
     if (shown === undefined) {
-      const worded = typeof layout.name === "string" ? resolveText(layout.name, pdfLayoutTextAddress(layout.id, "name"), locale, sources) : "";
+      const worded =
+        typeof layout.name === "string"
+          ? resolveText(layout.name, pdfLayoutTextAddress(layout.id, "name"), locale, sources)
+          : "";
       shown = worded.trim() !== "" ? worded : layout.id;
       names.set(layout.id, shown);
     }
@@ -165,7 +195,10 @@ export function pdfLayoutTexts(configuration: PdfConfiguration | undefined, loca
       componentId: entry.group,
       componentLabel,
       propertyPath: entry.property,
-      label: entry.label !== undefined ? builderText(entry.label, undefined, text) : builderText("languages.pdf.fill", { name: entry.fillName ?? entry.property }, text),
+      label:
+        entry.label !== undefined
+          ? builderText(entry.label, undefined, text)
+          : builderText("languages.pdf.fill", { name: entry.fillName ?? entry.property }, text),
       default: entry.default,
       address: entry.address
     };
@@ -175,7 +208,10 @@ export function pdfLayoutTexts(configuration: PdfConfiguration | undefined, loca
 /** What a node says in `locale`, for the group's heading; its id when it says nothing. */
 function worded(node: ComponentNode, property: string, locale: string, sources: TextSources, layoutId: string): string {
   const authored = configurationOf(node)[property];
-  const said = typeof authored === "string" ? resolveText(authored, pdfNodeTextAddress(layoutId, node.id, property), locale, sources) : "";
+  const said =
+    typeof authored === "string"
+      ? resolveText(authored, pdfNodeTextAddress(layoutId, node.id, property), locale, sources)
+      : "";
   return said.trim() !== "" ? said : node.id;
 }
 
@@ -206,7 +242,10 @@ function findNode(node: ComponentNode, id: string): ComponentNode | undefined {
  * mapping is no longer there, or that names a property no text sits at, is dropped; the input
  * itself comes back when nothing lands.
  */
-export function setPdfLayoutDefaults(configuration: PdfConfiguration, edits: readonly OutsideDefaultEdit[]): PdfConfiguration {
+export function setPdfLayoutDefaults(
+  configuration: PdfConfiguration,
+  edits: readonly OutsideDefaultEdit[]
+): PdfConfiguration {
   if (edits.length === 0) {
     return configuration;
   }
@@ -235,7 +274,12 @@ export function setPdfLayoutDefaults(configuration: PdfConfiguration, edits: rea
       node.configuration = configuration;
       setPathValue(configuration, path[2]!, value);
       landed = true;
-    } else if ((path[0] === "fields" || path[0] === "areas") && path.length === 3 && path[2] === "text" && layout.kind === "template") {
+    } else if (
+      (path[0] === "fields" || path[0] === "areas") &&
+      path.length === 3 &&
+      path[2] === "text" &&
+      layout.kind === "template"
+    ) {
       const mappings = path[0] === "fields" ? layout.fields : (layout.areas ?? []);
       const mapping = mappings.find((entry) => ("pdfField" in entry ? entry.pdfField : entry.id) === path[1]);
       if (mapping && mapping.source.kind === "template") {
@@ -283,7 +327,9 @@ function renamedIds(idsBefore: readonly string[], idsAfter: readonly string[]): 
   if (gone.length > 0 && gone.length === added.length && idsBefore.length === idsAfter.length) {
     const goneSet = new Set(gone);
     const addedSet = new Set(added);
-    const aligned = idsBefore.every((id, index) => id === idsAfter[index] || (goneSet.has(id) && addedSet.has(idsAfter[index]!)));
+    const aligned = idsBefore.every(
+      (id, index) => id === idsAfter[index] || (goneSet.has(id) && addedSet.has(idsAfter[index]!))
+    );
     if (aligned) {
       idsBefore.forEach((id, index) => {
         if (id !== idsAfter[index]) {
@@ -319,7 +365,10 @@ export function layoutTextChanges(before: PdfLayoutDocument, after: PdfLayoutDoc
   for (const id of idsBefore.filter((id) => !kept.has(id))) {
     const to = renamed.get(id);
     if (to !== undefined) {
-      changes.move.push({ from: { kind: "pdf", owner, path: ["nodes", id] }, to: { kind: "pdf", owner, path: ["nodes", to] } });
+      changes.move.push({
+        from: { kind: "pdf", owner, path: ["nodes", id] },
+        to: { kind: "pdf", owner, path: ["nodes", to] }
+      });
     } else {
       changes.prune.push({ kind: "pdf", owner, path: ["nodes", id] });
     }
@@ -330,10 +379,21 @@ export function layoutTextChanges(before: PdfLayoutDocument, after: PdfLayoutDoc
   const areasRenamed = renamedIds(areaIdsOf(before), areaIdsOf(after));
   for (const entry of layoutTextEntries({ layouts: [before] })) {
     const [level, id] = entry.address.path;
-    if (level !== "nodes" && entry.address.path.length === 3 && (level === "fields" || level === "areas") && !fillsAfter.has(addressKey(entry.address))) {
+    if (
+      level !== "nodes" &&
+      entry.address.path.length === 3 &&
+      (level === "fields" || level === "areas") &&
+      !fillsAfter.has(addressKey(entry.address))
+    ) {
       const to = level === "areas" && id !== undefined ? areasRenamed.get(id) : undefined;
-      if (to !== undefined && fillsAfter.has(addressKey({ ...entry.address, path: [level, to, ...entry.address.path.slice(2)] }))) {
-        changes.move.push({ from: { kind: "pdf", owner, path: [level, id!] }, to: { kind: "pdf", owner, path: [level, to] } });
+      if (
+        to !== undefined &&
+        fillsAfter.has(addressKey({ ...entry.address, path: [level, to, ...entry.address.path.slice(2)] }))
+      ) {
+        changes.move.push({
+          from: { kind: "pdf", owner, path: [level, id!] },
+          to: { kind: "pdf", owner, path: [level, to] }
+        });
       } else {
         changes.prune.push({ kind: "pdf", owner, path: entry.address.path.slice(0, 2) });
       }
@@ -374,7 +434,11 @@ export function rewriteFormTranslations(
  */
 export interface FormTranslationsAccess {
   translations?(): FormTranslations | undefined;
-  rewriteTranslations?(rewrite: (map: FormTranslations) => FormTranslations, alongside?: BuilderCommand, renamed?: readonly RenamedTextId[]): boolean;
+  rewriteTranslations?(
+    rewrite: (map: FormTranslations) => FormTranslations,
+    alongside?: BuilderCommand,
+    renamed?: readonly RenamedTextId[]
+  ): boolean;
   /** A change the mode already made to its block, as a step of the form's history (`BuilderController.recordStep`). */
   recordStep?(command: BuilderCommand): void;
 }

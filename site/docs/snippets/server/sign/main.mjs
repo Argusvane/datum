@@ -30,7 +30,8 @@ const FORM = JSON.parse(readFileSync("forms/customer-intake.json", "utf8"));
 // path skipped is judged hidden, and a form field one of the journey's own fields fills or works
 // out counts as asked on that page. None named, or one the form does not have: null, and the
 // answers are judged as the whole form, which asks for every required field.
-const journeyOf = (submission) => FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
+const journeyOf = (submission) =>
+  FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
 
 // The engine: qjs-wasi.wasm, QuickJS-ng's own WebAssembly build from its release page, on V8 with
 // node:wasi (qjs.mjs) — nothing to install. Every request runs it in a process of its own, so requests
@@ -74,13 +75,15 @@ function qjs(argv, request, seconds, memory) {
     const err = [];
     run.stdout.on("data", (chunk) => out.push(chunk));
     run.stderr.on("data", (chunk) => err.push(chunk));
-    run.stdin.on("error", () => {});  // a run that ended before reading its request: what ended it is on stderr
+    run.stdin.on("error", () => {}); // a run that ended before reading its request: what ended it is on stderr
     run.stdin.end(request);
     run.on("error", reject);
     run.on("close", (code, signal) => {
-      if (signal !== null) {  // the budget: the timeout ended the process
+      if (signal !== null) {
+        // the budget: the timeout ended the process
         reject(new SandboxError("interrupt"));
-      } else if (code !== 0) {  // a throw: qjs printed it to stderr and exited 1
+      } else if (code !== 0) {
+        // a throw: qjs printed it to stderr and exited 1
         reject(new SandboxError(Buffer.concat(err).toString().trim()));
       } else {
         resolve(Buffer.concat(out).toString().trimEnd());
@@ -93,22 +96,38 @@ function qjs(argv, request, seconds, memory) {
 const VALIDATE = ["-I", "/app/datum-sandbox-program.js", "-e", "print(__datum_run(std.in.readAsString()));"];
 
 // The PDF program, under the document profile; __datum_pdf's promise settles before qjs exits.
-const RENDER = ["-I", "/app/datum-pdf-program.js", "-e", "__datum_pdf(std.in.readAsString()).then((json) => print(json));"];
+const RENDER = [
+  "-I",
+  "/app/datum-pdf-program.js",
+  "-e",
+  "__datum_pdf(std.in.readAsString()).then((json) => print(json));"
+];
 
 // The fonts to embed: the signature's appearance is drawn with the first of them.
 function font(id, family, weight, file) {
   return { id, family, weight, style: "normal", data: readFileSync(join("fonts", file)).toString("base64") };
 }
 
-const FONTS = [font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"), font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")];
+const FONTS = [
+  font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"),
+  font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")
+];
 
 // What the Country select shows, resolved here: the program never fetches a data source.
-const COUNTRIES = [{ value: "CA", label: "Canada" }, { value: "US", label: "United States" }, { value: "MX", label: "Mexico" }];
+const COUNTRIES = [
+  { value: "CA", label: "Canada" },
+  { value: "US", label: "United States" },
+  { value: "MX", label: "Mexico" }
+];
 
 // The server's key and certificate chain. The key stays in this process; the chain rides with the
 // request (DER, base64, the signer's certificate first) and ends up in the PDF for any viewer to check.
 const KEY = createPrivateKey(readFileSync("keys/signer.key.pem"));
-const CHAIN = readFileSync("keys/signer.cert.pem", "utf8").split(/(?<=-----END CERTIFICATE-----)/).map((pem) => pem.trim()).filter(Boolean).map((pem) => new X509Certificate(pem));
+const CHAIN = readFileSync("keys/signer.cert.pem", "utf8")
+  .split(/(?<=-----END CERTIFICATE-----)/)
+  .map((pem) => pem.trim())
+  .filter(Boolean)
+  .map((pem) => new X509Certificate(pem));
 const CERTIFICATES = CHAIN.map((certificate) => certificate.raw.toString("base64"));
 
 // The layout says how the record is sealed — which signature block, certified or not, the reason —
@@ -127,9 +146,17 @@ app.post("/api/submissions/sign", async (req, res) => {
   const { submission } = req.body;
   const locale = submission.locale ?? "en";
   // The journey, if the answers came through one: the path is worked out again from the values (see journeyOf).
-  const context = { formId: FORM.id, form: FORM.root, values: submission.values, locale, journey: journeyOf(submission), optionSnapshot: { countries: COUNTRIES } };
+  const context = {
+    formId: FORM.id,
+    form: FORM.root,
+    values: submission.values,
+    locale,
+    journey: journeyOf(submission),
+    optionSnapshot: { countries: COUNTRIES }
+  };
   const outcome = JSON.parse(await qjs(VALIDATE, JSON.stringify(context), 5, 32 * 1024 * 1024));
-  if (outcome.errors.length > 0) {  // 422 with codes and fields, never text; the page's messages word them
+  if (outcome.errors.length > 0) {
+    // 422 with codes and fields, never text; the page's messages word them
     const errors = outcome.errors.map((e) => ({ field: e.componentId ?? null, code: e.code }));
     return res.status(422).json({ errors });
   }
@@ -139,7 +166,7 @@ app.post("/api/submissions/sign", async (req, res) => {
     abi: "1.0.0",
     op: "document",
     form: FORM.root,
-    pdf: FORM.pdf,  // the sealed layout, as designed in the builder's PDF mode
+    pdf: FORM.pdf, // the sealed layout, as designed in the builder's PDF mode
     values: outcome.values,
     locale,
     optionSnapshot: { country: COUNTRIES },
@@ -148,12 +175,17 @@ app.post("/api/submissions/sign", async (req, res) => {
     // The only time and identity the program ever sees; the signature's /M is this instant.
     env: { createdAt: new Date().toISOString(), documentId: randomUUID() }
   });
-  if (!prepared.ok) {  // {"code": "signature" | "font" | "layout" | "internal", "message": ...}
+  if (!prepared.ok) {
+    // {"code": "signature" | "font" | "layout" | "internal", "message": ...}
     return res.status(500).json({ error: prepared.error });
   }
   const handoff = prepared.signing;
   const value = signBytes(Buffer.from(handoff.toBeSigned, "base64"));
-  const signing = { certificates: CERTIFICATES, value: value.toString("base64"), toBeSignedDigest: handoff.toBeSignedDigest };
+  const signing = {
+    certificates: CERTIFICATES,
+    value: value.toString("base64"),
+    toBeSignedDigest: handoff.toBeSignedDigest
+  };
   if (TSA_URL) {
     signing.timestamp = { token: await timestamp(value) };
   }
@@ -183,11 +215,17 @@ app.post("/api/submissions/verify", express.raw({ type: "application/pdf", limit
     field: sig.field,
     signer: sig.signer?.subject ?? null,
     signingTime: sig.signingTime,
-    digestMatches: sig.digestMatches,  // the file still hashes to what was signed
-    certificateMatches: sig.certificateMatches,  // the signed attributes name this certificate
-    signatureValid: Boolean(sig.signer) && verifyBytes(Buffer.from(sig.signer.publicKey, "base64"), Buffer.from(sig.toBeVerified, "base64"), Buffer.from(sig.signature, "base64")),  // the value checks out under the signer's public key
-    coversDocument: sig.coversDocument,  // nothing was appended after this signature
-    trusted: sig.signer?.certificate === CERTIFICATES[0],  // the signer is this server
+    digestMatches: sig.digestMatches, // the file still hashes to what was signed
+    certificateMatches: sig.certificateMatches, // the signed attributes name this certificate
+    signatureValid:
+      Boolean(sig.signer) &&
+      verifyBytes(
+        Buffer.from(sig.signer.publicKey, "base64"),
+        Buffer.from(sig.toBeVerified, "base64"),
+        Buffer.from(sig.signature, "base64")
+      ), // the value checks out under the signer's public key
+    coversDocument: sig.coversDocument, // nothing was appended after this signature
+    trusted: sig.signer?.certificate === CERTIFICATES[0], // the signer is this server
     certification: sig.certification,
     timestamp: sig.timestamp ?? null
   }));
@@ -200,7 +238,7 @@ app.listen(8000);
 // The one cryptographic step this server keeps for itself: the DER attributes the kernel prepared,
 // signed with the key. An HSM or a cloud KMS signs the same bytes (or "toBeSignedDigest", their SHA-256).
 function signBytes(data) {
-  return sign("sha256", data, KEY);  // RSA PKCS#1 v1.5, or ECDSA as DER — both as the kernel takes them
+  return sign("sha256", data, KEY); // RSA PKCS#1 v1.5, or ECDSA as DER — both as the kernel takes them
 }
 
 function verifyBytes(spki, data, value) {
@@ -209,7 +247,11 @@ function verifyBytes(spki, data, value) {
 
 async function timestamp(value) {
   const tsq = await render({ abi: "1.0.0", op: "timestampRequest", signature: value.toString("base64") });
-  const response = await fetch(TSA_URL, { method: "POST", headers: { "content-type": "application/timestamp-query" }, body: Buffer.from(tsq.request, "base64") });
+  const response = await fetch(TSA_URL, {
+    method: "POST",
+    headers: { "content-type": "application/timestamp-query" },
+    body: Buffer.from(tsq.request, "base64")
+  });
   if (!response.ok) throw new Error(`the timestamp authority answered ${response.status}`);
   return Buffer.from(await response.arrayBuffer()).toString("base64");
 }

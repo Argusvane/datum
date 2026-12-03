@@ -16,12 +16,18 @@ afterEach(() => {
   document.documentElement.style.overflow = "";
 });
 
-type Canvas = HTMLElement & { pan: { x: number; y: number }; panTo(x: number, y: number): void; zoomTo(value: number | "fit"): void };
+type Canvas = HTMLElement & {
+  pan: { x: number; y: number };
+  panTo(x: number, y: number): void;
+  zoomTo(value: number | "fit"): void;
+};
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const canvasEl = (element: DatumFormBuilderElement): Canvas => shell(element).querySelector<Canvas>("datum-builder-canvas")!;
+const canvasEl = (element: DatumFormBuilderElement): Canvas =>
+  shell(element).querySelector<Canvas>("datum-builder-canvas")!;
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 
 async function mount(attributes: Record<string, string> = {}): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -30,7 +36,9 @@ async function mount(attributes: Record<string, string> = {}): Promise<DatumForm
   }
   element.definition = sampleDefinition();
   document.body.append(element);
-  await until(() => shell(element)?.querySelector("[data-full-window]") && canvas(element)?.querySelector(".canvas-page"));
+  await until(
+    () => shell(element)?.querySelector("[data-full-window]") && canvas(element)?.querySelector(".canvas-page")
+  );
   return element;
 }
 
@@ -159,7 +167,9 @@ describe("full window", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.getAttribute("aria-label")).toBe("Full window");
     const changes: boolean[] = [];
-    element.addEventListener("datum-builder-full-window-change", (event) => changes.push((event as CustomEvent<{ fullWindow: boolean }>).detail.fullWindow));
+    element.addEventListener("datum-builder-full-window-change", (event) =>
+      changes.push((event as CustomEvent<{ fullWindow: boolean }>).detail.fullWindow)
+    );
     button.click();
     expect(element.builder!.hasAttribute("full-window")).toBe(true);
     expect(element.fullWindow).toBe(true);
@@ -287,7 +297,7 @@ describe("<datum-form-builder>'s WebAssembly validator in Try it (the wasm attri
     expect(panel.querySelector("[data-try-wasm-retry]")).not.toBeNull();
   });
 
-  it("offers none for wasm=\"off\", and a page's own checks win over the attribute", async () => {
+  it('offers none for wasm="off", and a page\'s own checks win over the attribute', async () => {
     const element = await mount({ wasm: "off" });
     const panel = await wasmPart(element);
     expect(status(panel)).toBe("Not available: the page provides no WebAssembly validator.");

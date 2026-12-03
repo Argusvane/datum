@@ -126,8 +126,13 @@ export function pageOf(doc: Document): { href: string; origin: string } {
 /** The remote pictures with an address under `root` (`root` itself when it is one). */
 function remoteImagesIn(root: Node, page: { href: string; origin: string }): Element[] {
   const own = root.nodeType === 1 && (root as Element).localName === "img" ? [root as Element] : [];
-  const inside = typeof (root as Partial<ParentNode>).querySelectorAll === "function" ? Array.from((root as ParentNode).querySelectorAll("img[src]")) : [];
-  return [...own, ...inside].filter((image) => image.hasAttribute("src") && isRemoteImage(image.getAttribute("src") ?? "", page));
+  const inside =
+    typeof (root as Partial<ParentNode>).querySelectorAll === "function"
+      ? Array.from((root as ParentNode).querySelectorAll("img[src]"))
+      : [];
+  return [...own, ...inside].filter(
+    (image) => image.hasAttribute("src") && isRemoteImage(image.getAttribute("src") ?? "", page)
+  );
 }
 
 /**
@@ -165,7 +170,10 @@ export interface TemplateCreationScope {
  * otherwise, so the browser waits until it is on screen, and the guard (or the caller) parks it
  * before then. Confirmed, the template is copied as lit would copy it.
  */
-export function remoteImageCreationScope(confirmed: () => boolean, doc: () => Document = () => document): TemplateCreationScope {
+export function remoteImageCreationScope(
+  confirmed: () => boolean,
+  doc: () => Document = () => document
+): TemplateCreationScope {
   return {
     importNode(node: Node, deep?: boolean): Node {
       const into = doc();
@@ -181,7 +189,9 @@ export function remoteImageCreationScope(confirmed: () => boolean, doc: () => Do
       }
       const copy = into.importNode(source, deep);
       if (typeof (copy as Partial<ParentNode>).querySelectorAll === "function") {
-        (copy as ParentNode).querySelectorAll("img:not([src]):not([loading])").forEach((image) => image.setAttribute("loading", "lazy"));
+        (copy as ParentNode)
+          .querySelectorAll("img:not([src]):not([loading])")
+          .forEach((image) => image.setAttribute("loading", "lazy"));
       }
       return copy;
     }
@@ -193,7 +203,10 @@ export function remoteImageCreationScope(confirmed: () => boolean, doc: () => Do
  * remote content is confirmed. Returns a function that stops watching.
  */
 export function guardRemoteImages(root: ParentNode & Node, options: RemoteImageGuardOptions): () => void {
-  const page = (): { href: string; origin: string } => ({ href: root.ownerDocument?.baseURI ?? "", origin: root.ownerDocument?.location?.origin ?? "" });
+  const page = (): { href: string; origin: string } => ({
+    href: root.ownerDocument?.baseURI ?? "",
+    origin: root.ownerDocument?.location?.origin ?? ""
+  });
 
   const loadButton = (image: Element): HTMLButtonElement => {
     const button = (image.ownerDocument ?? document).createElement("button");
@@ -247,7 +260,9 @@ export function guardRemoteImages(root: ParentNode & Node, options: RemoteImageG
 
   const scan = (): void => {
     // The builder alone asks for CORS-clean pictures; a live form's images are left as they are.
-    root.querySelectorAll<HTMLImageElement>("img:not([crossorigin])").forEach((image) => image.setAttribute("crossorigin", "anonymous"));
+    root
+      .querySelectorAll<HTMLImageElement>("img:not([crossorigin])")
+      .forEach((image) => image.setAttribute("crossorigin", "anonymous"));
     const id = options.documentId();
     if (confirmedDocuments.has(id)) {
       release();

@@ -8,7 +8,14 @@
  * `path` nodes. A formula the parser rejects is left as written and reported.
  */
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
-import { renameAnswerPath, renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
+import {
+  renameAnswerPath,
+  renameFormulaPath,
+  renameInRuleSource,
+  renamePlaceholderPaths,
+  unparsedFormulaNaming,
+  type ValuePathMoves
+} from "../formula/rename.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { isRecord } from "../../core/util/values.js";
 import { collectPdfReferences } from "./collect-pdf.js";
@@ -82,7 +89,14 @@ export function renamePlaceholdersIn(value: unknown, from: string, to: string, d
  * with no `.` and no `[` is taken for an id (an id holds neither), so a bare data key (`amt`)
  * follows a move of its data only when the caller gives them.
  */
-export function renameBinding(value: string, from: string, to: string, dataPath?: ValuePathMoves, key?: string, formIds?: ReadonlySet<string>): string {
+export function renameBinding(
+  value: string,
+  from: string,
+  to: string,
+  dataPath?: ValuePathMoves,
+  key?: string,
+  formIds?: ReadonlySet<string>
+): string {
   if (key !== "componentId") {
     return renameAnswerPath(value, from, to, dataPath);
   }
@@ -107,7 +121,14 @@ export function renameComponentSource(id: string, from: string, to: string): str
  * `dataPath` says): the value itself when nothing in it changes. `report` hears a formula that
  * spells `from` but does not parse.
  */
-function renamedValue(reference: Reference, from: string, to: string, dataPath: ValuePathMoves | undefined, report: (formula: string) => void, formIds?: ReadonlySet<string>): unknown {
+function renamedValue(
+  reference: Reference,
+  from: string,
+  to: string,
+  dataPath: ValuePathMoves | undefined,
+  report: (formula: string) => void,
+  formIds?: ReadonlySet<string>
+): unknown {
   const { target } = reference;
   switch (target.type) {
     case "formula": {
@@ -119,7 +140,9 @@ function renamedValue(reference: Reference, from: string, to: string, dataPath: 
     }
     case "component":
       // A field's binding follows the id as a path does; a template's component source only an exact match.
-      return reference.kind === "pdf-binding" ? renameBinding(target.id, from, to, dataPath, "componentId", formIds) : renameComponentSource(target.id, from, to);
+      return reference.kind === "pdf-binding"
+        ? renameBinding(target.id, from, to, dataPath, "componentId", formIds)
+        : renameComponentSource(target.id, from, to);
     case "value-path":
       return renameBinding(target.path, from, to, dataPath, reference.site.property);
     case "template":
@@ -156,9 +179,28 @@ export function renamePdfReferences(
     if (reference.kind === "pdf-layout-lang" || (reference.site.binding !== undefined && layout.kind !== "template")) {
       continue;
     }
-    const where = reference.site.binding === undefined ? "when" : `${reference.site.binding.list}[${reference.site.binding.index}]`;
-    const current = reference.target.type === "component" ? reference.target.id : reference.target.type === "value-path" ? reference.target.path : reference.target.type === "template" ? reference.target.text : reference.target.type === "expression" ? reference.target.tree : reference.target.type === "formula" ? reference.target.source : undefined;
-    const next = renamedValue(reference, from, to, dataPath, (formula) => unparsed.push({ layoutId: layout.id, where, formula }), formIds);
+    const where =
+      reference.site.binding === undefined ? "when" : `${reference.site.binding.list}[${reference.site.binding.index}]`;
+    const current =
+      reference.target.type === "component"
+        ? reference.target.id
+        : reference.target.type === "value-path"
+          ? reference.target.path
+          : reference.target.type === "template"
+            ? reference.target.text
+            : reference.target.type === "expression"
+              ? reference.target.tree
+              : reference.target.type === "formula"
+                ? reference.target.source
+                : undefined;
+    const next = renamedValue(
+      reference,
+      from,
+      to,
+      dataPath,
+      (formula) => unparsed.push({ layoutId: layout.id, where, formula }),
+      formIds
+    );
     if (next !== current) {
       edits.push({ path: reference.site.path, op: "set", value: next });
       if (!changed.has(layout.index)) {
@@ -167,7 +209,9 @@ export function renamePdfReferences(
       }
     }
   }
-  return renamed.length === 0 ? { configuration, renamed, unparsed } : { configuration: applyDocumentEdits(configuration, edits), renamed, unparsed };
+  return renamed.length === 0
+    ? { configuration, renamed, unparsed }
+    : { configuration: applyDocumentEdits(configuration, edits), renamed, unparsed };
 }
 
 /**

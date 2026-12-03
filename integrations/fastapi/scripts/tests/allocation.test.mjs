@@ -6,13 +6,35 @@ import { allocateDistFiles, DISTRIBUTIONS } from "../allocation.mjs";
 
 const input = {
   distFiles: [
-    "datum-sandbox-program.js", "datum-pdf-program.js", "fonts/DejaVuSans.ttf", "fonts/DejaVuSans.ttf.map",
-    "datum-form.js", "datum-form.css", "datum-form-webauthn-ab.js", "datum-wasm.js", "datum-form.iife.js", "datum-form.js.map",
-    "datum-builder.js", "datum-builder-index-x.js", "datum-builder-pdf-designer-y.js", "builder-fonts/Geist.woff2",
-    "datum-pdf.js", "datum-pdf-pages.js", "pdfjs/pdf.worker.js", "datum-pdf-x.js",
-    "types/index.d.ts", "feature-files.json"
+    "datum-sandbox-program.js",
+    "datum-pdf-program.js",
+    "fonts/DejaVuSans.ttf",
+    "fonts/DejaVuSans.ttf.map",
+    "datum-form.js",
+    "datum-form.css",
+    "datum-form-webauthn-ab.js",
+    "datum-wasm.js",
+    "datum-form.iife.js",
+    "datum-form.js.map",
+    "datum-builder.js",
+    "datum-builder-index-x.js",
+    "datum-builder-pdf-designer-y.js",
+    "builder-fonts/Geist.woff2",
+    "datum-pdf.js",
+    "datum-pdf-pages.js",
+    "pdfjs/pdf.worker.js",
+    "datum-pdf-x.js",
+    "types/index.d.ts",
+    "feature-files.json"
   ],
-  pdfFeatureFiles: new Set(["datum-pdf.js", "datum-pdf-pages.js", "pdfjs/pdf.worker.js", "datum-pdf-x.js", "datum-builder-pdf-designer-y.js", "fonts/DejaVuSans.ttf"]),
+  pdfFeatureFiles: new Set([
+    "datum-pdf.js",
+    "datum-pdf-pages.js",
+    "pdfjs/pdf.worker.js",
+    "datum-pdf-x.js",
+    "datum-builder-pdf-designer-y.js",
+    "fonts/DejaVuSans.ttf"
+  ]),
   omittedFiles: new Set(["datum-form-webauthn-ab.js"])
 };
 
@@ -26,7 +48,11 @@ test("every dist file lands in exactly one bucket", () => {
 
 test("the documented destinations", () => {
   const { buckets } = allocateDistFiles(input);
-  assert.deepEqual(buckets["argusvane-datum-programs"].sort(), ["datum-pdf-program.js", "datum-sandbox-program.js", "fonts/DejaVuSans.ttf"]);
+  assert.deepEqual(buckets["argusvane-datum-programs"].sort(), [
+    "datum-pdf-program.js",
+    "datum-sandbox-program.js",
+    "fonts/DejaVuSans.ttf"
+  ]);
   assert.ok(buckets["argusvane-datum-assets-ui"].includes("datum-wasm.js"));
   assert.ok(buckets["argusvane-datum-assets-ui"].includes("builder-fonts/Geist.woff2"));
   assert.ok(!buckets["argusvane-datum-assets-ui"].includes("datum-builder-pdf-designer-y.js"));
@@ -49,6 +75,9 @@ test("the eight distributions are named once", () => {
 });
 
 test("a binding or plugin bundle in dist/ is reported: those packages ship from their own dist", () => {
-  const { unclaimed } = allocateDistFiles({ ...input, distFiles: ["datum-binding-gcds.js", "datum-acme-plugin.js", "gcds-tokens.css"] });
+  const { unclaimed } = allocateDistFiles({
+    ...input,
+    distFiles: ["datum-binding-gcds.js", "datum-acme-plugin.js", "gcds-tokens.css"]
+  });
   assert.deepEqual(unclaimed, ["datum-binding-gcds.js", "datum-acme-plugin.js", "gcds-tokens.css"]);
 });

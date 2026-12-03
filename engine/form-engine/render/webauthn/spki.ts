@@ -7,7 +7,8 @@
 import { base64ToBytes } from "../../core/schema/file-upload.js";
 import { COSE_ALGORITHM } from "../../core/submission/webauthn-assertion.js";
 
-export type SpkiKey = { type: "rsa"; modulusBits: number } | { type: "ec"; curve: "P-256" | "other" } | { type: "other" };
+export type SpkiKey =
+  { type: "rsa"; modulusBits: number } | { type: "ec"; curve: "P-256" | "other" } | { type: "other" };
 
 /** The smallest RSA modulus a credential may have. */
 export const MIN_RSA_MODULUS_BITS = 2048;

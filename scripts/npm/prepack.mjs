@@ -21,7 +21,9 @@ import { isBundleLicenceFile, parseLicenceFile } from "../../packages/datum/scri
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const LABEL = "npm prepack";
 // The copyright line is the repository LICENSE's own, so the notice never drifts from it and never carries a build date.
-const copyright = readFileSync(join(repo, "LICENSE"), "utf8").split(/\r?\n/).find((line) => line.startsWith("Copyright (c)"));
+const copyright = readFileSync(join(repo, "LICENSE"), "utf8")
+  .split(/\r?\n/)
+  .find((line) => line.startsWith("Copyright (c)"));
 if (copyright === undefined) {
   console.error(`${LABEL}: LICENSE has no "Copyright (c)" line.`);
   process.exit(1);
@@ -75,7 +77,11 @@ function assetLicences(dist) {
 export function noticeText(folder, { prefix = "dist/", assets: withAssets = true } = {}) {
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
   const dist = join(folder, "dist");
-  const files = existsSync(dist) ? readdirSync(dist).filter((name) => name.endsWith(".LICENSE.txt")).sort() : [];
+  const files = existsSync(dist)
+    ? readdirSync(dist)
+        .filter((name) => name.endsWith(".LICENSE.txt"))
+        .sort()
+    : [];
   const packages = new Map();
   for (const file of files) {
     for (const entry of parseLicenceFile(readFileSync(join(dist, file), "utf8"))) {
@@ -85,11 +91,7 @@ export function noticeText(folder, { prefix = "dist/", assets: withAssets = true
       packages.set(key, known);
     }
   }
-  const lines = [
-    manifest.name,
-    `${copyright}. Licensed under the MIT License (see LICENSE).`,
-    ""
-  ];
+  const lines = [manifest.name, `${copyright}. Licensed under the MIT License (see LICENSE).`, ""];
   if (packages.size === 0 && files.length === 0) {
     lines.push("This package bundles no third-party code.", "");
     return `${lines.join("\n")}\n`;
@@ -101,8 +103,12 @@ export function noticeText(folder, { prefix = "dist/", assets: withAssets = true
     "Packages bundled into the scripts:",
     ""
   );
-  for (const entry of [...packages.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))) {
-    lines.push(`  ${entry.name} ${entry.version} (${entry.license}): ${entry.files.map((file) => `${prefix}${file}`).join(", ")}`);
+  for (const entry of [...packages.values()].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version)
+  )) {
+    lines.push(
+      `  ${entry.name} ${entry.version} (${entry.license}): ${entry.files.map((file) => `${prefix}${file}`).join(", ")}`
+    );
   }
   const assets = withAssets && existsSync(dist) ? assetLicences(dist) : [];
   if (assets.length > 0) {
@@ -130,7 +136,9 @@ function main() {
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
   const missing = entryTargets(manifest).filter((target) => !existsSync(join(folder, target)));
   if (missing.length > 0) {
-    console.error(`${LABEL}: ${manifest.name} is not built: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` and ${missing.length - 5} more` : ""} missing (npm run build first)`);
+    console.error(
+      `${LABEL}: ${manifest.name} is not built: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` and ${missing.length - 5} more` : ""} missing (npm run build first)`
+    );
     process.exit(1);
   }
   if (!existsSync(join(folder, "README.md"))) {

@@ -24,7 +24,9 @@ function literal(value: unknown): string {
   if (typeof value === "string") {
     return JSON.stringify(value);
   }
-  throw new Error("pluginFunctionParity vectors take number, string and boolean arguments (they become formula literals)");
+  throw new Error(
+    "pluginFunctionParity vectors take number, string and boolean arguments (they become formula literals)"
+  );
 }
 
 /**
@@ -33,12 +35,22 @@ function literal(value: unknown): string {
  * program, and the field's value is the function's answer. Arguments are scalars.
  */
 export async function pluginFunctionParity(options: PluginFunctionParityOptions): Promise<FormulaFunctionParityReport> {
-  const host = await WasmValidationHost.create([toSourcePlugin(options.plugin)], { adapter: new QuickJsWasmHostAdapter({ program: options.programText }) });
+  const host = await WasmValidationHost.create([toSourcePlugin(options.plugin)], {
+    adapter: new QuickJsWasmHostAdapter({ program: options.programText })
+  });
   try {
     return await formulaFunctionParity(options.contribution as never, options.vectors, async (name, args) => {
       const formula = `${name}(${args.map(literal).join(", ")})`;
-      const root = { id: "form", type: "form", configuration: { formulaErrors: "fail" }, children: { content: [{ id: "r", type: "hidden", configuration: {}, rules: { value: formula } }] } };
-      const outcome = await host.run({ context: { formId: "plugin-function-parity", values: {}, locale: "en", form: root } as never, policy: WasmValidationHost.STRICT_POLICY });
+      const root = {
+        id: "form",
+        type: "form",
+        configuration: { formulaErrors: "fail" },
+        children: { content: [{ id: "r", type: "hidden", configuration: {}, rules: { value: formula } }] }
+      };
+      const outcome = await host.run({
+        context: { formId: "plugin-function-parity", values: {}, locale: "en", form: root } as never,
+        policy: WasmValidationHost.STRICT_POLICY
+      });
       return (outcome as unknown as { values?: { r?: unknown } }).values?.r;
     });
   } finally {

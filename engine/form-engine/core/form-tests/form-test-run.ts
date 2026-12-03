@@ -51,7 +51,11 @@ export interface FormTestJudgeContext {
   evaluate: FormTestEvaluate;
 }
 
-function kernelFormTestJudgeResult(line: number, status: "passed" | "failed" | "skipped", code: string | undefined): FormTestStepResult {
+function kernelFormTestJudgeResult(
+  line: number,
+  status: "passed" | "failed" | "skipped",
+  code: string | undefined
+): FormTestStepResult {
   const result = kernelRecord() as unknown as FormTestStepResult;
   result.line = line;
   result.status = status;
@@ -245,7 +249,11 @@ function kernelFormTestNamedPath(statement: FormTestExpectation): string | undef
 
 /** Whether an expectation reads the run's verdict as a whole: `expect accepted`, `expect no errors`, `expect submitted x` (which exists only once a submit was accepted). */
 function kernelFormTestAboutVerdict(statement: FormTestExpectation): boolean {
-  return statement.kind === "expectVerdict" || statement.kind === "expectSubmitted" || (statement.kind === "expectNoError" && statement.path === undefined);
+  return (
+    statement.kind === "expectVerdict" ||
+    statement.kind === "expectSubmitted" ||
+    (statement.kind === "expectNoError" && statement.path === undefined)
+  );
 }
 
 /** Whether an expectation reads what the journey's path decides: the page, the path, a page on it, what was withheld or submitted. */
@@ -491,7 +499,9 @@ function kernelFormTestJudgeJourney(statement: FormTestExpectation, snapshot: Fo
       actual.last = null;
     }
     const holds = statement.exit === undefined ? trace.end === "end" : trace.end === "exit" && last === statement.exit;
-    return holds ? kernelFormTestJudgePass(line) : kernelFormTestJudgeFail(line, "expect.pathEnd", expected, actual, undefined);
+    return holds
+      ? kernelFormTestJudgePass(line)
+      : kernelFormTestJudgeFail(line, "expect.pathEnd", expected, actual, undefined);
   }
   if (statement.kind === "expectOnPath") {
     const on = trace.pages.indexOf(statement.page) !== -1;
@@ -568,7 +578,13 @@ export function kernelFormTestJudge(
         return kernelFormTestJudgePass(line);
       }
       named.op = statement.op;
-      return kernelFormTestJudgeFail(line, "expect.value", kernelFormTestReported(statement.value), kernelFormTestReported(actual), named);
+      return kernelFormTestJudgeFail(
+        line,
+        "expect.value",
+        kernelFormTestReported(statement.value),
+        kernelFormTestReported(actual),
+        named
+      );
     }
     case "expectFormula": {
       const unknown = kernelFormTestFormulaUnknown(statement, snapshot, context);
@@ -609,7 +625,13 @@ export function kernelFormTestJudge(
       }
       return matched
         ? kernelFormTestJudgePass(line)
-        : kernelFormTestJudgeFail(line, "expect.error", statement.code === undefined ? null : statement.code, codes, named);
+        : kernelFormTestJudgeFail(
+            line,
+            "expect.error",
+            statement.code === undefined ? null : statement.code,
+            codes,
+            named
+          );
     }
     case "expectMessage": {
       const found = kernelFormTestErrorsOn(snapshot, id as string, statement.path);
@@ -628,7 +650,8 @@ export function kernelFormTestJudge(
         : kernelFormTestJudgeFail(line, "expect.message", statement.message, messages, named);
     }
     case "expectNoError": {
-      const found = statement.path === undefined ? snapshot.errors : kernelFormTestErrorsOn(snapshot, id as string, statement.path);
+      const found =
+        statement.path === undefined ? snapshot.errors : kernelFormTestErrorsOn(snapshot, id as string, statement.path);
       if (found.length === 0) {
         return kernelFormTestJudgePass(line);
       }
@@ -652,12 +675,24 @@ export function kernelFormTestJudge(
       return kernelFormTestJudgeJourney(statement, snapshot);
     case "expectSubmitted": {
       if (snapshot.submitted === undefined) {
-        return kernelFormTestJudgeFail(line, "expect.notSubmitted", kernelFormTestReported(statement.value), undefined, named);
+        return kernelFormTestJudgeFail(
+          line,
+          "expect.notSubmitted",
+          kernelFormTestReported(statement.value),
+          undefined,
+          named
+        );
       }
       const actual = kernelOwn(snapshot.submitted, statement.path);
       return kernelFormTestEqualAs(actual, statement.value, kernelFormTestTypeOf(context, id))
-        ?kernelFormTestJudgePass(line)
-        : kernelFormTestJudgeFail(line, "expect.submitted", kernelFormTestReported(statement.value), kernelFormTestReported(actual), named);
+        ? kernelFormTestJudgePass(line)
+        : kernelFormTestJudgeFail(
+            line,
+            "expect.submitted",
+            kernelFormTestReported(statement.value),
+            kernelFormTestReported(actual),
+            named
+          );
     }
     case "expectWithheld": {
       if (snapshot.withheld === undefined) {
@@ -692,7 +727,13 @@ export function kernelFormTestJudge(
     case "expectLayout":
       return snapshot.layout === statement.layout
         ? kernelFormTestJudgePass(line)
-        : kernelFormTestJudgeFail(line, "expect.layout", statement.layout, snapshot.layout === undefined ? null : snapshot.layout, undefined);
+        : kernelFormTestJudgeFail(
+            line,
+            "expect.layout",
+            statement.layout,
+            snapshot.layout === undefined ? null : snapshot.layout,
+            undefined
+          );
     default:
       return kernelFormTestJudgeFail(line, "expect.badStatement", undefined, undefined, undefined);
   }
@@ -811,7 +852,10 @@ function scenarioOutcome(steps: FormTestStepResult[]): { status: FormTestScenari
  * itself refuses is not a failure (the next snapshot says where the form kept the state). One snapshot serves a run of consecutive expectations
  * and is taken again after the next action.
  */
-export async function runFormTestScenario(scenario: FormTestScenario, driver: FormTestDriver): Promise<FormTestScenarioResult> {
+export async function runFormTestScenario(
+  scenario: FormTestScenario,
+  driver: FormTestDriver
+): Promise<FormTestScenarioResult> {
   try {
     const settled = settledBeforeStart(scenario);
     if (settled !== undefined) {
@@ -825,7 +869,12 @@ export async function runFormTestScenario(scenario: FormTestScenario, driver: Fo
           return { name: scenario.name, status: "skipped", reason: started.skip, steps: [] };
         }
         if ("error" in started) {
-          const failed: FormTestScenarioResult = { name: scenario.name, status: "error", reason: started.error, steps: [] };
+          const failed: FormTestScenarioResult = {
+            name: scenario.name,
+            status: "error",
+            reason: started.error,
+            steps: []
+          };
           if (started.params !== undefined) {
             // What the error is about (which given, which path), so a report can word it.
             failed.params = started.params;
@@ -843,7 +892,12 @@ export async function runFormTestScenario(scenario: FormTestScenario, driver: Fo
         if (isAction(statement)) {
           snapshot = undefined;
           const outcome = await perform(driver, statement);
-          if (outcome !== undefined && outcome !== null && typeof outcome === "object" && typeof outcome.refused === "string") {
+          if (
+            outcome !== undefined &&
+            outcome !== null &&
+            typeof outcome === "object" &&
+            typeof outcome.refused === "string"
+          ) {
             // The form turned the action down (a row past the most it may hold, a row that is not
             // there): a coded refusal, which ends the walk as an error the scenario's author
             // reads, never a sentence the driver worded.

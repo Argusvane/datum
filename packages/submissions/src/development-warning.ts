@@ -10,5 +10,7 @@ export function warnDevelopmentOnly(what: string, instead: string): void {
     return;
   }
   warned.add(what);
-  console.warn(`datum submissions: ${what} runs in this process, with no sandbox between a form's rules and the server. It is for development and tests. ${instead}`);
+  console.warn(
+    `datum submissions: ${what} runs in this process, with no sandbox between a form's rules and the server. It is for development and tests. ${instead}`
+  );
 }

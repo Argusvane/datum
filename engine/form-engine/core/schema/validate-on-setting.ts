@@ -17,5 +17,8 @@ export const DEFAULT_VALIDATE_ON: ValidateOnSetting = "commitAfterError";
 
 /** The root configuration's value; an absent value or any other word reads as the default. */
 export function readValidateOnSetting(rootConfiguration: unknown): ValidateOnSetting {
-  return (kernelReadEnum(rootConfiguration, "validateOn", VALIDATE_ON_SETTINGS) as ValidateOnSetting | undefined) ?? DEFAULT_VALIDATE_ON;
+  return (
+    (kernelReadEnum(rootConfiguration, "validateOn", VALIDATE_ON_SETTINGS) as ValidateOnSetting | undefined) ??
+    DEFAULT_VALIDATE_ON
+  );
 }

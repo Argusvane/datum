@@ -14,7 +14,12 @@ import {
   type DatumFormRendererElement
 } from "../form-engine/render/web-component/form-renderer-element.js";
 import { extendBinding, type FieldAdapter, type LiveBinding } from "../form-engine/render/live/contract.js";
-import { bindingById, onBindingsChanged, registerBinding, registeredBindings } from "../form-engine/render/live/binding-registry.js";
+import {
+  bindingById,
+  onBindingsChanged,
+  registerBinding,
+  registeredBindings
+} from "../form-engine/render/live/binding-registry.js";
 import { createDatumBinding } from "../form-engine/render/live/renderer.js";
 import { html } from "../form-engine/render/live/lit.js";
 import { hideConstructedSheets } from "./setup/constructed-sheets.js";
@@ -45,7 +50,11 @@ async function until<T>(read: () => T | null | undefined | false, tries = 200): 
   throw new Error("never became true");
 }
 
-function definitionOf(content: ComponentNode[], extra: Partial<FormDefinition> = {}, configuration: Record<string, unknown> = {}): FormDefinition {
+function definitionOf(
+  content: ComponentNode[],
+  extra: Partial<FormDefinition> = {},
+  configuration: Record<string, unknown> = {}
+): FormDefinition {
   return {
     id: "element",
     version: "1",
@@ -55,7 +64,10 @@ function definitionOf(content: ComponentNode[], extra: Partial<FormDefinition> =
   } as FormDefinition;
 }
 
-function runtimeFor(definition: FormDefinition, stages: ValidationStage[] = [createFieldConstraintsStage(definition.root)]): FormRuntime {
+function runtimeFor(
+  definition: FormDefinition,
+  stages: ValidationStage[] = [createFieldConstraintsStage(definition.root)]
+): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline(stages) });
@@ -71,9 +83,13 @@ async function mount(runtime: FormRuntime, setup?: (element: DatumFormRendererEl
   return { element, root: element.shadowRoot! };
 }
 
-const wrapper = (root: ShadowRoot, componentId: string): HTMLElement | null => root.querySelector<HTMLElement>(`[data-component-id="${componentId}"]`);
-const control = <E extends HTMLElement = HTMLInputElement>(root: ShadowRoot, componentId: string, selector = "input"): E | null =>
-  root.querySelector<E>(`[data-component-id="${componentId}"] ${selector}`);
+const wrapper = (root: ShadowRoot, componentId: string): HTMLElement | null =>
+  root.querySelector<HTMLElement>(`[data-component-id="${componentId}"]`);
+const control = <E extends HTMLElement = HTMLInputElement>(
+  root: ShadowRoot,
+  componentId: string,
+  selector = "input"
+): E | null => root.querySelector<E>(`[data-component-id="${componentId}"] ${selector}`);
 
 /** Types `value` and leaves the box: the keystroke (interim) and the browser's change on leaving. */
 function type(input: HTMLInputElement, value: string): void {
@@ -114,7 +130,9 @@ describe("the binding registry", () => {
     registerBinding({ id: "", label: "No id", components: {} } as LiveBinding);
     registerBinding({ label: "No components" } as unknown as LiveBinding);
     expect(bindingById("datum")).toBeUndefined();
-    expect(registeredBindings().some((binding) => binding.label === "Not Datum" || binding.label === "No id")).toBe(false);
+    expect(registeredBindings().some((binding) => binding.label === "Not Datum" || binding.label === "No id")).toBe(
+      false
+    );
     expect(error).toHaveBeenCalledTimes(3);
   });
 });
@@ -127,7 +145,11 @@ describe("<datum-form-renderer> binding", () => {
       id,
       label: id,
       components: {
-        text: { ...datumText, name: `${id}-text`, template: (state, on) => html`<div data-own=${id}>${datumText.template(state, on)}</div>` } as FieldAdapter
+        text: {
+          ...datumText,
+          name: `${id}-text`,
+          template: (state, on) => html`<div data-own=${id}>${datumText.template(state, on)}</div>`
+        } as FieldAdapter
       }
     };
   }
@@ -144,9 +166,12 @@ describe("<datum-form-renderer> binding", () => {
   it("draws with a binding object, Datum's adapters drawing what it does not, and says so", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const binding = textOnly("own-object");
-    const { element, root } = await mount(runtimeFor(definitionOf([name(), { id: "notes", type: "textarea", configuration: { label: "Notes" } }])), (el) => {
-      el.binding = binding;
-    });
+    const { element, root } = await mount(
+      runtimeFor(definitionOf([name(), { id: "notes", type: "textarea", configuration: { label: "Notes" } }])),
+      (el) => {
+        el.binding = binding;
+      }
+    );
     expect(element.binding).toBe(binding);
     expect(wrapper(root, "name")?.querySelector('[data-own="own-object"]')).not.toBeNull();
     expect(element.live?.adapterOf("name")).toMatchObject({ from: "binding", name: "own-object-text" });
@@ -195,7 +220,8 @@ describe("<datum-form-renderer> binding", () => {
     const { element, root } = await mount(runtimeFor(definitionOf([name()])));
     const live = element.live;
     const datum = createDatumBinding();
-    const classOf = (scheme: "light" | "dark"): string => (typeof datum.formClass === "function" ? datum.formClass({ colorScheme: scheme, locale: "en" }) : "");
+    const classOf = (scheme: "light" | "dark"): string =>
+      typeof datum.formClass === "function" ? datum.formClass({ colorScheme: scheme, locale: "en" }) : "";
     const form = () => root.querySelector("form")!;
     expect(form().className).toContain(classOf("light"));
     element.colorScheme = "dark";
@@ -210,7 +236,10 @@ describe("<datum-form-renderer> binding", () => {
 
 describe("<datum-form-renderer> builder settings", () => {
   it("wraps each field and draws empty slots through the canvas hooks, and draws again when they change", async () => {
-    const definition = definitionOf([name(), { id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [] } } as ComponentNode]);
+    const definition = definitionOf([
+      name(),
+      { id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [] } } as ComponentNode
+    ]);
     const { element, root } = await mount(runtimeFor(definition));
     const live = element.live;
     const seen: string[] = [];
@@ -232,7 +261,10 @@ describe("<datum-form-renderer> builder settings", () => {
   });
 
   it("draws the components a rule hides only while showHiddenComponents is on", async () => {
-    const definition = definitionOf([name(), { id: "secret", type: "text", configuration: { label: "Secret", hidden: true } }]);
+    const definition = definitionOf([
+      name(),
+      { id: "secret", type: "text", configuration: { label: "Secret", hidden: true } }
+    ]);
     const { element, root } = await mount(runtimeFor(definition));
     expect(wrapper(root, "secret")).toBeNull();
     element.showHiddenComponents = true;
@@ -257,7 +289,9 @@ describe("<datum-form-renderer> builder settings", () => {
     const rows = () => Array.from(root.querySelectorAll<HTMLElement>('[data-component-id="who"]'));
     const entries = runtime.rows("people").length;
     expect(entries).toBeGreaterThan(1);
-    expect(rows().map((row) => row.getAttribute("data-value-path"))).toEqual(Array.from({ length: entries }, (_, index) => `people[${index}].who`));
+    expect(rows().map((row) => row.getAttribute("data-value-path"))).toEqual(
+      Array.from({ length: entries }, (_, index) => `people[${index}].who`)
+    );
     const buttons = () => Array.from(root.querySelectorAll("button")).map((button) => button.textContent?.trim());
     expect(buttons().some((text) => text?.startsWith("Add"))).toBe(true);
 
@@ -290,7 +324,9 @@ describe("<datum-form-renderer> builder settings", () => {
 
 describe("<datum-form-renderer> answers and checks", () => {
   it("checks a field as it is left only after its error has shown (validateOn commitAfterError, the default)", async () => {
-    const runtime = runtimeFor(definitionOf([name(), { id: "city", type: "text", configuration: { label: "City", required: true } }]));
+    const runtime = runtimeFor(
+      definitionOf([name(), { id: "city", type: "text", configuration: { label: "City", required: true } }])
+    );
     const { element, root } = await mount(runtime);
     // First leave: no check, so no error, though the field is empty and required.
     type(control(root, "city")!, "");
@@ -366,8 +402,16 @@ describe("<datum-form-renderer> answers and checks", () => {
   });
 
   it("stores a picked file through the host's file storage", async () => {
-    const store = vi.fn(async (file: File) => ({ name: file.name, type: file.type, size: file.size, storage: "bucket", url: `https://files.example/${file.name}` }));
-    const definition = definitionOf([{ id: "doc", type: "file", configuration: { label: "Document", storage: "bucket" } }]);
+    const store = vi.fn(async (file: File) => ({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      storage: "bucket",
+      url: `https://files.example/${file.name}`
+    }));
+    const definition = definitionOf([
+      { id: "doc", type: "file", configuration: { label: "Document", storage: "bucket" } }
+    ]);
     const runtime = runtimeFor(definition);
     const { element, root } = await mount(runtime, (el) => {
       el.fileStorage = createFileStorageResolver([{ kind: "bucket", store }]);
@@ -437,8 +481,18 @@ describe("<datum-form-renderer> containers", () => {
       configuration: {},
       children: {
         content: [
-          { id: "one", type: "step", configuration: { label: "One" }, children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] } },
-          { id: "two", type: "step", configuration: { label: "Two" }, children: { content: [{ id: "second", type: "text", configuration: { label: "Second" } }] } }
+          {
+            id: "one",
+            type: "step",
+            configuration: { label: "One" },
+            children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] }
+          },
+          {
+            id: "two",
+            type: "step",
+            configuration: { label: "Two" },
+            children: { content: [{ id: "second", type: "text", configuration: { label: "Second" } }] }
+          }
         ]
       }
     }) as ComponentNode;
@@ -477,14 +531,23 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
         journey: {
           opensAs: "journey",
           defaultJourneyId: "flow",
-          journeys: [{ id: "flow", pages: [{ id: "one", title: "Page one", components: ["first"] }, { id: "two", title: "Page two", components: ["second"] }] }]
+          journeys: [
+            {
+              id: "flow",
+              pages: [
+                { id: "one", title: "Page one", components: ["first"] },
+                { id: "two", title: "Page two", components: ["second"] }
+              ]
+            }
+          ]
         }
       } as Partial<FormDefinition>
     );
   }
 
   const heading = (root: ShadowRoot) => root.querySelector<HTMLElement>("h1, h2, h3, h4, h5, h6");
-  const button = (root: ShadowRoot, label: string) => Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === label);
+  const button = (root: ShadowRoot, label: string) =>
+    Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === label);
 
   it("moves on through the runtime on Continue, and reports the last page's Submit as the form's action", async () => {
     const runtime = runtimeFor(journey());
@@ -499,7 +562,11 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
     expect(root.activeElement).toBe(heading(root));
     button(root, "Submit")!.click();
     await until(() => actions.length > 0);
-    expect(actions[0]).toEqual({ componentId: "root", action: "submit", journey: { journeyId: "flow", pageId: "two" } });
+    expect(actions[0]).toEqual({
+      componentId: "root",
+      action: "submit",
+      journey: { journeyId: "flow", pageId: "two" }
+    });
   });
 
   it("says the page is a redirect until the next page change", async () => {
@@ -507,7 +574,8 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
     const { element, root } = await mount(runtime, (el) => {
       el.pageRedirected = true;
     });
-    const status = () => Array.from(root.querySelectorAll('[role="status"]')).find((line) => (line.textContent ?? "").trim() !== "");
+    const status = () =>
+      Array.from(root.querySelectorAll('[role="status"]')).find((line) => (line.textContent ?? "").trim() !== "");
     await until(() => status());
     runtime.setValues({ first: "A" });
     expect((await runtime.nextPage()).ok).toBe(true);
@@ -518,17 +586,29 @@ describe("<datum-form-renderer> journeys and the language switch", () => {
 
   it("switches the locale through the runtime from the switcher, and says what came of it", async () => {
     const definition = definitionOf([name()], {
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français" }] }
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr-CA", label: "Français" }
+        ]
+      }
     } as Partial<FormDefinition>);
     const runtime = runtimeFor(definition);
     const applied: string[] = [];
     const rejected: string[] = [];
     const { element, root } = await mount(runtime, (el) => {
       el.chrome = { header: [{ type: "language-switcher" }] };
-      el.addEventListener("datum-locale-applied", (event) => applied.push((event as CustomEvent<{ locale: string }>).detail.locale));
-      el.addEventListener("datum-locale-rejected", (event) => rejected.push((event as CustomEvent<{ locale: string }>).detail.locale));
+      el.addEventListener("datum-locale-applied", (event) =>
+        applied.push((event as CustomEvent<{ locale: string }>).detail.locale)
+      );
+      el.addEventListener("datum-locale-rejected", (event) =>
+        rejected.push((event as CustomEvent<{ locale: string }>).detail.locale)
+      );
     });
-    const select = Array.from(root.querySelectorAll("select")).find((candidate) => candidate.closest("[data-component-id]") === null)!;
+    const select = Array.from(root.querySelectorAll("select")).find(
+      (candidate) => candidate.closest("[data-component-id]") === null
+    )!;
     select.value = "fr-CA";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await element.painted();

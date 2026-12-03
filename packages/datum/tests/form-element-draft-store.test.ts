@@ -76,10 +76,23 @@ function stubService(): { calls: Call[]; drafts: Map<string, FormDraft> } {
         return new Response(null, { status: 204 });
       }
       if (url.endsWith("/api/drafts")) {
-        return new Response(JSON.stringify([...drafts.values()].map(({ id: draftId, formId, formVersion, locale, updatedAt }) => ({ id: draftId, formId, formVersion, locale, updatedAt }))), { status: 200 });
+        return new Response(
+          JSON.stringify(
+            [...drafts.values()].map(({ id: draftId, formId, formVersion, locale, updatedAt }) => ({
+              id: draftId,
+              formId,
+              formVersion,
+              locale,
+              updatedAt
+            }))
+          ),
+          { status: 200 }
+        );
       }
       const found = drafts.get(id);
-      return found ? new Response(JSON.stringify(found), { status: 200 }) : new Response("missing", { status: 404, statusText: "Not Found" });
+      return found
+        ? new Response(JSON.stringify(found), { status: 200 })
+        : new Response("missing", { status: 404, statusText: "Not Found" });
     })
   );
   return { calls, drafts };
@@ -87,8 +100,14 @@ function stubService(): { calls: Call[]; drafts: Map<string, FormDraft> } {
 
 describe("parseDraftStoreSpec", () => {
   it("reads server:<url> against the page and local, and refuses anything else", () => {
-    expect(parseDraftStoreSpec("server:/api/drafts")).toEqual({ kind: "server", url: new URL("/api/drafts", document.baseURI).href });
-    expect(parseDraftStoreSpec("  server: https://example.test/d ")).toEqual({ kind: "server", url: "https://example.test/d" });
+    expect(parseDraftStoreSpec("server:/api/drafts")).toEqual({
+      kind: "server",
+      url: new URL("/api/drafts", document.baseURI).href
+    });
+    expect(parseDraftStoreSpec("  server: https://example.test/d ")).toEqual({
+      kind: "server",
+      url: "https://example.test/d"
+    });
     expect(parseDraftStoreSpec("local")).toEqual({ kind: "local" });
     expect(() => parseDraftStoreSpec("server:")).toThrow(/server:<url>/);
     expect(() => parseDraftStoreSpec("indexeddb")).toThrow(/"server:<url>" or "local"/);
@@ -96,8 +115,16 @@ describe("parseDraftStoreSpec", () => {
 });
 
 describe("createUrlDraftStore", () => {
-  const draft = (id: string, updatedAt: number): FormDraft =>
-    ({ id, formId: "f", formVersion: "1", runtime: { schemaVersion: "1", rendererVersion: "1" }, locale: "en", values: {}, state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] }, updatedAt });
+  const draft = (id: string, updatedAt: number): FormDraft => ({
+    id,
+    formId: "f",
+    formVersion: "1",
+    runtime: { schemaVersion: "1", rendererVersion: "1" },
+    locale: "en",
+    values: {},
+    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+    updatedAt
+  });
 
   it("saves with PUT, loads with GET (a 404 is not found), lists newest first, deletes with DELETE (a 404 is fine)", async () => {
     const { calls, drafts } = stubService();
@@ -129,7 +156,11 @@ describe("createUrlDraftStore", () => {
     const absolute = createUrlDraftStore("https://x.test/base/?t=1#h");
     await absolute.load("x y");
     await absolute.list();
-    const relative = createUrlDraftStore(parseDraftStoreSpec("server:api/drafts?form=a").kind === "server" ? (parseDraftStoreSpec("server:api/drafts?form=a") as { url: string }).url : "");
+    const relative = createUrlDraftStore(
+      parseDraftStoreSpec("server:api/drafts?form=a").kind === "server"
+        ? (parseDraftStoreSpec("server:api/drafts?form=a") as { url: string }).url
+        : ""
+    );
     await relative.delete("z/1");
     expect(urls).toEqual([
       page("/api/drafts/k1?form=a"),
@@ -146,13 +177,21 @@ describe("createUrlDraftStore", () => {
       "fetch",
       vi.fn(async (input: string | URL) =>
         String(input).endsWith("/d")
-          ? new Response(JSON.stringify([{ id: "old", updatedAt: 1 }, { id: "new", updatedAt: 9 }]), { status: 200 })
+          ? new Response(
+              JSON.stringify([
+                { id: "old", updatedAt: 1 },
+                { id: "new", updatedAt: 9 }
+              ]),
+              { status: 200 }
+            )
           : new Response("boom", { status: 500, statusText: "Server Error" })
       )
     );
     const store = createUrlDraftStore("https://example.test/d");
     expect((await store.list()).map((entry) => entry.id)).toEqual(["new", "old"]);
-    await expect(createUrlDraftStore("https://example.test/x").save(draft("a", 1))).rejects.toThrow("Saving the draft failed: 500 Server Error");
+    await expect(createUrlDraftStore("https://example.test/x").save(draft("a", 1))).rejects.toThrow(
+      "Saving the draft failed: 500 Server Error"
+    );
   });
 });
 
@@ -171,7 +210,16 @@ describe("<datum-form draft-store>", () => {
     expect(drafts.has("k1")).toBe(false);
 
     // A fresh element restores what the service holds.
-    drafts.set("k2", { id: "k2", formId: "sample-form", formVersion: "2.0.0", runtime: { schemaVersion: "1", rendererVersion: "1.0.0" }, locale: "en", values: { fullName: "Ada" }, state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] }, updatedAt: 1 });
+    drafts.set("k2", {
+      id: "k2",
+      formId: "sample-form",
+      formVersion: "2.0.0",
+      runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
+      locale: "en",
+      values: { fullName: "Ada" },
+      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      updatedAt: 1
+    });
     const again = mount({ draft: "k2", "draft-store": "server:/api/drafts" });
     await painted(again.element);
     await again.element.restoreDraft();

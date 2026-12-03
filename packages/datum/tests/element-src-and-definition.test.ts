@@ -28,7 +28,12 @@ const form = (id: string, fieldId = "keep") => ({
   id,
   version: "1.0.0",
   schemaVersion: "1",
-  root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: fieldId, type: "text", configuration: { label: fieldId } }] } }
+  root: {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: fieldId, type: "text", configuration: { label: fieldId } }] }
+  }
 });
 
 /** A fetch that holds every response until `release()` and answers `body` (re-read when released). */
@@ -38,7 +43,9 @@ function gatedFetch(body: () => unknown): { release(): void; calls: string[] } {
   vi.stubGlobal("fetch", (url: string) => {
     calls.push(String(url));
     return new Promise<Response>((resolve) => {
-      waiting.push(() => resolve(new Response(JSON.stringify(body()), { status: 200, headers: { "content-type": "application/json" } })));
+      waiting.push(() =>
+        resolve(new Response(JSON.stringify(body()), { status: 200, headers: { "content-type": "application/json" } }))
+      );
     });
   });
   return {
@@ -175,7 +182,9 @@ describe("<datum-form-builder>: src and an assigned definition", () => {
     const gate = gatedFetch(() => form("from-src", "remote"));
     const el = await builder();
     el.src = "/forms/a.json";
-    expect(() => el.fileActions.open!({ name: "f.json", text: JSON.stringify(form("opened", "opened")) })).toThrow(/still loading/);
+    expect(() => el.fileActions.open!({ name: "f.json", text: JSON.stringify(form("opened", "opened")) })).toThrow(
+      /still loading/
+    );
     expect(() => el.fileActions.new!()).toThrow(/still loading/);
     gate.release();
     await until(() => ids(el)?.[0] === "remote");
@@ -212,7 +221,9 @@ describe("<datum-form-builder>: src and an assigned definition", () => {
     const el = await builder();
     const heard = errorsOf(el);
     const warnings: Array<{ code: string; message: string }> = [];
-    el.addEventListener("datum-warning", (event) => warnings.push((event as CustomEvent<{ code: string; message: string }>).detail));
+    el.addEventListener("datum-warning", (event) =>
+      warnings.push((event as CustomEvent<{ code: string; message: string }>).detail)
+    );
     el.src = "/forms/a.json";
     el.controller!.add("text");
     const edited = ids(el);
@@ -265,7 +276,10 @@ describe("the definition byte cap", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const text = padded(MAX_DEFINITION_BYTES + 10);
     const parse = vi.spyOn(JSON, "parse");
-    vi.stubGlobal("fetch", async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } })
+    );
     const el = document.createElement("datum-form") as DatumFormElement;
     const heard = errorsOf(el);
     document.body.append(el);
@@ -279,7 +293,10 @@ describe("the definition byte cap", () => {
   it("refuses a src response past the cap in the builder too", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const text = padded(MAX_DEFINITION_BYTES + 10);
-    vi.stubGlobal("fetch", async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } })
+    );
     const b = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     const builderHeard = errorsOf(b);
     document.body.append(b);
@@ -293,7 +310,17 @@ describe("the definition byte cap", () => {
   it("refuses a response whose Content-Length is past the cap without reading the body", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const body = vi.fn(async () => "{}");
-    vi.stubGlobal("fetch", async () => ({ ok: true, status: 200, statusText: "OK", headers: new Headers({ "content-length": String(MAX_DEFINITION_BYTES + 1) }), text: body }) as unknown as Response);
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          statusText: "OK",
+          headers: new Headers({ "content-length": String(MAX_DEFINITION_BYTES + 1) }),
+          text: body
+        }) as unknown as Response
+    );
     const el = document.createElement("datum-form") as DatumFormElement;
     const heard = errorsOf(el);
     document.body.append(el);
@@ -321,7 +348,10 @@ describe("the definition byte cap", () => {
   it("takes the page's own cap from max-definition-bytes and maxDefinitionBytes", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const text = padded(4000);
-    vi.stubGlobal("fetch", async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } })
+    );
     const el = document.createElement("datum-form") as DatumFormElement;
     const heard = errorsOf(el);
     el.setAttribute("max-definition-bytes", "1000");
@@ -350,10 +380,14 @@ describe("the definition byte cap", () => {
   it("reads max-definition-bytes when the response arrives, whichever attribute the markup gives first", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const text = padded(4000);
-    vi.stubGlobal("fetch", async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(text, { status: 200, headers: { "content-type": "application/json" } })
+    );
     // Upgraded with both attributes already there, `src` first: its callback runs before the cap's.
     const template = document.createElement("template");
-    template.innerHTML = '<div><datum-form src="/forms/big.json" max-definition-bytes="1000"></datum-form><datum-form-builder src="/forms/big.json" max-definition-bytes="1000"></datum-form-builder></div>';
+    template.innerHTML =
+      '<div><datum-form src="/forms/big.json" max-definition-bytes="1000"></datum-form><datum-form-builder src="/forms/big.json" max-definition-bytes="1000"></datum-form-builder></div>';
     const host = template.content.firstElementChild!;
     const el = host.querySelector("datum-form") as DatumFormElement;
     const b = host.querySelector("datum-form-builder") as DatumFormBuilderElement;

@@ -72,7 +72,9 @@ describe("the texts the renderer resolves are the texts the builder lists", () =
   children.push({
     id: "n_tabs",
     type: "tabs",
-    configuration: { tabs: [0, 1, 2].map((index) => ({ id: `t${index}`, label: text("n_tabs", `tabs.${index}.label`) })) },
+    configuration: {
+      tabs: [0, 1, 2].map((index) => ({ id: `t${index}`, label: text("n_tabs", `tabs.${index}.label`) }))
+    },
     children: { t0: [], t1: [], t2: [] }
   });
   expected.set("n_tabs", tabPaths);
@@ -83,7 +85,12 @@ describe("the texts the renderer resolves are the texts the builder lists", () =
     footer: { start: text("root", slotPaths[2]!), end: text("root", slotPaths[3]!) }
   };
   expected.set("root", slotPaths);
-  const root: ComponentNode = { id: "root", type: "form", configuration: { title: text("root", "title"), print: rootPrint }, children: { content: children } };
+  const root: ComponentNode = {
+    id: "root",
+    type: "form",
+    configuration: { title: text("root", "title"), print: rootPrint },
+    children: { content: children }
+  };
   const controller = new BuilderController({
     initialRoot: root,
     componentDefinitions: definitions,
@@ -99,7 +106,9 @@ describe("the texts the renderer resolves are the texts the builder lists", () =
 
   it("lists each of them in translatableTexts()", () => {
     const listed = new Set(controller.translatableTexts().map((entry) => `${entry.componentId}.${entry.propertyPath}`));
-    const missing = [...expected].flatMap(([id, paths]) => paths.map((path) => `${id}.${path}`)).filter((entry) => !listed.has(entry));
+    const missing = [...expected]
+      .flatMap(([id, paths]) => paths.map((path) => `${id}.${path}`))
+      .filter((entry) => !listed.has(entry));
     expect(missing).toEqual([]);
   });
 
@@ -110,7 +119,9 @@ describe("the texts the renderer resolves are the texts the builder lists", () =
       localization: controller.localization()
     });
     const listed = new Set(rows.map((row) => `${row.componentId}.${row.propertyPath}`));
-    const missing = [...expected].flatMap(([id, paths]) => paths.map((path) => `${id}.${path}`)).filter((entry) => !listed.has(entry));
+    const missing = [...expected]
+      .flatMap(([id, paths]) => paths.map((path) => `${id}.${path}`))
+      .filter((entry) => !listed.has(entry));
     expect(missing).toEqual([]);
     for (const id of ["n_select", "n_radio", "n_checkboxes"]) {
       expect(listed.has(`${id}.options.0.label`)).toBe(true);
@@ -119,6 +130,11 @@ describe("the texts the renderer resolves are the texts the builder lists", () =
     }
     expect(listed.has("n_text.messages.required")).toBe(true);
     // The four print slots form their own group, apart from the fields.
-    expect(rows.filter((row) => row.groupId === "print").map((row) => row.propertyPath)).toEqual(["print.header.start", "print.header.end", "print.footer.start", "print.footer.end"]);
+    expect(rows.filter((row) => row.groupId === "print").map((row) => row.propertyPath)).toEqual([
+      "print.header.start",
+      "print.header.end",
+      "print.footer.start",
+      "print.footer.end"
+    ]);
   });
 });

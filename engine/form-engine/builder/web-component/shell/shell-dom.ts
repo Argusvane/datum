@@ -37,11 +37,29 @@ import { glyphSlot, saveGlyph, fullWindowGlyph } from "./glyphs-and-keys.js";
 import { panelLoader, stripItems } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { panelOff, syncStripItems, syncFeatureParts } from "./features.js";
-import { switchPanel, lazyPanelHost, adoptLazyPanelSafely, setPanel, syncInspector, ensureLazyPanel, dismissAutoPalette, openInspector, savePanels } from "./strip-panel-state.js";
+import {
+  switchPanel,
+  lazyPanelHost,
+  adoptLazyPanelSafely,
+  setPanel,
+  syncInspector,
+  ensureLazyPanel,
+  dismissAutoPalette,
+  openInspector,
+  savePanels
+} from "./strip-panel-state.js";
 import { disposeSheetGestures, syncMenuHostSection, setResults, syncPhone, closeSheet } from "./phone-tier.js";
 import { workspaceLabel, openLanguagesFor, leaveLanguagesFor } from "./workspaces.js";
 import { pdfTryMode, definitionPdf } from "./try-it-wiring.js";
-import { opensAsJourney, syncLogic, syncLanguages, syncPrint, syncData, syncOverview, backToOverview } from "./workspace-surfaces.js";
+import {
+  opensAsJourney,
+  syncLogic,
+  syncLanguages,
+  syncPrint,
+  syncData,
+  syncOverview,
+  backToOverview
+} from "./workspace-surfaces.js";
 import { wireTestsPanelHost, withTestsPanel, testsPanelRecording, showScenarioOnCanvas } from "./tests-wiring.js";
 import { applyFormulaFunctions, applyShellTexts } from "./words-and-glyphs.js";
 import { wireFileActions, suppliedFileActions, fileSave } from "./file-actions.js";
@@ -74,7 +92,20 @@ export const PREVIEW_WIDTHS: ReadonlyArray<{ value: string; label: string }> = [
 ];
 
 /** The rail's types, most used first: the ones the form offers, in this order. */
-export const RAIL_ORDER: readonly string[] = ["text", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "file", "signature", "fieldset", "panel"];
+export const RAIL_ORDER: readonly string[] = [
+  "text",
+  "textarea",
+  "number",
+  "date",
+  "select",
+  "radio",
+  "checkboxes",
+  "checkbox",
+  "file",
+  "signature",
+  "fieldset",
+  "panel"
+];
 
 /** How many types the rail shows before All components. */
 export const RAIL_SIZE = 9;
@@ -137,7 +168,10 @@ export function onRailClick(shell: ShellInternals, event: Event): void {
   }
   const controller = shell.activeMode.controller;
   const selected = controller.selectedComponentId();
-  controller.requestAddAfter(button.dataset.railAdd!, selected !== undefined && selected !== controller.rootId() ? selected : undefined);
+  controller.requestAddAfter(
+    button.dataset.railAdd!,
+    selected !== undefined && selected !== controller.rootId() ? selected : undefined
+  );
 }
 
 /**
@@ -160,10 +194,20 @@ export function onRailDragStart(shell: ShellInternals, event: DragEvent): void {
 
 export function onRailKey(shell: ShellInternals, event: KeyboardEvent): void {
   const rail = event.currentTarget as HTMLElement;
-  const buttons = [...rail.querySelectorAll<HTMLElement>("button")].filter((button) => getComputedStyle(button).display !== "none");
+  const buttons = [...rail.querySelectorAll<HTMLElement>("button")].filter(
+    (button) => getComputedStyle(button).display !== "none"
+  );
   const at = buttons.indexOf(event.target as HTMLElement);
   const next =
-    event.key === "ArrowDown" ? at + 1 : event.key === "ArrowUp" ? at - 1 : event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : undefined;
+    event.key === "ArrowDown"
+      ? at + 1
+      : event.key === "ArrowUp"
+        ? at - 1
+        : event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? buttons.length - 1
+            : undefined;
   if (next === undefined || at < 0) {
     return;
   }
@@ -221,7 +265,9 @@ export function buildDom(shell: ShellInternals): void {
   // Adopted sheets, not <style> elements, so the shell draws under a style-src without 'unsafe-inline'.
   // The shell's rules first and the icon set's after them, as the two elements stood.
   const shellStyles = rootStyleMarkup(shell.rootNode, "shell", wrapperStyles());
-  const iconStyles = adoptRootStyles(shell.rootNode, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`;
+  const iconStyles = adoptRootStyles(shell.rootNode, "icons", icons.css)
+    ? ""
+    : `<style data-icon-css>${icons.css ?? ""}</style>`;
   shell.rootNode.innerHTML = `
       ${shellStyles}
       ${iconStyles}
@@ -245,10 +291,12 @@ export function buildDom(shell: ShellInternals): void {
           <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
           <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
             <div class="workspace-tabs" role="tablist" aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</span></button>`
+              (id) =>
+                `<button type="button" class="workspace-tab" role="tab" data-workspace-tab="${id}" aria-selected="${id === "form"}" tabindex="${id === "form" ? 0 : -1}"><span data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</span></button>`
             ).join("")}</div>
             <select class="workspace-menu" data-workspace-menu aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
-              (id) => `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</option>`
+              (id) =>
+                `<option value="${id}" data-t="shell.workspace.${id}">${escapeHtml(workspaceLabel(shell, id))}</option>`
             ).join("")}</select>
           </nav>
           </div>
@@ -332,7 +380,8 @@ export function buildDom(shell: ShellInternals): void {
                 <label class="view-row" data-width-field>
                   <span class="view-label" data-t="view.width.label">Preview width</span>
                   <select data-preview-width aria-label="Preview width" data-t-attr="aria-label:view.width.label">${PREVIEW_WIDTHS.map(
-                    (option) => `<option value="${option.value}"${option.value === "" ? ' data-t="view.width.fit"' : ""}>${escapeHtml(option.label)}</option>`
+                    (option) =>
+                      `<option value="${option.value}"${option.value === "" ? ' data-t="view.width.fit"' : ""}>${escapeHtml(option.label)}</option>`
                   ).join("")}<option value="custom" hidden data-t="view.width.custom">Custom</option></select>
                   <span class="view-note" data-width-readout hidden></span>
                 </label>
@@ -521,7 +570,8 @@ export function buildDom(shell: ShellInternals): void {
   shell.canvasEl.addEventListener("builder-query-opens-as-journey", (event) => {
     (event as CustomEvent<{ journey: boolean }>).detail.journey = opensAsJourney(shell);
   });
-  shell.canvasEl.pdfConfigurationSource = () => (pdfTryMode(shell) || shell.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(shell));
+  shell.canvasEl.pdfConfigurationSource = () =>
+    pdfTryMode(shell) || shell.modeMap.has(DESIGNER_WORKSPACES.pdf) ? undefined : definitionPdf(shell);
   const addRail = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]");
   addRail?.addEventListener("click", (event) => onRailClick(shell, event));
   addRail?.addEventListener("keydown", (event) => onRailKey(shell, event as KeyboardEvent));
@@ -584,7 +634,16 @@ export function buildDom(shell: ShellInternals): void {
     if (at < 0) {
       return;
     }
-    const next = event.key === "ArrowRight" ? tabs[(at + 1) % tabs.length] : event.key === "ArrowLeft" ? tabs[(at - 1 + tabs.length) % tabs.length] : event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : undefined;
+    const next =
+      event.key === "ArrowRight"
+        ? tabs[(at + 1) % tabs.length]
+        : event.key === "ArrowLeft"
+          ? tabs[(at - 1 + tabs.length) % tabs.length]
+          : event.key === "Home"
+            ? tabs[0]
+            : event.key === "End"
+              ? tabs[tabs.length - 1]
+              : undefined;
     if (next) {
       event.preventDefault();
       for (const tab of tabs) tab.tabIndex = tab === next ? 0 : -1;
@@ -702,7 +761,10 @@ export function buildDom(shell: ShellInternals): void {
       if (shell.chromePanelEl) {
         shell.chromePanelEl.focusRegion(region);
       } else {
-        const ticket = hold(() => shell.chromePanelHost, holds(() => shell.activePanel === "chrome"));
+        const ticket = hold(
+          () => shell.chromePanelHost,
+          holds(() => shell.activePanel === "chrome")
+        );
         void ensureLazyPanel(shell, "chrome").then(() => {
           if (shell.chromePanelEl && ticket()) {
             shell.chromePanelEl.focusRegion(region);
@@ -740,12 +802,24 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell, "keydown", (raw) => {
     const event = raw as KeyboardEvent;
     // Without the `palette` feature the key is the page's.
-    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" && shell.featureEnabled("palette")) {
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "k" &&
+      shell.featureEnabled("palette")
+    ) {
       event.preventDefault();
       void shell.openPalette();
     }
     // Save: the host's, when it lends one; otherwise the key is the page's.
-    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s" && suppliedFileActions(shell).save) {
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "s" &&
+      suppliedFileActions(shell).save
+    ) {
       event.preventDefault();
       fileSave(shell);
     }
@@ -771,7 +845,10 @@ export function buildDom(shell: ShellInternals): void {
     if (detail?.kind !== "page" && detail?.kind !== "journey") {
       return;
     }
-    shell.followJourneyChange({ reason: detail.kind === "page" ? "page-rename" : "journey-rename", renamed: { journeyId: detail.journeyId, from: detail.from, to: detail.to } });
+    shell.followJourneyChange({
+      reason: detail.kind === "page" ? "page-rename" : "journey-rename",
+      renamed: { journeyId: detail.journeyId, from: detail.from, to: detail.to }
+    });
   });
   // The canvas ends a recording by itself (the bar's Stop, Clear answers, Back to editing); the panel hears it here at
   // once instead of at its next paint. `stopRecording` is idempotent, so the panel's own stop echoing back is harmless.
@@ -779,7 +856,8 @@ export function buildDom(shell: ShellInternals): void {
     const detail = (event as CustomEvent<{ recording?: boolean; ready?: boolean }>).detail;
     const recording = detail?.recording === true;
     shell.wrapEl?.toggleAttribute("data-tests-recording", recording);
-    const panel = shell.testsPanelHost as (HTMLElement & { stopRecording?: () => void; recordingReady?: () => void }) | undefined;
+    const panel = shell.testsPanelHost as
+      (HTMLElement & { stopRecording?: () => void; recordingReady?: () => void }) | undefined;
     if (detail?.recording === false) {
       panel?.stopRecording?.();
     } else if (recording && detail?.ready === true) {
@@ -810,7 +888,8 @@ export function buildDom(shell: ShellInternals): void {
       syncOverview(shell);
     }
     // A lazy strip panel's failure card.
-    const panelRetry = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset.panelRetry;
+    const panelRetry = (event.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset
+      .panelRetry;
     if (panelRetry === "chrome" || panelRetry === "variables") {
       void ensureLazyPanel(shell, panelRetry);
     }
@@ -832,7 +911,8 @@ export function buildDom(shell: ShellInternals): void {
     const mode = detail ? shell.modeMap.get(detail.mode) : undefined;
     if (mode?.documents?.add) {
       // The popover opens under the overview's own New (the event comes from the overview element itself).
-      const anchor = shell.overviewEl?.shadowRoot?.querySelector<HTMLElement>(`[data-overview-add="${mode.id}"]`) ?? undefined;
+      const anchor =
+        shell.overviewEl?.shadowRoot?.querySelector<HTMLElement>(`[data-overview-add="${mode.id}"]`) ?? undefined;
       void addFromOverview(shell, mode, anchor);
     }
   });
@@ -858,7 +938,10 @@ export function buildDom(shell: ShellInternals): void {
     // A host's own mode in the Form workspace tries its own tree.
     if (shell.canvasEl && event.target === shell.canvasEl) {
       const designer = isDesignerWorkspace(shell.workspaceValue) && shell.activeMode.id !== PRIMARY_BUILDER_MODE;
-      shell.canvasEl.tryForm = trying && designer ? { controller: shell.ctrl, mode: shell.activeMode, workspace: shell.workspaceValue } : undefined;
+      shell.canvasEl.tryForm =
+        trying && designer
+          ? { controller: shell.ctrl, mode: shell.activeMode, workspace: shell.workspaceValue }
+          : undefined;
     }
     // Back to editing: a mode previewing the answers (a PDF layout's field previews) catches up,
     // once the canvas's paint has put the tried answers back in its store.
@@ -866,7 +949,7 @@ export function buildDom(shell: ShellInternals): void {
       queueMicrotask(() => {
         // What was typed in Try it is not the form's: the answers go with it, so the
         // edit canvas draws the form's defaults and the next Try it starts empty. After the paint, which hands a session's answers back first.
-        if (shell.canvasEl &&!shell.canvasEl.previewing && Object.keys(shell.triedAnswers()).length > 0) {
+        if (shell.canvasEl && !shell.canvasEl.previewing && Object.keys(shell.triedAnswers()).length > 0) {
           shell.canvasEl.clearTriedAnswers();
         }
         for (const mode of shell.modeMap.values()) {
@@ -887,7 +970,8 @@ export function buildDom(shell: ShellInternals): void {
       // its live lines, Assert this and Stop stay in reach, and the
       // canvas keeps clear of it (data-tests-recording). A phone's sheet or a narrow drawer
       // would cover the form, so there it folds as any panel does and the bar keeps Stop recording.
-      const recordingHere = shell.activePanel === "tests" && !shell.phone && !shell.narrow && testsPanelRecording(shell);
+      const recordingHere =
+        shell.activePanel === "tests" && !shell.phone && !shell.narrow && testsPanelRecording(shell);
       if (shell.activePanel !== undefined && !recordingHere) {
         shell.enteringTry = true;
         try {
@@ -926,7 +1010,10 @@ export function buildDom(shell: ShellInternals): void {
   shell.canvasEl.addEventListener(
     "click",
     (event) => {
-      if (shell.resultsOpen && !event.composedPath().some((node) => node instanceof Element && node.hasAttribute("data-try-panel"))) {
+      if (
+        shell.resultsOpen &&
+        !event.composedPath().some((node) => node instanceof Element && node.hasAttribute("data-try-panel"))
+      ) {
         event.stopPropagation();
         closeSheet(shell);
       }
@@ -980,7 +1067,9 @@ export function buildDom(shell: ShellInternals): void {
       return;
     }
     const varName = kind === "side" ? "--db-side-w" : "--db-props-w";
-    const measured = (kind === "side" ? shell.rootNode.querySelector<HTMLElement>("[data-side]") : shell.propertiesEl)?.getBoundingClientRect?.().width;
+    const measured = (
+      kind === "side" ? shell.rootNode.querySelector<HTMLElement>("[data-side]") : shell.propertiesEl
+    )?.getBoundingClientRect?.().width;
     const current =
       measured && measured > 0
         ? measured
@@ -1029,6 +1118,10 @@ export function syncHostSeparator(shell: ShellInternals): void {
   }
   const slotted = slot
     .assignedNodes({ flatten: true })
-    .some((node) => node.nodeType === Node.ELEMENT_NODE || (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== ""));
+    .some(
+      (node) =>
+        node.nodeType === Node.ELEMENT_NODE ||
+        (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "")
+    );
   sep.hidden = !slotted;
 }

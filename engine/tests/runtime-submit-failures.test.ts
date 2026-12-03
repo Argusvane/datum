@@ -4,7 +4,11 @@ import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import type { SubmissionVersionContext } from "../form-engine/core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormEventType } from "../form-engine/core/events/event-types.js";
-import { FormRuntime, SubmitBusyError, type FormRuntimeDependencies } from "../form-engine/runtime/browser/form-runtime.js";
+import {
+  FormRuntime,
+  SubmitBusyError,
+  type FormRuntimeDependencies
+} from "../form-engine/runtime/browser/form-runtime.js";
 import { EagerJourneyEngine } from "../form-engine/runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
@@ -76,7 +80,11 @@ describe("a submit that throws part way", () => {
     ],
     [
       "a server validation runner",
-      () => ({ serverValidationRunner: { run: async () => boom() } as unknown as NonNullable<FormRuntimeDependencies["serverValidationRunner"]> }),
+      () => ({
+        serverValidationRunner: { run: async () => boom() } as unknown as NonNullable<
+          FormRuntimeDependencies["serverValidationRunner"]
+        >
+      }),
       "server"
     ]
   ];
@@ -204,7 +212,11 @@ describe("a second submit while one is in flight", () => {
   it("joins the first when it asks for the same thing", async () => {
     const { runtime, release, delivered } = heldRuntime();
     const first = runtime.submit("submit", VERSION, { trigger: { componentId: "send" } });
-    const second = runtime.submit("submit", { ...VERSION, form: { ...VERSION.form } }, { trigger: { componentId: "send" } });
+    const second = runtime.submit(
+      "submit",
+      { ...VERSION, form: { ...VERSION.form } },
+      { trigger: { componentId: "send" } }
+    );
     release();
     const [a, b] = await Promise.all([first, second]);
     expect(b).toBe(a);
@@ -234,10 +246,16 @@ describe("a second submit while one is in flight", () => {
 });
 
 describe("a submit asked from inside the run it would join", () => {
-  const within = <T,>(promise: Promise<T>, ms: number): Promise<T | "TIMEOUT"> =>
+  const within = <T>(promise: Promise<T>, ms: number): Promise<T | "TIMEOUT"> =>
     Promise.race([promise, new Promise<"TIMEOUT">((resolve) => setTimeout(() => resolve("TIMEOUT"), ms))]);
 
-  for (const hook of ["beforeSubmit", "transformValues", "beforeValidation", "afterValidation", "afterSubmit"] as const) {
+  for (const hook of [
+    "beforeSubmit",
+    "transformValues",
+    "beforeValidation",
+    "afterValidation",
+    "afterSubmit"
+  ] as const) {
     it(`is refused from a ${hook} hook, and the run still ends`, async () => {
       let runtime!: FormRuntime;
       let nested: unknown = "not called";

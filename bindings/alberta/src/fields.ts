@@ -34,11 +34,29 @@ import type {
   TextareaFieldState,
   TextFieldState
 } from "../../../engine/form-engine/render/live/contract.js";
-import { bool, boxIn, countLine, describeText, detailOf, formItem, keepDescription, noticesOf, readyWhen, reflectDescription, type Lit } from "./shared.js";
+import {
+  bool,
+  boxIn,
+  countLine,
+  describeText,
+  detailOf,
+  formItem,
+  keepDescription,
+  noticesOf,
+  readyWhen,
+  reflectDescription,
+  type Lit
+} from "./shared.js";
 
 type TextAdapter = FieldAdapter<TextFieldState>;
 
-const COMMON = { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" } as const;
+const COMMON = {
+  notice: "drawn",
+  pending: "degraded",
+  tooltip: "degraded",
+  workedOut: "degraded",
+  hideLabel: "drawn"
+} as const;
 
 const NUMBER_CAPABILITIES = { ...COMMON, prefix: "drawn", suffix: "drawn", placeholder: "drawn" } as const;
 const TEXT_CAPABILITIES = { ...NUMBER_CAPABILITIES, characterCount: "drawn" } as const;
@@ -77,10 +95,14 @@ export function choiceGuard(...tags: string[]): (field: HTMLElement) => () => vo
 }
 
 /** The element inside a goa-radio-group / goa-checkbox-list that names the group (role radiogroup / group): what a description belongs to. */
-const groupIn = (field: HTMLElement, tag: string): HTMLElement | null => field.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>('[role="radiogroup"], [role="group"]') ?? null;
+const groupIn = (field: HTMLElement, tag: string): HTMLElement | null =>
+  field.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>('[role="radiogroup"], [role="group"]') ?? null;
 
 /** What a number box reports: a number for what reads as one, the empty string for none, `badInput` for text the browser could not read. */
-const numberReport = (text: string, box: HTMLInputElement | null | undefined): { value: number | string; badInput?: boolean } => {
+const numberReport = (
+  text: string,
+  box: HTMLInputElement | null | undefined
+): { value: number | string; badInput?: boolean } => {
   if (text === "") {
     return box?.validity.badInput ? { value: "", badInput: true } : { value: "" };
   }
@@ -89,7 +111,8 @@ const numberReport = (text: string, box: HTMLInputElement | null | undefined): {
 };
 
 /** Whether the box's text already stands for the stored number ("0002" for 2): left as typed, so the caret keeps its place. */
-const standsFor = (typed: string, stored: string): boolean => (typed === "" || stored === "" ? typed === stored : Number(typed) === Number(stored));
+const standsFor = (typed: string, stored: string): boolean =>
+  typed === "" || stored === "" ? typed === stored : Number(typed) === Number(stored);
 
 export function createFields(lit: Lit) {
   const { html, nothing, ifDefined, live } = lit;
@@ -115,7 +138,10 @@ export function createFields(lit: Lit) {
     }
   };
 
-  const connectDescription = (tag: string) => (field: HTMLElement): (() => void) => keepDescription(field, () => boxIn(field, tag));
+  const connectDescription =
+    (tag: string) =>
+    (field: HTMLElement): (() => void) =>
+      keepDescription(field, () => boxIn(field, tag));
 
   /** goa-input's `leadingContent` / `trailingContent` slots hold a prefix and a suffix. */
   const affixes = (s: TextFieldState) =>
@@ -197,7 +223,10 @@ export function createFields(lit: Lit) {
           disabled=${bool(s.disabled)}
           readonly=${bool(s.readOnly)}
           @_change=${(event: Event) => {
-            const { value, badInput } = numberReport(String(detailOf(event).value ?? ""), boxIn(event.currentTarget as HTMLElement, "goa-input") as HTMLInputElement | null);
+            const { value, badInput } = numberReport(
+              String(detailOf(event).value ?? ""),
+              boxIn(event.currentTarget as HTMLElement, "goa-input") as HTMLInputElement | null
+            );
             on.input(value, badInput ? { interim: true, badInput } : { interim: true });
           }}
           @_blur=${() => on.commit()}
@@ -381,7 +410,9 @@ export function createFields(lit: Lit) {
     connect: (field) => keepDescription(field, () => groupIn(field, "goa-radio-group")),
     // A radio, never the group: the checked one, else the first.
     focusTarget(field) {
-      const radios = Array.from(field.querySelectorAll("goa-radio-item")).flatMap((item) => Array.from(item.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []));
+      const radios = Array.from(field.querySelectorAll("goa-radio-item")).flatMap((item) =>
+        Array.from(item.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? [])
+      );
       return radios.find((input) => input.checked) ?? radios[0] ?? null;
     },
     ready: async (field) => {
@@ -427,7 +458,9 @@ export function createFields(lit: Lit) {
     },
     connect: (field) => keepDescription(field, () => groupIn(field, "goa-checkbox-list")),
     focusTarget(field) {
-      const boxes = Array.from(field.querySelectorAll("goa-checkbox")).flatMap((item) => Array.from(item.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? []));
+      const boxes = Array.from(field.querySelectorAll("goa-checkbox")).flatMap((item) =>
+        Array.from(item.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])
+      );
       return boxes.find((input) => input.checked) ?? boxes[0] ?? null;
     },
     ready: async (field) => {
@@ -436,7 +469,8 @@ export function createFields(lit: Lit) {
   };
 
   // ── A single checkbox: goa-checkbox ────────────────────────────────────────────────────────
-  const loneBox = (field: HTMLElement): HTMLInputElement | null => field.querySelector("goa-checkbox")?.shadowRoot?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
+  const loneBox = (field: HTMLElement): HTMLInputElement | null =>
+    field.querySelector("goa-checkbox")?.shadowRoot?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
   const checkbox: FieldAdapter<CheckboxFieldState> = {
     kind: "field",
     name: "goa-checkbox",
@@ -469,14 +503,23 @@ export function createFields(lit: Lit) {
       describeText(box, s);
     },
     connect: (field) => keepDescription(field, () => loneBox(field)),
-    focusTarget: (field) => Array.from(field.querySelector("goa-checkbox")?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])[0] ?? null,
+    focusTarget: (field) =>
+      Array.from(
+        field.querySelector("goa-checkbox")?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
+          []
+      )[0] ?? null,
     ready: async (field) => {
       await readyWhen("goa-checkbox", 'input[type="checkbox"]')(field);
     }
   };
 
   // ── Button: goa-button ─────────────────────────────────────────────────────────────────────
-  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" => (variant === "secondary" || variant === "light" || variant === "dark" ? "secondary" : variant === "tertiary" || variant === "link" ? "tertiary" : "primary");
+  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" =>
+    variant === "secondary" || variant === "light" || variant === "dark"
+      ? "secondary"
+      : variant === "tertiary" || variant === "link"
+        ? "tertiary"
+        : "primary";
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",
     name: "goa-button",
@@ -507,7 +550,9 @@ export function createFields(lit: Lit) {
       }
     },
     ready: readyWhen("goa-button", "button"),
-    focusTarget: (field) => field.querySelector("goa-button")?.shadowRoot?.querySelector("button") ?? field.querySelector<HTMLElement>("goa-button")
+    focusTarget: (field) =>
+      field.querySelector("goa-button")?.shadowRoot?.querySelector("button") ??
+      field.querySelector<HTMLElement>("goa-button")
   };
 
   return { text, number, textarea, select, listbox, radio, checkboxes, checkbox, button };

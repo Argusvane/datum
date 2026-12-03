@@ -85,49 +85,49 @@ const newsletter = {
   },
   translations: {
     "fr-CA": {
-      "form": {
-        "title": {
-          "text": "Restez informé",
-          "source": "bjv0cy"
+      form: {
+        title: {
+          text: "Restez informé",
+          source: "bjv0cy"
         },
-        "description": {
-          "text": "Un courriel par mois. Désabonnez-vous quand vous voulez.",
-          "source": "h84at6"
+        description: {
+          text: "Un courriel par mois. Désabonnez-vous quand vous voulez.",
+          source: "h84at6"
         }
       },
-      "components": {
-        "email": {
-          "label": {
-            "text": "Courriel",
-            "source": "inbfc7"
+      components: {
+        email: {
+          label: {
+            text: "Courriel",
+            source: "inbfc7"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre adresse courriel.",
-              "source": "yr7u3a"
+          messages: {
+            required: {
+              text: "Entrez votre adresse courriel.",
+              source: "yr7u3a"
             },
-            "pattern": {
-              "text": "Entrez une adresse courriel.",
-              "source": "smays6"
+            pattern: {
+              text: "Entrez une adresse courriel.",
+              source: "smays6"
             }
           }
         },
-        "consent": {
-          "label": {
-            "text": "J'accepte de recevoir l'infolettre",
-            "source": "4ulo02"
+        consent: {
+          label: {
+            text: "J'accepte de recevoir l'infolettre",
+            source: "4ulo02"
           },
-          "messages": {
-            "required": {
-              "text": "Cochez la case pour vous abonner.",
-              "source": "1krnzer"
+          messages: {
+            required: {
+              text: "Cochez la case pour vous abonner.",
+              source: "1krnzer"
             }
           }
         },
-        "subscribe": {
-          "label": {
-            "text": "S'abonner",
-            "source": "45v37"
+        subscribe: {
+          label: {
+            text: "S'abonner",
+            source: "45v37"
           }
         }
       }
@@ -202,87 +202,87 @@ const callback = {
   },
   translations: {
     "fr-CA": {
-      "form": {
-        "title": {
-          "text": "Demander un rappel",
-          "source": "1hz6788"
+      form: {
+        title: {
+          text: "Demander un rappel",
+          source: "1hz6788"
         },
-        "description": {
-          "text": "Dites-nous comment vous joindre et nous vous rappellerons dans les deux jours ouvrables.",
-          "source": "t045ke"
+        description: {
+          text: "Dites-nous comment vous joindre et nous vous rappellerons dans les deux jours ouvrables.",
+          source: "t045ke"
         },
-        "messages": {
-          "maxLength": {
-            "text": "Au plus {maxLength} caractères.",
-            "source": "7cdk7t"
+        messages: {
+          maxLength: {
+            text: "Au plus {maxLength} caractères.",
+            source: "7cdk7t"
           }
         }
       },
-      "components": {
-        "fullName": {
-          "label": {
-            "text": "Nom complet",
-            "source": "13z0t9r"
+      components: {
+        fullName: {
+          label: {
+            text: "Nom complet",
+            source: "13z0t9r"
           },
-          "description": {
-            "text": "Tel qu'il apparaît sur votre pièce d'identité",
-            "source": "1bidw86"
+          description: {
+            text: "Tel qu'il apparaît sur votre pièce d'identité",
+            source: "1bidw86"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre nom complet.",
-              "source": "8bi3le"
+          messages: {
+            required: {
+              text: "Entrez votre nom complet.",
+              source: "8bi3le"
             }
           }
         },
-        "contactMethod": {
-          "label": {
-            "text": "Comment vous joindre?",
-            "source": "1ijdpg1"
+        contactMethod: {
+          label: {
+            text: "Comment vous joindre?",
+            source: "1ijdpg1"
           },
-          "options": {
-            "email": {
-              "label": {
-                "text": "Courriel",
-                "source": "inbfc7"
+          options: {
+            email: {
+              label: {
+                text: "Courriel",
+                source: "inbfc7"
               }
             },
-            "phone": {
-              "label": {
-                "text": "Téléphone",
-                "source": "kb2lhr"
+            phone: {
+              label: {
+                text: "Téléphone",
+                source: "kb2lhr"
               }
             }
           }
         },
-        "subscribe": {
-          "label": {
-            "text": "M'envoyer l'infolettre",
-            "source": "1x4892n"
+        subscribe: {
+          label: {
+            text: "M'envoyer l'infolettre",
+            source: "1x4892n"
           }
         },
-        "newsletterEmail": {
-          "label": {
-            "text": "Courriel pour l'infolettre",
-            "source": "fwj2oq"
+        newsletterEmail: {
+          label: {
+            text: "Courriel pour l'infolettre",
+            source: "fwj2oq"
           },
-          "messages": {
-            "pattern": {
-              "text": "Entrez une adresse courriel.",
-              "source": "smays6"
+          messages: {
+            pattern: {
+              text: "Entrez une adresse courriel.",
+              source: "smays6"
             }
           }
         },
-        "notes": {
-          "label": {
-            "text": "Quelque chose à savoir?",
-            "source": "1jxjgx8"
+        notes: {
+          label: {
+            text: "Quelque chose à savoir?",
+            source: "1jxjgx8"
           }
         },
-        "submit": {
-          "label": {
-            "text": "Envoyer",
-            "source": "1vatbdb"
+        submit: {
+          label: {
+            text: "Envoyer",
+            source: "1vatbdb"
           }
         }
       }
@@ -320,14 +320,22 @@ const registration = {
                     {
                       id: "firstName",
                       type: "text",
-                      configuration: { label: "First name", required: true, messages: { required: "Enter your first name." } }
+                      configuration: {
+                        label: "First name",
+                        required: true,
+                        messages: { required: "Enter your first name." }
+                      }
                     }
                   ],
                   column_2: [
                     {
                       id: "lastName",
                       type: "text",
-                      configuration: { label: "Last name", required: true, messages: { required: "Enter your last name." } }
+                      configuration: {
+                        label: "Last name",
+                        required: true,
+                        messages: { required: "Enter your last name." }
+                      }
                     }
                   ]
                 }
@@ -405,173 +413,173 @@ const registration = {
   },
   translations: {
     "fr-CA": {
-      "form": {
-        "title": {
-          "text": "Inscription à l'atelier",
-          "source": "1k1jp6d"
+      form: {
+        title: {
+          text: "Inscription à l'atelier",
+          source: "1k1jp6d"
         },
-        "description": {
-          "text": "Les places sont limitées à quarante. Les inscriptions ferment le 30.",
-          "source": "mg61ev"
+        description: {
+          text: "Les places sont limitées à quarante. Les inscriptions ferment le 30.",
+          source: "mg61ev"
         }
       },
-      "components": {
-        "attendee": {
-          "label": {
-            "text": "Participant",
-            "source": "1h8ydeb"
+      components: {
+        attendee: {
+          label: {
+            text: "Participant",
+            source: "1h8ydeb"
           }
         },
-        "firstName": {
-          "label": {
-            "text": "Prénom",
-            "source": "16fb7ko"
+        firstName: {
+          label: {
+            text: "Prénom",
+            source: "16fb7ko"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre prénom.",
-              "source": "14rl3ht"
+          messages: {
+            required: {
+              text: "Entrez votre prénom.",
+              source: "14rl3ht"
             }
           }
         },
-        "lastName": {
-          "label": {
-            "text": "Nom",
-            "source": "e5j6io"
+        lastName: {
+          label: {
+            text: "Nom",
+            source: "e5j6io"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre nom.",
-              "source": "1cgkcqb"
+          messages: {
+            required: {
+              text: "Entrez votre nom.",
+              source: "1cgkcqb"
             }
           }
         },
-        "email": {
-          "label": {
-            "text": "Courriel",
-            "source": "inbfc7"
+        email: {
+          label: {
+            text: "Courriel",
+            source: "inbfc7"
           },
-          "description": {
-            "text": "Votre billet sera envoyé ici.",
-            "source": "2di0rc"
+          description: {
+            text: "Votre billet sera envoyé ici.",
+            source: "2di0rc"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre adresse courriel.",
-              "source": "yr7u3a"
+          messages: {
+            required: {
+              text: "Entrez votre adresse courriel.",
+              source: "yr7u3a"
             },
-            "pattern": {
-              "text": "Entrez une adresse courriel.",
-              "source": "smays6"
+            pattern: {
+              text: "Entrez une adresse courriel.",
+              source: "smays6"
             }
           }
         },
-        "session": {
-          "label": {
-            "text": "Séance",
-            "source": "8yh9jr"
+        session: {
+          label: {
+            text: "Séance",
+            source: "8yh9jr"
           },
-          "options": {
-            "morning": {
-              "label": {
-                "text": "Atelier du matin",
-                "source": "aobwjo"
-              }
-            },
-            "afternoon": {
-              "label": {
-                "text": "Laboratoire de l'après-midi",
-                "source": "vi75vo"
+          options: {
+            morning: {
+              label: {
+                text: "Atelier du matin",
+                source: "aobwjo"
               }
             },
-            "full": {
-              "label": {
-                "text": "Journée complète",
-                "source": "1fr45la"
-              }
-            }
-          },
-          "messages": {
-            "required": {
-              "text": "Choisissez une séance.",
-              "source": "1guvtmv"
-            }
-          }
-        },
-        "guests": {
-          "label": {
-            "text": "Invités que vous amenez",
-            "source": "1qt885b"
-          },
-          "description": {
-            "text": "Jusqu'à quatre.",
-            "source": "mg5pzn"
-          }
-        },
-        "total": {
-          "label": {
-            "text": "Total",
-            "source": "1c0as9p"
-          },
-          "description": {
-            "text": "45 par place, la vôtre comprise.",
-            "source": "1bugnof"
-          }
-        },
-        "dietary": {
-          "label": {
-            "text": "Besoins alimentaires",
-            "source": "e73n3q"
-          },
-          "options": {
-            "vegetarian": {
-              "label": {
-                "text": "Végétarien",
-                "source": "1sspwll"
+            afternoon: {
+              label: {
+                text: "Laboratoire de l'après-midi",
+                source: "vi75vo"
               }
             },
-            "vegan": {
-              "label": {
-                "text": "Végétalien",
-                "source": "k19pg2"
-              }
-            },
-            "gluten": {
-              "label": {
-                "text": "Sans gluten",
-                "source": "1gmsd1"
-              }
-            },
-            "other": {
-              "label": {
-                "text": "Autre",
-                "source": "ukzedx"
+            full: {
+              label: {
+                text: "Journée complète",
+                source: "1fr45la"
               }
             }
-          }
-        },
-        "dietaryOther": {
-          "label": {
-            "text": "Précisez",
-            "source": "3pdfoz"
           },
-          "messages": {
-            "required": {
-              "text": "Dites-nous ce qu'il vous faut.",
-              "source": "re0uoz"
+          messages: {
+            required: {
+              text: "Choisissez une séance.",
+              source: "1guvtmv"
             }
           }
         },
-        "arrival": {
-          "label": {
-            "text": "Date d'arrivée",
-            "source": "11ugrqa"
+        guests: {
+          label: {
+            text: "Invités que vous amenez",
+            source: "1qt885b"
+          },
+          description: {
+            text: "Jusqu'à quatre.",
+            source: "mg5pzn"
           }
         },
-        "register": {
-          "label": {
-            "text": "S'inscrire",
-            "source": "avtc68"
+        total: {
+          label: {
+            text: "Total",
+            source: "1c0as9p"
+          },
+          description: {
+            text: "45 par place, la vôtre comprise.",
+            source: "1bugnof"
+          }
+        },
+        dietary: {
+          label: {
+            text: "Besoins alimentaires",
+            source: "e73n3q"
+          },
+          options: {
+            vegetarian: {
+              label: {
+                text: "Végétarien",
+                source: "1sspwll"
+              }
+            },
+            vegan: {
+              label: {
+                text: "Végétalien",
+                source: "k19pg2"
+              }
+            },
+            gluten: {
+              label: {
+                text: "Sans gluten",
+                source: "1gmsd1"
+              }
+            },
+            other: {
+              label: {
+                text: "Autre",
+                source: "ukzedx"
+              }
+            }
+          }
+        },
+        dietaryOther: {
+          label: {
+            text: "Précisez",
+            source: "3pdfoz"
+          },
+          messages: {
+            required: {
+              text: "Dites-nous ce qu'il vous faut.",
+              source: "re0uoz"
+            }
+          }
+        },
+        arrival: {
+          label: {
+            text: "Date d'arrivée",
+            source: "11ugrqa"
+          }
+        },
+        register: {
+          label: {
+            text: "S'inscrire",
+            source: "avtc68"
           }
         }
       }
@@ -686,7 +694,10 @@ const application = {
                   label: "Portfolio",
                   description: "A link to your work.",
                   pattern: "^https?://\\S+$",
-                  messages: { required: "Designers, show us your work.", pattern: "Enter a web address starting with http." }
+                  messages: {
+                    required: "Designers, show us your work.",
+                    pattern: "Enter a web address starting with http."
+                  }
                 },
                 rules: { visibleWhen: 'role = "design"', requiredWhen: 'role = "design"' }
               },
@@ -747,271 +758,271 @@ const application = {
   },
   translations: {
     "fr-CA": {
-      "form": {
-        "title": {
-          "text": "Postuler",
-          "source": "1gu3a9"
+      form: {
+        title: {
+          text: "Postuler",
+          source: "1gu3a9"
         },
-        "description": {
-          "text": "Trois courts onglets. Nous répondons à chaque candidature dans les deux semaines.",
-          "source": "iwy5k5"
+        description: {
+          text: "Trois courts onglets. Nous répondons à chaque candidature dans les deux semaines.",
+          source: "iwy5k5"
         }
       },
-      "components": {
-        "sections": {
-          "tabs": {
-            "personal": {
-              "label": {
-                "text": "Vous",
-                "source": "1hah3md"
+      components: {
+        sections: {
+          tabs: {
+            personal: {
+              label: {
+                text: "Vous",
+                source: "1hah3md"
               }
             },
-            "experience": {
-              "label": {
-                "text": "Expérience",
-                "source": "1byxumh"
+            experience: {
+              label: {
+                text: "Expérience",
+                source: "1byxumh"
               }
             },
-            "documents": {
-              "label": {
-                "text": "Documents",
-                "source": "oz47lx"
+            documents: {
+              label: {
+                text: "Documents",
+                source: "oz47lx"
               }
             }
           }
         },
-        "fullName": {
-          "label": {
-            "text": "Nom complet",
-            "source": "13z0t9r"
+        fullName: {
+          label: {
+            text: "Nom complet",
+            source: "13z0t9r"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre nom complet.",
-              "source": "8bi3le"
+          messages: {
+            required: {
+              text: "Entrez votre nom complet.",
+              source: "8bi3le"
             }
           }
         },
-        "email": {
-          "label": {
-            "text": "Courriel",
-            "source": "inbfc7"
+        email: {
+          label: {
+            text: "Courriel",
+            source: "inbfc7"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre adresse courriel.",
-              "source": "yr7u3a"
+          messages: {
+            required: {
+              text: "Entrez votre adresse courriel.",
+              source: "yr7u3a"
             },
-            "pattern": {
-              "text": "Entrez une adresse courriel.",
-              "source": "smays6"
+            pattern: {
+              text: "Entrez une adresse courriel.",
+              source: "smays6"
             }
           }
         },
-        "phone": {
-          "label": {
-            "text": "Téléphone",
-            "source": "kb2lhr"
+        phone: {
+          label: {
+            text: "Téléphone",
+            source: "kb2lhr"
           },
-          "messages": {
-            "pattern": {
-              "text": "Entrez un numéro de téléphone, chiffres et espaces seulement.",
-              "source": "17u03uz"
+          messages: {
+            pattern: {
+              text: "Entrez un numéro de téléphone, chiffres et espaces seulement.",
+              source: "17u03uz"
             }
           }
         },
-        "province": {
-          "label": {
-            "text": "Où vous habitez",
-            "source": "9h0ryj"
+        province: {
+          label: {
+            text: "Où vous habitez",
+            source: "9h0ryj"
           },
-          "options": {
-            "on": {
-              "label": {
-                "text": "Ontario",
-                "source": "gv0epj"
-              }
-            },
-            "qc": {
-              "label": {
-                "text": "Québec",
-                "source": "1bk0v7w"
+          options: {
+            on: {
+              label: {
+                text: "Ontario",
+                source: "gv0epj"
               }
             },
-            "bc": {
-              "label": {
-                "text": "Colombie-Britannique",
-                "source": "y28c38"
+            qc: {
+              label: {
+                text: "Québec",
+                source: "1bk0v7w"
               }
             },
-            "ab": {
-              "label": {
-                "text": "Alberta",
-                "source": "melfui"
+            bc: {
+              label: {
+                text: "Colombie-Britannique",
+                source: "y28c38"
               }
             },
-            "other": {
-              "label": {
-                "text": "Ailleurs",
-                "source": "17lkkrv"
-              }
-            }
-          }
-        },
-        "relocate": {
-          "label": {
-            "text": "Le poste est à Ottawa. Déménageriez-vous?",
-            "source": "zcp0tn"
-          },
-          "options": {
-            "yes": {
-              "label": {
-                "text": "Oui",
-                "source": "1dudzcg"
+            ab: {
+              label: {
+                text: "Alberta",
+                source: "melfui"
               }
             },
-            "no": {
-              "label": {
-                "text": "Non",
-                "source": "r5wqai"
+            other: {
+              label: {
+                text: "Ailleurs",
+                source: "17lkkrv"
               }
-            }
-          },
-          "messages": {
-            "required": {
-              "text": "Dites-le-nous.",
-              "source": "1r7rbsh"
             }
           }
         },
-        "role": {
-          "label": {
-            "text": "Poste",
-            "source": "1402mgp"
+        relocate: {
+          label: {
+            text: "Le poste est à Ottawa. Déménageriez-vous?",
+            source: "zcp0tn"
           },
-          "options": {
-            "engineering": {
-              "label": {
-                "text": "Ingénierie",
-                "source": "zbthlc"
+          options: {
+            yes: {
+              label: {
+                text: "Oui",
+                source: "1dudzcg"
               }
             },
-            "design": {
-              "label": {
-                "text": "Conception",
-                "source": "1sivvfz"
-              }
-            },
-            "support": {
-              "label": {
-                "text": "Soutien",
-                "source": "txsyvc"
+            no: {
+              label: {
+                text: "Non",
+                source: "r5wqai"
               }
             }
           },
-          "messages": {
-            "required": {
-              "text": "Choisissez le poste visé.",
-              "source": "m8w203"
+          messages: {
+            required: {
+              text: "Dites-le-nous.",
+              source: "1r7rbsh"
             }
           }
         },
-        "years": {
-          "label": {
-            "text": "Années d'expérience",
-            "source": "1ft63ye"
-          }
-        },
-        "portfolio": {
-          "label": {
-            "text": "Portfolio",
-            "source": "1po5d37"
+        role: {
+          label: {
+            text: "Poste",
+            source: "1402mgp"
           },
-          "description": {
-            "text": "Un lien vers votre travail.",
-            "source": "kfz74t"
-          },
-          "messages": {
-            "required": {
-              "text": "Designers, montrez-nous votre travail.",
-              "source": "iv091u"
+          options: {
+            engineering: {
+              label: {
+                text: "Ingénierie",
+                source: "zbthlc"
+              }
             },
-            "pattern": {
-              "text": "Entrez une adresse web commençant par http.",
-              "source": "x4g7y6"
+            design: {
+              label: {
+                text: "Conception",
+                source: "1sivvfz"
+              }
+            },
+            support: {
+              label: {
+                text: "Soutien",
+                source: "txsyvc"
+              }
+            }
+          },
+          messages: {
+            required: {
+              text: "Choisissez le poste visé.",
+              source: "m8w203"
             }
           }
         },
-        "summary": {
-          "label": {
-            "text": "Pourquoi vous",
-            "source": "11cr5fe"
+        years: {
+          label: {
+            text: "Années d'expérience",
+            source: "1ft63ye"
+          }
+        },
+        portfolio: {
+          label: {
+            text: "Portfolio",
+            source: "1po5d37"
           },
-          "description": {
-            "text": "Dans vos mots.",
-            "source": "1d4uase"
-          }
-        },
-        "references": {
-          "label": {
-            "text": "Une référence",
-            "source": "1ypgud5"
-          }
-        },
-        "refName": {
-          "label": {
-            "text": "Nom",
-            "source": "4el6o6"
-          }
-        },
-        "refContact": {
-          "label": {
-            "text": "Courriel ou téléphone",
-            "source": "6myb60"
-          }
-        },
-        "resume": {
-          "label": {
-            "text": "Curriculum vitæ",
-            "source": "vvv8cq"
+          description: {
+            text: "Un lien vers votre travail.",
+            source: "kfz74t"
           },
-          "description": {
-            "text": "PDF, jusqu'à 4 Mo.",
-            "source": "30eg9u"
-          },
-          "messages": {
-            "required": {
-              "text": "Joignez votre curriculum vitæ.",
-              "source": "o8oabw"
+          messages: {
+            required: {
+              text: "Designers, montrez-nous votre travail.",
+              source: "iv091u"
+            },
+            pattern: {
+              text: "Entrez une adresse web commençant par http.",
+              source: "x4g7y6"
             }
           }
         },
-        "coverLetter": {
-          "label": {
-            "text": "Lettre de présentation",
-            "source": "i2n1s0"
+        summary: {
+          label: {
+            text: "Pourquoi vous",
+            source: "11cr5fe"
           },
-          "description": {
-            "text": "Facultative.",
-            "source": "1jcssd1"
+          description: {
+            text: "Dans vos mots.",
+            source: "1d4uase"
           }
         },
-        "accurate": {
-          "label": {
-            "text": "Les renseignements fournis sont exacts",
-            "source": "1w6lbdo"
+        references: {
+          label: {
+            text: "Une référence",
+            source: "1ypgud5"
+          }
+        },
+        refName: {
+          label: {
+            text: "Nom",
+            source: "4el6o6"
+          }
+        },
+        refContact: {
+          label: {
+            text: "Courriel ou téléphone",
+            source: "6myb60"
+          }
+        },
+        resume: {
+          label: {
+            text: "Curriculum vitæ",
+            source: "vvv8cq"
           },
-          "messages": {
-            "required": {
-              "text": "Confirmez avant de postuler.",
-              "source": "2jy8th"
+          description: {
+            text: "PDF, jusqu'à 4 Mo.",
+            source: "30eg9u"
+          },
+          messages: {
+            required: {
+              text: "Joignez votre curriculum vitæ.",
+              source: "o8oabw"
             }
           }
         },
-        "apply": {
-          "label": {
-            "text": "Postuler",
-            "source": "1k6e5zv"
+        coverLetter: {
+          label: {
+            text: "Lettre de présentation",
+            source: "i2n1s0"
+          },
+          description: {
+            text: "Facultative.",
+            source: "1jcssd1"
+          }
+        },
+        accurate: {
+          label: {
+            text: "Les renseignements fournis sont exacts",
+            source: "1w6lbdo"
+          },
+          messages: {
+            required: {
+              text: "Confirmez avant de postuler.",
+              source: "2jy8th"
+            }
+          }
+        },
+        apply: {
+          label: {
+            text: "Postuler",
+            source: "1k6e5zv"
           }
         }
       }
@@ -1049,7 +1060,11 @@ const grant = {
                     {
                       id: "orgName",
                       type: "text",
-                      configuration: { label: "Organization name", required: true, messages: { required: "Enter the organization's name." } }
+                      configuration: {
+                        label: "Organization name",
+                        required: true,
+                        messages: { required: "Enter the organization's name." }
+                      }
                     },
                     {
                       id: "orgType",
@@ -1073,7 +1088,10 @@ const grant = {
                         label: "Charity registration number",
                         description: "Nine digits, RR, four digits.",
                         pattern: "^[0-9]{9}RR[0-9]{4}$",
-                        messages: { required: "Enter the registration number.", pattern: "Enter it as 123456789RR0001." }
+                        messages: {
+                          required: "Enter the registration number.",
+                          pattern: "Enter it as 123456789RR0001."
+                        }
                       },
                       rules: { visibleWhen: 'orgType = "nonprofit"', requiredWhen: 'orgType = "nonprofit"' }
                     },
@@ -1096,7 +1114,13 @@ const grant = {
                     {
                       id: "projectTitle",
                       type: "text",
-                      configuration: { label: "Project title", required: true, maxLength: 80, characterCount: true, messages: { required: "Give the project a title." } }
+                      configuration: {
+                        label: "Project title",
+                        required: true,
+                        maxLength: 80,
+                        characterCount: true,
+                        messages: { required: "Give the project a title." }
+                      }
                     },
                     {
                       id: "summary",
@@ -1115,8 +1139,28 @@ const grant = {
                       type: "grid",
                       configuration: { columns: 2 },
                       children: {
-                        column_1: [{ id: "start", type: "date", configuration: { label: "Start", required: true, messages: { required: "Enter the start date." } } }],
-                        column_2: [{ id: "end", type: "date", configuration: { label: "End", required: true, messages: { required: "Enter the end date." } } }]
+                        column_1: [
+                          {
+                            id: "start",
+                            type: "date",
+                            configuration: {
+                              label: "Start",
+                              required: true,
+                              messages: { required: "Enter the start date." }
+                            }
+                          }
+                        ],
+                        column_2: [
+                          {
+                            id: "end",
+                            type: "date",
+                            configuration: {
+                              label: "End",
+                              required: true,
+                              messages: { required: "Enter the end date." }
+                            }
+                          }
+                        ]
                       }
                     },
                     {
@@ -1157,12 +1201,28 @@ const grant = {
                       configuration: { columns: 2 },
                       children: {
                         column_1: [
-                          { id: "staff", type: "number", configuration: { label: "Staff", prefix: "$", step: 1, min: 0 } },
-                          { id: "equipment", type: "number", configuration: { label: "Equipment", prefix: "$", step: 1, min: 0 } }
+                          {
+                            id: "staff",
+                            type: "number",
+                            configuration: { label: "Staff", prefix: "$", step: 1, min: 0 }
+                          },
+                          {
+                            id: "equipment",
+                            type: "number",
+                            configuration: { label: "Equipment", prefix: "$", step: 1, min: 0 }
+                          }
                         ],
                         column_2: [
-                          { id: "travel", type: "number", configuration: { label: "Travel", prefix: "$", step: 1, min: 0 } },
-                          { id: "otherCosts", type: "number", configuration: { label: "Other", prefix: "$", step: 1, min: 0 } }
+                          {
+                            id: "travel",
+                            type: "number",
+                            configuration: { label: "Travel", prefix: "$", step: 1, min: 0 }
+                          },
+                          {
+                            id: "otherCosts",
+                            type: "number",
+                            configuration: { label: "Other", prefix: "$", step: 1, min: 0 }
+                          }
                         ]
                       }
                     },
@@ -1175,19 +1235,31 @@ const grant = {
                     {
                       id: "contribution",
                       type: "number",
-                      configuration: { label: "Your contribution", description: "A quarter of the total, a fifth once the budget passes $50,000.", prefix: "$" },
+                      configuration: {
+                        label: "Your contribution",
+                        description: "A quarter of the total, a fifth once the budget passes $50,000.",
+                        prefix: "$"
+                      },
                       rules: { value: "if total > 50000 then total * 0.2 else total * 0.25", readonlyWhen: "true" }
                     },
                     {
                       id: "requested",
                       type: "number",
-                      configuration: { label: "Amount requested", prefix: "$", step: 1, min: 0, required: true, messages: { required: "Enter the amount you are asking for." } }
+                      configuration: {
+                        label: "Amount requested",
+                        prefix: "$",
+                        step: 1,
+                        min: 0,
+                        required: true,
+                        messages: { required: "Enter the amount you are asking for." }
+                      }
                     },
                     {
                       id: "overBudget",
                       type: "html",
                       configuration: {
-                        content: "<p><strong>The amount requested is more than the whole budget.</strong> Lower it, or revise the lines above.</p>"
+                        content:
+                          "<p><strong>The amount requested is more than the whole budget.</strong> Lower it, or revise the lines above.</p>"
                       },
                       // A warning that exists only while the numbers disagree.
                       rules: { visibleWhen: "not(empty(requested)) and requested > total" }
@@ -1204,19 +1276,36 @@ const grant = {
                     {
                       id: "accurate",
                       type: "checkbox",
-                      configuration: { label: "The information in this application is complete and accurate", required: true, messages: { required: "Confirm the declaration." } }
+                      configuration: {
+                        label: "The information in this application is complete and accurate",
+                        required: true,
+                        messages: { required: "Confirm the declaration." }
+                      }
                     },
                     {
                       id: "terms",
                       type: "checkbox",
-                      configuration: { label: "I have read the funding terms", required: true, messages: { required: "Confirm you have read the terms." } }
+                      configuration: {
+                        label: "I have read the funding terms",
+                        required: true,
+                        messages: { required: "Confirm you have read the terms." }
+                      }
                     },
                     {
                       id: "signatory",
                       type: "text",
-                      configuration: { label: "Signed by", description: "Name and title.", required: true, messages: { required: "Enter the signatory's name." } }
+                      configuration: {
+                        label: "Signed by",
+                        description: "Name and title.",
+                        required: true,
+                        messages: { required: "Enter the signatory's name." }
+                      }
                     },
-                    { id: "signedOn", type: "date", configuration: { label: "Date", required: true, messages: { required: "Enter the date." } } },
+                    {
+                      id: "signedOn",
+                      type: "date",
+                      configuration: { label: "Date", required: true, messages: { required: "Enter the date." } }
+                    },
                     submitButton("submitApplication", "Submit application")
                   ]
                 }
@@ -1229,337 +1318,337 @@ const grant = {
   },
   translations: {
     "fr-CA": {
-      "form": {
-        "title": {
-          "text": "Demande de subvention communautaire",
-          "source": "jzqffa"
+      form: {
+        title: {
+          text: "Demande de subvention communautaire",
+          source: "jzqffa"
         },
-        "description": {
-          "text": "Quatre étapes. Vos réponses sont conservées au fil de la saisie.",
-          "source": "x2kent"
+        description: {
+          text: "Quatre étapes. Vos réponses sont conservées au fil de la saisie.",
+          source: "x2kent"
         }
       },
-      "components": {
-        "organization": {
-          "label": {
-            "text": "Organisme",
-            "source": "725tl6"
+      components: {
+        organization: {
+          label: {
+            text: "Organisme",
+            source: "725tl6"
           }
         },
-        "orgName": {
-          "label": {
-            "text": "Nom de l'organisme",
-            "source": "1xv6u7x"
+        orgName: {
+          label: {
+            text: "Nom de l'organisme",
+            source: "1xv6u7x"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez le nom de l'organisme.",
-              "source": "nlxeoc"
+          messages: {
+            required: {
+              text: "Entrez le nom de l'organisme.",
+              source: "nlxeoc"
             }
           }
         },
-        "orgType": {
-          "label": {
-            "text": "Type",
-            "source": "1m2zofh"
+        orgType: {
+          label: {
+            text: "Type",
+            source: "1m2zofh"
           },
-          "options": {
-            "nonprofit": {
-              "label": {
-                "text": "Organisme de bienfaisance enregistré",
-                "source": "uz2l8t"
+          options: {
+            nonprofit: {
+              label: {
+                text: "Organisme de bienfaisance enregistré",
+                source: "uz2l8t"
               }
             },
-            "municipality": {
-              "label": {
-                "text": "Municipalité",
-                "source": "i5b8t9"
+            municipality: {
+              label: {
+                text: "Municipalité",
+                source: "i5b8t9"
               }
             },
-            "coop": {
-              "label": {
-                "text": "Coopérative",
-                "source": "16qob3s"
+            coop: {
+              label: {
+                text: "Coopérative",
+                source: "16qob3s"
               }
             },
-            "other": {
-              "label": {
-                "text": "Autre",
-                "source": "ukzedx"
+            other: {
+              label: {
+                text: "Autre",
+                source: "ukzedx"
               }
             }
           },
-          "messages": {
-            "required": {
-              "text": "Choisissez le type d'organisme.",
-              "source": "e5lx3l"
+          messages: {
+            required: {
+              text: "Choisissez le type d'organisme.",
+              source: "e5lx3l"
             }
           }
         },
-        "charityNumber": {
-          "label": {
-            "text": "Numéro d'enregistrement",
-            "source": "fi60fp"
+        charityNumber: {
+          label: {
+            text: "Numéro d'enregistrement",
+            source: "fi60fp"
           },
-          "description": {
-            "text": "Neuf chiffres, RR, quatre chiffres.",
-            "source": "59ssip"
+          description: {
+            text: "Neuf chiffres, RR, quatre chiffres.",
+            source: "59ssip"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez le numéro d'enregistrement.",
-              "source": "1fh5ywi"
+          messages: {
+            required: {
+              text: "Entrez le numéro d'enregistrement.",
+              source: "1fh5ywi"
             },
-            "pattern": {
-              "text": "Entrez-le sous la forme 123456789RR0001.",
-              "source": "lnlas"
+            pattern: {
+              text: "Entrez-le sous la forme 123456789RR0001.",
+              source: "lnlas"
             }
           }
         },
-        "orgTypeOther": {
-          "label": {
-            "text": "Quel type?",
-            "source": "hbozcb"
+        orgTypeOther: {
+          label: {
+            text: "Quel type?",
+            source: "hbozcb"
           },
-          "messages": {
-            "required": {
-              "text": "Précisez le type.",
-              "source": "aa71vr"
+          messages: {
+            required: {
+              text: "Précisez le type.",
+              source: "aa71vr"
             }
           }
         },
-        "founded": {
-          "label": {
-            "text": "Fondé le",
-            "source": "1laj472"
+        founded: {
+          label: {
+            text: "Fondé le",
+            source: "1laj472"
           }
         },
-        "project": {
-          "label": {
-            "text": "Projet",
-            "source": "y8csbi"
+        project: {
+          label: {
+            text: "Projet",
+            source: "y8csbi"
           }
         },
-        "projectTitle": {
-          "label": {
-            "text": "Titre du projet",
-            "source": "ctfj8s"
+        projectTitle: {
+          label: {
+            text: "Titre du projet",
+            source: "ctfj8s"
           },
-          "messages": {
-            "required": {
-              "text": "Donnez un titre au projet.",
-              "source": "1rnabnb"
+          messages: {
+            required: {
+              text: "Donnez un titre au projet.",
+              source: "1rnabnb"
             }
           }
         },
-        "summary": {
-          "label": {
-            "text": "Que ferez-vous?",
-            "source": "g2tm6w"
+        summary: {
+          label: {
+            text: "Que ferez-vous?",
+            source: "g2tm6w"
           },
-          "description": {
-            "text": "Qui en bénéficie, ce qui change, comment vous le saurez.",
-            "source": "1u8by7j"
+          description: {
+            text: "Qui en bénéficie, ce qui change, comment vous le saurez.",
+            source: "1u8by7j"
           },
-          "messages": {
-            "required": {
-              "text": "Décrivez le projet.",
-              "source": "1syyqis"
+          messages: {
+            required: {
+              text: "Décrivez le projet.",
+              source: "1syyqis"
             }
           }
         },
-        "start": {
-          "label": {
-            "text": "Début",
-            "source": "30xvgf"
+        start: {
+          label: {
+            text: "Début",
+            source: "30xvgf"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez la date de début.",
-              "source": "13rcqg"
+          messages: {
+            required: {
+              text: "Entrez la date de début.",
+              source: "13rcqg"
             }
           }
         },
-        "end": {
-          "label": {
-            "text": "Fin",
-            "source": "1llf32i"
+        end: {
+          label: {
+            text: "Fin",
+            source: "1llf32i"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez la date de fin.",
-              "source": "1amcu7l"
+          messages: {
+            required: {
+              text: "Entrez la date de fin.",
+              source: "1amcu7l"
             }
           }
         },
-        "dateOrder": {
-          "content": {
-            "text": "<p><strong>Le projet se termine avant de commencer.</strong> Vérifiez les deux dates.</p>",
-            "source": "1b6hst6"
+        dateOrder: {
+          content: {
+            text: "<p><strong>Le projet se termine avant de commencer.</strong> Vérifiez les deux dates.</p>",
+            source: "1b6hst6"
           }
         },
-        "themes": {
-          "label": {
-            "text": "Thèmes",
-            "source": "1h2ekoj"
+        themes: {
+          label: {
+            text: "Thèmes",
+            source: "1h2ekoj"
           },
-          "description": {
-            "text": "Tous ceux qui s'appliquent.",
-            "source": "kifzwt"
+          description: {
+            text: "Tous ceux qui s'appliquent.",
+            source: "kifzwt"
           },
-          "options": {
-            "housing": {
-              "label": {
-                "text": "Logement",
-                "source": "1e45r30"
-              }
-            },
-            "climate": {
-              "label": {
-                "text": "Climat",
-                "source": "1w09184"
+          options: {
+            housing: {
+              label: {
+                text: "Logement",
+                source: "1e45r30"
               }
             },
-            "youth": {
-              "label": {
-                "text": "Jeunesse",
-                "source": "bz16s0"
+            climate: {
+              label: {
+                text: "Climat",
+                source: "1w09184"
               }
             },
-            "accessibility": {
-              "label": {
-                "text": "Accessibilité",
-                "source": "10tizdr"
+            youth: {
+              label: {
+                text: "Jeunesse",
+                source: "bz16s0"
+              }
+            },
+            accessibility: {
+              label: {
+                text: "Accessibilité",
+                source: "10tizdr"
               }
             }
           }
         },
-        "budget": {
-          "label": {
-            "text": "Budget",
-            "source": "auevmw"
+        budget: {
+          label: {
+            text: "Budget",
+            source: "auevmw"
           }
         },
-        "staff": {
-          "label": {
-            "text": "Personnel",
-            "source": "3murn5"
+        staff: {
+          label: {
+            text: "Personnel",
+            source: "3murn5"
           }
         },
-        "equipment": {
-          "label": {
-            "text": "Équipement",
-            "source": "1xtq0ev"
+        equipment: {
+          label: {
+            text: "Équipement",
+            source: "1xtq0ev"
           }
         },
-        "travel": {
-          "label": {
-            "text": "Déplacements",
-            "source": "cc2ec9"
+        travel: {
+          label: {
+            text: "Déplacements",
+            source: "cc2ec9"
           }
         },
-        "otherCosts": {
-          "label": {
-            "text": "Autres",
-            "source": "ukzedx"
+        otherCosts: {
+          label: {
+            text: "Autres",
+            source: "ukzedx"
           }
         },
-        "total": {
-          "label": {
-            "text": "Budget total",
-            "source": "du9b6i"
+        total: {
+          label: {
+            text: "Budget total",
+            source: "du9b6i"
           }
         },
-        "contribution": {
-          "label": {
-            "text": "Votre contribution",
-            "source": "1oz9kfo"
+        contribution: {
+          label: {
+            text: "Votre contribution",
+            source: "1oz9kfo"
           },
-          "description": {
-            "text": "Le quart du total, le cinquième au-delà de 50 000 $.",
-            "source": "h0lv0f"
+          description: {
+            text: "Le quart du total, le cinquième au-delà de 50 000 $.",
+            source: "h0lv0f"
           }
         },
-        "requested": {
-          "label": {
-            "text": "Montant demandé",
-            "source": "avxtad"
+        requested: {
+          label: {
+            text: "Montant demandé",
+            source: "avxtad"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez le montant demandé.",
-              "source": "wwkdd"
+          messages: {
+            required: {
+              text: "Entrez le montant demandé.",
+              source: "wwkdd"
             }
           }
         },
-        "overBudget": {
-          "content": {
-            "text": "<p><strong>Le montant demandé dépasse le budget total.</strong> Réduisez-le, ou revoyez les postes ci-dessus.</p>",
-            "source": "8vs029"
+        overBudget: {
+          content: {
+            text: "<p><strong>Le montant demandé dépasse le budget total.</strong> Réduisez-le, ou revoyez les postes ci-dessus.</p>",
+            source: "8vs029"
           }
         },
-        "declaration": {
-          "label": {
-            "text": "Déclaration",
-            "source": "13b36fn"
+        declaration: {
+          label: {
+            text: "Déclaration",
+            source: "13b36fn"
           }
         },
-        "accurate": {
-          "label": {
-            "text": "Les renseignements de cette demande sont complets et exacts",
-            "source": "101vb87"
+        accurate: {
+          label: {
+            text: "Les renseignements de cette demande sont complets et exacts",
+            source: "101vb87"
           },
-          "messages": {
-            "required": {
-              "text": "Confirmez la déclaration.",
-              "source": "1k5x7qa"
+          messages: {
+            required: {
+              text: "Confirmez la déclaration.",
+              source: "1k5x7qa"
             }
           }
         },
-        "terms": {
-          "label": {
-            "text": "J'ai lu les conditions de financement",
-            "source": "u22abz"
+        terms: {
+          label: {
+            text: "J'ai lu les conditions de financement",
+            source: "u22abz"
           },
-          "messages": {
-            "required": {
-              "text": "Confirmez avoir lu les conditions.",
-              "source": "ltj700"
+          messages: {
+            required: {
+              text: "Confirmez avoir lu les conditions.",
+              source: "ltj700"
             }
           }
         },
-        "signatory": {
-          "label": {
-            "text": "Signé par",
-            "source": "13bof56"
+        signatory: {
+          label: {
+            text: "Signé par",
+            source: "13bof56"
           },
-          "description": {
-            "text": "Nom et titre.",
-            "source": "68n7qp"
+          description: {
+            text: "Nom et titre.",
+            source: "68n7qp"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez le nom du signataire.",
-              "source": "4urzlz"
+          messages: {
+            required: {
+              text: "Entrez le nom du signataire.",
+              source: "4urzlz"
             }
           }
         },
-        "signedOn": {
-          "label": {
-            "text": "Date",
-            "source": "ggjuyh"
+        signedOn: {
+          label: {
+            text: "Date",
+            source: "ggjuyh"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez la date.",
-              "source": "qqs7dw"
+          messages: {
+            required: {
+              text: "Entrez la date.",
+              source: "qqs7dw"
             }
           }
         },
-        "submitApplication": {
-          "label": {
-            "text": "Soumettre la demande",
-            "source": "tzqxj"
+        submitApplication: {
+          label: {
+            text: "Soumettre la demande",
+            source: "tzqxj"
           }
         }
       }
@@ -1699,7 +1788,8 @@ const rebate = {
           id: "notEligibleNote",
           type: "html",
           configuration: {
-            content: "<p>The rebate is for the home you live in most of the year. If you answered by mistake, go back and change your answer.</p>"
+            content:
+              "<p>The rebate is for the home you live in most of the year. If you answered by mistake, go back and change your answer.</p>"
           },
           // The exit page's text. Shown only where it applies, so the whole form (the builder's
           // canvas) reads right too.
@@ -1775,7 +1865,11 @@ const rebate = {
               },
               // A worked-out value: the form's "Estimated cost", added up from the two amounts
               // above and shown read-only. The rebate under it is the form's own calculation.
-              { id: "costTotal", type: "journey-value", configuration: { to: "cost", value: "sum(equipment, installation)" } },
+              {
+                id: "costTotal",
+                type: "journey-value",
+                configuration: { to: "cost", value: "sum(equipment, installation)" }
+              },
               "rebateAmount"
             ]
           },
@@ -1838,297 +1932,297 @@ const rebate = {
   },
   translations: {
     "fr-CA": {
-      "form": {
-        "title": {
-          "text": "Remise pour l'efficacité énergétique domiciliaire",
-          "source": "k5dqe9"
+      form: {
+        title: {
+          text: "Remise pour l'efficacité énergétique domiciliaire",
+          source: "k5dqe9"
         },
-        "description": {
-          "text": "Quelques questions, une page à la fois, pour savoir si vous pouvez faire une demande.",
-          "source": "18t2rpl"
+        description: {
+          text: "Quelques questions, une page à la fois, pour savoir si vous pouvez faire une demande.",
+          source: "18t2rpl"
         }
       },
-      "components": {
-        "mainHome": {
-          "label": {
-            "text": "Habitez-vous ce logement la majeure partie de l'année?",
-            "source": "1xc4zmo"
+      components: {
+        mainHome: {
+          label: {
+            text: "Habitez-vous ce logement la majeure partie de l'année?",
+            source: "1xc4zmo"
           },
-          "options": {
-            "yes": {
-              "label": {
-                "text": "Oui",
-                "source": "1dudzcg"
+          options: {
+            yes: {
+              label: {
+                text: "Oui",
+                source: "1dudzcg"
               }
             },
-            "no": {
-              "label": {
-                "text": "Non",
-                "source": "r5wqai"
+            no: {
+              label: {
+                text: "Non",
+                source: "r5wqai"
               }
             }
           },
-          "messages": {
-            "required": {
-              "text": "Dites-nous si vous y habitez.",
-              "source": "1ei2cze"
+          messages: {
+            required: {
+              text: "Dites-nous si vous y habitez.",
+              source: "1ei2cze"
             }
           }
         },
-        "tenure": {
-          "label": {
-            "text": "Êtes-vous propriétaire ou locataire du logement?",
-            "source": "1648do9"
+        tenure: {
+          label: {
+            text: "Êtes-vous propriétaire ou locataire du logement?",
+            source: "1648do9"
           },
-          "options": {
-            "own": {
-              "label": {
-                "text": "J'en suis propriétaire",
-                "source": "1wry3fd"
-              }
-            },
-            "rent": {
-              "label": {
-                "text": "Je suis locataire",
-                "source": "1p6csyo"
-              }
-            }
-          },
-          "messages": {
-            "required": {
-              "text": "Dites-nous si vous êtes propriétaire ou locataire.",
-              "source": "1cs73ym"
-            }
-          }
-        },
-        "landlordName": {
-          "label": {
-            "text": "Nom du propriétaire",
-            "source": "1sey8jw"
-          },
-          "messages": {
-            "required": {
-              "text": "Entrez le nom de votre propriétaire.",
-              "source": "1glrylj"
-            }
-          }
-        },
-        "landlordConsent": {
-          "label": {
-            "text": "Mon propriétaire consent aux travaux",
-            "source": "93oa9j"
-          },
-          "messages": {
-            "required": {
-              "text": "Votre propriétaire doit consentir avant votre demande.",
-              "source": "1kgq1jb"
-            }
-          }
-        },
-        "upgrade": {
-          "label": {
-            "text": "Quels travaux prévoyez-vous?",
-            "source": "1vt7ycv"
-          },
-          "options": {
-            "heatPump": {
-              "label": {
-                "text": "Une thermopompe",
-                "source": "1ghidw4"
+          options: {
+            own: {
+              label: {
+                text: "J'en suis propriétaire",
+                source: "1wry3fd"
               }
             },
-            "insulation": {
-              "label": {
-                "text": "L'isolation",
-                "source": "1kyo5e7"
-              }
-            },
-            "windows": {
-              "label": {
-                "text": "Les portes et fenêtres",
-                "source": "e6rcxa"
+            rent: {
+              label: {
+                text: "Je suis locataire",
+                source: "1p6csyo"
               }
             }
           },
-          "messages": {
-            "required": {
-              "text": "Choisissez les travaux.",
-              "source": "5ocrfb"
+          messages: {
+            required: {
+              text: "Dites-nous si vous êtes propriétaire ou locataire.",
+              source: "1cs73ym"
             }
           }
         },
-        "cost": {
-          "label": {
-            "text": "Coût estimatif",
-            "source": "3k0k36"
+        landlordName: {
+          label: {
+            text: "Nom du propriétaire",
+            source: "1sey8jw"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez le coût estimatif.",
-              "source": "fg8qx9"
+          messages: {
+            required: {
+              text: "Entrez le nom de votre propriétaire.",
+              source: "1glrylj"
             }
           }
         },
-        "rebateAmount": {
-          "label": {
-            "text": "Votre remise",
-            "source": "1vzxx7t"
+        landlordConsent: {
+          label: {
+            text: "Mon propriétaire consent aux travaux",
+            source: "93oa9j"
           },
-          "description": {
-            "text": "Le quart du coût, jusqu'à 5 000 $.",
-            "source": "1dezgl8"
-          }
-        },
-        "fullName": {
-          "label": {
-            "text": "Nom complet",
-            "source": "13z0t9r"
-          },
-          "messages": {
-            "required": {
-              "text": "Entrez votre nom complet.",
-              "source": "8bi3le"
+          messages: {
+            required: {
+              text: "Votre propriétaire doit consentir avant votre demande.",
+              source: "1kgq1jb"
             }
           }
         },
-        "email": {
-          "label": {
-            "text": "Courriel",
-            "source": "inbfc7"
+        upgrade: {
+          label: {
+            text: "Quels travaux prévoyez-vous?",
+            source: "1vt7ycv"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez votre adresse courriel.",
-              "source": "yr7u3a"
+          options: {
+            heatPump: {
+              label: {
+                text: "Une thermopompe",
+                source: "1ghidw4"
+              }
             },
-            "pattern": {
-              "text": "Entrez une adresse courriel.",
-              "source": "smays6"
+            insulation: {
+              label: {
+                text: "L'isolation",
+                source: "1kyo5e7"
+              }
+            },
+            windows: {
+              label: {
+                text: "Les portes et fenêtres",
+                source: "e6rcxa"
+              }
+            }
+          },
+          messages: {
+            required: {
+              text: "Choisissez les travaux.",
+              source: "5ocrfb"
             }
           }
         },
-        "notEligibleNote": {
-          "content": {
-            "text": "<p>La remise vise le logement que vous habitez la majeure partie de l'année. Si vous avez répondu par erreur, revenez en arrière pour changer votre réponse.</p>",
-            "source": "163zi78"
-          }
-        },
-        "apply": {
-          "label": {
-            "text": "Demander la remise",
-            "source": "19iivca"
-          }
-        },
-        "equipment": {
-          "label": {
-            "text": "Équipement et matériaux",
-            "source": "1rjfhvw"
+        cost: {
+          label: {
+            text: "Coût estimatif",
+            source: "3k0k36"
           },
-          "messages": {
-            "required": {
-              "text": "Entrez le coût de l'équipement et des matériaux.",
-              "source": "1k40sk2"
+          messages: {
+            required: {
+              text: "Entrez le coût estimatif.",
+              source: "fg8qx9"
             }
           }
         },
-        "installation": {
-          "label": {
-            "text": "Installation",
-            "source": "lbh0zx"
+        rebateAmount: {
+          label: {
+            text: "Votre remise",
+            source: "1vzxx7t"
           },
-          "description": {
-            "text": "Laissez vide si vous l'installez vous-même.",
-            "source": "1wibc2l"
+          description: {
+            text: "Le quart du coût, jusqu'à 5 000 $.",
+            source: "1dezgl8"
           }
         },
-        "decisionEmail": {
-          "label": {
-            "text": "Où devons-nous envoyer la décision?",
-            "source": "16tub9h"
+        fullName: {
+          label: {
+            text: "Nom complet",
+            source: "13z0t9r"
           },
-          "description": {
-            "text": "Votre adresse courriel. Nous vous écrivons une fois la remise décidée.",
-            "source": "1jdl3nw"
+          messages: {
+            required: {
+              text: "Entrez votre nom complet.",
+              source: "8bi3le"
+            }
+          }
+        },
+        email: {
+          label: {
+            text: "Courriel",
+            source: "inbfc7"
+          },
+          messages: {
+            required: {
+              text: "Entrez votre adresse courriel.",
+              source: "yr7u3a"
+            },
+            pattern: {
+              text: "Entrez une adresse courriel.",
+              source: "smays6"
+            }
+          }
+        },
+        notEligibleNote: {
+          content: {
+            text: "<p>La remise vise le logement que vous habitez la majeure partie de l'année. Si vous avez répondu par erreur, revenez en arrière pour changer votre réponse.</p>",
+            source: "163zi78"
+          }
+        },
+        apply: {
+          label: {
+            text: "Demander la remise",
+            source: "19iivca"
+          }
+        },
+        equipment: {
+          label: {
+            text: "Équipement et matériaux",
+            source: "1rjfhvw"
+          },
+          messages: {
+            required: {
+              text: "Entrez le coût de l'équipement et des matériaux.",
+              source: "1k40sk2"
+            }
+          }
+        },
+        installation: {
+          label: {
+            text: "Installation",
+            source: "lbh0zx"
+          },
+          description: {
+            text: "Laissez vide si vous l'installez vous-même.",
+            source: "1wibc2l"
+          }
+        },
+        decisionEmail: {
+          label: {
+            text: "Où devons-nous envoyer la décision?",
+            source: "16tub9h"
+          },
+          description: {
+            text: "Votre adresse courriel. Nous vous écrivons une fois la remise décidée.",
+            source: "1jdl3nw"
           }
         }
       },
-      "journeys": {
-        "eligibility": {
-          "name": {
-            "text": "Vérifier et demander",
-            "source": "1rb5hru"
+      journeys: {
+        eligibility: {
+          name: {
+            text: "Vérifier et demander",
+            source: "1rb5hru"
           },
-          "texts": {
-            "back": {
-              "text": "Retour",
-              "source": "1hzmxtu"
+          texts: {
+            back: {
+              text: "Retour",
+              source: "1hzmxtu"
             },
-            "continue": {
-              "text": "Continuer",
-              "source": "1bipuuc"
+            continue: {
+              text: "Continuer",
+              source: "1bipuuc"
             },
-            "pageOf": {
-              "text": "Étape {{n}} de {{total}}",
-              "source": "on1ejs"
+            pageOf: {
+              text: "Étape {{n}} de {{total}}",
+              source: "on1ejs"
             }
           },
-          "pages": {
-            "home": {
-              "title": {
-                "text": "Votre logement",
-                "source": "1og38j5"
+          pages: {
+            home: {
+              title: {
+                text: "Votre logement",
+                source: "1og38j5"
               }
             },
-            "ownership": {
-              "title": {
-                "text": "Propriétaire ou locataire",
-                "source": "17rim5z"
+            ownership: {
+              title: {
+                text: "Propriétaire ou locataire",
+                source: "17rim5z"
               }
             },
-            "landlord": {
-              "title": {
-                "text": "Votre propriétaire",
-                "source": "rmg7ho"
+            landlord: {
+              title: {
+                text: "Votre propriétaire",
+                source: "rmg7ho"
               },
-              "description": {
-                "text": "Les locataires ont besoin du consentement de leur propriétaire.",
-                "source": "1egw13g"
+              description: {
+                text: "Les locataires ont besoin du consentement de leur propriétaire.",
+                source: "1egw13g"
               }
             },
-            "work": {
-              "title": {
-                "text": "Les travaux",
-                "source": "1kcwrtt"
+            work: {
+              title: {
+                text: "Les travaux",
+                source: "1kcwrtt"
               }
             },
-            "contact": {
-              "title": {
-                "text": "Pour vous joindre",
-                "source": "1655ose"
+            contact: {
+              title: {
+                text: "Pour vous joindre",
+                source: "1655ose"
               }
             },
-            "ineligible": {
-              "title": {
-                "text": "Vous ne pouvez pas demander cette remise",
-                "source": "jkq8l3"
+            ineligible: {
+              title: {
+                text: "Vous ne pouvez pas demander cette remise",
+                source: "jkq8l3"
               }
             }
           }
         },
-        "quick": {
-          "name": {
-            "text": "Demande rapide",
-            "source": "ae06t4"
+        quick: {
+          name: {
+            text: "Demande rapide",
+            source: "ae06t4"
           },
-          "pages": {
-            "everything": {
-              "title": {
-                "text": "Demander la remise",
-                "source": "19iivca"
+          pages: {
+            everything: {
+              title: {
+                text: "Demander la remise",
+                source: "19iivca"
               },
-              "description": {
-                "text": "Toutes les questions sur une seule page.",
-                "source": "qgolca"
+              description: {
+                text: "Toutes les questions sur une seule page.",
+                source: "qgolca"
               }
             }
           }

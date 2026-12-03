@@ -277,7 +277,8 @@ export interface BuilderModeTryIt {
    * shadow root, where a mode not on the page (its overlays not mounted) puts its dialog. The
    * host's `tryPdf` and the canvas's own renderer are the fallback for a page with no such mode.
    */
-  pdf?: { label(): string; preview(runtime: RenderableRuntime, context: BuilderTryPdfContext): Promise<void> } | undefined;
+  pdf?:
+    { label(): string; preview(runtime: RenderableRuntime, context: BuilderTryPdfContext): Promise<void> } | undefined;
   /** Cards drawn ahead of the standard ones; a click on a `data-try-mode-action` in them reaches {@link onTryClick}. */
   cards?(view: TryPanelView): string;
   /** A `data-try-mode-action` was pressed in the mode's cards: its value. */

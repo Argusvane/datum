@@ -66,12 +66,19 @@ describe("bindTools", () => {
   it("registers each tool with the signal and routes execute through run", async () => {
     const mc = createFakeModelContext();
     const controller = new AbortController();
-    const run = vi.fn(async (name: string, input: unknown) => ({ ok: true as const, tool: name, revision: 1, got: input }));
+    const run = vi.fn(async (name: string, input: unknown) => ({
+      ok: true as const,
+      tool: name,
+      revision: 1,
+      got: input
+    }));
     const state = await bindTools(mc, [tool], run, { signal: controller.signal });
     expect(state).toEqual({ registered: true, names: ["echo"] });
     const entry = await entryOf(mc, "echo");
     expect(entry.annotations).toEqual({ readOnlyHint: true, consequentialHint: false, untrustedContentHint: false });
-    expect(await mc.executeTool(entry, { a: 1 })).toBe(JSON.stringify({ ok: true, tool: "echo", revision: 1, got: { a: 1 } }));
+    expect(await mc.executeTool(entry, { a: 1 })).toBe(
+      JSON.stringify({ ok: true, tool: "echo", revision: 1, got: { a: 1 } })
+    );
     expect(run).toHaveBeenCalledWith("echo", { a: 1 }, expect.any(AbortSignal));
     controller.abort();
     expect(mc.names()).toEqual([]);
@@ -79,7 +86,11 @@ describe("bindTools", () => {
 
   it("reports not-allowed, duplicate and error without throwing", async () => {
     const denied = createFakeModelContext({ allowed: false });
-    expect(await bindTools(denied, [tool], async () => ({ ok: true, tool: "echo", revision: 1 }), { signal: new AbortController().signal })).toEqual({
+    expect(
+      await bindTools(denied, [tool], async () => ({ ok: true, tool: "echo", revision: 1 }), {
+        signal: new AbortController().signal
+      })
+    ).toEqual({
       registered: false,
       reason: "not-allowed",
       names: []
@@ -88,12 +99,20 @@ describe("bindTools", () => {
     const taken = createFakeModelContext();
     await taken.registerTool({ ...tool, execute: () => ({}) }, { signal: new AbortController().signal });
     const other: AgentTool = { ...tool, name: "other" };
-    expect(await bindTools(taken, [tool, other], async () => ({ ok: true, tool: "x", revision: 1 }), { signal: new AbortController().signal })).toEqual({
+    expect(
+      await bindTools(taken, [tool, other], async () => ({ ok: true, tool: "x", revision: 1 }), {
+        signal: new AbortController().signal
+      })
+    ).toEqual({
       registered: true,
       reason: "duplicate",
       names: ["other"]
     });
-    expect(await bindTools(taken, [tool], async () => ({ ok: true, tool: "x", revision: 1 }), { signal: new AbortController().signal })).toEqual({
+    expect(
+      await bindTools(taken, [tool], async () => ({ ok: true, tool: "x", revision: 1 }), {
+        signal: new AbortController().signal
+      })
+    ).toEqual({
       registered: false,
       reason: "duplicate",
       names: []
@@ -102,14 +121,22 @@ describe("bindTools", () => {
       ...createFakeModelContext(),
       registerTool: () => Promise.reject(new DOMException("blocked", "SecurityError"))
     } as unknown as FakeModelContext;
-    expect(await bindTools(broken, [tool], async () => ({ ok: true, tool: "x", revision: 1 }), { signal: new AbortController().signal })).toEqual({
+    expect(
+      await bindTools(broken, [tool], async () => ({ ok: true, tool: "x", revision: 1 }), {
+        signal: new AbortController().signal
+      })
+    ).toEqual({
       registered: false,
       reason: "error",
       names: []
     });
     const aborted = new AbortController();
     aborted.abort();
-    expect(await bindTools(createFakeModelContext(), [tool], async () => ({ ok: true, tool: "x", revision: 1 }), { signal: aborted.signal })).toEqual({
+    expect(
+      await bindTools(createFakeModelContext(), [tool], async () => ({ ok: true, tool: "x", revision: 1 }), {
+        signal: aborted.signal
+      })
+    ).toEqual({
       registered: false,
       names: []
     });
@@ -142,11 +169,17 @@ describe("registrar.bind", () => {
     expect(mc.toolchanges).toBeGreaterThan(0);
     // A builder arriving later is registered without touching the form set.
     const builderNames = ["describe_builder", "set_properties"];
-    registrar.registerBuilder({ host: builderHost(), catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    registrar.registerBuilder({
+      host: builderHost(),
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     await vi.waitFor(() => {
       expect(mc.names()).toEqual(expect.arrayContaining(builderNames));
     });
-    expect(registrar.binding().names).toEqual(expect.arrayContaining([...builderNames, "describe_form", "begin_session"]));
+    expect(registrar.binding().names).toEqual(
+      expect.arrayContaining([...builderNames, "describe_form", "begin_session"])
+    );
     // The last form leaving aborts the form set synchronously; the session pair stays for the builder.
     first.controller.abort();
     expect(mc.names()).not.toContain("describe_form");
@@ -168,7 +201,9 @@ describe("registrar.bind", () => {
     expect(first.registered).toBe(true);
     expect(first.names).toContain("describe_form");
     expect(second).toEqual(first);
-    const changed = seen.filter((event): event is Extract<RegistrarEvent, { type: "tools-changed" }> => event.type === "tools-changed");
+    const changed = seen.filter(
+      (event): event is Extract<RegistrarEvent, { type: "tools-changed" }> => event.type === "tools-changed"
+    );
     expect(changed).toHaveLength(1);
     expect(changed[0]?.binding).toEqual(first);
     // Settled: a later bind() for the same API answers the same state without re-registering.
@@ -183,9 +218,15 @@ describe("registrar.bind", () => {
     const mc = createFakeModelContext();
     registerForm(registrar);
     await registrar.bind(mc);
-    registrar.registerBuilder({ host: builderHost(), catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    registrar.registerBuilder({
+      host: builderHost(),
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     const state = await registrar.bind(mc);
-    expect(state.names).toEqual(expect.arrayContaining(["describe_builder", "set_properties", "describe_form", "begin_session"]));
+    expect(state.names).toEqual(
+      expect.arrayContaining(["describe_builder", "set_properties", "describe_form", "begin_session"])
+    );
     expect(state).toEqual(registrar.binding());
     expect(mc.names()).toEqual(expect.arrayContaining(["describe_builder", "set_properties"]));
     // Settled again: the landing cleared itself and a later bind() answers at once with the same state.
@@ -198,7 +239,11 @@ describe("registrar.bind", () => {
     const mc = createFakeModelContext();
     registerForm(registrar);
     const first = registrar.bind(mc);
-    registrar.registerBuilder({ host: builderHost(), catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    registrar.registerBuilder({
+      host: builderHost(),
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     const second = registrar.bind(mc);
     expect((await second).names).toEqual(expect.arrayContaining(["describe_builder", "describe_form"]));
     expect((await first).names).toContain("describe_form");
@@ -255,7 +300,12 @@ describe("the browser path", () => {
     registerForm(registrar);
     await registrar.bind(mc);
     const text = await mc.executeTool(await entryOf(mc, "throwing"), {});
-    expect(JSON.parse(text as string)).toMatchObject({ ok: false, code: "internal", message: "boom", retryable: false });
+    expect(JSON.parse(text as string)).toMatchObject({
+      ok: false,
+      code: "internal",
+      message: "boom",
+      retryable: false
+    });
     expect(mc.calls.at(-1)?.error).toBeUndefined();
     error.mockRestore();
   });
@@ -277,7 +327,9 @@ describe("the browser path", () => {
     const circle = JSON.parse((await mc.executeTool(entry, cyclic)) as string);
     expect(circle).toMatchObject({ ok: false, code: "internal", form: "form-1" });
     expect(mc.calls.at(-1)?.error).toBeUndefined();
-    const actions = host.events.filter((event) => event.type === "datum-agent-action").map((event) => event.detail as { outcome: { code?: string } });
+    const actions = host.events
+      .filter((event) => event.type === "datum-agent-action")
+      .map((event) => event.detail as { outcome: { code?: string } });
     expect(actions.map((detail) => detail.outcome.code)).toEqual(["internal", "internal"]);
     expect(host.values).toEqual({});
     error.mockRestore();

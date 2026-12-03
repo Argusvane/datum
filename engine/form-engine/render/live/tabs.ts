@@ -50,7 +50,15 @@ interface TabsMemory {
 }
 
 function memoryOf(live: LiveContext): TabsMemory {
-  return live.memory<TabsMemory>(OWNER, () => ({ chosen: new Map(), first: new Map(), owners: new WeakMap(), narrow: false, drawn: 0, observed: undefined, observer: undefined }));
+  return live.memory<TabsMemory>(OWNER, () => ({
+    chosen: new Map(),
+    first: new Map(),
+    owners: new WeakMap(),
+    narrow: false,
+    drawn: 0,
+    observed: undefined,
+    observer: undefined
+  }));
 }
 
 /** A tab's id and its panel's, from the container's instance key (`node.key`), so the tabs drawn in each row of a grid have their own. */
@@ -58,7 +66,8 @@ export const tabIdOf = (tabsKey: string, slotId: string): string => `${tabsKey}_
 export const panelIdOf = (tabsKey: string, slotId: string): string => `${tabsKey}__panel-${slotId}`;
 
 /** The elements a panel's own heading can be, found by tag: the panel's first one that can take focus. */
-const PANEL_HEADINGS = "h1[tabindex],h2[tabindex],h3[tabindex],h4[tabindex],h5[tabindex],h6[tabindex],[role=heading][tabindex]";
+const PANEL_HEADINGS =
+  "h1[tabindex],h2[tabindex],h3[tabindex],h4[tabindex],h5[tabindex],h6[tabindex],[role=heading][tabindex]";
 
 /**
  * Follows a contents link of the narrow view to its panel, as a link to a section does: the
@@ -162,11 +171,20 @@ function drawTabs(node: PresentationTabs, draw: DrawContext): ReturnType<DrawCon
   };
 
   const resolved = live.resolve<TabsAdapter>("tabs", node.type, node.base, state);
-  const { adapter, from, inner } = drawContainer(live, node, resolved, defaultTabsAdapter, state, "group", () => html`${tabs.map((tab) => tab.content)}`, {
-    kind: "tabs",
-    label: node.legend,
-    slots: () => new Map(tabs.map((tab) => [tab.slotId, tab.content]))
-  });
+  const { adapter, from, inner } = drawContainer(
+    live,
+    node,
+    resolved,
+    defaultTabsAdapter,
+    state,
+    "group",
+    () => html`${tabs.map((tab) => tab.content)}`,
+    {
+      kind: "tabs",
+      label: node.legend,
+      slots: () => new Map(tabs.map((tab) => [tab.slotId, tab.content]))
+    }
+  );
 
   // Whoever draws the strip, the tab is the element carrying the tab's id. A component that runs
   // its own keys (`goa-tabs`) is left alone, as are the narrow and flat views, which have no strip.
@@ -228,7 +246,13 @@ function measure(live: LiveContext, memory: TabsMemory): void {
 function watchWidth(live: LiveContext): void {
   const memory = memoryOf(live);
   const below = live.binding.tabsNarrowBelow;
-  if (memory.drawn === 0 || below === undefined || below <= 0 || typeof ResizeObserver !== "function" || live.options.canvasHooks !== undefined) {
+  if (
+    memory.drawn === 0 ||
+    below === undefined ||
+    below <= 0 ||
+    typeof ResizeObserver !== "function" ||
+    live.options.canvasHooks !== undefined
+  ) {
     return;
   }
   const form = live.form();

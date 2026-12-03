@@ -11,16 +11,22 @@ import { describe, expect, it } from "vitest";
  */
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const notices = readFileSync(join(REPO, "THIRD_PARTY_NOTICES.md"), "utf8");
-const bindingIds = readdirSync(join(REPO, "bindings"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+const bindingIds = readdirSync(join(REPO, "bindings"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 
 describe("THIRD_PARTY_NOTICES.md", () => {
   it("names no licence file under node_modules as the text a reader finds in the repository", () => {
-    const named = [...notices.matchAll(/`([^`]*node_modules[^`]*)`/g)].flatMap((match) => match[1] ?? []).filter((path) => /LICEN[CS]E/i.test(path));
+    const named = [...notices.matchAll(/`([^`]*node_modules[^`]*)`/g)]
+      .flatMap((match) => match[1] ?? [])
+      .filter((path) => /LICEN[CS]E/i.test(path));
     expect(named).toEqual([]);
   });
 
   it("names only committed licence files under bindings/ and site/", () => {
-    const paths = [...notices.matchAll(/`((?:bindings|site)\/[^`\s*<>]*(?:LICEN[CS]E|OFL)[^`\s*<>]*)`/g)].flatMap((match) => match[1] ?? []);
+    const paths = [...notices.matchAll(/`((?:bindings|site)\/[^`\s*<>]*(?:LICEN[CS]E|OFL)[^`\s*<>]*)`/g)].flatMap(
+      (match) => match[1] ?? []
+    );
     expect(paths.length).toBeGreaterThan(8);
     for (const path of paths) {
       expect(existsSync(join(REPO, path)), path).toBe(true);
@@ -28,10 +34,16 @@ describe("THIRD_PARTY_NOTICES.md", () => {
   });
 
   it("keeps a licence file beside the reference markup of every binding that has one, and names it", () => {
-    const withReferences = bindingIds.filter((id) => existsSync(join(REPO, "bindings", id, "reference")) && readdirSync(join(REPO, "bindings", id, "reference")).some((name) => name.endsWith(".html")));
+    const withReferences = bindingIds.filter(
+      (id) =>
+        existsSync(join(REPO, "bindings", id, "reference")) &&
+        readdirSync(join(REPO, "bindings", id, "reference")).some((name) => name.endsWith(".html"))
+    );
     expect(withReferences.length).toBe(9);
     for (const id of withReferences) {
-      const files = readdirSync(join(REPO, "bindings", id, "reference")).filter((name) => /^LICENSE-.+\.txt$/.test(name));
+      const files = readdirSync(join(REPO, "bindings", id, "reference")).filter((name) =>
+        /^LICENSE-.+\.txt$/.test(name)
+      );
       expect(files.length, `${id}/reference has a LICENSE-<package>.txt`).toBeGreaterThan(0);
       for (const file of files) {
         expect(readFileSync(join(REPO, "bindings", id, "reference", file), "utf8").length, file).toBeGreaterThan(500);
@@ -62,7 +74,10 @@ describe("THIRD_PARTY_NOTICES.md", () => {
   });
 
   it("does not list the QuickJS wasm engine among the files copied into dist", () => {
-    const copied = notices.slice(notices.indexOf("## Copied beside the bundles at build time"), notices.indexOf("### Packages bundled into the scripts"));
+    const copied = notices.slice(
+      notices.indexOf("## Copied beside the bundles at build time"),
+      notices.indexOf("### Packages bundled into the scripts")
+    );
     expect(copied).not.toContain("qjs-wasi.wasm");
   });
 });

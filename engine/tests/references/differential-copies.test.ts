@@ -75,10 +75,14 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
         const original = find(root, id)!;
         const copied = copyOf(internals, original);
         const before = legacyCopyOf(internals, original);
-        expect(JSON.stringify(copied && { node: copied.node, renames: [...copied.renames] }), `${name}: ${id}`).toBe(JSON.stringify(before && { node: before.node, renames: [...before.renames] }));
+        expect(JSON.stringify(copied && { node: copied.node, renames: [...copied.renames] }), `${name}: ${id}`).toBe(
+          JSON.stringify(before && { node: before.node, renames: [...before.renames] })
+        );
         if (copied && original.rules) {
           const rules = repointRulePaths(original.rules, copied.renames);
-          expect(JSON.stringify(rules), `${name}: ${id}`).toBe(JSON.stringify(legacyRepointRulePaths(original.rules, copied.renames)));
+          expect(JSON.stringify(rules), `${name}: ${id}`).toBe(
+            JSON.stringify(legacyRepointRulePaths(original.rules, copied.renames))
+          );
           repointed += JSON.stringify(rules) === JSON.stringify(original.rules) ? 0 : 1;
         }
         operations += 1;
@@ -105,7 +109,12 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
           const node = find(tree, id)!;
           if (node.type === "journey-value" && r.chance(0.7)) {
             const read = r.pick(own);
-            (node.configuration as Record<string, unknown>).value = r.pick([`${read} + 1`, { kind: "path", path: `${read}.x` }, { formula: `${read} > 2` }, read]);
+            (node.configuration as Record<string, unknown>).value = r.pick([
+              `${read} + 1`,
+              { kind: "path", path: `${read}.x` },
+              { formula: `${read} > 2` },
+              read
+            ]);
           }
         }
         let controller: BuilderController;
@@ -127,7 +136,9 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
           const takenBefore = new Set(taken);
           followCopy(node, copied.renames, takenNow);
           legacyFollowCopy(legacy, copied.renames, takenBefore);
-          expect(JSON.stringify([node, [...takenNow]]), `${name}: ${journey.id} ${id}`).toBe(JSON.stringify([legacy, [...takenBefore]]));
+          expect(JSON.stringify([node, [...takenNow]]), `${name}: ${journey.id} ${id}`).toBe(
+            JSON.stringify([legacy, [...takenBefore]])
+          );
           repointed += JSON.stringify(node) === JSON.stringify(copied.node) ? 0 : 1;
           operations += 1;
         }
@@ -219,10 +230,18 @@ describe(seeded("the copies and re-seats on the reference index copy as before")
       // Each layout's language now and then another code, or none, or not a code at all.
       for (const layout of pdf?.layouts ?? []) {
         if (r.chance(0.6)) {
-          layout.accessibility = r.chance(0.8) ? { ...(layout.accessibility as object), lang: r.pick(["en", "fr", "fr-CA", "de"]) } : r.pick([{ lang: 3 }, "fr", null]);
+          layout.accessibility = r.chance(0.8)
+            ? { ...(layout.accessibility as object), lang: r.pick(["en", "fr", "fr-CA", "de"]) }
+            : r.pick([{ lang: 3 }, "fr", null]);
         }
       }
-      for (const block of [pdf, definition.pdf, undefined, { layouts: "none" }, { layouts: [null, "x", { accessibility: { lang: "fr" } }] }]) {
+      for (const block of [
+        pdf,
+        definition.pdf,
+        undefined,
+        { layouts: "none" },
+        { layouts: [null, "x", { accessibility: { lang: "fr" } }] }
+      ]) {
         for (const from of ["en", "fr", "fr-CA", "de", ""]) {
           const to = r.pick(["en", "fr", "pt-BR", from]);
           const next = renameLayoutLanguage(block, from, to);

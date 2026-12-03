@@ -96,7 +96,9 @@ describe("text functions", () => {
     expect(kernelTextCall("matches", ["a".repeat(10001), "a+"])).toBe(true);
     expect(kernelTextCall("split", ["a".repeat(10001), ","])).toEqual(["a".repeat(10000)]);
     expect(kernelTextCall("replace", ["a".repeat(9000), "a", "bb"])).toBe("b".repeat(10000));
-    expect(kernelTextCall("join", [["a".repeat(6000), "b".repeat(6000)], ","])).toBe("a".repeat(6000) + "," + "b".repeat(3999));
+    expect(kernelTextCall("join", [["a".repeat(6000), "b".repeat(6000)], ","])).toBe(
+      "a".repeat(6000) + "," + "b".repeat(3999)
+    );
   });
 
   it("says what a cap trips, naming the function and the cap", () => {
@@ -152,15 +154,51 @@ describe("text functions", () => {
 
 describe("matches: compiled patterns kept on a context cache", () => {
   const PATTERNS = [
-    "a+", "[A-Z]\\d[A-Z] ?\\d[A-Z]\\d", "\\p{L}+", "(a|b)*c", "", "a|b",
+    "a+",
+    "[A-Z]\\d[A-Z] ?\\d[A-Z]\\d",
+    "\\p{L}+",
+    "(a|b)*c",
+    "",
+    "a|b",
     // None of these compile alone.
-    "a)", "(", "\\", "[", "*", "a{2,1}", "\\p{Nope}", "(?<n>a)\\k<m>",
+    "a)",
+    "(",
+    "\\",
+    "[",
+    "*",
+    "a{2,1}",
+    "\\p{Nope}",
+    "(?<n>a)\\k<m>",
     // Each is a valid body inside the anchors, so the pattern alone must be asked first.
-    "a)|(b", "x)(?:y", "(?:a",
+    "a)|(b",
+    "x)(?:y",
+    "(?:a",
     // Names an object has.
-    "__proto__", "constructor", "toString", "hasOwnProperty", "size", "p:a+"
+    "__proto__",
+    "constructor",
+    "toString",
+    "hasOwnProperty",
+    "size",
+    "p:a+"
   ];
-  const SUBJECTS = ["a", "aaa", "b", "c", "abc", "ababc", "K1A 0B1", "K1A0B1", "Ünï", "", "__proto__", "constructor", "size", "x)(?:y", "a)|(b", "y"];
+  const SUBJECTS = [
+    "a",
+    "aaa",
+    "b",
+    "c",
+    "abc",
+    "ababc",
+    "K1A 0B1",
+    "K1A0B1",
+    "Ünï",
+    "",
+    "__proto__",
+    "constructor",
+    "size",
+    "x)(?:y",
+    "a)|(b",
+    "y"
+  ];
 
   it("gives the same answer with a cache, with a reused cache and with none, for every pattern and subject", () => {
     const shared: Record<string, unknown> = {};
@@ -202,7 +240,11 @@ describe("matches: compiled patterns kept on a context cache", () => {
     expect(kernelTextCall("matches", ["a", "constructor"], undefined, cache)).toBe(false);
     expect(Object.getPrototypeOf(cache)).toBe(Object.prototype);
     expect(({} as Record<string, unknown>)["p:__proto__"]).toBeUndefined();
-    expect(Object.keys(cache).filter((key) => key.startsWith("p:")).sort()).toEqual(["p:__proto__", "p:constructor"]);
+    expect(
+      Object.keys(cache)
+        .filter((key) => key.startsWith("p:"))
+        .sort()
+    ).toEqual(["p:__proto__", "p:constructor"]);
   });
 
   it("stops keeping patterns at 256 and still answers every one", () => {

@@ -1,11 +1,24 @@
 // A frozen copy of the code the reference index replaced, kept as the differential tests' oracle.
 import type { BuilderController } from "../../../form-engine/builder/controller/builder-controller.js";
 import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../../form-engine/core/schema/journey.js";
-import { PDF_FIELD_COMPONENT_TYPE, PDF_REPEAT_COMPONENT_TYPE, PDF_SIGNATURE_COMPONENT_TYPE, PDF_TABLE_COMPONENT_TYPE, PDF_TEXT_COMPONENT_TYPE } from "../../../form-engine/core/schema/pdf-layout.js";
+import {
+  PDF_FIELD_COMPONENT_TYPE,
+  PDF_REPEAT_COMPONENT_TYPE,
+  PDF_SIGNATURE_COMPONENT_TYPE,
+  PDF_TABLE_COMPONENT_TYPE,
+  PDF_TEXT_COMPONENT_TYPE
+} from "../../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
 import { isRecord } from "../../../form-engine/core/util/values.js";
 import { OWN_RULE_KEYS, renameConditionPaths, renameReviewLabels } from "./journey-rename-legacy.js";
-import { renameAnswerPath, renameFormulaPath, renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "./rename-legacy.js";
+import {
+  renameAnswerPath,
+  renameFormulaPath,
+  renameInRuleSource,
+  renamePlaceholderPaths,
+  unparsedFormulaNaming,
+  type ValuePathMoves
+} from "./rename-legacy.js";
 
 // --- rewrite-pdf.ts: the helpers the trees' followers call ---------------------------------
 
@@ -34,7 +47,9 @@ function renameInExpressionTree(value: unknown, from: string, to: string): unkno
 }
 
 function renameBinding(value: string, from: string, to: string, dataPath?: ValuePathMoves, key?: string): string {
-  return key === "componentId" || key === "source.componentId" ? renameFormulaPath(value, from, to) : renameAnswerPath(value, from, to, dataPath);
+  return key === "componentId" || key === "source.componentId"
+    ? renameFormulaPath(value, from, to)
+    : renameAnswerPath(value, from, to, dataPath);
 }
 
 // --- layout-conditions.ts --------------------------------------------------------------------
@@ -85,7 +100,11 @@ export interface TreeRenameOptions {
 }
 
 /** Writes `writes` into `controller`'s tree as {@link TreeRenameOptions} says. Whether anything was written. */
-export function writeTreeRename(controller: BuilderController, writes: TreeRenameWrites, options: TreeRenameOptions = {}): boolean {
+export function writeTreeRename(
+  controller: BuilderController,
+  writes: TreeRenameWrites,
+  options: TreeRenameOptions = {}
+): boolean {
   if (writes.committed.length > 0) {
     controller.setProperties(writes.committed, options.unrecorded ? { unrecorded: true } : {});
   }
@@ -104,7 +123,13 @@ export function writeTreeRename(controller: BuilderController, writes: TreeRenam
  * renamed too rather than overwritten. The layout's other drafted edits stay as they were.
  * Whether anything was rewritten.
  */
-export function followRenameInLayoutTree(controller: BuilderController, from: string, to: string, dataPath?: ValuePathMoves, options: TreeRenameOptions = {}): boolean {
+export function followRenameInLayoutTree(
+  controller: BuilderController,
+  from: string,
+  to: string,
+  dataPath?: ValuePathMoves,
+  options: TreeRenameOptions = {}
+): boolean {
   const writes: TreeRenameWrites = { committed: [], drafted: [] };
   const visit = (node: ComponentNode): void => {
     const key = GENERATED_BINDING_KEYS[node.type];
@@ -113,13 +138,21 @@ export function followRenameInLayoutTree(controller: BuilderController, from: st
     }
     const textKey = GENERATED_PLACEHOLDER_KEYS[node.type];
     if (textKey !== undefined) {
-      followStringProperty(controller, node, textKey, (text) => renamePlaceholderPaths(text, from, to, dataPath), writes);
+      followStringProperty(
+        controller,
+        node,
+        textKey,
+        (text) => renamePlaceholderPaths(text, from, to, dataPath),
+        writes
+      );
     }
     const expressionKey = GENERATED_EXPRESSION_KEYS[node.type];
     if (expressionKey !== undefined) {
       // The committed tree in place, and an unsaved one the inspector holds renamed with it.
       const committed = isRecord(node.configuration) ? node.configuration[expressionKey] : undefined;
-      const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, expressionKey) : committed;
+      const drafted = controller.hasPendingChanges(node.id)
+        ? controller.draftProperty(node.id, expressionKey)
+        : committed;
       const nextCommitted = renameInExpressionTree(committed, from, to);
       const nextDrafted = renameInExpressionTree(drafted, from, to);
       if (nextCommitted !== committed) {
@@ -168,7 +201,14 @@ export function followBindingProperty(
   dataPath?: ValuePathMoves,
   writes?: TreeRenameWrites
 ): boolean {
-  return followStringProperty(controller, node, property, (value) => renameBinding(value, from, to, dataPath, key), writes, key);
+  return followStringProperty(
+    controller,
+    node,
+    property,
+    (value) => renameBinding(value, from, to, dataPath, key),
+    writes,
+    key
+  );
 }
 
 /**
@@ -187,7 +227,9 @@ export function followStringProperty(
   key: string = property
 ): boolean {
   const config = isRecord(node.configuration) ? node.configuration : {};
-  const stored = property.includes(".") ? property.split(".").reduce<unknown>((value, part) => (isRecord(value) ? value[part] : undefined), config) : config[key];
+  const stored = property.includes(".")
+    ? property.split(".").reduce<unknown>((value, part) => (isRecord(value) ? value[part] : undefined), config)
+    : config[key];
   const committed = typeof stored === "string" ? stored : undefined;
   const draftValue = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, property) : committed;
   const drafted = typeof draftValue === "string" ? draftValue : undefined;
@@ -245,8 +287,11 @@ export function followRenameInTemplateTree(
   walk(controller.snapshot());
   for (const node of nodes) {
     const config = isRecord(node.configuration) ? node.configuration : {};
-    const committedSource = isRecord(config.source) && config.source.kind === "expression" ? config.source.expression : undefined;
-    const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, "source.expression") : committedSource;
+    const committedSource =
+      isRecord(config.source) && config.source.kind === "expression" ? config.source.expression : undefined;
+    const drafted = controller.hasPendingChanges(node.id)
+      ? controller.draftProperty(node.id, "source.expression")
+      : committedSource;
     for (const text of new Set([committedSource, drafted])) {
       const naming = text === undefined ? undefined : unparsedFormulaNaming(text, from);
       if (naming !== undefined && !unparsed.some((entry) => entry.nodeId === node.id && entry.formula === naming)) {
@@ -255,11 +300,26 @@ export function followRenameInTemplateTree(
     }
     // A component or path source follows too (the id or the leading name of the path).
     const sourceKind = isRecord(config.source) ? config.source.kind : undefined;
-    if (sourceKind === "component" && followBindingProperty(controller, node, "source.componentId", "source.componentId", from, to, dataPath, writes)) {
+    if (
+      sourceKind === "component" &&
+      followBindingProperty(controller, node, "source.componentId", "source.componentId", from, to, dataPath, writes)
+    ) {
       changed = true;
-    } else if (sourceKind === "path" && followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)) {
+    } else if (
+      sourceKind === "path" &&
+      followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)
+    ) {
       changed = true;
-    } else if (sourceKind === "template" && followStringProperty(controller, node, "source.text", (text) => renamePlaceholderPaths(text, from, to, dataPath), writes)) {
+    } else if (
+      sourceKind === "template" &&
+      followStringProperty(
+        controller,
+        node,
+        "source.text",
+        (text) => renamePlaceholderPaths(text, from, to, dataPath),
+        writes
+      )
+    ) {
       // A template fill's placeholders read the form by value path, as a path source does.
       changed = true;
     }
@@ -319,7 +379,9 @@ export interface JourneyTreeRename {
 
 /** The edits that rename the paths a node of the journey's own reads in its rules (`visibleWhen` and the rest) from `from` to `to`. */
 function ownRuleRenames(node: ComponentNode, from: string, to: string): JourneyTreeRename[] {
-  const rules: Record<string, unknown> | undefined = isRecord(node.rules) ? (node.rules as Record<string, unknown>) : undefined;
+  const rules: Record<string, unknown> | undefined = isRecord(node.rules)
+    ? (node.rules as Record<string, unknown>)
+    : undefined;
   const out: JourneyTreeRename[] = [];
   for (const key of OWN_RULE_KEYS) {
     const rule = rules?.[key];
@@ -412,7 +474,10 @@ function ownRenamesOf(node: ComponentNode, from: string, to: string): JourneyTre
     return out;
   }
   const configuration = isRecord(node.configuration) ? node.configuration : {};
-  if (node.type === PRESENTATION_VALUE_TYPE && (isRecord(configuration.value) || typeof configuration.value === "string")) {
+  if (
+    node.type === PRESENTATION_VALUE_TYPE &&
+    (isRecord(configuration.value) || typeof configuration.value === "string")
+  ) {
     const value = renameConditionPaths(configuration.value, from, to);
     if (value !== configuration.value) {
       out.push({ nodeId: node.id, property: "value", value });
@@ -439,18 +504,31 @@ export interface JourneyTreeEdit {
  * edit puts the root's slots back with every rename made in its own place, as the catalog's
  * rename makes them.
  */
-export function journeyRenameEdits(root: ComponentNode, kind: "form" | "own", from: string, to: string): JourneyTreeEdit[] {
-  const renamesOf = (node: ComponentNode): JourneyTreeRename[] => (kind === "form" ? formRenamesOf : ownRenamesOf)(node, from, to);
+export function journeyRenameEdits(
+  root: ComponentNode,
+  kind: "form" | "own",
+  from: string,
+  to: string
+): JourneyTreeEdit[] {
+  const renamesOf = (node: ComponentNode): JourneyTreeRename[] =>
+    (kind === "form" ? formRenamesOf : ownRenamesOf)(node, from, to);
   const nodes = treeNodes(root);
   if (new Set(nodes.map((node) => node.id)).size === nodes.length) {
-    return nodes.flatMap(renamesOf).map((edit) => ({ componentId: edit.nodeId, propertyPath: edit.property, value: edit.value, ...(edit.rules ? { target: "rules" as const } : {}) }));
+    return nodes.flatMap(renamesOf).map((edit) => ({
+      componentId: edit.nodeId,
+      propertyPath: edit.property,
+      value: edit.value,
+      ...(edit.rules ? { target: "rules" as const } : {})
+    }));
   }
   const copy = structuredClone(root);
   let changed = false;
   for (const node of treeNodes(copy)) {
     for (const edit of renamesOf(node)) {
       changed = true;
-      let target = edit.rules ? ((node.rules ??= {}) as Record<string, unknown>) : (node.configuration = isRecord(node.configuration) ? node.configuration : {});
+      let target = edit.rules
+        ? ((node.rules ??= {}) as Record<string, unknown>)
+        : (node.configuration = isRecord(node.configuration) ? node.configuration : {});
       // A dotted property (`review.labels`) is a path, as `setProperties` reads it.
       const parts = edit.property.split(".");
       const last = parts.pop()!;
@@ -462,4 +540,3 @@ export function journeyRenameEdits(root: ComponentNode, kind: "form" | "own", fr
   }
   return changed ? [{ componentId: root.id, propertyPath: "", value: copy.children, target: "children" }] : [];
 }
-

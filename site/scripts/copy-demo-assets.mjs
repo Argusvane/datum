@@ -29,13 +29,23 @@ export const PLUGIN_PACKAGES = ["icons-fontawesome"];
 const readPlugin = (id) => JSON.parse(readFileSync(join(root, "plugins", id, "package.json"), "utf8")).datumPlugin;
 
 /** Engine files, copied by name from packages/datum/dist. */
-export const FILES = ["datum-form.js", "datum-form.css", "datum-builder.js", "datum-builder.css", "datum-pdf.js", "datum-wasm.js", "feature-files.json"];
+export const FILES = [
+  "datum-form.js",
+  "datum-form.css",
+  "datum-builder.js",
+  "datum-builder.css",
+  "datum-pdf.js",
+  "datum-wasm.js",
+  "feature-files.json"
+];
 /**
  * The licence file of each bundle whose main file the demo publishes (FILES), copied by name from packages/datum/dist. The page
  * imagery module (datum-pdf-pages.js) is not published, so its licence file is not copied; the pdf.js data folder's own LICENSE
  * travels inside the pdfjs folder copy (FOLDERS).
  */
-export const LICENCE_FILES = ["datum-form", "datum-builder", "datum-pdf", "datum-wasm"].map((bundle) => `${bundle}.LICENSE.txt`);
+export const LICENCE_FILES = ["datum-form", "datum-builder", "datum-pdf", "datum-wasm"].map(
+  (bundle) => `${bundle}.LICENSE.txt`
+);
 /** Engine folders copied whole. */
 export const FOLDERS = ["fonts", "pdfjs", "builder-fonts"];
 /**
@@ -45,14 +55,21 @@ export const FOLDERS = ["fonts", "pdfjs", "builder-fonts"];
  * programs or the sandbox.
  */
 export function isChunk(name) {
-  return /^datum-(builder|form|pdf)-[\w-]+\.js$/.test(name) && !name.endsWith(".iife.js") && !name.endsWith("-program.js") && name !== "datum-pdf-pages.js";
+  return (
+    /^datum-(builder|form|pdf)-[\w-]+\.js$/.test(name) &&
+    !name.endsWith(".iife.js") &&
+    !name.endsWith("-program.js") &&
+    name !== "datum-pdf-pages.js"
+  );
 }
 
 const hint = "build them with `npm run build` in packages/datum (or `npm run datum:build` at the root)";
 
 if (!existsSync(join(source, "datum-builder.js"))) {
   if (ifPresent) {
-    const kept = existsSync(join(target, "datum-builder.js")) ? "keeping the copy already in public/demo/" : "the demo section will show its fallback";
+    const kept = existsSync(join(target, "datum-builder.js"))
+      ? "keeping the copy already in public/demo/"
+      : "the demo section will show its fallback";
     console.log(`copy-demo-assets: no bundles at ${source}; ${kept}. To ship the live demo, ${hint}.`);
     process.exit(0);
   }
@@ -79,7 +96,9 @@ if (missing.length > 0) {
 // A package that is not built stops the copy: under --if-present what is in public/demo/ stays as it is.
 const unbuilt = (what, fix) => {
   if (ifPresent) {
-    const kept = existsSync(join(target, "datum-builder.js")) ? "keeping the copy already in public/demo/" : "the demo section will show its fallback";
+    const kept = existsSync(join(target, "datum-builder.js"))
+      ? "keeping the copy already in public/demo/"
+      : "the demo section will show its fallback";
     console.log(`copy-demo-assets: ${what}; ${kept}. To ship the live demo, ${fix}.`);
     process.exit(0);
   }
@@ -90,19 +109,25 @@ const sources = [];
 for (const id of PLUGIN_PACKAGES) {
   const name = `${readPlugin(id).bundle}.js`;
   const dist = join(root, "plugins", id, "dist");
-  if (!existsSync(join(dist, name))) unbuilt(`plugins/${id} has no ${name} in ${dist}`, `run \`npm run build\` in plugins/${id}`);
+  if (!existsSync(join(dist, name)))
+    unbuilt(`plugins/${id} has no ${name} in ${dist}`, `run \`npm run build\` in plugins/${id}`);
   sources.push({ from: join(dist, name), name, label: `plugins/${id}/dist/${name}` });
   // The plugin's own licence file and the licence texts of the packages it carries (LICENSE.<package>.txt).
-  const licences = [`${readPlugin(id).bundle}.LICENSE.txt`, ...readdirSync(dist).filter((file) => /^LICENSE\..+\.txt$/.test(file))];
+  const licences = [
+    `${readPlugin(id).bundle}.LICENSE.txt`,
+    ...readdirSync(dist).filter((file) => /^LICENSE\..+\.txt$/.test(file))
+  ];
   for (const licence of licences) {
-    if (!existsSync(join(dist, licence))) unbuilt(`plugins/${id} has no ${licence} in ${dist}`, `run \`npm run build\` in plugins/${id}`);
+    if (!existsSync(join(dist, licence)))
+      unbuilt(`plugins/${id} has no ${licence} in ${dist}`, `run \`npm run build\` in plugins/${id}`);
     sources.push({ from: join(dist, licence), name: licence, label: `plugins/${id}/dist/${licence}` });
   }
 }
 
 // Everything but bindings/, which copy-binding-assets.mjs owns and fills after this script.
 mkdirSync(target, { recursive: true });
-for (const name of readdirSync(target)) if (name !== "bindings") rmSync(join(target, name), { recursive: true, force: true });
+for (const name of readdirSync(target))
+  if (name !== "bindings") rmSync(join(target, name), { recursive: true, force: true });
 for (const name of [...FILES, ...LICENCE_FILES, ...chunks]) {
   copyFileSync(join(source, name), join(target, name));
   console.log(`copy-demo-assets: public/demo/${name}`);

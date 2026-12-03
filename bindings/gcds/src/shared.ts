@@ -12,10 +12,12 @@ export type { Lit };
 export const languageOf = (locale: string): "en" | "fr" => (locale.toLowerCase().startsWith("fr") ? "fr" : "en");
 
 /** The one message a GC Design System field shows: every error, in the order Datum raised them. */
-export const messageOf = (errors: readonly string[]): string | undefined => (errors.length > 0 ? errors.join("; ") : undefined);
+export const messageOf = (errors: readonly string[]): string | undefined =>
+  errors.length > 0 ? errors.join("; ") : undefined;
 
 /** A component's `value` property as text. */
-export const valueOf = (event: Event): string => String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "");
+export const valueOf = (event: Event): string =>
+  String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "");
 
 /**
  * Whether an address a definition supplies may go into an `href`-like attribute. Relative
@@ -54,7 +56,9 @@ export const readyOf =
 export const boxesIn = (field: HTMLElement, tag: string): HTMLElement[] => {
   const host = field.querySelector(tag);
   const inner = Array.from(host?.shadowRoot?.querySelectorAll<HTMLElement>("input, textarea, select") ?? []);
-  const nested = Array.from(host?.shadowRoot?.querySelectorAll("*") ?? []).flatMap((element) => Array.from(element.shadowRoot?.querySelectorAll<HTMLElement>("input, textarea, select") ?? []));
+  const nested = Array.from(host?.shadowRoot?.querySelectorAll("*") ?? []).flatMap((element) =>
+    Array.from(element.shadowRoot?.querySelectorAll<HTMLElement>("input, textarea, select") ?? [])
+  );
   return [...inner, ...nested];
 };
 
@@ -62,7 +66,8 @@ export const boxesIn = (field: HTMLElement, tag: string): HTMLElement[] => {
  * The hint as GC Design System shows it. The renderer has already folded a degraded tooltip and a
  * degraded pending word into `hint`, so this is the state's hint as it comes.
  */
-export const hintOf = (s: Pick<FieldState, "hint">): string | undefined => (s.hint !== undefined && s.hint !== "" ? s.hint : undefined);
+export const hintOf = (s: Pick<FieldState, "hint">): string | undefined =>
+  s.hint !== undefined && s.hint !== "" ? s.hint : undefined;
 
 /**
  * A field's notices (warnings and info), drawn beside a GC Design System component with hint
@@ -103,7 +108,13 @@ export function reflectDescription(field: HTMLElement, box: HTMLElement | null |
   const attribute = box.getAttribute("aria-describedby");
   const home = box.getRootNode() as ShadowRoot | Document;
   if (attribute) {
-    lastOwn.set(box, attribute.split(/\s+/).map((id) => home.getElementById?.(id) ?? null).filter((element): element is HTMLElement => element !== null));
+    lastOwn.set(
+      box,
+      attribute
+        .split(/\s+/)
+        .map((id) => home.getElementById?.(id) ?? null)
+        .filter((element): element is HTMLElement => element !== null)
+    );
   }
   const own = (lastOwn.get(box) ?? []).filter((element) => element.isConnected);
   const next = [...own, ...outside];

@@ -20,14 +20,38 @@ function form(): ComponentNode {
     configuration: { title: "Intake" },
     children: {
       content: [
-        { id: "fullName", type: "text", configuration: { label: "Full name", required: true, pattern: "[A-Za-z ]+", minLength: 2 } },
+        {
+          id: "fullName",
+          type: "text",
+          configuration: { label: "Full name", required: true, pattern: "[A-Za-z ]+", minLength: 2 }
+        },
         { id: "notes", type: "textarea", configuration: { label: "Notes" } },
         { id: "age", type: "number", configuration: { label: "Age", min: 0 } },
         { id: "agree", type: "checkbox", configuration: { label: "Agree" }, rules: { requiredWhen: "true" } },
-        { id: "country", type: "select", configuration: { label: "Country", options: [{ value: "CA", label: "Canada" }, { value: "FR", label: "France" }] } },
+        {
+          id: "country",
+          type: "select",
+          configuration: {
+            label: "Country",
+            options: [
+              { value: "CA", label: "Canada" },
+              { value: "FR", label: "France" }
+            ]
+          }
+        },
         { id: "size", type: "radio", configuration: { label: "Size", options: [{ value: "s" }, { value: "m" }] } },
         { id: "source", type: "radio", configuration: { label: "Source", data: { sourceId: "sources" } } },
-        { id: "contact", type: "checkboxes", configuration: { label: "Contact", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] } },
+        {
+          id: "contact",
+          type: "checkboxes",
+          configuration: {
+            label: "Contact",
+            options: [
+              { value: "email", label: "Email" },
+              { value: "phone", label: "Phone" }
+            ]
+          }
+        },
         { id: "topics", type: "checkboxes", configuration: { label: "Topics", data: { sourceId: "topics" } } },
         { id: "born", type: "date", configuration: { label: "Born" } },
         { id: "scan", type: "file", configuration: { label: "Scan" } },
@@ -36,7 +60,15 @@ function form(): ComponentNode {
           id: "billing_address",
           type: "container",
           configuration: { label: "Billing", dataKey: "billing" },
-          children: { content: [{ id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street", required: true } }] }
+          children: {
+            content: [
+              {
+                id: "billing_street",
+                type: "text",
+                configuration: { label: "Street", dataKey: "street", required: true }
+              }
+            ]
+          }
         },
         {
           id: "order",
@@ -49,7 +81,12 @@ function form(): ComponentNode {
                 type: "panel",
                 configuration: { label: "Items" },
                 collection: { collectionPath: "order.items" },
-                children: { content: [{ id: "item_name", type: "text", configuration: { label: "Item", dataKey: "name" } }, { id: "qty", type: "number", configuration: {} }] }
+                children: {
+                  content: [
+                    { id: "item_name", type: "text", configuration: { label: "Item", dataKey: "name" } },
+                    { id: "qty", type: "number", configuration: {} }
+                  ]
+                }
               }
             ]
           }
@@ -69,13 +106,37 @@ describe("a data model as a JSON Schema", () => {
     expect(schema.additionalProperties).toBe(false);
     expect(schema.required).toEqual(["fullName"]);
     const properties = schema.properties as Record<string, Record<string, unknown>>;
-    expect(Object.keys(properties)).toEqual(["fullName", "notes", "age", "agree", "country", "size", "source", "contact", "topics", "born", "scan", "photos", "billing", "order"]);
-    expect(properties.fullName).toEqual({ title: "Full name", type: "string", pattern: "^(?:[A-Za-z ]+)$", minLength: 2 });
+    expect(Object.keys(properties)).toEqual([
+      "fullName",
+      "notes",
+      "age",
+      "agree",
+      "country",
+      "size",
+      "source",
+      "contact",
+      "topics",
+      "born",
+      "scan",
+      "photos",
+      "billing",
+      "order"
+    ]);
+    expect(properties.fullName).toEqual({
+      title: "Full name",
+      type: "string",
+      pattern: "^(?:[A-Za-z ]+)$",
+      minLength: 2
+    });
     // An answer that is not always required may be sent blank, which the answer's own keywords would refuse.
     const blank = { const: "" };
     expect(properties.notes).toEqual({ title: "Notes", type: "string" });
     expect(properties.age).toEqual({ title: "Age", anyOf: [{ type: "number", minimum: 0 }, blank] });
-    expect(properties.agree).toEqual({ title: "Agree", description: "Required when a rule of the form says so.", anyOf: [{ type: "boolean" }, blank] });
+    expect(properties.agree).toEqual({
+      title: "Agree",
+      description: "Required when a rule of the form says so.",
+      anyOf: [{ type: "boolean" }, blank]
+    });
     expect(properties.country).toEqual({
       title: "Country",
       anyOf: [
@@ -103,14 +164,32 @@ describe("a data model as a JSON Schema", () => {
         blank
       ]
     });
-    expect(properties.topics).toEqual({ title: "Topics", anyOf: [{ type: "object", additionalProperties: { type: "boolean" } }, blank] });
+    expect(properties.topics).toEqual({
+      title: "Topics",
+      anyOf: [{ type: "object", additionalProperties: { type: "boolean" } }, blank]
+    });
     expect(properties.born).toEqual({ title: "Born", anyOf: [{ type: "string", format: "date" }, blank] });
     expect(properties.scan).toEqual({ title: "Scan", anyOf: [{ $ref: "#/$defs/attachment" }, blank] });
-    expect(properties.photos).toEqual({ title: "Photos", anyOf: [{ type: "array", items: { $ref: "#/$defs/attachment" } }, blank] });
-    expect(properties.billing).toMatchObject({ type: "object", required: ["street"], properties: { street: { type: "string" } } });
+    expect(properties.photos).toEqual({
+      title: "Photos",
+      anyOf: [{ type: "array", items: { $ref: "#/$defs/attachment" } }, blank]
+    });
+    expect(properties.billing).toMatchObject({
+      type: "object",
+      required: ["street"],
+      properties: { street: { type: "string" } }
+    });
     expect(properties.order).toMatchObject({
       type: "object",
-      properties: { items: { type: "array", items: { type: "object", properties: { name: { type: "string" }, qty: { anyOf: [{ type: "number" }, blank] } } } } }
+      properties: {
+        items: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { name: { type: "string" }, qty: { anyOf: [{ type: "number" }, blank] } }
+          }
+        }
+      }
     });
     expect(schema.$defs).toMatchObject({ attachment: { required: ["storage", "name", "type", "size"] } });
   });
@@ -148,7 +227,10 @@ describe("a data model as a JSON Schema", () => {
     expect(comparison.entries.every((entry) => entry.status === "present")).toBe(true);
     // Required and choices survive the trip.
     expect(comparison.byPath.get("billing.street")?.incoming?.required).toBe(true);
-    expect(comparison.byPath.get("country")?.incoming?.options).toEqual([{ value: "CA", label: "Canada" }, { value: "FR", label: "France" }]);
+    expect(comparison.byPath.get("country")?.incoming?.options).toEqual([
+      { value: "CA", label: "Canada" },
+      { value: "FR", label: "France" }
+    ]);
     expect(comparison.byPath.get("fullName")?.incoming?.pattern).toBe("[A-Za-z ]+");
   });
 });
@@ -157,7 +239,11 @@ describe("a data model as a JSON Schema", () => {
  * Enough of JSON Schema 2020-12 to hold a submission to the export: the keywords the export
  * writes (`format` is an annotation, as the draft's default reads it).
  */
-function schemaAccepts(schema: unknown, value: unknown, root: Record<string, unknown> = schema as Record<string, unknown>): boolean {
+function schemaAccepts(
+  schema: unknown,
+  value: unknown,
+  root: Record<string, unknown> = schema as Record<string, unknown>
+): boolean {
   if (schema === true || schema === undefined) {
     return true;
   }
@@ -167,8 +253,19 @@ function schemaAccepts(schema: unknown, value: unknown, root: Record<string, unk
     return schemaAccepts((root.$defs as Record<string, unknown>)[target], value, root);
   }
   const kindOf = (v: unknown): string[] =>
-    v === null ? ["null"] : Array.isArray(v) ? ["array"] : typeof v === "number" ? (Number.isInteger(v) ? ["number", "integer"] : ["number"]) : [typeof v];
-  if (s.type !== undefined && !(Array.isArray(s.type) ? s.type : [s.type]).some((type) => kindOf(value).includes(type as string))) {
+    v === null
+      ? ["null"]
+      : Array.isArray(v)
+        ? ["array"]
+        : typeof v === "number"
+          ? Number.isInteger(v)
+            ? ["number", "integer"]
+            : ["number"]
+          : [typeof v];
+  if (
+    s.type !== undefined &&
+    !(Array.isArray(s.type) ? s.type : [s.type]).some((type) => kindOf(value).includes(type as string))
+  ) {
     return false;
   }
   if ("const" in s && s.const !== value) {
@@ -213,7 +310,10 @@ function schemaAccepts(schema: unknown, value: unknown, root: Record<string, unk
 
 /** Whether the server's own check (`runKernel`) takes `values` as a submission of `root`, through `journey` when given. */
 function kernelAccepts(root: ComponentNode, values: Record<string, unknown>, journey?: Journey): boolean {
-  const outcome = runKernel({ formId: "f", values, locale: "en", form: root, ...(journey ? { journey } : {}) } as never, []);
+  const outcome = runKernel(
+    { formId: "f", values, locale: "en", form: root, ...(journey ? { journey } : {}) } as never,
+    []
+  );
   return (outcome.errors ?? []).length === 0;
 }
 
@@ -226,7 +326,12 @@ describe("the export against what the form accepts", () => {
       children: {
         content: [
           { id: "more", type: "checkbox", configuration: { label: "More" } },
-          { id: "detail", type: "text", configuration: { label: "Detail", required: true }, rules: { visibleWhen: "more = true" } },
+          {
+            id: "detail",
+            type: "text",
+            configuration: { label: "Detail", required: true },
+            rules: { visibleWhen: "more = true" }
+          },
           {
             id: "extra",
             type: "panel",
@@ -282,7 +387,9 @@ describe("the export against what the form accepts", () => {
     const schema = dataModelToJsonSchema(dataModelFromForm(root, { journeys: [journey] }));
     // `loose` is on no page: the journey asks it whatever the path, as the form does.
     expect(schema.required).toEqual(["route", "last", "loose"]);
-    expect((schema.properties as Record<string, Record<string, unknown>>).branch?.description).toBe("Required when a step that asks it is on the person's path through a journey.");
+    expect((schema.properties as Record<string, Record<string, unknown>>).branch?.description).toBe(
+      "Required when a step that asks it is on the person's path through a journey."
+    );
     const short = { route: "short", last: "x", loose: "y" };
     expect(kernelAccepts(root, short, journey)).toBe(true);
     expect(schemaAccepts(schema, short)).toBe(true);
@@ -301,27 +408,68 @@ describe("the export against what the form accepts", () => {
         content: [
           { id: "code", type: "text", configuration: { label: "Code", pattern: "[A-Z]{3}", minLength: 3 } },
           { id: "mail", type: "email", configuration: { label: "Mail" } },
-          { id: "pick", type: "select", configuration: { label: "Pick", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } },
+          {
+            id: "pick",
+            type: "select",
+            configuration: {
+              label: "Pick",
+              options: [
+                { value: "a", label: "A" },
+                { value: "b", label: "B" }
+              ]
+            }
+          },
           { id: "size", type: "radio", configuration: { label: "Size", options: [{ value: "s" }, { value: "m" }] } },
           { id: "count", type: "number", configuration: { label: "Count", min: 1, max: 9 } },
           { id: "day", type: "date", configuration: { label: "Day" } },
           { id: "tick", type: "checkbox", configuration: { label: "Tick" } },
-          { id: "ways", type: "checkboxes", configuration: { label: "Ways", options: [{ value: "x" }, { value: "y" }] } },
-          { id: "many", type: "multiselect", configuration: { label: "Many", options: [{ value: "x" }, { value: "y" }] } },
+          {
+            id: "ways",
+            type: "checkboxes",
+            configuration: { label: "Ways", options: [{ value: "x" }, { value: "y" }] }
+          },
+          {
+            id: "many",
+            type: "multiselect",
+            configuration: { label: "Many", options: [{ value: "x" }, { value: "y" }] }
+          },
           { id: "scan", type: "file", configuration: { label: "Scan" } },
           { id: "name", type: "text", configuration: { label: "Name", required: true } }
         ]
       }
     };
     const schema = dataModelToJsonSchema(dataModelFromForm(root));
-    const blanks = { code: "", mail: "", pick: "", size: "", count: "", day: "", tick: "", ways: "", many: "", scan: "", name: "Ada" };
+    const blanks = {
+      code: "",
+      mail: "",
+      pick: "",
+      size: "",
+      count: "",
+      day: "",
+      tick: "",
+      ways: "",
+      many: "",
+      scan: "",
+      name: "Ada"
+    };
     expect(kernelAccepts(root, blanks)).toBe(true);
     expect(schemaAccepts(schema, blanks)).toBe(true);
     for (const wrong of [{ code: "ab" }, { pick: "z" }, { size: "z" }, { count: 50 }]) {
       expect(kernelAccepts(root, { name: "Ada", ...wrong })).toBe(false);
       expect(schemaAccepts(schema, { name: "Ada", ...wrong })).toBe(false);
     }
-    const given = { code: "ABC", mail: "a@b.c", pick: "a", size: "m", count: 3, day: "2026-01-31", tick: true, ways: { x: true, y: false }, many: ["x"], name: "Ada" };
+    const given = {
+      code: "ABC",
+      mail: "a@b.c",
+      pick: "a",
+      size: "m",
+      count: 3,
+      day: "2026-01-31",
+      tick: true,
+      ways: { x: true, y: false },
+      many: ["x"],
+      name: "Ada"
+    };
     expect(kernelAccepts(root, given)).toBe(true);
     expect(schemaAccepts(schema, given)).toBe(true);
   });

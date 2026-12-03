@@ -46,9 +46,7 @@ export function parseComponentPath(path: string): ComponentPath {
 
 export function stringifyComponentPath(path: ComponentPath): string {
   return path.segments
-    .map((segment) =>
-      segment.index === undefined ? segment.key : `${segment.key}[${segment.index}]`
-    )
+    .map((segment) => (segment.index === undefined ? segment.key : `${segment.key}[${segment.index}]`))
     .join(".");
 }
 

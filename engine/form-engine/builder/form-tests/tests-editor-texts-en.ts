@@ -86,7 +86,7 @@ export const TESTS_EDITOR_EN = {
   // Values, by what the field takes.
   "tests.complete.value.text": "Text in quotes",
   "tests.complete.value.number": "A number",
-  "tests.complete.value.date": "A date, like @\"2026-01-31\"",
+  "tests.complete.value.date": 'A date, like @"2026-01-31"',
   "tests.complete.value.list": "A list in brackets",
   "tests.complete.value.true": "Ticked",
   "tests.complete.value.false": "Not ticked",
@@ -95,8 +95,10 @@ export const TESTS_EDITOR_EN = {
   "tests.complete.value.options": "All the options",
 
   // On a field or page that needs saying where it sits.
-  "tests.complete.rowField": "A field of each row of {collection}. Rows count from 0, so this is the first row; change the number for another.",
+  "tests.complete.rowField":
+    "A field of each row of {collection}. Rows count from 0, so this is the first row; change the number for another.",
   "tests.complete.pageOf": "A page of the journey {journey}"
 } as const satisfies Record<string, string>;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(TESTS_EDITOR_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(TESTS_EDITOR_EN);

@@ -26,7 +26,8 @@ const FORM = JSON.parse(readFileSync("forms/customer-intake.json", "utf8"));
 // path skipped is judged hidden, and a form field one of the journey's own fields fills or works
 // out counts as asked on that page. None named, or one the form does not have: null, and the
 // answers are judged as the whole form, which asks for every required field.
-const journeyOf = (submission) => FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
+const journeyOf = (submission) =>
+  FORM.journey?.journeys?.find((journey) => journey.id === submission.journey?.id) ?? null;
 
 // The engine: qjs-wasi.wasm, QuickJS-ng's own WebAssembly build from its release page, on V8 with
 // node:wasi (qjs.mjs) — nothing to install. Every request runs it in a process of its own, so requests
@@ -70,13 +71,15 @@ function qjs(argv, request, seconds, memory) {
     const err = [];
     run.stdout.on("data", (chunk) => out.push(chunk));
     run.stderr.on("data", (chunk) => err.push(chunk));
-    run.stdin.on("error", () => {});  // a run that ended before reading its request: what ended it is on stderr
+    run.stdin.on("error", () => {}); // a run that ended before reading its request: what ended it is on stderr
     run.stdin.end(request);
     run.on("error", reject);
     run.on("close", (code, signal) => {
-      if (signal !== null) {  // the budget: the timeout ended the process
+      if (signal !== null) {
+        // the budget: the timeout ended the process
         reject(new SandboxError("interrupt"));
-      } else if (code !== 0) {  // a throw: qjs printed it to stderr and exited 1
+      } else if (code !== 0) {
+        // a throw: qjs printed it to stderr and exited 1
         reject(new SandboxError(Buffer.concat(err).toString().trim()));
       } else {
         resolve(Buffer.concat(out).toString().trimEnd());
@@ -97,17 +100,29 @@ const TEMPLATE = readFileSync("templates/customer-intake.pdf").toString("base64"
 const VALIDATE = ["-I", "/app/datum-sandbox-program.js", "-e", "print(__datum_run(std.in.readAsString()));"];
 
 // The PDF program, under the document profile; __datum_pdf's promise settles before qjs exits.
-const RENDER = ["-I", "/app/datum-pdf-program.js", "-e", "__datum_pdf(std.in.readAsString()).then((json) => print(json));"];
+const RENDER = [
+  "-I",
+  "/app/datum-pdf-program.js",
+  "-e",
+  "__datum_pdf(std.in.readAsString()).then((json) => print(json));"
+];
 
 // The fonts the kernel draws the filled fields with when the standard 14 cannot show an answer.
 function font(id, family, weight, file) {
   return { id, family, weight, style: "normal", data: readFileSync(join("fonts", file)).toString("base64") };
 }
 
-const FONTS = [font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"), font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")];
+const FONTS = [
+  font("dejavu-sans", "sans-serif", 400, "DejaVuSans.ttf"),
+  font("dejavu-sans-bold", "sans-serif", 700, "DejaVuSans-Bold.ttf")
+];
 
 // What the Country select shows, resolved here: the layout's "{{country}}" writes the option's label.
-const COUNTRIES = [{ value: "CA", label: "Canada" }, { value: "US", label: "United States" }, { value: "MX", label: "Mexico" }];
+const COUNTRIES = [
+  { value: "CA", label: "Canada" },
+  { value: "US", label: "United States" },
+  { value: "MX", label: "Mexico" }
+];
 
 // What becomes of the filled fields. "editable" leaves them fields a reader may still change;
 // "readonly" locks each one the fill touched; "flatten" burns the values into the page and drops
@@ -121,9 +136,17 @@ app.post("/api/submissions/fill", async (req, res) => {
   const { submission } = req.body;
   const locale = submission.locale ?? "en";
   // The journey, if the answers came through one: the path is worked out again from the values (see journeyOf).
-  const context = { formId: FORM.id, form: FORM.root, values: submission.values, locale, journey: journeyOf(submission), optionSnapshot: { countries: COUNTRIES } };
+  const context = {
+    formId: FORM.id,
+    form: FORM.root,
+    values: submission.values,
+    locale,
+    journey: journeyOf(submission),
+    optionSnapshot: { countries: COUNTRIES }
+  };
   const outcome = JSON.parse(await qjs(VALIDATE, JSON.stringify(context), 5, 32 * 1024 * 1024));
-  if (outcome.errors.length > 0) {  // 422 with codes and fields, never text; the page's messages word them
+  if (outcome.errors.length > 0) {
+    // 422 with codes and fields, never text; the page's messages word them
     const errors = outcome.errors.map((e) => ({ field: e.componentId ?? null, code: e.code }));
     return res.status(422).json({ errors });
   }
@@ -133,17 +156,21 @@ app.post("/api/submissions/fill", async (req, res) => {
     form: FORM.root,
     // The template layout, inline, with this server's fill options: this server's choice, so no
     // layout's "when" is tried, and the bytes below are that layout's.
-    layout: { ...LAYOUT, options: { flatten: FIELDS === "flatten", readOnly: FIELDS === "readonly", appearances: "regenerate" } },
+    layout: {
+      ...LAYOUT,
+      options: { flatten: FIELDS === "flatten", readOnly: FIELDS === "readonly", appearances: "regenerate" }
+    },
     // The PDF to fill: the bytes the layout's source names, resolved by this server.
     template: { data: TEMPLATE },
     values: outcome.values,
-    locale,  // the language template texts resolve in: the country's name, here
+    locale, // the language template texts resolve in: the country's name, here
     optionSnapshot: { country: COUNTRIES },
     fonts: FONTS,
     // The only time and identity the program ever sees: the same request gives the same bytes.
     env: { createdAt: new Date().toISOString(), documentId: randomUUID() }
   });
-  if (!response.ok) {  // {"code": "template" | "font" | "internal", "message": ...}
+  if (!response.ok) {
+    // {"code": "template" | "font" | "internal", "message": ...}
     return res.status(500).json({ error: response.error });
   }
   // The fill report, one entry per mapped field: filled; cleared (no answer, or one a rule hid);
@@ -151,7 +178,11 @@ app.post("/api/submissions/fill", async (req, res) => {
   for (const field of response.fields) {
     console.info(`${field.status} ${field.pdfField} (${field.kind ?? "-"})`);
   }
-  res.set({ "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="customer-intake-filled.pdf"', "X-Page-Count": String(response.pageCount) });
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Disposition": 'attachment; filename="customer-intake-filled.pdf"',
+    "X-Page-Count": String(response.pageCount)
+  });
   res.send(Buffer.from(response.bytes, "base64"));
 });
 

@@ -144,7 +144,10 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
     this.drawList(query.trim() === "");
     const count = this.root.querySelector<HTMLElement>("[data-palette-count]");
     if (count) {
-      count.textContent = this.ranked.length === 0 ? this.words.text("palette.none") : this.words.plural("palette.commands", this.ranked.length);
+      count.textContent =
+        this.ranked.length === 0
+          ? this.words.text("palette.none")
+          : this.words.plural("palette.commands", this.ranked.length);
     }
   }
 
@@ -160,7 +163,10 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
         : this.ranked
             .map(({ command, matched }, index) => {
               const disabled = command.enabled ? !command.enabled() : false;
-              const where = empty && recent.has(command.id) ? this.words.text("palette.recent") : this.words.text(GROUP_LABELS[command.group]);
+              const where =
+                empty && recent.has(command.id)
+                  ? this.words.text("palette.recent")
+                  : this.words.text(GROUP_LABELS[command.group]);
               return `<li role="option" id="palette-option-${index}" class="palette-option" data-palette-option="${index}"
                   aria-selected="${index === this.active}"${disabled ? ' aria-disabled="true"' : ""}>
                   <span class="palette-label">${highlight(command.label, matched)}</span>
@@ -249,9 +255,13 @@ export class DatumBuilderPaletteElement extends HTMLElementBase {
         event.preventDefault();
         this.move(key === "ArrowDown" ? 1 : -1);
       } else if (key === "Home" || key === "End") {
-        if ((event.target as HTMLElement).dataset?.paletteInput !== undefined && (event as KeyboardEvent).ctrlKey !== true) {
+        if (
+          (event.target as HTMLElement).dataset?.paletteInput !== undefined &&
+          (event as KeyboardEvent).ctrlKey !== true
+        ) {
           event.preventDefault();
-          this.active = (key === "Home" ? this.firstEnabled(0, 1) : this.firstEnabled(this.ranked.length - 1, -1)) ?? this.active;
+          this.active =
+            (key === "Home" ? this.firstEnabled(0, 1) : this.firstEnabled(this.ranked.length - 1, -1)) ?? this.active;
           this.syncActive();
         }
       } else if (key === "Enter") {

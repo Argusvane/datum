@@ -9,9 +9,28 @@
  * rectangle with no border and no background, so nothing but its text shows over the page —
  * the PDF becomes fillable where the paper had a blank. Its value, if any, fills the field.
  */
-import { PDFCheckBox, PDFDict, PDFRef, PDFTextField, TextAlignment, degrees, type Color, type PDFDocument, type PDFForm, type PDFPage } from "@cantoo/pdf-lib";
+import {
+  PDFCheckBox,
+  PDFDict,
+  PDFRef,
+  PDFTextField,
+  TextAlignment,
+  degrees,
+  type Color,
+  type PDFDocument,
+  type PDFForm,
+  type PDFPage
+} from "@cantoo/pdf-lib";
 import { PDF_KERNEL_FALLBACKS } from "@argusvane/datum-engine/render";
-import type { PdfAreaReport, PdfBlock, PdfFillArea, PdfFontResource, PdfThemeColors, PdfTypography, PdfWarning } from "@argusvane/datum-engine/render";
+import type {
+  PdfAreaReport,
+  PdfBlock,
+  PdfFillArea,
+  PdfFontResource,
+  PdfThemeColors,
+  PdfTypography,
+  PdfWarning
+} from "@argusvane/datum-engine/render";
 import { FontSet } from "./fonts.js";
 import { measureFragment, translate, type Drawable, type LayoutContext } from "./layout.js";
 import { resolveLayoutSettings } from "./settings.js";
@@ -29,7 +48,11 @@ const EPSILON = 0.01;
  * No border, no background: pdf-lib paints white and black unless the keys are *present* and
  * empty (it tests `'key' in options`), so they are spelled out here rather than left out.
  */
-const NO_PAINT = { backgroundColor: undefined, borderColor: undefined, borderWidth: 0 } as unknown as { backgroundColor?: Color; borderColor?: Color; borderWidth: number };
+const NO_PAINT = { backgroundColor: undefined, borderColor: undefined, borderWidth: 0 } as unknown as {
+  backgroundColor?: Color;
+  borderColor?: Color;
+  borderWidth: number;
+};
 
 const ALIGNMENT: Record<PdfFillArea["draw"]["align"], TextAlignment> = {
   start: TextAlignment.Left,
@@ -151,7 +174,13 @@ function widgetBox(space: PageSpace, rect: { x: number; y: number; width: number
     case 90:
       return { x: user.x + user.width, y: user.y, width: rect.width, height: rect.height, rotate: degrees(90) };
     case 180:
-      return { x: user.x + user.width, y: user.y + user.height, width: rect.width, height: rect.height, rotate: degrees(180) };
+      return {
+        x: user.x + user.width,
+        y: user.y + user.height,
+        width: rect.width,
+        height: rect.height,
+        rotate: degrees(180)
+      };
     case 270:
       return { x: user.x, y: user.y + user.height, width: rect.width, height: rect.height, rotate: degrees(270) };
     default:
@@ -211,14 +240,31 @@ export async function drawAreas(
     const name = area.label ?? area.id;
     const page = pages[area.page - 1];
     if (!page) {
-      warnings.push({ code: "area.page", message: `Area "${name}" is on page ${area.page}, which the template does not have.` });
-      reports.push({ id: area.id, page: area.page, status: "missing", message: `The template has ${pages.length} page${pages.length === 1 ? "" : "s"}.` });
+      warnings.push({
+        code: "area.page",
+        message: `Area "${name}" is on page ${area.page}, which the template does not have.`
+      });
+      reports.push({
+        id: area.id,
+        page: area.page,
+        status: "missing",
+        message: `The template has ${pages.length} page${pages.length === 1 ? "" : "s"}.`
+      });
       continue;
     }
     if (area.field) {
       if (!form) {
-        warnings.push({ code: "area.field", message: `Area "${name}" asks for a field, but the document has no form to hold one.` });
-        reports.push({ id: area.id, page: area.page, status: "unsupported", field: area.field.name, message: "No form to hold the field." });
+        warnings.push({
+          code: "area.field",
+          message: `Area "${name}" asks for a field, but the document has no form to hold one.`
+        });
+        reports.push({
+          id: area.id,
+          page: area.page,
+          status: "unsupported",
+          field: area.field.name,
+          message: "No form to hold the field."
+        });
         continue;
       }
       const placed = placeAreaField(form, page, { ...area, field: area.field }, createdByName, warnings);
@@ -235,7 +281,9 @@ export async function drawAreas(
     const { rect, draw: style } = area;
     // Drawn on the page as it is shown (cropped, turned), like the designer's viewer shows it.
     const space = pageSpace(page);
-    const draw: DrawContext = space.identity ? drawBase : { ...drawBase, space: { height: space.height, matrix: space.matrix } };
+    const draw: DrawContext = space.identity
+      ? drawBase
+      : { ...drawBase, space: { height: space.height, matrix: space.matrix } };
     const padding = style.padding;
     const inner = { width: Math.max(1, rect.width - 2 * padding), height: Math.max(0, rect.height - 2 * padding) };
 
@@ -245,9 +293,18 @@ export async function drawAreas(
         continue;
       }
       const side = Math.min(inner.width, inner.height);
-      const box = { x: rect.x + (rect.width - side) / 2, y: rect.y + (rect.height - side) / 2, width: side, height: side };
+      const box = {
+        x: rect.x + (rect.width - side) / 2,
+        y: rect.y + (rect.height - side) / 2,
+        width: side,
+        height: side
+      };
       tagging?.markContent(page, "P");
-      drawDrawables(page, [{ kind: "checkmark", rect: box, checked: true, color: style.color ?? "", border: false }], draw);
+      drawDrawables(
+        page,
+        [{ kind: "checkmark", rect: box, checked: true, color: style.color ?? "", border: false }],
+        draw
+      );
       tagging?.closeContent();
       reports.push({ id: area.id, page: area.page, status: "filled" });
       continue;
@@ -287,8 +344,16 @@ export async function drawAreas(
     drawDrawables(page, translate(drawables, rect.x + padding, rect.y + padding + dy), draw, rect);
     tagging?.closeContent();
     if (overflow) {
-      warnings.push({ code: "area.overflow", message: `Area "${name}" on page ${area.page} holds more than its box; the rest is clipped.` });
-      reports.push({ id: area.id, page: area.page, status: "overflow", message: "The value did not fit; it was clipped at the box's edge." });
+      warnings.push({
+        code: "area.overflow",
+        message: `Area "${name}" on page ${area.page} holds more than its box; the rest is clipped.`
+      });
+      reports.push({
+        id: area.id,
+        page: area.page,
+        status: "overflow",
+        message: "The value did not fit; it was clipped at the box's edge."
+      });
     } else {
       reports.push({ id: area.id, page: area.page, status: "filled" });
     }

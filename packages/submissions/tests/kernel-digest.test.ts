@@ -15,11 +15,22 @@ import {
  * with keys where code-unit order and ICU collation part, and for a signed wrapper.
  */
 
-const form: ComponentNode = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "fullName", type: "text", configuration: {} }] } };
+const form: ComponentNode = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "fullName", type: "text", configuration: {} }] }
+};
 
 const envelope = {
-  versionContext: { form: { id: "contact", version: "1.0.0" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } },
-  submission: { locale: "fr", values: { fullName: "Zoë", B: 1, a: 2, a_b: 3, ab: 4, "a-b": 5, "\u{1F600}": 6, "�": 7, "10": 8, "2": 9 } }
+  versionContext: {
+    form: { id: "contact", version: "1.0.0" },
+    client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+  },
+  submission: {
+    locale: "fr",
+    values: { fullName: "Zoë", B: 1, a: 2, a_b: 3, ab: 4, "a-b": 5, "\u{1F600}": 6, "�": 7, "10": 8, "2": 9 }
+  }
 };
 
 const wrapper = {
@@ -46,7 +57,10 @@ describe("inspectDocument finds a stored record by its digest", () => {
   it("names the record holding the same document, and none for another", async () => {
     const INTAKE: FormDefinition = { id: "intake", version: "1.0.0", schemaVersion: "1.0.0", root: form };
     const envelopeOf = (values: Record<string, unknown>) => ({
-      versionContext: { form: { id: "intake", version: "1.0.0" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" } },
+      versionContext: {
+        form: { id: "intake", version: "1.0.0" },
+        client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" }
+      },
       submission: { locale: "en", values }
     });
     const store = new InMemorySubmissionStore();
@@ -59,7 +73,10 @@ describe("inspectDocument finds a stored record by its digest", () => {
     const same = await service.inspectDocument({ kind: "json", text: JSON.stringify(document) });
     expect(same).toMatchObject({ recordId: record.id, digest: submissionDigest(document) });
 
-    const stranger = await service.inspectDocument({ kind: "json", text: JSON.stringify(envelopeOf({ fullName: "Ada", B: 2 })) });
+    const stranger = await service.inspectDocument({
+      kind: "json",
+      text: JSON.stringify(envelopeOf({ fullName: "Ada", B: 2 }))
+    });
     expect(stranger.recordId).toBeUndefined();
   });
 });

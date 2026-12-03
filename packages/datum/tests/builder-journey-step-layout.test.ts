@@ -54,14 +54,19 @@ async function onJourneys(): Promise<DatumFormBuilderElement> {
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 const wrap = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>(".wrap")!;
-const canvas = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
-const sheet = (element: DatumFormBuilderElement): ShadowRoot | null | undefined => canvas(element).querySelector("datum-form-renderer")?.shadowRoot;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector(".body > datum-builder-properties")!.shadowRoot!;
+const canvas = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
+const sheet = (element: DatumFormBuilderElement): ShadowRoot | null | undefined =>
+  canvas(element).querySelector("datum-form-renderer")?.shadowRoot;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector(".body > datum-builder-properties")!.shadowRoot!;
 const firstTab = (element: DatumFormBuilderElement): string | undefined =>
   inspector(element).querySelector<HTMLElement>('[data-inspector-tab="properties"]')?.textContent?.trim();
 
 function viewButton(element: DatumFormBuilderElement, view: "map" | "step"): HTMLElement {
-  return shell(element).querySelector<HTMLElement>(`[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`)!;
+  return shell(element).querySelector<HTMLElement>(
+    `[data-mode-actions] [data-journey-views] [data-journey-view="${view}"]`
+  )!;
 }
 
 async function toStep(element: DatumFormBuilderElement): Promise<void> {
@@ -72,13 +77,16 @@ async function toStep(element: DatumFormBuilderElement): Promise<void> {
 /** Shows the step written as `pageId` and selects it on the journey's controller. */
 async function showStep(element: DatumFormBuilderElement, pageId: string): Promise<string> {
   const controller = element.journeyMode!.controller;
-  const node = controller.snapshot().children!.pages!.find((page) => (page.configuration as { pageId?: string }).pageId === pageId)!;
+  const node = controller
+    .snapshot()
+    .children!.pages!.find((page) => (page.configuration as { pageId?: string }).pageId === pageId)!;
   controller.select(node.id);
   await until(() => controller.selectedComponentId() === node.id);
   return node.id;
 }
 
-const emptyPrompt = (element: DatumFormBuilderElement): HTMLElement => canvas(element).querySelector<HTMLElement>("[data-canvas-empty-root]")!;
+const emptyPrompt = (element: DatumFormBuilderElement): HTMLElement =>
+  canvas(element).querySelector<HTMLElement>("[data-canvas-empty-root]")!;
 const hintTexts = (element: DatumFormBuilderElement): string[] =>
   [...(sheet(element)?.querySelectorAll<HTMLElement>(".db-empty") ?? [])].map((hint) => hint.textContent!.trim());
 
@@ -89,8 +97,12 @@ describe("the Journeys workspace's Step view and shell", () => {
     const element = await onJourneys();
     const styles = [...shell(element).querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
     // The rule the geometry rests on: the room is worked out on the body from each drawer's reach, the canvas takes it as its margins.
-    expect(styles).toContain('.wrap[data-workspace="journeys"][data-drawer-open]:not([data-surface]):not([data-overview]):not([data-trying]):not([data-narrow]):not([data-phone]) .body');
-    expect(styles).toContain("--shell-step-start: calc(min(var(--db-side-w), calc(100% - var(--db-strip-w) - 3 * var(--db-gap) - 48px)) + var(--db-gap));");
+    expect(styles).toContain(
+      '.wrap[data-workspace="journeys"][data-drawer-open]:not([data-surface]):not([data-overview]):not([data-trying]):not([data-narrow]):not([data-phone]) .body'
+    );
+    expect(styles).toContain(
+      "--shell-step-start: calc(min(var(--db-side-w), calc(100% - var(--db-strip-w) - 3 * var(--db-gap) - 48px)) + var(--db-gap));"
+    );
     expect(styles).toContain("margin-inline: var(--shell-step-start, 0px) var(--shell-step-end, 0px);");
 
     // On the map (a surface) the rule does not hold: the map keeps the shell's drawer contract.

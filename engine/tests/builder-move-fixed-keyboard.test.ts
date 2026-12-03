@@ -11,15 +11,37 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
  */
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() },
-  { type: "widget", version: "1.0.0", fixed: true, createDefault: () => ({ id: "widget", type: "widget", configuration: {} }), capabilities: [] } as ComponentDefinition
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  },
+  {
+    type: "widget",
+    version: "1.0.0",
+    fixed: true,
+    createDefault: () => ({ id: "widget", type: "widget", configuration: {} }),
+    capabilities: []
+  } as ComponentDefinition
 ];
 const root = (): ComponentNode => ({
   id: "root",
   type: "form",
   configuration: {},
-  children: { content: [{ id: "a", type: "text", configuration: { label: "a" } }, { id: "w1", type: "widget", configuration: {} }] }
+  children: {
+    content: [
+      { id: "a", type: "text", configuration: { label: "a" } },
+      { id: "w1", type: "widget", configuration: {} }
+    ]
+  }
 });
 const make = () => new BuilderController({ initialRoot: root(), componentDefinitions: DEFS });
 const order = (c: BuilderController) => (c.snapshot().children?.content ?? []).map((node) => node.id);

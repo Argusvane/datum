@@ -25,7 +25,12 @@ const DEFS: ComponentDefinition[] = [
   holder("form"),
   holder("container"),
   holder("dataGrid"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: {} }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: {} }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 function make(qtyRules: Record<string, string> = { requiredWhen: 'row.sku != ""' }): BuilderController {
@@ -35,7 +40,12 @@ function make(qtyRules: Record<string, string> = { requiredWhen: 'row.sku != ""'
     configuration: {},
     children: {
       content: [
-        { id: "applicant", type: "container", configuration: {}, children: { content: [{ id: "email", type: "text", configuration: {} }] } },
+        {
+          id: "applicant",
+          type: "container",
+          configuration: {},
+          children: { content: [{ id: "email", type: "text", configuration: {} }] }
+        },
         {
           id: "items",
           type: "dataGrid",
@@ -153,7 +163,11 @@ describe("a data key edit moves what reads the data, in one step", () => {
       expect(qtyRules(ctrl), key).toEqual({ requiredWhen: 'row.code_key != ""' });
       // The rename carries where the field's own data went, and so does the move the new id alone
       // does not explain, for the readers that follow by value path.
-      expect(changes.at(-1)?.renamed).toMatchObject({ from: "sku", to: "code", dataPath: { from: `items[].${key ?? "sku"}`, to: "items[].code_key" } });
+      expect(changes.at(-1)?.renamed).toMatchObject({
+        from: "sku",
+        to: "code",
+        dataPath: { from: `items[].${key ?? "sku"}`, to: "items[].code_key" }
+      });
       expect(changes.at(-1)?.dataMoved).toEqual([{ from: `items[].${key ?? "sku"}`, to: "items[].code_key" }]);
       ctrl.undo();
       expect(qtyRules(ctrl), key).toEqual({ requiredWhen: rule });
@@ -247,7 +261,12 @@ describe("the rules inside a row read by key, so they follow the key and never t
                 collection: { collectionPath: "items" },
                 children: {
                   content: [
-                    { id: "address", type: "container", configuration: {}, children: { content: [{ id: "city", type: "text", configuration: {} }] } },
+                    {
+                      id: "address",
+                      type: "container",
+                      configuration: {},
+                      children: { content: [{ id: "city", type: "text", configuration: {} }] }
+                    },
                     { id: "qty", type: "text", configuration: {}, rules: { requiredWhen: 'row.address.city != ""' } }
                   ]
                 }
@@ -270,8 +289,13 @@ describe("the rules inside a row read by key, so they follow the key and never t
 
 describe("the follow-ups' rewrites", () => {
   it("renameRowKeysInRuleSource touches row reads of the keys only, each read once", () => {
-    expect(renameRowKeysInRuleSource('row.sku != "" and sku = 1 and row.skus = 2', [{ from: "sku", to: "code" }])).toBe('row.code != "" and sku = 1 and row.skus = 2');
-    expect(renameRowKeysInRuleSource({ formula: "row.sku", run: "server" }, [{ from: "sku", to: "code" }])).toEqual({ formula: "row.code", run: "server" });
+    expect(renameRowKeysInRuleSource('row.sku != "" and sku = 1 and row.skus = 2', [{ from: "sku", to: "code" }])).toBe(
+      'row.code != "" and sku = 1 and row.skus = 2'
+    );
+    expect(renameRowKeysInRuleSource({ formula: "row.sku", run: "server" }, [{ from: "sku", to: "code" }])).toEqual({
+      formula: "row.code",
+      run: "server"
+    });
     expect(
       renameRowKeysInRuleSource('row.sku = "a" and row.qty = "b"', [
         { from: "sku", to: "qty" },
@@ -300,20 +324,39 @@ describe("the follow-ups' rewrites", () => {
   });
 
   it("moveValuePathsInTests follows indexed paths and a row key of the moved collection", () => {
-    const tests = { scenarios: [{ id: "t", source: 'test "rows"\n  add row to items with sku = "A"\n  set items[0].sku = "B"\n  expect items[0].sku = "B"\n' }] };
+    const tests = {
+      scenarios: [
+        {
+          id: "t",
+          source:
+            'test "rows"\n  add row to items with sku = "A"\n  set items[0].sku = "B"\n  expect items[0].sku = "B"\n'
+        }
+      ]
+    };
     const next = moveValuePathsInTests(tests, [{ from: "items[].sku", to: "items[].code" }], []);
-    expect(next?.scenarios[0]?.source).toBe('test "rows"\n  add row to items with code = "A"\n  set items[0].code = "B"\n  expect items[0].code = "B"\n');
+    expect(next?.scenarios[0]?.source).toBe(
+      'test "rows"\n  add row to items with code = "A"\n  set items[0].code = "B"\n  expect items[0].code = "B"\n'
+    );
     expect(moveValuePathsInTests(tests, [{ from: "other", to: "else" }], [])).toBeUndefined();
   });
 
   it("moveValuePathsInTests follows a row key whose grid moved in the same edit, as the row's rules do", () => {
-    const tests = { scenarios: [{ id: "t", source: 'test "rows"\n  add row to items with sku = "A"\n  expect items[0].sku = "A"\n' }] };
+    const tests = {
+      scenarios: [{ id: "t", source: 'test "rows"\n  add row to items with sku = "A"\n  expect items[0].sku = "A"\n' }]
+    };
     const moves = [
       { from: "items", to: "lines" },
       { from: "items[].sku", to: "lines[].code" }
     ];
-    expect(moveValuePathsInTests(tests, moves, [])?.scenarios[0]?.source).toBe('test "rows"\n  add row to lines with code = "A"\n  expect lines[0].code = "A"\n');
-    expect(rowKeyMoveOf(moves[1]!)).toEqual({ collection: "lines", collectionBefore: "items", from: "sku", to: "code" });
+    expect(moveValuePathsInTests(tests, moves, [])?.scenarios[0]?.source).toBe(
+      'test "rows"\n  add row to lines with code = "A"\n  expect lines[0].code = "A"\n'
+    );
+    expect(rowKeyMoveOf(moves[1]!)).toEqual({
+      collection: "lines",
+      collectionBefore: "items",
+      from: "sku",
+      to: "code"
+    });
     expect(renameRowKeysInRuleSource('row.sku != ""', [{ from: "sku", to: "code" }])).toBe('row.code != ""');
   });
 
@@ -327,7 +370,15 @@ describe("the follow-ups' rewrites", () => {
   });
 
   it("moveValuePathsInTests applies the moves of one edit as one map, so a swap stays a swap", () => {
-    const tests = { scenarios: [{ id: "t", source: 'test "rows"\n  add row to items with sku = "A", qty = "B"\n  set items[0].sku = "C"\n  expect items[0].qty = "B"\n' }] };
+    const tests = {
+      scenarios: [
+        {
+          id: "t",
+          source:
+            'test "rows"\n  add row to items with sku = "A", qty = "B"\n  set items[0].sku = "C"\n  expect items[0].qty = "B"\n'
+        }
+      ]
+    };
     const next = moveValuePathsInTests(
       tests,
       [
@@ -336,6 +387,8 @@ describe("the follow-ups' rewrites", () => {
       ],
       []
     );
-    expect(next?.scenarios[0]?.source).toBe('test "rows"\n  add row to items with qty = "A", sku = "B"\n  set items[0].qty = "C"\n  expect items[0].sku = "B"\n');
+    expect(next?.scenarios[0]?.source).toBe(
+      'test "rows"\n  add row to items with qty = "A", sku = "B"\n  set items[0].qty = "C"\n  expect items[0].sku = "B"\n'
+    );
   });
 });

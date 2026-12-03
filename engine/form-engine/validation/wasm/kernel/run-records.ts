@@ -47,7 +47,9 @@ export function kernelKindsSlot(kinds: unknown): string {
 export function kernelCreateLog(threshold: unknown): KernelLog {
   const ranks: Record<string, number> = { debug: 10, info: 20, warn: 30, error: 40, off: 99 };
   const level: ValidationLogThreshold =
-    typeof threshold === "string" && kernelOwn(ranks, threshold) !== undefined ? (threshold as ValidationLogThreshold) : "warn";
+    typeof threshold === "string" && kernelOwn(ranks, threshold) !== undefined
+      ? (threshold as ValidationLogThreshold)
+      : "warn";
   const floor = ranks[level] as number;
   const log: KernelLog = {
     level,
@@ -81,7 +83,9 @@ export function kernelCreateLog(threshold: unknown): KernelLog {
           kept = { truncated: true, size: size === Infinity ? null : size };
         }
       }
-      log.entries.push(kept === undefined ? { level: entryLevel, message: text } : { level: entryLevel, message: text, data: kept });
+      log.entries.push(
+        kept === undefined ? { level: entryLevel, message: text } : { level: entryLevel, message: text, data: kept }
+      );
     },
     debug(message, data) {
       log.write("debug", message, data);
@@ -102,7 +106,9 @@ export function kernelCreateLog(threshold: unknown): KernelLog {
 /** The entries a run kept, with one closing warning when the cap dropped any. */
 export function kernelFinishLog(log: KernelLog): ValidationLogEntry[] {
   if (log.dropped > 0) {
-    return log.entries.concat([{ level: "warn", message: "run log truncated", data: { kept: log.entries.length, dropped: log.dropped } }]);
+    return log.entries.concat([
+      { level: "warn", message: "run log truncated", data: { kept: log.entries.length, dropped: log.dropped } }
+    ]);
   }
   return log.entries;
 }
@@ -121,7 +127,9 @@ export function kernelFrozenCopy(value: unknown): unknown {
     return value;
   }
   const top: object = Array.isArray(value) ? [] : {};
-  const stack: Array<{ from: Record<string, unknown>; to: object }> = [{ from: value as Record<string, unknown>, to: top }];
+  const stack: Array<{ from: Record<string, unknown>; to: object }> = [
+    { from: value as Record<string, unknown>, to: top }
+  ];
   const copies: object[] = [];
   while (stack.length > 0) {
     const item = stack.pop() as { from: Record<string, unknown>; to: object };
@@ -156,7 +164,12 @@ export function kernelValidatorErrorsCopy(listed: unknown[]): unknown[] | undefi
   const maxDepth = 32;
   let budget = 100000;
   const root: unknown[] = [];
-  const stack: Array<{ from: unknown; into: unknown[] | Record<string, unknown>; key: string | number; depth: number }> = [];
+  const stack: Array<{
+    from: unknown;
+    into: unknown[] | Record<string, unknown>;
+    key: string | number;
+    depth: number;
+  }> = [];
   const length = listed.length;
   // Each list or record is weighed before any of its members is read or held, so an answer far
   // past the bound (a sparse list of millions of slots) costs nothing to refuse.
@@ -171,7 +184,12 @@ export function kernelValidatorErrorsCopy(listed: unknown[]): unknown[] | undefi
     if (budget < 0) {
       return undefined;
     }
-    const item = stack.pop() as { from: unknown; into: unknown[] | Record<string, unknown>; key: string | number; depth: number };
+    const item = stack.pop() as {
+      from: unknown;
+      into: unknown[] | Record<string, unknown>;
+      key: string | number;
+      depth: number;
+    };
     const from = item.from;
     let copy: unknown = from;
     if (from !== null && typeof from === "object") {
@@ -199,7 +217,12 @@ export function kernelValidatorErrorsCopy(listed: unknown[]): unknown[] | undefi
         }
         for (let k = 0; k < keys.length; k += 1) {
           const key = keys[k] as string;
-          Object.defineProperty(record, key, { value: undefined, writable: true, enumerable: true, configurable: true });
+          Object.defineProperty(record, key, {
+            value: undefined,
+            writable: true,
+            enumerable: true,
+            configurable: true
+          });
           stack.push({ from: (from as Record<string, unknown>)[key], into: record, key, depth: item.depth + 1 });
         }
         copy = record;
@@ -208,7 +231,12 @@ export function kernelValidatorErrorsCopy(listed: unknown[]): unknown[] | undefi
     if (Array.isArray(item.into)) {
       item.into[item.key as number] = copy;
     } else {
-      Object.defineProperty(item.into, item.key as string, { value: copy, writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(item.into, item.key as string, {
+        value: copy,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
     }
   }
   return root;
@@ -236,7 +264,12 @@ export function kernelValidatorFault(result: unknown): string | undefined {
   }
   for (let at = 0; at < errors.length; at += 1) {
     const entry: unknown = errors[at];
-    if (entry === null || typeof entry !== "object" || Array.isArray(entry) || typeof (entry as { code?: unknown }).code !== "string") {
+    if (
+      entry === null ||
+      typeof entry !== "object" ||
+      Array.isArray(entry) ||
+      typeof (entry as { code?: unknown }).code !== "string"
+    ) {
       return "returned an error entry without a string code (entry " + at + ")";
     }
   }

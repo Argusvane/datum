@@ -51,7 +51,11 @@ export interface RunSuiteOptions {
 }
 
 /** Which vectors a `--only` / `--skip` pair selects, in catalogue order. */
-export function selectVectors(vectors: readonly Vector[], only: readonly string[] = [], skip: readonly string[] = []): Vector[] {
+export function selectVectors(
+  vectors: readonly Vector[],
+  only: readonly string[] = [],
+  skip: readonly string[] = []
+): Vector[] {
   return vectors.filter((vector) => {
     if (only.length > 0 && !only.some((selector) => matchesSelector(vector, selector))) {
       return false;
@@ -143,7 +147,8 @@ export async function runSuite(options: RunSuiteOptions): Promise<Report> {
   const finishedAt = new Date();
   const decision = decideVerdict(results, {
     failOn: options.failOn ?? "fail",
-    inconclusive: programReport.startupError !== null ? [`the program did not start: ${programReport.startupError}`] : []
+    inconclusive:
+      programReport.startupError !== null ? [`the program did not start: ${programReport.startupError}`] : []
   });
   return {
     schemaVersion: 1,
@@ -188,7 +193,9 @@ function gitCommit(): string | null {
     return fromEnv;
   }
   try {
-    const out = execFileSync("git", ["rev-parse", "HEAD"], { stdio: ["ignore", "pipe", "ignore"], timeout: 2000 }).toString().trim();
+    const out = execFileSync("git", ["rev-parse", "HEAD"], { stdio: ["ignore", "pipe", "ignore"], timeout: 2000 })
+      .toString()
+      .trim();
     return /^[0-9a-f]{40}$/.test(out) ? out : null;
   } catch {
     return null;

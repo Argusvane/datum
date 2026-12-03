@@ -22,10 +22,34 @@ export const ACME_PDF_THEME: PdfThemeDefinition = {
   label: "Acme Design System",
   assets: {
     fonts: [
-      { family: "Acme Sans", weight: 400, style: "normal", file: "acme-fonts/pdf/acme-sans-400.ttf", coverage: ["Latn"] },
-      { family: "Acme Sans", weight: 400, style: "italic", file: "acme-fonts/pdf/acme-sans-400-italic.ttf", coverage: ["Latn"] },
-      { family: "Acme Sans", weight: 700, style: "normal", file: "acme-fonts/pdf/acme-sans-700.ttf", coverage: ["Latn"] },
-      { family: "Acme Display", weight: 700, style: "normal", file: "acme-fonts/pdf/acme-display-700.ttf", coverage: ["Latn"] }
+      {
+        family: "Acme Sans",
+        weight: 400,
+        style: "normal",
+        file: "acme-fonts/pdf/acme-sans-400.ttf",
+        coverage: ["Latn"]
+      },
+      {
+        family: "Acme Sans",
+        weight: 400,
+        style: "italic",
+        file: "acme-fonts/pdf/acme-sans-400-italic.ttf",
+        coverage: ["Latn"]
+      },
+      {
+        family: "Acme Sans",
+        weight: 700,
+        style: "normal",
+        file: "acme-fonts/pdf/acme-sans-700.ttf",
+        coverage: ["Latn"]
+      },
+      {
+        family: "Acme Display",
+        weight: 700,
+        style: "normal",
+        file: "acme-fonts/pdf/acme-display-700.ttf",
+        coverage: ["Latn"]
+      }
     ]
   },
   pdf: {

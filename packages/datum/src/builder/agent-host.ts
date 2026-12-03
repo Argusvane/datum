@@ -293,7 +293,11 @@ class BuilderAgentUi {
     }
     for (const selector of ["[data-redo]", "[data-undo]", "[data-file-menu]"]) {
       const target = shellRoot.querySelector<HTMLElement>(selector);
-      if (target === null || (target instanceof HTMLButtonElement && target.disabled) || target.closest("[hidden]") !== null) {
+      if (
+        target === null ||
+        (target instanceof HTMLButtonElement && target.disabled) ||
+        target.closest("[hidden]") !== null
+      ) {
         continue;
       }
       target.focus();
@@ -442,7 +446,8 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
     mode: () => wrapper.mode,
     panel: () => wrapper.builder?.panel,
     panelOff: (id) => wrapper.builder?.panelHidden(id) ?? true,
-    panelMovesWorkspace: (id) => wrapper.builder?.panelWorkspaceTarget(id as NonNullable<typeof wrapper.builder.panel>) !== undefined,
+    panelMovesWorkspace: (id) =>
+      wrapper.builder?.panelWorkspaceTarget(id as NonNullable<typeof wrapper.builder.panel>) !== undefined,
     setPanel(id) {
       const shell = wrapper.builder;
       if (shell !== undefined) {
@@ -531,7 +536,9 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
         // panel...): light-DOM children of the wrapper, which `inert` reaches through the flat
         // tree and blurs, while the wrapper's shadow root reports no active element for them.
         const active = document.activeElement;
-        const inBuilder = wrapper.shadowRoot?.activeElement != null || (active !== null && active !== wrapper && wrapper.contains(active));
+        const inBuilder =
+          wrapper.shadowRoot?.activeElement != null ||
+          (active !== null && active !== wrapper && wrapper.contains(active));
         const takeFocus = state.resumed !== true && (inBuilder || active === null || active === document.body);
         // An open session is the banner's account of the work: no notice row beside it.
         view.clearNotice();
@@ -552,7 +559,10 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
       }
       const buttons: HTMLButtonElement[] = [];
       const dismiss = view.dismissButton(state.onDismiss);
-      const line = state.paused === true ? text.text("agent.session.paused") : text.text("agent.session.ended", { summary: state.summary ?? "" });
+      const line =
+        state.paused === true
+          ? text.text("agent.session.paused")
+          : text.text("agent.session.ended", { summary: state.summary ?? "" });
       if (onUndoAll !== undefined && state.undoAvailable > 0) {
         const undoAll = button("undo-all", text.text("agent.undoAll", { count: state.undoAvailable }), () => {
           // The person is on Undo all: their place moves to Dismiss before the button goes. The
@@ -636,7 +646,11 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
       // option's own locales, so the agent names the button the person can see. The option's
       // label is host data: the host's catalog does not reach it.
       const locale = wrapper.agentPdfLocale() ?? "en";
-      return offered.map((option) => ({ templateId: option.id, label: resolveLocalizedText(option.label, locale) ?? option.id, source: option.source }));
+      return offered.map((option) => ({
+        templateId: option.id,
+        label: resolveLocalizedText(option.label, locale) ?? option.id,
+        source: option.source
+      }));
     },
     triedRuntimeForPdf: () => wrapper.agentTriedRuntime(),
     hostRuntimeForPdf: () => wrapper.agentSampleRuntime(),
@@ -663,7 +677,9 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
       runtime: () => parts.triedRuntime(),
       typed() {
         const state = parts.triedRuntime()?.state();
-        return state === undefined ? { values: {}, dirty: new Set<string>() } : { values: { ...state.values }, dirty: new Set(state.dirty) };
+        return state === undefined
+          ? { values: {}, dirty: new Set<string>() }
+          : { values: { ...state.values }, dirty: new Set(state.dirty) };
       },
       where() {
         const workspace = wrapper.workspace;
@@ -706,7 +722,10 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
       return Promise.resolve({ status: "opened" });
     }
     if (leaveHeld(shell.activeController)) {
-      return Promise.resolve({ status: "failed", message: "Edits the person has not applied hold the page where it is." });
+      return Promise.resolve({
+        status: "failed",
+        message: "Edits the person has not applied hold the page where it is."
+      });
     }
     return new Promise<SelectDocumentOutcome>((resolve) => {
       let done = false;
@@ -729,7 +748,10 @@ export function elementBuilderHost(wrapper: DatumFormBuilderElement): BuilderToo
       const failed = (event: Event): void => {
         const detail = (event as CustomEvent<{ mode?: string; error?: unknown }>).detail;
         if (detail?.mode === side) {
-          finish({ status: "failed", message: detail.error instanceof Error ? detail.error.message : String(detail.error) });
+          finish({
+            status: "failed",
+            message: detail.error instanceof Error ? detail.error.message : String(detail.error)
+          });
         }
       };
       const timer = setTimeout(() => finish({ status: "timeout" }), AGENT_DOCUMENT_WAIT_MS);

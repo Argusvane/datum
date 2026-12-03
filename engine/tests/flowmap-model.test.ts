@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { checkJourneyTree, findingsSummary, indexJourneyTree } from "../form-engine/builder/journey-designer/journey-checks.js";
+import {
+  checkJourneyTree,
+  findingsSummary,
+  indexJourneyTree
+} from "../form-engine/builder/journey-designer/journey-checks.js";
 import { indexJourneyForm, pageName } from "../form-engine/builder/journey-designer/journey-components.js";
-import { JOURNEY_PAGES_SLOT, JOURNEY_ROUTE_TYPE, JOURNEY_ROUTES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
+import {
+  JOURNEY_PAGES_SLOT,
+  JOURNEY_ROUTE_TYPE,
+  JOURNEY_ROUTES_SLOT
+} from "../form-engine/builder/journey-designer/journey-mode-model.js";
 import { treeFromJourney } from "../form-engine/builder/journey-designer/journey-tree.js";
 import {
   journeyMapEdgeId,
@@ -84,7 +92,11 @@ function viewOf(tree: ComponentNode, journeyId = "apply", form: ComponentNode = 
   return { tree, index: indexJourneyTree(tree), check: checkJourneyTree(form, tree, journeyId) };
 }
 
-function graphOf(input: Journey | ComponentNode, previous?: JourneyMapGraph, form: ComponentNode = FORM): { view: JourneyMapSource; graph: JourneyMapGraph } {
+function graphOf(
+  input: Journey | ComponentNode,
+  previous?: JourneyMapGraph,
+  form: ComponentNode = FORM
+): { view: JourneyMapSource; graph: JourneyMapGraph } {
   const tree = "pages" in input ? treeFromJourney(input as Journey) : (input as ComponentNode);
   const view = viewOf(tree, "apply", form);
   const flow = view.check.journey !== undefined ? journeyFlow(view.check.journey) : undefined;
@@ -118,7 +130,10 @@ const APPLY: Journey = {
       id: "about",
       title: "About you",
       components: ["name", "method"],
-      routes: [{ when: eq("method", "post"), to: "address" }, { when: CUSTOM, to: "contact" }]
+      routes: [
+        { when: eq("method", "post"), to: "address" },
+        { when: CUSTOM, to: "contact" }
+      ]
     },
     { id: "contact", title: "Email", components: ["email"], routes: [{ to: "$end" }] },
     { id: "address", title: "Address", components: ["post"] },
@@ -147,14 +162,24 @@ describe("journeyMapGraph", () => {
     expect(pages(graph).map((page) => [page.item, page.select, page.number, page.pageId])).toEqual(
       view.index.pages.map((entry) => [entry.nodeId, entry.nodeId, entry.number, entry.pageId])
     );
-    const [start, end] = [graph.nodes[0] as JourneyMapTerminal, graph.nodes[graph.nodes.length - 1] as JourneyMapTerminal];
+    const [start, end] = [
+      graph.nodes[0] as JourneyMapTerminal,
+      graph.nodes[graph.nodes.length - 1] as JourneyMapTerminal
+    ];
     expect([start.select, start.item, end.select, end.item]).toEqual([view.tree.id, "$start", view.tree.id, "$end"]);
     // Route chips carry the route's node id; every way out leaves its step's box and goes to its
     // target's box. No step is passed over: no step has a line of its own for that.
     const routeEdge = edge(graph, "route:journey-page_3:0");
-    expect(routeEdge).toMatchObject({ from: "page:journey-page_3", to: "page:journey-page_5", select: routeNodes(view.tree, 2)[0]!.id });
+    expect(routeEdge).toMatchObject({
+      from: "page:journey-page_3",
+      to: "page:journey-page_5",
+      select: routeNodes(view.tree, 2)[0]!.id
+    });
     expect(routeEdge.label?.item).toBe(routeNodes(view.tree, 2)[0]!.id);
-    expect(edge(graph, "next:journey-page_1")).toMatchObject({ from: "page:journey-page_1", to: "page:journey-page_2" });
+    expect(edge(graph, "next:journey-page_1")).toMatchObject({
+      from: "page:journey-page_1",
+      to: "page:journey-page_2"
+    });
     expect(edge(graph, "next:journey-page_5").to).toBe("page:journey-page_6");
     // The last step's question may hide; it still goes on to End by its fall-through, as any step.
     expect(edge(graph, "next:journey-page_6")).toMatchObject({ from: "page:journey-page_6", to: "$end", kind: "next" });
@@ -181,7 +206,9 @@ describe("journeyMapGraph", () => {
     const renamed = structuredClone(APPLY);
     renamed.pages[0]!.title = "Who can apply";
     renamed.pages[2]!.routes![0]!.when = eq("method", "mail");
-    expect(graphOf(renamed).graph.edges.map((candidate) => candidate.key)).toEqual(graph.edges.map((candidate) => candidate.key));
+    expect(graphOf(renamed).graph.edges.map((candidate) => candidate.key)).toEqual(
+      graph.edges.map((candidate) => candidate.key)
+    );
   });
 
   it("names a route by its written position, not its node: reordered, the same id names the other route", () => {
@@ -190,7 +217,15 @@ describe("journeyMapGraph", () => {
     const tree = treeFromJourney({
       id: "apply",
       pages: [
-        { id: "ask", title: "Ask", components: ["method"], routes: [{ when: eq("method", "phone"), to: "c" }, { when: eq("method", "post"), to: "d" }] },
+        {
+          id: "ask",
+          title: "Ask",
+          components: ["method"],
+          routes: [
+            { when: eq("method", "phone"), to: "c" },
+            { when: eq("method", "post"), to: "d" }
+          ]
+        },
         { id: "b", title: "B", components: ["name"] },
         { id: "c", title: "C", components: ["email"] },
         { id: "d", title: "D", components: ["age"] }
@@ -198,12 +233,21 @@ describe("journeyMapGraph", () => {
     });
     const [first, second] = routeNodes(tree, 0).map((route) => route.id);
     const before = graphOf(tree).graph;
-    expect([edge(before, "route:journey-page_1:0").label?.item, edge(before, "route:journey-page_1:0").to]).toEqual([first, "page:journey-page_3"]);
+    expect([edge(before, "route:journey-page_1:0").label?.item, edge(before, "route:journey-page_1:0").to]).toEqual([
+      first,
+      "page:journey-page_3"
+    ]);
     // The two routes swapped in the tree, their node ids kept.
     pageNode(tree, 0).children![JOURNEY_ROUTES_SLOT]!.reverse();
     const after = graphOf(tree).graph;
-    expect([edge(after, "route:journey-page_1:0").label?.item, edge(after, "route:journey-page_1:0").to]).toEqual([second, "page:journey-page_4"]);
-    expect([edge(after, "route:journey-page_1:1").label?.item, edge(after, "route:journey-page_1:1").to]).toEqual([first, "page:journey-page_3"]);
+    expect([edge(after, "route:journey-page_1:0").label?.item, edge(after, "route:journey-page_1:0").to]).toEqual([
+      second,
+      "page:journey-page_4"
+    ]);
+    expect([edge(after, "route:journey-page_1:1").label?.item, edge(after, "route:journey-page_1:1").to]).toEqual([
+      first,
+      "page:journey-page_3"
+    ]);
   });
 
   it("words a read-only map's label and its '+n more' rows with nothing to select", () => {
@@ -212,7 +256,11 @@ describe("journeyMapGraph", () => {
       id: "apply",
       pages: [
         { id: "one", components: ["age"] },
-        { id: "two", components: ["name"], routes: [{ to: "two" }, { to: "one" }, { when: eq("age", "x"), to: "gone" }, { to: "three" }, { to: "$end" }] },
+        {
+          id: "two",
+          components: ["name"],
+          routes: [{ to: "two" }, { to: "one" }, { when: eq("age", "x"), to: "gone" }, { to: "three" }, { to: "$end" }]
+        },
         { id: "three", components: ["email"] }
       ]
     });
@@ -223,12 +271,19 @@ describe("journeyMapGraph", () => {
     expect(editing.readOnly).toBeUndefined();
     expect(editing.label).toContain("Enter selects.");
     expect(looking.readOnly).toBe(true);
-    expect(looking.label).toBe("Journey map of “Apply”: 3 steps. Tab to a step; arrow keys move between steps and their ways out.");
+    expect(looking.label).toBe(
+      "Journey map of “Apply”: 3 steps. Tab to a step; arrow keys move between steps and their ways out."
+    );
     const more = (graph: JourneyMapGraph): string | undefined => pages(graph)[1]!.more?.ariaLabel;
     expect(more(editing)).toMatch(/^1 more ignored route on Step 2 · [^:]+: select the step to see it\.$/);
     expect(more(looking)).toBe(more(editing)!.replace(": select the step to see it.", "."));
     // Everything else is the same map.
-    expect({ ...looking, label: "", readOnly: undefined, nodes: [] }).toEqual({ ...editing, label: "", readOnly: undefined, nodes: [] });
+    expect({ ...looking, label: "", readOnly: undefined, nodes: [] }).toEqual({
+      ...editing,
+      label: "",
+      readOnly: undefined,
+      nodes: []
+    });
   });
 
   it("words each way out as the cards do", () => {
@@ -262,19 +317,28 @@ describe("journeyMapGraph", () => {
   it("draws a step with no fields as any other step, saying No fields yet, with a plain line onward", () => {
     const { graph } = graphOf({
       id: "apply",
-      pages: [
-        { id: "one", components: ["age"] },
-        { id: "nothing" },
-        { id: "last", components: ["name"] }
-      ]
+      pages: [{ id: "one", components: ["age"] }, { id: "nothing" }, { id: "last", components: ["name"] }]
     });
-    expect(graph.edges.map((candidate) => candidate.key)).toEqual(["start", "next:journey-page_1", "next:journey-page_2", "next:journey-page_3"]);
-    expect(edge(graph, "next:journey-page_2")).toMatchObject({ kind: "next", to: "page:journey-page_3", live: true, spine: true, otherwise: false });
+    expect(graph.edges.map((candidate) => candidate.key)).toEqual([
+      "start",
+      "next:journey-page_1",
+      "next:journey-page_2",
+      "next:journey-page_3"
+    ]);
+    expect(edge(graph, "next:journey-page_2")).toMatchObject({
+      kind: "next",
+      to: "page:journey-page_3",
+      live: true,
+      spine: true,
+      otherwise: false
+    });
     expect(edge(graph, "next:journey-page_2").label).toBeUndefined();
     const nothing = pages(graph)[1]!;
     expect(nothing).toMatchObject({ unreachable: false, notes: ["No fields yet"] });
     expect("empty" in nothing || "mayPass" in nothing).toBe(false);
-    expect(nothing.description).toMatch(/^Step 2 of 3, nothing, id nothing, 0 questions\. It has no fields yet, so it shows only its buttons\. Then to Step 3 · Full name\./);
+    expect(nothing.description).toMatch(
+      /^Step 2 of 3, nothing, id nothing, 0 questions\. It has no fields yet, so it shows only its buttons\. Then to Step 3 · Full name\./
+    );
     // Only a step with nothing on it says so; no card speaks of being passed over.
     expect(pages(graph).map((page) => page.notes)).toEqual([[], ["No fields yet"], []]);
     expect(pages(graph).some((page) => /passed over/i.test(page.description))).toBe(false);
@@ -294,7 +358,12 @@ describe("journeyMapGraph", () => {
         { id: "last", components: ["name"] }
       ]
     });
-    expect(graph.edges.map((candidate) => candidate.key)).toEqual(["start", "next:journey-page_1", "next:journey-page_2", "next:journey-page_3"]);
+    expect(graph.edges.map((candidate) => candidate.key)).toEqual([
+      "start",
+      "next:journey-page_1",
+      "next:journey-page_2",
+      "next:journey-page_3"
+    ]);
     expect(pages(graph)[1]).toMatchObject({ notes: [] });
     expect(pages(graph)[1]!.description).toBe("Step 2 of 3, Extra, id both, 1 question. Then to Step 3 · Full name.");
     expect(graph.edges.some((candidate) => "alsoPass" in candidate)).toBe(false);
@@ -308,38 +377,82 @@ describe("journeyMapGraph", () => {
         { id: "last", components: ["name"] }
       ]
     });
-    expect(routed.edges.filter((candidate) => candidate.from === "page:journey-page_2").map((candidate) => candidate.key)).toEqual(["route:journey-page_2:0", "next:journey-page_2"]);
+    expect(
+      routed.edges.filter((candidate) => candidate.from === "page:journey-page_2").map((candidate) => candidate.key)
+    ).toEqual(["route:journey-page_2:0", "next:journey-page_2"]);
     expect(edge(routed, "next:journey-page_2")).toMatchObject({ to: "page:journey-page_3", otherwise: true });
   });
 
   it("draws a lone rule with no condition as a small handle with no words", () => {
-    const { graph } = graphOf({ id: "apply", pages: [{ id: "one", components: ["age"], routes: [{ to: "two" }] }, { id: "two", components: ["name"] }] });
+    const { graph } = graphOf({
+      id: "apply",
+      pages: [
+        { id: "one", components: ["age"], routes: [{ to: "two" }] },
+        { id: "two", components: ["name"] }
+      ]
+    });
     const lone = edge(graph, "route:journey-page_1:0");
-    expect(lone.label).toMatchObject({ lines: [], width: JOURNEY_MAP_METRICS.chip.handle, height: JOURNEY_MAP_METRICS.chip.handle, text: "Always" });
+    expect(lone.label).toMatchObject({
+      lines: [],
+      width: JOURNEY_MAP_METRICS.chip.handle,
+      height: JOURNEY_MAP_METRICS.chip.handle,
+      text: "Always"
+    });
     // Still the route's item: a click on it opens the rule.
     expect(lone.label?.item).toBeDefined();
     expect(lone.label?.ariaLabel).toContain("always");
     // A step whose fields may all hide is no different; a step with a second way keeps its words.
-    const { graph: may } = graphOf({ id: "apply", pages: [{ id: "one", components: ["extra"], routes: [{ to: "two" }] }, { id: "two", components: ["name"] }] });
+    const { graph: may } = graphOf({
+      id: "apply",
+      pages: [
+        { id: "one", components: ["extra"], routes: [{ to: "two" }] },
+        { id: "two", components: ["name"] }
+      ]
+    });
     expect(edge(may, "route:journey-page_1:0").label).toMatchObject({ lines: [], text: "Always" });
-    const { graph: numbered } = graphOf({ id: "apply", pages: [{ id: "one", components: ["age"], routes: [{ when: eq("age", "x"), to: "two" }, { to: "two" }] }, { id: "two", components: ["name"] }] });
+    const { graph: numbered } = graphOf({
+      id: "apply",
+      pages: [
+        { id: "one", components: ["age"], routes: [{ when: eq("age", "x"), to: "two" }, { to: "two" }] },
+        { id: "two", components: ["name"] }
+      ]
+    });
     expect(edge(numbered, "route:journey-page_1:1").label?.lines.length).toBeGreaterThan(0);
   });
 
   it("flags the main line: the fall-through, else the route that always matches, through a step with no fields too", () => {
     const { graph } = graphOf(APPLY);
     const spine = graph.edges.filter((candidate) => candidate.spine).map((candidate) => candidate.key);
-    expect(spine).toEqual(["start", "next:journey-page_1", "next:journey-page_3", "route:journey-page_4:0", "next:journey-page_5", "next:journey-page_6"]);
+    expect(spine).toEqual([
+      "start",
+      "next:journey-page_1",
+      "next:journey-page_3",
+      "route:journey-page_4:0",
+      "next:journey-page_5",
+      "next:journey-page_6"
+    ]);
     // A step with no fields: its own way on, as any step.
-    const { graph: never } = graphOf({ id: "apply", pages: [{ id: "one", components: ["age"] }, { id: "nothing" }, { id: "last", components: ["name"] }] });
-    expect(never.edges.filter((candidate) => candidate.spine).map((candidate) => candidate.key)).toEqual(["start", "next:journey-page_1", "next:journey-page_2", "next:journey-page_3"]);
+    const { graph: never } = graphOf({
+      id: "apply",
+      pages: [{ id: "one", components: ["age"] }, { id: "nothing" }, { id: "last", components: ["name"] }]
+    });
+    expect(never.edges.filter((candidate) => candidate.spine).map((candidate) => candidate.key)).toEqual([
+      "start",
+      "next:journey-page_1",
+      "next:journey-page_2",
+      "next:journey-page_3"
+    ]);
   });
 
   it("numbers routes as written, so a route with no target yet has no number and the findings agree", () => {
     const tree = treeFromJourney({
       id: "apply",
       pages: [
-        { id: "one", components: ["method"], routes: [{ when: eq("method", "post"), to: "three" }, { to: "four" }, { to: "two" }] },
+        {
+          id: "one",
+          components: ["method"],
+          routes: [{ when: eq("method", "post"), to: "three" }, { to: "four" }, { to: "two" }]
+        },
         { id: "two", components: ["name"] },
         { id: "three", components: ["post"] },
         { id: "four", components: ["email"] }
@@ -387,7 +500,9 @@ describe("journeyMapGraph", () => {
     ]);
     expect(twoPage!.rows.stubs).toHaveLength(4);
     expect(twoPage!.more).toMatchObject({ item: "more:journey-page_2", text: "+1 more" });
-    expect(threePage!.stubs.map((stub) => [stub.item, stub.reason, stub.fullText])).toEqual([[three[0], "exit", "⊘ 1 · ignored on an exit step"]]);
+    expect(threePage!.stubs.map((stub) => [stub.item, stub.reason, stub.fullText])).toEqual([
+      [three[0], "exit", "⊘ 1 · ignored on an exit step"]
+    ]);
     expect(threePage!.more).toBeUndefined();
     // Its only drawn way out still says its number: the stub below says "4 always wins".
     expect(edge(graph, "route:journey-page_2:3").label).toMatchObject({ text: "4 · Always", item: two[3] });
@@ -439,7 +554,20 @@ describe("journeyMapGraph", () => {
           title: "One",
           components: [
             "age",
-            { id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [{ id: "inner", type: "fieldset", children: { content: [{ type: "journey-field", configuration: { componentId: "gone" } }] } }] } }
+            {
+              id: "box",
+              type: "fieldset",
+              configuration: { label: "Box" },
+              children: {
+                content: [
+                  {
+                    id: "inner",
+                    type: "fieldset",
+                    children: { content: [{ type: "journey-field", configuration: { componentId: "gone" } }] }
+                  }
+                ]
+              }
+            }
           ]
         },
         { id: "two", title: "Two", components: ["name"] }
@@ -448,9 +576,13 @@ describe("journeyMapGraph", () => {
     const [one, two] = pages(graph);
     // The reference naming no component is said on the layout holding it, and counted for its page:
     // the badge counts every finding on the page and on anything in it.
-    const onOwn = [...view.check.findings.byNode].filter(([nodeId]) => nodeId === "box" || nodeId === "inner").flatMap(([, list]) => list);
+    const onOwn = [...view.check.findings.byNode]
+      .filter(([nodeId]) => nodeId === "box" || nodeId === "inner")
+      .flatMap(([, list]) => list);
     expect(onOwn.length).toBeGreaterThan(0);
-    const onPage = [...view.check.findings.byNode].filter(([nodeId]) => view.index.pageOf.get(nodeId)?.number === 1).flatMap(([, list]) => list);
+    const onPage = [...view.check.findings.byNode]
+      .filter(([nodeId]) => view.index.pageOf.get(nodeId)?.number === 1)
+      .flatMap(([, list]) => list);
     expect(one!.findings).toEqual({
       errors: onPage.filter((finding) => finding.severity === "error").length,
       warnings: onPage.filter((finding) => finding.severity === "warning").length
@@ -469,7 +601,9 @@ describe("journeyMapGraph", () => {
     expect(about!.description).toBe(
       "Step 3 of 6, About you, id about, 2 questions. Leaves by: 1, if Contact method equals “post”, to Step 5 · Address; 2, if true, to Step 4 · Email; otherwise to Step 4 · Email."
     );
-    expect(contact!.description).toBe("Step 4 of 6, Email, id contact, 1 question. Leaves by: 1, always, to the end, which submits.");
+    expect(contact!.description).toBe(
+      "Step 4 of 6, Email, id contact, 1 question. Leaves by: 1, always, to the end, which submits."
+    );
     expect(tooYoung).toMatchObject({ exit: true, notes: ["Exit · stops here"], meta: "too-young · exit step" });
     // Steps 1 and 3 each decide something: two branch points.
     expect(graph.status).toBe("6 steps · 1 exit · 2 branch points");
@@ -514,7 +648,12 @@ describe("journeyMapGraph", () => {
 
   it("draws a page written from outside the pages slot, but cannot select it", () => {
     const tree = treeFromJourney({ id: "apply", pages: [{ id: "one", components: ["age"] }] });
-    const stray: ComponentNode = { id: "journey-page_9", type: "journey-page", configuration: { pageId: "stray" }, children: { content: [], routes: [] } };
+    const stray: ComponentNode = {
+      id: "journey-page_9",
+      type: "journey-page",
+      configuration: { pageId: "stray" },
+      children: { content: [], routes: [] }
+    };
     tree.children = { ...tree.children, other: [stray] };
     const { graph } = graphOf(tree);
     const straying = pages(graph)[1]!;
@@ -528,7 +667,18 @@ describe("journeyMapGraph", () => {
     const { graph } = graphOf({ id: "apply", pages: [] });
     expect(graph.nodes.map((node) => node.key)).toEqual(["$start", "$end"]);
     expect(graph.edges).toEqual([
-      { key: "start", from: "$start", to: "$end", kind: "start", order: 0, weight: 3, spine: true, live: false, conditional: false, otherwise: false }
+      {
+        key: "start",
+        from: "$start",
+        to: "$end",
+        kind: "start",
+        order: 0,
+        weight: 3,
+        spine: true,
+        live: false,
+        conditional: false,
+        otherwise: false
+      }
     ]);
     expect(graph.nodes[1]).toMatchObject({ failing: true, text: "No path submits" });
     expect(graph.status).toMatch(/^0 steps · 1 error, \d+ warnings$/);
@@ -559,7 +709,13 @@ describe("journeyMapGraph", () => {
     // With no graph before it: the pages alone, no edges.
     const { graph: first } = graphOf(tree);
     expect(first).toMatchObject({ stale: true, edges: [] });
-    expect(pages(first).map((page) => page.key)).toEqual(["page:journey-page_1", "page:journey-page_2", "page:journey-page_4", "page:journey-page_5", "page:journey-page_6"]);
+    expect(pages(first).map((page) => page.key)).toEqual([
+      "page:journey-page_1",
+      "page:journey-page_2",
+      "page:journey-page_4",
+      "page:journey-page_5",
+      "page:journey-page_6"
+    ]);
   });
 
   it("numbers a lone route only when the page has more than one", () => {
@@ -582,7 +738,11 @@ describe("journeyMapGraph", () => {
         content: [
           ...(FORM.children!.content ?? []),
           { id: "home", type: "radio", configuration: { label: "Do you live in this home most of the year?" } },
-          { id: "tenure", type: "radio", configuration: { label: "Do you own the home or rent it, or something else again?" } },
+          {
+            id: "tenure",
+            type: "radio",
+            configuration: { label: "Do you own the home or rent it, or something else again?" }
+          },
           { id: "maybe", type: "text", configuration: { label: "Maybe" }, rules: { visibleWhen: eq("home", "yes") } }
         ]
       }
@@ -607,7 +767,13 @@ describe("journeyMapGraph", () => {
           components: ["name"],
           routes: [
             { when: eq("home", "a really long value that nobody would ever type into a field"), to: "ineligible" },
-            { when: eq("home", "a value so long that no chip could ever hold it, however short its question, however many lines it took"), to: "work" }
+            {
+              when: eq(
+                "home",
+                "a value so long that no chip could ever hold it, however short its question, however many lines it took"
+              ),
+              to: "work"
+            }
           ]
         },
         { id: "work", components: ["email"], routes: [{ to: "$end" }] },
@@ -639,17 +805,15 @@ describe("journeyMapGraph", () => {
       }
     }
     // The words in full stay in the sentences.
-    expect(pages(graph)[0]!.description).toContain("1, if Do you live in this home most of the year? equals “no”, to Step 5");
+    expect(pages(graph)[0]!.description).toContain(
+      "1, if Do you live in this home most of the year? equals “no”, to Step 5"
+    );
   });
 
   it("says why a page sharing its id shows what it shows", () => {
     const { graph } = graphOf({
       id: "apply",
-      pages: [
-        { id: "A", components: ["age"] },
-        { id: "A" },
-        { id: "C", components: ["name"] }
-      ]
+      pages: [{ id: "A", components: ["age"] }, { id: "A" }, { id: "C", components: ["name"] }]
     });
     const [first, second] = pages(graph);
     // The runtime shows both with the questions of the last page with the id: none. Both are shown.
@@ -689,7 +853,9 @@ describe("journeyMapGraph", () => {
     });
     const { graph } = graphOf(tree);
     const [, check] = pages(graph);
-    expect(check!.stubs.map((stub) => [stub.reason, stub.severity, stub.fullText])).toEqual([["review", "note", "⊘ 1 · ignored on a Check answers step"]]);
+    expect(check!.stubs.map((stub) => [stub.reason, stub.severity, stub.fullText])).toEqual([
+      ["review", "note", "⊘ 1 · ignored on a Check answers step"]
+    ]);
     expect(check!.stubs[0]!.ariaLabel).toContain("a Check answers step leaves only for the end");
   });
 
@@ -711,7 +877,9 @@ describe("journeyMapGraph", () => {
     // A step that asks questions says nothing of the sort, whatever the words lend.
     expect(one!.meta).not.toContain("Check answers");
     // One answer reads in the singular; with no count lent the card says only what the step is.
-    expect(pages(journeyMapGraph(view, flow, { ...WORDS, listed: () => 1 }))[1]!.description).toContain("a Check answers step listing 1 answer");
+    expect(pages(journeyMapGraph(view, flow, { ...WORDS, listed: () => 1 }))[1]!.description).toContain(
+      "a Check answers step listing 1 answer"
+    );
     const plain = pages(journeyMapGraph(view, flow, WORDS))[1]!;
     expect(plain.meta).toContain("Check answers");
     expect(plain.description).not.toContain("listed");
@@ -736,9 +904,18 @@ describe("journeyMapGraph", () => {
     expect(check!.metaLines.join(" ")).toBe(check!.meta);
     expect(check!.metaLines.join("")).not.toContain("…");
     expect(check!.height).toBe(
-      Math.max(card.minHeight, card.top + check!.titleLines.length * card.titleLine + check!.metaLines.length * card.metaLine + check!.notes.length * card.noteLine + card.bottom)
+      Math.max(
+        card.minHeight,
+        card.top +
+          check!.titleLines.length * card.titleLine +
+          check!.metaLines.length * card.metaLine +
+          check!.notes.length * card.noteLine +
+          card.bottom
+      )
     );
-    expect(check!.rows.notes.every((baseline) => baseline > check!.rows.meta + (check!.metaLines.length - 1) * card.metaLine)).toBe(true);
+    expect(
+      check!.rows.notes.every((baseline) => baseline > check!.rows.meta + (check!.metaLines.length - 1) * card.metaLine)
+    ).toBe(true);
     // A caption that fits is one line, the whole of it.
     expect(one!.metaLines).toEqual([one!.meta]);
     // The picture draws each line where the rows put it; one line stays one text, as it always was.
@@ -757,7 +934,11 @@ describe("journeyMapGraph", () => {
         { id: "stop", kind: "exit", components: ["bye"], routes: [{ to: "$end" }, { to: "$end" }] }
       ]
     });
-    (pageNode(tree, 0).children![JOURNEY_ROUTES_SLOT] ??= []).push({ id: "journey-route_9", type: JOURNEY_ROUTE_TYPE, configuration: { to: "" } });
+    (pageNode(tree, 0).children![JOURNEY_ROUTES_SLOT] ??= []).push({
+      id: "journey-route_9",
+      type: JOURNEY_ROUTE_TYPE,
+      configuration: { to: "" }
+    });
     const { view, graph } = graphOf(tree);
     const [one, stop] = pages(graph);
     expect(one!.stubs.map((stub) => [stub.reason, stub.severity])).toEqual([["no-target", "note"]]);
@@ -804,7 +985,9 @@ function mainLine(graph: JourneyMapGraph): string[] {
   const keys: string[] = [];
   let at = "$start";
   for (;;) {
-    const on = graph.edges.filter((candidate) => candidate.from === at && candidate.spine).sort((a, b) => a.order - b.order)[0];
+    const on = graph.edges
+      .filter((candidate) => candidate.from === at && candidate.spine)
+      .sort((a, b) => a.order - b.order)[0];
     if (!on) {
       return keys;
     }
@@ -828,8 +1011,14 @@ function expectNoDiamonds(graph: JourneyMapGraph): void {
   }
   for (const page of pages(graph)) {
     const out = graph.edges.filter((candidate) => candidate.from === page.key).sort((a, b) => a.order - b.order);
-    expect(out.map((candidate) => candidate.order), page.key).toEqual(out.map((_candidate, index) => index));
-    expect(out.every((candidate) => candidate.kind === "route" || candidate.kind === "next"), page.key).toBe(true);
+    expect(
+      out.map((candidate) => candidate.order),
+      page.key
+    ).toEqual(out.map((_candidate, index) => index));
+    expect(
+      out.every((candidate) => candidate.kind === "route" || candidate.kind === "next"),
+      page.key
+    ).toBe(true);
     expect(out.filter((candidate) => candidate.kind === "next").length, page.key).toBeLessThanOrEqual(1);
   }
   expect(new Set(graph.edges.map((candidate) => candidate.key)).size).toBe(graph.edges.length);
@@ -840,7 +1029,12 @@ const DEMO: Journey = {
   id: "apply",
   pages: [
     { id: "about", title: "About you", components: ["name"] },
-    { id: "contact", title: "Contact", components: ["method"], routes: [{ when: eq("method", "phone"), to: "details" }] },
+    {
+      id: "contact",
+      title: "Contact",
+      components: ["method"],
+      routes: [{ when: eq("method", "phone"), to: "details" }]
+    },
     { id: "address", title: "Address", components: ["extra"] },
     { id: "updates", title: "Updates", components: ["email"] },
     { id: "details", title: "Details", components: ["age"] }
@@ -866,14 +1060,35 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
       ["next:journey-page_2", "Otherwise"]
     ]);
     const route = routeNodes(view.tree, 1)[0]!.id;
-    expect(edge(graph, "route:journey-page_2:0")).toMatchObject({ to: "page:journey-page_5", kind: "route", conditional: true, spine: false, routeIndex: 0, select: route });
+    expect(edge(graph, "route:journey-page_2:0")).toMatchObject({
+      to: "page:journey-page_5",
+      kind: "route",
+      conditional: true,
+      spine: false,
+      routeIndex: 0,
+      select: route
+    });
     expect(edge(graph, "route:journey-page_2:0").label).toMatchObject({ item: route });
-    expect(edge(graph, "next:journey-page_2")).toMatchObject({ to: "page:journey-page_3", kind: "next", otherwise: true, spine: true, live: true, select: "journey-page_2" });
+    expect(edge(graph, "next:journey-page_2")).toMatchObject({
+      to: "page:journey-page_3",
+      kind: "next",
+      otherwise: true,
+      spine: true,
+      live: true,
+      select: "journey-page_2"
+    });
     // Step 3's question may hide; it is shown all the same, and goes on by its one unlabelled line.
     expect(waysOut(graph, "page:journey-page_3")).toEqual([["next:journey-page_3", undefined]]);
     expect(graph.edges.every((candidate) => !candidate.key.startsWith("pass:"))).toBe(true);
     // The main line runs from box to box.
-    expect(mainLine(graph)).toEqual(["start", "next:journey-page_1", "next:journey-page_2", "next:journey-page_3", "next:journey-page_4", "next:journey-page_5"]);
+    expect(mainLine(graph)).toEqual([
+      "start",
+      "next:journey-page_1",
+      "next:journey-page_2",
+      "next:journey-page_3",
+      "next:journey-page_4",
+      "next:journey-page_5"
+    ]);
     // One decision: step 2's route. Whether anything on step 3 shows decides nothing: it goes on to step 4 either way.
     expect(graph.counts.branchPoints).toBe(1);
     expect(graph.status).toMatch(/^5 steps · 1 branch point( ·|$)/);
@@ -883,14 +1098,32 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     );
     expect(address!.description).toBe("Step 3 of 5, Address, id address, 1 question. Then to Step 4 · Updates.");
     // The reading order is the cards, the route's chip, End.
-    expect(graph.readingOrder).toEqual(["$start", "journey-page_1", "journey-page_2", route, "journey-page_3", "journey-page_4", "journey-page_5", "$end"]);
+    expect(graph.readingOrder).toEqual([
+      "$start",
+      "journey-page_1",
+      "journey-page_2",
+      route,
+      "journey-page_3",
+      "journey-page_4",
+      "journey-page_5",
+      "$end"
+    ]);
   });
 
   it("gives a step with three routes and a fall-through four ways out of its box, numbered as written", () => {
     const { graph } = graphOf({
       id: "apply",
       pages: [
-        { id: "ask", title: "Ask", components: ["method"], routes: [{ when: eq("method", "phone"), to: "c" }, { when: eq("method", "post"), to: "d" }, { when: CUSTOM, to: "$end" }] },
+        {
+          id: "ask",
+          title: "Ask",
+          components: ["method"],
+          routes: [
+            { when: eq("method", "phone"), to: "c" },
+            { when: eq("method", "post"), to: "d" },
+            { when: CUSTOM, to: "$end" }
+          ]
+        },
         { id: "b", title: "B", components: ["name"] },
         { id: "c", title: "C", components: ["email"] },
         { id: "d", title: "D", components: ["post"] }
@@ -903,7 +1136,12 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
       ["route:journey-page_1:2", "3 · If true"],
       ["next:journey-page_1", "Otherwise"]
     ]);
-    expect(edge(graph, "next:journey-page_1")).toMatchObject({ to: "page:journey-page_2", kind: "next", spine: true, otherwise: true });
+    expect(edge(graph, "next:journey-page_1")).toMatchObject({
+      to: "page:journey-page_2",
+      kind: "next",
+      spine: true,
+      otherwise: true
+    });
     expect(edge(graph, "route:journey-page_1:2").to).toBe("$end");
     expect(graph.counts.branchPoints).toBe(1);
     expect(pages(graph)[0]!.description).toBe(
@@ -917,7 +1155,12 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
       id: "apply",
       pages: [
         { id: "start", title: "Start", components: ["name"], routes: [{ when: eq("name", "x"), to: "address" }] },
-        { id: "contact", title: "Contact", components: ["method"], routes: [{ when: eq("method", "phone"), to: "details" }] },
+        {
+          id: "contact",
+          title: "Contact",
+          components: ["method"],
+          routes: [{ when: eq("method", "phone"), to: "details" }]
+        },
         { id: "address", title: "Address", components: ["extra"] },
         { id: "updates", title: "Updates", components: ["email"] },
         { id: "details", title: "Details", components: ["age"] }
@@ -932,7 +1175,9 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     expect(edge(graph, "route:journey-page_1:0").to).toBe("page:journey-page_3");
     // Its way out: an unlabelled fall-through.
     expect(waysOut(graph, "page:journey-page_3")).toEqual([["next:journey-page_3", undefined]]);
-    expect(pages(graph)[1]!.description).toContain("Leaves by: 1, if Contact method equals “phone”, to Step 5 · Details; otherwise to Step 3 · Address.");
+    expect(pages(graph)[1]!.description).toContain(
+      "Leaves by: 1, if Contact method equals “phone”, to Step 5 · Details; otherwise to Step 3 · Address."
+    );
     // Each a decision: the first step's route and the second's.
     expect(graph.counts.branchPoints).toBe(2);
 
@@ -940,14 +1185,26 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     const own = graphOf({
       id: "apply",
       pages: [
-        { id: "contact", title: "Contact", components: ["method"], routes: [{ when: eq("method", "phone"), to: "details" }, { when: CUSTOM, to: "address" }] },
+        {
+          id: "contact",
+          title: "Contact",
+          components: ["method"],
+          routes: [
+            { when: eq("method", "phone"), to: "details" },
+            { when: CUSTOM, to: "address" }
+          ]
+        },
         { id: "address", title: "Address", components: ["extra"] },
         { id: "updates", title: "Updates", components: ["email"] },
         { id: "details", title: "Details", components: ["age"] }
       ]
     }).graph;
     expectNoDiamonds(own);
-    expect(waysOut(own, "page:journey-page_1").map(([key]) => key)).toEqual(["route:journey-page_1:0", "route:journey-page_1:1", "next:journey-page_1"]);
+    expect(waysOut(own, "page:journey-page_1").map(([key]) => key)).toEqual([
+      "route:journey-page_1:0",
+      "route:journey-page_1:1",
+      "next:journey-page_1"
+    ]);
     expect(waysOut(own, "page:journey-page_2").map(([key]) => key)).toEqual(["next:journey-page_2"]);
     expect(own.counts.branchPoints).toBe(1);
   });
@@ -956,7 +1213,12 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     const { graph } = graphOf({
       id: "apply",
       pages: [
-        { id: "start", title: "Start", components: ["method"], routes: [{ when: eq("method", "phone"), to: "news" }, { to: "plain" }] },
+        {
+          id: "start",
+          title: "Start",
+          components: ["method"],
+          routes: [{ when: eq("method", "phone"), to: "news" }, { to: "plain" }]
+        },
         { id: "plain", title: "Plain", components: ["extra"] },
         { id: "news", title: "News", components: ["email"] }
       ]
@@ -983,30 +1245,44 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     });
     expectNoDiamonds(graph);
     expect(waysOut(graph, "page:journey-page_1")).toEqual([["next:journey-page_1", undefined]]);
-    expect(edge(graph, "next:journey-page_1")).toMatchObject({ from: "page:journey-page_1", to: "page:journey-page_2", kind: "next" });
+    expect(edge(graph, "next:journey-page_1")).toMatchObject({
+      from: "page:journey-page_1",
+      to: "page:journey-page_2",
+      kind: "next"
+    });
     // Step 2's question may hide: the one line still.
     expect(waysOut(graph, "page:journey-page_2")).toEqual([["next:journey-page_2", undefined]]);
     // A lone route still leaves its card, as a small handle: its words ("Always") are only its tooltip.
     expect(waysOut(graph, "page:journey-page_3")).toEqual([["route:journey-page_3:0", "Always"]]);
-    expect(edge(graph, "route:journey-page_3:0").label).toMatchObject({ lines: [], width: JOURNEY_MAP_METRICS.chip.handle });
+    expect(edge(graph, "route:journey-page_3:0").label).toMatchObject({
+      lines: [],
+      width: JOURNEY_MAP_METRICS.chip.handle
+    });
     expect(graph.counts.branchPoints).toBe(0);
   });
 
   it("never passes over a step whose questions may all hide: its lone route is Always, and the step after it is off the path", () => {
-    const { graph } = graphOf({
-      id: "apply",
-      pages: [
-        { id: "start", title: "Start", components: ["age", "method"] },
-        { id: "b", title: "B", components: ["young"], routes: [{ to: "d" }] },
-        { id: "c", title: "C", components: ["extra"] },
-        { id: "d", title: "D", components: ["name"] }
-      ]
-    }, undefined, HIDING_FORM);
+    const { graph } = graphOf(
+      {
+        id: "apply",
+        pages: [
+          { id: "start", title: "Start", components: ["age", "method"] },
+          { id: "b", title: "B", components: ["young"], routes: [{ to: "d" }] },
+          { id: "c", title: "C", components: ["extra"] },
+          { id: "d", title: "D", components: ["name"] }
+        ]
+      },
+      undefined,
+      HIDING_FORM
+    );
     expectNoDiamonds(graph);
     expect(graph.edges.every((candidate) => !candidate.key.startsWith("pass:"))).toBe(true);
     expect(waysOut(graph, "page:journey-page_1")).toEqual([["next:journey-page_1", undefined]]);
     expect(waysOut(graph, "page:journey-page_2")).toEqual([["route:journey-page_2:0", "Always"]]);
-    expect(edge(graph, "route:journey-page_2:0").label).toMatchObject({ lines: [], width: JOURNEY_MAP_METRICS.chip.handle });
+    expect(edge(graph, "route:journey-page_2:0").label).toMatchObject({
+      lines: [],
+      width: JOURNEY_MAP_METRICS.chip.handle
+    });
     // Nothing reaches step 3 but its line in: step 2 always goes to step 4.
     expect(pages(graph).map((page) => page.unreachable)).toEqual([false, false, true, false]);
     expect(edge(graph, "next:journey-page_3")).toMatchObject({ live: false });
@@ -1016,16 +1292,25 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
   });
 
   it("draws a chain of steps whose questions may hide, each with its own route, as routes alone", () => {
-    const { graph } = graphOf({
-      id: "apply",
-      pages: [
-        { id: "ask", title: "Ask", components: ["age", "method"], routes: [{ when: eq("method", "none"), to: "finish" }] },
-        { id: "young", title: "Guardian", components: ["young"], routes: [{ to: "finish" }] },
-        { id: "old", title: "Pension", components: ["old"], routes: [{ to: "finish" }] },
-        { id: "address", title: "Address", components: ["extra"] },
-        { id: "finish", title: "Finish", components: ["name"] }
-      ]
-    }, undefined, HIDING_FORM);
+    const { graph } = graphOf(
+      {
+        id: "apply",
+        pages: [
+          {
+            id: "ask",
+            title: "Ask",
+            components: ["age", "method"],
+            routes: [{ when: eq("method", "none"), to: "finish" }]
+          },
+          { id: "young", title: "Guardian", components: ["young"], routes: [{ to: "finish" }] },
+          { id: "old", title: "Pension", components: ["old"], routes: [{ to: "finish" }] },
+          { id: "address", title: "Address", components: ["extra"] },
+          { id: "finish", title: "Finish", components: ["name"] }
+        ]
+      },
+      undefined,
+      HIDING_FORM
+    );
     expectNoDiamonds(graph);
     expect(graph.edges.every((candidate) => !candidate.key.startsWith("pass:"))).toBe(true);
     expect(waysOut(graph, "page:journey-page_1")).toEqual([
@@ -1037,7 +1322,9 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     expect(pages(graph).map((page) => page.unreachable)).toEqual([false, false, true, true, false]);
     expect(graph.counts).toMatchObject({ branchPoints: 1 });
     expect(mainLine(graph)).toEqual(["start", "next:journey-page_1", "route:journey-page_2:0", "next:journey-page_5"]);
-    expect(pages(graph)[0]!.description).toContain("Leaves by: 1, if Contact method equals “none”, to Step 5 · Finish; otherwise to Step 2 · Guardian.");
+    expect(pages(graph)[0]!.description).toContain(
+      "Leaves by: 1, if Contact method equals “none”, to Step 5 · Finish; otherwise to Step 2 · Guardian."
+    );
   });
 
   it("leaves the stubs as they were, and numbers the ways out as the routes are written", () => {
@@ -1049,10 +1336,19 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
           id: "one",
           title: "One",
           components: ["method"],
-          routes: [{ when: eq("method", "phone"), to: "four" }, { to: "zero" }, { when: eq("method", "none"), to: "$end" }]
+          routes: [
+            { when: eq("method", "phone"), to: "four" },
+            { to: "zero" },
+            { when: eq("method", "none"), to: "$end" }
+          ]
         },
         { id: "two", title: "Two", components: ["extra"] },
-        { id: "three", title: "Three", components: ["email"], routes: [{ when: eq("email", "x"), to: "$end" }, { to: "four" }, { when: CUSTOM, to: "$end" }] },
+        {
+          id: "three",
+          title: "Three",
+          components: ["email"],
+          routes: [{ when: eq("email", "x"), to: "$end" }, { to: "four" }, { when: CUSTOM, to: "$end" }]
+        },
         { id: "four", title: "Four", components: ["age"] }
       ]
     });
@@ -1068,7 +1364,9 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     ]);
     // Step 3's question may hide: its one line onward.
     expect(waysOut(graph, "page:journey-page_3")).toEqual([["next:journey-page_3", undefined]]);
-    expect(pages(graph)[1]!.stubs.map((stub) => [stub.item, stub.reason, stub.number, stub.fullText])).toEqual([[one[1], "backward", 2, "⊘ 2 · back to Step 1: ignored"]]);
+    expect(pages(graph)[1]!.stubs.map((stub) => [stub.item, stub.reason, stub.number, stub.fullText])).toEqual([
+      [one[1], "backward", 2, "⊘ 2 · back to Step 1: ignored"]
+    ]);
     expect(pages(graph)[1]!.description).toContain(
       "Leaves by: 1, if Contact method equals “phone”, to Step 5 · Four; 3, if Contact method equals “none”, to the end, which submits; otherwise to Step 3 · Two. 1 route ignored."
     );
@@ -1077,10 +1375,26 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
       ["route:journey-page_4:0", "1 · If Email equals “x”"],
       ["route:journey-page_4:1", "2 · Otherwise"]
     ]);
-    expect(pages(graph)[3]!.stubs.map((stub) => [stub.item, stub.reason, stub.number, stub.fullText])).toEqual([[three[2], "shadowed", 3, "⊘ 3 · never tried: 2 always wins"]]);
+    expect(pages(graph)[3]!.stubs.map((stub) => [stub.item, stub.reason, stub.number, stub.fullText])).toEqual([
+      [three[2], "shadowed", 3, "⊘ 3 · never tried: 2 always wins"]
+    ]);
     expect(edge(graph, "route:journey-page_4:1").to).toBe("page:journey-page_5");
     // Reading order: each page, its route chips, its stubs.
-    expect(graph.readingOrder).toEqual(["$start", "journey-page_1", "journey-page_2", one[0], one[2], one[1], "journey-page_3", "journey-page_4", three[0], three[1], three[2], "journey-page_5", "$end"]);
+    expect(graph.readingOrder).toEqual([
+      "$start",
+      "journey-page_1",
+      "journey-page_2",
+      one[0],
+      one[2],
+      one[1],
+      "journey-page_3",
+      "journey-page_4",
+      three[0],
+      three[1],
+      three[2],
+      "journey-page_5",
+      "$end"
+    ]);
   });
 
   it("keeps the meaning of an exit step, a step with no fields and a page no path reaches", () => {
@@ -1100,7 +1414,12 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
       ["next:journey-page_1", "Otherwise"]
     ]);
     expect(waysOut(never, "page:journey-page_2")).toEqual([["next:journey-page_2", undefined]]);
-    expect(edge(never, "next:journey-page_2")).toMatchObject({ from: "page:journey-page_2", live: true, spine: true, to: "page:journey-page_3" });
+    expect(edge(never, "next:journey-page_2")).toMatchObject({
+      from: "page:journey-page_2",
+      live: true,
+      spine: true,
+      to: "page:journey-page_3"
+    });
     expect(pages(never)[1]).toMatchObject({ notes: ["No fields yet"], unreachable: false });
     expect(waysOut(never, "page:journey-page_3").map(([, text]) => text)).toEqual([undefined]);
     expect(never.counts.branchPoints).toBe(1);
@@ -1116,7 +1435,11 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     }).graph;
     expectNoDiamonds(between);
     expect(waysOut(between, "page:journey-page_2")).toEqual([["route:journey-page_2:0", "Always"]]);
-    expect(edge(between, "route:journey-page_2:0")).toMatchObject({ live: true, spine: true, to: "page:journey-page_4" });
+    expect(edge(between, "route:journey-page_2:0")).toMatchObject({
+      live: true,
+      spine: true,
+      to: "page:journey-page_4"
+    });
     expect(pages(between)[2]).toMatchObject({ unreachable: true });
     expect(between.counts.branchPoints).toBe(1);
 
@@ -1124,7 +1447,15 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     const exit = graphOf({
       id: "apply",
       pages: [
-        { id: "a", title: "A", components: ["age"], routes: [{ when: eq("age", "old"), to: "c" }, { when: neq("age", "child"), to: "c" }] },
+        {
+          id: "a",
+          title: "A",
+          components: ["age"],
+          routes: [
+            { when: eq("age", "old"), to: "c" },
+            { when: neq("age", "child"), to: "c" }
+          ]
+        },
         { id: "stop", kind: "exit", title: "Stop", components: ["bye"], routes: [{ to: "$end" }] },
         { id: "c", title: "C", components: ["name"] }
       ]
@@ -1153,7 +1484,11 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     }).graph;
     expectNoDiamonds(lost);
     expect(pages(lost)[1]).toMatchObject({ unreachable: true, notes: ["No path reaches this step"] });
-    expect(lost.edges.filter((candidate) => candidate.from === "page:journey-page_2").map((candidate) => [candidate.key, candidate.live])).toEqual([
+    expect(
+      lost.edges
+        .filter((candidate) => candidate.from === "page:journey-page_2")
+        .map((candidate) => [candidate.key, candidate.live])
+    ).toEqual([
       ["route:journey-page_2:0", false],
       ["next:journey-page_2", false]
     ]);
@@ -1177,19 +1512,29 @@ describe("journeyMapGraph: every way leaves its step's box (no diamonds)", () =>
     expect(lit("$end")).toEqual(["next:journey-page_5"]);
     expect(lit("nothing-by-this-key")).toEqual([]);
     const apply = graphOf(APPLY).graph;
-    expect([...journeyMapLitEdges(apply, "journey-page_6")].sort()).toEqual(["next:journey-page_5", "next:journey-page_6"]);
+    expect([...journeyMapLitEdges(apply, "journey-page_6")].sort()).toEqual([
+      "next:journey-page_5",
+      "next:journey-page_6"
+    ]);
     // In a chain, a step reached only by the fall-through before it lights that line and its own way on.
-    const chain = graphOf({
-      id: "apply",
-      pages: [
-        { id: "start", title: "Start", components: ["age", "method"] },
-        { id: "b", title: "B", components: ["young"], routes: [{ to: "d" }] },
-        { id: "c", title: "C", components: ["extra"] },
-        { id: "d", title: "D", components: ["name"] }
-      ]
-    }, undefined, HIDING_FORM).graph;
+    const chain = graphOf(
+      {
+        id: "apply",
+        pages: [
+          { id: "start", title: "Start", components: ["age", "method"] },
+          { id: "b", title: "B", components: ["young"], routes: [{ to: "d" }] },
+          { id: "c", title: "C", components: ["extra"] },
+          { id: "d", title: "D", components: ["name"] }
+        ]
+      },
+      undefined,
+      HIDING_FORM
+    ).graph;
     expect([...journeyMapLitEdges(chain, "journey-page_3")].sort()).toEqual(["next:journey-page_3"]);
-    expect([...journeyMapLitEdges(chain, "journey-page_2")].sort()).toEqual(["next:journey-page_1", "route:journey-page_2:0"]);
+    expect([...journeyMapLitEdges(chain, "journey-page_2")].sort()).toEqual([
+      "next:journey-page_1",
+      "route:journey-page_2:0"
+    ]);
   });
 });
 
@@ -1205,7 +1550,9 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     const { graph } = ownGraph(applyJourney());
     const [details, income, assist] = pages(graph);
     expect(details).toMatchObject({ meta: "details · 1 question", notes: ["Fills Email"] });
-    expect(details!.description).toBe("Step 1 of 3, Your details, id details, 1 question. It fills Email. Then to Step 2 · Your income.");
+    expect(details!.description).toBe(
+      "Step 1 of 3, Your details, id details, 1 question. It fills Email. Then to Step 2 · Your income."
+    );
     // m1…m3 are the page's questions; the worked-out value is not one, and its card says what it sets.
     expect(income).toMatchObject({ meta: "income · 3 questions", notes: ["Works out Annual income"] });
     expect(income!.description).toBe(
@@ -1219,7 +1566,11 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     expect(details!.height).toBe(card.top + card.titleLine + card.metaLine + card.noteLine + card.bottom);
     expect(assist!.height).toBe(card.minHeight);
     // The route reading the worked-out value is drawn as any route is; its warning is on its chip.
-    expect(edge(graph, "route:journey-page_2:0").label).toMatchObject({ text: "1 · If Annual income is at least “50000”", badge: "▲ 1", badgeSeverity: "warning" });
+    expect(edge(graph, "route:journey-page_2:0").label).toMatchObject({
+      text: "1 · If Annual income is at least “50000”",
+      badge: "▲ 1",
+      badgeSeverity: "warning"
+    });
     expect(graph.status).toMatch(/^3 steps · 1 branch point/);
   });
 
@@ -1227,7 +1578,9 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     const { graph } = ownGraph(publicVariant());
     const [all] = pages(graph);
     expect(all).toMatchObject({ meta: "all · 2 questions", notes: [], findings: { errors: 0, warnings: 0 } });
-    expect(all!.description).toBe("Step 1 of 1, Tell us about you, id all, 2 questions. Then to the end, which submits.");
+    expect(all!.description).toBe(
+      "Step 1 of 1, Tell us about you, id all, 2 questions. Then to the end, which submits."
+    );
     expect(graph.nodes.map((node) => node.key)).toEqual(["$start", "page:journey-page_1", "$end"]);
   });
 
@@ -1272,11 +1625,15 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     const [a, b, c] = pages(graph);
     // w1, n1, the reference to approved_amount and w2; not the layout, the button or the paragraph.
     expect(a).toMatchObject({ meta: "a · 4 questions", notes: ["Fills Email and Name"] });
-    expect(a!.description).toMatch(/^Step 1 of 3, A, id a, 4 questions\. It fills Email and Name\. Then to Step 2 · B\./);
+    expect(a!.description).toMatch(
+      /^Step 1 of 3, A, id a, 4 questions\. It fills Email and Name\. Then to Step 2 · B\./
+    );
     expect(b!.meta).toBe("b · 3 questions");
     expect(b!.notes).toHaveLength(1);
     expect(b!.notes[0]!.endsWith("…")).toBe(true);
-    expect(estimateTextWidth(b!.notes[0]!, JOURNEY_MAP_METRICS.card.metaPx)).toBeLessThanOrEqual(JOURNEY_MAP_METRICS.card.titleWidth);
+    expect(estimateTextWidth(b!.notes[0]!, JOURNEY_MAP_METRICS.card.metaPx)).toBeLessThanOrEqual(
+      JOURNEY_MAP_METRICS.card.titleWidth
+    );
     expect(b!.description).toContain("3 questions. It fills Approved amount, Name and Email.");
     // Something on it, though no question: not "No fields yet".
     expect(c).toMatchObject({ meta: "c · 0 questions", notes: [] });
@@ -1290,7 +1647,18 @@ describe("journeyMapGraph: presentations' own nodes", () => {
       id: "hidden",
       pages: [
         { id: "a", title: "A", components: ["email"] },
-        { id: "b", title: "B", components: [{ id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [{ type: "journey-field", configuration: { componentId: "secret" } }] } }] },
+        {
+          id: "b",
+          title: "B",
+          components: [
+            {
+              id: "box",
+              type: "fieldset",
+              configuration: { label: "Box" },
+              children: { content: [{ type: "journey-field", configuration: { componentId: "secret" } }] }
+            }
+          ]
+        },
         { id: "c", title: "C", components: ["name"] }
       ]
     } as unknown as Journey;
@@ -1309,7 +1677,9 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     const { view, graph } = ownGraph(journey);
     const onBad = view.check.findings.byNode.get("bad") ?? [];
     expect(onBad.map((finding) => [finding.severity, finding.code])).toContainEqual(["error", "map.unknown-target"]);
-    const onPage = [...view.check.findings.byNode].filter(([nodeId]) => view.index.pageOf.get(nodeId)?.number === 1).flatMap(([, list]) => list);
+    const onPage = [...view.check.findings.byNode]
+      .filter(([nodeId]) => view.index.pageOf.get(nodeId)?.number === 1)
+      .flatMap(([, list]) => list);
     const [details] = pages(graph);
     expect(details!.findings).toEqual({
       errors: onPage.filter((finding) => finding.severity === "error").length,
@@ -1322,18 +1692,37 @@ describe("journeyMapGraph: presentations' own nodes", () => {
 
   it("names only what the shared ownership fills or works out, and counts only the entries it uses", () => {
     const form = presentationRoot();
-    form.children!.content!.push({ id: "calc", type: "number", configuration: { label: "Calculated" }, rules: { value: "1" } } as ComponentNode);
-    const firstCard = (first: unknown[], rest = ["email", "name", "money", "approved_amount"]): { card: JourneyMapPage; view: JourneyMapSource } => {
-      const journey = { id: "apply", pages: [{ id: "first", title: "First", components: first }, { id: "rest", title: "Rest", components: rest }] } as unknown as Journey;
+    form.children!.content!.push({
+      id: "calc",
+      type: "number",
+      configuration: { label: "Calculated" },
+      rules: { value: "1" }
+    } as ComponentNode);
+    const firstCard = (
+      first: unknown[],
+      rest = ["email", "name", "money", "approved_amount"]
+    ): { card: JourneyMapPage; view: JourneyMapSource } => {
+      const journey = {
+        id: "apply",
+        pages: [
+          { id: "first", title: "First", components: first },
+          { id: "rest", title: "Rest", components: rest }
+        ]
+      } as unknown as Journey;
       const { view, flow } = mapSource(form, journey);
       return { card: pages(journeyMapGraph(view, flow, mapWords(form, "Apply")))[0]!, view };
     };
     // An alias whose entry is dropped (its id is a form component's, rule A): no question, nothing filled.
-    const dropped = firstCard([{ id: "name", type: "text", configuration: { label: "Work email", fills: "email" } }], ["email", "money", "approved_amount"]);
+    const dropped = firstCard(
+      [{ id: "name", type: "text", configuration: { label: "Work email", fills: "email" } }],
+      ["email", "money", "approved_amount"]
+    );
     expect(dropped.view.check.ownership?.membersOf.first).toEqual([]);
     expect(dropped.card).toMatchObject({ meta: "first · 0 questions", notes: [] });
     // An alias of a calculated field (rule E): still a question, kept in the browser, but it fills nothing.
-    const calculated = firstCard([{ id: "calc_alias", type: "number", configuration: { label: "Calc", fills: "calc" } }]);
+    const calculated = firstCard([
+      { id: "calc_alias", type: "number", configuration: { label: "Calc", fills: "calc" } }
+    ]);
     expect(Object.keys(calculated.view.check.ownership?.aliasOf ?? {})).toEqual([]);
     expect(calculated.card).toMatchObject({ meta: "first · 1 question", notes: [] });
     // A worked-out value whose field another page lists (rule G): ignored, so nothing is worked out.
@@ -1345,7 +1734,17 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     expect(ignored.card).toMatchObject({ meta: "first · 1 question", notes: [] });
     expect(ignored.card.description).not.toContain("works out");
     // A dropped layout's reference is no question either.
-    const droppedLayout = firstCard([{ id: "email", type: "fieldset", configuration: { label: "Box" }, children: { content: [{ type: "journey-field", configuration: { componentId: "name" } }] } }], ["email", "money", "approved_amount"]);
+    const droppedLayout = firstCard(
+      [
+        {
+          id: "email",
+          type: "fieldset",
+          configuration: { label: "Box" },
+          children: { content: [{ type: "journey-field", configuration: { componentId: "name" } }] }
+        }
+      ],
+      ["email", "money", "approved_amount"]
+    );
     expect(droppedLayout.card.meta).toBe("first · 0 questions");
   });
 
@@ -1353,29 +1752,51 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     const { view, graph } = ownGraph({
       id: "apply",
       pages: [
-        { id: "first", title: "First", components: [{ id: "nick", type: "text", configuration: { label: "Nick" } }, { id: "nick", type: "text", configuration: { label: "Nick again" } }, "email"] },
+        {
+          id: "first",
+          title: "First",
+          components: [
+            { id: "nick", type: "text", configuration: { label: "Nick" } },
+            { id: "nick", type: "text", configuration: { label: "Nick again" } },
+            "email"
+          ]
+        },
         { id: "rest", title: "Rest", components: ["name", "money", "approved_amount"] }
       ]
     } as unknown as Journey);
-    expect(view.check.findings.byNode.get("nick")?.map((finding) => [finding.severity, finding.code, finding.repeat])).toEqual([
+    expect(
+      view.check.findings.byNode.get("nick")?.map((finding) => [finding.severity, finding.code, finding.repeat])
+    ).toEqual([
       ["warning", "field.goes-nowhere", undefined],
       ["error", "field.id-clash", 1]
     ]);
     // The first nick and email are the page's questions; the second nick is dropped.
-    expect(pages(graph)[0]).toMatchObject({ meta: "first · 2 questions", findings: { errors: 1, warnings: 1 }, badge: "▲ 2" });
+    expect(pages(graph)[0]).toMatchObject({
+      meta: "first · 2 questions",
+      findings: { errors: 1, warnings: 1 },
+      badge: "▲ 2"
+    });
   });
 
   it("never counts a type the designer says holds no answer as a question", () => {
     const journey = {
       id: "apply",
       pages: [
-        { id: "first", title: "First", components: ["email", { id: "help_link", type: "gcds-link", configuration: { text: "Help", href: "/help" } }] },
+        {
+          id: "first",
+          title: "First",
+          components: ["email", { id: "help_link", type: "gcds-link", configuration: { text: "Help", href: "/help" } }]
+        },
         { id: "rest", title: "Rest", components: ["name", "money", "approved_amount"] }
       ]
     } as unknown as Journey;
     const { view, flow } = mapSource(FIXTURE, journey);
     expect(pages(journeyMapGraph(view, flow, mapWords(FIXTURE, "Apply")))[0]!.meta).toBe("first · 2 questions");
-    expect(pages(journeyMapGraph(view, flow, { ...mapWords(FIXTURE, "Apply"), isValueless: (node) => node.type === "gcds-link" }))[0]!.meta).toBe("first · 1 question");
+    expect(
+      pages(
+        journeyMapGraph(view, flow, { ...mapWords(FIXTURE, "Apply"), isValueless: (node) => node.type === "gcds-link" })
+      )[0]!.meta
+    ).toBe("first · 1 question");
   });
 
   it("names what is filled by its id when the designer lends no labels", () => {
@@ -1390,7 +1811,11 @@ describe("journeyMapGraph: presentations' own nodes", () => {
     const { view } = mapSource(FIXTURE, applyJourney());
     const tree = structuredClone(view.tree);
     (pageNode(tree, 0).configuration as Record<string, unknown>).when = 7;
-    const broken: JourneyMapSource = { tree, index: indexJourneyTree(tree), check: checkJourneyTree(FIXTURE, tree, "apply") };
+    const broken: JourneyMapSource = {
+      tree,
+      index: indexJourneyTree(tree),
+      check: checkJourneyTree(FIXTURE, tree, "apply")
+    };
     expect(broken.check.journey).toBeUndefined();
     const graph = journeyMapGraph(broken, undefined, mapWords(FIXTURE, "Apply"));
     expect(graph).toMatchObject({ stale: true, edges: [] });
@@ -1409,19 +1834,38 @@ describe("journeyMapGraph: presentations' own nodes", () => {
         throw new Error(`asked for ${componentId}`);
       }
     };
-    for (const journey of [APPLY, { id: "one", pages: [{ id: "only", components: ["name", "bye"] }, { id: "none", components: [] }] }]) {
+    for (const journey of [
+      APPLY,
+      {
+        id: "one",
+        pages: [
+          { id: "only", components: ["name", "bye"] },
+          { id: "none", components: [] }
+        ]
+      }
+    ]) {
       const tree = treeFromJourney(journey);
       const view = viewOf(tree);
       const flow = journeyFlow(view.check.journey!);
       const graph = journeyMapGraph(view, flow, asking);
       expect(graph).toEqual(journeyMapGraph(view, flow, WORDS));
       for (const page of pages(graph)) {
-        expect(page.notes.some((note) => /^(Fills|Works out) /.test(note)), page.key).toBe(false);
+        expect(
+          page.notes.some((note) => /^(Fills|Works out) /.test(note)),
+          page.key
+        ).toBe(false);
         expect(page.description).not.toMatch(/ It (fills|works out) /);
       }
     }
     // An empty page still says "No fields yet", and goes on by its plain line.
-    const { graph } = graphOf({ id: "apply", pages: [{ id: "a", components: ["age"] }, { id: "none", components: [] }, { id: "b", components: ["name"] }] });
+    const { graph } = graphOf({
+      id: "apply",
+      pages: [
+        { id: "a", components: ["age"] },
+        { id: "none", components: [] },
+        { id: "b", components: ["name"] }
+      ]
+    });
     expect(pages(graph)[1]).toMatchObject({ notes: ["No fields yet"] });
     expect(edge(graph, "next:journey-page_2")).toMatchObject({ spine: true, live: true });
     expect(edge(graph, "next:journey-page_2").label).toBeUndefined();

@@ -30,11 +30,13 @@ const ATTACHMENT_NAME_MAX = 255;
  * joiners) and the two direction marks U+200E and U+200F stay: real names need them (Persian and
  * Indic scripts, emoji sequences) and they cannot reorder anything.
  */
-const ATTACHMENT_NAME_STRIP = /[\u0000-\u001F\u007F-\u009F\u061C\u200B\u2028\u2029\u202A-\u202E\u2060\u2066-\u2069\uFEFF\uD800-\uDFFF]/gu;
+const ATTACHMENT_NAME_STRIP =
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200B\u2028\u2029\u202A-\u202E\u2060\u2066-\u2069\uFEFF\uD800-\uDFFF]/gu;
 /** The characters a file system reads as more than a name: `:` opens a stream on NTFS and macOS, the rest are wildcards and redirects. */
 const ATTACHMENT_NAME_RESERVED_CHARS = /[:<>"|?*]/g;
 /** The device names Windows opens whatever the extension (`CON.txt`). */
-const ATTACHMENT_NAME_DEVICE = /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])$/i;
+const ATTACHMENT_NAME_DEVICE =
+  /^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])$/i;
 
 /** `text` without the dots and spaces at its end, in one pass from the end. */
 function trimTrailingDotsAndSpaces(text: string): string {
@@ -67,12 +69,16 @@ export function sanitizeAttachmentName(name: unknown): string {
     const dot = bare.lastIndexOf(".");
     const extension = dot > 0 && bare.length - dot <= 16 ? bare.slice(dot) : "";
     // The cut may end on half a pair, a dot or a space: none may be left at the end of the stem.
-    bare = trimTrailingDotsAndSpaces(bare.slice(0, ATTACHMENT_NAME_MAX - extension.length).replace(/[\uD800-\uDBFF]$/, "")) + extension;
+    bare =
+      trimTrailingDotsAndSpaces(bare.slice(0, ATTACHMENT_NAME_MAX - extension.length).replace(/[\uD800-\uDBFF]$/, "")) +
+      extension;
   }
   if (bare === "") {
     return "file";
   }
   const firstDot = bare.indexOf(".");
   // Windows drops the spaces and dots before the extension, so `nul .txt` opens the device too.
-  return ATTACHMENT_NAME_DEVICE.test(trimTrailingDotsAndSpaces(firstDot < 0 ? bare : bare.slice(0, firstDot))) ? "_" + bare : bare;
+  return ATTACHMENT_NAME_DEVICE.test(trimTrailingDotsAndSpaces(firstDot < 0 ? bare : bare.slice(0, firstDot)))
+    ? "_" + bare
+    : bare;
 }

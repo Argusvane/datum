@@ -7,7 +7,17 @@
 import { studioLightValue } from "../web-component/studio-tokens.js";
 
 /** The tokens the sheet's own chrome reads, pinned to their light values. */
-const SHEET_TOKENS = ["db-surface", "db-ink", "db-ink-muted", "db-line-divider", "db-line-card", "db-accent", "db-accent-text", "db-accent-soft", "db-surface-sunken"] as const;
+const SHEET_TOKENS = [
+  "db-surface",
+  "db-ink",
+  "db-ink-muted",
+  "db-line-divider",
+  "db-line-card",
+  "db-accent",
+  "db-accent-text",
+  "db-accent-soft",
+  "db-surface-sunken"
+] as const;
 
 function lightSheetTokens(): string {
   return SHEET_TOKENS.map((name) => `--${name}: ${studioLightValue(name)};`).join(" ");

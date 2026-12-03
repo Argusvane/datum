@@ -61,11 +61,7 @@ export function evaluateReleaseGates(input: ReleaseGateInput): ReleaseGateReport
   }
 
   checks.push(
-    gate(
-      "security:wasm-sandbox-isolation",
-      input.security.wasmSandboxIsolation,
-      "WASM sandbox isolation check failed"
-    )
+    gate("security:wasm-sandbox-isolation", input.security.wasmSandboxIsolation, "WASM sandbox isolation check failed")
   );
 
   checks.push(

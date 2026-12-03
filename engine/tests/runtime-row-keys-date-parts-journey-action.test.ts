@@ -237,7 +237,14 @@ describe("setDateParts", () => {
 });
 
 describe("journeyAction", () => {
-  const journey: Journey = { id: "apply", validation: { continue: "page" }, pages: [{ id: "one", components: ["a"] }, { id: "two", components: ["b"] }] };
+  const journey: Journey = {
+    id: "apply",
+    validation: { continue: "page" },
+    pages: [
+      { id: "one", components: ["a"] },
+      { id: "two", components: ["b"] }
+    ]
+  };
   const pageOf = (runtime: FormRuntime) => {
     const view = runtime.journeyView();
     if (!view) throw new Error("no journey page");
@@ -258,13 +265,27 @@ describe("journeyAction", () => {
 
   it("moves on with Continue and says what stopped it", async () => {
     const runtime = started();
-    const refused = await runtime.journeyAction({ journeyId: "apply", pageId: "one", kind: "questions", final: false, hasOwnSubmit: false, pending: undefined });
+    const refused = await runtime.journeyAction({
+      journeyId: "apply",
+      pageId: "one",
+      kind: "questions",
+      final: false,
+      hasOwnSubmit: false,
+      pending: undefined
+    });
     expect(refused.kind).toBe("moved");
     expect(refused.kind === "moved" && refused.result.ok).toBe(false);
     expect(runtime.journeyView()?.pageId).toBe("one");
 
     runtime.setValue("a", "x");
-    const moved = await runtime.journeyAction({ journeyId: "apply", pageId: "one", kind: "questions", final: false, hasOwnSubmit: false, pending: undefined });
+    const moved = await runtime.journeyAction({
+      journeyId: "apply",
+      pageId: "one",
+      kind: "questions",
+      final: false,
+      hasOwnSubmit: false,
+      pending: undefined
+    });
     expect(moved.kind === "moved" && moved.result.ok).toBe(true);
     expect(runtime.journeyView()?.pageId).toBe("two");
   });
@@ -291,8 +312,26 @@ describe("journeyAction", () => {
 
   it("does nothing on an exit page or while a server check is out", async () => {
     const runtime = started();
-    expect(await runtime.journeyAction({ journeyId: "apply", pageId: "one", kind: "exit", final: true, hasOwnSubmit: false, pending: undefined })).toEqual({ kind: "idle" });
-    expect(await runtime.journeyAction({ journeyId: "apply", pageId: "one", kind: "questions", final: false, hasOwnSubmit: false, pending: "page" })).toEqual({ kind: "idle" });
+    expect(
+      await runtime.journeyAction({
+        journeyId: "apply",
+        pageId: "one",
+        kind: "exit",
+        final: true,
+        hasOwnSubmit: false,
+        pending: undefined
+      })
+    ).toEqual({ kind: "idle" });
+    expect(
+      await runtime.journeyAction({
+        journeyId: "apply",
+        pageId: "one",
+        kind: "questions",
+        final: false,
+        hasOwnSubmit: false,
+        pending: "page"
+      })
+    ).toEqual({ kind: "idle" });
     expect(runtime.journeyView()?.pageId).toBe("one");
   });
 });

@@ -36,9 +36,20 @@ describe("token values that would swallow the css after them", () => {
   });
 
   it("drops a media or container condition that is unbalanced, open or escaped at its end", () => {
-    for (const condition of ["(min-width: 1px", "(min-width: 1px))", "(min-width: 1px) /*", '(min-width: "1px)', "(min-width: 1px)\\"]) {
-      expect(responsiveTokensCss({ responsiveTokens: [{ media: condition, tokens: { ok: "blue" } }] }), condition).toBe("");
-      expect(responsiveTokensCss({ responsiveTokens: [{ container: condition, tokens: { ok: "blue" } }] }), condition).toBe("");
+    for (const condition of [
+      "(min-width: 1px",
+      "(min-width: 1px))",
+      "(min-width: 1px) /*",
+      '(min-width: "1px)',
+      "(min-width: 1px)\\"
+    ]) {
+      expect(responsiveTokensCss({ responsiveTokens: [{ media: condition, tokens: { ok: "blue" } }] }), condition).toBe(
+        ""
+      );
+      expect(
+        responsiveTokensCss({ responsiveTokens: [{ container: condition, tokens: { ok: "blue" } }] }),
+        condition
+      ).toBe("");
     }
   });
 
@@ -58,11 +69,17 @@ describe("token values that would swallow the css after them", () => {
 
   it("keeps every default token of the Datum sheet", () => {
     expect(Object.keys(buildThemeStyleVars({ tokens: DATUM_TOKENS })).length).toBe(Object.keys(DATUM_TOKENS).length);
-    expect(Object.keys(buildThemeStyleVars({ tokens: DATUM_DARK_TOKENS })).length).toBe(Object.keys(DATUM_DARK_TOKENS).length);
+    expect(Object.keys(buildThemeStyleVars({ tokens: DATUM_DARK_TOKENS })).length).toBe(
+      Object.keys(DATUM_DARK_TOKENS).length
+    );
   });
 
   it("leaves the dark set and the host's rules intact behind a value that would have swallowed them", () => {
-    const css = datumCss({ tokens: { "color-text": "red /*" }, dark: { "color-text": "#fff" }, css: [".host-rule { color: red }"] });
+    const css = datumCss({
+      tokens: { "color-text": "red /*" },
+      dark: { "color-text": "#fff" },
+      css: [".host-rule { color: red }"]
+    });
     expect(css).not.toContain("red /*");
     expect(css).toContain(".datum-form.datum-form--dark {");
     expect(css).toContain(".host-rule { color: red }");

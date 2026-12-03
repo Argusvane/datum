@@ -128,7 +128,9 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
   async registerTool(tool: object, options?: { signal?: AbortSignal; exposedTo?: string[] }): Promise<void> {
     this.checkAllowed();
     if (!isObjectLike(tool)) {
-      throw new TypeError("Failed to execute 'registerTool' on 'ModelContext': parameter 1 is not of type 'ModelContextTool'.");
+      throw new TypeError(
+        "Failed to execute 'registerTool' on 'ModelContext': parameter 1 is not of type 'ModelContextTool'."
+      );
     }
     const source = tool as Record<string, unknown>;
     if (source.name === undefined) {
@@ -146,7 +148,9 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
       );
     }
     if (source.inputSchema !== undefined && !isObjectLike(source.inputSchema)) {
-      throw new TypeError("Failed to read the 'inputSchema' property from 'ModelContextTool': Failed to convert value to 'object'.");
+      throw new TypeError(
+        "Failed to read the 'inputSchema' property from 'ModelContextTool': Failed to convert value to 'object'."
+      );
     }
     const name = String(source.name);
     if (!NAME_PATTERN.test(name)) {
@@ -195,10 +199,16 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
     return this.names().map((name) => this.entryOf(this.tools.get(name) as StoredTool));
   }
 
-  async executeTool(entry: RegisteredToolEntry, input?: unknown, options?: { signal?: AbortSignal }): Promise<string | null> {
+  async executeTool(
+    entry: RegisteredToolEntry,
+    input?: unknown,
+    options?: { signal?: AbortSignal }
+  ): Promise<string | null> {
     this.checkAllowed();
     if (!isObjectLike(entry) || typeof entry.name !== "string") {
-      throw new TypeError("Failed to execute 'executeTool' on 'ModelContext': The provided value is not of type 'RegisteredTool'.");
+      throw new TypeError(
+        "Failed to execute 'executeTool' on 'ModelContext': The provided value is not of type 'RegisteredTool'."
+      );
     }
     for (const member of ["description", "origin"] as const) {
       if (entry[member] === undefined) {
@@ -207,7 +217,9 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
     }
     const given = input === undefined ? {} : input;
     if (typeof given !== "object" || given === null || Array.isArray(given)) {
-      throw new TypeError("Failed to execute 'executeTool' on 'ModelContext': invalid input object: value is not an object");
+      throw new TypeError(
+        "Failed to execute 'executeTool' on 'ModelContext': invalid input object: value is not an object"
+      );
     }
     const tool = this.tools.get(entry.name);
     if (tool === undefined) {
@@ -220,7 +232,8 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
     const call: FakeModelContextCall = { name: tool.name, input: given };
     this.calls.push(call);
     const ctxSignal = signal ?? new AbortController().signal;
-    const run = (async (): Promise<string> => stringifyResult(await tool.execute(structuredClone(given), { signal: ctxSignal })))();
+    const run = (async (): Promise<string> =>
+      stringifyResult(await tool.execute(structuredClone(given), { signal: ctxSignal })))();
     const outcome = await new Promise<{ result: string } | { error: unknown; aborted?: true }>((resolve) => {
       let settled = false;
       // Named so the listener leaves the caller's signal as soon as the call settles: a harness
@@ -251,12 +264,18 @@ class FakeModelContextImpl extends EventTarget implements FakeModelContext {
   }
 
   install(target?: object): () => void {
-    const carrier = (target ?? (globalThis as { document?: object }).document) as ModelContextCarrier | undefined | null;
+    const carrier = (target ?? (globalThis as { document?: object }).document) as
+      ModelContextCarrier | undefined | null;
     if (carrier === undefined || carrier === null) {
       throw new TypeError("createFakeModelContext().install() needs a target object: there is no document here.");
     }
     const previous = Object.getOwnPropertyDescriptor(carrier, "modelContext");
-    Object.defineProperty(carrier, "modelContext", { value: this, configurable: true, enumerable: true, writable: true });
+    Object.defineProperty(carrier, "modelContext", {
+      value: this,
+      configurable: true,
+      enumerable: true,
+      writable: true
+    });
     return () => {
       if (previous === undefined) {
         delete carrier.modelContext;

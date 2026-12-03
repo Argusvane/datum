@@ -3,7 +3,14 @@
  * narrow and phone tiers and the dialogs the shell draws. Kept apart from the element because it
  * is long and only text; the element adopts it when it builds its DOM.
  */
-import { CONFIRM_STYLES, FOCUS_AND_SELECT_STYLES, ICON_BUTTON_STYLES, PANEL_BOX_STYLES, SHARED_PATTERN_STYLES, TIP_STYLES } from "../builder-shared.js";
+import {
+  CONFIRM_STYLES,
+  FOCUS_AND_SELECT_STYLES,
+  ICON_BUTTON_STYLES,
+  PANEL_BOX_STYLES,
+  SHARED_PATTERN_STYLES,
+  TIP_STYLES
+} from "../builder-shared.js";
 import { PANEL_DRAWER_WIDTHS } from "../panel-memory.js";
 import { studioTokenDeclarations, studioTokenRules } from "../studio-tokens.js";
 import { PHONE_SHELL_STYLES } from "../phone-styles.js";
@@ -24,7 +31,9 @@ ${studioTokenDeclarations()}
 ${studioTokenRules()}
     * { box-sizing: border-box; }
     /* A panel with a wider default drawer (PANEL_DRAWER_WIDTHS); the wrap's inline width, once the author drags, outranks it. */
-${Object.entries(PANEL_DRAWER_WIDTHS).map(([id, width]) => `    .wrap[data-open-panel="${id}"] { --db-side-w: ${width}px; }`).join("\n")}
+${Object.entries(PANEL_DRAWER_WIDTHS)
+  .map(([id, width]) => `    .wrap[data-open-panel="${id}"] { --db-side-w: ${width}px; }`)
+  .join("\n")}
     /* A finger has no keyboard to hint at: the shortcut badges go. */
     .wrap[data-pointer="coarse"] .file-item-key { display: none; }
     /*

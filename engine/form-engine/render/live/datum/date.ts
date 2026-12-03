@@ -77,7 +77,9 @@ export function normalizeDatePartOrder(order: readonly string[] | undefined): re
 /** The parts of an ISO `YYYY-MM-DD` value; empty strings for anything else. */
 export function parseIsoDateParts(value: unknown): DateParts {
   const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-  return match ? { year: match[1] as string, month: match[2] as string, day: match[3] as string } : { year: "", month: "", day: "" };
+  return match
+    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
+    : { year: "", month: "", day: "" };
 }
 
 const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
@@ -85,7 +87,8 @@ const HINT_KEYS = { day: "dateDayHint", month: "dateMonthHint", year: "dateYearH
 
 /** The three boxes' values as they stand. */
 function readParts(group: Element): DateParts {
-  const read = (part: DatePartName): string => group.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
+  const read = (part: DatePartName): string =>
+    group.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
   return { year: read("year"), month: read("month"), day: read("day") };
 }
 
@@ -124,8 +127,12 @@ export function createDatumDateStateBuilder(options: Pick<DatumDateOptions, "ord
     const parts = draw.live.typedParts(state.key, state.value) ?? parseIsoDateParts(state.value);
     const live = draw.live;
     const drawer = live.resolve<FieldAdapter>("field", node.type, node.base, state);
-    const owner = drawer === undefined || drawer.from === "binding" || drawer.from === "binding-base" ? live.binding : live.datum;
-    const declared = owner.dateOrder !== undefined ? live.call("dateOrder", state.key, () => owner.dateOrder?.(state.locale)) : undefined;
+    const owner =
+      drawer === undefined || drawer.from === "binding" || drawer.from === "binding-base" ? live.binding : live.datum;
+    const declared =
+      owner.dateOrder !== undefined
+        ? live.call("dateOrder", state.key, () => owner.dateOrder?.(state.locale))
+        : undefined;
     const order = declared !== undefined ? normalizeDatePartOrder(declared) : drawnOrder(options, state.locale);
     const missingParts = order.filter((part) => parts[part].trim() === "");
     const dated: DateFieldState = { ...state, parts, missingParts };
@@ -139,7 +146,11 @@ export function createDatumDateAdapter(
 ): FieldAdapter<DateFieldState> {
   const monthControl = options.month === "select" ? "select" : "text";
   const monthLabel = options.monthLabel === "numbered" ? "numbered" : "long";
-  const sizes: Record<DatePartName, number> = { day: options.sizes?.day ?? 2, month: options.sizes?.month ?? 2, year: options.sizes?.year ?? 4 };
+  const sizes: Record<DatePartName, number> = {
+    day: options.sizes?.day ?? 2,
+    month: options.sizes?.month ?? 2,
+    year: options.sizes?.year ?? 4
+  };
   const orderFor = (locale: string): readonly DatePartName[] => drawnOrder(options, locale);
   const partsOf = (s: DateFieldState): DateParts => s.parts ?? parseIsoDateParts(s.value);
   const controls = field.controls;
@@ -218,7 +229,10 @@ export function createDatumDateAdapter(
       const autocompleteFor = (part: DatePartName): string | undefined => dateAutocomplete(autocompleteBase, part);
       const partHintId = (part: DatePartName): string => `${s.id}__${part}-hint`;
       const partDescribedBy = (part: DatePartName): string | undefined =>
-        describedByAttr([...(options.partHints ? [partHintId(part)] : []), ...(partErrorId !== undefined ? [partErrorId] : [])]);
+        describedByAttr([
+          ...(options.partHints ? [partHintId(part)] : []),
+          ...(partErrorId !== undefined ? [partErrorId] : [])
+        ]);
       const partLabelId = (part: DatePartName): string => `${s.id}__${part}-label`;
 
       const report = (event: Event, interim: boolean): void => {

@@ -42,9 +42,7 @@ describe("telemetry emitter", () => {
       record: () => undefined
     });
 
-    expect(() => emitter.emit("submission.accepted.rate", 1, { form_id: "f1" })).toThrow(
-      /missing required dimensions/
-    );
+    expect(() => emitter.emit("submission.accepted.rate", 1, { form_id: "f1" })).toThrow(/missing required dimensions/);
   });
 
   it("maps a release-gate report to telemetry", () => {

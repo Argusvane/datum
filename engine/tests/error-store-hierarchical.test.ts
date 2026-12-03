@@ -58,10 +58,12 @@ describe("ErrorStore hierarchical aggregation", () => {
     store.setTree(tree());
     store.setAll([err("street"), err("postalCode"), err("email")]);
 
-    expect(store.forSubtree("addressTab").map((e) => e.componentId).sort()).toEqual([
-      "postalCode",
-      "street"
-    ]);
+    expect(
+      store
+        .forSubtree("addressTab")
+        .map((e) => e.componentId)
+        .sort()
+    ).toEqual(["postalCode", "street"]);
     expect(store.forSubtree("step1")).toHaveLength(2);
     expect(store.forSubtree("step2")).toHaveLength(1);
   });

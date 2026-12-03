@@ -19,8 +19,14 @@ import { kernelTreeIndex, runKernel } from "../form-engine/validation/wasm/porta
  */
 
 const text = (id: string): Record<string, unknown> => ({ id, type: "text", configuration: {} });
-const box = (id: string, content: unknown[]): Record<string, unknown> => ({ id, type: "container", configuration: {}, children: { content } });
-const form = (content: unknown[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content } }) as unknown as ComponentNode;
+const box = (id: string, content: unknown[]): Record<string, unknown> => ({
+  id,
+  type: "container",
+  configuration: {},
+  children: { content }
+});
+const form = (content: unknown[]): ComponentNode =>
+  ({ id: "form", type: "form", configuration: {}, children: { content } }) as unknown as ComponentNode;
 
 function run(root: ComponentNode, values: Record<string, unknown> = {}): ReturnType<typeof runKernel> {
   return runKernel({ formId: "f", values, locale: "en", form: root }, [], undefined, formulaFunctionSignatures());
@@ -30,13 +36,37 @@ describe("kernelComponentTreeFault", () => {
   it.each([
     ["a null entry", form([text("a"), null]), { code: "definition.malformed", where: "root > content > #1" }],
     ["a number entry", form([5]), { code: "definition.malformed", where: "root > content > #0" }],
-    ["a null slot", form([{ id: "g", type: "group", configuration: {}, collection: {}, children: { default: null } }]), { code: "definition.malformed", where: "root > content > g > default" }],
-    ["a record slot", form([{ id: "g", type: "container", configuration: {}, children: { default: text("x") } }]), { code: "definition.malformed", where: "root > content > g > default" }],
-    ["children that are a list", form([{ id: "g", type: "container", configuration: {}, children: [text("x")] }]), { code: "definition.malformed", where: "root > content > g" }],
-    ["a child with its parent's id", form([box("a", [text("a")])]), { code: "definition.idCycle", where: "root > content > a" }],
+    [
+      "a null slot",
+      form([{ id: "g", type: "group", configuration: {}, collection: {}, children: { default: null } }]),
+      { code: "definition.malformed", where: "root > content > g > default" }
+    ],
+    [
+      "a record slot",
+      form([{ id: "g", type: "container", configuration: {}, children: { default: text("x") } }]),
+      { code: "definition.malformed", where: "root > content > g > default" }
+    ],
+    [
+      "children that are a list",
+      form([{ id: "g", type: "container", configuration: {}, children: [text("x")] }]),
+      { code: "definition.malformed", where: "root > content > g" }
+    ],
+    [
+      "a child with its parent's id",
+      form([box("a", [text("a")])]),
+      { code: "definition.idCycle", where: "root > content > a" }
+    ],
     ["a child with the form's id", form([text("form")]), { code: "definition.idCycle", where: "root" }],
-    ["a grandchild with its grandparent's id", form([box("a", [box("b", [text("a")])])]), { code: "definition.idCycle", where: "root > content > a" }],
-    ["an id on its own chain under crossing cousins", form([box("x", [text("y")]), box("y", [box("z", [text("y")])])]), { code: "definition.idCycle", where: "root > content > y" }]
+    [
+      "a grandchild with its grandparent's id",
+      form([box("a", [box("b", [text("a")])])]),
+      { code: "definition.idCycle", where: "root > content > a" }
+    ],
+    [
+      "an id on its own chain under crossing cousins",
+      form([box("x", [text("y")]), box("y", [box("z", [text("y")])])]),
+      { code: "definition.idCycle", where: "root > content > y" }
+    ]
   ])("%s", (_name, root, expected) => {
     expect(kernelComponentTreeFault(root)).toEqual(expected);
   });
@@ -45,20 +75,40 @@ describe("kernelComponentTreeFault", () => {
     expect(kernelComponentTreeFault(form([text("a"), text("a")]))).toBeUndefined();
     expect(kernelComponentTreeFault(form([box("x", [text("a")]), box("y", [text("a")])]))).toBeUndefined();
     expect(kernelComponentTreeFault(form([box("x", [text("a")]), text("x")]))).toBeUndefined();
-    expect(kernelComponentTreeFault(form([{ id: "n", type: "text", configuration: {}, children: null }]))).toBeUndefined();
+    expect(
+      kernelComponentTreeFault(form([{ id: "n", type: "text", configuration: {}, children: null }]))
+    ).toBeUndefined();
   });
 
   it("two cousins crossing ids put no id on its own ancestor chain, so they are cousins, not a loop", () => {
     expect(kernelComponentTreeFault(form([box("x", [text("y")]), box("y", [text("x")])]))).toBeUndefined();
-    expect(kernelComponentTreeFault(form([box("p", [text("q")]), box("q", [text("r")]), box("r", [text("p")])]))).toBeUndefined();
+    expect(
+      kernelComponentTreeFault(form([box("p", [text("q")]), box("q", [text("r")]), box("r", [text("p")])]))
+    ).toBeUndefined();
   });
 });
 
 describe("a run refuses such a tree typed, in good time", () => {
   it.each([
     ["a null entry", form([text("a"), null]), "definition.malformed"],
-    ["a data grid with a null row cell", form([{ id: "g", type: "dataGrid", configuration: {}, collection: { collectionPath: "g" }, children: { content: [5, null] } }]), "definition.malformed"],
-    ["a null slot on a section", form([{ id: "g", type: "group", configuration: {}, collection: {}, children: { default: null } }]), "definition.malformed"],
+    [
+      "a data grid with a null row cell",
+      form([
+        {
+          id: "g",
+          type: "dataGrid",
+          configuration: {},
+          collection: { collectionPath: "g" },
+          children: { content: [5, null] }
+        }
+      ]),
+      "definition.malformed"
+    ],
+    [
+      "a null slot on a section",
+      form([{ id: "g", type: "group", configuration: {}, collection: {}, children: { default: null } }]),
+      "definition.malformed"
+    ],
     ["a child with its parent's id", form([box("a", [text("a")])]), "definition.idCycle"],
     ["a child with the form's id", form([text("form")]), "definition.idCycle"],
     ["a grandchild with its grandparent's id", form([box("a", [box("b", [text("a")])])]), "definition.idCycle"]
@@ -103,12 +153,15 @@ describe("the browser runtime meets the same trees as the run", () => {
   function runtime(root: ComponentNode): FormRuntime {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    return new FormRuntime({ id: "f", version: "1", schemaVersion: "1", root } as never, {
-      submissionModes: modes,
-      validationPipeline: new ValidationPipeline([]),
-      journeyEngine: EagerJourneyEngine,
-      wasmValidationHost: createInProcessWasmValidationHost([])
-    } as never);
+    return new FormRuntime(
+      { id: "f", version: "1", schemaVersion: "1", root } as never,
+      {
+        submissionModes: modes,
+        validationPipeline: new ValidationPipeline([]),
+        journeyEngine: EagerJourneyEngine,
+        wasmValidationHost: createInProcessWasmValidationHost([])
+      } as never
+    );
   }
 
   it.each([
@@ -133,7 +186,13 @@ describe("the browser runtime meets the same trees as the run", () => {
 describe("a journey page's own nodes", () => {
   const journeyRun = (own: unknown): ReturnType<typeof runKernel> =>
     runKernel(
-      { formId: "f", locale: "en", form: form([text("a")]), journey: { id: "j", pages: [{ id: "p", title: "P", components: ["a", own] }] } as never, values: { a: "x" } },
+      {
+        formId: "f",
+        locale: "en",
+        form: form([text("a")]),
+        journey: { id: "j", pages: [{ id: "p", title: "P", components: ["a", own] }] } as never,
+        values: { a: "x" }
+      },
       [],
       undefined,
       formulaFunctionSignatures()

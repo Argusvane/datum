@@ -92,8 +92,16 @@ describe("button in the render model", () => {
           configuration: { label: "Send it", action: "submit" }
         },
         { id: "plain", type: BUTTON_COMPONENT_TYPE, configuration: { label: "No action yet" } },
-        { id: "passkey", type: BUTTON_COMPONENT_TYPE, configuration: { label: "Sign and submit", action: "submit", signature: "webauthn" } },
-        { id: "unsigned", type: BUTTON_COMPONENT_TYPE, configuration: { label: "Plain submit", action: "submit", signature: "" } }
+        {
+          id: "passkey",
+          type: BUTTON_COMPONENT_TYPE,
+          configuration: { label: "Sign and submit", action: "submit", signature: "webauthn" }
+        },
+        {
+          id: "unsigned",
+          type: BUTTON_COMPONENT_TYPE,
+          configuration: { label: "Plain submit", action: "submit", signature: "" }
+        }
       ]
     }
   };

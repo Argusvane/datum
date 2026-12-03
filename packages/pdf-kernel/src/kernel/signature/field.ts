@@ -6,7 +6,17 @@
  * exactly the objects touched — and never through `getForm()` (it strips XFA) or
  * `addAnnot()` (its normalisation rewrites the page's content streams).
  */
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFPage } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFRef,
+  PDFString,
+  type PDFPage
+} from "@cantoo/pdf-lib";
 import { PdfKernelError, type PdfSignatureCertify, type PdfSignatureSubFilter } from "@argusvane/datum-engine/render";
 import { pdfDateString } from "../writer.js";
 import { placeholderObjects } from "./placeholder.js";
@@ -248,7 +258,9 @@ function pageOfWidget(pdf: PDFDocument, widgetRef: PDFRef, widget: PDFDict): PDF
 
 function rectOf(dict: PDFDict): PdfRectangle {
   const rect = dict.lookupMaybe(PDFName.of("Rect"), PDFArray);
-  const numbers = rect ? rect.asArray().map((entry) => (entry instanceof PDFNumber ? entry.asNumber() : 0)) : [0, 0, 0, 0];
+  const numbers = rect
+    ? rect.asArray().map((entry) => (entry instanceof PDFNumber ? entry.asNumber() : 0))
+    : [0, 0, 0, 0];
   const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = numbers;
   return { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) };
 }
@@ -260,7 +272,10 @@ export function existingField(pdf: PDFDocument, entries: readonly SignatureField
     throw new PdfKernelError("signature", `The document has no signature field named "${name}"`);
   }
   if (entry.state !== "unsigned") {
-    throw new PdfKernelError("signature", `The signature field "${name}" is already ${entry.state === "signed" ? "signed" : "prepared"}`);
+    throw new PdfKernelError(
+      "signature",
+      `The signature field "${name}" is already ${entry.state === "signed" ? "signed" : "prepared"}`
+    );
   }
   const widget = entry.widgets[0];
   if (!widget) {
@@ -270,11 +285,26 @@ export function existingField(pdf: PDFDocument, entries: readonly SignatureField
   if (!page) {
     throw new PdfKernelError("signature", `The signature field "${name}" is on no page`);
   }
-  return { name, fieldDict: entry.dict, fieldRef: entry.ref, widgetDict: widget.dict, widgetRef: widget.ref, page, rect: rectOf(widget.dict), created: false };
+  return {
+    name,
+    fieldDict: entry.dict,
+    fieldRef: entry.ref,
+    widgetDict: widget.dict,
+    widgetRef: widget.ref,
+    page,
+    rect: rectOf(widget.dict),
+    created: false
+  };
 }
 
 /** A new merged field-and-widget on `page`, listed in the AcroForm and the page's `/Annots`. */
-export function createField(pdf: PDFDocument, name: string, page: PDFPage, rect: PdfRectangle, tooltip: string | undefined): AcquiredField {
+export function createField(
+  pdf: PDFDocument,
+  name: string,
+  page: PDFPage,
+  rect: PdfRectangle,
+  tooltip: string | undefined
+): AcquiredField {
   const context = pdf.context;
   const dict = context.obj({
     FT: "Sig",
@@ -308,7 +338,11 @@ export interface SignatureValueOptions {
   certify: PdfSignatureCertify;
 }
 
-const PERMISSIONS: Record<Exclude<PdfSignatureCertify, false>, 1 | 2 | 3> = { noChanges: 1, formFilling: 2, annotations: 3 };
+const PERMISSIONS: Record<Exclude<PdfSignatureCertify, false>, 1 | 2 | 3> = {
+  noChanges: 1,
+  formFilling: 2,
+  annotations: 3
+};
 
 /**
  * The signature dictionary as the field's `/V`, with its placeholders; `SigFlags` on the

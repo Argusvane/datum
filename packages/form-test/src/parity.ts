@@ -53,7 +53,9 @@ export const compareSides: CompareSides = (runtime, kernel): ParityReport => {
     };
   }
 
-  const lineNumbers = [...new Set([...runtime.steps, ...kernel.steps].map((step) => step.line))].sort((left, right) => left - right);
+  const lineNumbers = [...new Set([...runtime.steps, ...kernel.steps].map((step) => step.line))].sort(
+    (left, right) => left - right
+  );
   const lines: ParityLine[] = [];
   let compared = 0;
   let skippedLines = 0;

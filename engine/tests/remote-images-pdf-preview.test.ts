@@ -2,8 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createPdfBuilderMode, type PdfBuilderMode, type PdfBuilderModeOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import { confirmRemoteContent, resetRemoteImageConfirmations } from "../form-engine/builder/web-component/remote-images.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderMode,
+  type PdfBuilderModeOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  confirmRemoteContent,
+  resetRemoteImageConfirmations
+} from "../form-engine/builder/web-component/remote-images.js";
 import type { PdfConfiguration } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { FormState } from "../form-engine/core/state/form-state.js";
@@ -47,7 +54,11 @@ function layout(...images: Array<{ id: string; src: string }>): PdfConfiguration
           id: "document",
           type: "pdf-document",
           configuration: {},
-          children: { body: images.map(({ id, src }) => ({ id, type: "pdf-image", configuration: { src } })), header: [], footer: [] }
+          children: {
+            body: images.map(({ id, src }) => ({ id, type: "pdf-image", configuration: { src } })),
+            header: [],
+            footer: []
+          }
         }
       }
     ]
@@ -77,7 +88,9 @@ function runtimeOf(pdf: () => PdfConfiguration | undefined): RenderableRuntime {
 }
 
 /** A kernel stand-in that keeps what it was asked to render. */
-function provider(): PdfRenderProvider & { requests: Array<{ document: { resources: { images: Record<string, unknown> } } }> } {
+function provider(): PdfRenderProvider & {
+  requests: Array<{ document: { resources: { images: Record<string, unknown> } } }>;
+} {
   const requests: Array<{ document: { resources: { images: Record<string, unknown> } } }> = [];
   return {
     id: "fake",
@@ -85,7 +98,13 @@ function provider(): PdfRenderProvider & { requests: Array<{ document: { resourc
     requests,
     render: async (request: unknown) => {
       requests.push(request as (typeof requests)[number]);
-      return { bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), pageCount: 1, pages: [], warnings: [], providerId: "fake" };
+      return {
+        bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake"
+      };
     }
   } as unknown as PdfRenderProvider & { requests: typeof requests };
 }
@@ -106,7 +125,11 @@ function modeOver(pdf: PdfConfiguration, fetchImpl: typeof fetch, options: Parti
   return { mode, runtime, kernel };
 }
 
-const pngResponse = (): Response => new Response(Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)), { status: 200, headers: { "content-type": "image/png" } });
+const pngResponse = (): Response =>
+  new Response(
+    Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)),
+    { status: 200, headers: { "content-type": "image/png" } }
+  );
 
 const fetchedUrls = (spy: ReturnType<typeof vi.fn>): string[] => spy.mock.calls.map(([url]) => String(url));
 
@@ -129,7 +152,9 @@ describe("the builder's PDF previews hold a definition's remote pictures", () =>
     const result = await mode.renderPdf({ layoutId: "paper", runtime });
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(result.warnings).toContainEqual(expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(LAYOUT_IMAGE) }));
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(LAYOUT_IMAGE) })
+    );
   });
 
   it("fetches no remote picture for Try it's render by the answers (the form's own image component)", async () => {
@@ -142,13 +167,19 @@ describe("the builder's PDF previews hold a definition's remote pictures", () =>
     const derived = await mode.renderPdf({ byAnswers: true, runtime });
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(derived.warnings).toContainEqual(expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(FORM_IMAGE) }));
+    expect(derived.warnings).toContainEqual(
+      expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(FORM_IMAGE) })
+    );
   });
 
   it("draws the pictures on the next render once the author agrees to load the form's remote content", async () => {
     const fetchSpy = vi.fn(async () => pngResponse());
     const form = new BuilderController();
-    const { mode, runtime, kernel } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, { form: () => form });
+    const { mode, runtime, kernel } = modeOver(
+      layout({ id: "img", src: LAYOUT_IMAGE }),
+      fetchSpy as unknown as typeof fetch,
+      { form: () => form }
+    );
 
     await mode.renderPdf({ layoutId: "paper", runtime });
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -160,13 +191,18 @@ describe("the builder's PDF previews hold a definition's remote pictures", () =>
     // An allowed fetch does not tell the picture's host which page asked.
     expect(fetchSpy).toHaveBeenCalledWith(LAYOUT_IMAGE, expect.objectContaining({ referrerPolicy: "no-referrer" }));
     expect(result.warnings.filter((warning) => warning.code === "image.unresolved")).toEqual([]);
-    expect(Object.values(kernel.requests.at(-1)!.document.resources.images)).toContainEqual({ type: "image/png", data: PNG });
+    expect(Object.values(kernel.requests.at(-1)!.document.resources.images)).toContainEqual({
+      type: "image/png",
+      data: PNG
+    });
   });
 
   it("does not take another load's agreement", async () => {
     const fetchSpy = vi.fn(async () => pngResponse());
     const form = new BuilderController();
-    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, { form: () => form });
+    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, {
+      form: () => form
+    });
 
     confirmRemoteContent(form.remoteLoadToken());
     // Another document loaded into the same controller.
@@ -179,7 +215,9 @@ describe("the builder's PDF previews hold a definition's remote pictures", () =>
   it("does not carry the Form side's agreement to layouts assigned after it", async () => {
     const fetchSpy = vi.fn(async () => pngResponse());
     const form = new BuilderController();
-    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, { form: () => form });
+    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, {
+      form: () => form
+    });
 
     confirmRemoteContent(form.remoteLoadToken());
     const other = "https://other-tracker.example/b.png";
@@ -187,14 +225,19 @@ describe("the builder's PDF previews hold a definition's remote pictures", () =>
     const result = await mode.renderPdf({ layoutId: "paper", runtime });
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(result.warnings).toContainEqual(expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(other) }));
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({ code: "image.unresolved", message: expect.stringContaining(other) })
+    );
   });
 
   it("does not carry it to layouts assigned on their own before the mode was made", async () => {
     const fetchSpy = vi.fn(async () => pngResponse());
     const form = new BuilderController();
     confirmRemoteContent(form.remoteLoadToken());
-    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, { form: () => form, pdfAssigned: true });
+    const { mode, runtime } = modeOver(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch, {
+      form: () => form,
+      pdfAssigned: true
+    });
 
     await mode.renderPdf({ layoutId: "paper", runtime });
 
@@ -247,7 +290,12 @@ async function modeOnPage(pdf: PdfConfiguration, fetchImpl: typeof fetch) {
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   root.append(...(made.mode.overlays ?? []));
-  await made.mode.activate!({ host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) } as never);
+  await made.mode.activate!({
+    host,
+    root,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  } as never);
   for (let tries = 0; tries < 400 && !made.mode.ready; tries += 1) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
@@ -258,14 +306,19 @@ async function modeOnPage(pdf: PdfConfiguration, fetchImpl: typeof fetch) {
 describe("every builder path to a PDF preview holds them", () => {
   it("holds them in the dialog's preview, Try it's and an assistant's (previewReport)", async () => {
     const fetchSpy = vi.fn(async () => pngResponse());
-    const { mode, runtime } = await modeOnPage(layout({ id: "img", src: LAYOUT_IMAGE }), fetchSpy as unknown as typeof fetch);
+    const { mode, runtime } = await modeOnPage(
+      layout({ id: "img", src: LAYOUT_IMAGE }),
+      fetchSpy as unknown as typeof fetch
+    );
 
     await mode.previewPdf();
     await mode.tryIt!.pdf!.preview(runtime, { workspace: "form" });
     const report = await mode.previewReport({ layoutId: "paper" });
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(report).toMatchObject({ warnings: expect.arrayContaining([expect.objectContaining({ code: "image.unresolved" })]) });
+    expect(report).toMatchObject({
+      warnings: expect.arrayContaining([expect.objectContaining({ code: "image.unresolved" })])
+    });
   });
 
   it("draws them once the author agrees on the layout's canvas", async () => {

@@ -290,7 +290,10 @@ export interface SessionHooks {
    * The registrar puts its own warnings first and reads both only for `end_session`; the other
    * ends have no result to carry them.
    */
-  end(reason: SessionEndReason, summary?: string): { changes: Record<string, number>; undoable: number; warnings?: string[]; note?: string[] };
+  end(
+    reason: SessionEndReason,
+    summary?: string
+  ): { changes: Record<string, number>; undoable: number; warnings?: string[]; note?: string[] };
   /** Restore everything since the boundary. Returns the count undone. */
   undoAll(): Promise<number> | number;
   /** The person pressed "Allow again" on the stopped banner (the catalogue's UI calls back). */
@@ -305,9 +308,7 @@ export interface SessionHooks {
 }
 
 /** The readiness a catalogue reports; drives `*-not-ready`. */
-export type CatalogueReadiness =
-  | { state: "ready" }
-  | { state: "loading" | "failed" | "removed"; message?: string };
+export type CatalogueReadiness = { state: "ready" } | { state: "loading" | "failed" | "removed"; message?: string };
 
 /** The datum-agent-* events a catalogue dispatches on its target's element. */
 export type AgentEventType = "datum-agent-action" | "datum-agent-session" | "datum-agent-tools";

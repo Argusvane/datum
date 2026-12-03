@@ -15,8 +15,14 @@ import type { DatumFormBuilderElement } from "../src/builder.js";
 import type { DesignerAdapter, JourneyActions, PdfActions } from "@argusvane/datum-engine/agent";
 
 import { BuilderController } from "../../../engine/form-engine/builder/controller/builder-controller.js";
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../../../engine/form-engine/builder/journey-designer/journey-builder-mode.js";
-import { createPdfBuilderMode, type PdfBuilderMode } from "../../../engine/form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../../../engine/form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderMode
+} from "../../../engine/form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import type { BuilderModeContext } from "../../../engine/form-engine/builder/web-component/builder-modes.js";
 import type { JourneyConfiguration } from "../../../engine/form-engine/core/schema/journey.js";
 import type { PdfConfiguration, PdfGeneratedLayout } from "../../../engine/form-engine/core/schema/pdf-layout.js";
@@ -47,7 +53,14 @@ const FORM: ComponentNode = {
 function journeySeed(): JourneyConfiguration {
   return {
     journeys: [
-      { id: "intake", name: "Intake", pages: [{ id: "about", title: "About you", components: ["fullName"] }, { id: "contact", components: ["email", "submit"] }] },
+      {
+        id: "intake",
+        name: "Intake",
+        pages: [
+          { id: "about", title: "About you", components: ["fullName"] },
+          { id: "contact", components: ["email", "submit"] }
+        ]
+      },
       { id: "quick", name: "Quick", pages: [{ id: "all", components: ["fullName", "email", "submit"] }] }
     ],
     defaultJourneyId: "intake"
@@ -55,7 +68,12 @@ function journeySeed(): JourneyConfiguration {
 }
 
 function layout(id: string, name: string): PdfGeneratedLayout {
-  return { id, kind: "generated", name, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+  return {
+    id,
+    kind: "generated",
+    name,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+  };
 }
 
 function pdfSeed(): PdfConfiguration {
@@ -90,7 +108,15 @@ function stubProvider(): PdfRenderProvider {
   return {
     id: "fake",
     abiVersion: "1.0.0",
-    render: async () => ({ bytes, pageCount: 2, pages: [], warnings: [{ code: "font.fallback_standard14", message: "Helvetica stood in for Kernel Sans", componentId: "fullName" }], providerId: "fake" }),
+    render: async () => ({
+      bytes,
+      pageCount: 2,
+      pages: [],
+      warnings: [
+        { code: "font.fallback_standard14", message: "Helvetica stood in for Kernel Sans", componentId: "fullName" }
+      ],
+      providerId: "fake"
+    }),
     fill: async () => ({ bytes, pageCount: 1, pages: [], warnings: [], providerId: "fake", fields: [] }),
     inspect: async () => ({ pageCount: 1, pages: [], fields: [], hasXfa: false, encrypted: false })
   } as unknown as PdfRenderProvider;
@@ -101,7 +127,11 @@ function shellContext(): { host: HTMLElement; root: ShadowRoot; context: Builder
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
-  return { host, root, context: { host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) } };
+  return {
+    host,
+    root,
+    context: { host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) }
+  };
 }
 
 interface Modes {
@@ -121,7 +151,14 @@ async function modes(seeds: { journey?: JourneyConfiguration; pdf?: PdfConfigura
   const form = new BuilderController({ initialRoot: structuredClone(FORM) });
   const journeyMode = createJourneyBuilderMode({ form, journey: seeds.journey ?? journeySeed() });
   const runtime = sampleRuntime();
-  const pdfMode = createPdfBuilderMode({ formRoot: () => structuredClone(FORM), form: () => form, runtime: () => runtime, support: { provider: stubProvider() }, locale: () => "en", pdf: seeds.pdf ?? pdfSeed() });
+  const pdfMode = createPdfBuilderMode({
+    formRoot: () => structuredClone(FORM),
+    form: () => form,
+    runtime: () => runtime,
+    support: { provider: stubProvider() },
+    locale: () => "en",
+    pdf: seeds.pdf ?? pdfSeed()
+  });
   const shell = shellContext();
   shell.root.append(...(pdfMode.overlays ?? []));
   await pdfMode.activate!(shell.context);
@@ -143,7 +180,12 @@ async function modes(seeds: { journey?: JourneyConfiguration; pdf?: PdfConfigura
 }
 
 /** Spies `method` on `target` (its real body runs) and checks the adapter's call reached it once, with the same arguments, answering what it answered. */
-async function reaches<T extends object>(target: T, method: keyof T & string, call: () => unknown, args: unknown[]): Promise<void> {
+async function reaches<T extends object>(
+  target: T,
+  method: keyof T & string,
+  call: () => unknown,
+  args: unknown[]
+): Promise<void> {
   const spy = vi.spyOn(target as Record<string, (...a: unknown[]) => unknown>, method);
   const answered = await call();
   expect(spy, method).toHaveBeenCalledTimes(1);
@@ -184,7 +226,10 @@ describe("the journeys' adapter over the real JourneyBuilderMode", () => {
     await reaches(journeyMode, "renameJourney", () => actions.rename("quick", "Quick one"), ["quick", "Quick one"]);
     expect(journeyMode.journeys.find((journey) => journey.id === "quick")?.name).toBe("Quick one");
     await reaches(journeyMode, "chooseOpensAs", () => actions.chooseOpensAs("quick"), ["quick"]);
-    await reaches(journeyMode, "duplicateJourney", () => actions.duplicate("quick", { name: "Quick copy" }), ["quick", { name: "Quick copy" }]);
+    await reaches(journeyMode, "duplicateJourney", () => actions.duplicate("quick", { name: "Quick copy" }), [
+      "quick",
+      { name: "Quick copy" }
+    ]);
     const copy = journeyMode.journeys.find((journey) => journey.name === "Quick copy")!;
     await reaches(journeyMode, "removeJourney", () => actions.remove(copy.id), [copy.id]);
     const added = { id: "extra", name: "Extra", pages: [{ id: "p", components: ["fullName"] }] };
@@ -236,18 +281,29 @@ describe("the PDF layouts' adapter over the real PdfBuilderMode", () => {
     await reaches(pdfMode, "renameLayout", () => actions.rename("full", "Everything"), ["full", "Everything"]);
     await reaches(pdfMode, "setDefaultLayout", () => actions.setDefault("full"), ["full"]);
     await reaches(pdfMode, "moveLayout", () => actions.move("full", 0), ["full", 0]);
-    await reaches(pdfMode, "duplicateLayout", () => actions.duplicate("summary", { name: "Summary copy", select: false }), ["summary", { name: "Summary copy", select: false }]);
-    await reaches(pdfMode, "newLayout", () => actions.newLayout({ name: "Blank one", from: "blank", select: false }), [{ name: "Blank one", from: "blank", select: false }]);
+    await reaches(
+      pdfMode,
+      "duplicateLayout",
+      () => actions.duplicate("summary", { name: "Summary copy", select: false }),
+      ["summary", { name: "Summary copy", select: false }]
+    );
+    await reaches(pdfMode, "newLayout", () => actions.newLayout({ name: "Blank one", from: "blank", select: false }), [
+      { name: "Blank one", from: "blank", select: false }
+    ]);
     const added = layout("added", "Added");
     await reaches(pdfMode, "addLayout", () => actions.addLayout(added), [added]);
     await reaches(pdfMode, "removeLayout", () => actions.remove("added"), ["added"]);
     const next = structuredClone(pdfMode.pdfConfiguration);
     await reaches(pdfMode, "applyCatalogForAgent", () => actions.applyCatalog(next, "full"), [next, "full"]);
     await reaches(pdfMode, "whenOpenReady", () => actions.whenOpenReady(50), [50]);
-    await reaches(pdfMode, "suggestMappings", () => actions.suggestMappings({ batch: true, around }), [{ batch: true, around }]);
+    await reaches(pdfMode, "suggestMappings", () => actions.suggestMappings({ batch: true, around }), [
+      { batch: true, around }
+    ]);
     await reaches(pdfMode, "createFormFields", () => actions.createFormFields({ around }), [{ around }]);
     const source = { storage: "base64", name: "claim.pdf", type: "application/pdf", size: 3, data: "AAA=" } as const;
-    const template = vi.spyOn(pdfMode, "addTemplateLayout").mockReturnValue({ id: "paper", kind: "template", name: "Paper", template: source, fields: [] });
+    const template = vi
+      .spyOn(pdfMode, "addTemplateLayout")
+      .mockReturnValue({ id: "paper", kind: "template", name: "Paper", template: source, fields: [] });
     expect(actions.addTemplate(source, "Paper").id).toBe("paper");
     expect(template).toHaveBeenCalledTimes(1);
     expect(template).toHaveBeenCalledWith(source, "Paper");

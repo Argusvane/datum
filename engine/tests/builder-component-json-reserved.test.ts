@@ -25,7 +25,9 @@ describe("the JSON tab refuses names every object has", () => {
     }
   });
   it("still takes lookalikes and ordinary rules", () => {
-    const result = read('{"id":"a","type":"text","configuration":{"label":"a","constructorName":1,"prototypes":2},"rules":{"requiredWhen":"true"}}');
+    const result = read(
+      '{"id":"a","type":"text","configuration":{"label":"a","constructorName":1,"prototypes":2},"rules":{"requiredWhen":"true"}}'
+    );
     expect(result.ok).toBe(true);
   });
 });

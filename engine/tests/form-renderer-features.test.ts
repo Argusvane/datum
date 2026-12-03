@@ -16,7 +16,11 @@ import {
   parseFormFeatures,
   type DatumFormRendererElement
 } from "../form-engine/render/web-component/form-renderer-element.js";
-import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElement } from "../form-engine/render/web-component/form-host-element.js";
+import {
+  defineDatumFormHostElement,
+  DATUM_FORM_HOST_TAG,
+  type DatumFormHostElement
+} from "../form-engine/render/web-component/form-host-element.js";
 
 /*
  * `features` on <datum-form-renderer> and <datum-form-host>: the same list, parsed by
@@ -26,14 +30,24 @@ import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElem
  * a mock, so "never requested" is asserted, not assumed.
  */
 
-const pdfService = vi.hoisted(() => ({ loads: 0, runtimes: [] as Array<{ journeyView?: unknown; journeyRenderRoot?: unknown }> }));
+const pdfService = vi.hoisted(() => ({
+  loads: 0,
+  runtimes: [] as Array<{ journeyView?: unknown; journeyRenderRoot?: unknown }>
+}));
 
 vi.mock("../form-engine/render/pdf/pdf-service.js", () => {
   pdfService.loads += 1;
   return {
     renderFormPdf: async (runtime: { journeyView?: unknown; journeyRenderRoot?: unknown }) => {
       pdfService.runtimes.push(runtime);
-      return { bytes: new Uint8Array([37, 80, 68, 70]), warnings: [], fileName: "form.pdf", layoutId: "x", layoutChoice: "derived", pageCount: 1 };
+      return {
+        bytes: new Uint8Array([37, 80, 68, 70]),
+        warnings: [],
+        fileName: "form.pdf",
+        layoutId: "x",
+        layoutChoice: "derived",
+        pageCount: 1
+      };
     }
   };
 });
@@ -108,7 +122,11 @@ function runtimeFor(definition: FormDefinition): FormRuntime {
   return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
 }
 
-function mount(definition: FormDefinition, attributes: Record<string, string> = {}, setup?: (element: DatumFormRendererElement) => void) {
+function mount(
+  definition: FormDefinition,
+  attributes: Record<string, string> = {},
+  setup?: (element: DatumFormRendererElement) => void
+) {
   defineDatumFormRendererElement();
   const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
   const errors: Array<{ code: string; message: string }> = [];
@@ -129,23 +147,38 @@ async function painted(root: ShadowRoot): Promise<void> {
 }
 
 /** The first heading the form draws (a journey page's own, here: these forms have no title). */
-const heading = (root: ShadowRoot): string | undefined => root.querySelector("h1, h2, h3, h4, h5, h6")?.textContent?.trim();
+const heading = (root: ShadowRoot): string | undefined =>
+  root.querySelector("h1, h2, h3, h4, h5, h6")?.textContent?.trim();
 
 /** A button by its accessible name. */
 const button = (root: ShadowRoot, name: string): HTMLButtonElement | undefined =>
   Array.from(root.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === name);
 
 /** The language switcher: the one select that is no field's. */
-const switcher = (root: ShadowRoot): HTMLSelectElement | undefined => Array.from(root.querySelectorAll("select")).find((select) => select.closest("[data-component-id]") === null);
+const switcher = (root: ShadowRoot): HTMLSelectElement | undefined =>
+  Array.from(root.querySelectorAll("select")).find((select) => select.closest("[data-component-id]") === null);
 
 /** The `[<tag>] Ignoring ...: the features list does not include ...` warnings logged so far. */
 function ignored(warn: { mock: { calls: ReadonlyArray<ReadonlyArray<unknown>> } }): string[] {
-  return warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("Ignoring ") && line.includes("the features list does not include"));
+  return warn.mock.calls
+    .map((call) => String(call[0]))
+    .filter((line) => line.includes("Ignoring ") && line.includes("the features list does not include"));
 }
 
 describe("the one features model", () => {
   it("is the module <datum-form> reads: the same tokens, presets and order", () => {
-    expect(FORM_FEATURES).toEqual(["journeys", "print", "translations", "data-sources", "drafts", "server-validation", "signing", "pdf", "wasm", "agent"]);
+    expect(FORM_FEATURES).toEqual([
+      "journeys",
+      "print",
+      "translations",
+      "data-sources",
+      "drafts",
+      "server-validation",
+      "signing",
+      "pdf",
+      "wasm",
+      "agent"
+    ]);
     expect(parseFormFeatures("pdf, Journeys  drafts").features).toEqual(["journeys", "drafts", "pdf"]);
     expect(parseFormFeatures("minimal").features).toEqual([]);
     expect(parseFormFeatures("all").features).toEqual(FORM_FEATURE_PRESETS.all);
@@ -193,7 +226,7 @@ describe("<datum-form-renderer features>: the attribute and the property", () =>
     expect(errors[0]!.code).toBe("features.unknown");
   });
 
-  it("reports features=\"all\" without agent, and with it only when the list names it", async () => {
+  it('reports features="all" without agent, and with it only when the list names it', async () => {
     const all = mount(plainForm(), { features: "all" });
     await painted(all.root);
     expect(all.element.features).toEqual(FORM_FEATURE_PRESETS.all);
@@ -258,7 +291,9 @@ describe("<datum-form-renderer features>: journeys", () => {
     expect(root.textContent).toContain("First answer");
     expect(root.textContent).toContain("Second answer");
     expect(ignored(warn)).toHaveLength(1);
-    expect(ignored(warn)[0]).toMatch(/^\[datum-form-renderer\] Ignoring the runtime's journey: the features list does not include "journeys"\.$/);
+    expect(ignored(warn)[0]).toMatch(
+      /^\[datum-form-renderer\] Ignoring the runtime's journey: the features list does not include "journeys"\.$/
+    );
     expect(errors).toEqual([]);
 
     // Once per list, however often the form repaints.
@@ -359,7 +394,9 @@ describe("<datum-form-renderer features>: data-sources", () => {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } }] }
+        children: {
+          content: [{ id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } }]
+        }
       }
     } as unknown as FormDefinition;
 
@@ -384,7 +421,13 @@ describe("<datum-form-renderer features>: translations", () => {
   const twoLocales = (): FormDefinition =>
     ({
       ...plainForm(),
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français" }] }
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr-CA", label: "Français" }
+        ]
+      }
     }) as FormDefinition;
 
   it("draws the language switcher the host asked for, and with translations left out draws none, with one warning", async () => {
@@ -417,7 +460,9 @@ describe("<datum-form-host features>", () => {
     document.body.append(host);
     host.journey = "flow";
     expect(start).not.toHaveBeenCalled();
-    expect(ignored(warn)).toEqual(['[datum-form-host] Ignoring the journey setting: the features list does not include "journeys".']);
+    expect(ignored(warn)).toEqual([
+      '[datum-form-host] Ignoring the journey setting: the features list does not include "journeys".'
+    ]);
 
     // Listed, the choice is read again (this form has no such journey, which the host says as it always did).
     host.features = "journeys";

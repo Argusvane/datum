@@ -41,7 +41,23 @@ const pendingAnswers: Array<() => void> = [];
 function stageOf(spec: string): ValidationStage {
   const [kind, a, b] = spec.split(":");
   if (kind === "advice") {
-    return { id: `advice-${b}`, version: "1", validate: () => ({ errors: [{ code: "short", componentId: b as string, path: b as string, severity: a as "warning" | "info", stage: `advice-${b}`, source: "client", message: "That is short." }] }) };
+    return {
+      id: `advice-${b}`,
+      version: "1",
+      validate: () => ({
+        errors: [
+          {
+            code: "short",
+            componentId: b as string,
+            path: b as string,
+            severity: a as "warning" | "info",
+            stage: `advice-${b}`,
+            source: "client",
+            message: "That is short."
+          }
+        ]
+      })
+    };
   }
   return {
     id: `remote-${a}`,
@@ -56,11 +72,14 @@ export const answerPending = (): void => {
   for (const answer of pendingAnswers.splice(0)) answer();
 };
 
-let current: { runtime: FormRuntime; form: ReturnType<typeof mountLive>; host: HTMLElement; context?: LiveContext } | undefined;
+let current:
+  { runtime: FormRuntime; form: ReturnType<typeof mountLive>; host: HTMLElement; context?: LiveContext } | undefined;
 
 export async function mountProbe(options: ProbeOptions) {
   if (options.spyDate) {
-    const date = options.binding.components.date as unknown as { template: (s: { missingParts: unknown }, on: unknown) => unknown };
+    const date = options.binding.components.date as unknown as {
+      template: (s: { missingParts: unknown }, on: unknown) => unknown;
+    };
     const original = date.template.bind(date);
     date.template = (s, on) => {
       (window as unknown as { __seen: unknown }).__seen = s.missingParts;
@@ -70,14 +89,23 @@ export async function mountProbe(options: ProbeOptions) {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   const stages = (options.stages ?? []).map(stageOf);
-  const runtime = new FormRuntime(options.definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(options.definition.root), ...stages]) });
+  const runtime = new FormRuntime(options.definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(options.definition.root), ...stages])
+  });
   if (options.locale) runtime.setLocale(options.locale);
   for (const [path, value] of Object.entries(options.preset ?? {})) runtime.setValue(path, value);
   const host = document.createElement("div");
   document.getElementById("stage")!.append(host);
   const events: unknown[] = [];
-  for (const type of ["datum-binding-error", "datum-form-action"]) host.addEventListener(type, (event) => events.push({ type, detail: (event as CustomEvent).detail }));
-  const probe: LiveFeature = { id: "probe", start(live) { if (current) current.context = live; } };
+  for (const type of ["datum-binding-error", "datum-form-action"])
+    host.addEventListener(type, (event) => events.push({ type, detail: (event as CustomEvent).detail }));
+  const probe: LiveFeature = {
+    id: "probe",
+    start(live) {
+      if (current) current.context = live;
+    }
+  };
   const form = mountLive(host.attachShadow({ mode: "open" }), {
     runtime,
     // The package's plugin lies over the binding, as a host that registers both draws.
@@ -85,7 +113,13 @@ export async function mountProbe(options: ProbeOptions) {
     datum,
     ...(options.assets ? { assets: options.assets as never } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
-    features: [...createDatumFeatures({}, { formNotices: { notice: () => options.notice as never, headingLevel: () => options.headingLevel ?? 1 } }), probe]
+    features: [
+      ...createDatumFeatures(
+        {},
+        { formNotices: { notice: () => options.notice as never, headingLevel: () => options.headingLevel ?? 1 } }
+      ),
+      probe
+    ]
   });
   current = { runtime, form, host };
   (window as unknown as { __probe: unknown }).__probe = { runtime, form, host, events, root: host.shadowRoot };

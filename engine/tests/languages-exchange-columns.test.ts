@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { applyImport, exportCsv, exportJson, exportXliff, previewImport, promptText } from "../form-engine/builder/languages/exchange.js";
+import {
+  applyImport,
+  exportCsv,
+  exportJson,
+  exportXliff,
+  previewImport,
+  promptText
+} from "../form-engine/builder/languages/exchange.js";
 import type { ExchangeHeader, ExchangeText } from "../form-engine/builder/languages/exchange.js";
 import { LANGUAGES_EXCHANGE_EN } from "../form-engine/builder/languages/languages-exchange-texts-en.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
@@ -44,7 +51,9 @@ describe("CSV language columns", () => {
   });
 
   it("leaves the status columns out when asked (the assistant's prompt does)", () => {
-    expect(exportCsv([mixed()], ["fr"], "all", { status: false }).split("\r\n")[0]).toBe("kind,key,path,where,default,source,lang:fr");
+    expect(exportCsv([mixed()], ["fr"], "all", { status: false }).split("\r\n")[0]).toBe(
+      "kind,key,path,where,default,source,lang:fr"
+    );
   });
 
   it("reads a lang: column and ignores the status beside it", () => {
@@ -79,7 +88,20 @@ describe("CSV language columns", () => {
   });
 
   it("keeps a JSON key that no language code would be out of the new languages", () => {
-    const file = JSON.stringify({ texts: [{ kind: "components", key: "a", path: "label", id: "components/a/label", ref: "R1", url: "u", no: "n", fr: "Nom" }] });
+    const file = JSON.stringify({
+      texts: [
+        {
+          kind: "components",
+          key: "a",
+          path: "label",
+          id: "components/a/label",
+          ref: "R1",
+          url: "u",
+          no: "n",
+          fr: "Nom"
+        }
+      ]
+    });
     const result = read(file, [text()]);
     expect(result.newLocales).toEqual([]);
     expect(result.problems.map((problem) => [problem.code, problem.detail])).toEqual([
@@ -135,7 +157,9 @@ describe("a status for every language in JSON and XLIFF", () => {
 
   it("states a missing translation as initial, a fresh one as translated and a stale one as translated with the datum:stale subState", () => {
     const segments = (locale: string): string[] =>
-      [...exportXliff([mixed()], locale, "all", HEADER).matchAll(/<segment ([^>]*)>/g)].map((match) => match[1] as string);
+      [...exportXliff([mixed()], locale, "all", HEADER).matchAll(/<segment ([^>]*)>/g)].map(
+        (match) => match[1] as string
+      );
     expect(segments("fr")).toEqual(['state="translated"']);
     expect(segments("es")).toEqual(['state="translated" subState="datum:stale"']);
     expect(segments("de")).toEqual(['state="initial"']);
@@ -160,10 +184,22 @@ describe("a status for every language in JSON and XLIFF", () => {
 });
 
 describe("a spreadsheet does not run a cell", () => {
-  const LEADS = ["=HYPERLINK(\"http://x\",\"a\")", "+1 800 555 0100", "-5 degrees", "@SUM(1)", "\tindented", "'=quoted", "''@twice"];
+  const LEADS = [
+    '=HYPERLINK("http://x","a")',
+    "+1 800 555 0100",
+    "-5 degrees",
+    "@SUM(1)",
+    "\tindented",
+    "'=quoted",
+    "''@twice"
+  ];
 
   it("puts an apostrophe before a cell that leads with = + - @ or a tab", () => {
-    const file = exportCsv([text({ default: "=SUM(1)", where: "+where", texts: { fr: "@Nom" }, sources: { fr: sourceHash("=SUM(1)") } })], ["fr"], "all");
+    const file = exportCsv(
+      [text({ default: "=SUM(1)", where: "+where", texts: { fr: "@Nom" }, sources: { fr: sourceHash("=SUM(1)") } })],
+      ["fr"],
+      "all"
+    );
     const row = file.split("\r\n")[1] ?? "";
     expect(row).toContain(",'+where,'=SUM(1),");
     expect(row).toContain(",'@Nom,");
@@ -171,14 +207,15 @@ describe("a spreadsheet does not run a cell", () => {
   });
 
   it("leaves a cell that does not lead with one alone", () => {
-    const row = exportCsv([text({ default: "Name = x", texts: { fr: "Nom - x" } })], ["fr"], "all").split("\r\n")[1] ?? "";
+    const row =
+      exportCsv([text({ default: "Name = x", texts: { fr: "Nom - x" } })], ["fr"], "all").split("\r\n")[1] ?? "";
     expect(row).toContain(",Name = x,");
     expect(row).toContain(",Nom - x,");
   });
 
   it("strips the apostrophe on import, so every text comes back as it went out", () => {
     for (const lead of LEADS) {
-      const row = text({ texts: { fr: lead } , sources: { fr: sourceHash("Name") } });
+      const row = text({ texts: { fr: lead }, sources: { fr: sourceHash("Name") } });
       const result = read(exportCsv([row], ["fr"], "all"), [row]);
       expect(result.rows[0]?.text, JSON.stringify(lead)).toBe(lead.trim());
       expect(result.rows[0]?.status, JSON.stringify(lead)).toBe("unchanged");
@@ -187,7 +224,9 @@ describe("a spreadsheet does not run a cell", () => {
 
   it("reads a French translation that leads with a formula character as a new text", () => {
     const result = read(`kind,key,path,lang:fr\r\ncomponents,a,label,'=1+1\r\n`, [text()]);
-    expect(applyImport(result, { addLocales: [], mode: "replace" }).edits).toMatchObject([{ locale: "fr", text: "=1+1" }]);
+    expect(applyImport(result, { addLocales: [], mode: "replace" }).edits).toMatchObject([
+      { locale: "fr", text: "=1+1" }
+    ]);
   });
 
   it("leaves an apostrophe that guards nothing", () => {

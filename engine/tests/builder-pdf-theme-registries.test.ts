@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { BuilderThemeRegistry, type BuilderThemeDefinition } from "../form-engine/builder/web-component/builder-theme-registry.js";
+import {
+  BuilderThemeRegistry,
+  type BuilderThemeDefinition
+} from "../form-engine/builder/web-component/builder-theme-registry.js";
 import { DATUM_DARK_BUILDER_THEME } from "../form-engine/builder/web-component/studio-dark-theme.js";
 import { DataSourceProviderRegistry } from "../form-engine/data/providers/data-source-provider-registry.js";
 import { PluginPlatform } from "../form-engine/plugins/platform/plugin-platform.js";
@@ -8,10 +11,19 @@ import { ComponentRegistry } from "../form-engine/registry/components/component-
 import { DataSourceRegistry } from "../form-engine/registry/data-sources/data-source-registry.js";
 import { PluginRegistry } from "../form-engine/registry/plugins/plugin-registry.js";
 import { ValidatorRegistry } from "../form-engine/registry/validators/validator-registry.js";
-import { DEFAULT_PDF_THEME, PLAIN_PDF_THEME, type PdfThemeDefinition } from "../form-engine/render/pdf/pdf-theme-defaults.js";
+import {
+  DEFAULT_PDF_THEME,
+  PLAIN_PDF_THEME,
+  type PdfThemeDefinition
+} from "../form-engine/render/pdf/pdf-theme-defaults.js";
 import { PdfThemeRegistry, pdfThemeLookup } from "../form-engine/render/pdf/pdf-theme-registry.js";
 
-const shell = (id: string, version: string, tokens: Record<string, string>, extra: Partial<BuilderThemeDefinition> = {}): BuilderThemeDefinition => ({
+const shell = (
+  id: string,
+  version: string,
+  tokens: Record<string, string>,
+  extra: Partial<BuilderThemeDefinition> = {}
+): BuilderThemeDefinition => ({
   id,
   version,
   target: "builder",
@@ -45,7 +57,9 @@ describe("BuilderThemeRegistry", () => {
     const registry = new BuilderThemeRegistry();
     registry.register(DATUM_DARK_BUILDER_THEME);
     expect(() => registry.register(DATUM_DARK_BUILDER_THEME)).toThrow(/already registered/);
-    expect(() => registry.register({ ...DATUM_DARK_BUILDER_THEME, id: "x", target: "pdf" } as unknown as BuilderThemeDefinition)).toThrow(/"builder" themes only/);
+    expect(() =>
+      registry.register({ ...DATUM_DARK_BUILDER_THEME, id: "x", target: "pdf" } as unknown as BuilderThemeDefinition)
+    ).toThrow(/"builder" themes only/);
   });
 
   it("merges a theme that extends another over its base, and refuses a missing base or itself", () => {
@@ -53,9 +67,17 @@ describe("BuilderThemeRegistry", () => {
     registry.register(shell("acme", "1.0.0", { "db-accent": "#111111", "db-surface": "#ffffff" }, { label: "Acme" }));
     registry.register(shell("acme-warm", "1.0.0", { "db-accent": "#aa5500" }, { extends: "acme" }));
     const merged = registry.resolve("acme-warm");
-    expect(merged).toEqual({ id: "acme-warm", version: "1.0.0", target: "builder", label: "Acme", tokens: { "db-accent": "#aa5500", "db-surface": "#ffffff" } });
+    expect(merged).toEqual({
+      id: "acme-warm",
+      version: "1.0.0",
+      target: "builder",
+      label: "Acme",
+      tokens: { "db-accent": "#aa5500", "db-surface": "#ffffff" }
+    });
     expect("extends" in merged).toBe(false);
-    expect(() => registry.register(shell("orphan", "1.0.0", {}, { extends: "missing" }))).toThrow(/register the base first/);
+    expect(() => registry.register(shell("orphan", "1.0.0", {}, { extends: "missing" }))).toThrow(
+      /register the base first/
+    );
     expect(() => registry.register(shell("self", "1.0.0", {}, { extends: "self" }))).toThrow(/cannot extend itself/);
   });
 
@@ -84,15 +106,25 @@ describe("PdfThemeRegistry", () => {
     const registry = new PdfThemeRegistry();
     registry.register(DEFAULT_PDF_THEME);
     expect(() => registry.register(DEFAULT_PDF_THEME)).toThrow(/already registered/);
-    expect(() => registry.register({ ...DEFAULT_PDF_THEME, id: "x", target: "builder" } as unknown as PdfThemeDefinition)).toThrow(/"pdf" themes only/);
+    expect(() =>
+      registry.register({ ...DEFAULT_PDF_THEME, id: "x", target: "builder" } as unknown as PdfThemeDefinition)
+    ).toThrow(/"pdf" themes only/);
   });
 
   it("merges a theme that extends another: each field it sets, its whole pdf block included, over the base's", () => {
     const registry = new PdfThemeRegistry();
     registry.register(paper("corp", "1.0.0", { label: "Corp", pdf: { colors: { accent: "#123456" }, tagged: true } }));
     registry.register(paper("corp-wide", "1.0.0", { extends: "corp", pdf: { page: { size: "A4" } } }));
-    expect(registry.resolve("corp-wide")).toEqual({ id: "corp-wide", version: "1.0.0", target: "pdf", label: "Corp", pdf: { page: { size: "A4" } } });
-    expect(() => registry.register(paper("orphan", "1.0.0", { extends: "missing" }))).toThrow(/register the base first/);
+    expect(registry.resolve("corp-wide")).toEqual({
+      id: "corp-wide",
+      version: "1.0.0",
+      target: "pdf",
+      label: "Corp",
+      pdf: { page: { size: "A4" } }
+    });
+    expect(() => registry.register(paper("orphan", "1.0.0", { extends: "missing" }))).toThrow(
+      /register the base first/
+    );
   });
 
   it("is a source pdfThemeLookup reads", () => {
@@ -143,7 +175,9 @@ describe("plugin builderThemes and pdfThemes slots", () => {
       dataSourceProviders: [provider, provider]
     });
     const errors: unknown[] = [];
-    const result = new PluginPlatform(regs, { onError: (error) => errors.push(error) }).installAndInitialize({ environment: "browser" });
+    const result = new PluginPlatform(regs, { onError: (error) => errors.push(error) }).installAndInitialize({
+      environment: "browser"
+    });
     expect(result.installedPluginIds).toEqual([]);
     expect(errors).toHaveLength(1);
     expect(regs.builderThemes!.list().map((theme) => theme.id)).toEqual(["taken"]);
@@ -153,7 +187,12 @@ describe("plugin builderThemes and pdfThemes slots", () => {
 
   it("leaves the slots untaken on a platform without the registries", () => {
     const regs = registries(false);
-    regs.plugins.register({ id: "acme", version: "1.0.0", builderThemes: [shell("acme", "1.0.0", {})], pdfThemes: [paper("acme", "1.0.0")] });
+    regs.plugins.register({
+      id: "acme",
+      version: "1.0.0",
+      builderThemes: [shell("acme", "1.0.0", {})],
+      pdfThemes: [paper("acme", "1.0.0")]
+    });
     const result = new PluginPlatform(regs).installAndInitialize({ environment: "browser" });
     expect(result.installedPluginIds).toEqual(["acme"]);
   });

@@ -58,7 +58,10 @@ export function guardPdfObjectNesting(): void {
 }
 
 /** `PDFDocument.load` with the nesting bound in place: how the kernel reads every PDF it is handed. */
-export function loadPdfDocument(bytes: Uint8Array, options: Parameters<typeof PDFDocument.load>[1]): Promise<PDFDocument> {
+export function loadPdfDocument(
+  bytes: Uint8Array,
+  options: Parameters<typeof PDFDocument.load>[1]
+): Promise<PDFDocument> {
   guardPdfObjectNesting();
   return PDFDocument.load(bytes, options);
 }

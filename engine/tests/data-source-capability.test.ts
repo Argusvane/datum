@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  createDataSourceCapability,
-  readSourceId
-} from "../form-engine/core/schema/data-source-capability.js";
+import { createDataSourceCapability, readSourceId } from "../form-engine/core/schema/data-source-capability.js";
 import { createInlineOptionsCapability } from "../form-engine/core/schema/inline-options.js";
 import { buildInspectorModel } from "../form-engine/builder/property-editor/inspector-model.js";
 
@@ -23,7 +20,9 @@ describe("data source capability", () => {
   });
 
   it("offers the free-answers switch beside the source, at the default path only", () => {
-    const fields = createDataSourceCapability().configureEditor?.({ component: { id: "c", type: "select", configuration: {} } })?.fields;
+    const fields = createDataSourceCapability().configureEditor?.({
+      component: { id: "c", type: "select", configuration: {} }
+    })?.fields;
     expect(fields?.[1]).toMatchObject({ id: "data-answers-free", type: "boolean", propertyPath: "data.answersFree" });
     const custom = createDataSourceCapability({ sourcePropertyPath: "lookup.source" }).configureEditor?.({
       component: { id: "c", type: "select", configuration: {} }

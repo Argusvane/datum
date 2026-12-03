@@ -1,12 +1,7 @@
 import type { HostError } from "../errors/form-error.js";
 import type { CanonicalSubmission } from "../submission/canonical-submission.js";
 import type { Expression } from "../expressions/expression.js";
-import type {
-  Journey,
-  JourneyPage,
-  JourneyPageKind,
-  ResolvedJourneyValidation
-} from "../schema/journey.js";
+import type { Journey, JourneyPage, JourneyPageKind, ResolvedJourneyValidation } from "../schema/journey.js";
 
 /**
  * The shapes the journey path engine (`journey-path.ts`), the runtime, the renderer and the
@@ -76,8 +71,7 @@ export interface JourneyOwnership {
  * shows: passing a page by is a route its predecessor's author writes.
  */
 export type JourneyDecision =
-  | { kind: "route"; pageId: string; routeIndex: number; to: string }
-  | { kind: "next"; pageId: string; to: string };
+  { kind: "route"; pageId: string; routeIndex: number; to: string } | { kind: "next"; pageId: string; to: string };
 
 /** The path through a journey for one set of answers. */
 export interface JourneyTrace {

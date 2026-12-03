@@ -7,7 +7,11 @@ import { fillColours, hexComponents, setsFillColour } from "../../src/host-check
 const pdf = (content: string, compress = true): Uint8Array => {
   const data = compress ? deflateSync(Buffer.from(content, "latin1")) : Buffer.from(content, "latin1");
   const filter = compress ? " /Filter /FlateDecode" : "";
-  return Buffer.concat([Buffer.from(`%PDF-1.7\n4 0 obj\n<< /Length ${data.length}${filter} >>\nstream\n`, "latin1"), data, Buffer.from("\nendstream\nendobj\n%%EOF\n", "latin1")]);
+  return Buffer.concat([
+    Buffer.from(`%PDF-1.7\n4 0 obj\n<< /Length ${data.length}${filter} >>\nstream\n`, "latin1"),
+    data,
+    Buffer.from("\nendstream\nendobj\n%%EOF\n", "latin1")
+  ]);
 };
 
 describe("the PDF fill-colour reader (PDF-06)", () => {

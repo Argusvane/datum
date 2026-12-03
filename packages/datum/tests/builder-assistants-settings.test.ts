@@ -17,7 +17,10 @@ function definition(configuration: Record<string, unknown> = {}): FormDefinition
   return base;
 }
 
-async function mount(configuration?: Record<string, unknown>, attributes: Record<string, string> = {}): Promise<DatumFormBuilderElement> {
+async function mount(
+  configuration?: Record<string, unknown>,
+  attributes: Record<string, string> = {}
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
   element.definition = definition(configuration);
   for (const [name, value] of Object.entries(attributes)) {
@@ -42,8 +45,10 @@ async function formPanel(element: DatumFormBuilderElement): Promise<ShadowRoot> 
 
 const select = (panel: ShadowRoot): HTMLSelectElement => panel.querySelector<HTMLSelectElement>("[data-agent-tools]")!;
 const hint = (panel: ShadowRoot): string => panel.querySelector("[data-agent-tools-hint]")!.textContent!;
-const draft = (element: DatumFormBuilderElement): unknown => element.builder!.activeController.draftProperty("root", "agentTools");
-const committed = (element: DatumFormBuilderElement): Record<string, unknown> => element.controller!.snapshot().configuration as Record<string, unknown>;
+const draft = (element: DatumFormBuilderElement): unknown =>
+  element.builder!.activeController.draftProperty("root", "agentTools");
+const committed = (element: DatumFormBuilderElement): Record<string, unknown> =>
+  element.controller!.snapshot().configuration as Record<string, unknown>;
 
 function choose(panel: ShadowRoot, value: string): void {
   select(panel).focus();
@@ -63,7 +68,9 @@ describe("the Form panel's Browser assistants section", () => {
   it("shows Not set when the form sets nothing, with the three choices in order and the Not set line", async () => {
     const element = await mount();
     const panel = await formPanel(element);
-    expect(panel.querySelector('[data-inspector-section="assistants"] summary')!.textContent).toBe("Browser assistants");
+    expect(panel.querySelector('[data-inspector-section="assistants"] summary')!.textContent).toBe(
+      "Browser assistants"
+    );
     expect(select(panel).value).toBe("");
     expect([...select(panel).options].map((option) => option.value)).toEqual(["", "allowed", "off"]);
     expect(hint(panel)).toContain("Sites that follow the form's setting keep assistants off this form");
@@ -72,7 +79,9 @@ describe("the Form panel's Browser assistants section", () => {
 
   it("is drawn after the Formulas section", async () => {
     const panel = await formPanel(await mount());
-    const ids = [...panel.querySelectorAll<HTMLElement>("[data-inspector-section]")].map((section) => section.dataset.inspectorSection);
+    const ids = [...panel.querySelectorAll<HTMLElement>("[data-inspector-section]")].map(
+      (section) => section.dataset.inspectorSection
+    );
     expect(ids.indexOf("assistants")).toBe(ids.indexOf("formulas") + 1);
   });
 
@@ -97,7 +106,9 @@ describe("the Form panel's Browser assistants section", () => {
     // The panel repaints on the draft and replaces the select, so query it again: it must show the drafted choice, not the committed one.
     const repainted = select(await formPanel(element));
     expect(repainted.value).toBe("allowed");
-    expect([...repainted.options].filter((option) => option.hasAttribute("selected")).map((option) => option.value)).toEqual(["allowed"]);
+    expect(
+      [...repainted.options].filter((option) => option.hasAttribute("selected")).map((option) => option.value)
+    ).toEqual(["allowed"]);
     expect(committed(element).agentTools).toBeUndefined();
     (await formPanel(element)).querySelector<HTMLElement>("[data-inspector-cancel]")!.click();
     expect(select(await formPanel(element)).value).toBe("");
@@ -116,7 +127,9 @@ describe("the Form panel's Browser assistants section", () => {
     expect(committed(element).agentTools).toBe("allowed");
     element.controller!.undo();
     expect("agentTools" in committed(element)).toBe(false);
-    await until(() => select(element.builder!.shadowRoot!.querySelector("datum-builder-form-panel")!.shadowRoot!).value === "");
+    await until(
+      () => select(element.builder!.shadowRoot!.querySelector("datum-builder-form-panel")!.shadowRoot!).value === ""
+    );
   });
 
   it("removes the key on Save when Not set is chosen over a committed off", async () => {
@@ -148,7 +161,9 @@ describe("the Form panel's Browser assistants section", () => {
     choose(await formPanel(element), "allowed");
     expect(hint(await formPanel(element))).toBe("Assistants may fill this form where the site offers them.");
     choose(await formPanel(element), "");
-    expect(hint(await formPanel(element))).toContain("Sites that follow the form's setting keep assistants off this form");
+    expect(hint(await formPanel(element))).toContain(
+      "Sites that follow the form's setting keep assistants off this form"
+    );
   });
 
   it("keeps the focus on the select across a repaint", async () => {

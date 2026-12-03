@@ -30,8 +30,19 @@ function setUp() {
     fields: [{ pdfField: "Phone", source: { kind: "path", path: "phone" } }],
     when: 'phone != ""'
   } as PdfTemplateLayout;
-  const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => ({}), render: async () => ({}) } as unknown as PdfRenderProvider;
-  const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout], defaultLayoutId: "paper" }, support: { provider } });
+  const provider = {
+    id: "fake",
+    abiVersion: "1.0.0",
+    inspect: async () => ({}),
+    render: async () => ({})
+  } as unknown as PdfRenderProvider;
+  const mode = createPdfBuilderMode({
+    formRoot: () => structuredClone(form.snapshot()),
+    form: () => form,
+    runtime: () => ({}) as RenderableRuntime,
+    pdf: { layouts: [layout], defaultLayoutId: "paper" },
+    support: { provider }
+  });
   // As the shell wires it: a rename on the form's change event reaches the mode.
   form.on("change", (event) => {
     if (event.renamed) {
@@ -62,7 +73,12 @@ describe("a rename's PDF follow-up is part of the rename's step", () => {
 describe("a data key edit's PDF follow-up", () => {
   it("moves the path sources with the data, inside the edit's step", () => {
     const form = new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "phone", type: "text", configuration: { label: "Phone" } }] } }
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "phone", type: "text", configuration: { label: "Phone" } }] }
+      }
     });
     const layout: PdfTemplateLayout = {
       id: "paper",
@@ -71,8 +87,19 @@ describe("a data key edit's PDF follow-up", () => {
       fields: [{ pdfField: "Phone", source: { kind: "path", path: "phone" } }],
       when: 'phone != ""'
     } as PdfTemplateLayout;
-    const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => ({}), render: async () => ({}) } as unknown as PdfRenderProvider;
-    const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout], defaultLayoutId: "paper" }, support: { provider } });
+    const provider = {
+      id: "fake",
+      abiVersion: "1.0.0",
+      inspect: async () => ({}),
+      render: async () => ({})
+    } as unknown as PdfRenderProvider;
+    const mode = createPdfBuilderMode({
+      formRoot: () => structuredClone(form.snapshot()),
+      form: () => form,
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [layout], defaultLayoutId: "paper" },
+      support: { provider }
+    });
     form.on("change", (event) => {
       // As the shell does: a mode's rewrite is a part of the step, so an Undo or a Redo already carries it.
       if (event.dataMoved && !event.historyStep) {
@@ -113,8 +140,19 @@ describe("a data key edit's PDF follow-up", () => {
         { pdfField: "Fax", source: { kind: "path", path: "fax" } }
       ]
     } as PdfTemplateLayout;
-    const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => ({}), render: async () => ({}) } as unknown as PdfRenderProvider;
-    const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout], defaultLayoutId: "paper" }, support: { provider } });
+    const provider = {
+      id: "fake",
+      abiVersion: "1.0.0",
+      inspect: async () => ({}),
+      render: async () => ({})
+    } as unknown as PdfRenderProvider;
+    const mode = createPdfBuilderMode({
+      formRoot: () => structuredClone(form.snapshot()),
+      form: () => form,
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [layout], defaultLayoutId: "paper" },
+      support: { provider }
+    });
     form.on("change", (event) => {
       // As the shell does: a mode's rewrite is a part of the step, so an Undo or a Redo already carries it.
       if (event.dataMoved && !event.historyStep) {
@@ -161,8 +199,19 @@ function setUpBoth() {
     template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 3, data: "AAA=" },
     fields: [{ pdfField: "Phone", source: { kind: "path", path: "phone" } }]
   } as PdfTemplateLayout;
-  const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => ({}), render: async () => ({}) } as unknown as PdfRenderProvider;
-  const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout], defaultLayoutId: "paper" }, support: { provider } });
+  const provider = {
+    id: "fake",
+    abiVersion: "1.0.0",
+    inspect: async () => ({}),
+    render: async () => ({})
+  } as unknown as PdfRenderProvider;
+  const mode = createPdfBuilderMode({
+    formRoot: () => structuredClone(form.snapshot()),
+    form: () => form,
+    runtime: () => ({}) as RenderableRuntime,
+    pdf: { layouts: [layout], defaultLayoutId: "paper" },
+    support: { provider }
+  });
   form.on("change", (event) => {
     if (event.renamed) {
       mode.formRenamed?.(event.renamed);
@@ -206,8 +255,19 @@ describe("a generated layout's field bound by a data key", () => {
 
   function setUpGenerated() {
     const form = new BuilderController({ initialRoot: root() });
-    const provider = { id: "fake", abiVersion: "1.0.0", inspect: async () => ({}), render: async () => ({}) } as unknown as PdfRenderProvider;
-    const mode = createPdfBuilderMode({ formRoot: () => structuredClone(form.snapshot()), form: () => form, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [structuredClone(generated)], defaultLayoutId: "letter" }, support: { provider } });
+    const provider = {
+      id: "fake",
+      abiVersion: "1.0.0",
+      inspect: async () => ({}),
+      render: async () => ({})
+    } as unknown as PdfRenderProvider;
+    const mode = createPdfBuilderMode({
+      formRoot: () => structuredClone(form.snapshot()),
+      form: () => form,
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [structuredClone(generated)], defaultLayoutId: "letter" },
+      support: { provider }
+    });
     form.on("change", (event) => {
       if (event.renamed) {
         mode.formRenamed?.(event.renamed);
@@ -217,7 +277,11 @@ describe("a generated layout's field bound by a data key", () => {
       }
     });
     const bound = (): unknown[] =>
-      ((mode.pdfConfiguration.layouts![0] as PdfGeneratedLayout).root.children!.body as Array<{ configuration: { componentId: string } }>).map((node) => node.configuration.componentId);
+      (
+        (mode.pdfConfiguration.layouts![0] as PdfGeneratedLayout).root.children!.body as Array<{
+          configuration: { componentId: string };
+        }>
+      ).map((node) => node.configuration.componentId);
     return { form, bound };
   }
 
@@ -241,7 +305,20 @@ describe("a generated layout's field bound by a data key", () => {
   it("follows in an open designer's tree as in the catalog", () => {
     const tree = new BuilderController({ initialRoot: structuredClone(generated.root) as ComponentNode });
     const ids = new Set(["root", "price", "rate", "fee"]);
-    followRenameInLayoutTree(tree, "", "", [{ from: "amt", to: "cost" }, { from: "rate", to: "charge" }], { formIds: ids });
-    expect((tree.snapshot().children!.body as ComponentNode[]).map((node) => (node.configuration as { componentId?: string }).componentId)).toEqual(["cost", "rate"]);
+    followRenameInLayoutTree(
+      tree,
+      "",
+      "",
+      [
+        { from: "amt", to: "cost" },
+        { from: "rate", to: "charge" }
+      ],
+      { formIds: ids }
+    );
+    expect(
+      (tree.snapshot().children!.body as ComponentNode[]).map(
+        (node) => (node.configuration as { componentId?: string }).componentId
+      )
+    ).toEqual(["cost", "rate"]);
   });
 });

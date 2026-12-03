@@ -23,7 +23,9 @@ async function loaded(): Promise<{ element: DatumFormElement; errors: string[] }
   document.body.append(element);
   await until(() => element.runtime !== undefined);
   const errors: string[] = [];
-  element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+  element.addEventListener("datum-error", (event) =>
+    errors.push((event as CustomEvent<{ message: string }>).detail.message)
+  );
   return { element, errors };
 }
 
@@ -36,7 +38,15 @@ describe("<datum-form> given a definition no form tree can be read from", () => 
     ["a root with no type", { root: { id: "root" } }],
     ["a root that is not the form", { root: { id: "root", type: "text" } }],
     ["a slot holding null", form([null])],
-    ["children that are a string", { id: "a", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: "x" } }]
+    [
+      "children that are a string",
+      {
+        id: "a",
+        version: "1",
+        schemaVersion: "1",
+        root: { id: "root", type: "form", configuration: {}, children: "x" }
+      }
+    ]
   ];
   for (const [label, value] of cases) {
     it(`reports ${label} and keeps the form it had`, async () => {
@@ -67,10 +77,17 @@ describe("<datum-form> given a definition no form tree can be read from", () => 
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { element } = await loaded();
     const causes: string[] = [];
-    element.addEventListener("datum-error", (event) => causes.push(String((event as CustomEvent<{ cause?: unknown }>).detail.cause)));
+    element.addEventListener("datum-error", (event) =>
+      causes.push(String((event as CustomEvent<{ cause?: unknown }>).detail.cause))
+    );
     const started = Date.now();
     element.definition = form([
-      { id: "a", type: "container", configuration: {}, children: { default: [{ id: "a", type: "text", configuration: {} }] } }
+      {
+        id: "a",
+        type: "container",
+        configuration: {},
+        children: { default: [{ id: "a", type: "text", configuration: {} }] }
+      }
     ]) as never;
     await until(() => causes.length > 0);
     expect(causes.join(" ")).toMatch(/own ancestors/);
@@ -80,7 +97,9 @@ describe("<datum-form> given a definition no form tree can be read from", () => 
   it("still takes a usable definition, and undefined to clear it", async () => {
     const { element, errors } = await loaded();
     element.definition = form([{ id: "other", type: "text", configuration: { label: "Other" } }]) as never;
-    await until(() => element.runtime?.formValues !== undefined && element.definition?.root.children?.content?.[0]?.id === "other");
+    await until(
+      () => element.runtime?.formValues !== undefined && element.definition?.root.children?.content?.[0]?.id === "other"
+    );
     element.definition = undefined;
     await settle();
     expect(element.definition).toBeUndefined();

@@ -21,7 +21,14 @@ afterEach(async () => {
   }
 });
 
-async function start(handler: (method: string, url: string, headers: Record<string, string | string[] | undefined>, body: Buffer) => { status: number; headers?: Record<string, string>; body: string | Buffer }): Promise<string> {
+async function start(
+  handler: (
+    method: string,
+    url: string,
+    headers: Record<string, string | string[] | undefined>,
+    body: Buffer
+  ) => { status: number; headers?: Record<string, string>; body: string | Buffer }
+): Promise<string> {
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -38,12 +45,23 @@ async function start(handler: (method: string, url: string, headers: Record<stri
 
 async function run(argv: string[]): Promise<{ code: number; out: string }> {
   let out = "";
-  const code = await runHostCheckCli(argv, { stdout: (text) => void (out += text), stderr: (text) => void (out += text) });
+  const code = await runHostCheckCli(argv, {
+    stdout: (text) => void (out += text),
+    stderr: (text) => void (out += text)
+  });
   return { code, out };
 }
 
-const err = (status: number, code: string, headers: Record<string, string> = {}) => ({ status, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ errors: [{ code, message: code }] }) });
-const ok = (body: unknown, headers: Record<string, string> = {}) => ({ status: 200, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+const err = (status: number, code: string, headers: Record<string, string> = {}) => ({
+  status,
+  headers: { "Content-Type": "application/json", ...headers },
+  body: JSON.stringify({ errors: [{ code, message: code }] })
+});
+const ok = (body: unknown, headers: Record<string, string> = {}) => ({
+  status: 200,
+  headers: { "Content-Type": "application/json", ...headers },
+  body: JSON.stringify(body)
+});
 
 interface BuilderFaults {
   visitorMaySave?: boolean;
@@ -54,7 +72,11 @@ interface BuilderFaults {
 
 /** A builder host: the person is "Basic person", the other person "Basic other". */
 async function builderHost(faults: BuilderFaults = {}): Promise<string> {
-  let stored: Record<string, unknown> = { id: "intake", version: "1", root: { id: "root", type: "form", configuration: {}, children: { content: [] } } };
+  let stored: Record<string, unknown> = {
+    id: "intake",
+    version: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+  };
   const tagOf = (value: unknown): string => `"${createHash("sha256").update(JSON.stringify(value)).digest("hex")}"`;
   return start((method, url, headers, body) => {
     if (method === "GET" && url === "/") return { status: 200, body: "hello" };
@@ -63,13 +85,26 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       return who === "Basic person" ? ok(stored, { ETag: tagOf(stored) }) : err(403, "access.denied");
     }
     if (method === "PUT" && url === "/api/forms/intake") {
-      if (who !== "Basic person" && faults.frameworkRefusals === true) return { status: who === undefined ? 401 : 403, body: "" };
+      if (who !== "Basic person" && faults.frameworkRefusals === true)
+        return { status: who === undefined ? 401 : 403, body: "" };
       if (who !== "Basic person" && faults.visitorMaySave !== true) return err(403, "access.denied");
       if (headers["if-match"] !== tagOf(stored)) return err(409, "form.outdated", { ETag: tagOf(stored) });
-      const definition = JSON.parse(body.toString("utf8")) as { id: string; version: string; root: { children: { content: { id: string; rules?: unknown }[] } } };
+      const definition = JSON.parse(body.toString("utf8")) as {
+        id: string;
+        version: string;
+        root: { children: { content: { id: string; rules?: unknown }[] } };
+      };
       if (definition.id !== "intake") return err(422, "definition.id.mismatch");
       const content = definition.root.children.content;
-      if (content.some((c) => c.id === "tckfx")) return { status: 422, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ errors: [{ code: "pattern.risky", message: "x" }], kernel: [{ where: "rules:tckfx:visibleWhen" }] }) };
+      if (content.some((c) => c.id === "tckfx"))
+        return {
+          status: 422,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            errors: [{ code: "pattern.risky", message: "x" }],
+            kernel: [{ where: "rules:tckfx:visibleWhen" }]
+          })
+        };
       if (content.filter((c) => c.id === "tckdup").length > 1) return err(422, "component.id.duplicate");
       stored = definition;
       const sha = tagOf(stored).slice(1, -1);
@@ -80,7 +115,18 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
   });
 }
 
-const builderArgs = (url: string): string[] => ["--endpoint", url, "--capabilities", "builder", "--build-form", "intake", "--person-header", "Authorization=Basic person", "--other-person-header", "Authorization=Basic other"];
+const builderArgs = (url: string): string[] => [
+  "--endpoint",
+  url,
+  "--capabilities",
+  "builder",
+  "--build-form",
+  "intake",
+  "--person-header",
+  "Authorization=Basic person",
+  "--other-person-header",
+  "Authorization=Basic other"
+];
 
 describe("BLD", () => {
   it("passes the four cases against a host that answers as the builder example does", async () => {
@@ -130,7 +176,11 @@ interface PdfFaults {
   server500?: boolean;
   unsealed?: boolean;
   /** host.json publishes the bindings table of two routes (the pdf-bindings case); false: it publishes none. */
-  bindings?: { routes: Record<string, string>; themeHeaders?: Record<string, string>; drawnIn?: Record<string, string> };
+  bindings?: {
+    routes: Record<string, string>;
+    themeHeaders?: Record<string, string>;
+    drawnIn?: Record<string, string>;
+  };
 }
 
 const PDF = Buffer.from("%PDF-1.7\n%%EOF\n", "latin1");
@@ -146,7 +196,10 @@ function pdfFilling(fill: string): Buffer {
 }
 
 /** The fill colour each PDF theme draws text in: datum-pdf's #111111 and the kit's #123456, as the PDF program writes them. */
-const TEXT_FILL: Record<string, string> = { "datum-pdf": "0.0667 0.0667 0.0667", "datum-host-check-pdf": "0.0706 0.2039 0.3373" };
+const TEXT_FILL: Record<string, string> = {
+  "datum-pdf": "0.0667 0.0667 0.0667",
+  "datum-host-check-pdf": "0.0706 0.2039 0.3373"
+};
 
 async function pdfHost(faults: PdfFaults = {}): Promise<string> {
   const fixture = {
@@ -174,12 +227,17 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
         }
       });
     }
-    if (method === "GET" && url === "/api/server/certificate") return { status: 200, headers: { "Content-Type": "application/x-pem-file" }, body: "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n" };
+    if (method === "GET" && url === "/api/server/certificate")
+      return {
+        status: 200,
+        headers: { "Content-Type": "application/x-pem-file" },
+        body: "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n"
+      };
     if (method !== "POST") return err(404, "form.notFound");
     if (url === "/api/pdf" || url === "/api/pdf/sign") {
       if (type !== "application/json") return err(415, "media.unsupported");
       const text = body.toString("utf8");
-      if (text.includes("\"name\":\"\"") || !text.includes("name")) return err(422, "required");
+      if (text.includes('"name":""') || !text.includes("name")) return err(422, "required");
       if (faults.server500) return err(500, "internal");
       const sealed = url === "/api/pdf/sign" || faults.unsealed !== true;
       const form = /"id":"([^"]+)"/.exec(text)?.[1] ?? "";
@@ -192,14 +250,22 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
           "Content-Type": "application/pdf",
           "X-Page-Count": "1",
           ...(named !== undefined ? { "X-Datum-Pdf-Theme": named } : {}),
-          ...(sealed ? { "X-Signed-By": url === "/api/pdf/sign" ? "Server" : "Datum+test+seal", "X-Signature-Field": "Signature1" } : {})
+          ...(sealed
+            ? {
+                "X-Signed-By": url === "/api/pdf/sign" ? "Server" : "Datum+test+seal",
+                "X-Signature-Field": "Signature1"
+              }
+            : {})
         },
         body: fill !== undefined ? pdfFilling(fill) : PDF
       };
     }
     if (url === "/api/pdf/fill") return err(404, "layout.notFound");
     if (url === "/api/pdf/verify") {
-      if (type === "application/pdf") return body.toString("latin1").startsWith("%PDF-") ? ok({ signatures: faults.unsealed === true ? [] : [{ intact: true }] }) : err(400, "pdf.notAPdf");
+      if (type === "application/pdf")
+        return body.toString("latin1").startsWith("%PDF-")
+          ? ok({ signatures: faults.unsealed === true ? [] : [{ intact: true }] })
+          : err(400, "pdf.notAPdf");
       return err(415, "media.unsupported");
     }
     return err(404, "form.notFound");
@@ -230,7 +296,15 @@ describe("PDF", () => {
   });
 
   it("PDF-06 passes when two routes on one host get each route's catalog PDF theme", async () => {
-    const result = await run(["--endpoint", await pdfHost(routed()), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(routed()),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(0);
     expect(result.out).toContain("== pdf: 1 passed, 0 failed, 0 skipped");
   });
@@ -238,7 +312,15 @@ describe("PDF", () => {
   it("PDF-06 fails when a route's PDF names its theme but is drawn under the engine's own (the theme never reached the request)", async () => {
     const faults = routed();
     faults.bindings!.drawnIn = { "datum-security-suite-b": "datum-pdf" };
-    const result = await run(["--endpoint", await pdfHost(faults), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(faults),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL PDF-06/);
     expect(result.out).toContain("the PDF of datum-security-suite-b is not drawn under datum-host-check-pdf");
@@ -247,7 +329,15 @@ describe("PDF", () => {
   it("PDF-06 fails when the other route's PDF is drawn under the kit's theme too", async () => {
     const faults = routed();
     faults.bindings!.drawnIn = { "datum-security-suite": "datum-host-check-pdf" };
-    const result = await run(["--endpoint", await pdfHost(faults), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(faults),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toContain("the PDF of datum-security-suite is drawn with datum-host-check-pdf's text colour");
   });
@@ -256,7 +346,15 @@ describe("PDF", () => {
     const faults = routed();
     faults.bindings!.routes = { "datum-security-suite-b": "ledger" };
     faults.bindings!.themeHeaders = { "datum-security-suite": "datum-pdf", "datum-security-suite-b": "ledger" };
-    const result = await run(["--endpoint", await pdfHost(faults), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(faults),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toContain("not the kit's datum-host-check-pdf");
   });
@@ -264,7 +362,15 @@ describe("PDF", () => {
   it("PDF-06 fails when a route's reply names another route's theme", async () => {
     const faults = routed();
     faults.bindings!.themeHeaders = { "datum-security-suite": "datum-pdf", "datum-security-suite-b": "datum-pdf" };
-    const result = await run(["--endpoint", await pdfHost(faults), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(faults),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL PDF-06/);
     expect(result.out).toContain("X-Datum-Pdf-Theme of datum-security-suite-b");
@@ -273,25 +379,56 @@ describe("PDF", () => {
   it("PDF-06 fails when both routes resolve to one PDF theme, so it proves nothing", async () => {
     const faults = routed();
     faults.bindings!.routes = {};
-    const result = await run(["--endpoint", await pdfHost(faults), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(faults),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toContain("both routes resolve to the PDF theme datum-pdf");
   });
 
   it("PDF-06 fails when host.json publishes no bindings table", async () => {
-    const result = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf", "--pdf-bindings", "--only", "PDF-06"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost(),
+      "--capabilities",
+      "pdf",
+      "--pdf-bindings",
+      "--only",
+      "PDF-06"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL PDF-06/);
   });
 
   it("fails PDF-05 when the posted answers are not sealed with the test certificate", async () => {
-    const result = await run(["--endpoint", await pdfHost({ unsealed: true }), "--capabilities", "pdf", "--pdf-signing", "--only", "PDF-05"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost({ unsealed: true }),
+      "--capabilities",
+      "pdf",
+      "--pdf-signing",
+      "--only",
+      "PDF-05"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL PDF-05/);
   });
 
   it("fails on a 500 from the print route (the never-5xx rule)", async () => {
-    const result = await run(["--endpoint", await pdfHost({ server500: true }), "--capabilities", "pdf", "--only", "PDF-01"]);
+    const result = await run([
+      "--endpoint",
+      await pdfHost({ server500: true }),
+      "--capabilities",
+      "pdf",
+      "--only",
+      "PDF-01"
+    ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL PDF-01/);
   });

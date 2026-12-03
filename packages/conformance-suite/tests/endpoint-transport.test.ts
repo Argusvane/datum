@@ -1,5 +1,11 @@
 import { execFile } from "node:child_process";
-import { createServer as createHttpServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer as createHttpServer,
+  request as httpRequest,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse
+} from "node:http";
 import { createServer as createNetServer, type Server as NetServer, type Socket } from "node:net";
 
 import { Ajv } from "ajv";
@@ -42,10 +48,21 @@ async function listen(server: Server | NetServer): Promise<string> {
   return `http://127.0.0.1:${address.port}`;
 }
 
-const target = (baseUrl: string): EndpointTarget => ({ baseUrl, profile: "submissions", formId: "fx", formVersion: "1", allowWrites: false });
+const target = (baseUrl: string): EndpointTarget => ({
+  baseUrl,
+  profile: "submissions",
+  formId: "fx",
+  formVersion: "1",
+  allowWrites: false
+});
 
 function clientFor(baseUrl: string, delayMs = 0, timeoutMs = 10_000): HttpClient {
-  return new HttpClient({ target: target(baseUrl), budget: new Budget({ maxRequests: 100, delayMs }), timeoutMs, headers: {} });
+  return new HttpClient({
+    target: target(baseUrl),
+    budget: new Budget({ maxRequests: 100, delayMs }),
+    timeoutMs,
+    headers: {}
+  });
 }
 
 /**
@@ -60,35 +77,51 @@ async function startFront(upstream: string, options: { hangOver?: number; delayV
       request.pause();
       return;
     }
-    const forward = httpRequest({ host: target.hostname, port: target.port, method: request.method, path: request.url, headers: request.headers }, (answer) => {
-      const delay = options.delayValidateMs !== undefined && request.url?.endsWith("/validate") === true ? options.delayValidateMs : 0;
-      const chunks: Buffer[] = [];
-      answer.on("data", (chunk: Buffer) => chunks.push(chunk));
-      answer.on("end", () => setTimeout(() => {
-        response.writeHead(answer.statusCode ?? 502, answer.headers);
-        response.end(Buffer.concat(chunks));
-      }, delay));
-    });
+    const forward = httpRequest(
+      { host: target.hostname, port: target.port, method: request.method, path: request.url, headers: request.headers },
+      (answer) => {
+        const delay =
+          options.delayValidateMs !== undefined && request.url?.endsWith("/validate") === true
+            ? options.delayValidateMs
+            : 0;
+        const chunks: Buffer[] = [];
+        answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+        answer.on("end", () =>
+          setTimeout(() => {
+            response.writeHead(answer.statusCode ?? 502, answer.headers);
+            response.end(Buffer.concat(chunks));
+          }, delay)
+        );
+      }
+    );
     forward.on("error", () => response.destroy());
     request.pipe(forward);
   });
   const url = await listen(server);
-  closers.push(() => new Promise((resolve) => {
-    server.closeAllConnections();
-    server.close(() => resolve());
-  }));
+  closers.push(
+    () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      })
+  );
   return url;
 }
 
 const JSON_OK = JSON.stringify({ accepted: true, errors: [] });
-const JSON_413 = JSON.stringify({ errors: [{ field: null, code: "request_refused", parameters: { reason: "too_large" } }] });
+const JSON_413 = JSON.stringify({
+  errors: [{ field: null, code: "request_refused", parameters: { reason: "too_large" } }]
+});
 
 /**
  * A raw TCP server: a request whose Content-Length is over `limit` gets a 413 the moment its headers
  * are in, and the socket is never read again (the body stays unread); any other request is read
  * whole and answered 200. Records each connection and when the server saw it close.
  */
-function startEarlyRefuser(limit: number): { server: NetServer; connections: { id: number; closedAt?: number; refused: boolean }[] } {
+function startEarlyRefuser(limit: number): {
+  server: NetServer;
+  connections: { id: number; closedAt?: number; refused: boolean }[];
+} {
   const connections: { id: number; closedAt?: number; refused: boolean }[] = [];
   const server = createNetServer((socket: Socket) => {
     const record: { id: number; closedAt?: number; refused: boolean } = { id: connections.length + 1, refused: false };
@@ -110,14 +143,18 @@ function startEarlyRefuser(limit: number): { server: NetServer; connections: { i
         socket.off("data", onData);
         socket.pause();
         record.refused = true;
-        socket.write(`HTTP/1.1 413 Payload Too Large\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(JSON_413)}\r\nConnection: close\r\n\r\n${JSON_413}`);
+        socket.write(
+          `HTTP/1.1 413 Payload Too Large\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(JSON_413)}\r\nConnection: close\r\n\r\n${JSON_413}`
+        );
         // Read nothing for a while (the client must not wait on it), then drain so the close can be seen.
         setTimeout(() => socket.resume(), 300).unref();
         return;
       }
       if (buffer.length - (end + 4) >= length) {
         socket.off("data", onData);
-        socket.end(`HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(JSON_OK)}\r\nConnection: close\r\n\r\n${JSON_OK}`);
+        socket.end(
+          `HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(JSON_OK)}\r\nConnection: close\r\n\r\n${JSON_OK}`
+        );
       }
     };
     socket.on("data", onData);
@@ -136,7 +173,13 @@ describe("the endpoint transport: a server that refuses a big body early", () =>
     // 16 MiB: far more than the loopback socket buffers, so the write is still blocked when the answer comes.
     const big = new Uint8Array(16 * 1024 * 1024).fill(0x78);
     const started = performance.now();
-    const refused = await http.send({ method: "POST", url: validate, headers: { "content-type": "application/json" }, body: big, label: "big" });
+    const refused = await http.send({
+      method: "POST",
+      url: validate,
+      headers: { "content-type": "application/json" },
+      body: big,
+      label: "big"
+    });
     const refusedAfter = performance.now() - started;
     expect(refused.status).toBe(413);
     expect(refused.jsonOk).toBe(true);
@@ -144,7 +187,13 @@ describe("the endpoint transport: a server that refuses a big body early", () =>
     expect(refusedAfter).toBeLessThan(3000);
     expect(refused.timing.firstByteMs).toBeLessThanOrEqual(refused.timing.totalMs);
 
-    const next = await http.send({ method: "POST", url: validate, headers: { "content-type": "application/json" }, body: "{}", label: "next" });
+    const next = await http.send({
+      method: "POST",
+      url: validate,
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      label: "next"
+    });
     expect(next.status).toBe(200);
     expect(next.timing.totalMs).toBeLessThan(2000);
     expect(connections.map((connection) => connection.refused)).toEqual([true, false]);
@@ -157,7 +206,14 @@ describe("the endpoint transport: a server that refuses a big body early", () =>
     const { server } = startEarlyRefuser(0);
     const url = await listen(server);
     closers.push(() => new Promise((resolve) => server.close(() => resolve())));
-    const answer = await exchangeOverHttp({ method: "POST", url: `${url}/x`, headers: {}, body: new Uint8Array(8 * 1024 * 1024), timeoutMs: 5000, maxResponseBytes: 1024 });
+    const answer = await exchangeOverHttp({
+      method: "POST",
+      url: `${url}/x`,
+      headers: {},
+      body: new Uint8Array(8 * 1024 * 1024),
+      timeoutMs: 5000,
+      maxResponseBytes: 1024
+    });
     expect(answer.status).toBe(413);
     expect(new TextDecoder().decode(answer.bytes)).toBe(JSON_413);
   });
@@ -178,15 +234,24 @@ describe("the endpoint transport: a server that drops idle keep-alive connection
     });
     server.keepAliveTimeout = 1000;
     const url = await listen(server);
-    closers.push(() => new Promise((resolve) => {
-      server.closeAllConnections();
-      server.close(() => resolve());
-    }));
+    closers.push(
+      () =>
+        new Promise((resolve) => {
+          server.closeAllConnections();
+          server.close(() => resolve());
+        })
+    );
     // A pause longer than the server's keep-alive: a reused connection would be closed under the next request.
     const http = clientFor(url, 1200);
     const validate = routesFor(target(url)).validate;
     for (let at = 0; at < 3; at += 1) {
-      const answer = await http.send({ method: "POST", url: validate, headers: { "content-type": "application/json" }, body: "{}", label: `#${at}` });
+      const answer = await http.send({
+        method: "POST",
+        url: validate,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+        label: `#${at}`
+      });
       expect(answer.status).toBe(200);
       expect(answer.timing.totalMs).toBeLessThan(1000);
     }
@@ -204,34 +269,60 @@ describe("the endpoint transport: no stall on a quiet event loop (the RES-11 mec
     // 25 s in a suite run, where the next timer was an earlier request's 30 s abort timer.
     const server = createHttpServer((request: IncomingMessage, response: ServerResponse) => {
       request.resume();
-      request.on("end", () => setTimeout(() => {
-        response.writeHead(200, { "content-type": "application/json", "keep-alive": "timeout=60" });
-        response.end(JSON_OK);
-      }, 50));
+      request.on("end", () =>
+        setTimeout(() => {
+          response.writeHead(200, { "content-type": "application/json", "keep-alive": "timeout=60" });
+          response.end(JSON_OK);
+        }, 50)
+      );
     });
     server.keepAliveTimeout = 60_000;
     const url = await listen(server);
-    closers.push(() => new Promise((resolve) => {
-      server.closeAllConnections();
-      server.close(() => resolve());
-    }));
+    closers.push(
+      () =>
+        new Promise((resolve) => {
+          server.closeAllConnections();
+          server.close(() => resolve());
+        })
+    );
     const viteNode = `${PACKAGE_ROOT}/node_modules/.bin/vite-node`;
     const stdout = await new Promise<string>((resolve, reject) => {
-      execFile(viteNode, ["tests/helpers/quiet-loop-client.ts", url, "6"], { cwd: PACKAGE_ROOT, timeout: 120_000 }, (error, out) => (error ? reject(error) : resolve(out)));
+      execFile(
+        viteNode,
+        ["tests/helpers/quiet-loop-client.ts", url, "6"],
+        { cwd: PACKAGE_ROOT, timeout: 120_000 },
+        (error, out) => (error ? reject(error) : resolve(out))
+      );
     });
-    const sends = JSON.parse(stdout.trim().split("\n").at(-1) as string) as { wallMs: number; totalMs: number; status: number }[];
+    const sends = JSON.parse(stdout.trim().split("\n").at(-1) as string) as {
+      wallMs: number;
+      totalMs: number;
+      status: number;
+    }[];
     // The control: the same harness with the global fetch as the transport still shows the stall, so
     // the harness reproduces a quiet loop (a reused socket waits on undici's unref'd immediate).
     const control = await new Promise<string>((resolve, reject) => {
-      execFile(viteNode, ["tests/helpers/quiet-loop-client.ts", url, "6", "fetch"], { cwd: PACKAGE_ROOT, timeout: 120_000 }, (error, out) => (error ? reject(error) : resolve(out)));
+      execFile(
+        viteNode,
+        ["tests/helpers/quiet-loop-client.ts", url, "6", "fetch"],
+        { cwd: PACKAGE_ROOT, timeout: 120_000 },
+        (error, out) => (error ? reject(error) : resolve(out))
+      );
     });
-    const fetched = JSON.parse(control.trim().split("\n").at(-1) as string) as { wallMs: number; totalMs: number; status: number }[];
+    const fetched = JSON.parse(control.trim().split("\n").at(-1) as string) as {
+      wallMs: number;
+      totalMs: number;
+      status: number;
+    }[];
     expect(fetched.every((send) => send.status === 200)).toBe(true);
     // Whether the stall shows under the control is the runner's: on the 2-vCPU CI runner the global
     // fetch answered every send in 52 to 79 ms on some runs and showed the stall on others. A quiet control is noted, not a failure: the claim under test is the
     // transport's own line below, which never waits on the immediate at all.
     const controlStallMs = Math.max(...fetched.map((send) => send.totalMs));
-    if (controlStallMs < 100) console.warn(`quiet-loop control: the global fetch showed no stall here (max ${controlStallMs} ms): ${JSON.stringify(fetched)}`);
+    if (controlStallMs < 100)
+      console.warn(
+        `quiet-loop control: the global fetch showed no stall here (max ${controlStallMs} ms): ${JSON.stringify(fetched)}`
+      );
     expect(sends).toHaveLength(6);
     for (const send of sends) {
       expect(send.status).toBe(200);
@@ -255,15 +346,30 @@ describe("the endpoint transport: what the time bound measures", () => {
       });
     });
     const url = await listen(server);
-    closers.push(() => new Promise((resolve) => {
-      server.closeAllConnections();
-      server.close(() => resolve());
-    }));
+    closers.push(
+      () =>
+        new Promise((resolve) => {
+          server.closeAllConnections();
+          server.close(() => resolve());
+        })
+    );
     const http = clientFor(url, 1000);
     const validate = routesFor(target(url)).validate;
-    await http.send({ method: "POST", url: validate, headers: { "content-type": "application/json" }, body: "{}", label: "first" });
+    await http.send({
+      method: "POST",
+      url: validate,
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      label: "first"
+    });
     const started = performance.now();
-    const answer = await http.send({ method: "POST", url: validate, headers: { "content-type": "application/json" }, body: "{}", label: "paced" });
+    const answer = await http.send({
+      method: "POST",
+      url: validate,
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      label: "paced"
+    });
     const wall = performance.now() - started;
     expect(answer.jsonOk).toBe(true);
     // The send waited out the 1000 ms pause; the exchange did not count it.
@@ -296,9 +402,14 @@ describe("the endpoint transport: what the time bound measures", () => {
 
   it("counts a hang's whole wait in the row's exchange (requests 1, the times the wait), so the time bound sees it", async () => {
     // Hangs on RES-11's check only (the run's own probes are answered).
-    const server = await startReferenceServer({ fault: (request) => (request.bodyText.includes(`${"a".repeat(40)}!`) ? { hang: true, status: 200, body: "" } : undefined) });
+    const server = await startReferenceServer({
+      fault: (request) =>
+        request.bodyText.includes(`${"a".repeat(40)}!`) ? { hang: true, status: 200, body: "" } : undefined
+    });
     closers.push(() => server.close());
-    const run = await runEndpoint(configFor(server.url, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-11"], timeoutMs: 400 }));
+    const run = await runEndpoint(
+      configFor(server.url, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-11"], timeoutMs: 400 })
+    );
     const res11 = run.results.find((result) => result.id === "RES-11");
     expect(res11?.status).toBe("FAIL");
     expect(res11?.exchange?.requests).toBe(1);
@@ -310,14 +421,16 @@ describe("the endpoint transport: what the time bound measures", () => {
     const server = createNetServer((socket) => {
       socket.on("error", () => undefined);
       socket.once("data", () => {
-        socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"accepted\":");
+        socket.write('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"accepted":');
         setTimeout(() => socket.destroy(), 50);
       });
     });
     const url = await listen(server);
     closers.push(() => new Promise((resolve) => server.close(() => resolve())));
     const http = clientFor(url);
-    await expect(http.send({ method: "POST", url: routesFor(target(url)).validate, body: "{}" })).rejects.toMatchObject({ name: "TransportError", timedOut: false, message: expect.stringContaining("the answer was cut off") });
+    await expect(http.send({ method: "POST", url: routesFor(target(url)).validate, body: "{}" })).rejects.toMatchObject(
+      { name: "TransportError", timedOut: false, message: expect.stringContaining("the answer was cut off") }
+    );
   });
 
   it("names a refused connection as one", async () => {
@@ -325,13 +438,26 @@ describe("the endpoint transport: what the time bound measures", () => {
     const url = await listen(server);
     await new Promise<void>((resolve) => server.close(() => resolve()));
     const http = clientFor(url);
-    await expect(http.send({ method: "POST", url: routesFor(target(url)).validate, body: "{}" })).rejects.toMatchObject({ name: "TransportError", timedOut: false, message: expect.stringContaining("ECONNREFUSED"), waited: { sent: false, connectMs: null } });
+    await expect(http.send({ method: "POST", url: routesFor(target(url)).validate, body: "{}" })).rejects.toMatchObject(
+      {
+        name: "TransportError",
+        timedOut: false,
+        message: expect.stringContaining("ECONNREFUSED"),
+        waited: { sent: false, connectMs: null }
+      }
+    );
   });
 
   it("reports the exchange of each endpoint result and row in report.json, and judges the time bound on it", async () => {
     const server = await startReferenceServer();
     closers.push(() => server.close());
-    const run = await runEndpoint(configFor(server.url, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-05", "RES-06", "RES-08", "RES-11"], delayMs: 300 }));
+    const run = await runEndpoint(
+      configFor(server.url, {
+        vectors: catalogueWithEveryEndpointSpec(),
+        only: ["RES-05", "RES-06", "RES-08", "RES-11"],
+        delayMs: 300
+      })
+    );
     const res11 = run.results.find((result) => result.id === "RES-11");
     expect(res11?.status).toBe("PASS");
     expect(res11?.limitMs).toBe(10_000);
@@ -342,7 +468,13 @@ describe("the endpoint transport: what the time bound measures", () => {
     expect(res11?.exchange?.totalMs ?? Infinity).toBeLessThan(res11?.durationMs ?? 0);
     expect(res11?.variants?.[0]?.exchange).toEqual(res11?.exchange);
     expect(res11?.exchange?.connectMs ?? -1).toBeGreaterThanOrEqual(0);
-    const report = withEndpoint(undefined, run, { failOn: "fail", gate: "release", argv: [], startedAt: new Date(), startedMs: performance.now() }) as Report;
+    const report = withEndpoint(undefined, run, {
+      failOn: "fail",
+      gate: "release",
+      argv: [],
+      startedAt: new Date(),
+      startedMs: performance.now()
+    }) as Report;
     const validate = new Ajv({ strict: false }).compile(REPORT_SCHEMA);
     expect(validate(JSON.parse(JSON.stringify(report))), JSON.stringify(validate.errors)).toBe(true);
   }, 60_000);
@@ -355,7 +487,9 @@ describe("the endpoint transport: what the time bound measures", () => {
     const row = EARLIER_ENDPOINT_SPECS["RES-11"]?.rows[0];
     expect(row?.limitMs).toBe(10_000);
     row!.limitMs = 300;
-    const run = await runEndpoint(configFor(front, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-11"], delayMs: 50 })).finally(() => {
+    const run = await runEndpoint(
+      configFor(front, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-11"], delayMs: 50 })
+    ).finally(() => {
       row!.limitMs = 10_000;
     });
     const res11 = run.results.find((result) => result.id === "RES-11");
@@ -371,7 +505,9 @@ describe("the endpoint transport: a host that stalls on an over-limit body", () 
     const server = await startReferenceServer();
     closers.push(() => server.close());
     const front = await startFront(server.url, { hangOver: 1_048_576 });
-    const run = await runEndpoint(configFor(front, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-05", "REC-03"], timeoutMs: 1500 }));
+    const run = await runEndpoint(
+      configFor(front, { vectors: catalogueWithEveryEndpointSpec(), only: ["RES-05", "REC-03"], timeoutMs: 1500 })
+    );
     for (const id of ["RES-05", "REC-03"]) {
       const result = run.results.find((entry) => entry.id === id);
       expect(result?.status, JSON.stringify(result)).toBe("FAIL");
@@ -392,11 +528,18 @@ describe("the endpoint transport: an operator's proxy", () => {
       });
     });
     const proxyUrl = await listen(proxy);
-    closers.push(() => new Promise((resolve) => {
-      proxy.closeAllConnections();
-      proxy.close(() => resolve());
-    }));
-    const saved = { use: process.env["NODE_USE_ENV_PROXY"], http: process.env["HTTP_PROXY"], no: process.env["NO_PROXY"] };
+    closers.push(
+      () =>
+        new Promise((resolve) => {
+          proxy.closeAllConnections();
+          proxy.close(() => resolve());
+        })
+    );
+    const saved = {
+      use: process.env["NODE_USE_ENV_PROXY"],
+      http: process.env["HTTP_PROXY"],
+      no: process.env["NO_PROXY"]
+    };
     const put = (name: string, value: string | undefined): void => {
       if (value === undefined) {
         delete process.env[name];
@@ -409,7 +552,14 @@ describe("the endpoint transport: an operator's proxy", () => {
     put("NO_PROXY", "");
     try {
       // A host name that resolves nowhere: only the proxy can answer for it.
-      const answer = await exchangeOverHttp({ method: "POST", url: "http://suite-target.invalid/datum/fx/validate", headers: { "content-type": "application/json" }, body: "{}", timeoutMs: 5000, maxResponseBytes: 1024 });
+      const answer = await exchangeOverHttp({
+        method: "POST",
+        url: "http://suite-target.invalid/datum/fx/validate",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+        timeoutMs: 5000,
+        maxResponseBytes: 1024
+      });
       expect(answer.status).toBe(200);
       expect(seen).toEqual(["POST http://suite-target.invalid/datum/fx/validate close"]);
     } finally {

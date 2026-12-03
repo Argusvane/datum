@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ComponentRegistry } from "../form-engine/registry/components/component-registry.js";
 import { PdfRenditionRegistry } from "../form-engine/registry/pdf/pdf-rendition-registry.js";
-import {
-  createPdfRenditionResolver,
-  resolveRenditionId
-} from "../form-engine/render/pdf/pdf-renditions.js";
+import { createPdfRenditionResolver, resolveRenditionId } from "../form-engine/render/pdf/pdf-renditions.js";
 import {
   BUILT_IN_PDF_RENDITIONS,
   COLLECTION_PDF_RENDITIONS,
@@ -43,12 +40,20 @@ describe("the rendition catalog", () => {
 });
 
 describe("a data grid in the catalog", () => {
-  const grid = (configuration: Record<string, unknown> = {}) => ({ id: "g", type: "dataGrid", configuration, collection: { collectionPath: "g" } });
+  const grid = (configuration: Record<string, unknown> = {}) => ({
+    id: "g",
+    type: "dataGrid",
+    configuration,
+    collection: { collectionPath: "g" }
+  });
 
   it("offers the collection renditions, the table first, in the catalog and in the built-in table alike", () => {
     expect(PDF_RENDITION_CATALOG.dataGrid).toBe(PDF_COLLECTION_RENDITIONS);
     expect(PDF_RENDITION_CATALOG.dataGrid!.renditions.map((rendition) => rendition.id)).toEqual(["table", "sections"]);
-    expect(BUILT_IN_PDF_RENDITIONS.dataGrid!.renditions.map((rendition) => rendition.id)).toEqual(["table", "sections"]);
+    expect(BUILT_IN_PDF_RENDITIONS.dataGrid!.renditions.map((rendition) => rendition.id)).toEqual([
+      "table",
+      "sections"
+    ]);
     expect(pdfRenditionCatalogFor("dataGrid", { hasChildren: true, collection: true })).toBe(PDF_COLLECTION_RENDITIONS);
     const resolver = createPdfRenditionResolver();
     expect(resolver.catalog("dataGrid").map((declaration) => declaration.id)).toEqual(["table", "sections"]);
@@ -63,7 +68,9 @@ describe("a data grid in the catalog", () => {
     // A word the settings do not know reads as the default layout.
     expect(dataGridDefaultRendition(grid({ layout: "carousel" }))).toBe("table");
     // Another collection-bound container keeps the collection set's own default whatever its configuration says.
-    expect(dataGridDefaultRendition({ id: "s", type: "panel", configuration: { layout: "stacked" }, collection: {} })).toBe("table");
+    expect(
+      dataGridDefaultRendition({ id: "s", type: "panel", configuration: { layout: "stacked" }, collection: {} })
+    ).toBe("table");
   });
 });
 
@@ -75,7 +82,13 @@ describe("createPdfRenditionResolver", () => {
       version: "1.0.0",
       createDefault: () => ({ id: "t", type: "text", configuration: {} }),
       capabilities: [],
-      pdf: { defaultRendition: "fancy", renditions: [{ id: "fancy", render: () => [] }, { id: "text", render: () => [] }] }
+      pdf: {
+        defaultRendition: "fancy",
+        renditions: [
+          { id: "fancy", render: () => [] },
+          { id: "text", render: () => [] }
+        ]
+      }
     });
     const plugins = new PdfRenditionRegistry();
     plugins.register({ componentType: "text", rendition: { id: "plugin", render: () => [] } });
@@ -122,9 +135,15 @@ describe("resolveRenditionId", () => {
 
   it("walks the ladder in order", () => {
     expect(resolveRenditionId({ type: "text", binding: "field", instance: "ruled" }, resolver)).toBe("field");
-    expect(resolveRenditionId({ type: "text", instance: "ruled", layoutDefaults: { text: "field" } }, resolver)).toBe("ruled");
-    expect(resolveRenditionId({ type: "text", layoutDefaults: { text: "field", "*": "ruled" } }, resolver)).toBe("field");
-    expect(resolveRenditionId({ type: "text", layoutDefaults: { "*": "ruled" }, theme: "field" }, resolver)).toBe("ruled");
+    expect(resolveRenditionId({ type: "text", instance: "ruled", layoutDefaults: { text: "field" } }, resolver)).toBe(
+      "ruled"
+    );
+    expect(resolveRenditionId({ type: "text", layoutDefaults: { text: "field", "*": "ruled" } }, resolver)).toBe(
+      "field"
+    );
+    expect(resolveRenditionId({ type: "text", layoutDefaults: { "*": "ruled" }, theme: "field" }, resolver)).toBe(
+      "ruled"
+    );
     expect(resolveRenditionId({ type: "text", theme: "field", themeWildcard: "ruled" }, resolver)).toBe("field");
     expect(resolveRenditionId({ type: "text", themeWildcard: "ruled" }, resolver)).toBe("ruled");
     expect(resolveRenditionId({ type: "text" }, resolver)).toBe("text");
@@ -133,7 +152,13 @@ describe("resolveRenditionId", () => {
   it("warns for a named candidate the type lacks, stays quiet for a wildcard, and falls through", () => {
     const warnings: string[] = [];
     const warn = (code: string): number => warnings.push(code);
-    expect(resolveRenditionId({ type: "tabs", binding: "field", layoutDefaults: { "*": "field" }, themeWildcard: "field" }, resolver, warn)).toBe("sections");
+    expect(
+      resolveRenditionId(
+        { type: "tabs", binding: "field", layoutDefaults: { "*": "field" }, themeWildcard: "field" },
+        resolver,
+        warn
+      )
+    ).toBe("sections");
     expect(warnings).toEqual(["rendition.unknown"]);
     expect(resolveRenditionId({ type: "nothing", layoutDefaults: { "*": "field" } }, resolver, warn)).toBeUndefined();
     expect(warnings).toEqual(["rendition.unknown"]);
@@ -144,10 +169,18 @@ describe("PdfRenditionRegistry", () => {
   it("rejects duplicates and malformed contributions", () => {
     const registry = new PdfRenditionRegistry();
     registry.register({ componentType: "text", rendition: { id: "x", render: () => [] } });
-    expect(() => registry.register({ componentType: "text", rendition: { id: "x", render: () => [] } })).toThrow(/already registered/);
-    expect(() => registry.register({ componentType: "", rendition: { id: "x", render: () => [] } })).toThrow(/componentType/);
-    expect(() => registry.register({ componentType: "text", rendition: { id: "", render: () => [] } })).toThrow(/needs an id/);
-    expect(() => registry.register({ componentType: "text", rendition: { id: "y", render: undefined as never } })).toThrow(/render function/);
+    expect(() => registry.register({ componentType: "text", rendition: { id: "x", render: () => [] } })).toThrow(
+      /already registered/
+    );
+    expect(() => registry.register({ componentType: "", rendition: { id: "x", render: () => [] } })).toThrow(
+      /componentType/
+    );
+    expect(() => registry.register({ componentType: "text", rendition: { id: "", render: () => [] } })).toThrow(
+      /needs an id/
+    );
+    expect(() =>
+      registry.register({ componentType: "text", rendition: { id: "y", render: undefined as never } })
+    ).toThrow(/render function/);
     expect(registry.types()).toEqual(["text"]);
     expect(registry.list("text").map((r) => r.id)).toEqual(["x"]);
     expect(registry.list("other")).toEqual([]);

@@ -8,7 +8,12 @@ import { workFolder } from "./helpers/io.js";
 import { fixture } from "./helpers/paths.js";
 
 const work = workFolder("datum-form-test-load-");
-const FORM = JSON.stringify({ id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: { label: "A form" }, children: [] } });
+const FORM = JSON.stringify({
+  id: "f",
+  version: "1",
+  schemaVersion: "1",
+  root: { id: "root", type: "form", configuration: { label: "A form" }, children: [] }
+});
 
 describe("loading inputs", () => {
   it("names the sidecar after the definition's stem", () => {
@@ -49,7 +54,9 @@ describe("loading inputs", () => {
   });
 
   it("refuses a definition, test file or program that cannot be read", () => {
-    expect(() => loadDefinitionFile(join(work.dir, "missing.json"))).toThrow(/cannot read the definition .*missing\.json: no such file/);
+    expect(() => loadDefinitionFile(join(work.dir, "missing.json"))).toThrow(
+      /cannot read the definition .*missing\.json: no such file/
+    );
     expect(() => loadDefinitionFile(work.dir)).toThrow(/it is a folder/);
     expect(() => loadTestFile(join(work.dir, "missing.datum-test"))).toThrow(InputError);
     expect(() => loadProgramFile(join(work.dir, "missing.js"))).toThrow(/cannot read the sandbox program/);
@@ -65,7 +72,9 @@ describe("loading inputs", () => {
     const root = { id: "root", type: "form" };
     expect(titleOf({ root: { ...root, configuration: { label: "Plain" } } } as never)).toBe("Plain");
     expect(titleOf({ root, metadata: { name: "From metadata" } } as never)).toBe("From metadata");
-    expect(titleOf({ title: "Stored title", root: { ...root, configuration: { label: "Plain" } } } as never)).toBe("Stored title");
+    expect(titleOf({ title: "Stored title", root: { ...root, configuration: { label: "Plain" } } } as never)).toBe(
+      "Stored title"
+    );
     expect(titleOf({ root } as never)).toBeUndefined();
   });
 });

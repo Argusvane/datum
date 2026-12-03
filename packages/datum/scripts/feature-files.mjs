@@ -46,7 +46,11 @@ const ALIASES = { signing: "webauthn", "server-validation": "validate-url" };
 const SENTINELS = {
   webauthn: [{ text: "No passkey or security key is registered to sign with." }],
   "validate-url": [{ text: "without an errors array" }],
-  pdf: [{ text: "pdf-empty-add", bundles: ["builder"] }, { text: "mapping.unresolved", bundles: ["form"] }, { text: "theme.notFound", bundles: ["form"] }],
+  pdf: [
+    { text: "pdf-empty-add", bundles: ["builder"] },
+    { text: "mapping.unresolved", bundles: ["form"] },
+    { text: "theme.notFound", bundles: ["form"] }
+  ],
   journeys: [{ text: "journey-load-note", bundles: ["builder"] }],
   "header-footer": [{ text: "data-chrome-more", bundles: ["builder"] }],
   variables: [{ text: "data-variables-syntax", bundles: ["builder"] }],
@@ -55,7 +59,10 @@ const SENTINELS = {
   // The agent tools (guard 15): each bundle's chunk is told by its catalogue's first tool
   // name, describe_form in the form bundle and describe_builder in the builder bundle. The
   // registrar's handle hints spell both, so each sentinel counts only among its own bundle's files.
-  agent: [{ text: "describe_form", bundles: ["form"] }, { text: "describe_builder", bundles: ["builder"] }]
+  agent: [
+    { text: "describe_form", bundles: ["form"] },
+    { text: "describe_builder", bundles: ["builder"] }
+  ]
 };
 
 // The chunk names (the <name> of `datum-<bundle>-<name>-<hash>.js`, vite.config.ts) each feature owns.
@@ -67,7 +74,16 @@ const CHUNK_NAMES = {
   // journey-engine-chunk is the renderer's lazy journeys runtime (src/journey-engine-chunk.ts);
   // a path-engine chunk it shares with journey-diagnostics follows its importers (both are `journeys`).
   // journey-review-chunk is a journey's Check answers page (src/journey-review-chunk.ts), loaded beside it for a journey with one.
-  journeys: ["journey-diagnostics", "journey-builder-mode", "journey-designer", "journey-authoring", "journey-map", "journey-preview", "journey-engine-chunk", "journey-review-chunk"],
+  journeys: [
+    "journey-diagnostics",
+    "journey-builder-mode",
+    "journey-designer",
+    "journey-authoring",
+    "journey-map",
+    "journey-preview",
+    "journey-engine-chunk",
+    "journey-review-chunk"
+  ],
   logic: ["logic-surface", "logic-model"],
   data: ["data-surface"],
   "data-model": ["generate"],
@@ -110,8 +126,14 @@ const CHUNK = /^datum-(form|builder|pdf)-(.+)-([A-Za-z0-9_-]{8})\.js$/;
 // imports follows rule 2 below, from that core file. The core chunk is also what a rule 3 demotion tests
 // against: a feature's chunk the core chunk imports statically is core.
 const BUILD_CORE = [
-  { pattern: /^datum-(form|builder)-core-[A-Za-z0-9_-]{8}\.js$/, note: "the entry imports it statically on load: Rolldown's shared-module chunk for the entry's own load set (vite.config.ts, scripts/build-bundles.mjs)" },
-  { pattern: /^datum-(form|builder|pdf)-rolldown-runtime-[A-Za-z0-9_-]{8}\.js$/, note: "the bundler's runtime helpers, imported by chunks of the bundle" }
+  {
+    pattern: /^datum-(form|builder)-core-[A-Za-z0-9_-]{8}\.js$/,
+    note: "the entry imports it statically on load: Rolldown's shared-module chunk for the entry's own load set (vite.config.ts, scripts/build-bundles.mjs)"
+  },
+  {
+    pattern: /^datum-(form|builder|pdf)-rolldown-runtime-[A-Za-z0-9_-]{8}\.js$/,
+    note: "the bundler's runtime helpers, imported by chunks of the bundle"
+  }
 ];
 
 function readTokens(file, name) {
@@ -125,8 +147,14 @@ function readTokens(file, name) {
 /** The renderer's and the builder's feature tokens, read from the files that define them. */
 export function readFeatureTokens() {
   return {
-    form: readTokens(join(packageRoot, "..", "..", "engine", "form-engine", "render", "web-component", "form-features.ts"), "FORM_FEATURES"),
-    builder: readTokens(join(packageRoot, "..", "..", "engine", "form-engine", "builder", "web-component", "builder-features.ts"), "BUILDER_FEATURES")
+    form: readTokens(
+      join(packageRoot, "..", "..", "engine", "form-engine", "render", "web-component", "form-features.ts"),
+      "FORM_FEATURES"
+    ),
+    builder: readTokens(
+      join(packageRoot, "..", "..", "engine", "form-engine", "builder", "web-component", "builder-features.ts"),
+      "BUILDER_FEATURES"
+    )
   };
 }
 
@@ -145,8 +173,12 @@ function walk(dir, base = dir) {
 
 /** Every `"./datum-*.js"` string in a built file, with whether it is an import statement (static) rather than a call or a URL (lazy). */
 function references(text) {
-  const statics = new Set([...text.matchAll(/\b(?:from|import)\s*["']\.\/(datum-[A-Za-z0-9_.-]+?\.js)["']/g)].map((match) => match[1]));
-  return [...new Set([...text.matchAll(/["']\.\/(datum-[A-Za-z0-9_.-]+?\.js)["']/g)].map((match) => match[1]))].map((target) => ({ target, static: statics.has(target) }));
+  const statics = new Set(
+    [...text.matchAll(/\b(?:from|import)\s*["']\.\/(datum-[A-Za-z0-9_.-]+?\.js)["']/g)].map((match) => match[1])
+  );
+  return [...new Set([...text.matchAll(/["']\.\/(datum-[A-Za-z0-9_.-]+?\.js)["']/g)].map((match) => match[1]))].map(
+    (target) => ({ target, static: statics.has(target) })
+  );
 }
 
 /**
@@ -221,7 +253,11 @@ export function computeFeatureFiles(dist, options = {}) {
       }
     }
     for (const [feature, list] of Object.entries(SENTINELS)) {
-      if (list.some((sentinel) => (!sentinel.bundles || sentinel.bundles.includes(bundle)) && text(file).includes(sentinel.text))) {
+      if (
+        list.some(
+          (sentinel) => (!sentinel.bundles || sentinel.bundles.includes(bundle)) && text(file).includes(sentinel.text)
+        )
+      ) {
         claims.add(feature);
       }
     }
@@ -233,8 +269,9 @@ export function computeFeatureFiles(dist, options = {}) {
   }
 
   // 2. The rest follow their importers until nothing changes.
-  const describe = (importer) => (owner.get(importer.file) === "core" ? importer.file : `${importer.file} (${owner.get(importer.file)})`);
-  for (let changed = true; changed; ) {
+  const describe = (importer) =>
+    owner.get(importer.file) === "core" ? importer.file : `${importer.file} (${owner.get(importer.file)})`;
+  for (let changed = true; changed;) {
     changed = false;
     for (const file of chunks.filter((name) => !owner.has(name))) {
       const list = importers.get(file) ?? [];
@@ -249,7 +286,10 @@ export function computeFeatureFiles(dist, options = {}) {
       if (set.size === 1 && !set.has("core")) {
         owner.set(file, owners[0]);
       } else if (set.has("core") && set.size === 1) {
-        setCore(file, `imported by core code (${list.map((importer) => importer.file).join(", ")}), no feature owns it`);
+        setCore(
+          file,
+          `imported by core code (${list.map((importer) => importer.file).join(", ")}), no feature owns it`
+        );
       } else {
         setCore(file, `shared by ${[...set].sort().join(" and ")} (${list.map(describe).join(", ")})`);
       }
@@ -258,7 +298,7 @@ export function computeFeatureFiles(dist, options = {}) {
   }
 
   // 3. A claimed chunk another file depends on is core.
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const file of chunks.filter((name) => owner.get(name) !== undefined && owner.get(name) !== "core")) {
       const mine = owner.get(file);
@@ -270,7 +310,10 @@ export function computeFeatureFiles(dist, options = {}) {
         if (theirs === "core" && !importer.static) {
           continue; // the lazy loader in core code: the point of the chunk
         }
-        setCore(file, `${importer.static ? "statically " : ""}imported by ${importer.file} (${theirs}): shared, so never removable`);
+        setCore(
+          file,
+          `${importer.static ? "statically " : ""}imported by ${importer.file} (${theirs}): shared, so never removable`
+        );
         changed = true;
         break;
       }
@@ -293,8 +336,15 @@ export function computeFeatureFiles(dist, options = {}) {
       }
     }
     files.sort();
-    const kinds = new Set(files.map((file) => (CHUNK.test(file) && chunkInfo(file).bundle !== "pdf" ? chunkInfo(file).bundle : "both")));
-    const declared = tokens.form.includes(token) && !tokens.builder.includes(token) ? "form" : tokens.builder.includes(token) && !tokens.form.includes(token) ? "builder" : "both";
+    const kinds = new Set(
+      files.map((file) => (CHUNK.test(file) && chunkInfo(file).bundle !== "pdf" ? chunkInfo(file).bundle : "both"))
+    );
+    const declared =
+      tokens.form.includes(token) && !tokens.builder.includes(token)
+        ? "form"
+        : tokens.builder.includes(token) && !tokens.form.includes(token)
+          ? "builder"
+          : "both";
     const contents = files.map((file) => readFileSync(join(dist, file)));
     features[token] = {
       bundle: kinds.size === 1 ? [...kinds][0] : declared,
@@ -331,10 +381,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const manifest = computeFeatureFiles(dist);
   writeFileSync(join(dist, "feature-files.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   for (const [token, feature] of Object.entries(manifest.features)) {
-    const note = feature.aliasOf ? ` (same files as ${feature.aliasOf})` : feature.files.length === 0 ? " (a behaviour gate; no files)" : "";
-    console.log(`feature-files: ${token.padEnd(16)} ${String(feature.files.length).padStart(3)} files ${String(feature.bytes).padStart(9)} B ${String(feature.gzipBytes).padStart(8)} B gz${note}`);
+    const note = feature.aliasOf
+      ? ` (same files as ${feature.aliasOf})`
+      : feature.files.length === 0
+        ? " (a behaviour gate; no files)"
+        : "";
+    console.log(
+      `feature-files: ${token.padEnd(16)} ${String(feature.files.length).padStart(3)} files ${String(feature.bytes).padStart(9)} B ${String(feature.gzipBytes).padStart(8)} B gz${note}`
+    );
   }
-  console.log(`feature-files: ${manifest.core.length} lazy files are core, ${manifest.unattributed.length} unattributed -> dist/feature-files.json`);
+  console.log(
+    `feature-files: ${manifest.core.length} lazy files are core, ${manifest.unattributed.length} unattributed -> dist/feature-files.json`
+  );
   if (manifest.unattributed.length > 0) {
     console.error(`feature-files: unattributed: ${manifest.unattributed.join(", ")}`);
     process.exit(1);

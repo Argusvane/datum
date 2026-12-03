@@ -8,14 +8,28 @@ const consoleLog = [];
 for (const type of ["warn", "error"]) {
   const original = console[type].bind(console);
   console[type] = (...args) => {
-    consoleLog.push({ type, text: args.map((a) => (a instanceof Error ? a.message : typeof a === "string" ? a : safe(a))).join(" ").slice(0, 400) });
+    consoleLog.push({
+      type,
+      text: args
+        .map((a) => (a instanceof Error ? a.message : typeof a === "string" ? a : safe(a)))
+        .join(" ")
+        .slice(0, 400)
+    });
     original(...args);
   };
 }
-addEventListener("error", (event) => consoleLog.push({ type: "exception", text: String(event.message ?? event.error).slice(0, 400) }));
-addEventListener("unhandledrejection", (event) => consoleLog.push({ type: "exception", text: String(event.reason?.message ?? event.reason).slice(0, 400) }));
+addEventListener("error", (event) =>
+  consoleLog.push({ type: "exception", text: String(event.message ?? event.error).slice(0, 400) })
+);
+addEventListener("unhandledrejection", (event) =>
+  consoleLog.push({ type: "exception", text: String(event.reason?.message ?? event.reason).slice(0, 400) })
+);
 function safe(value) {
-  try { return JSON.stringify(value); } catch { return String(value); }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,7 +66,8 @@ function textNodes(node, out = [], visibleOnly = false) {
     return out;
   }
   // A component with a shadow root draws what its shadow tree says; its light children appear only through its slots.
-  for (const child of node.shadowRoot ? node.shadowRoot.childNodes : node.childNodes) textNodes(child, out, visibleOnly);
+  for (const child of node.shadowRoot ? node.shadowRoot.childNodes : node.childNodes)
+    textNodes(child, out, visibleOnly);
   return out;
 }
 const textOf = (el) => textNodes(el).join(" ");
@@ -68,7 +83,12 @@ function deepActive() {
   while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
   return a;
 }
-const describe = (el) => (el ? el.localName + (el.id ? "#" + el.id : "") + (el.getAttribute?.("data-part") ? "[" + el.getAttribute("data-part") + "]" : "") : null);
+const describe = (el) =>
+  el
+    ? el.localName +
+      (el.id ? "#" + el.id : "") +
+      (el.getAttribute?.("data-part") ? "[" + el.getAttribute("data-part") + "]" : "")
+    : null;
 /** The element's parent in the composed tree: a shadow root's host stands in for the root. */
 const up = (n) => (n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode);
 
@@ -85,7 +105,8 @@ const CONTROL_ROLES = new Set(["radio", "checkbox", "combobox"]);
 const isNative = (el) => NATIVE_CONTROL.test(el.localName) && el.type !== "hidden";
 /** Whether a role="radiogroup" holds `el`, up to `wrapper`. */
 function inRadioGroup(el, wrapper) {
-  for (let n = up(el); n && n !== wrapper; n = up(n)) if (n.nodeType === 1 && n.getAttribute("role") === "radiogroup") return true;
+  for (let n = up(el); n && n !== wrapper; n = up(n))
+    if (n.nodeType === 1 && n.getAttribute("role") === "radiogroup") return true;
   return false;
 }
 /** The role of a control that is no native one (radio, checkbox, combobox), or null. */
@@ -93,11 +114,13 @@ function controlRole(el, wrapper) {
   if (isNative(el)) return null;
   const role = el.getAttribute("role");
   if (role) return CONTROL_ROLES.has(role) ? role : null;
-  if (el.localName.includes("-") && el.constructor?.formAssociated === true && typeof el.checked === "boolean") return inRadioGroup(el, wrapper) ? "radio" : "checkbox";
+  if (el.localName.includes("-") && el.constructor?.formAssociated === true && typeof el.checked === "boolean")
+    return inRadioGroup(el, wrapper) ? "radio" : "checkbox";
   return null;
 }
 /** What kind of control `el` is: a native input's type, "select", "textarea", or the role it was found by. */
-const kindOf = (el, wrapper) => (el.localName === "input" ? el.type : NATIVE_CONTROL.test(el.localName) ? el.localName : controlRole(el, wrapper));
+const kindOf = (el, wrapper) =>
+  el.localName === "input" ? el.type : NATIVE_CONTROL.test(el.localName) ? el.localName : controlRole(el, wrapper);
 /** Whether a control found by role says it is checked: its `checked` property, else `aria-checked`. */
 const checkedOf = (el) => (typeof el.checked === "boolean" ? el.checked : el.getAttribute("aria-checked") === "true");
 /** Every control under `wrapper` in composed-tree order (see above). */
@@ -107,7 +130,10 @@ function controlsUnder(wrapper) {
   const out = [];
   const byRole = [];
   for (const el of all) {
-    if (isNative(el)) { out.push(el); continue; }
+    if (isNative(el)) {
+      out.push(el);
+      continue;
+    }
     if (!controlRole(el, wrapper)) continue;
     if (native.some((n) => contains(el, n)) || byRole.some((o) => contains(o, el))) continue;
     byRole.push(el);
@@ -116,16 +142,35 @@ function controlsUnder(wrapper) {
   return out;
 }
 
-const state = { binding: undefined, datum: undefined, host: undefined, bindingUrl: undefined, assets: undefined, cur: undefined };
+const state = {
+  binding: undefined,
+  datum: undefined,
+  host: undefined,
+  bindingUrl: undefined,
+  assets: undefined,
+  cur: undefined
+};
 
-const FIELD_TYPES = ["text", "textarea", "select", "radio", "checkboxes", "checkbox", "date", "fieldset", "tabs", "dataGrid"];
+const FIELD_TYPES = [
+  "text",
+  "textarea",
+  "select",
+  "radio",
+  "checkboxes",
+  "checkbox",
+  "date",
+  "fieldset",
+  "tabs",
+  "dataGrid"
+];
 
 const bc = {
   /** Imports the host module and the binding module (`createBinding(lit, datum)`) and reports what the binding declares. */
   async load(hostUrl, bindingUrl, assets) {
     state.host = await import(hostUrl);
     const module = await import(bindingUrl);
-    if (typeof module.createBinding !== "function") throw new Error(`${bindingUrl} exports no createBinding(lit, datum)`);
+    if (typeof module.createBinding !== "function")
+      throw new Error(`${bindingUrl} exports no createBinding(lit, datum)`);
     // Datum stands behind a design-system binding as its fallback, and the binding is handed the same
     // object to wrap Datum's adapters from; Datum's own binding is its own.
     const datum = state.host.createDatumBinding();
@@ -137,11 +182,22 @@ const bc = {
     for (const type of FIELD_TYPES) {
       const entry = b.components?.[type];
       if (!entry) continue;
-      types[type] = (Array.isArray(entry) ? entry : [entry]).map((adapter) => ({ kind: adapter.kind, capabilities: { ...adapter.capabilities }, when: typeof adapter.when === "function" }));
+      types[type] = (Array.isArray(entry) ? entry : [entry]).map((adapter) => ({
+        kind: adapter.kind,
+        capabilities: { ...adapter.capabilities },
+        when: typeof adapter.when === "function"
+      }));
     }
     return {
       id: b.id,
-      designSystem: { name: b.designSystem?.name, selfCheck: typeof b.designSystem?.selfCheck === "function", sideEffects: (b.designSystem?.sideEffects ?? []).map((e) => ({ target: String(e.target), effect: String(e.effect) })) },
+      designSystem: {
+        name: b.designSystem?.name,
+        selfCheck: typeof b.designSystem?.selfCheck === "function",
+        sideEffects: (b.designSystem?.sideEffects ?? []).map((e) => ({
+          target: String(e.target),
+          effect: String(e.effect)
+        }))
+      },
       errorFocus: b.errorFocus ?? "summary",
       hasSummary: typeof b.summary === "function",
       hasPage: !!b.page,
@@ -157,7 +213,10 @@ const bc = {
   async mount({ definition, mode, locale, preset, assets, expectFailure, stages }) {
     const dm = state.host;
     const journeys = definition.journey ? await dm.loadJourneyEngine() : undefined;
-    const runtime = dm.createFormRuntime(definition, { ...(journeys ? { journeyEngine: journeys.engine } : {}), ...(stages?.length ? { stages } : {}) });
+    const runtime = dm.createFormRuntime(definition, {
+      ...(journeys ? { journeyEngine: journeys.engine } : {}),
+      ...(stages?.length ? { stages } : {})
+    });
     if (definition.journey) runtime.startJourney(definition.journey.journeys[0].id);
     if (locale) runtime.setLocale(locale);
     for (const [path, value] of Object.entries(preset ?? {})) runtime.setValue(path, value);
@@ -165,15 +224,25 @@ const bc = {
     host.dataset.bcHost = "";
     document.getElementById("stage").append(host);
     const events = [];
-    for (const type of EVENTS) host.addEventListener(type, (event) => events.push({ type, detail: safe(event.detail) && JSON.parse(safe(event.detail) ?? "null") }));
+    for (const type of EVENTS)
+      host.addEventListener(type, (event) =>
+        events.push({ type, detail: safe(event.detail) && JSON.parse(safe(event.detail) ?? "null") })
+      );
     const before = bc.docSnapshot();
     const cur = { host, runtime, events, before, form: undefined, context: undefined, dm, journeys };
     state.cur = cur;
     // A probe module: it keeps the renderer's context, which is how the host's validate() focuses the errors.
-    const probe = { id: "checker-probe", start(live) { cur.context = live; } };
+    const probe = {
+      id: "checker-probe",
+      start(live) {
+        cur.context = live;
+      }
+    };
     cur.form = dm.mountLive(host.attachShadow({ mode: "open" }), {
       // The builder canvas's hooks (CNV), read at each draw: bc.canvas(true) sets them and draws again.
-      get canvasHooks() { return cur.hooks; },
+      get canvasHooks() {
+        return cur.hooks;
+      },
       runtime,
       binding: state.binding,
       datum: state.datum,
@@ -195,10 +264,14 @@ const bc = {
 
   docSnapshot() {
     return {
-      links: document.head.querySelectorAll("link[rel=stylesheet]").length + document.body.querySelectorAll("link[rel=stylesheet]").length,
+      links:
+        document.head.querySelectorAll("link[rel=stylesheet]").length +
+        document.body.querySelectorAll("link[rel=stylesheet]").length,
       styles: document.querySelectorAll("style:not([data-styles])").length,
       // @font-face rules must live in the document (a shadow root cannot register a font): only those are allowed there.
-      adopted: document.adoptedStyleSheets.filter((sheet) => [...sheet.cssRules].some((rule) => !(rule instanceof CSSFontFaceRule))).length,
+      adopted: document.adoptedStyleSheets.filter((sheet) =>
+        [...sheet.cssRules].some((rule) => !(rule instanceof CSSFontFaceRule))
+      ).length,
       bodyChildren: document.body.childElementCount
     };
   },
@@ -263,13 +336,19 @@ const bc = {
   /** Whether the first draw is still hidden (the form carries data-settling until ready) and whether the renderer drew a failure alert. */
   readiness() {
     const root = state.cur.host.shadowRoot;
-    return { settling: !!root.querySelector("[data-settling]"), alert: root.querySelector(".datum-live-alert")?.textContent ?? null, forms: root.querySelectorAll("form.datum-live").length };
+    return {
+      settling: !!root.querySelector("[data-settling]"),
+      alert: root.querySelector(".datum-live-alert")?.textContent ?? null,
+      forms: root.querySelectorAll("form.datum-live").length
+    };
   },
 
   root: () => state.cur.host.shadowRoot,
   /** The field's wrapper (the renderer's `.datum-live-field`), the `index`th when it is drawn in rows. */
   field(id, index = 0) {
-    return [...state.cur.host.shadowRoot.querySelectorAll(`.datum-live-field[data-component-id="${id}"]`)][index] ?? null;
+    return (
+      [...state.cur.host.shadowRoot.querySelectorAll(`.datum-live-field[data-component-id="${id}"]`)][index] ?? null
+    );
   },
   fieldCount(id) {
     return state.cur.host.shadowRoot.querySelectorAll(`.datum-live-field[data-component-id="${id}"]`).length;
@@ -293,25 +372,46 @@ const bc = {
   /** The checkbox or radio (native, or found by role) for an option value: by its own value, its name, or the value a design-system host element carries (a custom checkbox keeps an empty value until checked). */
   optionControl(id, value, index = 0) {
     const w = bc.field(id, index);
-    return bc.controlsOf(id, index).find((el) => {
-      const kind = kindOf(el, w);
-      if (kind !== "radio" && kind !== "checkbox") return false;
-      if (el.value === value || el.name === value) return true;
-      for (let n = el; n && n !== w; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode) if (n.nodeType === 1 && n.getAttribute("value") === value) return true;
-      return false;
-    }) ?? null;
+    return (
+      bc.controlsOf(id, index).find((el) => {
+        const kind = kindOf(el, w);
+        if (kind !== "radio" && kind !== "checkbox") return false;
+        if (el.value === value || el.name === value) return true;
+        for (let n = el; n && n !== w; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode)
+          if (n.nodeType === 1 && n.getAttribute("value") === value) return true;
+        return false;
+      }) ?? null
+    );
   },
   /** What each control says about itself. A control found by role carries `role`, its state from `checked` / `aria-checked` and its `value` property. */
   controlInfo(id, index = 0) {
     const w = bc.field(id, index);
-    return bc.controlsOf(id, index).map((el) => ({ tag: el.localName, role: controlRole(el, w), type: el.type, value: el.value, checked: isNative(el) ? el.checked : checkedOf(el), name: el.name, optionValue: el.getAttribute("value"), disabled: el.disabled, readOnly: el.readOnly, placeholder: el.getAttribute("placeholder"), autocomplete: el.getAttribute("autocomplete"), inputmode: el.getAttribute("inputmode"), spellcheck: el.spellcheck, rows: el.rows, part: el.getAttribute("data-part") }));
+    return bc.controlsOf(id, index).map((el) => ({
+      tag: el.localName,
+      role: controlRole(el, w),
+      type: el.type,
+      value: el.value,
+      checked: isNative(el) ? el.checked : checkedOf(el),
+      name: el.name,
+      optionValue: el.getAttribute("value"),
+      disabled: el.disabled,
+      readOnly: el.readOnly,
+      placeholder: el.getAttribute("placeholder"),
+      autocomplete: el.getAttribute("autocomplete"),
+      inputmode: el.getAttribute("inputmode"),
+      spellcheck: el.spellcheck,
+      rows: el.rows,
+      part: el.getAttribute("data-part")
+    }));
   },
   focusControl(id, index = 0, which = 0) {
     const el = bc.control(id, index, which);
     if (!el) return false;
     el.focus();
     if (el.setSelectionRange && /^(text|search|email|tel|url|number|)$/.test(el.type ?? "")) {
-      try { el.setSelectionRange(el.value.length, el.value.length); } catch {}
+      try {
+        el.setSelectionRange(el.value.length, el.value.length);
+      } catch {}
     }
     // A control found by role may delegate focus into its own shadow root.
     const active = deepActive();
@@ -325,7 +425,14 @@ const bc = {
   },
   active() {
     const a = deepActive();
-    return { desc: describe(a), field: bc.fieldOf(a), inSummary: contains(state.cur.host.shadowRoot.querySelector(".datum-live-summary") ?? document.createElement("i"), a) };
+    return {
+      desc: describe(a),
+      field: bc.fieldOf(a),
+      inSummary: contains(
+        state.cur.host.shadowRoot.querySelector(".datum-live-summary") ?? document.createElement("i"),
+        a
+      )
+    };
   },
   /**
    * The error summary's links, one element per entry. A design system's link may draw its native anchor as an
@@ -338,13 +445,19 @@ const bc = {
     if (!summary) return [];
     return deepAll(summary, "a[href]").map((a) => {
       const host = a.parentNode instanceof ShadowRoot ? null : a.parentElement;
-      return host && host.localName.includes("-") && host.getAttribute("href") === a.getAttribute("href") && textOf(a) === "" ? host : a;
+      return host &&
+        host.localName.includes("-") &&
+        host.getAttribute("href") === a.getAttribute("href") &&
+        textOf(a) === ""
+        ? host
+        : a;
     });
   },
   /** The data-component-id and instance of the field wrapper that holds `el`. */
   fieldOf(el) {
     while (el) {
-      if (el.nodeType === 1 && el.matches?.(".datum-live-field[data-component-id]")) return { id: el.dataset.componentId, instance: el.dataset.instance ?? null };
+      if (el.nodeType === 1 && el.matches?.(".datum-live-field[data-component-id]"))
+        return { id: el.dataset.componentId, instance: el.dataset.instance ?? null };
       el = el.parentNode instanceof ShadowRoot ? el.parentNode.host : el.parentNode;
     }
     return null;
@@ -358,10 +471,13 @@ const bc = {
     const root = state.cur.host.shadowRoot;
     const summary = root.querySelector(".datum-live-summary");
     const inChrome = (el) => {
-      for (let n = el; n && n !== root; n = up(n)) if (n.nodeType === 1 && n.hasAttribute("data-chrome-part")) return true;
+      for (let n = el; n && n !== root; n = up(n))
+        if (n.nodeType === 1 && n.hasAttribute("data-chrome-part")) return true;
       return false;
     };
-    const all = deepAll(root, "button,[role=button]").filter((b) => !bc.fieldOf(b) && !(summary && contains(summary, b)) && !inChrome(b));
+    const all = deepAll(root, "button,[role=button]").filter(
+      (b) => !bc.fieldOf(b) && !(summary && contains(summary, b)) && !inChrome(b)
+    );
     return all.filter((b) => !all.some((o) => o !== b && contains(o, b)));
   },
   deepAll(selector, wrapperId, index = 0) {
@@ -374,7 +490,11 @@ const bc = {
     state.writes = writes;
     const t0 = performance.now();
     const regions = deepAll(state.cur.host.shadowRoot, "[role=status],[aria-live]");
-    for (const region of regions) new MutationObserver(() => writes.push({ t: Math.round(performance.now() - t0), text: textOf(region) })).observe(region, { childList: true, characterData: true, subtree: true });
+    for (const region of regions)
+      new MutationObserver(() => writes.push({ t: Math.round(performance.now() - t0), text: textOf(region) })).observe(
+        region,
+        { childList: true, characterData: true, subtree: true }
+      );
     return regions.length;
   },
   regionWrites() {
@@ -387,8 +507,25 @@ const bc = {
   dateBoxes(id) {
     const out = {};
     bc.controlsOf(id).forEach((el, index) => {
-      const key = [el.getAttribute("data-part"), el.name, el.id, el.getAttribute("aria-label"), el.getAttribute("autocomplete"), el.getAttribute("placeholder"), el.labels?.[0]?.textContent].filter(Boolean).join(" ").toLowerCase();
-      const part = /year|ann[ée]e|yyyy|aaaa/.test(key) ? "year" : /month|mois|\bmm\b/.test(key) ? "month" : /\bday\b|jour|\bdd\b|\bjj\b/.test(key) ? "day" : null;
+      const key = [
+        el.getAttribute("data-part"),
+        el.name,
+        el.id,
+        el.getAttribute("aria-label"),
+        el.getAttribute("autocomplete"),
+        el.getAttribute("placeholder"),
+        el.labels?.[0]?.textContent
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const part = /year|ann[ée]e|yyyy|aaaa/.test(key)
+        ? "year"
+        : /month|mois|\bmm\b/.test(key)
+          ? "month"
+          : /\bday\b|jour|\bdd\b|\bjj\b/.test(key)
+            ? "day"
+            : null;
       if (part && out[part] === undefined) out[part] = index;
     });
     return out;
@@ -399,7 +536,9 @@ const bc = {
     if (!el) return false;
     if (el.localName === "select") {
       const options = [...el.options];
-      const found = options.find((o) => o.value === value) ?? options.find((o) => o.textContent.trim().toLowerCase() === String(value).toLowerCase());
+      const found =
+        options.find((o) => o.value === value) ??
+        options.find((o) => o.textContent.trim().toLowerCase() === String(value).toLowerCase());
       if (!found) return false;
       el.value = found.value;
     } else el.value = value;
@@ -423,7 +562,9 @@ const bc = {
     const seen = new Set();
     const up = (n) => (n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode);
     const alerting = (el) => {
-      for (let n = el; n && n !== w; n = up(n)) if (n.nodeType === 1 && (n.getAttribute("role") === "alert" || n.getAttribute("aria-live") === "assertive")) return true;
+      for (let n = el; n && n !== w; n = up(n))
+        if (n.nodeType === 1 && (n.getAttribute("role") === "alert" || n.getAttribute("aria-live") === "assertive"))
+          return true;
       return false;
     };
     const take = (el) => {
@@ -434,10 +575,14 @@ const bc = {
     for (const start of [...bc.controlsOf(id, index), ...deepAll(w, "fieldset,[role=group],[role=radiogroup]")]) {
       for (let n = start; n && n !== w; n = up(n)) {
         if (n.nodeType !== 1) continue;
-        for (const token of (n.getAttribute("aria-describedby") || "").split(/\s+/)) if (token) take(n.getRootNode().getElementById?.(token));
+        for (const token of (n.getAttribute("aria-describedby") || "").split(/\s+/))
+          if (token) take(n.getRootNode().getElementById?.(token));
         for (const el of n.ariaDescribedByElements ?? []) take(el);
         const words = n.getAttribute("aria-description");
-        if (words && !seen.has(words)) { seen.add(words); out.push({ id: null, text: words, alert: false }); }
+        if (words && !seen.has(words)) {
+          seen.add(words);
+          out.push({ id: null, text: words, alert: false });
+        }
       }
     }
     return out;
@@ -446,7 +591,10 @@ const bc = {
   invalidMarks(id, index = 0) {
     const w = bc.field(id, index);
     if (!w) return null;
-    return [...(w.hasAttribute("data-invalid") ? ["data-invalid"] : []), ...deepAll(w, "[aria-invalid=true]").map((el) => el.localName + "[aria-invalid]")];
+    return [
+      ...(w.hasAttribute("data-invalid") ? ["data-invalid"] : []),
+      ...deepAll(w, "[aria-invalid=true]").map((el) => el.localName + "[aria-invalid]")
+    ];
   },
   /** The elements under the field whose own text holds `needle`, deepest first, and whether one is in an alert. */
   textHolders(id, needle, index = 0) {
@@ -455,7 +603,12 @@ const bc = {
     const holders = [w, ...deepAll(w, "*")].filter((el) => textOf(el).includes(needle));
     const deepest = holders.filter((el) => !holders.some((o) => o !== el && contains(el, o)));
     const up = (n) => (n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode);
-    const alert = deepest.some((el) => { for (let n = el; n && n !== w; n = up(n)) if (n.nodeType === 1 && (n.getAttribute("role") === "alert" || n.getAttribute("aria-live") === "assertive")) return true; return false; });
+    const alert = deepest.some((el) => {
+      for (let n = el; n && n !== w; n = up(n))
+        if (n.nodeType === 1 && (n.getAttribute("role") === "alert" || n.getAttribute("aria-live") === "assertive"))
+          return true;
+      return false;
+    });
     return { count: deepest.length, alert };
   },
   /**
@@ -465,12 +618,24 @@ const bc = {
    */
   async printFixture(printUrl, definition, preset, assets) {
     const dm = state.host;
-    const themes = Object.values(await import(printUrl)).filter((v) => v && typeof v === "object" && typeof v.id === "string" && typeof v.css === "string" && v.draw && typeof v.draw === "object");
+    const themes = Object.values(await import(printUrl)).filter(
+      (v) =>
+        v &&
+        typeof v === "object" &&
+        typeof v.id === "string" &&
+        typeof v.css === "string" &&
+        v.draw &&
+        typeof v.draw === "object"
+    );
     if (themes.length !== 1) return { error: `the print module exports ${themes.length} print themes (one expected)` };
     const theme = themes[0];
     const runtime = dm.createFormRuntime(definition);
     for (const [path, value] of Object.entries(preset ?? {})) runtime.setValue(path, value);
-    const source = await dm.readPrintSource(runtime, { rendition: "answers", mode: "interactive", page: { size: "letter" } });
+    const source = await dm.readPrintSource(runtime, {
+      rendition: "answers",
+      mode: "interactive",
+      page: { size: "letter" }
+    });
     // The host's relative URLs resolve against the page, as the element's print does.
     const themed = dm.preparePrint(source, { theme, assets, base: document.baseURI });
     const basic = dm.preparePrint(source, { theme: dm.basicPrintTheme });
@@ -490,12 +655,22 @@ const bc = {
     if (themed.selfCheck) {
       const frame = document.createElement("iframe");
       frame.style.cssText = "position:absolute;left:-10000px;top:0;width:816px;height:1056px;border:0";
-      await new Promise((resolve) => { frame.addEventListener("load", resolve, { once: true }); frame.srcdoc = themed.html; document.body.append(frame); });
+      await new Promise((resolve) => {
+        frame.addEventListener("load", resolve, { once: true });
+        frame.srcdoc = themed.html;
+        document.body.append(frame);
+      });
       await frame.contentDocument.fonts?.ready;
       selfCheck = [...themed.selfCheck(frame.contentDocument)];
       frame.remove();
     }
-    return { theme: theme.id, used: themed.theme, fellBack: themed.fellBack ?? null, selfCheck, lost: [...words(basic.html)].filter((w) => !printed.has(w)) };
+    return {
+      theme: theme.id,
+      used: themed.theme,
+      fellBack: themed.fellBack ?? null,
+      selfCheck,
+      lost: [...words(basic.html)].filter((w) => !printed.has(w))
+    };
   },
   /**
    * CNV: lays the builder canvas's hooks over the mounted fixture (or takes them off, as the builder does for
@@ -515,10 +690,18 @@ const bc = {
       // The canvas's selection rule (builder-panels, the click handler): the nearest node on the click's path.
       if (!cur.clicks) {
         cur.clicks = [];
-        cur.host.shadowRoot.addEventListener("click", (event) => {
-          const path = event.composedPath();
-          cur.clicks.push({ target: describe(path[0]), node: path.find((el) => el?.classList?.contains?.("db-node"))?.dataset?.componentId ?? null, prevented: event.defaultPrevented });
-        }, true);
+        cur.host.shadowRoot.addEventListener(
+          "click",
+          (event) => {
+            const path = event.composedPath();
+            cur.clicks.push({
+              target: describe(path[0]),
+              node: path.find((el) => el?.classList?.contains?.("db-node"))?.dataset?.componentId ?? null,
+              prevented: event.defaultPrevented
+            });
+          },
+          true
+        );
       }
     } else cur.hooks = undefined;
     cur.form.redraw();
@@ -552,8 +735,20 @@ const bc = {
     // A design system may park a native radio or checkbox off screen behind its own tile: only a control whose box sits inside the leaf's is aimed at.
     leaf.scrollIntoView?.({ block: "center" });
     const within = leaf.getBoundingClientRect();
-    const box = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= within.left - 1 && r.right <= within.right + 1 && r.top >= within.top - 1 && r.bottom <= within.bottom + 1 ? r : null; };
-    const control = deepAll(leaf, "input, select, textarea, button, [role=combobox], [role=radio], [role=checkbox]").find(box) ?? leaf;
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 &&
+        r.height > 0 &&
+        r.left >= within.left - 1 &&
+        r.right <= within.right + 1 &&
+        r.top >= within.top - 1 &&
+        r.bottom <= within.bottom + 1
+        ? r
+        : null;
+    };
+    const control =
+      deepAll(leaf, "input, select, textarea, button, [role=combobox], [role=radio], [role=checkbox]").find(box) ??
+      leaf;
     const r = box(control) ?? box(leaf);
     return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2, control: describe(control) } : null;
   },
@@ -568,7 +763,13 @@ const bc = {
     node.scrollIntoView?.({ block: "center" });
     const up = (el) => (el.parentNode instanceof ShadowRoot ? el.parentNode.host : el.parentNode);
     const own = (text) => {
-      for (let el = up(text); el && el !== node; el = up(el)) if (el.classList?.contains("db-node") || el.classList?.contains("db-handle") || el.classList?.contains("db-tag")) return false;
+      for (let el = up(text); el && el !== node; el = up(el))
+        if (
+          el.classList?.contains("db-node") ||
+          el.classList?.contains("db-handle") ||
+          el.classList?.contains("db-tag")
+        )
+          return false;
       return true;
     };
     const found = [];
@@ -592,9 +793,16 @@ const bc = {
       const range = document.createRange();
       range.selectNodeContents(text);
       const r = range.getBoundingClientRect();
-      if (r.width > 2 && r.height > 2 && (!best || r.width * r.height > best.r.width * best.r.height)) best = { r, text };
+      if (r.width > 2 && r.height > 2 && (!best || r.width * r.height > best.r.width * best.r.height))
+        best = { r, text };
     }
-    return best ? { x: best.r.x + best.r.width / 2, y: best.r.y + best.r.height / 2, control: describe(best.text.parentElement ?? best.text.getRootNode()?.host ?? null) } : null;
+    return best
+      ? {
+          x: best.r.x + best.r.width / 2,
+          y: best.r.y + best.r.height / 2,
+          control: describe(best.text.parentElement ?? best.text.getRootNode()?.host ?? null)
+        }
+      : null;
   },
   /** CNV: the clicks the canvas heard since the last call: where each landed and which node it selects. */
   canvasClicks() {
@@ -607,7 +815,10 @@ const bc = {
     if (!leaf) return null;
     for (const el of deepAll(leaf, "input, select, textarea, button")) {
       el.focus?.();
-      if (contains(leaf, deepActive())) { deepActive()?.blur?.(); return true; }
+      if (contains(leaf, deepActive())) {
+        deepActive()?.blur?.();
+        return true;
+      }
     }
     return false;
   },
@@ -618,16 +829,37 @@ const bc = {
     const suggestion = b.pdfTheme;
     if (suggestion === undefined) return { none: true };
     const wanted = typeof suggestion === "string" ? suggestion : suggestion?.id;
-    const themes = pdfUrl ? Object.values(await import(pdfUrl)).filter((v) => v && typeof v === "object" && v.target === "pdf" && typeof v.id === "string") : [];
-    if (typeof suggestion === "string" && themes.length === 0) return { error: `the binding suggests the PDF theme "${wanted}" but no PDF theme module supplies one (the assets file's "pdf")` };
+    const themes = pdfUrl
+      ? Object.values(await import(pdfUrl)).filter(
+          (v) => v && typeof v === "object" && v.target === "pdf" && typeof v.id === "string"
+        )
+      : [];
+    if (typeof suggestion === "string" && themes.length === 0)
+      return {
+        error: `the binding suggests the PDF theme "${wanted}" but no PDF theme module supplies one (the assets file's "pdf")`
+      };
     const registry = new dm.PdfThemeRegistry();
     for (const theme of new Set(themes)) if (!registry.has(theme.id)) registry.register(theme);
     const ask = (lookup) => dm.selectPdfTheme({ binding: { id: b.id, pdfTheme: suggestion }, resolveTheme: lookup });
     const found = ask(dm.pdfThemeLookup(registry));
     const unregistered = ask(() => undefined);
     let resolved;
-    try { resolved = found.theme ? dm.resolvePdfTheme(found.theme) : undefined; } catch (error) { return { error: `the theme does not resolve: ${error?.message ?? error}` }; }
-    return { wanted, source: found.source, id: found.theme?.id ?? null, warnings: found.warnings.map((w) => w.code), body: resolved ? { family: resolved.typography?.body?.family ?? null, size: resolved.typography?.body?.size ?? null } : null, unregistered: { source: unregistered.source, warnings: unregistered.warnings.map((w) => w.code) }, objectSuggestion: typeof suggestion !== "string" };
+    try {
+      resolved = found.theme ? dm.resolvePdfTheme(found.theme) : undefined;
+    } catch (error) {
+      return { error: `the theme does not resolve: ${error?.message ?? error}` };
+    }
+    return {
+      wanted,
+      source: found.source,
+      id: found.theme?.id ?? null,
+      warnings: found.warnings.map((w) => w.code),
+      body: resolved
+        ? { family: resolved.typography?.body?.family ?? null, size: resolved.typography?.body?.size ?? null }
+        : null,
+      unregistered: { source: unregistered.source, warnings: unregistered.warnings.map((w) => w.code) },
+      objectSuggestion: typeof suggestion !== "string"
+    };
   },
   info() {
     return { pageLang: document.documentElement.lang, doc: bc.docSnapshot() };

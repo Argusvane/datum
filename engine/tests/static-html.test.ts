@@ -49,9 +49,7 @@ describe("static html — sanitizing authored content", () => {
     expect(sanitizeStaticHtml('<a href="java&#115;cript:alert(1)">go</a>')).toBe("<a>go</a>");
     expect(sanitizeStaticHtml('<a href="java\tscript:alert(1)">go</a>')).toBe("<a>go</a>");
     // And keeps the ones that only fetch or address.
-    expect(sanitizeStaticHtml('<a href="https://example.com">go</a>')).toContain(
-      'href="https://example.com"'
-    );
+    expect(sanitizeStaticHtml('<a href="https://example.com">go</a>')).toContain('href="https://example.com"');
     expect(sanitizeStaticHtml('<a href="mailto:a@b.c">mail</a>')).toContain('href="mailto:a@b.c"');
   });
 
@@ -80,26 +78,18 @@ describe("static html — sanitizing authored content", () => {
   it("replaces an author's opener with noopener noreferrer on a new-tab link", () => {
     const link = (rel: string): string =>
       sanitizeStaticHtml(`<a href="https://example.com" target="_blank" rel="${rel}">x</a>`);
-    expect(link("opener")).toBe(
-      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>'
-    );
-    expect(link("OPENER")).toBe(
-      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>'
-    );
-    expect(link("&#111;pener")).toBe(
-      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>'
-    );
+    expect(link("opener")).toBe('<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>');
+    expect(link("OPENER")).toBe('<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>');
+    expect(link("&#111;pener")).toBe('<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>');
     // The author's other tokens stay; the missing guards are added.
     expect(link("nofollow opener external")).toBe(
       '<a href="https://example.com" target="_blank" rel="nofollow external noopener noreferrer">x</a>'
     );
-    expect(link("noreferrer")).toBe(
-      '<a href="https://example.com" target="_blank" rel="noreferrer noopener">x</a>'
-    );
+    expect(link("noreferrer")).toBe('<a href="https://example.com" target="_blank" rel="noreferrer noopener">x</a>');
     // A second rel attribute cannot bring `opener` back.
-    expect(
-      sanitizeStaticHtml('<a href="/x" target="_blank" rel="noopener" rel="opener">x</a>')
-    ).toBe('<a href="/x" target="_blank" rel="noopener noreferrer">x</a>');
+    expect(sanitizeStaticHtml('<a href="/x" target="_blank" rel="noopener" rel="opener">x</a>')).toBe(
+      '<a href="/x" target="_blank" rel="noopener noreferrer">x</a>'
+    );
     // A link that does not open a new tab keeps its rel as written.
     expect(sanitizeStaticHtml('<a href="/x" rel="opener">x</a>')).toBe('<a href="/x" rel="opener">x</a>');
   });
@@ -178,7 +168,9 @@ describe("static html — URL schemes smuggled through character references", ()
 
   it("refuses the same href unquoted and in a chrome-style img src", () => {
     expect(sanitizeStaticHtml("<a href=javascript&#58;alert(1)>x</a>")).toBe("<a>x</a>");
-    expect(sanitizeStaticHtml('<img src="javascript&colon;alert(1)" alt="x">')).toBe('<img alt="x" referrerpolicy="no-referrer" />');
+    expect(sanitizeStaticHtml('<img src="javascript&colon;alert(1)" alt="x">')).toBe(
+      '<img alt="x" referrerpolicy="no-referrer" />'
+    );
   });
 
   it("fails closed on a reference it cannot decode ahead of the path", () => {
@@ -204,7 +196,9 @@ describe("static html — URL schemes smuggled through character references", ()
     }
     expect(isSafeUrl("data:image/png;base64,AAA&#61;", "image")).toBe(true);
     expect(sanitizeStaticHtml('<a href="/s?a=1&amp;b=2">q</a>')).toBe('<a href="/s?a=1&amp;b=2">q</a>');
-    expect(sanitizeStaticHtml('<a href="https://example.com/?q=&colon;">q</a>')).toContain('href="https://example.com/?q=&colon;"');
+    expect(sanitizeStaticHtml('<a href="https://example.com/?q=&colon;">q</a>')).toContain(
+      'href="https://example.com/?q=&colon;"'
+    );
   });
 
   it("is idempotent over the kept and the refused forms", () => {
@@ -222,14 +216,20 @@ describe("static html — URL schemes smuggled through character references", ()
 
 describe("static html — a table keeps its caption", () => {
   it("keeps <caption> as the table's first child, with its normal attributes", () => {
-    const html = sanitizeStaticHtml('<table class="t"><caption class="c" id="cap" lang="fr" onclick="x()">Simple Data Table</caption><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>');
-    expect(html).toBe('<table class="t"><caption class="c" id="cap" lang="fr">Simple Data Table</caption><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>');
+    const html = sanitizeStaticHtml(
+      '<table class="t"><caption class="c" id="cap" lang="fr" onclick="x()">Simple Data Table</caption><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>'
+    );
+    expect(html).toBe(
+      '<table class="t"><caption class="c" id="cap" lang="fr">Simple Data Table</caption><thead><tr><th scope="col">A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>'
+    );
     expect(html.startsWith("<table")).toBe(true);
     expect(html.indexOf("<caption")).toBe(html.indexOf(">") + 1);
   });
 
   it("keeps colgroup and col (col never takes a closing tag) and their span", () => {
-    const html = sanitizeStaticHtml('<table><colgroup><col span="2" style="width:9px"><col></colgroup><tr><td>1</td><td>2</td></tr></table>');
+    const html = sanitizeStaticHtml(
+      '<table><colgroup><col span="2" style="width:9px"><col></colgroup><tr><td>1</td><td>2</td></tr></table>'
+    );
     expect(html).toBe('<table><colgroup><col span="2" /><col /></colgroup><tr><td>1</td><td>2</td></tr></table>');
   });
 

@@ -15,13 +15,29 @@
  * for a form that wants the design system's own component. Under any other binding the lookup
  * chain draws the base, `date`.
  */
-import type { DateFieldState, DateParts, FieldAdapter, LiveBinding } from "../../../engine/form-engine/render/live/contract.js";
-import { boxesIn, hintOf, keepDescription, languageOf, messageOf, noticesOf, reflectDescription, type Hydrating, type Lit } from "./shared.js";
+import type {
+  DateFieldState,
+  DateParts,
+  FieldAdapter,
+  LiveBinding
+} from "../../../engine/form-engine/render/live/contract.js";
+import {
+  boxesIn,
+  hintOf,
+  keepDescription,
+  languageOf,
+  messageOf,
+  noticesOf,
+  reflectDescription,
+  type Hydrating,
+  type Lit
+} from "./shared.js";
 
 type PartName = "day" | "month" | "year";
 
 /** gcds-date-input's order: month, day, year in English; day, month, year otherwise. */
-export const gcdsDateOrder = (locale: string): readonly PartName[] => (languageOf(locale) === "en" ? ["month", "day", "year"] : ["day", "month", "year"]);
+export const gcdsDateOrder = (locale: string): readonly PartName[] =>
+  languageOf(locale) === "en" ? ["month", "day", "year"] : ["day", "month", "year"];
 
 /** The tier-2 type this package offers beside the engine's: it reads as a `date` (the definition's `kinds` map). */
 export const GCDS_DATE_TYPE = "gcds-date";
@@ -30,7 +46,9 @@ const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as co
 
 const isoParts = (value: string): DateParts => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? { year: match[1] as string, month: match[2] as string, day: match[3] as string } : { year: "", month: "", day: "" };
+  return match
+    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
+    : { year: "", month: "", day: "" };
 };
 
 const monthNames = (locale: string): string[] => {
@@ -40,11 +58,15 @@ const monthNames = (locale: string): string[] => {
 
 /** The three boxes' values as they stand. */
 const readParts = (group: Element): DateParts => {
-  const read = (part: PartName): string => group.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
+  const read = (part: PartName): string =>
+    group.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-value-part="${part}"]`)?.value ?? "";
   return { year: read("year"), month: read("month"), day: read("day") };
 };
 
-export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<DateFieldState>; gcdsDate: FieldAdapter<DateFieldState> } {
+export function createDate(
+  lit: Lit,
+  datum: LiveBinding
+): { date: FieldAdapter<DateFieldState>; gcdsDate: FieldAdapter<DateFieldState> } {
   const { html, nothing, ifDefined, live } = lit;
   /** Datum's date: its focus target reads the boxes marked `data-value-part` in the order they stand. */
   const datumDate = datum.components.date as FieldAdapter<DateFieldState> | undefined;
@@ -54,7 +76,13 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
     kind: "field",
     name: "gcds-datum-date",
     // The worked-out line is drawn with the hint's styling, under the id the state names.
-    capabilities: { notice: "degraded", pending: "degraded", tooltip: "degraded", workedOut: "drawn", hideLabel: "drawn" },
+    capabilities: {
+      notice: "degraded",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "drawn",
+      hideLabel: "drawn"
+    },
     template(s, on) {
       const parts = s.parts ?? isoParts(s.value);
       const hint = hintOf(s);
@@ -138,10 +166,15 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
     // gcds-hint and gcds-error-message draw themselves: wait for this field's own, never the whole form.
     idsWrittenBy: "component",
     ready: async (field) => {
-      await Promise.all(Array.from(field.querySelectorAll<Hydrating>("gcds-hint, gcds-error-message"), (element) => element.componentOnReady?.()));
+      await Promise.all(
+        Array.from(field.querySelectorAll<Hydrating>("gcds-hint, gcds-error-message"), (element) =>
+          element.componentOnReady?.()
+        )
+      );
     },
     // The first part the date still lacks, in the order drawn: Datum's own focus on part boxes (what was typed, even before a draw).
-    focusTarget: (wrapper, s) => datumDate?.focusTarget?.(wrapper, s) ?? wrapper.querySelector<HTMLElement>("[data-value-part]")
+    focusTarget: (wrapper, s) =>
+      datumDate?.focusTarget?.(wrapper, s) ?? wrapper.querySelector<HTMLElement>("[data-value-part]")
   };
 
   // ── Tier 2: the official <gcds-date-input>, under its own type ─────────────────────────
@@ -163,7 +196,8 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
       const month = pad(parts.month);
       const day = pad(parts.day);
       const value = parts.year || month || day ? `${parts.year}-${month}-${day}` : "";
-      const report = (event: Event) => on.parts(partsOfValue(String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "")));
+      const report = (event: Event) =>
+        on.parts(partsOfValue(String((event.currentTarget as HTMLElement & { value?: unknown }).value ?? "")));
       return html`<gcds-date-input
           name=${s.name}
           legend=${s.label}
@@ -185,18 +219,28 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
     // No read-only on gcds-date-input: its day and year boxes take `readonly`. Its month is a select two
     // shadow roots down, which the renderer marks aria-readonly and guards itself.
     after(field, s) {
-      reflectDescription(field, field.querySelector("gcds-date-input")?.shadowRoot?.querySelector<HTMLElement>("fieldset"));
+      reflectDescription(
+        field,
+        field.querySelector("gcds-date-input")?.shadowRoot?.querySelector<HTMLElement>("fieldset")
+      );
       for (const box of boxesIn(field, "gcds-date-input")) {
         if (box instanceof HTMLInputElement) {
           box.readOnly = s.readOnly;
         }
       }
     },
-    connect: (field) => keepDescription(field, () => field.querySelector("gcds-date-input")?.shadowRoot?.querySelector<HTMLElement>("fieldset")),
+    connect: (field) =>
+      keepDescription(field, () =>
+        field.querySelector("gcds-date-input")?.shadowRoot?.querySelector<HTMLElement>("fieldset")
+      ),
     ready: async (field) => {
       const host = field.querySelector("gcds-date-input") as Hydrating | null;
       await host?.componentOnReady?.();
-      await Promise.all(Array.from(host?.shadowRoot?.querySelectorAll("*") ?? []).filter((element) => element.localName.startsWith("gcds-")).map((element) => (element as Hydrating).componentOnReady?.()));
+      await Promise.all(
+        Array.from(host?.shadowRoot?.querySelectorAll("*") ?? [])
+          .filter((element) => element.localName.startsWith("gcds-"))
+          .map((element) => (element as Hydrating).componentOnReady?.())
+      );
     },
     // The first box: the month (a select in the full format).
     focusTarget: (field) => boxesIn(field, "gcds-date-input")[0] ?? null
@@ -204,4 +248,3 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
 
   return { date, gcdsDate };
 }
-

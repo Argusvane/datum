@@ -117,10 +117,15 @@ function counted(values: Iterable<string>): CategoryCount[] {
   for (const value of values) {
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
-  return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  return [...counts.entries()]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
 }
 
-export function countPerDay(records: readonly SubmissionRecord[], options: { days?: number; now?: Date } = {}): DayCount[] {
+export function countPerDay(
+  records: readonly SubmissionRecord[],
+  options: { days?: number; now?: Date } = {}
+): DayCount[] {
   const byDay = new Map<string, DayCount>();
   for (const record of records) {
     const day = record.receivedAt.slice(0, 10);
@@ -134,13 +139,19 @@ export function countPerDay(records: readonly SubmissionRecord[], options: { day
   const out: DayCount[] = [];
   const end = options.now ?? new Date();
   for (let offset = options.days - 1; offset >= 0; offset -= 1) {
-    const day = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - offset)).toISOString().slice(0, 10);
+    const day = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate() - offset))
+      .toISOString()
+      .slice(0, 10);
     out.push(byDay.get(day) ?? { day, accepted: 0, rejected: 0 });
   }
   return out;
 }
 
-export function categoricalDistribution(records: readonly SubmissionRecord[], field: FieldDescriptor, limit = 10): CategoricalDistribution {
+export function categoricalDistribution(
+  records: readonly SubmissionRecord[],
+  field: FieldDescriptor,
+  limit = 10
+): CategoricalDistribution {
   const answers: string[] = [];
   let answered = 0;
   for (const record of records) {
@@ -173,11 +184,15 @@ function quantile(sorted: readonly number[], q: number): number {
   return sorted[low]! * (1 - weight) + sorted[high]! * weight;
 }
 
-export function numericSummary(records: readonly SubmissionRecord[], field: FieldDescriptor): NumericSummary | undefined {
+export function numericSummary(
+  records: readonly SubmissionRecord[],
+  field: FieldDescriptor
+): NumericSummary | undefined {
   const numbers: number[] = [];
   for (const record of records) {
     const value = valueAt(recordValuesOf(record), field.valuePath);
-    const number = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
+    const number =
+      typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
     if (Number.isFinite(number)) {
       numbers.push(number);
     }
@@ -222,7 +237,11 @@ export function bySource(records: readonly SubmissionRecord[]): CategoryCount[] 
 }
 
 /** Everything the Stats view draws, in one pass over the records. */
-export function aggregate(records: readonly SubmissionRecord[], definition: FormDefinition, spec: AggregateSpec = {}): AggregateResult {
+export function aggregate(
+  records: readonly SubmissionRecord[],
+  definition: FormDefinition,
+  spec: AggregateSpec = {}
+): AggregateResult {
   const accepted = records.filter((record) => record.status === "accepted");
   const rejected = records.filter((record) => record.status === "rejected");
   const counted = spec.includeRejected ? [...records] : accepted;
@@ -250,7 +269,10 @@ export function aggregate(records: readonly SubmissionRecord[], definition: Form
     accepted: accepted.length,
     rejected: rejected.length,
     acceptanceRate: records.length === 0 ? 0 : accepted.length / records.length,
-    perDay: countPerDay(records, { ...(spec.days !== undefined ? { days: spec.days } : {}), ...(spec.now ? { now: spec.now } : {}) }),
+    perDay: countPerDay(records, {
+      ...(spec.days !== undefined ? { days: spec.days } : {}),
+      ...(spec.now ? { now: spec.now } : {})
+    }),
     byLocale: byLocale(counted),
     byVersion: byVersion(counted),
     bySource: bySource(counted),

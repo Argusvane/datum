@@ -143,7 +143,9 @@ export async function adoptInto(root: ShadowRoot, assets: LiveAssets, options: A
         }
       } catch (thrown) {
         if (!released) {
-          options.onFontError?.(thrown instanceof AssetLoadError ? thrown : new AssetLoadError(messageOf(thrown), address));
+          options.onFontError?.(
+            thrown instanceof AssetLoadError ? thrown : new AssetLoadError(messageOf(thrown), address)
+          );
         }
       }
     })();
@@ -160,7 +162,10 @@ export async function adoptInto(root: ShadowRoot, assets: LiveAssets, options: A
       seen.add(hold.key);
       holds.push(hold);
     }
-    const [made] = await Promise.all([Promise.all(holds.map((hold) => hold.made)), Promise.all((assets.scripts ?? []).map((script) => loadScript(script, doc)))]);
+    const [made] = await Promise.all([
+      Promise.all(holds.map((hold) => hold.made)),
+      Promise.all((assets.scripts ?? []).map((script) => loadScript(script, doc)))
+    ]);
     fonts.add(made.flatMap((entry) => entry.faces));
     const sheets = made.map((entry) => entry.sheet);
     if (ratio !== undefined && sheets.length > 0) {

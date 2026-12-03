@@ -31,11 +31,16 @@ function plainDefinition(): FormDefinition {
   return { ...sample, root: { ...sample.root, children: { content } } };
 }
 
-function formWith(attributes: Record<string, string>, setup?: (el: DatumFormElement) => void): { el: DatumFormElement; errors: string[] } {
+function formWith(
+  attributes: Record<string, string>,
+  setup?: (el: DatumFormElement) => void
+): { el: DatumFormElement; errors: string[] } {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   const el = document.createElement("datum-form") as DatumFormElement;
   const errors: string[] = [];
-  el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+  el.addEventListener("datum-error", (event) =>
+    errors.push((event as CustomEvent<{ message: string }>).detail.message)
+  );
   for (const [name, value] of Object.entries(attributes)) {
     el.setAttribute(name, value);
   }
@@ -45,7 +50,12 @@ function formWith(attributes: Record<string, string>, setup?: (el: DatumFormElem
 
 describe("<datum-form> URL attributes and allow-origins", () => {
   it("takes same-origin and relative URLs, and the bundle's own auto", () => {
-    const { el, errors } = formWith({ wasm: "/static/datum-wasm.js", pdf: "auto", "validate-url": "/api/check", "draft-store": "server:/api/drafts" });
+    const { el, errors } = formWith({
+      wasm: "/static/datum-wasm.js",
+      pdf: "auto",
+      "validate-url": "/api/check",
+      "draft-store": "server:/api/drafts"
+    });
     expect(errors).toEqual([]);
     // A relative URL is kept as the absolute URL it was checked as.
     expect(el.wasm).toBe(new URL("/static/datum-wasm.js", document.baseURI).href);
@@ -75,7 +85,11 @@ describe("<datum-form> URL attributes and allow-origins", () => {
   });
 
   it("refuses data:, blob: of another origin and javascript: module URLs", () => {
-    for (const value of ["data:text/javascript,export%20const%20x=1", "javascript:alert(1)", "blob:https://other.example/0f0f"]) {
+    for (const value of [
+      "data:text/javascript,export%20const%20x=1",
+      "javascript:alert(1)",
+      "blob:https://other.example/0f0f"
+    ]) {
       const { el, errors } = formWith({ wasm: value });
       expect(errors, value).toHaveLength(1);
       expect(el.wasm, value).toBeUndefined();
@@ -128,10 +142,13 @@ describe("<datum-form> URL attributes and allow-origins", () => {
 
   it("sends no draft to a draft-store server on another origin; drafts stay in the browser", async () => {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (input: string | URL) => {
-      calls.push(String(input));
-      return new Response("[]", { status: 200 });
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL) => {
+        calls.push(String(input));
+        return new Response("[]", { status: 200 });
+      })
+    );
     const { el, errors } = formWith({ draft: "k1", "draft-store": `server:${OTHER}/api/drafts` });
     el.definition = plainDefinition();
     document.body.append(el);
@@ -145,7 +162,10 @@ describe("<datum-form> URL attributes and allow-origins", () => {
   });
 
   it("tells the agent tools the drafts stay in the browser while draft-store is refused", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { status: 200 }))
+    );
     const { el, errors } = formWith({ draft: "k1", "draft-store": `server:${OTHER}/api/drafts` });
     el.definition = plainDefinition();
     document.body.append(el);
@@ -166,7 +186,9 @@ describe("<datum-form> URL attributes and allow-origins", () => {
     const host = template.content.firstElementChild!;
     const errors: string[] = [];
     for (const el of host.children) {
-      el.addEventListener("datum-error", (event) => errors.push(`${el.localName}: ${(event as CustomEvent<{ message: string }>).detail.message}`));
+      el.addEventListener("datum-error", (event) =>
+        errors.push(`${el.localName}: ${(event as CustomEvent<{ message: string }>).detail.message}`)
+      );
     }
     document.body.append(host);
     expect(errors).toHaveLength(3);
@@ -182,8 +204,12 @@ describe("<datum-form> URL attributes and allow-origins", () => {
   });
 
   it("lists allow-origins among its attributes", () => {
-    expect((customElements.get("datum-form") as unknown as { observedAttributes: string[] }).observedAttributes).toContain("allow-origins");
-    expect((customElements.get("datum-form-builder") as unknown as { observedAttributes: string[] }).observedAttributes).toContain("allow-origins");
+    expect(
+      (customElements.get("datum-form") as unknown as { observedAttributes: string[] }).observedAttributes
+    ).toContain("allow-origins");
+    expect(
+      (customElements.get("datum-form-builder") as unknown as { observedAttributes: string[] }).observedAttributes
+    ).toContain("allow-origins");
   });
 });
 
@@ -192,7 +218,9 @@ describe("<datum-form-builder> URL attributes and allow-origins", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     const errors: string[] = [];
-    el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    el.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     el.setAttribute("wasm", "off");
     el.setAttribute("pdf", "auto");
     el.setAttribute("pdf-pages", "/static/datum-pdf-pages.js");

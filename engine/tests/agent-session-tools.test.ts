@@ -15,7 +15,17 @@ import {
  * a page that may hold a form, a builder or both, so the wording may name neither catalogue's
  * tools and the schemas must stay inside the keyword subset the sanity test allows.
  */
-const ALLOWED_KEYWORDS = new Set(["type", "properties", "required", "enum", "items", "description", "minimum", "maximum", "maxLength"]);
+const ALLOWED_KEYWORDS = new Set([
+  "type",
+  "properties",
+  "required",
+  "enum",
+  "items",
+  "description",
+  "minimum",
+  "maximum",
+  "maxLength"
+]);
 
 function keywordsOf(schema: unknown, into: Set<string>): void {
   if (typeof schema !== "object" || schema === null) {

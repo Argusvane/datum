@@ -116,7 +116,9 @@ function collectList(list: PdfListBlock, artifact: boolean, into: Map<string, St
 }
 
 function collectTable(table: PdfTableBlock, artifact: boolean, into: Map<string, StructInfo>): void {
-  const rows = table.header ? [{ row: table.header, header: true }, ...table.rows.map((row) => ({ row, header: false }))] : table.rows.map((row) => ({ row, header: false }));
+  const rows = table.header
+    ? [{ row: table.header, header: true }, ...table.rows.map((row) => ({ row, header: false }))]
+    : table.rows.map((row) => ({ row, header: false }));
   rows.forEach(({ row, header }, rowIndex) => {
     const rowId = `${table.id}\u0000r${rowIndex}`;
     into.set(rowId, { role: "TR", parent: table.id, alt: undefined, artifact });
@@ -179,8 +181,10 @@ export class Tagging {
       return existing;
     }
     const info = this.info.get(blockId);
-    const parentRef = info?.parent && info.parent !== DOCUMENT_ELEMENT ? this.elementFor(info.parent) : this.documentRef;
-    const parentKids = info?.parent && info.parent !== DOCUMENT_ELEMENT ? this.kids.get(info.parent)! : this.documentKids;
+    const parentRef =
+      info?.parent && info.parent !== DOCUMENT_ELEMENT ? this.elementFor(info.parent) : this.documentRef;
+    const parentKids =
+      info?.parent && info.parent !== DOCUMENT_ELEMENT ? this.kids.get(info.parent)! : this.documentKids;
     const context = this.pdf.context;
     const kids = context.obj([]);
     const dict = context.obj({
@@ -266,7 +270,9 @@ export class Tagging {
     for (const [key, ref] of this.widgetParents) {
       nums.push(key, ref);
     }
-    const parentTree = context.obj({ Nums: context.obj(nums.map((entry) => (typeof entry === "number" ? PDFNumber.of(entry) : entry))) });
+    const parentTree = context.obj({
+      Nums: context.obj(nums.map((entry) => (typeof entry === "number" ? PDFNumber.of(entry) : entry)))
+    });
     const nextKey = WIDGET_KEY_BASE + this.widgetParents.length;
     const root = context.obj({
       Type: "StructTreeRoot",
@@ -318,9 +324,16 @@ export class ExistingTagging {
     this.root = root;
     // The document element: the root's first kid, made when the root has none.
     const kids = root.get(PDFName.of("K"));
-    let documentRef = kids instanceof PDFRef ? kids : kids instanceof PDFArray ? kids.asArray().find((kid): kid is PDFRef => kid instanceof PDFRef) : undefined;
+    let documentRef =
+      kids instanceof PDFRef
+        ? kids
+        : kids instanceof PDFArray
+          ? kids.asArray().find((kid): kid is PDFRef => kid instanceof PDFRef)
+          : undefined;
     if (!documentRef) {
-      documentRef = context.register(context.obj({ Type: "StructElem", S: "Document", P: rootRef, K: context.obj([]) }));
+      documentRef = context.register(
+        context.obj({ Type: "StructElem", S: "Document", P: rootRef, K: context.obj([]) })
+      );
       root.set(PDFName.of("K"), context.obj([documentRef]));
     }
     this.documentRef = documentRef;
@@ -393,7 +406,12 @@ export class ExistingTagging {
     let parents: PageParents | undefined;
     if (declared !== undefined) {
       const entry = this.numsEntry(declared);
-      const array = entry?.value instanceof PDFRef ? context.lookupMaybe(entry.value, PDFArray) : entry?.value instanceof PDFArray ? entry.value : undefined;
+      const array =
+        entry?.value instanceof PDFRef
+          ? context.lookupMaybe(entry.value, PDFArray)
+          : entry?.value instanceof PDFArray
+            ? entry.value
+            : undefined;
       if (array) {
         parents = { key: declared, array };
       } else if (entry) {
@@ -421,7 +439,9 @@ export class ExistingTagging {
   /** A new element under the document element, with the given kids. */
   private addElement(role: string, page: PDFPage, kids: PDFObject[]): PDFRef {
     const context = this.pdf.context;
-    const ref = context.register(context.obj({ Type: "StructElem", S: role, P: this.documentRef!, Pg: page.ref, K: context.obj(kids) }));
+    const ref = context.register(
+      context.obj({ Type: "StructElem", S: role, P: this.documentRef!, Pg: page.ref, K: context.obj(kids) })
+    );
     this.documentKids!.push(ref);
     return ref;
   }

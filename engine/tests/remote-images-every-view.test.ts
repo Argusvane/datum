@@ -3,8 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { createPdfDesigner } from "../form-engine/builder/pdf-designer/pdf-designer.js";
-import { DATUM_BUILDER_PRINT_TAG, defineBuilderPrint, type DatumBuilderPrintElement } from "../form-engine/builder/print/print-surface.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_PRINT_TAG,
+  defineBuilderPrint,
+  type DatumBuilderPrintElement
+} from "../form-engine/builder/print/print-surface.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { DatumFormRendererElement } from "../form-engine/render/web-component/form-renderer-element.js";
 import {
   guardRemoteImages,
@@ -14,7 +22,11 @@ import {
   remoteImageCreationScope,
   resetRemoteImageConfirmations
 } from "../form-engine/builder/web-component/remote-images.js";
-import { PDF_DOCUMENT_COMPONENT_TYPE, PDF_FIELD_COMPONENT_TYPE, PDF_SECTION_COMPONENT_TYPE } from "../form-engine/core/schema/pdf-layout.js";
+import {
+  PDF_DOCUMENT_COMPONENT_TYPE,
+  PDF_FIELD_COMPONENT_TYPE,
+  PDF_SECTION_COMPONENT_TYPE
+} from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { html, render, unsafeHTML } from "../form-engine/render/live/lit.js";
 import { presentPrintDocument } from "../form-engine/render/web-component/print-frame.js";
@@ -50,7 +62,9 @@ function watchRequests(): { requested: string[]; stop(): void } {
     }
     const images = [
       ...(node.nodeType === 1 && (node as Element).localName === "img" ? [node as Element] : []),
-      ...(typeof (node as ParentNode).querySelectorAll === "function" ? Array.from((node as ParentNode).querySelectorAll("img")) : [])
+      ...(typeof (node as ParentNode).querySelectorAll === "function"
+        ? Array.from((node as ParentNode).querySelectorAll("img"))
+        : [])
     ];
     for (const image of images) {
       const src = image.getAttribute("src");
@@ -94,9 +108,12 @@ function watchRequests(): { requested: string[]; stop(): void } {
   patch(window);
   // The print sheet's frames are windows of their own.
   const observer = new MutationObserver(() => {
-    const frames = [document, ...Array.from(document.querySelectorAll("*"), (element) => element.shadowRoot).filter((root): root is ShadowRoot => root !== null)].flatMap((root) =>
-      Array.from(root.querySelectorAll("iframe"))
-    );
+    const frames = [
+      document,
+      ...Array.from(document.querySelectorAll("*"), (element) => element.shadowRoot).filter(
+        (root): root is ShadowRoot => root !== null
+      )
+    ].flatMap((root) => Array.from(root.querySelectorAll("iframe")));
     for (const frame of frames) {
       if (frame.contentWindow) {
         patch(frame.contentWindow as Window & typeof globalThis);
@@ -125,7 +142,11 @@ function formWithPictures(): ComponentNode {
     children: {
       content: [
         { id: "name", type: "text", configuration: { label: "Name" } },
-        { id: "note", type: "html", configuration: { content: `<p>Our logo <img src="${TRACKER}" alt="tracker"></p>` } },
+        {
+          id: "note",
+          type: "html",
+          configuration: { content: `<p>Our logo <img src="${TRACKER}" alt="tracker"></p>` }
+        },
         { id: "logo", type: "image", configuration: { src: LOGO, alt: "Logo" } }
       ]
     }
@@ -156,7 +177,8 @@ describe("the Print workspace's sheet", () => {
   }
 
   const sheetDocument = (surface: DatumBuilderPrintElement): Document =>
-    surface.shadowRoot!.querySelector<HTMLIFrameElement>("iframe[data-print-frame]:not([data-print-frame-back])")!.contentDocument!;
+    surface.shadowRoot!.querySelector<HTMLIFrameElement>("iframe[data-print-frame]:not([data-print-frame-back])")!
+      .contentDocument!;
 
   it("holds an html component's remote picture until the author agrees, then shows it", async () => {
     watch = watchRequests();
@@ -195,7 +217,10 @@ describe("the Print workspace's sheet", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
-    guardRemoteImages(root, { documentId: () => controller.remoteLoadToken(), words: () => ({ load: "Load", confirm: "Sure?" }) });
+    guardRemoteImages(root, {
+      documentId: () => controller.remoteLoadToken(),
+      words: () => ({ load: "Load", confirm: "Sure?" })
+    });
     root.innerHTML = `<img src="${TRACKER}">`;
     await tick();
     const surface = await mountPrint(controller);
@@ -253,8 +278,12 @@ describe("the PDF designer's field previews", () => {
       expect(preview, id).toBeDefined();
       expect(preview!.querySelector('img[src*="tracker.example"]'), id).toBeNull();
     }
-    expect(designer.fieldPreview("note")!.querySelector("img[data-remote-src]")?.getAttribute("data-remote-src")).toBe(TRACKER);
-    expect(designer.fieldPreview("logo")!.querySelector("img[data-remote-src]")?.getAttribute("data-remote-src")).toBe(LOGO);
+    expect(designer.fieldPreview("note")!.querySelector("img[data-remote-src]")?.getAttribute("data-remote-src")).toBe(
+      TRACKER
+    );
+    expect(designer.fieldPreview("logo")!.querySelector("img[data-remote-src]")?.getAttribute("data-remote-src")).toBe(
+      LOGO
+    );
     expect(watch.requested).toEqual([]);
 
     // The designer's canvas shows a copy of each, under its own guard and its own load.
@@ -284,7 +313,10 @@ describe("the PDF designer's field previews", () => {
       }
     });
     const canvas = await mountDesignerCanvas(controller);
-    guardRemoteImages(canvas.root, { documentId: () => controller.remoteLoadToken(), words: () => ({ load: "Load", confirm: "Sure?" }) });
+    guardRemoteImages(canvas.root, {
+      documentId: () => controller.remoteLoadToken(),
+      words: () => ({ load: "Load", confirm: "Sure?" })
+    });
     await tick();
     expect(canvas.root.querySelectorAll('img[src*="tracker.example"]')).toHaveLength(0);
     const buttons = canvas.root.querySelectorAll<HTMLElement>("[data-remote-load]");
@@ -324,7 +356,9 @@ describe("the canvas's first draw", () => {
 
     vi.stubGlobal("confirm", () => true);
     buttons[0]!.click();
-    expect(Array.from(form.querySelectorAll("img"), (image) => image.getAttribute("src"))).toEqual(expect.arrayContaining([TRACKER, LOGO]));
+    expect(Array.from(form.querySelectorAll("img"), (image) => image.getAttribute("src"))).toEqual(
+      expect.arrayContaining([TRACKER, LOGO])
+    );
     expect(isRemoteContentConfirmed(controller.remoteLoadToken())).toBe(true);
   });
 
@@ -334,7 +368,11 @@ describe("the canvas's first draw", () => {
     const container = document.createElement("div");
     document.body.append(container);
     watch = watchRequests();
-    render(html`<div>${unsafeHTML(`<p><img src="${TRACKER}"></p>`)}</div><figure><img alt="" src=${LOGO} /></figure>`, container, { creationScope: scope });
+    render(
+      html`<div>${unsafeHTML(`<p><img src="${TRACKER}"></p>`)}</div><figure><img alt="" src=${LOGO} /></figure>`,
+      container,
+      { creationScope: scope }
+    );
     // The `html` component's picture never had its address in the page's document; the other is lazy, so a guard parks it before it is on screen.
     expect(watch.requested).toEqual([]);
     const [content, set] = Array.from(container.querySelectorAll("img"));
@@ -355,7 +393,9 @@ describe("the canvas's first draw", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     guardRemoteImages(root, { documentId: () => "load-held", words: () => ({ load: "Load", confirm: "Sure?" }) });
-    render(html`<div>${unsafeHTML(`<img src="${TRACKER}">`)}</div>`, root, { creationScope: remoteImageCreationScope(() => isRemoteContentConfirmed("load-held")) });
+    render(html`<div>${unsafeHTML(`<img src="${TRACKER}">`)}</div>`, root, {
+      creationScope: remoteImageCreationScope(() => isRemoteContentConfirmed("load-held"))
+    });
     await tick();
     expect(root.querySelector("img")!.hasAttribute("src")).toBe(false);
     vi.stubGlobal("confirm", () => true);

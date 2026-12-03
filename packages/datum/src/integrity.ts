@@ -43,7 +43,11 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 /** Why `bytes` fail `integrity` (`what` names them in the message); `undefined` when they match. */
-export async function integrityProblem(bytes: Uint8Array, integrity: string, what: string): Promise<string | undefined> {
+export async function integrityProblem(
+  bytes: Uint8Array,
+  integrity: string,
+  what: string
+): Promise<string | undefined> {
   const wanted = parseIntegrity(integrity);
   if (wanted === undefined) {
     return `${what} was not loaded: its integrity "${integrity}" names no sha256, sha384 or sha512 digest`;
@@ -52,8 +56,12 @@ export async function integrityProblem(bytes: Uint8Array, integrity: string, wha
   if (subtle === undefined) {
     return `${what} was not loaded: this page cannot compute a digest (Web Crypto needs a secure context, https or localhost)`;
   }
-  const digest = toBase64(new Uint8Array(await subtle.digest(ALGORITHMS[wanted.algorithm], bytes as Uint8Array<ArrayBuffer>)));
-  return wanted.digests.includes(digest) ? undefined : `${what} was not loaded: its ${wanted.algorithm} digest is ${wanted.algorithm}-${digest}, which the integrity it was given does not list`;
+  const digest = toBase64(
+    new Uint8Array(await subtle.digest(ALGORITHMS[wanted.algorithm], bytes as Uint8Array<ArrayBuffer>))
+  );
+  return wanted.digests.includes(digest)
+    ? undefined
+    : `${what} was not loaded: its ${wanted.algorithm} digest is ${wanted.algorithm}-${digest}, which the integrity it was given does not list`;
 }
 
 /** The bytes at `url`, held to `integrity` (`what` names them in a message); a mismatch rejects as an {@link IntegrityError}. */
@@ -110,7 +118,12 @@ export async function loadIntegrityManifest(url: string, integrity: string): Pro
   } catch {
     throw new IntegrityError(`${what} is not JSON`);
   }
-  if (typeof files !== "object" || files === null || Array.isArray(files) || Object.values(files).some((value) => typeof value !== "string")) {
+  if (
+    typeof files !== "object" ||
+    files === null ||
+    Array.isArray(files) ||
+    Object.values(files).some((value) => typeof value !== "string")
+  ) {
     throw new IntegrityError(`${what} has no "files" object of integrity strings`);
   }
   return { files: files as Record<string, string> };
@@ -149,13 +162,17 @@ const manifests = new Map<string, Promise<IntegrityManifest>>();
  * per page (a failed load is forgotten); `undefined` when the page pins none, since an unpinned
  * manifest proves nothing.
  */
-export async function loadPinnedManifest(pin: PdfModuleIntegrity, moduleUrl: string): Promise<IntegrityManifest | undefined> {
+export async function loadPinnedManifest(
+  pin: PdfModuleIntegrity,
+  moduleUrl: string
+): Promise<IntegrityManifest | undefined> {
   const integrity = pin.manifestIntegrity?.trim();
   if (!integrity) {
     return undefined;
   }
   const spec = pin.manifest?.trim();
-  const url = !spec || spec === "auto" ? new URL("../integrity.json", moduleUrl).href : new URL(spec, document.baseURI).href;
+  const url =
+    !spec || spec === "auto" ? new URL("../integrity.json", moduleUrl).href : new URL(spec, document.baseURI).href;
   const key = `${url}\n${integrity}`;
   let load = manifests.get(key);
   if (!load) {
@@ -170,7 +187,10 @@ export async function loadPinnedManifest(pin: PdfModuleIntegrity, moduleUrl: str
  * What a PDF module at `url` is built with under `pin`: the URL it was fetched from when it runs from
  * a `blob:` URL (its own `import.meta.url` is then the blob's), and the manifest its files are held to.
  */
-export async function pinnedModuleOptions(url: string, pin: PdfModuleIntegrity): Promise<{ baseUrl?: string; manifest?: IntegrityManifest }> {
+export async function pinnedModuleOptions(
+  url: string,
+  pin: PdfModuleIntegrity
+): Promise<{ baseUrl?: string; manifest?: IntegrityManifest }> {
   const manifest = await loadPinnedManifest(pin, url);
   return { ...(pin.integrity?.trim() ? { baseUrl: url } : {}), ...(manifest ? { manifest } : {}) };
 }

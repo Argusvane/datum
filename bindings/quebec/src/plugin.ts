@@ -15,7 +15,12 @@
  * adapter is a factory `(lit) => adapter`: the host passes the renderer's one lit, so this file
  * imports none (type imports only).
  */
-import type { CapabilityDefinition, ComponentDefinition, FormPlugin, PropertyEditorField } from "../../../engine/form-engine/core/schema/contracts.js";
+import type {
+  CapabilityDefinition,
+  ComponentDefinition,
+  FormPlugin,
+  PropertyEditorField
+} from "../../../engine/form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../../engine/form-engine/core/schema/types.js";
 import { createSelects } from "./select.js";
 import type { Lit } from "./shared.js";
@@ -36,20 +41,29 @@ function merge(component: ComponentNode, configuration: unknown): ComponentNode 
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
     return component;
   }
-  const base = component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration) ? (component.configuration as Record<string, unknown>) : {};
+  const base =
+    component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration)
+      ? (component.configuration as Record<string, unknown>)
+      : {};
   return { ...component, configuration: { ...base, ...(configuration as Record<string, unknown>) } };
 }
 
-const property = (id: string, field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }): CapabilityDefinition => ({
+const property = (
+  id: string,
+  field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
+): CapabilityDefinition => ({
   id,
   version: "1.0.0",
   configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
   apply: merge
 });
 
-const text = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
-const words = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
-const flag = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
+const text = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
+const words = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
+const flag = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
 
 const listbox: ComponentDefinition = {
   type: QUEBEC_SELECT_TYPE,
@@ -58,12 +72,22 @@ const listbox: ComponentDefinition = {
   createDefault: () => ({
     id: QUEBEC_SELECT_TYPE,
     type: QUEBEC_SELECT_TYPE,
-    configuration: { label: "Choose one", options: [{ value: "a", label: "Option A" }, { value: "b", label: "Option B" }] }
+    configuration: {
+      label: "Choose one",
+      options: [
+        { value: "a", label: "Option A" },
+        { value: "b", label: "Option B" }
+      ]
+    }
   }),
   capabilities: [
     words("label", "Label"),
     words("description", "Description"),
-    words("tooltip", "Tooltip", "Shown with the description: the toolkit's qc-tooltip cannot be used inside the form (see the binding's side-effects notes)."),
+    words(
+      "tooltip",
+      "Tooltip",
+      "Shown with the description: the toolkit's qc-tooltip cannot be used inside the form (see the binding's side-effects notes)."
+    ),
     flag("required", "Required"),
     flag("disabled", "Disabled", "Always disabled. Use a rule's “Enabled when” for a conditional one."),
     text("dataKey", "Data key", "The name this answer is stored under in the submitted data. Blank uses the ID."),

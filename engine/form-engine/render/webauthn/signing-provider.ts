@@ -15,7 +15,11 @@
  * the prompt (a privacy rule): both are `cancelled`, after which a host offers to create one.
  */
 import { sha256 } from "../../core/crypto/sha256.js";
-import { signatureFormatOf, signedCanonicalForSignature, type CanonicalSubmission } from "../../core/submission/canonical-submission.js";
+import {
+  signatureFormatOf,
+  signedCanonicalForSignature,
+  type CanonicalSubmission
+} from "../../core/submission/canonical-submission.js";
 import {
   signingStatementOf,
   type SignatureResult,
@@ -25,14 +29,23 @@ import {
   type SubmissionSigningFormat
 } from "../../core/submission/signing.js";
 import { COSE_ALGORITHM, type WebAuthnAssertion } from "../../core/submission/webauthn-assertion.js";
-import { requestAssertion, verifyAssertion, type AssertionVerdict, type WebAuthnCredentialReference } from "./assertion.js";
+import {
+  requestAssertion,
+  verifyAssertion,
+  type AssertionVerdict,
+  type WebAuthnCredentialReference
+} from "./assertion.js";
 import { WebAuthnError } from "./errors.js";
 
 export const WEBAUTHN_SIGNING_PROVIDER_ID = "webauthn";
 
 /** `webauthn-es256` / `webauthn-rs256`: what a `SignatureResult.algorithm` says for a WebAuthn signature. */
 export function webAuthnAlgorithmName(algorithm: number): string {
-  return algorithm === COSE_ALGORITHM.RS256 ? "webauthn-rs256" : algorithm === COSE_ALGORITHM.ES256 ? "webauthn-es256" : `webauthn-cose${algorithm}`;
+  return algorithm === COSE_ALGORITHM.RS256
+    ? "webauthn-rs256"
+    : algorithm === COSE_ALGORITHM.ES256
+      ? "webauthn-es256"
+      : `webauthn-cose${algorithm}`;
 }
 
 export interface WebAuthnSigningProviderOptions {
@@ -139,15 +152,34 @@ const NO_KEY = "no public key is known for this credential";
 function unreadVerdict(reason: string): AssertionVerdict {
   return {
     valid: false,
-    checks: { type: false, challenge: false, origin: false, crossOrigin: false, rpId: false, userPresent: false, userVerified: false, backupState: false, publicKey: false, signature: false },
-    flags: { userPresent: false, userVerified: false, backupEligible: false, backedUp: false, attestedCredentialData: false, extensionData: false },
+    checks: {
+      type: false,
+      challenge: false,
+      origin: false,
+      crossOrigin: false,
+      rpId: false,
+      userPresent: false,
+      userVerified: false,
+      backupState: false,
+      publicKey: false,
+      signature: false
+    },
+    flags: {
+      userPresent: false,
+      userVerified: false,
+      backupEligible: false,
+      backedUp: false,
+      attestedCredentialData: false,
+      extensionData: false
+    },
     signCount: 0,
     reason
   };
 }
 
 /** The reason on a signature whose format is unreadable ({@link signatureFormatOf}). */
-export const UNREADABLE_FORMAT = 'the signature names no signing format this engine signs under (a known scope, canonicalization "jcs")';
+export const UNREADABLE_FORMAT =
+  'the signature names no signing format this engine signs under (a known scope, canonicalization "jcs")';
 
 /**
  * Verifies every WebAuthn signature on a delivered document — an envelope with embedded
@@ -178,7 +210,11 @@ export async function verifyWebAuthnSubmission(
     const format = signatureFormatOf(document, signature);
     const canonical = signedCanonicalForSignature(document, signature);
     const known = options.publicKeyFor?.(signature.webauthn.credentialId);
-    const key = known ? "registered" : options.publicKeyFor === undefined && signature.webauthn.publicKey ? "archived" : undefined;
+    const key = known
+      ? "registered"
+      : options.publicKeyFor === undefined && signature.webauthn.publicKey
+        ? "archived"
+        : undefined;
     let checked: AssertionVerdict;
     try {
       checked = await verifyAssertion(signature.webauthn, {
@@ -188,17 +224,23 @@ export async function verifyWebAuthnSubmission(
         // A lookup that knows no key for the credential leaves it unregistered; the archived key never stands in.
         ...(known ? { publicKey: known.publicKey } : options.publicKeyFor ? { publicKey: null } : {}),
         ...(known?.algorithm !== undefined ? { algorithm: known.algorithm } : {}),
-        ...(options.requireUserVerification !== undefined ? { requireUserVerification: options.requireUserVerification } : {}),
+        ...(options.requireUserVerification !== undefined
+          ? { requireUserVerification: options.requireUserVerification }
+          : {}),
         subtle
       });
     } catch (error) {
       if (!(error instanceof WebAuthnError) || (error.code !== "protocol" && error.code !== "no_credentials")) {
         throw error;
       }
-      checked = unreadVerdict(error.code === "no_credentials" ? NO_KEY : `the signature could not be read: ${error.message}`);
+      checked = unreadVerdict(
+        error.code === "no_credentials" ? NO_KEY : `the signature could not be read: ${error.message}`
+      );
     }
     const verdict: AssertionVerdict =
-      canonical === undefined ? { ...checked, valid: false, checks: { ...checked.checks, challenge: false }, reason: UNREADABLE_FORMAT } : checked;
+      canonical === undefined
+        ? { ...checked, valid: false, checks: { ...checked.checks, challenge: false }, reason: UNREADABLE_FORMAT }
+        : checked;
     const statement = signingStatementOf(signature.statement);
     verdicts.push({
       ...verdict,

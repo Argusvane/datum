@@ -146,7 +146,9 @@ const ALL_NAMES: readonly string[] = [...FORM_AGENT_TOOL_NAMES, ...SESSION_TOOL_
 function claimSetup(): AgentSetup {
   return agentSetup(TRAVEL_CLAIM_FORM, {
     drafts: { store: new InMemoryDraftStore() },
-    host: { pdf: { layouts: TRAVEL_CLAIM_LAYOUTS, signed: false, download: () => Promise.resolve(pdfDownloadResult()) } }
+    host: {
+      pdf: { layouts: TRAVEL_CLAIM_LAYOUTS, signed: false, download: () => Promise.resolve(pdfDownloadResult()) }
+    }
   });
 }
 
@@ -156,7 +158,10 @@ function schemas(): Map<string, { properties: string[]; actions?: string[] }> {
   for (const tool of createFormAgentTools(claimSetup().host).tools) {
     const properties = (tool.inputSchema as { properties?: Record<string, { enum?: string[] }> }).properties ?? {};
     const actions = properties.action?.enum;
-    out.set(tool.name, { properties: Object.keys(properties), ...(actions !== undefined ? { actions: [...actions] } : {}) });
+    out.set(tool.name, {
+      properties: Object.keys(properties),
+      ...(actions !== undefined ? { actions: [...actions] } : {})
+    });
   }
   return out;
 }
@@ -227,7 +232,20 @@ const FUZZ: unknown[] = [
 ];
 
 /** Wrong values the schema-driven fuzz gives each property of each tool in turn. */
-const WRONG_VALUES: readonly unknown[] = [null, 7, -1, 1.5, "", "ghost", true, [], [null], {}, { deep: { deeper: [1] } }, "x".repeat(70_000)];
+const WRONG_VALUES: readonly unknown[] = [
+  null,
+  7,
+  -1,
+  1.5,
+  "",
+  "ghost",
+  true,
+  [],
+  [null],
+  {},
+  { deep: { deeper: [1] } },
+  "x".repeat(70_000)
+];
 
 /**
  * Inputs JSON cannot hold: an in-page caller can hand `execute()` a cycle. The registrar answers
@@ -241,7 +259,15 @@ function cycles(): unknown[] {
   value.again = value;
   const list: unknown[] = [];
   list.push(list);
-  return [top, { answers: value }, { answers: { name: value } }, { collection: "grid", action: "add", values: value }, { paths: list }, { action: "save", extra: top }, { purpose: "Cycle", extra: top }];
+  return [
+    top,
+    { answers: value },
+    { answers: { name: value } },
+    { collection: "grid", action: "add", values: value },
+    { paths: list },
+    { action: "save", extra: top },
+    { purpose: "Cycle", extra: top }
+  ];
 }
 
 describe("envelope", () => {
@@ -259,14 +285,23 @@ describe("envelope", () => {
       ["get_answers", { includeEmpty: true, scope: "all" }, "ok"],
       ["get_options", { field: "colour" }, "ok"],
       ["check", {}, "ok"],
-      ["set_answers", { answers: { colour: "Blue", age: 42, start: "2026-01-01", has_other: true, grid: [{ amount: 1 }] } }, "ok"],
+      [
+        "set_answers",
+        { answers: { colour: "Blue", age: 42, start: "2026-01-01", has_other: true, grid: [{ amount: 1 }] } },
+        "ok"
+      ],
       ["set_answers", { answers: { colour: "Nope" } }, "nothing-written"],
       ["edit_rows", { collection: "grid", action: "add", values: { amount: 4 } }, "ok"],
       ["edit_rows", { collection: "grid", action: "remove", index: 1 }, "ok"],
       // Ok results that carry per-item refusals, so the item walk runs over real items on a success
       // (the rows above only produce them on nothing-written): an added row with one cell outside
       // the options and one unknown column, and a partial set_answers.
-      ["edit_rows", { collection: "grid", action: "add", values: { category: "Nope", ghost: 1, amount: 2 } }, "ok", "items"],
+      [
+        "edit_rows",
+        { collection: "grid", action: "add", values: { category: "Nope", ghost: 1, amount: 2 } },
+        "ok",
+        "items"
+      ],
       ["set_answers", { answers: { name: "Ada", colour: "Nope" } }, "ok", "items"],
       ["navigate", { reveal: "tabbed" }, "ok"],
       ["navigate", { to: "next" }, "bad-input"],
@@ -280,7 +315,13 @@ describe("envelope", () => {
     ];
     const seen = new Set<string>();
     const actions = new Set<string>();
-    const run = async (on: AgentSetup, name: string, input: unknown, outcome: string, items?: "items"): Promise<void> => {
+    const run = async (
+      on: AgentSetup,
+      name: string,
+      input: unknown,
+      outcome: string,
+      items?: "items"
+    ): Promise<void> => {
       const where = `${name} ${JSON.stringify(input)}`;
       const result = (await on.execute(name, input)) as Row;
       seen.add(name);
@@ -362,79 +403,87 @@ describe("envelope", () => {
     }
   });
 
-  it("no tool rejects or throws for the fuzz set, on the plain form and on the travel claim with drafts and PDFs; every answer is an envelope that round-trips", { timeout: 120_000 }, async () => {
-    for (const [label, setup] of [
-      ["single", agentSetup(AGENT_SINGLE_FORM)],
-      ["travel claim", claimSetup()]
-    ] as const) {
-      for (const name of ALL_NAMES) {
-        for (const input of FUZZ) {
-          const where = `${label}: ${name} ${JSON.stringify(input)?.slice(0, 120)}`;
-          // The registrar itself, not the fixture's `execute`, whose `input = {}` default would
-          // turn the omitted-input (`undefined`) case into a second `{}`.
-          const result = (await setup.registrar.execute(name, input)) as Row;
-          expect(typeof result.ok, where).toBe("boolean");
-          expect(result.tool, where).toBe(name);
-          expectItemRefusals(result, where);
-          if (result.ok === false) {
-            expectRefusalShape(result, where);
-            expect(result.code, where).not.toBe("internal");
+  it(
+    "no tool rejects or throws for the fuzz set, on the plain form and on the travel claim with drafts and PDFs; every answer is an envelope that round-trips",
+    { timeout: 120_000 },
+    async () => {
+      for (const [label, setup] of [
+        ["single", agentSetup(AGENT_SINGLE_FORM)],
+        ["travel claim", claimSetup()]
+      ] as const) {
+        for (const name of ALL_NAMES) {
+          for (const input of FUZZ) {
+            const where = `${label}: ${name} ${JSON.stringify(input)?.slice(0, 120)}`;
+            // The registrar itself, not the fixture's `execute`, whose `input = {}` default would
+            // turn the omitted-input (`undefined`) case into a second `{}`.
+            const result = (await setup.registrar.execute(name, input)) as Row;
+            expect(typeof result.ok, where).toBe("boolean");
+            expect(result.tool, where).toBe(name);
+            expectItemRefusals(result, where);
+            if (result.ok === false) {
+              expectRefusalShape(result, where);
+              expect(result.code, where).not.toBe("internal");
+            }
+            expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
+            expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
           }
-          expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
-          expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
         }
+        // Nothing reached a prototype.
+        expect(({} as Row).polluted).toBeUndefined();
+        expect((Object.prototype as Row).polluted).toBeUndefined();
+        // The form still works afterwards.
+        const described = (await setup.execute("describe_form", {})) as Row;
+        expect(described.ok, label).toBe(true);
       }
-      // Nothing reached a prototype.
-      expect(({} as Row).polluted).toBeUndefined();
-      expect((Object.prototype as Row).polluted).toBeUndefined();
-      // The form still works afterwards.
-      const described = (await setup.execute("describe_form", {})) as Row;
-      expect(described.ok, label).toBe(true);
     }
-  });
+  );
 
-  it("every action of drafts and every other tool, each property given each wrong value in turn, answers an envelope; an action outside the enum is bad-input", { timeout: 300_000 }, async () => {
-    const setup = claimSetup();
-    personTypes(setup.runtime, { traveller: "Ana", amount: 120 });
-    const outcomes = new Map<string, number>();
-    for (const [name, schema] of schemas()) {
-      for (const action of schema.actions ?? [undefined]) {
-        const base: Row = action !== undefined ? { action } : {};
-        const inputs: Row[] = [base];
-        for (const key of schema.properties) {
-          if (key === "action") {
-            continue;
+  it(
+    "every action of drafts and every other tool, each property given each wrong value in turn, answers an envelope; an action outside the enum is bad-input",
+    { timeout: 300_000 },
+    async () => {
+      const setup = claimSetup();
+      personTypes(setup.runtime, { traveller: "Ana", amount: 120 });
+      const outcomes = new Map<string, number>();
+      for (const [name, schema] of schemas()) {
+        for (const action of schema.actions ?? [undefined]) {
+          const base: Row = action !== undefined ? { action } : {};
+          const inputs: Row[] = [base];
+          for (const key of schema.properties) {
+            if (key === "action") {
+              continue;
+            }
+            for (const value of WRONG_VALUES) {
+              inputs.push({ ...base, [key]: value });
+            }
           }
-          for (const value of WRONG_VALUES) {
-            inputs.push({ ...base, [key]: value });
+          for (const input of inputs) {
+            const where = `${name} ${JSON.stringify(input).slice(0, 160)}`;
+            const result = (await setup.registrar.execute(name, input)) as Row;
+            const outcome = result.ok === true ? "ok" : (result.code as string);
+            outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
+            expect(typeof result.ok, where).toBe("boolean");
+            expect(result.tool, where).toBe(name);
+            expectItemRefusals(result, where);
+            if (result.ok === false) {
+              expectRefusalShape(result, where);
+              expect(result.code, where).not.toBe("internal");
+            }
+            expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
+            expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
           }
         }
-        for (const input of inputs) {
-          const where = `${name} ${JSON.stringify(input).slice(0, 160)}`;
-          const result = (await setup.registrar.execute(name, input)) as Row;
-          const outcome = result.ok === true ? "ok" : (result.code as string);
-          outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
-          expect(typeof result.ok, where).toBe("boolean");
-          expect(result.tool, where).toBe(name);
-          expectItemRefusals(result, where);
-          if (result.ok === false) {
-            expectRefusalShape(result, where);
-            expect(result.code, where).not.toBe("internal");
-          }
-          expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
-          expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
+        if (schema.actions !== undefined) {
+          const outside = (await setup.registrar.execute(name, { action: "sideways", collection: "items" })) as Row;
+          expect(outside, name).toMatchObject({ ok: false, tool: name, code: "bad-input" });
         }
       }
-      if (schema.actions !== undefined) {
-        const outside = (await setup.registrar.execute(name, { action: "sideways", collection: "items" })) as Row;
-        expect(outside, name).toMatchObject({ ok: false, tool: name, code: "bad-input" });
-      }
+      expect(outcomes.get("bad-input") ?? 0).toBeGreaterThan(0);
+      expect(outcomes.get("ok") ?? 0).toBeGreaterThan(0);
+      expect((Object.prototype as Row).polluted).toBeUndefined();
+      expect(((await setup.execute("describe_form", {})) as Row).ok).toBe(true);
     }
-    expect(outcomes.get("bad-input") ?? 0).toBeGreaterThan(0);
-    expect(outcomes.get("ok") ?? 0).toBeGreaterThan(0);
-    expect((Object.prototype as Row).polluted).toBeUndefined();
-    expect(((await setup.execute("describe_form", {})) as Row).ok).toBe(true);
-  });
+  );
 
   /**
    * Get_answers copies a table's rows as JSON, as

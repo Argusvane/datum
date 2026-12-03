@@ -31,7 +31,8 @@ function stepsOf(workflow, job) {
     if (step && run) {
       if (run[1].trim() === "|") {
         const body = [];
-        while (index + 1 < end && (/^ {10}/.test(lines[index + 1]) || lines[index + 1].trim() === "")) body.push(lines[++index].trim());
+        while (index + 1 < end && (/^ {10}/.test(lines[index + 1]) || lines[index + 1].trim() === ""))
+          body.push(lines[++index].trim());
         step.run = body.join("\n").trim();
       } else {
         step.run = run[1].trim();
@@ -56,7 +57,10 @@ for (const { path, job } of WORKFLOWS) {
     const suites = steps.findIndex((step) => /test-members\.mjs|npm run fastapi:test$/.test(step.run));
     assert.ok(assets !== -1 && sync !== -1 && suites !== -1, names.join(", "));
     assert.ok(schema !== -1, `no step runs settings-schema.mjs: ${names.join(", ")}`);
-    assert.ok(schema > sync && schema > assets, `the schema step must follow the sync and the asset build: ${names.join(", ")}`);
+    assert.ok(
+      schema > sync && schema > assets,
+      `the schema step must follow the sync and the asset build: ${names.join(", ")}`
+    );
     assert.ok(schema < suites, `the schema step must come before the member suites: ${names.join(", ")}`);
   });
 }
@@ -66,7 +70,9 @@ test("ci.yml: the fastapi job tests every member, argusvane-datum-sandbox-wasmti
   const runs = steps.filter((step) => step.run.includes("test-members.mjs"));
   assert.equal(runs.length, 1, steps.map((step) => step.name).join(", "));
   const words = runs[0].run.split(/\s+/);
-  const named = words.slice(words.findIndex((word) => word.endsWith("test-members.mjs")) + 1).filter((word) => !word.startsWith("--"));
+  const named = words
+    .slice(words.findIndex((word) => word.endsWith("test-members.mjs")) + 1)
+    .filter((word) => !word.startsWith("--"));
   const members = readMemberNames();
   assert.ok(members.includes("argusvane-datum-sandbox-wasmtime"));
   // No member named runs them all; a list must name every one.
@@ -77,7 +83,9 @@ test("ci.yml: the fastapi job tests every member, argusvane-datum-sandbox-wasmti
 
 test("release-fastapi.yml: a tag whose commit is not on main is refused before anything is built", () => {
   const steps = stepsOf(read(".github/workflows/release-fastapi.yml"), "build");
-  const guard = steps.findIndex((step) => step.run.includes("merge-base --is-ancestor") && step.run.includes("origin/main"));
+  const guard = steps.findIndex(
+    (step) => step.run.includes("merge-base --is-ancestor") && step.run.includes("origin/main")
+  );
   assert.notEqual(guard, -1, steps.map((step) => step.name).join(", "));
   assert.equal(guard, 1, "the guard follows the checkout and precedes every other step");
   assert.match(read(".github/workflows/release-fastapi.yml"), /fetch-depth: 0/);
@@ -85,7 +93,9 @@ test("release-fastapi.yml: a tag whose commit is not on main is refused before a
 
 test("release-fastapi.yml: the CI check follows the main guard and precedes every build step", () => {
   const steps = stepsOf(read(".github/workflows/release-fastapi.yml"), "build");
-  const check = steps.findIndex((step) => step.run.includes("actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA") && step.run.includes('"ci-ok"'));
+  const check = steps.findIndex(
+    (step) => step.run.includes("actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA") && step.run.includes('"ci-ok"')
+  );
   assert.equal(check, 2, steps.map((step) => step.name).join(", "));
   assert.match(steps[check].run, /exit 1/);
 });
@@ -114,7 +124,9 @@ test("release-fastapi.yml: its release-assets job shares the tag's concurrency g
 
 test("release-fastapi.yml: the security suite's program mode runs with --gate release before the distributions are built", () => {
   const steps = stepsOf(read(".github/workflows/release-fastapi.yml"), "build");
-  const suite = steps.findIndex((step) => step.run.includes("conformance-suite/dist/cli.mjs") && /--gate release\b/.test(step.run));
+  const suite = steps.findIndex(
+    (step) => step.run.includes("conformance-suite/dist/cli.mjs") && /--gate release\b/.test(step.run)
+  );
   const build = steps.findIndex((step) => step.run.includes("uv build"));
   assert.ok(suite !== -1 && build !== -1, steps.map((step) => step.name).join(", "));
   assert.ok(suite < build, "the suite runs before uv build");
@@ -123,9 +135,15 @@ test("release-fastapi.yml: the security suite's program mode runs with --gate re
 test("release-fastapi.yml: the security suite also runs on the server's qjs-wasi.wasm, held to runtime.json, before uv build", () => {
   const steps = stepsOf(read(".github/workflows/release-fastapi.yml"), "build");
   const names = steps.map((step) => step.name).join(", ");
-  const suites = steps.filter((step) => step.run.includes("conformance-suite/dist/cli.mjs") && /--gate release\b/.test(step.run));
-  const server = steps.findIndex((step) => step.run.includes("conformance-suite/dist/cli.mjs") && step.run.includes("--qjs-wasm"));
-  const page = steps.findIndex((step) => step.run.includes("conformance-suite/dist/cli.mjs") && !step.run.includes("--qjs-wasm"));
+  const suites = steps.filter(
+    (step) => step.run.includes("conformance-suite/dist/cli.mjs") && /--gate release\b/.test(step.run)
+  );
+  const server = steps.findIndex(
+    (step) => step.run.includes("conformance-suite/dist/cli.mjs") && step.run.includes("--qjs-wasm")
+  );
+  const page = steps.findIndex(
+    (step) => step.run.includes("conformance-suite/dist/cli.mjs") && !step.run.includes("--qjs-wasm")
+  );
   const assets = steps.findIndex((step) => step.run.includes("fastapi:assets"));
   const build = steps.findIndex((step) => step.run.includes("uv build"));
   assert.equal(suites.length, 2, names);

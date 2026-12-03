@@ -18,7 +18,11 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
  * the Journeys mode: a root that takes pages, pages that take questions and routes.
  */
 
-const container = (type: string, slots: Array<{ id: string; allowedTypes: string[] }>, fields: PropertyEditorField[] = []): ComponentDefinition => ({
+const container = (
+  type: string,
+  slots: Array<{ id: string; allowedTypes: string[] }>,
+  fields: PropertyEditorField[] = []
+): ComponentDefinition => ({
   type,
   version: "1.0.0",
   createDefault: () => ({
@@ -41,7 +45,11 @@ const leaf = (type: string, fields: PropertyEditorField[]): ComponentDefinition 
 });
 
 const DEFINITIONS: ComponentDefinition[] = [
-  container("journey", [{ id: "pages", allowedTypes: ["journey-page"] }], [{ id: "name", type: "text", propertyPath: "name", label: "Journey name" }]),
+  container(
+    "journey",
+    [{ id: "pages", allowedTypes: ["journey-page"] }],
+    [{ id: "name", type: "text", propertyPath: "name", label: "Journey name" }]
+  ),
   container(
     "journey-page",
     [
@@ -56,7 +64,13 @@ const DEFINITIONS: ComponentDefinition[] = [
   leaf("journey-field", [{ id: "componentId", type: "select", propertyPath: "componentId", label: "Question" }]),
   leaf("journey-route", [
     { id: "to", type: "select", propertyPath: "to", label: "Goes to" },
-    { id: "kind", type: "select", propertyPath: "kind", label: "Kind", choices: [{ value: "declared", label: "Declared" }] }
+    {
+      id: "kind",
+      type: "select",
+      propertyPath: "kind",
+      label: "Kind",
+      choices: [{ value: "declared", label: "Declared" }]
+    }
   ])
 ];
 
@@ -80,7 +94,11 @@ function journeyController(pages: ComponentNode[], root: Partial<ComponentNode> 
 }
 
 const slotOf = (ctrl: BuilderController, id: string): { parentId: string | undefined; slotId: string | undefined } => {
-  const find = (node: ComponentNode, parent: ComponentNode | undefined, slot: string | undefined): { parentId: string | undefined; slotId: string | undefined } | undefined => {
+  const find = (
+    node: ComponentNode,
+    parent: ComponentNode | undefined,
+    slot: string | undefined
+  ): { parentId: string | undefined; slotId: string | undefined } | undefined => {
     if (node.id === id) {
       return { parentId: parent?.id, slotId: slot };
     }
@@ -151,7 +169,8 @@ describe("the outline's names and the ID row, from the tree's owner", () => {
   it("names nodes through nodeLabel, falling back to the label and the id", () => {
     const ctrl = journeyController([page("p1", "about", "About you"), page("p2", "details")]);
     ctrl.setOptions({
-      nodeLabel: (node) => (node.type === "journey-page" ? ((node.configuration as { title?: string }).title ?? undefined) : undefined)
+      nodeLabel: (node) =>
+        node.type === "journey-page" ? ((node.configuration as { title?: string }).title ?? undefined) : undefined
     });
     const view = ctrl.treeView();
     const pages = view.slots.find((slot) => slot.slotId === "pages")!.children;
@@ -188,7 +207,9 @@ describe("problems from the tree's owner hold a Save back only for what the draf
     if (edited.type !== "journey-page" || !pageId) {
       return [];
     }
-    const clash = (tree.children?.pages ?? []).some((other) => other.id !== componentId && (other.configuration as { pageId?: string }).pageId === pageId);
+    const clash = (tree.children?.pages ?? []).some(
+      (other) => other.id !== componentId && (other.configuration as { pageId?: string }).pageId === pageId
+    );
     return clash ? [{ target: "pageId", message: `Another page already has the id "${pageId}".` }] : [];
   };
 
@@ -243,7 +264,10 @@ describe("problems from the tree's owner hold a Save back only for what the draf
 describe("fieldChoices fills a picker that declares no choices", () => {
   it("offers what the owner answers for the edited node, keeps declared choices, and leaves the rest alone", () => {
     const ctrl = journeyController([
-      { ...page("p1", "about"), children: { content: [], routes: [{ id: "r1", type: "journey-route", configuration: { to: "p2" } }] } },
+      {
+        ...page("p1", "about"),
+        children: { content: [], routes: [{ id: "r1", type: "journey-route", configuration: { to: "p2" } }] }
+      },
       page("p2", "details"),
       page("p3", "done")
     ]);
@@ -265,7 +289,9 @@ describe("fieldChoices fills a picker that declares no choices", () => {
       { value: "p3", label: "Page 3 · done" }
     ]);
     // Declared choices win: the hook is not asked for a field that has its own.
-    expect(fields.find((field) => field.propertyPath === "kind")?.choices).toEqual([{ value: "declared", label: "Declared" }]);
+    expect(fields.find((field) => field.propertyPath === "kind")?.choices).toEqual([
+      { value: "declared", label: "Declared" }
+    ]);
     expect(calls).toEqual(["r1:to"]);
     // A question's picker the owner leaves alone stays empty.
     ctrl.add("journey-field", "p1", "content");
@@ -277,7 +303,12 @@ describe("fieldChoices fills a picker that declares no choices", () => {
 describe("renames are announced on the change that makes them", () => {
   it("carries { from, to } on renameId's change, and on a Save of a drafted id, once", () => {
     const ctrl = new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "email", type: "text", configuration: {} }] } }
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "email", type: "text", configuration: {} }] }
+      }
     });
     const events: BuilderChangeEvent[] = [];
     ctrl.on("change", (event) => events.push(event));
@@ -312,7 +343,9 @@ describe("settings another mode drafts on the form root", () => {
     return entry;
   }
   const form = (): BuilderController =>
-    new BuilderController({ initialRoot: { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } } });
+    new BuilderController({
+      initialRoot: { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [] } }
+    });
 
   it("drafts a value on the root, counts it as unsaved, and commits it through set on Save, outside the undo history", () => {
     const ctrl = form();
@@ -418,7 +451,9 @@ describe("folded sections and placeholders from the tree's owner", () => {
     expect(sectionIds.length).toBeGreaterThan(0);
     expect(ctrl.inspectorModel("p1")!.sections.some((section) => section.folded)).toBe(false);
     const [folded] = sectionIds;
-    ctrl.setOptions({ foldedSections: (node) => (node.type === "journey-page" ? [folded!, "not-a-section"] : undefined) });
+    ctrl.setOptions({
+      foldedSections: (node) => (node.type === "journey-page" ? [folded!, "not-a-section"] : undefined)
+    });
     expect(ctrl.inspectorModel("p1")!.sections.map((section) => [section.id, section.folded === true])).toEqual(
       sectionIds.map((id) => [id, id === folded])
     );
@@ -434,12 +469,20 @@ describe("folded sections and placeholders from the tree's owner", () => {
         ?.sections.flatMap((section) => section.fields)
         .find((field) => field.propertyPath === propertyPath)?.placeholder;
     expect(placeholderOf("p1", "pageId")).toBeUndefined();
-    ctrl.setOptions({ fieldPlaceholder: (node, field) => (node.type === "journey-page" && field.propertyPath === "pageId" ? node.id : undefined) });
+    ctrl.setOptions({
+      fieldPlaceholder: (node, field) =>
+        node.type === "journey-page" && field.propertyPath === "pageId" ? node.id : undefined
+    });
     expect(placeholderOf("p1", "pageId")).toBe("p1");
     expect(placeholderOf("p1", "title")).toBeUndefined();
 
     const form = new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "email", type: "text", configuration: { label: "Email" } }] } }
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "email", type: "text", configuration: { label: "Email" } }] }
+      }
     });
     const dataKeyPlaceholder = (): string | undefined =>
       form
@@ -453,7 +496,11 @@ describe("folded sections and placeholders from the tree's owner", () => {
 });
 
 describe("removeComponents takes several components away in one undo step", () => {
-  const question = (id: string, componentId: string): ComponentNode => ({ id, type: "journey-field", configuration: { componentId } });
+  const question = (id: string, componentId: string): ComponentNode => ({
+    id,
+    type: "journey-field",
+    configuration: { componentId }
+  });
   const withQuestions = (): BuilderController =>
     journeyController([
       { ...page("p1", "about"), children: { content: [question("q1", "name"), question("q2", "gone")], routes: [] } },
@@ -500,7 +547,9 @@ describe("removeComponents takes several components away in one undo step", () =
     const results: string[][] = [];
     const missing = (): string[] =>
       (ctrl.snapshot().children?.pages ?? []).flatMap((entry) =>
-        (entry.children?.content ?? []).filter((node) => (node.configuration as { componentId?: string }).componentId === "gone").map((node) => node.id)
+        (entry.children?.content ?? [])
+          .filter((node) => (node.configuration as { componentId?: string }).componentId === "gone")
+          .map((node) => node.id)
       );
     expect(ctrl.requestRemoveComponents(missing, { onResult: (ids) => results.push(ids) })).toBe(false);
     expect(ctrl.unsavedChangesPrompt()).toMatchObject({ componentId: "q1", action: "remove" });
@@ -518,12 +567,18 @@ describe("ids the tree's owner reserves", () => {
     ctrl.remove("journey-page_2");
     ctrl.add("journey-page", "journey", "pages");
     // Without the hook the deleted page's node id is free again.
-    expect((ctrl.snapshot().children?.pages ?? []).map((node) => node.id)).toEqual(["journey-page_1", "journey-page_2"]);
+    expect((ctrl.snapshot().children?.pages ?? []).map((node) => node.id)).toEqual([
+      "journey-page_1",
+      "journey-page_2"
+    ]);
 
     const reserved = journeyController([page("journey-page_1", "first"), page("journey-page_2", "second")]);
     reserved.setOptions({ reservedIds: () => ["journey-page_2"] });
     reserved.remove("journey-page_2");
     reserved.add("journey-page", "journey", "pages");
-    expect((reserved.snapshot().children?.pages ?? []).map((node) => node.id)).toEqual(["journey-page_1", "journey-page_3"]);
+    expect((reserved.snapshot().children?.pages ?? []).map((node) => node.id)).toEqual([
+      "journey-page_1",
+      "journey-page_3"
+    ]);
   });
 });

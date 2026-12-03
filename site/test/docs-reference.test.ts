@@ -8,11 +8,17 @@ const reference = JSON.parse(read("../docs/reference/attributes.json")) as { met
 describe("the docs site's element reference", () => {
   it("has tables as the elements' own attribute list gives them", () => {
     // Exits 1 and names the stale partial when docs/_generated is behind attributes.json.
-    execFileSync(process.execPath, ["scripts/gen-docs-reference.mjs", "--check"], { cwd: new URL("..", import.meta.url), stdio: "pipe" });
+    execFileSync(process.execPath, ["scripts/gen-docs-reference.mjs", "--check"], {
+      cwd: new URL("..", import.meta.url),
+      stdio: "pipe"
+    });
   });
 
   it("names every method of the form and the builder on its page", () => {
-    for (const [element, page] of [["datum-form", "docs/form-element.md"], ["datum-form-builder", "docs/builder-element.md"]] as const) {
+    for (const [element, page] of [
+      ["datum-form", "docs/form-element.md"],
+      ["datum-form-builder", "docs/builder-element.md"]
+    ] as const) {
       const text = read(page);
       for (const method of reference.methods[element] ?? []) {
         expect(text, `${page}: ${method}`).toContain(`\`${method.replace(/\(\)$/, "")}(`);
@@ -121,10 +127,16 @@ describe("what a reader copies from the docs", () => {
   // release and its SHA-256: the ones the hosts pin, or an example refuses the file its own first
   // lines say to fetch.
   it("pins the engine in the server examples as the hosts pin it", () => {
-    const pin = JSON.parse(read("../integrations/fastapi/packages/argusvane-datum-qjs-wasm/src/datum_qjs_wasm/runtime.json")) as { qjsVersion: string; sha256: string };
-    const endpoints = ["validate", "pdf", "fill", "sign"].flatMap((folder) => ["main.py", "Program.cs", "main.mjs", "Application.java"].map((file) => `${folder}/${file}`));
+    const pin = JSON.parse(
+      read("../integrations/fastapi/packages/argusvane-datum-qjs-wasm/src/datum_qjs_wasm/runtime.json")
+    ) as { qjsVersion: string; sha256: string };
+    const endpoints = ["validate", "pdf", "fill", "sign"].flatMap((folder) =>
+      ["main.py", "Program.cs", "main.mjs", "Application.java"].map((file) => `${folder}/${file}`)
+    );
     for (const file of endpoints) {
-      const releases = [...read(`docs/snippets/server/${file}`).matchAll(/releases\/download\/v([\d.]+)\//g)].map((match) => match[1]);
+      const releases = [...read(`docs/snippets/server/${file}`).matchAll(/releases\/download\/v([\d.]+)\//g)].map(
+        (match) => match[1]
+      );
       expect(releases, file).toEqual([pin.qjsVersion]);
     }
     for (const file of ["shared/qjs.mjs", "shared/pom.xml", ...endpoints.filter((name) => /\.(py|cs)$/.test(name))]) {

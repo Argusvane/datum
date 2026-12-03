@@ -44,4 +44,7 @@ export const FIXTURE_PARTS: readonly FixturePart[];
 export function axeRunOptions(options: { colour: boolean }): Record<string, unknown>;
 export function criteriaFromTags(tags: readonly string[] | undefined): string[];
 export function attributeNode(node: Node | null | undefined): { componentId: string | undefined; part: string };
-export function normaliseAxeResults(results: unknown, resolve: (node: unknown) => Element | null | undefined): AuditResult;
+export function normaliseAxeResults(
+  results: unknown,
+  resolve: (node: unknown) => Element | null | undefined
+): AuditResult;

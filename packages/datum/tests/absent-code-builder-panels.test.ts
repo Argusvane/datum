@@ -25,7 +25,9 @@ describe("a lazy panel that was wired and then threw", { timeout: 20000 }, () =>
     element.setAttribute("features", "-pdf -journeys");
     element.definition = sampleDefinition();
     const errors: Array<{ message: string; cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     document.body.append(element as DatumFormBuilderElement);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
     const shell = element.builder!.shadowRoot!;

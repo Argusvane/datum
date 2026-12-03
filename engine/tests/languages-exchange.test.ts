@@ -27,7 +27,9 @@ import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/t
  * export read back is "unchanged" everywhere.
  */
 
-const fixture = JSON.parse(readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+) as FormDefinition;
 const HEADER: ExchangeHeader = { form: "customer-intake", defaultLocale: "en", exportedAt: "2026-10-28T00:00:00Z" };
 const LOCALES = ["fr-CA", "es"];
 
@@ -50,7 +52,9 @@ function find(node: ComponentNode, id: string): ComponentNode | undefined {
 
 /** The default-language string at an address of the fixture (the workspace's adapter does this from the controller's rows). */
 function defaultOf(address: TextAddress): string {
-  const configuration = (address.kind === "form" ? fixture.root.configuration : find(fixture.root, address.owner ?? "")?.configuration) as Bag | undefined;
+  const configuration = (
+    address.kind === "form" ? fixture.root.configuration : find(fixture.root, address.owner ?? "")?.configuration
+  ) as Bag | undefined;
   if (address.kind === "chrome") {
     const chrome = (fixture.root.configuration as Bag).chrome as Record<string, Array<Bag>>;
     const part = [...(chrome.header ?? []), ...(chrome.footer ?? [])].find((p) => p.id === address.owner);
@@ -77,7 +81,14 @@ function fixtureTexts(): ExchangeText[] {
       text = {
         address,
         default: defaultOf(address),
-        group: address.kind === "chrome" ? "Header & footer" : address.path[0] === "messages" ? "Messages" : address.path[0] === "options" ? "Options" : "Fields",
+        group:
+          address.kind === "chrome"
+            ? "Header & footer"
+            : address.path[0] === "messages"
+              ? "Messages"
+              : address.path[0] === "options"
+                ? "Options"
+                : "Fields",
         where: address.owner ?? "Form",
         texts: {},
         sources: {}
@@ -121,29 +132,61 @@ describe("the fixture as exchange rows", () => {
 
 describe("export", () => {
   it("writes JSON with a header and one object per text, a source and a column per language", () => {
-    const out = JSON.parse(exportJson(TEXTS, LOCALES, "all", HEADER)) as { form: string; defaultLocale: string; locales: string[]; exportedAt: string; texts: Array<Record<string, unknown>> };
-    expect(out).toMatchObject({ form: "customer-intake", defaultLocale: "en", locales: LOCALES, exportedAt: "2026-10-28T00:00:00Z" });
+    const out = JSON.parse(exportJson(TEXTS, LOCALES, "all", HEADER)) as {
+      form: string;
+      defaultLocale: string;
+      locales: string[];
+      exportedAt: string;
+      texts: Array<Record<string, unknown>>;
+    };
+    expect(out).toMatchObject({
+      form: "customer-intake",
+      defaultLocale: "en",
+      locales: LOCALES,
+      exportedAt: "2026-10-28T00:00:00Z"
+    });
     expect(out.texts).toHaveLength(TEXTS.length);
     const full = out.texts.find((row) => row.kind === "components" && row.key === "fullName" && row.path === "label");
-    expect(full).toEqual({ kind: "components", key: "fullName", path: "label", where: "fullName", default: "Full name", source: sourceHash("Full name"), status: { "fr-CA": "fresh", es: "fresh" }, "fr-CA": "Nom complet", es: "Nombre completo" });
+    expect(full).toEqual({
+      kind: "components",
+      key: "fullName",
+      path: "label",
+      where: "fullName",
+      default: "Full name",
+      source: sourceHash("Full name"),
+      status: { "fr-CA": "fresh", es: "fresh" },
+      "fr-CA": "Nom complet",
+      es: "Nombre completo"
+    });
     const title = out.texts.find((row) => row.kind === "form");
     expect(title).toMatchObject({ key: "", path: "title", es: "", status: { es: "missing" } });
     expect(out.texts.find((row) => row.path === "options/phone/description")).toBeDefined();
   });
 
   it("omits the exportedAt and form a caller did not give, and writes no note", () => {
-    const out = JSON.parse(exportJson([one()], ["fr"], "all", { defaultLocale: "en" })) as { exportedAt?: string; form?: string; texts: Array<Record<string, string>> };
+    const out = JSON.parse(exportJson([one()], ["fr"], "all", { defaultLocale: "en" })) as {
+      exportedAt?: string;
+      form?: string;
+      texts: Array<Record<string, string>>;
+    };
     expect(out.exportedAt).toBeUndefined();
     expect(out.form).toBeUndefined();
     expect(out.texts[0]).not.toHaveProperty("note");
   });
 
   it("writes CSV with RFC 4180 quoting, CRLF rows and no byte-order mark", () => {
-    const text = one({ default: 'Say "hi", then\nleave', where: "A, B", texts: { fr: 'Dis "salut"' }, sources: { fr: sourceHash("x") } });
+    const text = one({
+      default: 'Say "hi", then\nleave',
+      where: "A, B",
+      texts: { fr: 'Dis "salut"' },
+      sources: { fr: sourceHash("x") }
+    });
     const csv = exportCsv([text], ["fr"], "all");
     expect(csv.charCodeAt(0)).not.toBe(0xfeff);
     expect(csv.startsWith("kind,key,path,where,default,source,lang:fr,status:fr\r\n")).toBe(true);
-    expect(csv).toContain(`components,a,label,"A, B","Say ""hi"", then\nleave",${sourceHash('Say "hi", then\nleave')},"Dis ""salut""",stale\r\n`);
+    expect(csv).toContain(
+      `components,a,label,"A, B","Say ""hi"", then\nleave",${sourceHash('Say "hi", then\nleave')},"Dis ""salut""",stale\r\n`
+    );
     expect(csv.endsWith("\r\n")).toBe(true);
   });
 
@@ -156,8 +199,17 @@ describe("export", () => {
   });
 
   it("writes XLIFF 2.0 per language: id from the address, default as source, text as target, escaped", () => {
-    const text = one({ default: "Fish & <chips> \"'", texts: { fr: "Poisson & <frites>" }, sources: { fr: sourceHash("Fish & <chips> \"'") } });
-    const xml = exportXliff([text, one({ address: { kind: "form", path: ["title"] }, default: "T" })], "fr", "all", HEADER);
+    const text = one({
+      default: "Fish & <chips> \"'",
+      texts: { fr: "Poisson & <frites>" },
+      sources: { fr: sourceHash("Fish & <chips> \"'") }
+    });
+    const xml = exportXliff(
+      [text, one({ address: { kind: "form", path: ["title"] }, default: "T" })],
+      "fr",
+      "all",
+      HEADER
+    );
     expect(xml).toContain('srcLang="en" trgLang="fr"');
     expect(xml).toContain('<unit id="components/a/label">');
     expect(xml).toContain("<source>Fish &amp; &lt;chips&gt; &quot;&apos;</source>");
@@ -182,7 +234,11 @@ describe("export", () => {
   });
 
   it("writes a stale cell empty and says outdated cells are empty and must be filled", () => {
-    const stale = one({ address: { kind: "components", owner: "s", path: ["label"] }, texts: { fr: "Vieux", es: "Nuevo" }, sources: { fr: "zzz", es: sourceHash("Name") } });
+    const stale = one({
+      address: { kind: "components", owner: "s", path: ["label"] },
+      texts: { fr: "Vieux", es: "Nuevo" },
+      sources: { fr: "zzz", es: sourceHash("Name") }
+    });
     const prompt = promptText([stale], ["fr", "es"], "all", HEADER);
     expect(prompt).toContain("changed since");
     const csvPart = prompt.slice(prompt.indexOf("kind,key,path"));
@@ -190,24 +246,56 @@ describe("export", () => {
     expect(csvPart).toContain("Nuevo");
     // The file the assistant answers with then imports as a change to the stale cell.
     const answered = csvPart.replace(",,Nuevo", ",Vieux2,Nuevo");
-    expect(preview(answered, "replace", [stale]).rows.find((row) => row.locale === "fr")).toMatchObject({ status: "changed", text: "Vieux2" });
+    expect(preview(answered, "replace", [stale]).rows.find((row) => row.locale === "fr")).toMatchObject({
+      status: "changed",
+      text: "Vieux2"
+    });
   });
 
   it("strips only the trailing line break of the prompt, not the last cell's spaces", () => {
-    const prompt = promptText([one({ texts: { fr: "Nom  " }, sources: { fr: sourceHash("Name") } })], ["fr"], "all", HEADER);
+    const prompt = promptText(
+      [one({ texts: { fr: "Nom  " }, sources: { fr: sourceHash("Name") } })],
+      ["fr"],
+      "all",
+      HEADER
+    );
     expect(prompt.endsWith("Nom  ")).toBe(true);
   });
 
   it("draws the prompt's rows from the scope before it blanks stale cells", () => {
-    const stale = one({ address: { kind: "components", owner: "s", path: ["label"] }, texts: { fr: "Vieux" }, sources: { fr: "zzz" } });
-    const prompt = promptText([stale, one({ address: { kind: "components", owner: "d", path: ["label"] }, texts: { fr: "Fait" }, sources: { fr: sourceHash("Name") } })], ["fr"], "stale", HEADER);
+    const stale = one({
+      address: { kind: "components", owner: "s", path: ["label"] },
+      texts: { fr: "Vieux" },
+      sources: { fr: "zzz" }
+    });
+    const prompt = promptText(
+      [
+        stale,
+        one({
+          address: { kind: "components", owner: "d", path: ["label"] },
+          texts: { fr: "Fait" },
+          sources: { fr: sourceHash("Name") }
+        })
+      ],
+      ["fr"],
+      "stale",
+      HEADER
+    );
     expect(prompt).toContain("components,s,label");
     expect(prompt).not.toContain("components,d,label");
   });
 
   it("narrows by scope: missing, stale, one group", () => {
-    const stale = one({ address: { kind: "components", owner: "s", path: ["label"] }, texts: { fr: "Vieux" }, sources: { fr: "zzz" } });
-    const done = one({ address: { kind: "components", owner: "d", path: ["label"] }, texts: { fr: "Fait" }, sources: { fr: sourceHash("Name") } });
+    const stale = one({
+      address: { kind: "components", owner: "s", path: ["label"] },
+      texts: { fr: "Vieux" },
+      sources: { fr: "zzz" }
+    });
+    const done = one({
+      address: { kind: "components", owner: "d", path: ["label"] },
+      texts: { fr: "Fait" },
+      sources: { fr: sourceHash("Name") }
+    });
     const empty = one({ address: { kind: "components", owner: "e", path: ["label"] }, group: "Messages" });
     const all = [stale, done, empty];
     expect(textsInScope(all, ["fr"], "missing").map((t) => t.address.owner)).toEqual(["e"]);
@@ -271,7 +359,10 @@ describe("round trips from the canonical fixture", () => {
       expect(result.problems).toEqual([]);
       expect(result.counts).toEqual({ new: 0, changed: 0, unchanged: 2, unknown: 0, skipped: 0, stale: 0 });
     }
-    for (const [locale, kind] of [["fr-CA", "journeys"], ["es", "pdf"]] as const) {
+    for (const [locale, kind] of [
+      ["fr-CA", "journeys"],
+      ["es", "pdf"]
+    ] as const) {
       const result = preview(exportXliff(rows, locale, "all", HEADER), "replace", rows);
       expect(result.problems).toEqual([]);
       expect(result.rows.map((row) => [row.address.kind, row.status])).toEqual([[kind, "unchanged"]]);
@@ -279,7 +370,11 @@ describe("round trips from the canonical fixture", () => {
   });
 
   it("XLIFF keeps characters XML 1.0 cannot carry, in a translation and in a default", () => {
-    const text = one({ default: "T\u000bX", texts: { fr: "Titre\u000b\ufffe" }, sources: { fr: sourceHash("T\u000bX") } });
+    const text = one({
+      default: "T\u000bX",
+      texts: { fr: "Titre\u000b\ufffe" },
+      sources: { fr: sourceHash("T\u000bX") }
+    });
     const result = preview(exportXliff([text], "fr", "all", HEADER), "replace", [text]);
     expect(result.problems).toEqual([]);
     expect(result.rows[0]).toMatchObject({ status: "unchanged", stale: false, text: "Titre\u000b\ufffe" });
@@ -304,12 +399,20 @@ describe("reading CSV", () => {
     const result = preview(csv, "replace", [text]);
     expect(result.problems).toEqual([]);
     expect(result.rows).toHaveLength(1);
-    expect(result.rows[0]).toMatchObject({ locale: "fr", text: 'Nom, "complet"\nsur deux lignes', status: "new", newLocale: true });
+    expect(result.rows[0]).toMatchObject({
+      locale: "fr",
+      text: 'Nom, "complet"\nsur deux lignes',
+      status: "new",
+      newLocale: true
+    });
   });
 
   it("reads a row without a trailing newline, blank lines and short rows", () => {
     const csv = `kind,key,path,lang:fr\ncomponents,a,label,Nom\n\ncomponents,a,description`;
-    const result = preview(csv, "replace", [one(), one({ address: { kind: "components", owner: "a", path: ["description"] } })]);
+    const result = preview(csv, "replace", [
+      one(),
+      one({ address: { kind: "components", owner: "a", path: ["description"] } })
+    ]);
     expect(result.rows.map((row) => row.text)).toEqual(["Nom"]);
   });
 
@@ -329,17 +432,33 @@ describe("reading CSV", () => {
 });
 
 describe("reading XLIFF", () => {
-  const doc = (body: string, attrs = 'trgLang="fr"') => `<?xml version="1.0"?><xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" ${attrs}><file id="f">${body}</file></xliff>`;
-  const unit = (id: string, source: string, target: string) => `<unit id="${id}"><segment><source>${source}</source><target>${target}</target></segment></unit>`;
+  const doc = (body: string, attrs = 'trgLang="fr"') =>
+    `<?xml version="1.0"?><xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" ${attrs}><file id="f">${body}</file></xliff>`;
+  const unit = (id: string, source: string, target: string) =>
+    `<unit id="${id}"><segment><source>${source}</source><target>${target}</target></segment></unit>`;
 
   it("decodes entities, CDATA and character references", () => {
-    const result = preview(doc(unit("components/a/label", "Name", "Nom &amp; &#233;t&#xE9; <![CDATA[<b>]]>")), "replace", [one()]);
+    const result = preview(
+      doc(unit("components/a/label", "Name", "Nom &amp; &#233;t&#xE9; <![CDATA[<b>]]>")),
+      "replace",
+      [one()]
+    );
     expect(result.problems).toEqual([]);
     expect(result.rows[0]?.text).toBe("Nom & été <b>");
   });
 
   it("reads the text of inline markup a tool added, an empty placeholder as its equiv or disp", () => {
-    const result = preview(doc(unit("components/a/label", "Name", 'Nom <ph id="1" equiv="{{n}}"/>de <ph id="3" disp="[x]"/><pc id="2">famille</pc>')), "replace", [one()]);
+    const result = preview(
+      doc(
+        unit(
+          "components/a/label",
+          "Name",
+          'Nom <ph id="1" equiv="{{n}}"/>de <ph id="3" disp="[x]"/><pc id="2">famille</pc>'
+        )
+      ),
+      "replace",
+      [one()]
+    );
     expect(result.rows[0]?.text).toBe("Nom {{n}}de [x]famille");
     expect(result.problems).toEqual([]);
   });
@@ -352,12 +471,20 @@ describe("reading XLIFF", () => {
 
   it("refuses malformed XML, a document type declaration and a missing language", () => {
     // A break inside a unit names it; one outside every unit does not.
-    expect(preview("<xliff trgLang='fr'><file><unit id='x'></file></xliff>").problems).toEqual([{ code: "malformedXml", detail: "x" }]);
+    expect(preview("<xliff trgLang='fr'><file><unit id='x'></file></xliff>").problems).toEqual([
+      { code: "malformedXml", detail: "x" }
+    ]);
     expect(preview("<xliff trgLang='fr'>").problems).toEqual([{ code: "malformedXml" }]);
     expect(preview("<xliff trgLang='fr'></xliff><extra/>").problems).toEqual([{ code: "malformedXml" }]);
-    expect(preview(doc(unit("components/a/label", "Name", "a &bogus; b"))).problems).toEqual([{ code: "malformedXml", detail: "components/a/label" }]);
-    expect(preview('<?xml version="1.0"?><!DOCTYPE xliff [<!ENTITY x "boom">]><xliff trgLang="fr"/>').problems).toEqual([{ code: "unsafeXml" }]);
-    expect(preview(doc(unit("components/a/label", "Name", "Nom"), "")).problems).toEqual([{ code: "missingTargetLanguage" }]);
+    expect(preview(doc(unit("components/a/label", "Name", "a &bogus; b"))).problems).toEqual([
+      { code: "malformedXml", detail: "components/a/label" }
+    ]);
+    expect(preview('<?xml version="1.0"?><!DOCTYPE xliff [<!ENTITY x "boom">]><xliff trgLang="fr"/>').problems).toEqual(
+      [{ code: "unsafeXml" }]
+    );
+    expect(preview(doc(unit("components/a/label", "Name", "Nom"), "")).problems).toEqual([
+      { code: "missingTargetLanguage" }
+    ]);
     expect(preview("<html><body/></html>").problems).toEqual([{ code: "notXliff" }]);
   });
 
@@ -367,7 +494,13 @@ describe("reading XLIFF", () => {
   });
 
   it("reads a unit with no target as nothing and a unit with no id as a bad address", () => {
-    const result = preview(doc(`<unit id="components/a/label"><segment><source>Name</source></segment></unit><unit><segment><source>x</source></segment></unit>`), "replace", [one()]);
+    const result = preview(
+      doc(
+        `<unit id="components/a/label"><segment><source>Name</source></segment></unit><unit><segment><source>x</source></segment></unit>`
+      ),
+      "replace",
+      [one()]
+    );
     expect(result.rows).toEqual([]);
     expect(result.problems).toEqual([{ code: "badAddress", row: 2 }]);
   });
@@ -383,7 +516,10 @@ describe("reading XLIFF", () => {
 describe("a cell over the byte cap", () => {
   it("skips a translation over 16 KiB of UTF-8 with a tooLong problem and keeps the others", () => {
     const long = "é".repeat(MAX_IMPORT_CELL_BYTES / 2 + 1);
-    const result = preview(`kind,key,path,lang:fr-CA\ncomponents,a,label,${long}\ncomponents,b,label,ok`, "replace", [one(), one({ address: { kind: "components", owner: "b", path: ["label"] } })]);
+    const result = preview(`kind,key,path,lang:fr-CA\ncomponents,a,label,${long}\ncomponents,b,label,ok`, "replace", [
+      one(),
+      one({ address: { kind: "components", owner: "b", path: ["label"] } })
+    ]);
     expect(result.problems).toEqual([{ code: "tooLong", row: 1, detail: "fr-CA" }]);
     expect(result.rows.map((row) => row.text)).toEqual(["ok"]);
   });
@@ -394,7 +530,9 @@ describe("a cell over the byte cap", () => {
     expect(result.problems).toEqual([]);
     expect(result.rows).toHaveLength(1);
     const ascii = "x".repeat(MAX_IMPORT_CELL_BYTES + 1);
-    expect(preview(`kind,key,path,lang:fr-CA\ncomponents,a,label,${ascii}`, "replace", [one()]).problems.map((p) => p.code)).toEqual(["tooLong"]);
+    expect(
+      preview(`kind,key,path,lang:fr-CA\ncomponents,a,label,${ascii}`, "replace", [one()]).problems.map((p) => p.code)
+    ).toEqual(["tooLong"]);
   });
 });
 
@@ -417,7 +555,12 @@ describe("the preview", () => {
       one({ address: { kind: "components", owner: "u", path: ["label"] }, texts: { "fr-CA": "Pareil" } })
     ];
     const result = preview(
-      csv(["components,n,label,,Nouveau,", "components,c,label,,Changé,", "components,u,label,,Pareil,", "components,ghost,label,,Fantôme,"]),
+      csv([
+        "components,n,label,,Nouveau,",
+        "components,c,label,,Changé,",
+        "components,u,label,,Pareil,",
+        "components,ghost,label,,Fantôme,"
+      ]),
       "replace",
       texts
     );
@@ -428,7 +571,11 @@ describe("the preview", () => {
   });
 
   it("lists a language the form lacks, spelled with a hyphen, only when something of it would apply", () => {
-    const result = preview(csv(["components,a,label,,,Name_de", "components,ghost,label,,,Geist"].map((r) => r.replace("Name_de", "Name"))), "replace", [one()]);
+    const result = preview(
+      csv(["components,a,label,,,Name_de", "components,ghost,label,,,Geist"].map((r) => r.replace("Name_de", "Name"))),
+      "replace",
+      [one()]
+    );
     expect(result.newLocales).toEqual(["de"]);
     const underscored = preview("kind,key,path,lang:pt_BR\ncomponents,a,label,Nome", "replace", [one()]);
     expect(underscored.newLocales).toEqual(["pt-BR"]);
@@ -437,7 +584,11 @@ describe("the preview", () => {
   });
 
   it("takes only what the controller accepts as a language code for a new language", () => {
-    const result = preview("kind,key,path,Notes,lang:fr-CA,lang:Notes,lang:Status,lang:ID,lang:Comments,lang:toString,lang:constructor,lang:de\ncomponents,a,label,note,Nom,n,s,7,c,t,k,Name-de", "replace", [one()]);
+    const result = preview(
+      "kind,key,path,Notes,lang:fr-CA,lang:Notes,lang:Status,lang:ID,lang:Comments,lang:toString,lang:constructor,lang:de\ncomponents,a,label,note,Nom,n,s,7,c,t,k,Name-de",
+      "replace",
+      [one()]
+    );
     // An unprefixed column (Notes) is no language; a prefixed code is one when it is shaped like one (ID is Indonesian).
     expect(result.rows.map((row) => row.locale)).toEqual(["fr-CA", "ID", "de"]);
     expect(result.newLocales).toEqual(["ID", "de"]);
@@ -455,7 +606,12 @@ describe("the preview", () => {
     const result = preview("kind,key,path,lang:valueOf\ncomponents,a,label,x", "replace", [text]);
     expect(result.rows).toEqual([]);
     // A declared language that is also an Object member name cannot be reached either way.
-    const declared = previewImport({ name: "f", text: "kind,key,path,lang:valueOf\ncomponents,a,label,x" }, [text], ["en", "valueOf"], { mode: "replace", defaultLocale: "en" });
+    const declared = previewImport(
+      { name: "f", text: "kind,key,path,lang:valueOf\ncomponents,a,label,x" },
+      [text],
+      ["en", "valueOf"],
+      { mode: "replace", defaultLocale: "en" }
+    );
     expect(declared.rows[0]).toMatchObject({ status: "new" });
     expect(declared.rows[0]).not.toHaveProperty("current");
   });
@@ -468,7 +624,14 @@ describe("the preview", () => {
   });
 
   it("flags a row whose source no longer matches, and still counts it", () => {
-    const result = preview(csv([`components,a,label,${sourceHash("Old name")},Ancien nom,`, `components,a,label,${sourceHash("Name")},Nom,`]), "replace", [one(), one({ address: { kind: "components", owner: "b", path: ["label"] } })]);
+    const result = preview(
+      csv([
+        `components,a,label,${sourceHash("Old name")},Ancien nom,`,
+        `components,a,label,${sourceHash("Name")},Nom,`
+      ]),
+      "replace",
+      [one(), one({ address: { kind: "components", owner: "b", path: ["label"] } })]
+    );
     // The second row is the same cell as the first: the later one replaces it, with a problem.
     expect(result.rows).toHaveLength(1);
     expect(result.problems).toContainEqual({ code: "duplicateRow", row: 2, detail: "fr-CA" });
@@ -486,7 +649,8 @@ describe("the preview", () => {
   });
 
   it("reads the XLIFF source text as the fingerprint", () => {
-    const body = (source: string) => `<xliff trgLang="fr"><file id="f"><unit id="components/a/label"><segment><source>${source}</source><target>Nom</target></segment></unit></file></xliff>`;
+    const body = (source: string) =>
+      `<xliff trgLang="fr"><file id="f"><unit id="components/a/label"><segment><source>${source}</source><target>Nom</target></segment></unit></file></xliff>`;
     expect(preview(body("Name"), "replace", [one()]).rows[0]?.stale).toBe(false);
     expect(preview(body("Old"), "replace", [one()]).rows[0]?.stale).toBe(true);
   });
@@ -498,14 +662,21 @@ describe("applying", () => {
     one({ address: { kind: "components", owner: "c", path: ["label"] }, texts: { fr: "Ancien" } }),
     one({ address: { kind: "components", owner: "u", path: ["label"] }, texts: { fr: "Pareil" } })
   ];
-  const file = "kind,key,path,source,lang:fr,lang:de\ncomponents,n,label,,Nouveau,Neu\ncomponents,c,label,,Changé,\ncomponents,u,label,,Pareil,\ncomponents,ghost,label,,Fantôme,";
-  const preview2 = (mode: "replace" | "fill") => previewImport({ name: "x", text: file }, texts, ["en", "fr"], { mode, defaultLocale: "en" });
-  const addresses = (edits: Array<{ address: TextAddress; locale: string }>) => edits.map((e) => `${e.locale}:${e.address.owner}`);
+  const file =
+    "kind,key,path,source,lang:fr,lang:de\ncomponents,n,label,,Nouveau,Neu\ncomponents,c,label,,Changé,\ncomponents,u,label,,Pareil,\ncomponents,ghost,label,,Fantôme,";
+  const preview2 = (mode: "replace" | "fill") =>
+    previewImport({ name: "x", text: file }, texts, ["en", "fr"], { mode, defaultLocale: "en" });
+  const addresses = (edits: Array<{ address: TextAddress; locale: string }>) =>
+    edits.map((e) => `${e.locale}:${e.address.owner}`);
 
   it("replace writes new and changed rows, not unchanged or unknown ones, and not a language nobody added", () => {
     const edits = applyImport(preview2("replace"), { addLocales: [], mode: "replace" }).edits;
     expect(addresses(edits)).toEqual(["fr:n", "fr:c"]);
-    expect(edits[1]).toEqual({ locale: "fr", address: { kind: "components", owner: "c", path: ["label"] }, text: "Changé" });
+    expect(edits[1]).toEqual({
+      locale: "fr",
+      address: { kind: "components", owner: "c", path: ["label"] },
+      text: "Changé"
+    });
   });
 
   it("fill writes only blanks; the mode is the one given at apply time", () => {
@@ -518,10 +689,27 @@ describe("applying", () => {
   });
 
   it("imports a stale row, carrying the file's source for the caller to keep it flagged", () => {
-    const stale = previewImport({ name: "x", text: `kind,key,path,source,lang:fr\ncomponents,n,label,${sourceHash("Old")},Ancien` }, texts, ["en", "fr"], { mode: "replace" });
+    const stale = previewImport(
+      { name: "x", text: `kind,key,path,source,lang:fr\ncomponents,n,label,${sourceHash("Old")},Ancien` },
+      texts,
+      ["en", "fr"],
+      { mode: "replace" }
+    );
     const edits = applyImport(stale, { addLocales: [], mode: "replace" }).edits;
-    expect(edits).toEqual([{ locale: "fr", address: { kind: "components", owner: "n", path: ["label"] }, text: "Ancien", source: sourceHash("Old") }]);
-    const current = previewImport({ name: "x", text: `kind,key,path,source,lang:fr\ncomponents,n,label,${sourceHash("Name")},Nom` }, texts, ["en", "fr"], { mode: "replace" });
+    expect(edits).toEqual([
+      {
+        locale: "fr",
+        address: { kind: "components", owner: "n", path: ["label"] },
+        text: "Ancien",
+        source: sourceHash("Old")
+      }
+    ]);
+    const current = previewImport(
+      { name: "x", text: `kind,key,path,source,lang:fr\ncomponents,n,label,${sourceHash("Name")},Nom` },
+      texts,
+      ["en", "fr"],
+      { mode: "replace" }
+    );
     expect(applyImport(current, { addLocales: [], mode: "replace" }).edits[0]).not.toHaveProperty("source");
   });
 
@@ -539,7 +727,9 @@ describe("applying", () => {
 
 describe("unknown addresses and hostile files", () => {
   it("counts unknown addresses by distinct text and keeps them out of the edits", () => {
-    const result = preview("kind,key,path,lang:fr-CA,lang:es\ncomponents,ghost,label,A,B\ncomponents,ghost2,label,C,\nform,,nothing,D,");
+    const result = preview(
+      "kind,key,path,lang:fr-CA,lang:es\ncomponents,ghost,label,A,B\ncomponents,ghost2,label,C,\nform,,nothing,D,"
+    );
     expect(result.unknownCount).toBe(3);
     expect(result.counts.unknown).toBe(4);
     expect(applyImport(result, { addLocales: [], mode: "replace" }).edits).toEqual([]);
@@ -547,11 +737,15 @@ describe("unknown addresses and hostile files", () => {
 
   it("refuses unsafe segments in every route", () => {
     for (const bad of ["__proto__", "constructor", "prototype"]) {
-      const result = preview(`kind,key,path,lang:fr-CA\ncomponents,${bad},label,x\ncomponents,a,options/${bad}/label,y`);
+      const result = preview(
+        `kind,key,path,lang:fr-CA\ncomponents,${bad},label,x\ncomponents,a,options/${bad}/label,y`
+      );
       expect(result.rows).toEqual([]);
       expect(result.problems.map((p) => p.code)).toEqual(["unsafeSegment", "unsafeSegment"]);
     }
-    const xliff = preview(`<xliff trgLang="fr-CA"><file id="f"><unit id="components/__proto__/label"><segment><source>a</source><target>b</target></segment></unit></file></xliff>`);
+    const xliff = preview(
+      `<xliff trgLang="fr-CA"><file id="f"><unit id="components/__proto__/label"><segment><source>a</source><target>b</target></segment></unit></file></xliff>`
+    );
     expect(xliff.problems.map((p) => p.code)).toEqual(["unsafeSegment"]);
   });
 
@@ -564,7 +758,13 @@ describe("unknown addresses and hostile files", () => {
     const result = preview(text, "replace", [one()]);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(result.rows.map((row) => row.text)).toEqual(["Nom 2"]);
-    expect(result.problems.map((p) => p.code).sort()).toEqual(["badCell", "badLocale", "badLocale", "duplicateRow", "unsafeSegment"]);
+    expect(result.problems.map((p) => p.code).sort()).toEqual([
+      "badCell",
+      "badLocale",
+      "badLocale",
+      "duplicateRow",
+      "unsafeSegment"
+    ]);
   });
 
   it("tells a JSON array from an object and refuses anything else", () => {
@@ -576,7 +776,11 @@ describe("unknown addresses and hostile files", () => {
     expect(preview(JSON.stringify({ defaultLocale: "en" })).problems).toEqual([{ code: "unrecognizedShape" }]);
     expect(preview('{"texts": "no"}').problems).toEqual([{ code: "unrecognizedShape" }]);
     expect(preview('{"texts": [').problems).toEqual([{ code: "malformedJson" }]);
-    expect(preview(JSON.stringify([1, "a", null, row]), "replace", [one()]).problems.map((p) => p.code)).toEqual(["unrecognizedShape", "unrecognizedShape", "unrecognizedShape"]);
+    expect(preview(JSON.stringify([1, "a", null, row]), "replace", [one()]).problems.map((p) => p.code)).toEqual([
+      "unrecognizedShape",
+      "unrecognizedShape",
+      "unrecognizedShape"
+    ]);
   });
 
   it("refuses a file over 4 MiB without reading it", () => {
@@ -595,10 +799,17 @@ describe("unknown addresses and hostile files", () => {
     const rows = MAX_IMPORT_ROWS + 5000;
     const csv = `kind,key,path,lang:fr-CA\n${Array.from({ length: rows }, (_, i) => `components,a${i},label,x`).join("\n")}`;
     expect(preview(csv).problems).toEqual([{ code: "tooManyRows" }]);
-    const json = JSON.stringify(Array.from({ length: rows }, (_, i) => ({ kind: "components", key: `a${i}`, path: "label", "fr-CA": "x" })));
+    const json = JSON.stringify(
+      Array.from({ length: rows }, (_, i) => ({ kind: "components", key: `a${i}`, path: "label", "fr-CA": "x" }))
+    );
     expect(preview(json).problems).toEqual([{ code: "tooManyRows" }]);
-    const units = Array.from({ length: rows }, (_, i) => `<unit id="components/a${i}/label"><segment><source>s</source><target>x</target></segment></unit>`).join("");
-    expect(preview(`<xliff trgLang="fr-CA"><file id="f">${units}</file></xliff>`).problems).toEqual([{ code: "tooManyRows" }]);
+    const units = Array.from(
+      { length: rows },
+      (_, i) => `<unit id="components/a${i}/label"><segment><source>s</source><target>x</target></segment></unit>`
+    ).join("");
+    expect(preview(`<xliff trgLang="fr-CA"><file id="f">${units}</file></xliff>`).problems).toEqual([
+      { code: "tooManyRows" }
+    ]);
   });
 
   it("accepts a file of exactly the row cap", () => {
@@ -627,7 +838,9 @@ describe("unknown addresses and hostile files", () => {
   });
 
   it("refuses a bad percent escape and a bad kind without throwing", () => {
-    const result = preview("kind,key,path,lang:fr-CA\ncomponents,a,50%,x\nwidgets,a,label,y\nform,owner,title,z\ncomponents,,label,w");
+    const result = preview(
+      "kind,key,path,lang:fr-CA\ncomponents,a,50%,x\nwidgets,a,label,y\nform,owner,title,z\ncomponents,,label,w"
+    );
     expect(result.problems.map((p) => p.code)).toEqual(["badAddress", "badAddress", "badAddress", "badAddress"]);
   });
 });
@@ -639,8 +852,16 @@ describe("a CSV row that does not line up with its header", () => {
   it("is reported and left out when a comma lost its quotes, never read one column to the left", () => {
     // "Address, line 1" without quotes spills one field into the row: the fingerprint would
     // land in French and the status word in Spanish.
-    const csv = [header, `components,a,label,Address, line 1,Name,${hash},Nom,Nombre`, `components,b,label,Other,Other,${sourceHash("Other")},Autre,`, ""].join("\r\n");
-    const result = preview(csv, "replace", [one(), one({ address: { kind: "components", owner: "b", path: ["label"] }, default: "Other" })]);
+    const csv = [
+      header,
+      `components,a,label,Address, line 1,Name,${hash},Nom,Nombre`,
+      `components,b,label,Other,Other,${sourceHash("Other")},Autre,`,
+      ""
+    ].join("\r\n");
+    const result = preview(csv, "replace", [
+      one(),
+      one({ address: { kind: "components", owner: "b", path: ["label"] }, default: "Other" })
+    ]);
     expect(result.problems).toEqual([{ code: "badRow", row: 1 }]);
     expect(result.rows.map((row) => [row.address.owner, row.locale, row.text])).toEqual([["b", "fr-CA", "Autre"]]);
   });
@@ -653,7 +874,12 @@ describe("a CSV row that does not line up with its header", () => {
   });
 
   it("still takes a short row and trailing empty fields", () => {
-    const csv = [header, `components,a,label,Name,Name,${hash},Nom,,,`, `components,a,description,Name,Name,${hash}`, ""].join("\r\n");
+    const csv = [
+      header,
+      `components,a,label,Name,Name,${hash},Nom,,,`,
+      `components,a,description,Name,Name,${hash}`,
+      ""
+    ].join("\r\n");
     const result = preview(csv, "replace", [one()]);
     expect(result.problems).toEqual([]);
     expect(result.rows.map((row) => row.text)).toEqual(["Nom"]);
@@ -662,7 +888,12 @@ describe("a CSV row that does not line up with its header", () => {
 
 describe("texts a language has no cell for, and texts the page's catalog words", () => {
   const engine = (patch: Partial<ExchangeText> = {}): ExchangeText =>
-    one({ address: { kind: "texts", owner: "form", path: ["summaryHeading.other"] }, default: "Summary", applicable: new Set(["fr-CA"]), ...patch });
+    one({
+      address: { kind: "texts", owner: "form", path: ["summaryHeading.other"] },
+      default: "Summary",
+      applicable: new Set(["fr-CA"]),
+      ...patch
+    });
 
   it("never counts a language without a cell missing, and leaves its cell and status blank", () => {
     const text = engine();
@@ -670,7 +901,9 @@ describe("texts a language has no cell for, and texts the page's catalog words",
     expect(textsInScope([text], ["fr-CA"], "missing")).toEqual([text]);
     const csv = exportCsv([text], ["fr-CA", "es"], "all");
     expect(csv.split("\r\n")[1]).toMatch(/,,missing,,$/);
-    const json = JSON.parse(exportJson([text], ["fr-CA", "es"], "all", HEADER)) as { texts: Array<{ status: Record<string, string> }> };
+    const json = JSON.parse(exportJson([text], ["fr-CA", "es"], "all", HEADER)) as {
+      texts: Array<{ status: Record<string, string> }>;
+    };
     expect(json.texts[0]?.status).toEqual({ "fr-CA": "missing" });
     expect(exportXliff([text], "es", "all", HEADER)).not.toContain("<unit");
     expect(exportXliff([text], "fr-CA", "all", HEADER)).toContain("<unit");
@@ -678,7 +911,9 @@ describe("texts a language has no cell for, and texts the page's catalog words",
 
   it("skips an imported cell for a language the text has no cell for, and for a cell the catalog words", () => {
     const text = engine({ catalog: { "fr-CA": "overridden" } });
-    const csv = ["kind,key,path,lang:fr-CA,lang:es", "texts,form,summaryHeading.other,Sommaire,Resumen", ""].join("\r\n");
+    const csv = ["kind,key,path,lang:fr-CA,lang:es", "texts,form,summaryHeading.other,Sommaire,Resumen", ""].join(
+      "\r\n"
+    );
     const result = preview(csv, "replace", [text]);
     expect(result.rows.map((row) => [row.locale, row.status])).toEqual([
       ["fr-CA", "pageWorded"],
@@ -691,7 +926,11 @@ describe("texts a language has no cell for, and texts the page's catalog words",
   });
 
   it("does not call a catalog-worded cell missing or stale, and a page-served one is not missing", () => {
-    const overridden = one({ texts: { "fr-CA": "Nom" }, sources: { "fr-CA": "stale" }, catalog: { "fr-CA": "overridden" } });
+    const overridden = one({
+      texts: { "fr-CA": "Nom" },
+      sources: { "fr-CA": "stale" },
+      catalog: { "fr-CA": "overridden" }
+    });
     const served = one({ catalog: { "fr-CA": "served" } });
     expect(textsInScope([overridden, served], ["fr-CA"], "missing")).toEqual([]);
     expect(textsInScope([overridden], ["fr-CA"], "stale")).toEqual([]);
@@ -706,7 +945,11 @@ describe("XLIFF protected inline codes", () => {
     `<?xml version="1.0"?><xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en" trgLang="fr"><file id="f"><unit id="components/a/label"><segment><source>Name</source><target>${target}</target></segment></unit></file></xliff>`;
 
   it("reads an empty start or end code as its equiv or disp", () => {
-    const result = preview(doc('Lisez <sc id="1" disp="&lt;b&gt;"/>ceci<ec startRef="1" equiv="&lt;/b&gt;"/>'), "replace", [one()]);
+    const result = preview(
+      doc('Lisez <sc id="1" disp="&lt;b&gt;"/>ceci<ec startRef="1" equiv="&lt;/b&gt;"/>'),
+      "replace",
+      [one()]
+    );
     expect(result.problems).toEqual([]);
     expect(result.rows[0]?.text).toBe("Lisez <b>ceci</b>");
   });
@@ -725,7 +968,10 @@ describe("the CSV file's byte-order mark", () => {
     const file = exportCsv(texts, ["fr"], "all", { bom: true });
     expect(file.charCodeAt(0)).toBe(0xfeff);
     expect(file.slice(1).startsWith("kind,key,path")).toBe(true);
-    const result = previewImport({ name: "f", text: file }, texts, ["en", "fr"], { mode: "replace", defaultLocale: "en" });
+    const result = previewImport({ name: "f", text: file }, texts, ["en", "fr"], {
+      mode: "replace",
+      defaultLocale: "en"
+    });
     expect(result.problems).toEqual([]);
     expect(result.counts.unchanged).toBe(1);
   });
@@ -749,26 +995,41 @@ describe("the engine's own words in a non-English default language", () => {
     ...patch
   });
   const field = (patch: Partial<ExchangeText> = {}): ExchangeText => one({ applicable: new Set(["es"]), ...patch });
-  const french = (text: string, rows: readonly ExchangeText[]) => previewImport({ name: "f", text }, rows, ["fr", "es"], { mode: "replace", defaultLocale: "fr" });
+  const french = (text: string, rows: readonly ExchangeText[]) =>
+    previewImport({ name: "f", text }, rows, ["fr", "es"], { mode: "replace", defaultLocale: "fr" });
 
   it("exports a cell for the default language only on the engine's rows", () => {
     const csv = exportCsv([engine(), field()], ["fr", "es"], "all").split("\r\n");
     expect(csv[1]).toMatch(/,Summary,\w+,,missing,,missing$/);
     expect(csv[2]).toMatch(/,Name,\w+,,,,missing$/);
-    const json = JSON.parse(exportJson([engine(), field()], ["fr", "es"], "all", { ...HEADER, defaultLocale: "fr" })) as { texts: Array<{ status: Record<string, string> }> };
+    const json = JSON.parse(
+      exportJson([engine(), field()], ["fr", "es"], "all", { ...HEADER, defaultLocale: "fr" })
+    ) as { texts: Array<{ status: Record<string, string> }> };
     expect(json.texts.map((row) => Object.keys(row.status))).toEqual([["fr", "es"], ["es"]]);
   });
 
   it("reads the default language's column for an engine word and refuses it, once, for any other text", () => {
-    const csv = ["kind,key,path,lang:fr,lang:es", "texts,form,summaryHeading.other,Sommaire,Resumen", "components,a,label,Nom,Nombre", "components,a,description,Texte,", ""].join("\r\n");
-    const result = french(csv, [engine(), field(), field({ address: { kind: "components", owner: "a", path: ["description"] } })]);
+    const csv = [
+      "kind,key,path,lang:fr,lang:es",
+      "texts,form,summaryHeading.other,Sommaire,Resumen",
+      "components,a,label,Nom,Nombre",
+      "components,a,description,Texte,",
+      ""
+    ].join("\r\n");
+    const result = french(csv, [
+      engine(),
+      field(),
+      field({ address: { kind: "components", owner: "a", path: ["description"] } })
+    ]);
     expect(result.rows.map((row) => [row.address.kind, row.locale, row.status])).toEqual([
       ["texts", "fr", "new"],
       ["texts", "es", "new"],
       ["components", "es", "new"]
     ]);
     expect(result.problems).toEqual([{ code: "defaultLocaleColumn", row: 2, detail: "fr" }]);
-    expect(applyImport(result, { addLocales: [], mode: "replace" }).edits.map((edit) => [edit.locale, edit.address.kind])).toEqual([
+    expect(
+      applyImport(result, { addLocales: [], mode: "replace" }).edits.map((edit) => [edit.locale, edit.address.kind])
+    ).toEqual([
       ["fr", "texts"],
       ["es", "texts"],
       ["es", "components"]
@@ -777,7 +1038,12 @@ describe("the engine's own words in a non-English default language", () => {
 
   it("skips the default language's cell of an engine word when that language is English", () => {
     const rows = [engine({ applicable: new Set(["es"]) })];
-    const result = previewImport({ name: "f", text: "kind,key,path,lang:en\ntexts,form,summaryHeading.other,Summary" }, rows, ["en", "es"], { mode: "replace", defaultLocale: "en" });
+    const result = previewImport(
+      { name: "f", text: "kind,key,path,lang:en\ntexts,form,summaryHeading.other,Summary" },
+      rows,
+      ["en", "es"],
+      { mode: "replace", defaultLocale: "en" }
+    );
     expect(result.rows.map((row) => row.status)).toEqual(["noCell"]);
     expect(applyImport(result, { addLocales: [], mode: "replace" }).edits).toEqual([]);
   });
@@ -785,7 +1051,8 @@ describe("the engine's own words in a non-English default language", () => {
   it("judges the engine words of a language the import adds by their address", () => {
     const plural = addressOf.formText("summaryHeading.few");
     const rows = [engine(), engine({ address: plural })];
-    const csv = (code: string) => `kind,key,path,lang:${code}\ntexts,form,summaryHeading.other,Words\ntexts,form,summaryHeading.few,Words`;
+    const csv = (code: string) =>
+      `kind,key,path,lang:${code}\ntexts,form,summaryHeading.other,Words\ntexts,form,summaryHeading.few,Words`;
     // English is the engine words' own language: nothing to write there.
     const english = french(csv("en"), rows);
     expect(english.rows.map((row) => row.status)).toEqual(["noCell", "noCell"]);
@@ -799,15 +1066,22 @@ describe("the engine's own words in a non-English default language", () => {
   });
   it("works out a language's plural forms once per import, not once per cell", () => {
     // Every counted text in each of several new languages, one row per text and a column per language.
-    const keys = ["summaryHeading", "countLeft", "countOver", "fileAnnounced"].flatMap((base) => ["zero", "two", "few", "many"].map((category) => `${base}.${category}`));
+    const keys = ["summaryHeading", "countLeft", "countOver", "fileAnnounced"].flatMap((base) =>
+      ["zero", "two", "few", "many"].map((category) => `${base}.${category}`)
+    );
     const codes = ["uk", "cs", "sl", "ga"];
-    const csv = [`kind,key,path,${codes.map((code) => `lang:${code}`).join(",")}`, ...keys.map((key) => `texts,form,${key},${codes.map(() => "x").join(",")}`)].join("\n");
+    const csv = [
+      `kind,key,path,${codes.map((code) => `lang:${code}`).join(",")}`,
+      ...keys.map((key) => `texts,form,${key},${codes.map(() => "x").join(",")}`)
+    ].join("\n");
     const made = vi.spyOn(Intl, "PluralRules");
     try {
       const result = french(csv, []);
       expect([...result.newLocales].sort()).toEqual([...codes].sort());
       // Ukrainian has `few` and `many` and no `zero` or `two`: those are its only cells.
-      const ukrainian = result.rows.filter((row) => row.locale === "uk" && row.status !== "noCell").map((row) => row.address.path[0]?.split(".")[1]);
+      const ukrainian = result.rows
+        .filter((row) => row.locale === "uk" && row.status !== "noCell")
+        .map((row) => row.address.path[0]?.split(".")[1]);
       expect(new Set(ukrainian)).toEqual(new Set(["few", "many"]));
       expect(made.mock.calls.length).toBeLessThanOrEqual(codes.length);
     } finally {
@@ -817,7 +1091,8 @@ describe("the engine's own words in a non-English default language", () => {
 
   it("finds the engine word of a language the import adds in the engine's own list when the form has no row for it", () => {
     // The form lists no engine rows (a fr-only form): once pl is added the grid has them.
-    const csv = "kind,key,path,lang:pl\ntexts,form,summaryHeading.other,Podsumowanie\ntexts,form,summaryHeading.few,Podsumowania\ntexts,form,notAWord,x";
+    const csv =
+      "kind,key,path,lang:pl\ntexts,form,summaryHeading.other,Podsumowanie\ntexts,form,summaryHeading.few,Podsumowania\ntexts,form,notAWord,x";
     const result = previewImport({ name: "f", text: csv }, [field()], ["fr"], { mode: "replace", defaultLocale: "fr" });
     expect(result.rows.map((row) => [row.address.path.join("."), row.status])).toEqual([
       ["summaryHeading.other", "new"],
@@ -830,10 +1105,11 @@ describe("the engine's own words in a non-English default language", () => {
 
   it("names the cells to leave empty in the prompt of a non-English default", () => {
     const prompt = promptText([engine(), field()], ["fr", "en", "es"], "all", { ...HEADER, defaultLocale: "fr" });
-    expect(prompt).toContain('The column lang:fr is the form\'s own language: translate only the rows of kind "texts" there');
+    expect(prompt).toContain(
+      'The column lang:fr is the form\'s own language: translate only the rows of kind "texts" there'
+    );
     expect(prompt).toContain('Rows of kind "texts" are already English: leave their lang:en cell empty.');
     // An English default has neither column to explain.
     expect(promptText([engine(), field()], ["fr"], "all", HEADER)).not.toContain("leave its cell empty");
   });
-
 });

@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { DataSourceSet } from "../form-engine/core/schema/contracts.js";
 import type { DataSourceResolver } from "../form-engine/render/core/component-options.js";
@@ -39,7 +42,8 @@ function mount(): DatumBuilderElement {
   return element;
 }
 
-const childCount = (element: DatumBuilderElement): number => element.controller.snapshot().children?.content?.length ?? 0;
+const childCount = (element: DatumBuilderElement): number =>
+  element.controller.snapshot().children?.content?.length ?? 0;
 
 const sources: DataSourceSet = {
   has: (id: string) => id === "countries",
@@ -50,9 +54,21 @@ const resolver = (() => undefined) as unknown as DataSourceResolver;
 
 const setters: Array<[string, (element: DatumBuilderElement) => void, (element: DatumBuilderElement) => void]> = [
   ["binding", (element) => (element.binding = "elsewhere"), (element) => expect(element.binding).toBe("elsewhere")],
-  ["assets", (element) => (element.assets = { stylesheets: [] }), (element) => expect(element.assets).toEqual({ stylesheets: [] })],
-  ["dataSourceResolver", (element) => (element.dataSourceResolver = resolver), (element) => expect(element.controller.dataSourceResolver()).toBe(resolver)],
-  ["dataSources", (element) => (element.dataSources = sources), (element) => expect(element.controller.dataSources()).toBe(sources)]
+  [
+    "assets",
+    (element) => (element.assets = { stylesheets: [] }),
+    (element) => expect(element.assets).toEqual({ stylesheets: [] })
+  ],
+  [
+    "dataSourceResolver",
+    (element) => (element.dataSourceResolver = resolver),
+    (element) => expect(element.controller.dataSourceResolver()).toBe(resolver)
+  ],
+  [
+    "dataSources",
+    (element) => (element.dataSources = sources),
+    (element) => expect(element.controller.dataSources()).toBe(sources)
+  ]
 ];
 
 describe("a preview setter used after the form was edited", () => {

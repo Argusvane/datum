@@ -5,7 +5,17 @@ import type { TabsAdapter } from "../form-engine/render/live/contract.js";
 import { lit } from "../form-engine/render/live/lit.js";
 import type { LiveFeature } from "../form-engine/render/live/mount.js";
 import { createTabsFeature } from "../form-engine/render/live/tabs.js";
-import { createBinding, definitionOf, inputOf, mounted, quiet, settled, type, unmountAll, wrapper } from "./live-chrome-harness.js";
+import {
+  createBinding,
+  definitionOf,
+  inputOf,
+  mounted,
+  quiet,
+  settled,
+  type,
+  unmountAll,
+  wrapper
+} from "./live-chrome-harness.js";
 
 /*
  * The tabs container (render/live/tabs.ts): which tab shows and the keys are the
@@ -21,7 +31,10 @@ const tabsForm = (extra: Record<string, unknown> = {}) =>
       {
         id: "t",
         type: "tabs",
-        configuration: { label: "Sections", tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }, { id: "three" }] },
+        configuration: {
+          label: "Sections",
+          tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }, { id: "three" }]
+        },
         children: {
           one: [{ id: "a", type: "text", configuration: { label: "A" } }],
           two: [{ id: "b", type: "text", configuration: { label: "B", required: true } }],
@@ -83,7 +96,12 @@ describe("tabs: which tab shows", () => {
     expect(m.form.focusField("b")).toBe(true);
     expect(shown(m.root)).toEqual(["two"]);
     expect(m.root.activeElement).toBe(inputOf(m.root, "b"));
-    expect(m.live().fields().find((f) => f.key === "c")?.state.reveal).toEqual([{ kind: "tab", tabsId: "t", slotId: "three" }]);
+    expect(
+      m
+        .live()
+        .fields()
+        .find((f) => f.key === "c")?.state.reveal
+    ).toEqual([{ kind: "tab", tabsId: "t", slotId: "three" }]);
     m.form.focusField("c");
     expect(shown(m.root)).toEqual(["three"]);
     // Already open: nothing redrawn for it.
@@ -102,7 +120,9 @@ describe("tabs: which tab shows", () => {
     });
     const m = await mounted(tabsForm(), { features: [createTabsFeature(), throwing("first"), throwing("second")] });
     expect(m.form.reveal("c")).toBe(true);
-    expect(m.errors.filter((error) => error.hook.endsWith("reveal")).map((error) => [error.hook, error.id, error.message])).toEqual([
+    expect(
+      m.errors.filter((error) => error.hook.endsWith("reveal")).map((error) => [error.hook, error.id, error.message])
+    ).toEqual([
       ["first.reveal", "c", "first failed"],
       ["second.reveal", "c", "second failed"]
     ]);
@@ -157,7 +177,10 @@ describe("tabs: the keys", () => {
 
   it("reverses the arrows in a right-to-left form", async () => {
     quiet();
-    const m = await mounted(tabsForm({ localization: { defaultLocale: "ar", supportedLocales: [{ code: "ar", label: "العربية" }] } }), { features: [createTabsFeature()] });
+    const m = await mounted(
+      tabsForm({ localization: { defaultLocale: "ar", supportedLocales: [{ code: "ar", label: "العربية" }] } }),
+      { features: [createTabsFeature()] }
+    );
     expect(m.root.querySelector("form")?.getAttribute("dir")).toBe("rtl");
     press(tab(m.root, "one"), "ArrowLeft");
     expect(shown(m.root)).toEqual(["two"]);
@@ -171,9 +194,13 @@ describe("tabs: the keys", () => {
       kind: "tabs",
       name: "own-keys",
       behaviour: { keyboard: "component" },
-      template: (s) => lit.html`<div role="tablist">${s.tabs.map((t) => lit.html`<button role="tab" id=${t.tabId} @click=${t.select}>${t.label}</button>`)}</div>${s.tabs.map((t) => lit.html`<div role="tabpanel" id=${t.panelId} ?hidden=${!t.selected}>${t.content}</div>`)}`
+      template: (s) =>
+        lit.html`<div role="tablist">${s.tabs.map((t) => lit.html`<button role="tab" id=${t.tabId} @click=${t.select}>${t.label}</button>`)}</div>${s.tabs.map((t) => lit.html`<div role="tabpanel" id=${t.panelId} ?hidden=${!t.selected}>${t.content}</div>`)}`
     };
-    const m = await mounted(tabsForm(), { binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs: own } }), features: [createTabsFeature()] });
+    const m = await mounted(tabsForm(), {
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs: own } }),
+      features: [createTabsFeature()]
+    });
     press(tab(m.root, "one"), "ArrowRight");
     expect(shown(m.root)).toEqual(["one"]);
     tab(m.root, "two").click();
@@ -189,13 +216,26 @@ describe("tabs: the binding's adapter", () => {
       kind: "tabs",
       name: "ds-tabs",
       template: (s) => {
-        seen = { narrow: s.narrow, flat: s.flat, ids: s.tabs.map((t) => `${t.tabId}|${t.panelId}`), labels: s.tabs.map((t) => t.label) };
+        seen = {
+          narrow: s.narrow,
+          flat: s.flat,
+          ids: s.tabs.map((t) => `${t.tabId}|${t.panelId}`),
+          labels: s.tabs.map((t) => t.label)
+        };
         return lit.html`<ul class="ds-tabs">${s.tabs.map((t) => lit.html`<li><a id=${t.tabId} @click=${t.select}>${t.label}</a></li>`)}</ul>${s.tabs.map((t) => lit.html`<div id=${t.panelId} ?hidden=${!t.selected}>${t.content}</div>`)}`;
       }
     };
-    const m = await mounted(tabsForm(), { binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs: adapter } }), features: [createTabsFeature()] });
+    const m = await mounted(tabsForm(), {
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs: adapter } }),
+      features: [createTabsFeature()]
+    });
     expect(m.root.querySelector(".ds-tabs")).not.toBeNull();
-    expect(seen).toEqual({ narrow: false, flat: false, ids: ["t__tab-one|t__panel-one", "t__tab-two|t__panel-two", "t__tab-three|t__panel-three"], labels: ["One", "Two", "Tab 3"] });
+    expect(seen).toEqual({
+      narrow: false,
+      flat: false,
+      ids: ["t__tab-one|t__panel-one", "t__tab-two|t__panel-two", "t__tab-three|t__panel-three"],
+      labels: ["One", "Two", "Tab 3"]
+    });
     expect(m.form.adapterOf("t")).toMatchObject({ from: "binding", via: "tabs", name: "ds-tabs" });
     expect(m.form.unsupported()).toEqual([]);
   });
@@ -209,7 +249,10 @@ describe("tabs: the binding's adapter", () => {
         throw new Error("no tabs today");
       }
     };
-    const m = await mounted(tabsForm(), { binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs: broken } }), features: [createTabsFeature()] });
+    const m = await mounted(tabsForm(), {
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, tabs: broken } }),
+      features: [createTabsFeature()]
+    });
     expect(m.errors.map((e) => [e.hook, e.id])).toEqual([["template", "t"]]);
     expect(tab(m.root, "one")).not.toBeNull();
     expect(m.form.adapterOf("t")?.from).toBe("renderer");
@@ -232,7 +275,17 @@ describe("tabs: the narrow view and the flat one", () => {
       disconnect(): void {}
     }
     vi.stubGlobal("ResizeObserver", FakeObserver);
-    vi.spyOn(HTMLFormElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ width, height: 100, top: 0, left: 0, right: width, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }));
+    vi.spyOn(HTMLFormElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
+      width,
+      height: 100,
+      top: 0,
+      left: 0,
+      right: width,
+      bottom: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    }));
     const seen: boolean[] = [];
     const adapter: TabsAdapter = {
       kind: "tabs",
@@ -241,7 +294,13 @@ describe("tabs: the narrow view and the flat one", () => {
         return lit.html`<nav class=${s.narrow ? "list" : "strip"}>${s.tabs.map((t) => lit.html`<a id=${t.tabId} @click=${t.select}>${t.label}</a>`)}</nav>${s.tabs.map((t) => lit.html`<div id=${t.panelId} ?hidden=${!t.selected && !s.narrow}>${t.content}</div>`)}`;
       }
     };
-    const m = await mounted(tabsForm(), { binding: createBinding(lit, { tabsNarrowBelow: 641, components: { ...createBinding(lit).components, tabs: adapter } }), features: [createTabsFeature()] });
+    const m = await mounted(tabsForm(), {
+      binding: createBinding(lit, {
+        tabsNarrowBelow: 641,
+        components: { ...createBinding(lit).components, tabs: adapter }
+      }),
+      features: [createTabsFeature()]
+    });
     await settled(m.form);
     expect(m.root.querySelector("nav")?.className).toBe("list");
     // The arrow keys have no strip to run in the narrow view.
@@ -264,7 +323,11 @@ describe("tabs: the narrow view and the flat one", () => {
     quiet();
     const review = await mounted(tabsForm(), { mode: "readonly", features: [createTabsFeature()] });
     expect(review.root.querySelector('[role="tablist"]')).toBeNull();
-    expect(Array.from(review.root.querySelectorAll(".datum-form__panel-title")).map((h) => h.textContent)).toEqual(["One", "Two", "Tab 3"]);
+    expect(Array.from(review.root.querySelectorAll(".datum-form__panel-title")).map((h) => h.textContent)).toEqual([
+      "One",
+      "Two",
+      "Tab 3"
+    ]);
     expect(wrapper(review.root, "b")).not.toBeNull();
 
     const live = await mounted(tabsForm(), { features: [createTabsFeature()] });

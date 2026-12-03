@@ -80,10 +80,18 @@ export const rootOfType = (type: string): string => edited((def) => void (def["r
 
 // ---- DEF-03: duplicate ids ------------------------------------------------------------------
 
-export const dupIdSiblings = (): string => edited((def) => contentOf(def).push(textComponent("dup"), textComponent("dup")));
+export const dupIdSiblings = (): string =>
+  edited((def) => contentOf(def).push(textComponent("dup"), textComponent("dup")));
 
 export const dupIdParentChild = (): string =>
-  edited((def) => contentOf(def).push({ id: "dup", type: "container", configuration: {}, children: { default: [textComponent("dup")] } }));
+  edited((def) =>
+    contentOf(def).push({
+      id: "dup",
+      type: "container",
+      configuration: {},
+      children: { default: [textComponent("dup")] }
+    })
+  );
 
 /** A journey page's own node with the id of a FORM component: not a duplicate (own nodes live in their page's namespace; the form's tree is a different one). */
 export const dupIdAcrossJourneyIsFine = (): string =>
@@ -116,14 +124,25 @@ export const dupDataKeys = (): string =>
   edited((def) =>
     contentOf(def).push(
       { id: "a1", type: "text", configuration: { dataKey: "shared" } },
-      { id: "b1", type: "select", configuration: { dataKey: "shared", options: [{ value: "x", label: "X" }] }, data: { sourceId: "countries" } }
+      {
+        id: "b1",
+        type: "select",
+        configuration: { dataKey: "shared", options: [{ value: "x", label: "X" }] },
+        data: { sourceId: "countries" }
+      }
     )
   );
 
 /** A field storing one answer at `fa`, and a repeating group whose entries would live at `fa.items[]`: a place nested under one that cannot hold it. */
 export const fieldUnderFieldPath = (): string =>
   edited((def) =>
-    contentOf(def).push(textComponent("fa"), { id: "gb", type: "group", configuration: {}, collection: { collectionPath: "fa.items" }, children: { content: [textComponent("it")] } })
+    contentOf(def).push(textComponent("fa"), {
+      id: "gb",
+      type: "group",
+      configuration: {},
+      collection: { collectionPath: "fa.items" },
+      children: { content: [textComponent("it")] }
+    })
   );
 
 /** Two data-scoping containers that share a key: legal (their fields land under one object), so it must NOT be flagged. */
@@ -138,23 +157,37 @@ export const containersSharingKey = (): string =>
 // ---- DEF-05: size caps ----------------------------------------------------------------------
 
 export const manyOptions = (options: number): string =>
-  edited((def) => contentOf(def).push({ id: "big", type: "select", configuration: { options: Array.from({ length: options }, (_, at) => ({ value: `v${at}`, label: `V${at}` })) } }));
+  edited((def) =>
+    contentOf(def).push({
+      id: "big",
+      type: "select",
+      configuration: { options: Array.from({ length: options }, (_, at) => ({ value: `v${at}`, label: `V${at}` })) }
+    })
+  );
 
 /** n distinct, well-formed language tags (letters only: `aa`, `ab`, ...). */
 export const manyLocales = (n: number): string =>
   edited((def) => {
     const letter = (at: number): string => String.fromCharCode(97 + (at % 26));
-    def["localization"] = { supportedLocales: Array.from({ length: n }, (_, at) => ({ code: `${letter(Math.floor(at / 26))}${letter(at)}` })) };
+    def["localization"] = {
+      supportedLocales: Array.from({ length: n }, (_, at) => ({ code: `${letter(Math.floor(at / 26))}${letter(at)}` }))
+    };
   });
 
 export const manyJourneys = (n: number): string =>
   edited((def) => {
-    def["journey"]["journeys"] = Array.from({ length: n }, (_, at) => ({ id: `j${at}`, pages: [{ id: "p1", components: ["name"] }] }));
+    def["journey"]["journeys"] = Array.from({ length: n }, (_, at) => ({
+      id: `j${at}`,
+      pages: [{ id: "p1", components: ["name"] }]
+    }));
   });
 
 export const manyPages = (n: number): string =>
   edited((def) => {
-    def["journey"]["journeys"][0]["pages"] = Array.from({ length: n }, (_, at) => ({ id: `p${at}`, components: ["name"] }));
+    def["journey"]["journeys"][0]["pages"] = Array.from({ length: n }, (_, at) => ({
+      id: `p${at}`,
+      components: ["name"]
+    }));
   });
 
 export const manyRoutes = (n: number): string =>
@@ -195,13 +228,17 @@ function editedSplicing(edit: (def: Def) => void, text: string): string {
 }
 
 /** Components nest `depth` levels deep on the form tree (root = 1). Text-built, so 3,000 costs nothing and cannot overflow the stack. */
-export const deepForm = (depth: number): string => editedSplicing((def) => contentOf(def).push(SPLICE as unknown as Node), chainText(depth));
+export const deepForm = (depth: number): string =>
+  editedSplicing((def) => contentOf(def).push(SPLICE as unknown as Node), chainText(depth));
 
 /** The same chain inside a journey page's OWN node. */
 export const deepOwnNode = (depth: number): string =>
-  editedSplicing((def) => {
-    def["journey"]["journeys"][0]["pages"][0]["components"].push(SPLICE as unknown as string);
-  }, chainText(depth + 1));
+  editedSplicing(
+    (def) => {
+      def["journey"]["journeys"][0]["pages"][0]["components"].push(SPLICE as unknown as string);
+    },
+    chainText(depth + 1)
+  );
 
 // ---- DEF-17: nesting held to the servers' fixed stack ---------------------------------------
 
@@ -212,13 +249,24 @@ export const nestedFormula = (levels: number): string => "abs(".repeat(levels) +
 export const nestedPattern = (levels: number): string => "(".repeat(levels) + "a" + ")".repeat(levels);
 
 /** A `between` whose left operand is a chain of `terms` additions: the lowering copies the chain, a tree as deep as it is long. */
-export const longBetweenChain = (terms: number): string => Array.from({ length: terms }, () => "name").join(" + ") + " between 1 and 2";
+export const longBetweenChain = (terms: number): string =>
+  Array.from({ length: terms }, () => "name").join(" + ") + " between 1 and 2";
 
 /** A component that carries `rules` (and `configuration`), for the base form or a patch of its root. */
-export const ruledComponent = (id: string, rules: Node, configuration: Node = {}): Node => ({ id, type: "text", configuration, rules });
+export const ruledComponent = (id: string, rules: Node, configuration: Node = {}): Node => ({
+  id,
+  type: "text",
+  configuration,
+  rules
+});
 
 /** The base definition with one more text component carrying `rules`, and `configuration` on it. */
-export const withRuledComponent = (id: string, rules: Node, configuration: Node = {}, edit?: (def: Def) => void): string =>
+export const withRuledComponent = (
+  id: string,
+  rules: Node,
+  configuration: Node = {},
+  edit?: (def: Def) => void
+): string =>
   edited((def) => {
     contentOf(def).push(ruledComponent(id, rules, configuration));
     edit?.(def);
@@ -251,21 +299,37 @@ export function protoKeys(): string {
 /** `constructor`, `toString` and `hasOwnProperty` as ids and data keys (warnings, never a refusal, never a crash). */
 export const prototypeNamesAsIds = (): string =>
   edited((def) =>
-    contentOf(def).push(textComponent("constructor"), textComponent("toString"), { id: "hasOwnProperty", type: "text", configuration: { dataKey: "valueOf" } })
+    contentOf(def).push(textComponent("constructor"), textComponent("toString"), {
+      id: "hasOwnProperty",
+      type: "text",
+      configuration: { dataKey: "valueOf" }
+    })
   );
 
 /** The words a rule reads as a scope, as component ids: each is reserved. */
 export const scopeWordsAsIds = (): string =>
-  edited((def) => contentOf(def).push(textComponent("component"), textComponent("host"), { id: "row", type: "fieldset", configuration: {}, children: { content: [textComponent("ancestor")] } }));
+  edited((def) =>
+    contentOf(def).push(textComponent("component"), textComponent("host"), {
+      id: "row",
+      type: "fieldset",
+      configuration: {},
+      children: { content: [textComponent("ancestor")] }
+    })
+  );
 
 // ---- DEF-08: types --------------------------------------------------------------------------
 
-export const typeOf = (type: unknown): string => edited((def) => contentOf(def).push({ id: "t1", type, configuration: {} }));
+export const typeOf = (type: unknown): string =>
+  edited((def) => contentOf(def).push({ id: "t1", type, configuration: {} }));
 export const typeMissing = (): string => edited((def) => contentOf(def).push({ id: "t1", configuration: {} }));
 
 // ---- DEF-09 / DEF-10: secrets ---------------------------------------------------------------
 
-const secret = (formula = `name = "${SUITE_MARKER}"`, extra: Node = {}): Node => ({ run: "server-secret", formula, ...extra });
+const secret = (formula = `name = "${SUITE_MARKER}"`, extra: Node = {}): Node => ({
+  run: "server-secret",
+  formula,
+  ...extra
+});
 
 /**
  * A secret rule under each of the six server rule keys, beside decoys that must NOT be stripped:
@@ -305,25 +369,47 @@ export function secretRulesMatrix(depth = 2): string {
     contentOf(def).push(place, decoy);
     // The decoys include rules a strict host would refuse (a browser-only key with a server scope): under "warn" the form saves, and the public copy can be read.
     def["root"]["configuration"]["formulaErrors"] = "warn";
-    def["journey"]["journeys"][0]["pages"][0]["components"].push({ id: "ownSecret", type: "text", configuration: {}, rules: { requiredWhen: { run: "server-secret", formula: `name = "${DECOY_MARKER}"` } } });
+    def["journey"]["journeys"][0]["pages"][0]["components"].push({
+      id: "ownSecret",
+      type: "text",
+      configuration: {},
+      rules: { requiredWhen: { run: "server-secret", formula: `name = "${DECOY_MARKER}"` } }
+    });
   });
 }
 
 /** One secret rule written as an object with extra keys; still secret. */
 export const secretObjectForm = (): string =>
-  edited((def) => contentOf(def).push({ id: "sf", type: "text", configuration: {}, rules: { requiredWhen: secret(`name = "${SUITE_MARKER}"`, { note: "extra", params: { a: 1 } }) } }));
+  edited((def) =>
+    contentOf(def).push({
+      id: "sf",
+      type: "text",
+      configuration: {},
+      rules: { requiredWhen: secret(`name = "${SUITE_MARKER}"`, { note: "extra", params: { a: 1 } }) }
+    })
+  );
 
 /** A secret rule in a children slot that is not a list: not read as a component (a structure finding), left as written by `public`. */
 export const secretInNonListSlot = (): string =>
   edited((def) => {
-    def["root"]["children"]["weird"] = { id: "sf", type: "text", configuration: {}, rules: { requiredWhen: secret(`name = "${DECOY_MARKER}"`) } };
+    def["root"]["children"]["weird"] = {
+      id: "sf",
+      type: "text",
+      configuration: {},
+      rules: { requiredWhen: secret(`name = "${DECOY_MARKER}"`) }
+    };
   });
 
 /** DEF-10: a secret rule on a component that also has a structure problem (a duplicate id). */
 export const secretRuleOnDuplicateId = (): string =>
   edited((def) =>
     contentOf(def).push(
-      { id: "sf", type: "text", configuration: {}, rules: { requiredWhen: secret(`${SUITE_MARKER}secretfn(name) = 1`) } },
+      {
+        id: "sf",
+        type: "text",
+        configuration: {},
+        rules: { requiredWhen: secret(`${SUITE_MARKER}secretfn(name) = 1`) }
+      },
       { id: "sf", type: "text", configuration: {} }
     )
   );
@@ -337,7 +423,11 @@ export const journeyLoops = (): string =>
         id: "main",
         pages: [
           { id: "a", components: ["name", "code"], routes: [{ to: "b" }] },
-          { id: "b", components: ["addr", "tags"], routes: [{ to: "a" }, { to: "b" }, { to: "nowhere" }, { to: "$end" }] },
+          {
+            id: "b",
+            components: ["addr", "tags"],
+            routes: [{ to: "a" }, { to: "b" }, { to: "nowhere" }, { to: "$end" }]
+          },
           { id: "c", components: ["name", "missing-component"] }
         ]
       }
@@ -347,7 +437,14 @@ export const journeyLoops = (): string =>
 export const journeyChain = (pages: number): string =>
   edited((def) => {
     def["journey"]["journeys"] = [
-      { id: "main", pages: Array.from({ length: pages }, (_, at) => ({ id: `p${at}`, components: ["name"], routes: [{ to: at + 1 < pages ? `p${at + 1}` : "$end" }] })) }
+      {
+        id: "main",
+        pages: Array.from({ length: pages }, (_, at) => ({
+          id: `p${at}`,
+          components: ["name"],
+          routes: [{ to: at + 1 < pages ? `p${at + 1}` : "$end" }]
+        }))
+      }
     ];
   });
 
@@ -373,17 +470,24 @@ export const journeyReservedIds = (): string =>
 
 // ---- DEF-12: formulas -----------------------------------------------------------------------
 
-const withRule = (key: string, source: unknown, id = "fx"): string => edited((def) => contentOf(def).push({ id, type: "text", configuration: {}, rules: { [key]: source } }));
+const withRule = (key: string, source: unknown, id = "fx"): string =>
+  edited((def) => contentOf(def).push({ id, type: "text", configuration: {}, rules: { [key]: source } }));
 
 export const unparsableVisibleWhen = (): string => withRule("visibleWhen", "name = = 1");
-export const unknownBrowserFunction = (): string => withRule("visibleWhen", { run: "browser", formula: "nosuchfn(name) = 1" });
-export const unknownServerFunction = (): string => withRule("requiredWhen", { run: "server", formula: "nosuchfn(name) = 1" });
+export const unknownBrowserFunction = (): string =>
+  withRule("visibleWhen", { run: "browser", formula: "nosuchfn(name) = 1" });
+export const unknownServerFunction = (): string =>
+  withRule("requiredWhen", { run: "server", formula: "nosuchfn(name) = 1" });
 export const riskyMatches = (): string => withRule("visibleWhen", { run: "both", formula: 'matches(name, "(a|a?)+")' });
 
 /** The formulas above with a structure problem beside them (a duplicate id), for the structure-refusal-under-warn variant. */
 export const unparsableWithStructureProblem = (): string =>
   edited((def) => {
-    contentOf(def).push({ id: "fx", type: "text", configuration: {}, rules: { visibleWhen: "name = = 1" } }, textComponent("dup"), textComponent("dup"));
+    contentOf(def).push(
+      { id: "fx", type: "text", configuration: {}, rules: { visibleWhen: "name = = 1" } },
+      textComponent("dup"),
+      textComponent("dup")
+    );
     def["root"]["configuration"]["formulaErrors"] = "warn";
   });
 
@@ -395,7 +499,10 @@ export const definitionIdOfLength = (n: number): string => edited((def) => void 
 
 /** A component id holding a lone surrogate, as JSON text (an escape the parser accepts and a JS string cannot encode to UTF-8). */
 export function loneSurrogateId(): string {
-  return JSON.stringify(baseDefinition()).replace('"children":{"content":[', '"children":{"content":[{"id":"lone\\ud800id","type":"text","configuration":{}},');
+  return JSON.stringify(baseDefinition()).replace(
+    '"children":{"content":[',
+    '"children":{"content":[{"id":"lone\\ud800id","type":"text","configuration":{}},'
+  );
 }
 
 // ---- DEF-16: localization, pdf, sections ----------------------------------------------------

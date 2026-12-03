@@ -37,12 +37,17 @@ const FORM: FormDefinition = {
 
 function envelope(values: Record<string, unknown>, locale = "en"): CanonicalSubmission {
   return {
-    versionContext: { form: { id: FORM.id, version: FORM.version }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+    versionContext: {
+      form: { id: FORM.id, version: FORM.version },
+      client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+    },
     submission: { locale, values }
   };
 }
 
-async function serviceWith(options: { provider?: OptionSnapshotProvider; validation?: Partial<SubmissionSettings["validation"]> } = {}) {
+async function serviceWith(
+  options: { provider?: OptionSnapshotProvider; validation?: Partial<SubmissionSettings["validation"]> } = {}
+) {
   let n = 0;
   const service = createSubmissionService({
     store: new InMemorySubmissionStore(),
@@ -50,10 +55,14 @@ async function serviceWith(options: { provider?: OptionSnapshotProvider; validat
     ids: () => `rec-${++n}`,
     ...(options.provider ? { optionSnapshot: options.provider } : {})
   });
-  await service.register(FORM, options.validation ? { validation: { unknownFields: "strip", ...options.validation } } : undefined);
+  await service.register(
+    FORM,
+    options.validation ? { validation: { unknownFields: "strip", ...options.validation } } : undefined
+  );
   return service;
 }
-const codes = (errors: ReadonlyArray<{ code: string; componentId?: string }>) => errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
+const codes = (errors: ReadonlyArray<{ code: string; componentId?: string }>) =>
+  errors.map((error) => `${error.componentId ?? "-"}:${error.code}`);
 
 describe("the submissions service's option snapshot seam", () => {
   it("takes any text for a source whose answers the author declared free, snapshot or none, and still holds the shape", async () => {
@@ -61,7 +70,9 @@ describe("the submissions service's option snapshot seam", () => {
     expect(codes((await bare.validate({ document: envelope({ town: "Nowhere" }) })).errors)).toEqual([]);
     const withList = await serviceWith({ validation: { optionSnapshot: { towns: [{ value: "ott" }] } } });
     expect(codes((await withList.validate({ document: envelope({ town: "Nowhere" }) })).errors)).toEqual([]);
-    expect(codes((await bare.validate({ document: envelope({ town: 7 }) })).errors)).toEqual(["town:option.notAllowed"]);
+    expect(codes((await bare.validate({ document: envelope({ town: 7 }) })).errors)).toEqual([
+      "town:option.notAllowed"
+    ]);
   });
 
   it("refuses an answer to a source-backed choice when nothing supplies the source (fail closed)", async () => {
@@ -74,12 +85,19 @@ describe("the submissions service's option snapshot seam", () => {
   });
 
   it("holds the answer to the snapshot registered beside the form, in validate and receive", async () => {
-    const service = await serviceWith({ validation: { optionSnapshot: { cities: [{ value: "ott", label: "Ottawa" }] } } });
+    const service = await serviceWith({
+      validation: { optionSnapshot: { cities: [{ value: "ott", label: "Ottawa" }] } }
+    });
     expect((await service.validate({ document: envelope({ city: "ott" }) })).accepted).toBe(true);
-    expect(codes((await service.validate({ document: envelope({ city: "Atlantis" }) })).errors)).toEqual(["city:option.notAllowed"]);
+    expect(codes((await service.validate({ document: envelope({ city: "Atlantis" }) })).errors)).toEqual([
+      "city:option.notAllowed"
+    ]);
     const kept = await service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) });
     expect(kept.record.status).toBe("accepted");
-    const refused = await service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "Atlantis" }) });
+    const refused = await service.receive({
+      submissionKey: crypto.randomUUID(),
+      document: envelope({ city: "Atlantis" })
+    });
     expect(refused.record.status).toBe("rejected");
   });
 
@@ -92,7 +110,9 @@ describe("the submissions service's option snapshot seam", () => {
       }
     });
     expect((await service.validate({ document: envelope({ city: "ott" }, "en") })).accepted).toBe(true);
-    expect(codes((await service.validate({ document: envelope({ city: "ott" }, "fr") })).errors)).toEqual(["city:option.notAllowed"]);
+    expect(codes((await service.validate({ document: envelope({ city: "ott" }, "fr") })).errors)).toEqual([
+      "city:option.notAllowed"
+    ]);
     expect(seen).toEqual([
       { id: "pick", values: { city: "ott" }, locale: "en" },
       { id: "pick", values: { city: "ott" }, locale: "fr" }
@@ -105,17 +125,24 @@ describe("the submissions service's option snapshot seam", () => {
       provider: () => ({ cities: [{ value: "new" }] })
     });
     expect((await service.validate({ document: envelope({ city: "new" }) })).accepted).toBe(true);
-    expect(codes((await service.validate({ document: envelope({ city: "old" }) })).errors)).toEqual(["city:option.notAllowed"]);
+    expect(codes((await service.validate({ document: envelope({ city: "old" }) })).errors)).toEqual([
+      "city:option.notAllowed"
+    ]);
   });
 
   it("falls back to the registered snapshot when the provider answers nothing", async () => {
-    const service = await serviceWith({ validation: { optionSnapshot: { cities: [{ value: "ott" }] } }, provider: () => undefined });
+    const service = await serviceWith({
+      validation: { optionSnapshot: { cities: [{ value: "ott" }] } },
+      provider: () => undefined
+    });
     expect((await service.validate({ document: envelope({ city: "ott" }) })).accepted).toBe(true);
   });
 
   it("a source the provider leaves out is unavailable for that judgement", async () => {
     const service = await serviceWith({ provider: () => ({}) });
-    expect(codes((await service.validate({ document: envelope({ city: "ott" }) })).errors)).toEqual(["city:option.sourceUnavailable"]);
+    expect(codes((await service.validate({ document: envelope({ city: "ott" }) })).errors)).toEqual([
+      "city:option.sourceUnavailable"
+    ]);
   });
 
   it("a provider that throws or rejects leaves no verdict (validator_unavailable) and keeps nothing", async () => {
@@ -128,8 +155,12 @@ describe("the submissions service's option snapshot seam", () => {
       }
     ] as OptionSnapshotProvider[]) {
       const service = await serviceWith({ provider });
-      await expect(service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) })).rejects.toMatchObject({ code: "validator_unavailable" });
-      await expect(service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) })).rejects.toBeInstanceOf(SubmissionServiceError);
+      await expect(
+        service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) })
+      ).rejects.toMatchObject({ code: "validator_unavailable" });
+      await expect(
+        service.receive({ submissionKey: crypto.randomUUID(), document: envelope({ city: "ott" }) })
+      ).rejects.toBeInstanceOf(SubmissionServiceError);
       expect((await service.listRecords()).items).toEqual([]);
     }
   });

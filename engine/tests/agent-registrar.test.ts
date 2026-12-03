@@ -11,9 +11,20 @@ import {
 } from "../form-engine/agent/registrar.js";
 import { RESULT_BYTE_LIMIT, jsonByteLength } from "../form-engine/agent/result-caps.js";
 import { SESSION_TOOL_TEXTS } from "../form-engine/agent/session-tools.js";
-import { SHARED_REFUSAL_CODES, type AgentAccessState, type AgentCatalogue, type AgentRefusal } from "../form-engine/agent/tool-types.js";
+import {
+  SHARED_REFUSAL_CODES,
+  type AgentAccessState,
+  type AgentCatalogue,
+  type AgentRefusal
+} from "../form-engine/agent/tool-types.js";
 import type { AgentProvenance } from "../form-engine/core/events/hooks.js";
-import { builderHost, stubBuilderCatalogue, stubFormCatalogue, stubHost, type StubHost } from "./fixtures/agent-stub-catalogue.js";
+import {
+  builderHost,
+  stubBuilderCatalogue,
+  stubFormCatalogue,
+  stubHost,
+  type StubHost
+} from "./fixtures/agent-stub-catalogue.js";
 
 /**
  * The page registrar over stub catalogues: the envelope on
@@ -99,7 +110,11 @@ describe("envelope", () => {
       { ok: false, code: "internal" },
       { ok: false, code: "internal" }
     ]);
-    expect(actions[1]?.input).toEqual({ path: "a", value: "b", attachment: { path: "a", value: "b", attachment: { omitted: "cycle" } } });
+    expect(actions[1]?.input).toEqual({
+      path: "a",
+      value: "b",
+      attachment: { path: "a", value: "b", attachment: { omitted: "cycle" } }
+    });
     // The chain is released: the next write on the target runs at once.
     expect(ok(await registrar.execute("set_value", { path: "a", value: "b" })).written).toEqual(["a"]);
     error.mockRestore();
@@ -123,7 +138,9 @@ describe("envelope", () => {
   it("answers cancelled for a pre-aborted signal without running the body", async () => {
     const controller = new AbortController();
     controller.abort();
-    const result = refusal(await registrar.execute("set_value", { path: "a", value: "b" }, { signal: controller.signal }));
+    const result = refusal(
+      await registrar.execute("set_value", { path: "a", value: "b" }, { signal: controller.signal })
+    );
     expect(result.code).toBe("cancelled");
     expect(result.retryable).toBe(true);
     expect(host.values).toEqual({});
@@ -145,7 +162,9 @@ describe("envelope", () => {
     controller.abort();
     const result = refusal(await pending);
     expect(result).toMatchObject({ code: "cancelled", retryable: true, details: {}, form: "form-1", revision: 1 });
-    expect(result.hint).toBe("The call was cancelled. If stillRunning is set the action may still complete; call describe_form before retrying.");
+    expect(result.hint).toBe(
+      "The call was cancelled. If stillRunning is set the action may still complete; call describe_form before retrying."
+    );
     const survivor = new AbortController();
     const late = registrar.execute("abort_survivor", {}, { signal: survivor.signal });
     survivor.abort();
@@ -159,14 +178,27 @@ describe("envelope", () => {
 
   it("names a wrong handle key among the ignored arguments; only the target's own handle is spared when a schema omits it", async () => {
     const result = ok(await registrar.execute("describe_form", { builder: "b1", target: "form", foo: 1 }));
-    expect(result.warnings).toEqual(["ignored unknown argument: builder", "ignored unknown argument: target", "ignored unknown argument: foo"]);
+    expect(result.warnings).toEqual([
+      "ignored unknown argument: builder",
+      "ignored unknown argument: target",
+      "ignored unknown argument: foo"
+    ]);
     const other = createAgentRegistrar();
     const bareHost = stubHost();
     const catalogue = stubFormCatalogue(bareHost);
-    const bare = { ...(catalogue.tools[0] as (typeof catalogue.tools)[number]), inputSchema: { type: "object", properties: {} } };
-    other.registerForm({ host: bareHost, catalogue: () => ({ ...catalogue, tools: [bare] }), signal: new AbortController().signal });
+    const bare = {
+      ...(catalogue.tools[0] as (typeof catalogue.tools)[number]),
+      inputSchema: { type: "object", properties: {} }
+    };
+    other.registerForm({
+      host: bareHost,
+      catalogue: () => ({ ...catalogue, tools: [bare] }),
+      signal: new AbortController().signal
+    });
     expect(ok(await other.execute("describe_form", { form: "form-1" })).warnings).toBeUndefined();
-    expect(ok(await other.execute("describe_form", { form: "form-1", builder: "x" })).warnings).toEqual(["ignored unknown argument: builder"]);
+    expect(ok(await other.execute("describe_form", { form: "form-1", builder: "x" })).warnings).toEqual([
+      "ignored unknown argument: builder"
+    ]);
   });
 
   it("collects every bad-input problem at once", async () => {
@@ -178,7 +210,9 @@ describe("envelope", () => {
         { key: "value", expected: "at most 10000 characters" }
       ]
     });
-    expect(result.hint).toBe("Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.");
+    expect(result.hint).toBe(
+      "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes."
+    );
     expect(host.values).toEqual({});
   });
 
@@ -207,7 +241,9 @@ describe("envelope", () => {
 
   it("refuses the whole input over 256 KB as too-large and honours inputBytes per tool", async () => {
     const payload = "x".repeat(300 * 1024);
-    const refused = refusal(await registrar.execute("set_value", { path: "a", value: "b", attachment: { data: payload } }));
+    const refused = refusal(
+      await registrar.execute("set_value", { path: "a", value: "b", attachment: { data: payload } })
+    );
     expect(refused.code).toBe("too-large");
     expect(refused.details).toMatchObject({ what: "input", limit: INPUT_BYTE_LIMIT });
     expect((refused.details as { got: number }).got).toBeGreaterThan(INPUT_BYTE_LIMIT);
@@ -238,7 +274,18 @@ describe("retryable", () => {
     expect(retryableFor("builder-not-ready", { state: "loading" })).toBe(true);
     expect(retryableFor("form-not-ready", { state: "failed" })).toBe(false);
     expect(retryableFor("form-not-ready", { state: "removed" })).toBe(false);
-    for (const code of ["bad-input", "too-large", "form-required", "form-unknown", "target-required", "stale", "stopped", "feature-off", "internal", "unknown-field"]) {
+    for (const code of [
+      "bad-input",
+      "too-large",
+      "form-required",
+      "form-unknown",
+      "target-required",
+      "stale",
+      "stopped",
+      "feature-off",
+      "internal",
+      "unknown-field"
+    ]) {
       expect(retryableFor(code)).toBe(false);
     }
   });
@@ -276,7 +323,11 @@ describe("handles", () => {
 
   it("reads a string host.id when the entry gives none, and takes entry.id first", () => {
     const registrar = createAgentRegistrar();
-    const byHost = registrar.registerForm({ host: stubHost("from-host"), catalogue: stubFormCatalogue, signal: new AbortController().signal });
+    const byHost = registrar.registerForm({
+      host: stubHost("from-host"),
+      catalogue: stubFormCatalogue,
+      signal: new AbortController().signal
+    });
     expect(byHost.handle).toBe("from-host");
     const byEntry = registrar.registerForm({
       host: stubHost("ignored"),
@@ -305,7 +356,9 @@ describe("handles", () => {
     expect(unknown.hint).toBe("Use one of the listed handles.");
     expect(unknown.form).toBeUndefined();
     expect(unknown.details).toEqual({
-      forms: [{ form: "only", formId: "stub-form", title: "Stub form", fields: 3, pages: 1, locale: "en", session: false }]
+      forms: [
+        { form: "only", formId: "stub-form", title: "Stub form", fields: 3, pages: 1, locale: "en", session: false }
+      ]
     });
   });
 
@@ -347,7 +400,12 @@ describe("handles", () => {
     const { controller } = registerForm(registrar, host);
     host.readiness = { state: "loading" };
     const loading = refusal(await registrar.execute("describe_form", {}));
-    expect(loading).toMatchObject({ code: "form-not-ready", details: { state: "loading" }, form: "form-1", retryable: true });
+    expect(loading).toMatchObject({
+      code: "form-not-ready",
+      details: { state: "loading" },
+      form: "form-1",
+      retryable: true
+    });
     expect(loading.hint).toBe("Wait a moment and call describe_form again.");
     expect(loading.revision).toBeUndefined();
     host.readiness = { state: "failed", message: "journeys chunk missing" };
@@ -526,7 +584,11 @@ describe("caps", () => {
     registerForm(registrar, stubHost());
     const result = ok(await registrar.execute("big_options", {}));
     expect(result.truncated).toBe(true);
-    expect((result.fields as Array<Record<string, unknown>>)[0]).toEqual({ path: "province", kind: "choice", optionCount: 2000 });
+    expect((result.fields as Array<Record<string, unknown>>)[0]).toEqual({
+      path: "province",
+      kind: "choice",
+      optionCount: 2000
+    });
     expect(jsonByteLength(result)).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
   });
 
@@ -534,7 +596,14 @@ describe("caps", () => {
     const registrar = createAgentRegistrar();
     registerForm(registrar, stubHost());
     const result = refusal(await registrar.execute("big_blob", {}));
-    expect(result).toMatchObject({ ok: false, tool: "big_blob", code: "too-large", form: "form-1", revision: 1, retryable: false });
+    expect(result).toMatchObject({
+      ok: false,
+      tool: "big_blob",
+      code: "too-large",
+      form: "form-1",
+      revision: 1,
+      retryable: false
+    });
     expect(result.details).toMatchObject({ what: "result", limit: RESULT_BYTE_LIMIT });
     expect((result.details as { got: number }).got).toBeGreaterThan(RESULT_BYTE_LIMIT);
   });
@@ -547,7 +616,12 @@ describe("events and listing", () => {
     registerForm(registrar, host);
     const seen: RegistrarEvent[] = [];
     registrar.subscribe((event) => seen.push(event));
-    await registrar.execute("set_value", { path: "a", value: "x".repeat(2_000), attachment: { data: "y".repeat(2_000) }, stray: 1 });
+    await registrar.execute("set_value", {
+      path: "a",
+      value: "x".repeat(2_000),
+      attachment: { data: "y".repeat(2_000) },
+      stray: 1
+    });
     const action = host.events.find((event) => event.type === "datum-agent-action")?.detail as AgentActionDetail;
     expect(action).toMatchObject({
       tool: "set_value",
@@ -569,7 +643,12 @@ describe("events and listing", () => {
     const refused = await registrar.execute("refusing", {});
     expect(refused.ok).toBe(false);
     const last = host.events.at(-1)?.detail as AgentActionDetail;
-    expect(last).toMatchObject({ tool: "refusing", readOnly: true, outcome: { ok: false, code: "unknown-field" }, changed: false });
+    expect(last).toMatchObject({
+      tool: "refusing",
+      readOnly: true,
+      outcome: { ok: false, code: "unknown-field" },
+      changed: false
+    });
     expect(last.paths).toBeUndefined();
   });
 
@@ -579,8 +658,16 @@ describe("events and listing", () => {
     registerForm(registrar, host);
     const result = ok(await registrar.execute("pathless_write", {}));
     expect(result.revision).toBe(2);
-    const action = host.events.filter((event) => event.type === "datum-agent-action").at(-1)?.detail as AgentActionDetail;
-    expect(action).toMatchObject({ tool: "pathless_write", target: "form", readOnly: false, outcome: { ok: true }, revision: 2, changed: true });
+    const action = host.events.filter((event) => event.type === "datum-agent-action").at(-1)
+      ?.detail as AgentActionDetail;
+    expect(action).toMatchObject({
+      tool: "pathless_write",
+      target: "form",
+      readOnly: false,
+      outcome: { ok: true },
+      revision: 2,
+      changed: true
+    });
     expect(action.paths).toBeUndefined();
     expect(action.componentIds).toBeUndefined();
     // A read after it changed nothing.
@@ -593,7 +680,9 @@ describe("events and listing", () => {
     const host = stubHost();
     registerForm(registrar, host);
     await registrar.execute("submit", {});
-    const actions = host.events.filter((event) => event.type === "datum-agent-action").map((event) => event.detail as AgentActionDetail);
+    const actions = host.events
+      .filter((event) => event.type === "datum-agent-action")
+      .map((event) => event.detail as AgentActionDetail);
     expect(actions.map((detail) => detail.outcome)).toEqual([{ ok: true, code: "started" }, { ok: true }]);
   });
 
@@ -611,7 +700,11 @@ describe("events and listing", () => {
   it("lists the session pair exactly once with a form and a builder registered, with core's exact words", () => {
     const registrar = createAgentRegistrar();
     registerForm(registrar, stubHost());
-    registrar.registerBuilder({ host: builderHost(), catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    registrar.registerBuilder({
+      host: builderHost(),
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     registerForm(registrar, stubHost());
     const names = registrar.tools().map((tool) => tool.name);
     expect(names.filter((name) => name === "begin_session")).toHaveLength(1);
@@ -632,13 +725,16 @@ describe("events and listing", () => {
     const wrapper = registrar.tools().find((tool) => tool.name === "describe_form");
     expect(wrapper).toBeDefined();
     expect(catalogue.tools).not.toContain(wrapper);
-    const result = (await wrapper?.execute({}, {
-      host,
-      signal: new AbortController().signal,
-      revision: () => 0,
-      session: undefined,
-      state: new Map()
-    })) as Record<string, unknown>;
+    const result = (await wrapper?.execute(
+      {},
+      {
+        host,
+        signal: new AbortController().signal,
+        revision: () => 0,
+        session: undefined,
+        state: new Map()
+      }
+    )) as Record<string, unknown>;
     expect(result).toMatchObject({ ok: true, tool: "describe_form", form: "form-1", revision: 1 });
     const undo = registrar.tools().find((tool) => tool.name === "undo_agent_changes");
     expect(undo?.allowedWhileStopped).toBe(true);
@@ -687,7 +783,11 @@ describe("agentRegistrarFor", () => {
 describe("catalogue seams", () => {
   function registerBuilder(registrar: AgentRegistrar, host: StubHost) {
     const controller = new AbortController();
-    const registration = registrar.registerBuilder({ host, catalogue: stubBuilderCatalogue, signal: controller.signal });
+    const registration = registrar.registerBuilder({
+      host,
+      catalogue: stubBuilderCatalogue,
+      signal: controller.signal
+    });
     return { registration, controller };
   }
 
@@ -704,7 +804,10 @@ describe("catalogue seams", () => {
     const stale = refusal(await registrar.execute("set_properties", { id: "name", expectedRevision: 1 }));
     expect(stale.code).toBe("stale");
     expect(stale.hint).toBe("Read the outline again and resend.");
-    expect(stale.details).toEqual({ revision: 2, outline: { rootId: "form", nodes: [{ id: "form", type: "form", depth: 0 }], total: 1 } });
+    expect(stale.details).toEqual({
+      revision: 2,
+      outline: { rootId: "form", nodes: [{ id: "form", type: "form", depth: 0 }], total: 1 }
+    });
     expect(calls).toEqual([[2, 1]]);
 
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -749,8 +852,27 @@ describe("catalogue seams", () => {
       }
     });
     host.change(["a"], "other");
-    link?.emitAction({ tool: "undo_agent_changes", input: { scope: "session" }, outcome: { ok: true }, paths: ["a"], changed: true, durationMs: 12 });
-    const outside = { tool: "undo_agent_changes", target: "form", handle: "claim", readOnly: false, input: { scope: "session" }, outcome: { ok: true }, durationMs: 12, revision: 2, changed: true, trigger: "agent", paths: ["a"] };
+    link?.emitAction({
+      tool: "undo_agent_changes",
+      input: { scope: "session" },
+      outcome: { ok: true },
+      paths: ["a"],
+      changed: true,
+      durationMs: 12
+    });
+    const outside = {
+      tool: "undo_agent_changes",
+      target: "form",
+      handle: "claim",
+      readOnly: false,
+      input: { scope: "session" },
+      outcome: { ok: true },
+      durationMs: 12,
+      revision: 2,
+      changed: true,
+      trigger: "agent",
+      paths: ["a"]
+    };
     expect(seen).toEqual([outside]);
     expect(host.events.at(-1)).toEqual({ type: "datum-agent-action", detail: outside });
     // No call happened: the revision did not move and the agent has still not seen "a".
@@ -762,7 +884,19 @@ describe("catalogue seams", () => {
     seen.length = 0;
     link?.emitAction({ tool: "submit", input: {}, outcome: { ok: true, code: "started" } });
     expect(seen).toEqual([
-      { tool: "submit", target: "form", handle: "claim", readOnly: false, input: {}, outcome: { ok: true, code: "started" }, durationMs: 0, revision: 3, changed: false, trigger: "agent", sessionId: "session-1" }
+      {
+        tool: "submit",
+        target: "form",
+        handle: "claim",
+        readOnly: false,
+        input: {},
+        outcome: { ok: true, code: "started" },
+        durationMs: 0,
+        revision: 3,
+        changed: false,
+        trigger: "agent",
+        sessionId: "session-1"
+      }
     ]);
   });
 
@@ -813,16 +947,20 @@ describe("catalogue seams", () => {
     registerForm(registrar, form);
     const result = ok(await registrar.execute("set_properties", { id: "name" }));
     expect(result.undo).toEqual({ steps: 2 });
-    const detail = builder.events.filter((event) => event.type === "datum-agent-action").at(-1)?.detail as AgentActionDetail;
+    const detail = builder.events.filter((event) => event.type === "datum-agent-action").at(-1)
+      ?.detail as AgentActionDetail;
     expect(detail).toMatchObject({ tool: "set_properties", target: "builder", componentIds: ["name"], undoSteps: 2 });
     builder.undoSteps = undefined;
     ok(await registrar.execute("set_properties", { id: "email" }));
-    expect(builder.events.filter((event) => event.type === "datum-agent-action").at(-1)?.detail).not.toHaveProperty("undoSteps");
+    expect(builder.events.filter((event) => event.type === "datum-agent-action").at(-1)?.detail).not.toHaveProperty(
+      "undoSteps"
+    );
     // A form result never carries it, even one with an undo field of its own.
     form.undoSteps = 1;
     const formResult = ok(await registrar.execute("set_value", { path: "a", value: "b", form: "form-1" }));
     expect(formResult.undo).toEqual({ steps: 1 });
-    const formDetail = form.events.filter((event) => event.type === "datum-agent-action").at(-1)?.detail as AgentActionDetail;
+    const formDetail = form.events.filter((event) => event.type === "datum-agent-action").at(-1)
+      ?.detail as AgentActionDetail;
     expect(formDetail.tool).toBe("set_value");
     expect(formDetail).not.toHaveProperty("undoSteps");
   });
@@ -835,15 +973,23 @@ describe("catalogue seams", () => {
     controller.abort();
     const builder = refusal(await registrar.execute("set_properties", { id: "name" }, { signal: controller.signal }));
     expect(builder.code).toBe("cancelled");
-    expect(builder.hint).toBe("The call was cancelled. If stillRunning is set the action may still complete; call describe_builder before retrying.");
-    const form = refusal(await registrar.execute("set_value", { path: "a", value: "b" }, { signal: controller.signal }));
-    expect(form.hint).toBe("The call was cancelled. If stillRunning is set the action may still complete; call describe_form before retrying.");
+    expect(builder.hint).toBe(
+      "The call was cancelled. If stillRunning is set the action may still complete; call describe_builder before retrying."
+    );
+    const form = refusal(
+      await registrar.execute("set_value", { path: "a", value: "b" }, { signal: controller.signal })
+    );
+    expect(form.hint).toBe(
+      "The call was cancelled. If stillRunning is set the action may still complete; call describe_form before retrying."
+    );
   });
 });
 
 describe("later core additions", () => {
   function actions(host: StubHost): AgentActionDetail[] {
-    return host.events.filter((event) => event.type === "datum-agent-action").map((event) => event.detail as AgentActionDetail);
+    return host.events
+      .filter((event) => event.type === "datum-agent-action")
+      .map((event) => event.detail as AgentActionDetail);
   }
 
   async function settle(): Promise<void> {
@@ -903,11 +1049,23 @@ describe("later core additions", () => {
     host.change(["name"], "other");
     const read = ok(await registrar.execute("folded", { action: "list" }));
     expect(read.alsoChanged).toBeUndefined();
-    expect(actions(host).at(-1)).toMatchObject({ tool: "folded", readOnly: true, input: { action: "list" }, outcome: { ok: true }, changed: false });
+    expect(actions(host).at(-1)).toMatchObject({
+      tool: "folded",
+      readOnly: true,
+      input: { action: "list" },
+      outcome: { ok: true },
+      changed: false
+    });
     host.change(["city"], "other");
     const write = ok(await registrar.execute("folded", { action: "save", value: "v" }));
     expect(write.alsoChanged).toEqual(["city"]);
-    expect(actions(host).at(-1)).toMatchObject({ tool: "folded", readOnly: false, input: { action: "save", value: "v" }, changed: true, paths: ["folded"] });
+    expect(actions(host).at(-1)).toMatchObject({
+      tool: "folded",
+      readOnly: false,
+      input: { action: "save", value: "v" },
+      changed: true,
+      paths: ["folded"]
+    });
   });
 
   it("a read action follows the read branch: shape, readiness, the schema check and cancelled still apply; expectedRevision is not judged", async () => {
@@ -917,7 +1075,9 @@ describe("later core additions", () => {
     host.change(["a"], "other");
     // Like every readOnlyHint read today, a read action is never refused as stale.
     expect(ok(await registrar.execute("folded", { action: "list", expectedRevision: 1 })).revision).toBe(2);
-    expect(refusal(await registrar.execute("folded", { action: "save", value: "v", expectedRevision: 1 })).code).toBe("stale");
+    expect(refusal(await registrar.execute("folded", { action: "save", value: "v", expectedRevision: 1 })).code).toBe(
+      "stale"
+    );
     const bad = refusal(await registrar.execute("folded", { action: "list", value: 5 }));
     expect(bad.code).toBe("bad-input");
     expect(bad.details).toEqual({ problems: [{ key: "value", expected: "a string" }] });
@@ -925,7 +1085,9 @@ describe("later core additions", () => {
     expect(stray.warnings).toEqual(["ignored unknown argument: stray"]);
     const controller = new AbortController();
     controller.abort();
-    expect(refusal(await registrar.execute("folded", { action: "list" }, { signal: controller.signal })).code).toBe("cancelled");
+    expect(refusal(await registrar.execute("folded", { action: "list" }, { signal: controller.signal })).code).toBe(
+      "cancelled"
+    );
     host.readiness = { state: "loading" };
     expect(refusal(await registrar.execute("folded", { action: "list" })).code).toBe("form-not-ready");
   });
@@ -962,7 +1124,11 @@ describe("later core additions", () => {
     expect(started).not.toHaveProperty("consequential");
     // A refused call of a consequential tool is still flagged: the browser asked before it ran.
     expect(refusal(await registrar.execute("submit", { form: "nope" })).code).toBe("form-unknown");
-    expect(seen.at(-1)).toMatchObject({ tool: "submit", outcome: { ok: false, code: "form-unknown" }, consequential: true });
+    expect(seen.at(-1)).toMatchObject({
+      tool: "submit",
+      outcome: { ok: false, code: "form-unknown" },
+      consequential: true
+    });
     const inputs: Record<string, Record<string, unknown>> = {
       set_value: { path: "a", value: "b" },
       describe_form: {},
@@ -1003,7 +1169,11 @@ describe("later core additions", () => {
     expect(withIt.provenanceCalls).toEqual(["page", "agent"]);
     const without = registerForm(registrar, stubHost("without")).registration;
     expect(without.provenance("page")).toBeUndefined();
-    const builder = registrar.registerBuilder({ host: builderHost(), catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    const builder = registrar.registerBuilder({
+      host: builderHost(),
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     expect(builder.provenance("page")).toBeUndefined();
     const undecided = registerForm(registrar, stubHost("undecided", { provenance: () => undefined })).registration;
     expect(undecided.provenance("page")).toBeUndefined();
@@ -1042,7 +1212,12 @@ describe("later core additions", () => {
       sessionOpen: true
     });
     ok(await registrar.execute("end_session", { summary: "done" }));
-    expect(registration.provenance("page")).toMatchObject({ involved: true, complete: false, sessions: 1, sessionOpen: false });
+    expect(registration.provenance("page")).toMatchObject({
+      involved: true,
+      complete: false,
+      sessions: 1,
+      sessionOpen: false
+    });
     expect(error).toHaveBeenCalledWith("[datum-agent] catalogue.provenance", expect.any(Error));
     error.mockRestore();
   });
@@ -1154,7 +1329,10 @@ describe("the access gate", () => {
     const registrar = createAgentRegistrar();
     const host = stubHost();
     registerSealable(registrar, host, { access: { state: "sealed", by: "author" }, ran: [] });
-    expect(refusal(await registrar.execute("begin_session", { purpose: "Fill it" }))).toMatchObject({ code: "agent-off", details: { by: "author" } });
+    expect(refusal(await registrar.execute("begin_session", { purpose: "Fill it" }))).toMatchObject({
+      code: "agent-off",
+      details: { by: "author" }
+    });
     expect(refusal(await registrar.execute("end_session", {})).code).toBe("agent-off");
     expect(host.hookCalls).toEqual([]);
     expect(host.events.filter((event) => event.type === "datum-agent-session")).toEqual([]);
@@ -1236,7 +1414,10 @@ describe("the access gate", () => {
     };
     const { registration } = registerSealable(registrar, stubHost(), control);
     expect(registration.access()).toEqual({ state: "sealed", by: "unset" });
-    expect(refusal(await registrar.execute("set_value", { path: "a", value: "b" }))).toMatchObject({ code: "agent-off", details: { by: "unset" } });
+    expect(refusal(await registrar.execute("set_value", { path: "a", value: "b" }))).toMatchObject({
+      code: "agent-off",
+      details: { by: "unset" }
+    });
     expect(error).toHaveBeenCalledWith("[datum-agent] catalogue.access", expect.any(Error));
     error.mockRestore();
   });
@@ -1245,7 +1426,11 @@ describe("the access gate", () => {
     const registrar = createAgentRegistrar();
     const plain = registerForm(registrar, stubHost("plain")).registration;
     expect(plain.access()).toEqual({ state: "live" });
-    const builder = registrar.registerBuilder({ host: builderHost(), catalogue: stubBuilderCatalogue, signal: new AbortController().signal });
+    const builder = registrar.registerBuilder({
+      host: builderHost(),
+      catalogue: stubBuilderCatalogue,
+      signal: new AbortController().signal
+    });
     expect(builder.access()).toEqual({ state: "live" });
     const revision = builder.revision();
     builder.accessChanged();
@@ -1256,26 +1441,65 @@ describe("the access gate", () => {
   it("lists a sealed form with its title kept, the counts zeroed and who sealed it, in the listing, form-required and form-unknown", async () => {
     const registrar = createAgentRegistrar();
     registerForm(registrar, stubHost("open"));
-    registerSealable(registrar, stubHost("closed", { summary: { formId: "decl", title: "Statutory declaration", fields: 4, pages: 2, locale: "fr" } }), {
-      access: { state: "sealed", by: "author" },
-      ran: []
-    });
-    const sealedRow = { form: "closed", title: "Statutory declaration", fields: 0, pages: 0, locale: "", session: false, state: "off", by: "author" };
-    const liveRow = { form: "open", formId: "stub-form", title: "Stub form", fields: 3, pages: 1, locale: "en", session: false };
+    registerSealable(
+      registrar,
+      stubHost("closed", {
+        summary: { formId: "decl", title: "Statutory declaration", fields: 4, pages: 2, locale: "fr" }
+      }),
+      {
+        access: { state: "sealed", by: "author" },
+        ran: []
+      }
+    );
+    const sealedRow = {
+      form: "closed",
+      title: "Statutory declaration",
+      fields: 0,
+      pages: 0,
+      locale: "",
+      session: false,
+      state: "off",
+      by: "author"
+    };
+    const liveRow = {
+      form: "open",
+      formId: "stub-form",
+      title: "Stub form",
+      fields: 3,
+      pages: 1,
+      locale: "en",
+      session: false
+    };
     expect(ok(await registrar.execute("describe_form", {})).forms).toEqual([liveRow, sealedRow]);
-    expect(refusal(await registrar.execute("set_value", { path: "a", value: "b" })).details).toEqual({ forms: [liveRow, sealedRow] });
-    expect(refusal(await registrar.execute("set_value", { form: "nope", path: "a", value: "b" })).details).toEqual({ forms: [liveRow, sealedRow] });
+    expect(refusal(await registrar.execute("set_value", { path: "a", value: "b" })).details).toEqual({
+      forms: [liveRow, sealedRow]
+    });
+    expect(refusal(await registrar.execute("set_value", { form: "nope", path: "a", value: "b" })).details).toEqual({
+      forms: [liveRow, sealedRow]
+    });
     // The sealed one by its handle: describe_form answers, a write is refused.
-    expect(refusal(await registrar.execute("set_value", { form: "closed", path: "a", value: "b" })).code).toBe("agent-off");
+    expect(refusal(await registrar.execute("set_value", { form: "closed", path: "a", value: "b" })).code).toBe(
+      "agent-off"
+    );
   });
 
   it("judges readiness before access: a sealed form still loading keeps its loading row, with no by", async () => {
     const registrar = createAgentRegistrar();
     registerForm(registrar, stubHost("open"));
-    const loading = stubHost("closed", { summary: { formId: "decl", title: "Statutory declaration", fields: 4, pages: 2, locale: "fr" } });
+    const loading = stubHost("closed", {
+      summary: { formId: "decl", title: "Statutory declaration", fields: 4, pages: 2, locale: "fr" }
+    });
     registerSealable(registrar, loading, { access: { state: "sealed", by: "author" }, ran: [] });
     loading.readiness = { state: "loading" };
-    const liveRow = { form: "open", formId: "stub-form", title: "Stub form", fields: 3, pages: 1, locale: "en", session: false };
+    const liveRow = {
+      form: "open",
+      formId: "stub-form",
+      title: "Stub form",
+      fields: 3,
+      pages: 1,
+      locale: "en",
+      session: false
+    };
     const loadingRow = { form: "closed", title: "", fields: 0, pages: 0, locale: "", session: false, state: "loading" };
     expect(ok(await registrar.execute("describe_form", {})).forms).toEqual([liveRow, loadingRow]);
   });
@@ -1320,7 +1544,11 @@ describe("tool dispose", () => {
 
   function registerDisposable(registrar: AgentRegistrar, host: StubHost, log: string[], throwing?: string) {
     const controller = new AbortController();
-    const registration = registrar.registerForm({ host, catalogue: disposable(log, throwing), signal: controller.signal });
+    const registration = registrar.registerForm({
+      host,
+      catalogue: disposable(log, throwing),
+      signal: controller.signal
+    });
     return { registration, controller };
   }
 

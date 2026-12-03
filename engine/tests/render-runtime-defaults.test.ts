@@ -59,7 +59,9 @@ async function body(
     ...(options.messages ? { wording: { messages: options.messages } } : {})
   });
   const summary = output.meta.errorSummary.entries.map((entry) => `<a>${entry.text}</a>`);
-  const fields = output.components.flatMap((component) => (component.errorMessages ?? []).map((message) => `<p>${message}</p>`));
+  const fields = output.components.flatMap((component) =>
+    (component.errorMessages ?? []).map((message) => `<p>${message}</p>`)
+  );
   return [...summary, ...fields].join(" ");
 }
 
@@ -79,8 +81,15 @@ describe("a validation code is worded, never shown bare", () => {
     const translations = {
       fr: {
         texts: {
-          form: { summaryEntry: { text: "{{label}} : {{message}}", source: sourceHash(DEFAULT_FORM_TEXTS.summaryEntry) } },
-          messages: { required: { text: "Ce champ est obligatoire", source: sourceHash(DEFAULT_VALIDATION_MESSAGES.required ?? "") } }
+          form: {
+            summaryEntry: { text: "{{label}} : {{message}}", source: sourceHash(DEFAULT_FORM_TEXTS.summaryEntry) }
+          },
+          messages: {
+            required: {
+              text: "Ce champ est obligatoire",
+              source: sourceHash(DEFAULT_VALIDATION_MESSAGES.required ?? "")
+            }
+          }
         }
       }
     };
@@ -89,27 +98,49 @@ describe("a validation code is worded, never shown bare", () => {
     expect(html).toContain(">Ce champ est obligatoire<");
     expect(html).not.toContain(DEFAULT_VALIDATION_MESSAGES.required);
     // Without them a French form reads the engine's English.
-    expect(await body(root, {}, { errors: NAME_REQUIRED, locale: "fr-CA" })).toContain(`Full name: ${DEFAULT_VALIDATION_MESSAGES.required}`);
+    expect(await body(root, {}, { errors: NAME_REQUIRED, locale: "fr-CA" })).toContain(
+      `Full name: ${DEFAULT_VALIDATION_MESSAGES.required}`
+    );
   });
 
   it("holds the order page over field over form over built-in", async () => {
-    const field = { id: "name", type: "text", configuration: { label: "Full name", required: true, messages: { required: "Field says" } } };
+    const field = {
+      id: "name",
+      type: "text",
+      configuration: { label: "Full name", required: true, messages: { required: "Field says" } }
+    };
     const withForm = formRoot([field], { messages: { required: "Form says" } });
     // The page's message outranks the field's own, which outranks the form's, which outranks the built-in.
-    expect(await body(withForm, { messages: { required: "Page says" } }, { errors: NAME_REQUIRED })).toContain("Full name: Page says");
-    expect(await body(withForm, { messages: { minLength: "Page says" } }, { errors: NAME_REQUIRED })).toContain("Full name: Field says");
-    const formOnly = formRoot([{ id: "name", type: "text", configuration: { label: "Full name", required: true } }], { messages: { required: "Form says" } });
+    expect(await body(withForm, { messages: { required: "Page says" } }, { errors: NAME_REQUIRED })).toContain(
+      "Full name: Page says"
+    );
+    expect(await body(withForm, { messages: { minLength: "Page says" } }, { errors: NAME_REQUIRED })).toContain(
+      "Full name: Field says"
+    );
+    const formOnly = formRoot([{ id: "name", type: "text", configuration: { label: "Full name", required: true } }], {
+      messages: { required: "Form says" }
+    });
     expect(await body(formOnly, {}, { errors: NAME_REQUIRED })).toContain("Full name: Form says");
-    expect(await body(root, { messages: { required: "Page says" } }, { errors: NAME_REQUIRED })).toContain("Full name: Page says");
+    expect(await body(root, { messages: { required: "Page says" } }, { errors: NAME_REQUIRED })).toContain(
+      "Full name: Page says"
+    );
     // The page's catalog as the demo page assigns it: a default and a French line.
     const demo = { required: { default: "This field is required.", locales: { "fr-CA": "Ce champ est requis." } } };
-    expect(await body(root, { messages: demo }, { errors: NAME_REQUIRED })).toContain("Full name: This field is required.");
-    expect(await body(root, { messages: demo }, { errors: NAME_REQUIRED, locale: "fr-CA" })).toContain("Full name: Ce champ est requis.");
+    expect(await body(root, { messages: demo }, { errors: NAME_REQUIRED })).toContain(
+      "Full name: This field is required."
+    );
+    expect(await body(root, { messages: demo }, { errors: NAME_REQUIRED, locale: "fr-CA" })).toContain(
+      "Full name: Ce champ est requis."
+    );
   });
 
   it("words the limits with their numbers", async () => {
     const limited = formRoot([{ id: "code", type: "text", configuration: { label: "Code", minLength: 5 } }]);
-    const html = await body(limited, {}, { errors: [error("minLength", "code", { parameters: { minLength: 5, length: 2 } })] });
+    const html = await body(
+      limited,
+      {},
+      { errors: [error("minLength", "code", { parameters: { minLength: 5, length: 2 } })] }
+    );
     expect(html).toContain("Code: Enter at least 5 characters");
   });
 });
@@ -117,7 +148,12 @@ describe("a validation code is worded, never shown bare", () => {
 describe("the target of a calculation the browser runs is read-only", () => {
   function orchestratorFor(children: ComponentNode[]): RuntimeOrchestrator {
     // The orchestrator reads the compiled copy, as the runtime hands it over.
-    const { root } = compileFormDefinition({ id: "f", version: "1", schemaVersion: "1", root: formRoot(children) }).definition;
+    const { root } = compileFormDefinition({
+      id: "f",
+      version: "1",
+      schemaVersion: "1",
+      root: formRoot(children)
+    }).definition;
     const orchestrator = new RuntimeOrchestrator(new ComponentTree(root), { eventBus: new EventBus(), formId: "f" });
     orchestrator.recompute(new FormStateStore("en").snapshot());
     return orchestrator;
@@ -137,29 +173,47 @@ describe("the target of a calculation the browser runs is read-only", () => {
   });
 
   it("keeps a calculation scoped to the server editable in the browser, which does not run it", () => {
-    const orchestrator = orchestratorFor([{ id: "total", type: "number", configuration: {}, rules: { value: { formula: sum, run: "server" } } }]);
+    const orchestrator = orchestratorFor([
+      { id: "total", type: "number", configuration: {}, rules: { value: { formula: sum, run: "server" } } }
+    ]);
     expect(orchestrator.effectiveStateFor("total")?.readonly).toBe(false);
   });
 
   it("stays read-only whatever readonlyWhen says", () => {
     const never = "false";
-    const orchestrator = orchestratorFor([{ id: "total", type: "number", configuration: {}, rules: { value: sum, readonlyWhen: never } }]);
+    const orchestrator = orchestratorFor([
+      { id: "total", type: "number", configuration: {}, rules: { value: sum, readonlyWhen: never } }
+    ]);
     expect(orchestrator.effectiveStateFor("total")?.readonly).toBe(true);
   });
 });
 
 describe("the Email keyboard validates nothing; the explicit preset's pattern does", () => {
-  const email = (configuration: Record<string, unknown>): ComponentNode => ({ id: "email", type: "text", configuration: { label: "Email", inputmode: "email", ...configuration } });
-  const definitionOf = (...children: ComponentNode[]): FormDefinition => ({ id: "f", version: "1", schemaVersion: "1", root: formRoot(children) });
+  const email = (configuration: Record<string, unknown>): ComponentNode => ({
+    id: "email",
+    type: "text",
+    configuration: { label: "Email", inputmode: "email", ...configuration }
+  });
+  const definitionOf = (...children: ComponentNode[]): FormDefinition => ({
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: formRoot(children)
+  });
   /** The browser's verdict: the compiled definition through the field-constraints stage the renderer runs. */
-  function errorsFor(definition: FormDefinition, values: Record<string, unknown>): Array<{ code: string; parameters?: Record<string, unknown> }> {
+  function errorsFor(
+    definition: FormDefinition,
+    values: Record<string, unknown>
+  ): Array<{ code: string; parameters?: Record<string, unknown> }> {
     const root = compileFormDefinition(definition).definition.root;
     const context: ValidationContext = { formId: "f", values, locale: "en" };
     return (createFieldConstraintsStage(root).validate(context) as { errors: Array<{ code: string }> }).errors;
   }
   /** The sandbox kernel's verdict over the AUTHOR's definition, as a server host runs it. */
   function kernelErrorsFor(definition: FormDefinition, values: Record<string, unknown>): Array<{ code: string }> {
-    return runKernel({ formId: "f", values, locale: "en", form: definition.root }, []).errors as Array<{ code: string }>;
+    return runKernel({ formId: "f", values, locale: "en", form: definition.root }, []).errors as Array<{
+      code: string;
+    }>;
   }
   const codes = (errors: Array<{ code: string }>): string[] => errors.map((entry) => entry.code);
 
@@ -168,7 +222,8 @@ describe("the Email keyboard validates nothing; the explicit preset's pattern do
     expect(errorsFor(definition, { email: "abc" })).toEqual([]);
     expect(kernelErrorsFor(definition, { email: "abc" })).toEqual([]);
     // The compiled tree is the author's tree: no pattern, no message derived from the keyboard.
-    const configuration = compileFormDefinition(definition).definition.root.children!.content![0]!.configuration as Record<string, unknown>;
+    const configuration = compileFormDefinition(definition).definition.root.children!.content![0]!
+      .configuration as Record<string, unknown>;
     expect(configuration.pattern).toBeUndefined();
     expect(configuration.patternMessage).toBeUndefined();
   });
@@ -203,13 +258,19 @@ describe("the Email keyboard validates nothing; the explicit preset's pattern do
   });
 
   it("lets the author's own pattern and message win over the preset's", () => {
-    const definition = definitionOf(email({ pattern: "[a-z]+@corp\\.example", patternMessage: "Use your work address" }));
+    const definition = definitionOf(
+      email({ pattern: "[a-z]+@corp\\.example", patternMessage: "Use your work address" })
+    );
     expect(errorsFor(definition, { email: "a@b.ca" }).map((entry) => entry.code)).toEqual(["pattern"]);
     expect(errorsFor(definition, { email: "ada@corp.example" })).toEqual([]);
   });
 
   it("does not change the author's definition, other keyboards or other types", () => {
-    const authored = definitionOf(email({}), { id: "tel", type: "text", configuration: { inputmode: "tel" } }, { id: "area", type: "textarea", configuration: { inputmode: "email" } });
+    const authored = definitionOf(
+      email({}),
+      { id: "tel", type: "text", configuration: { inputmode: "tel" } },
+      { id: "area", type: "textarea", configuration: { inputmode: "email" } }
+    );
     const before = JSON.stringify(authored);
     const compiled = compileFormDefinition(authored).definition.root.children!.content!;
     expect(JSON.stringify(authored)).toBe(before);

@@ -8,7 +8,17 @@
  * This module reaches lit-html (the renderer's one copy, `lit.ts`). The engine surface a binding
  * reads without lit is `index.ts`; the contract types are `contract.ts`.
  */
-export { mountLive, type CanvasHooks, type DrawnBy, type FormRegion, type LiveFeature, type LiveForm, type LiveMountOptions, type LiveRuntime, type LiveSelfCheck } from "./mount.js";
+export {
+  mountLive,
+  type CanvasHooks,
+  type DrawnBy,
+  type FormRegion,
+  type LiveFeature,
+  type LiveForm,
+  type LiveMountOptions,
+  type LiveRuntime,
+  type LiveSelfCheck
+} from "./mount.js";
 export {
   createDatumBinding,
   createDatumFeatures,

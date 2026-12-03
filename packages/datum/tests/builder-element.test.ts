@@ -8,7 +8,11 @@ import "./fixtures/acme-theme-bundle.js";
 import { acmeComponentsPlugin } from "./fixtures/acme-components.js";
 import { ACME_PDF_HEADING_COLOR } from "./fixtures/acme-theme.js";
 import { themes } from "../src/themes.js";
-import type { DatumFormBuilderChangeDetail, DatumFormBuilderElement, DatumFormBuilderModeChangeDetail } from "../src/builder.js";
+import type {
+  DatumFormBuilderChangeDetail,
+  DatumFormBuilderElement,
+  DatumFormBuilderModeChangeDetail
+} from "../src/builder.js";
 import type { LiveBinding, PdfGeneratedLayout, PdfRenderProvider } from "@argusvane/datum-engine";
 
 import { sampleDefinition, until } from "./helpers.js";
@@ -34,7 +38,11 @@ function designedLayout(): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
@@ -45,7 +53,13 @@ function fakeProvider(renders: unknown[]): PdfRenderProvider {
     abiVersion: "1.0.0",
     render: async (request: unknown) => {
       renders.push(request);
-      return { bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" };
+      return {
+        bytes: new TextEncoder().encode("%PDF-fake"),
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake"
+      };
     }
   } as unknown as PdfRenderProvider;
 }
@@ -182,7 +196,9 @@ describe("<datum-form-builder>", () => {
     // reported once as a datum-error and the built-in look stays, so a stale attribute cannot
     // break a builder.
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string }>).detail.message)
+    );
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       element.setAttribute("theme", "retired-look");
@@ -319,9 +335,13 @@ describe("<datum-form-builder>", () => {
     expect(element.mode).toBe("form");
 
     const changes: DatumFormBuilderChangeDetail[] = [];
-    element.addEventListener("datum-builder-change", (event) => changes.push((event as CustomEvent<DatumFormBuilderChangeDetail>).detail));
+    element.addEventListener("datum-builder-change", (event) =>
+      changes.push((event as CustomEvent<DatumFormBuilderChangeDetail>).detail)
+    );
     const modeChanges: DatumFormBuilderModeChangeDetail[] = [];
-    element.addEventListener("datum-builder-mode-change", (event) => modeChanges.push((event as CustomEvent<DatumFormBuilderModeChangeDetail>).detail));
+    element.addEventListener("datum-builder-mode-change", (event) =>
+      modeChanges.push((event as CustomEvent<DatumFormBuilderModeChangeDetail>).detail)
+    );
 
     element.mode = "pdf";
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
@@ -332,7 +352,11 @@ describe("<datum-form-builder>", () => {
     expect(inner.activeController).toBe(element.pdfMode!.controller);
     // "letter" is the PDF layout's name, the default's badge beside it.
     expect(label()).toEqual({ name: "letter", kind: "PDF layout", badges: ["Default"] });
-    expect(inner.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-canvas-bar] [data-preview-pdf]")).toBeTruthy();
+    expect(
+      inner
+        .shadowRoot!.querySelector("datum-builder-canvas")!
+        .shadowRoot!.querySelector("[data-canvas-bar] [data-preview-pdf]")
+    ).toBeTruthy();
     // The PDF side's inspector offers no Rules tab: nothing reads a layout node's rules. It
     // draws only over a selection, so the layout's first node takes one.
     const propertiesRoot = (): ShadowRoot => inner.shadowRoot!.querySelector("datum-builder-properties")!.shadowRoot!;
@@ -360,7 +384,9 @@ describe("<datum-form-builder>", () => {
     element.mode = "form";
     await until(() => element.mode === "form");
     expect(inner.activeController).toBe(element.controller);
-    expect(inner.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-preview-pdf]")).toBeNull();
+    expect(
+      inner.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("[data-preview-pdf]")
+    ).toBeNull();
     selectFirstNode();
     expect(propertiesRoot().querySelector('[data-inspector-tab="rules"]')).toBeTruthy();
   });
@@ -375,8 +401,8 @@ describe("<datum-form-builder>", () => {
     // A layout's document is the Form panel's subject, as the form's root is.
     const propertiesRoot = (): ShadowRoot => {
       const panel = inner.shadowRoot!.querySelector("datum-builder-form-panel") as HTMLElement;
-  // A panel behind its strip item is not on screen and does not paint, so it is opened the
-  // way an author opens it. Harmless when it is already open.
+      // A panel behind its strip item is not on screen and does not paint, so it is opened the
+      // way an author opens it. Harmless when it is already open.
       if (panel.hidden) {
         inner.shadowRoot!.querySelector<HTMLElement>('[data-strip] [data-panel="form"]')!.click();
       }
@@ -407,7 +433,11 @@ describe("<datum-form-builder>", () => {
     await until(() => element.mode === "form");
     element.controller!.setLocalization({
       defaultLocale: "en",
-      supportedLocales: [{ code: "en", label: "English" }, { code: "fr-CA", label: "Français (Canada)" }, { code: "es", label: "Español" }]
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr-CA", label: "Français (Canada)" },
+        { code: "es", label: "Español" }
+      ]
     });
     element.mode = "pdf";
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
@@ -436,8 +466,13 @@ describe("<datum-form-builder>", () => {
     element.mode = "pdf";
     // A form declaring no layouts gets none: the PDF overview says so, and
     // the definition reads back without a pdf block.
-    const canvasRoot = (): ShadowRoot => element.builder!.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!;
-    await until(() => element.builder!.shadowRoot!.querySelector("datum-builder-overview")?.shadowRoot?.querySelector("[data-overview-pdf-none]"));
+    const canvasRoot = (): ShadowRoot =>
+      element.builder!.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!;
+    await until(() =>
+      element
+        .builder!.shadowRoot!.querySelector("datum-builder-overview")
+        ?.shadowRoot?.querySelector("[data-overview-pdf-none]")
+    );
     expect(element.builder!.workspace).toBe("pdf");
     expect(element.pdfMode!.layouts).toEqual([]);
     expect(element.definition.pdf).toBeUndefined();
@@ -457,7 +492,9 @@ describe("<datum-form-builder>", () => {
 
     // The PDF side offers the package's themes on the document's properties, and pdf-theme
     // sets the default the previews render under: the registered theme's headings reach the kernel.
-    const documentDefinition = element.pdfMode!.designer?.builderOptions.componentDefinitions?.find((definition) => definition.type === "pdf-document");
+    const documentDefinition = element.pdfMode!.designer?.builderOptions.componentDefinitions?.find(
+      (definition) => definition.type === "pdf-document"
+    );
     const themeField = documentDefinition?.propertyEditor?.fields?.find((field) => field.id === "theme");
     expect(themeField?.type).toBe("select");
     expect(themeField?.choices?.map((choice) => choice.value)).toEqual(["", "default", "datum-plain", "acme"]);
@@ -474,7 +511,12 @@ describe("<datum-form-builder>", () => {
   });
 
   it("previews a PDF under the PDF theme the canvas binding suggests, as <datum-form> prints, until pdf-theme names one", async () => {
-    const suggesting: LiveBinding = { id: "wc-builder-pdf-suggests", label: "Suggests", components: {}, pdfTheme: "acme" };
+    const suggesting: LiveBinding = {
+      id: "wc-builder-pdf-suggests",
+      label: "Suggests",
+      components: {},
+      pdfTheme: "acme"
+    };
     bindings.register(suggesting);
     const element = mount((el) => {
       el.definition = sampleDefinition();
@@ -483,7 +525,11 @@ describe("<datum-form-builder>", () => {
     const renders: unknown[] = [];
     element.pdfSupport = { provider: fakeProvider(renders) };
     element.mode = "pdf";
-    await until(() => element.builder!.shadowRoot!.querySelector("datum-builder-overview")?.shadowRoot?.querySelector("[data-overview-pdf-none]"));
+    await until(() =>
+      element
+        .builder!.shadowRoot!.querySelector("datum-builder-overview")
+        ?.shadowRoot?.querySelector("[data-overview-pdf-none]")
+    );
     // Datum's binding suggests nothing: the engine's own look.
     expect((await element.pdfMode!.renderPdf()).themeId).toBe("datum-pdf");
     // A binding picked after the mode was built counts on the next preview.
@@ -502,7 +548,11 @@ describe("<datum-form-builder>", () => {
     const element = mount();
     await ready(element);
     const inner = element.builder!;
-    const shellItems = (): HTMLElement[] => [...inner.shadowRoot!.querySelectorAll<HTMLElement>("[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])")];
+    const shellItems = (): HTMLElement[] => [
+      ...inner.shadowRoot!.querySelectorAll<HTMLElement>(
+        "[data-strip] [data-panel]:not([hidden]):not([data-out-of-workspace])"
+      )
+    ];
     const deepActive = (): Element | null => {
       let active: Element | null = document.activeElement;
       while (active?.shadowRoot?.activeElement) {
@@ -532,7 +582,12 @@ describe("<datum-form-builder>", () => {
     panel.dataset.panel = "host-sources";
     panel.hidden = true;
     inner.append(skipped, item, panel);
-    await until(() => inner.shadowRoot!.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]')!.assignedElements({ flatten: true }).length === 2);
+    await until(
+      () =>
+        inner
+          .shadowRoot!.querySelector<HTMLSlotElement>('[data-strip] slot[name="strip"]')!
+          .assignedElements({ flatten: true }).length === 2
+    );
 
     // Down from the shell's last item reaches the host's, past the hidden one, and Up comes
     // back; Down from the host's, the strip's last, wraps round to the shell's first.
@@ -573,7 +628,8 @@ describe("<datum-form-builder load-fonts>", () => {
   });
 
   it("links the builder's own faces once, and nothing else: the canvas form takes its sheets from a binding's assets", async () => {
-    const faces = () => document.head.querySelectorAll('link[data-datum-builder-font$="/builder-fonts/builder-fonts.css"]');
+    const faces = () =>
+      document.head.querySelectorAll('link[data-datum-builder-font$="/builder-fonts/builder-fonts.css"]');
     const all = () => document.head.querySelectorAll("link[data-datum-builder-font]");
     const plain = mount((el) => {
       el.definition = sampleDefinition();

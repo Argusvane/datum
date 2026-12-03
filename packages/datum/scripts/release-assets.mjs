@@ -23,7 +23,16 @@
 //   DATUM_SOURCE_MAPS=1 npm run build && node scripts/release-assets.mjs --out ../../release-assets
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,7 +47,10 @@ const repo = join(root, "..", "..");
 const tar = (archive, args) => execFileSync("tar", ["-czf", archive, ...args], { stdio: "inherit" });
 
 /** The names of the source maps in `dist`, sorted. */
-export const mapsOf = (dist) => readdirSync(dist).filter((name) => name.endsWith(".map")).sort();
+export const mapsOf = (dist) =>
+  readdirSync(dist)
+    .filter((name) => name.endsWith(".map"))
+    .sort();
 
 /**
  * Writes the repository LICENSE and the package's NOTICE into `into`: the two files every archive carries at its root.
@@ -54,13 +66,24 @@ export function stageLegal({ packageRoot, repoRoot, into, assets }) {
 export function archiveMaps({ packageRoot, repoRoot, out, version }) {
   const dist = join(packageRoot, "dist");
   const maps = mapsOf(dist);
-  const licences = readdirSync(dist).filter((name) => name.endsWith(".LICENSE.txt")).sort();
+  const licences = readdirSync(dist)
+    .filter((name) => name.endsWith(".LICENSE.txt"))
+    .sort();
   const scratch = mkdtempSync(join(tmpdir(), "datum-release-assets-"));
   try {
     // The maps archive holds the maps and the bundles' licence texts only: no font or data file, so none of their licences.
     stageLegal({ packageRoot, repoRoot, into: scratch, assets: false });
     // LICENSE and NOTICE come from the scratch folder and sit at the archive root; the names after the second -C are files of dist.
-    tar(join(out, `datum-sourcemaps-${version}.tar.gz`), ["-C", scratch, "LICENSE", "NOTICE", "-C", dist, ...maps, ...licences]);
+    tar(join(out, `datum-sourcemaps-${version}.tar.gz`), [
+      "-C",
+      scratch,
+      "LICENSE",
+      "NOTICE",
+      "-C",
+      dist,
+      ...maps,
+      ...licences
+    ]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -71,7 +94,16 @@ export function archiveBundles({ packageRoot, repoRoot, out, version }) {
   const scratch = mkdtempSync(join(tmpdir(), "datum-release-assets-"));
   try {
     stageLegal({ packageRoot, repoRoot, into: scratch, assets: true });
-    tar(join(out, `datum-bundles-${version}.tar.gz`), ["-C", join(packageRoot, "dist"), "--exclude=./types", ".", "-C", scratch, "LICENSE", "NOTICE"]);
+    tar(join(out, `datum-bundles-${version}.tar.gz`), [
+      "-C",
+      join(packageRoot, "dist"),
+      "--exclude=./types",
+      ".",
+      "-C",
+      scratch,
+      "LICENSE",
+      "NOTICE"
+    ]);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -101,7 +133,9 @@ function main() {
   archiveMaps({ packageRoot: root, repoRoot: repo, out, version });
 
   const stripped = stripSourceMaps(dist);
-  console.log(`release-assets: ${stripped.maps} source maps archived, then removed, and ${stripped.scripts} mapping comments removed from dist`);
+  console.log(
+    `release-assets: ${stripped.maps} source maps archived, then removed, and ${stripped.scripts} mapping comments removed from dist`
+  );
   execFileSync(process.execPath, [join(root, "scripts", "feature-files.mjs")], { stdio: "inherit" });
   // The hashes of the files as they ship, without the mapping comments: beside dist in the package, and
   // beside the archives.
@@ -113,7 +147,12 @@ function main() {
   const sums = readdirSync(out)
     .filter((name) => name.endsWith(".tar.gz"))
     .sort()
-    .map((name) => `${createHash("sha256").update(readFileSync(join(out, name))).digest("hex")}  ${name}`);
+    .map(
+      (name) =>
+        `${createHash("sha256")
+          .update(readFileSync(join(out, name)))
+          .digest("hex")}  ${name}`
+    );
   writeFileSync(join(out, "SHA256SUMS"), `${sums.join("\n")}\n`);
   console.log(`release-assets: wrote ${sums.length} archives to ${out}`);
 }

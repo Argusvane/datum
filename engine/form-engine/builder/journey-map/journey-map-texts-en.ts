@@ -72,8 +72,10 @@ export const JOURNEY_MAP_EN = {
   "journey.map.end.aria.empty": "End: the journey has no steps, so nothing can be submitted.",
   "journey.map.end.aria.failing": "End: every path stops at an exit step, so the journey can never be submitted.",
   "journey.map.end.aria.submits": "End: the journey submits here.",
-  "journey.map.label": "Journey map of “{name}”: {pages}{exits}. Tab to a step; arrow keys move between steps and their ways out; Enter selects.",
-  "journey.map.label.readOnly": "Journey map of “{name}”: {pages}{exits}. Tab to a step; arrow keys move between steps and their ways out.",
+  "journey.map.label":
+    "Journey map of “{name}”: {pages}{exits}. Tab to a step; arrow keys move between steps and their ways out; Enter selects.",
+  "journey.map.label.readOnly":
+    "Journey map of “{name}”: {pages}{exits}. Tab to a step; arrow keys move between steps and their ways out.",
   "journey.map.label.exits": ", {exits}",
   "journey.map.pages.one": "{count} step",
   "journey.map.pages.other": "{count} steps",
@@ -146,4 +148,5 @@ export const JOURNEY_MAP_EN = {
   "journey.map.fail.selection": "The journey map could not follow the selection"
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(JOURNEY_MAP_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(JOURNEY_MAP_EN);

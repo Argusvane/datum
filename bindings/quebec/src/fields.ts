@@ -55,7 +55,25 @@ import type {
 } from "../../../engine/form-engine/render/live/contract.js";
 import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
 import type { TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
-import { addDescribedBy, cls, describeGroup, describeText, keepGroup, description, errorText, esc, formError, hasClass, keepIds, labelText, notices, readOnlyGuard, readyWhen, sizeOf, type Lit } from "./shared.js";
+import {
+  addDescribedBy,
+  cls,
+  describeGroup,
+  describeText,
+  keepGroup,
+  description,
+  errorText,
+  esc,
+  formError,
+  hasClass,
+  keepIds,
+  labelText,
+  notices,
+  readOnlyGuard,
+  readyWhen,
+  sizeOf,
+  type Lit
+} from "./shared.js";
 
 /**
  * What every field of this binding answers about the capabilities the toolkit offers around a field.
@@ -71,13 +89,16 @@ import { addDescribedBy, cls, describeGroup, describeText, keepGroup, descriptio
 const COMMON = { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded" } as const;
 
 /** The control inside a `qc-textfield`, the one the toolkit wraps. */
-const boxOf = (field: HTMLElement): HTMLInputElement | HTMLTextAreaElement | null => field.querySelector<HTMLInputElement | HTMLTextAreaElement>("qc-textfield > input, qc-textfield > textarea");
+const boxOf = (field: HTMLElement): HTMLInputElement | HTMLTextAreaElement | null =>
+  field.querySelector<HTMLInputElement | HTMLTextAreaElement>("qc-textfield > input, qc-textfield > textarea");
 
 /** The `<fieldset>` a `qc-choice-group` draws in its own shadow root: the group the options belong to. */
-const groupOf = (field: HTMLElement): HTMLElement | null => field.querySelector("qc-choice-group")?.shadowRoot?.querySelector<HTMLElement>("fieldset") ?? null;
+const groupOf = (field: HTMLElement): HTMLElement | null =>
+  field.querySelector("qc-choice-group")?.shadowRoot?.querySelector<HTMLElement>("fieldset") ?? null;
 
 /** A text field has drawn when the toolkit has put its `aria-invalid` on the box (its effect has run). */
-const textDrawn = (host: Element): boolean => host.querySelector("input, textarea")?.hasAttribute("aria-invalid") === true;
+const textDrawn = (host: Element): boolean =>
+  host.querySelector("input, textarea")?.hasAttribute("aria-invalid") === true;
 
 export function createFields(lit: Lit, datum: LiveBinding) {
   const { html, live, ifDefined, nothing } = lit;
@@ -108,7 +129,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     }
   });
 
-  const spellcheck = (value: boolean | undefined): string | undefined => (value === undefined ? undefined : String(value));
+  const spellcheck = (value: boolean | undefined): string | undefined =>
+    value === undefined ? undefined : String(value);
 
   // ── The count and its limit sentence ───────────────────────────────────────────────────────
 
@@ -275,7 +297,12 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   // ── qc-choice-group: radios and checkboxes ─────────────────────────────────────────────────
 
   /** One option as the toolkit writes it: `label > input + span`; in selection-button mode the span is a `.qc-tile`. */
-  const option = (s: RadioFieldState | CheckboxesFieldState, type: "radio" | "checkbox", item: ChoiceOption, change: (event: Event) => void): View => {
+  const option = (
+    s: RadioFieldState | CheckboxesFieldState,
+    type: "radio" | "checkbox",
+    item: ChoiceOption,
+    change: (event: Event) => void
+  ): View => {
     const tile = hasClass(s, "qc-selection-button") || hasClass(s, "qc-selection-button-inline");
     const compact = hasClass(s, "qc-compact") || tile;
     const hint = item.hint !== undefined && item.hint !== "" ? item.hint : undefined;
@@ -291,14 +318,20 @@ export function createFields(lit: Lit, datum: LiveBinding) {
         ?disabled=${s.disabled}
         @change=${change}
       /><span class=${tile ? "qc-tile" : nothing}
-        >${tile
-          ? html`<span class="qc-tile-text">${item.label}</span>${hint !== undefined ? html`<span id=${ifDefined(item.hintId)} class="qc-tile-description">${hint}</span>` : nothing}`
-          : html`${item.label}${hint !== undefined ? html`<span id=${ifDefined(item.hintId)} class="qc-description datum-qc-option-hint">${hint}</span>` : nothing}`}</span
+        >${
+          tile
+            ? html`<span class="qc-tile-text">${item.label}</span>${hint !== undefined ? html`<span id=${ifDefined(item.hintId)} class="qc-tile-description">${hint}</span>` : nothing}`
+            : html`${item.label}${hint !== undefined ? html`<span id=${ifDefined(item.hintId)} class="qc-description datum-qc-option-hint">${hint}</span>` : nothing}`
+        }</span
       ></label
     >`;
   };
 
-  const choiceGroup = (s: RadioFieldState | CheckboxesFieldState, type: "radio" | "checkbox", change: (event: Event) => void): TemplateResult =>
+  const choiceGroup = (
+    s: RadioFieldState | CheckboxesFieldState,
+    type: "radio" | "checkbox",
+    change: (event: Event) => void
+  ): TemplateResult =>
     html`<qc-choice-group
         name=${s.name}
         legend=${esc(s.label)}
@@ -316,10 +349,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
    * toolkit's shadow tree, so the fieldset it draws names it by element reflection (shared.ts).
    */
   const describeChoice = (field: HTMLElement, s: RadioFieldState | CheckboxesFieldState): void =>
-    describeGroup(field, groupOf(field), { ids: [s.hint !== undefined && s.hint !== "" ? s.hintId : undefined, s.noticeId], text: { hint: s.hint, errors: [...s.errors, ...s.notices.map((notice) => notice.message)] } });
-  const connectChoice = (field: HTMLElement): (() => void) => keepGroup(field, () => field.querySelector("qc-choice-group"));
+    describeGroup(field, groupOf(field), {
+      ids: [s.hint !== undefined && s.hint !== "" ? s.hintId : undefined, s.noticeId],
+      text: { hint: s.hint, errors: [...s.errors, ...s.notices.map((notice) => notice.message)] }
+    });
+  const connectChoice = (field: HTMLElement): (() => void) =>
+    keepGroup(field, () => field.querySelector("qc-choice-group"));
 
-  const choiceDrawn = (host: Element): boolean => host.shadowRoot?.querySelector("fieldset") != null && host.querySelectorAll("input").length > 0;
+  const choiceDrawn = (host: Element): boolean =>
+    host.shadowRoot?.querySelector("fieldset") != null && host.querySelectorAll("input").length > 0;
 
   const radio: FieldAdapter<RadioFieldState> = {
     kind: "field",
@@ -337,7 +375,10 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     after: describeChoice,
     connect: connectChoice,
     // The checked radio, else the first: where a summary link to a group lands.
-    focusTarget: (field) => field.querySelector<HTMLElement>('qc-choice-group input[type="radio"]:checked, qc-choice-group input[type="radio"]'),
+    focusTarget: (field) =>
+      field.querySelector<HTMLElement>(
+        'qc-choice-group input[type="radio"]:checked, qc-choice-group input[type="radio"]'
+      ),
     ready: readyWhen("qc-choice-group", choiceDrawn)
   };
 
@@ -350,12 +391,20 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       choiceGroup(s, "checkbox", (event) => {
         // The values chosen, read from the boxes as they stand: one change may follow another before a draw.
         const group = (event.currentTarget as HTMLElement).closest("qc-choice-group");
-        on.input(Array.from(group?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked') ?? [], (box) => box.value));
+        on.input(
+          Array.from(
+            group?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked') ?? [],
+            (box) => box.value
+          )
+        );
         on.commit();
       }),
     after: describeChoice,
     connect: connectChoice,
-    focusTarget: (field) => field.querySelector<HTMLElement>('qc-choice-group input[type="checkbox"]:checked, qc-choice-group input[type="checkbox"]'),
+    focusTarget: (field) =>
+      field.querySelector<HTMLElement>(
+        'qc-choice-group input[type="checkbox"]:checked, qc-choice-group input[type="checkbox"]'
+      ),
     ready: readyWhen("qc-choice-group", choiceDrawn)
   };
 
@@ -402,7 +451,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const PART_SIZE = { day: "xs", month: "xs", year: "sm" } as const;
 
   const readParts = (group: Element | null): DateParts => {
-    const read = (part: Part): string => group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
+    const read = (part: Part): string =>
+      group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
     return { year: read("year"), month: read("month"), day: read("day") };
   };
 
@@ -413,7 +463,10 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     template(s, on) {
       const invalid = s.errors.length > 0;
       const report = (event: Event, interim: boolean): void => {
-        on.parts(readParts((event.currentTarget as Element).closest(".qc-formfield-row")), interim ? { interim: true } : undefined);
+        on.parts(
+          readParts((event.currentTarget as Element).closest(".qc-formfield-row")),
+          interim ? { interim: true } : undefined
+        );
       };
       // An invalid date marks the boxes that need work: those it lacks, else every box.
       const marked = (part: Part): boolean => invalid && (s.missingParts.length === 0 || s.missingParts.includes(part));
@@ -424,7 +477,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
           on.commit();
         }
       };
-      const box = (part: Part): View => html`<qc-textfield label=${esc(s.words(PART_WORD[part]))} size=${PART_SIZE[part]} ?disabled=${s.disabled} class=${marked(part) ? "datum-qc-invalid" : nothing}
+      const box = (
+        part: Part
+      ): View => html`<qc-textfield label=${esc(s.words(PART_WORD[part]))} size=${PART_SIZE[part]} ?disabled=${s.disabled} class=${marked(part) ? "datum-qc-invalid" : nothing}
         ><input
           id="${s.id}__${part}"
           name="${s.name}-${part}"
@@ -450,7 +505,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       </div>`;
     },
     // The first box the date still lacks, in the order the boxes stand: where a summary link to a date lands.
-    focusTarget: (field, s) => datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]'),
+    focusTarget: (field, s) =>
+      datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]'),
     ready: readyWhen("qc-textfield", textDrawn)
   };
 

@@ -52,7 +52,7 @@ export function nestedObject(depth: number, leaf: Json, key = "n"): Json {
 export const parsed = (text: string): Json => JSON.parse(text) as Json;
 
 type Node = Record<string, unknown>;
-const contentOf = (root: Node): Node[] => ((root["children"] as { content: Node[] }).content);
+const contentOf = (root: Node): Node[] => (root["children"] as { content: Node[] }).content;
 
 /** Appends components to the form root's content. */
 export const addComponents =
@@ -76,7 +76,12 @@ export const compose =
   (root) =>
     builders.reduce((current, build) => build(current), root);
 
-export const textNode = (id: string, configuration: Node = {}, rules?: Node): Node => ({ id, type: "text", configuration, ...(rules !== undefined ? { rules } : {}) });
+export const textNode = (id: string, configuration: Node = {}, rules?: Node): Node => ({
+  id,
+  type: "text",
+  configuration,
+  ...(rules !== undefined ? { rules } : {})
+});
 
 export const selectNode = (id: string, values: string[], configuration: Node = {}): Node => ({
   id,

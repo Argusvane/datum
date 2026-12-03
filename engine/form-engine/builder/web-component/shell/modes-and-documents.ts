@@ -71,7 +71,10 @@ export function addMode(shell: ShellInternals, mode: BuilderMode, options: { bef
         if (mode === shell.activeMode && before > 0 && count === 0 && !shell.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
           // Back to the mode's overview, which says there are none and offers New.
           // Focus on the Delete pressed, or already dropped with its menu, lands on the overview.
-          const focusHere = deepActiveElement(shell) !== undefined || document.activeElement === null || document.activeElement === document.body;
+          const focusHere =
+            deepActiveElement(shell) !== undefined ||
+            document.activeElement === null ||
+            document.activeElement === document.body;
           shell.returningToOverview = workspaceForMode(mode.id) === shell.workspaceValue;
           returnToForm(shell, mode);
           renderDocuments(shell);
@@ -216,7 +219,12 @@ export function setMode(shell: ShellInternals, id: string): boolean {
   }
   // A designer with nothing to design opens on its overview instead, which offers New.
   const workspace = workspaceForMode(id);
-  if (workspace && mode.documents && mode.documents.list().length === 0 && !shell.hiddenModes.has(PRIMARY_BUILDER_MODE)) {
+  if (
+    workspace &&
+    mode.documents &&
+    mode.documents.list().length === 0 &&
+    !shell.hiddenModes.has(PRIMARY_BUILDER_MODE)
+  ) {
     return shell.setWorkspace(workspace);
   }
   return shell.activeMode.controller.requestLeave(() => {
@@ -291,7 +299,12 @@ export function addDocument(shell: ShellInternals, mode: BuilderMode, kind?: str
  * page's mode. Only the mode's overlays and styles go up for it. The designer opens on the
  * document made; a flow left with nothing made leaves the overview as it was.
  */
-export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, anchor: HTMLElement | undefined, kind?: string): Promise<void> {
+export async function addFromOverview(
+  shell: ShellInternals,
+  mode: BuilderMode,
+  anchor: HTMLElement | undefined,
+  kind?: string
+): Promise<void> {
   const documents = mode.documents;
   if (!documents?.add) {
     return;
@@ -300,7 +313,10 @@ export async function addFromOverview(shell: ShellInternals, mode: BuilderMode, 
     void documents.add(anchor, kind);
     return;
   }
-  const ticket = hold(registered(shell, mode), holds(() => mode !== shell.activeMode));
+  const ticket = hold(
+    registered(shell, mode),
+    holds(() => mode !== shell.activeMode)
+  );
   try {
     await documents.prepareAdd?.();
   } catch {
@@ -476,7 +492,10 @@ export function modeTabLabel(shell: ShellInternals, mode: BuilderMode): string {
   const drafted = controller.draftProperty(controller.rootId(), "title");
   const title =
     typeof drafted === "string" && drafted.length > 0
-      ? resolveText(drafted, addressOf.form("title"), controller.currentLocale(), { translations: controller.translations(), catalog: controller.translationCatalog() })
+      ? resolveText(drafted, addressOf.form("title"), controller.currentLocale(), {
+          translations: controller.translations(),
+          catalog: controller.translationCatalog()
+        })
       : "";
   return title.trim().length > 0 ? title.trim() : modeLabel(shell, mode);
 }
@@ -499,7 +518,9 @@ export function renderDocuments(shell: ShellInternals): void {
   // A page that lays out its own switch (showModeSwitch off) still gets the way back out of a designer: only the document's face goes.
   const backOnly = hidden && !!active && isDesignerWorkspace(shell.workspaceValue) && !onOverview(shell);
   const documents = active?.document ? active.mode.documents : undefined;
-  const hasOptions = !!documents && !!(documents.rename || documents.duplicate || documents.remove || documents.setDefault || documents.move);
+  const hasOptions =
+    !!documents &&
+    !!(documents.rename || documents.duplicate || documents.remove || documents.setDefault || documents.move);
   /*
    * The form's label carries the form's title, so this runs on every controller change —
    * every keystroke of a property edit among them. Repaint only when something the label
@@ -512,7 +533,13 @@ export function renderDocuments(shell: ShellInternals): void {
     hasOptions,
     shell.renaming ? [shell.renaming.mode.id, shell.renaming.id] : null,
     active
-      ? [active.mode.id, active.document?.id ?? null, active.document?.label ?? modeTabLabel(shell, active.mode), active.document?.isDefault ?? null, active.document?.badge ?? null]
+      ? [
+          active.mode.id,
+          active.document?.id ?? null,
+          active.document?.label ?? modeTabLabel(shell, active.mode),
+          active.document?.isDefault ?? null,
+          active.document?.badge ?? null
+        ]
       : null,
     shell.textLocaleValue ?? null
   ]);
@@ -525,7 +552,11 @@ export function renderDocuments(shell: ShellInternals): void {
   wrap.hidden = hidden;
   const activeLabel = active ? (active.document?.label ?? modeTabLabel(shell, active.mode)) : "";
   // Rename edits the document on the page (the menu is its), in the label's place.
-  const renaming = !!shell.renaming && !!active?.document && shell.renaming.mode === active.mode && shell.renaming.id === active.document.id;
+  const renaming =
+    !!shell.renaming &&
+    !!active?.document &&
+    shell.renaming.mode === active.mode &&
+    shell.renaming.id === active.document.id;
   if (shell.renaming && !renaming) {
     shell.renaming = undefined;
   }
@@ -533,15 +564,23 @@ export function renderDocuments(shell: ShellInternals): void {
     closeDocumentMenu(shell);
   }
   // The words for the document on the page are its mode's: "Layout name", "Journey options" — or the document's own word.
-  const activeNoun = capitalized(active ? documentNoun(active.mode, active.document, shell.words) : shell.words.text("shell.doc.noun"));
+  const activeNoun = capitalized(
+    active ? documentNoun(active.mode, active.document, shell.words) : shell.words.text("shell.doc.noun")
+  );
   // A mode with no document yet is named by its label alone ("Journeys"): there is no document to have a kind.
-  const kind = active && (active.document || active.mode.id === PRIMARY_BUILDER_MODE) ? documentKind(active.mode, active.document, shell.words) : "";
+  const kind =
+    active && (active.document || active.mode.id === PRIMARY_BUILDER_MODE)
+      ? documentKind(active.mode, active.document, shell.words)
+      : "";
   // A badge that only repeats the kind (say, a "Journey" badge on a journey) is said once, as the kind.
   const badge = active?.document?.badge?.trim();
-  const badges = [...(active?.document?.isDefault === true ? [shell.words.text("shell.doc.default")] : []), ...(badge && badge !== kind ? [badge] : [])];
+  const badges = [
+    ...(active?.document?.isDefault === true ? [shell.words.text("shell.doc.default")] : []),
+    ...(badge && badge !== kind ? [badge] : [])
+  ];
   const inner = `<span class="document-face-name" data-document-picker-name title="${escapeHtml(activeLabel)}">${escapeHtml(activeLabel)}</span>${kind ? `<span class="document-face-type" data-document-kind title="${escapeHtml(kind)}">${escapeHtml(kind)}</span>` : ""}${badges
-      .map((badge) => `<span class="document-face-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`)
-      .join("")}`;
+    .map((badge) => `<span class="document-face-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span>`)
+    .join("")}`;
   const open = shell.documentMenuOpener === "menu" && !documentMenuEl(shell).hidden;
   wrap.innerHTML = renaming
     ? `<input class="document-rename" data-document-rename value="${escapeHtml(activeLabel)}" aria-label="${escapeHtml(shell.words.text("shell.doc.name", { noun: activeNoun }))}" />`
@@ -597,13 +636,34 @@ export function toggleDocumentMenu(shell: ShellInternals): void {
   menu.innerHTML = [
     documents.rename ? item("rename", escapeHtml(shell.words.text("shell.doc.rename"))) : "",
     documents.duplicate ? item("duplicate", escapeHtml(shell.words.text("shell.doc.duplicate"))) : "",
-    documents.move ? item("move-up", escapeHtml(shell.words.text("shell.doc.moveUp")), place <= 0, placeNote ? "document-place-note" : undefined) : "",
-    documents.move ? item("move-down", escapeHtml(shell.words.text("shell.doc.moveDown")), place < 0 || place >= count - 1, placeNote ? "document-place-note" : undefined) : "",
-    documents.setDefault ? item("default", escapeHtml(shell.words.text("shell.doc.setDefault")), active.document.isDefault === true) : "",
+    documents.move
+      ? item(
+          "move-up",
+          escapeHtml(shell.words.text("shell.doc.moveUp")),
+          place <= 0,
+          placeNote ? "document-place-note" : undefined
+        )
+      : "",
+    documents.move
+      ? item(
+          "move-down",
+          escapeHtml(shell.words.text("shell.doc.moveDown")),
+          place < 0 || place >= count - 1,
+          placeNote ? "document-place-note" : undefined
+        )
+      : "",
+    documents.setDefault
+      ? item("default", escapeHtml(shell.words.text("shell.doc.setDefault")), active.document.isDefault === true)
+      : "",
     documents.remove ? item("remove", escapeHtml(shell.words.text("shell.doc.delete"))) : "",
     placeNote
   ].join("");
-  menu.setAttribute("aria-label", shell.words.text("shell.doc.options", { noun: capitalized(documentNoun(active.mode, active.document, shell.words)) }));
+  menu.setAttribute(
+    "aria-label",
+    shell.words.text("shell.doc.options", {
+      noun: capitalized(documentNoun(active.mode, active.document, shell.words))
+    })
+  );
   menu.hidden = false;
   shell.documentMenuOpener = "menu";
   shell.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.setAttribute("aria-expanded", "true");
@@ -671,7 +731,13 @@ export function runDocumentAction(shell: ShellInternals, button: HTMLElement): v
         const menu = documentMenuEl(shell);
         menu.removeAttribute("role");
         menu.removeAttribute("aria-label");
-        menu.innerHTML = removeNoteHtml(shell, mode, active.document, "data-document-action=\"remove\"", "data-document-remove-keep");
+        menu.innerHTML = removeNoteHtml(
+          shell,
+          mode,
+          active.document,
+          'data-document-action="remove"',
+          "data-document-remove-keep"
+        );
         menu.querySelector<HTMLElement>("[data-document-remove-keep]")?.focus();
         return;
       }
@@ -685,7 +751,13 @@ export function runDocumentAction(shell: ShellInternals, button: HTMLElement): v
 }
 
 /** The inline confirmation of a document's removal: what goes, then Cancel and Delete (the second carries `data-confirm`). */
-export function removeNoteHtml(shell: ShellInternals, mode: BuilderMode, document: BuilderDocument, deleteAttribute: string, keepAttribute: string): string {
+export function removeNoteHtml(
+  shell: ShellInternals,
+  mode: BuilderMode,
+  document: BuilderDocument,
+  deleteAttribute: string,
+  keepAttribute: string
+): string {
   const title = escapeHtml(shell.words.text("shell.doc.deleteNamed", { name: document.label }));
   return `<div class="note confirm" data-tone="warning" role="group" aria-label="${title}" aria-describedby="doc-remove-why" data-remove-note>
         <p><strong>${title}</strong></p>
@@ -703,9 +775,10 @@ export function removeNoteHtml(shell: ShellInternals, mode: BuilderMode, documen
  */
 export function focusDocumentLabel(shell: ShellInternals): void {
   const target = shell.phone
-    ? [shell.rootNode.querySelector<HTMLElement>("[data-document-back]"), shell.rootNode.querySelector<HTMLElement>("[data-menu-open]")].find(
-        (candidate): candidate is HTMLElement => !!candidate && shownDeep(shell, candidate)
-      )
+    ? [
+        shell.rootNode.querySelector<HTMLElement>("[data-document-back]"),
+        shell.rootNode.querySelector<HTMLElement>("[data-menu-open]")
+      ].find((candidate): candidate is HTMLElement => !!candidate && shownDeep(shell, candidate))
     : (shell.rootNode.querySelector<HTMLElement>("button[data-document-face]") ?? undefined);
   target?.focus({ preventScroll: true });
 }
@@ -740,7 +813,11 @@ export function reflectMode(shell: ShellInternals): void {
   const designer = workspaceForMode(shell.activeMode.id);
   if (designer && shell.workspaceValue !== designer) {
     enterWorkspace(shell, designer, { fromMode: true });
-  } else if (shell.activeMode.id === PRIMARY_BUILDER_MODE && isDesignerWorkspace(shell.workspaceValue) && !shell.returningToOverview) {
+  } else if (
+    shell.activeMode.id === PRIMARY_BUILDER_MODE &&
+    isDesignerWorkspace(shell.workspaceValue) &&
+    !shell.returningToOverview
+  ) {
     enterWorkspace(shell, formWorkspaceToReturn(shell), { fromMode: true });
   }
   shell.returningToOverview = false;
@@ -805,7 +882,11 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
       shell.activating = undefined;
       setDocumentFaceBusy(shell, false);
       shell.dispatchEvent(
-        new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", { detail: { mode: mode.id, error }, bubbles: true, composed: true })
+        new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", {
+          detail: { mode: mode.id, error },
+          bubbles: true,
+          composed: true
+        })
       );
     }
     // Its `activate` may have run some way, or all the way before the document failed.
@@ -866,7 +947,11 @@ export async function moveToDocument(shell: ShellInternals, mode: BuilderMode, d
     if (ticket()) {
       setDocumentFaceBusy(shell, false);
       shell.dispatchEvent(
-        new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", { detail: { mode: mode.id, error }, bubbles: true, composed: true })
+        new CustomEvent<BuilderModeErrorDetail>("builder-mode-error", {
+          detail: { mode: mode.id, error },
+          bubbles: true,
+          composed: true
+        })
       );
     }
     return;

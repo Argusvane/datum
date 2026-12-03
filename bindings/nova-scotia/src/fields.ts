@@ -82,7 +82,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   /** The asterisk of a required field, the form's `required` word with its title. */
   const requiredMark = (s: Pick<FieldState, "required" | "words">): View => {
     const mark = s.required ? s.words("required") : "";
-    return mark === "" ? nothing : html` <abbr title=${s.words("requiredTitle")} class="datum-ns-required">${mark}</abbr>`;
+    return mark === ""
+      ? nothing
+      : html` <abbr title=${s.words("requiredTitle")} class="datum-ns-required">${mark}</abbr>`;
   };
 
   const label = (s: FieldState): View =>
@@ -93,11 +95,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     html`<legend id=${s.labelId} class=${cls("control-label", s.hideLabel && "sr-only")}>${s.label}${requiredMark(s)}</legend>`;
 
   const hint = (s: FieldState): View =>
-    s.hint !== undefined && s.hint !== "" ? html`<div id=${ifDefined(s.hintId)} class="help-block">${s.hint}</div>` : nothing;
+    s.hint !== undefined && s.hint !== ""
+      ? html`<div id=${ifDefined(s.hintId)} class="help-block">${s.hint}</div>`
+      : nothing;
 
   /** A journey page's line saying the value is worked out from other answers: the library's help block, under the id `describedBy` names after the hint. */
   const workedOut = (s: FieldState): View =>
-    s.workedOut !== undefined && s.workedOutId !== undefined ? html`<div id=${s.workedOutId} class="help-block" data-worked-out>${s.workedOut}</div>` : nothing;
+    s.workedOut !== undefined && s.workedOutId !== undefined
+      ? html`<div id=${s.workedOutId} class="help-block" data-worked-out>${s.workedOut}</div>`
+      : nothing;
 
   const hiddenPrefix = (s: FieldState): View => {
     const prefix = s.words("errorPrefix");
@@ -106,7 +112,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   /** The library's error: a help block under the control (the group carries `has-error`). */
   const error = (s: FieldState): View =>
-    s.errors.length === 0 || s.errorId === undefined ? nothing : html`<div id=${s.errorId} class="help-block">${hiddenPrefix(s)}${s.errors.join("; ")}</div>`;
+    s.errors.length === 0 || s.errorId === undefined
+      ? nothing
+      : html`<div id=${s.errorId} class="help-block">${hiddenPrefix(s)}${s.errors.join("; ")}</div>`;
 
   /** The same message in a group of choices: the glyph the library puts beside a control goes in front of the words. */
   const choiceError = (s: FieldState): View =>
@@ -114,7 +122,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       ? nothing
       : html`<div id=${s.errorId} class="help-block datum-ns-choice-error"><i class="fa fa-exclamation-circle" aria-hidden="true"></i>${hiddenPrefix(s)}${s.errors.join("; ")}</div>`;
 
-  const warned = (s: FieldState): boolean => s.errors.length === 0 && s.notices.some((notice) => notice.severity === "warning");
+  const warned = (s: FieldState): boolean =>
+    s.errors.length === 0 && s.notices.some((notice) => notice.severity === "warning");
 
   /** The glyph beside a control: the library draws one for an error and for a warning. */
   const glyph = (s: FieldState): View =>
@@ -133,7 +142,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     s.notices.length === 0 || s.noticeId === undefined
       ? nothing
       : html`<div id=${s.noticeId} data-notices>${s.notices.map(
-          (notice) => html`<div class=${cls("help-block", "datum-ns-notice", `datum-ns-notice--${notice.severity}`)} data-severity=${notice.severity}><i class=${notice.severity === "warning" ? "fa fa-exclamation-triangle" : "fa fa-info-circle"} aria-hidden="true"></i><span class="sr-only">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</div>`
+          (notice) =>
+            html`<div class=${cls("help-block", "datum-ns-notice", `datum-ns-notice--${notice.severity}`)} data-severity=${notice.severity}><i class=${notice.severity === "warning" ? "fa fa-exclamation-triangle" : "fa fa-info-circle"} aria-hidden="true"></i><span class="sr-only">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</div>`
         )}</div>`;
 
   /**
@@ -168,7 +178,17 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     name: "nova-scotia-text",
     // The library's input group, help block, warning colour and glyphs draw these; it has no tooltip or loading pattern.
     // The count is a help block with the renderer counting and announcing (`countsCharacters: "renderer"`).
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -207,7 +227,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const textarea: FieldAdapter<TextareaFieldState> = {
     kind: "field",
     name: "nova-scotia-textarea",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -251,7 +279,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const number: FieldAdapter<NumberFieldState> = {
     kind: "field",
     name: "nova-scotia-number",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -289,7 +326,11 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     // The text is written here, not bound: Chrome redraws a number box from its number when the value is written, which drops the "." or "-" typed on the way to "12.5". The value is set only when the box does not already stand for the stored number.
     after(field, s) {
       const box = field.querySelector<HTMLInputElement>("input");
-      if (box && box.value !== s.value && !(s.value !== "" && box.value.trim() !== "" && Number(box.value) === Number(s.value))) {
+      if (
+        box &&
+        box.value !== s.value &&
+        !(s.value !== "" && box.value.trim() !== "" && Number(box.value) === Number(s.value))
+      ) {
         box.value = s.value;
       }
     }
@@ -327,7 +368,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   // ── Radios and checkboxes ──────────────────────────────────────────────────────────────────
 
   const optionHint = (option: ChoiceOption): View =>
-    option.hint !== undefined && option.hintId !== undefined ? html`<div id=${option.hintId} class="help-block">${option.hint}</div>` : nothing;
+    option.hint !== undefined && option.hintId !== undefined
+      ? html`<div id=${option.hintId} class="help-block">${option.hint}</div>`
+      : nothing;
 
   /**
    * The fieldset a choice group draws: legend, hint, worked-out line, error, the items, notices. A
@@ -440,7 +483,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const PART_WORD = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
 
   const readParts = (group: Element | null): DateParts => {
-    const read = (part: Part): string => group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
+    const read = (part: Part): string =>
+      group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
     return { year: read("year"), month: read("month"), day: read("day") };
   };
 
@@ -450,7 +494,10 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", hideLabel: "drawn" },
     template(s, on) {
       const report = (event: Event, interim: boolean): void => {
-        on.parts(readParts((event.currentTarget as Element).closest(".datum-ns-date")), interim ? { interim: true } : undefined);
+        on.parts(
+          readParts((event.currentTarget as Element).closest(".datum-ns-date")),
+          interim ? { interim: true } : undefined
+        );
       };
       // The field is left only when focus goes out of the whole date: tabbing day to month checks nothing.
       const left = (event: FocusEvent): void => {
@@ -484,7 +531,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       </fieldset>`;
     },
     // The first box the date still lacks, else the day: Datum's own focus on part boxes, wrapped (the boxes are marked `data-value-part`, day first).
-    focusTarget: (field, s) => datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]')
+    focusTarget: (field, s) =>
+      datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]')
   };
 
   // ── Button ─────────────────────────────────────────────────────────────────────────────────
@@ -513,7 +561,13 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     }
   };
   const buttonSize = (size: string | undefined, variant: string | undefined): string | false =>
-    size === "lg" || size === "large" || variant === "start" ? "btn-lg" : size === "sm" || size === "small" ? "btn-sm" : size === "xs" ? "btn-xs" : false;
+    size === "lg" || size === "large" || variant === "start"
+      ? "btn-lg"
+      : size === "sm" || size === "small"
+        ? "btn-sm"
+        : size === "xs"
+          ? "btn-xs"
+          : false;
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

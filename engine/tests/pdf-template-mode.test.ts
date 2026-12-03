@@ -14,12 +14,50 @@ import type { PdfBindableComponent } from "../form-engine/render/pdf/pdf-compone
 import { escapeHtml } from "../form-engine/render/core/escape-html.js";
 
 const FIELDS: PdfTemplateFieldInfo[] = [
-  { name: "topmostSubform[0].Page1[0].Full_Name[0]", kind: "text", page: 1, rect: { x: 50, y: 700, width: 200, height: 20 }, readOnly: false, required: false },
-  { name: "Country", kind: "dropdown", page: 1, rect: { x: 50, y: 660, width: 120, height: 20 }, options: ["Canada", "France"], readOnly: false, required: false },
-  { name: "Subscribe", kind: "checkbox", page: 1, rect: { x: 50, y: 620, width: 14, height: 14 }, exportValues: ["Yes"], readOnly: false, required: false },
-  { name: "Contact Method", kind: "radio", page: 2, rect: { x: 50, y: 600, width: 14, height: 14 }, exportValues: ["email", "phone"], readOnly: false, required: false },
+  {
+    name: "topmostSubform[0].Page1[0].Full_Name[0]",
+    kind: "text",
+    page: 1,
+    rect: { x: 50, y: 700, width: 200, height: 20 },
+    readOnly: false,
+    required: false
+  },
+  {
+    name: "Country",
+    kind: "dropdown",
+    page: 1,
+    rect: { x: 50, y: 660, width: 120, height: 20 },
+    options: ["Canada", "France"],
+    readOnly: false,
+    required: false
+  },
+  {
+    name: "Subscribe",
+    kind: "checkbox",
+    page: 1,
+    rect: { x: 50, y: 620, width: 14, height: 14 },
+    exportValues: ["Yes"],
+    readOnly: false,
+    required: false
+  },
+  {
+    name: "Contact Method",
+    kind: "radio",
+    page: 2,
+    rect: { x: 50, y: 600, width: 14, height: 14 },
+    exportValues: ["email", "phone"],
+    readOnly: false,
+    required: false
+  },
   { name: "Print", kind: "button", page: 1, readOnly: false, required: false },
-  { name: "Office.Received", kind: "text", page: 2, rect: { x: 50, y: 40, width: 100, height: 18 }, readOnly: true, required: false }
+  {
+    name: "Office.Received",
+    kind: "text",
+    page: 2,
+    rect: { x: 50, y: 40, width: 100, height: 18 },
+    readOnly: true,
+    required: false
+  }
 ];
 
 const INSPECTION: PdfTemplateInfo = {
@@ -120,8 +158,24 @@ describe("template mode", () => {
   });
 
   it("names the template signature field the server seals, and keeps the rest of the block", () => {
-    const fields: PdfTemplateFieldInfo[] = [...FIELDS, { name: "OfficerSignature", kind: "signature", page: 2, rect: { x: 50, y: 80, width: 180, height: 40 }, readOnly: false, required: false, signed: false }];
-    const editor = createTemplateMappingEditor({ layoutId: "gov", template: TEMPLATE, inspection: { ...INSPECTION, fields }, signature: { certify: "noChanges" } });
+    const fields: PdfTemplateFieldInfo[] = [
+      ...FIELDS,
+      {
+        name: "OfficerSignature",
+        kind: "signature",
+        page: 2,
+        rect: { x: 50, y: 80, width: 180, height: 40 },
+        readOnly: false,
+        required: false,
+        signed: false
+      }
+    ];
+    const editor = createTemplateMappingEditor({
+      layoutId: "gov",
+      template: TEMPLATE,
+      inspection: { ...INSPECTION, fields },
+      signature: { certify: "noChanges" }
+    });
     expect(editor.signature()).toEqual({ certify: "noChanges" });
     expect(editor.layout().signature).toEqual({ certify: "noChanges" });
     editor.setSignatureField("OfficerSignature");
@@ -142,8 +196,12 @@ describe("template mode", () => {
     expect(html.match(/<svg /g)?.length).toBe(2);
     expect(html).toContain('viewBox="0 0 612 792"');
     // y from the top: 792 − 700 − 20 = 72.
-    expect(html).toContain('data-field="topmostSubform[0].Page1[0].Full_Name[0]" x="50.00" y="72.00" width="200.00" height="20.00"');
-    expect(html).toContain('class="datum-pdf-schematic__field datum-pdf-schematic__field--mapped" data-field="Country"');
+    expect(html).toContain(
+      'data-field="topmostSubform[0].Page1[0].Full_Name[0]" x="50.00" y="72.00" width="200.00" height="20.00"'
+    );
+    expect(html).toContain(
+      'class="datum-pdf-schematic__field datum-pdf-schematic__field--mapped" data-field="Country"'
+    );
     expect(html).not.toContain('data-field="Print"');
     expect(html).toContain("<title>Country (dropdown)</title>");
     // One page's boxes on their own, for a viewer that draws the sheet itself.
@@ -155,15 +213,37 @@ describe("template mode", () => {
   });
 
   it("adds, edits and removes areas, keeps them on the page, and puts them on the layout only when there are any", () => {
-    const editor = createTemplateMappingEditor({ layoutId: "paper", template: TEMPLATE, inspection: { ...INSPECTION, fields: [] } });
+    const editor = createTemplateMappingEditor({
+      layoutId: "paper",
+      template: TEMPLATE,
+      inspection: { ...INSPECTION, fields: [] }
+    });
     expect(editor.areas()).toEqual([]);
     expect(editor.layout()).not.toHaveProperty("areas");
 
     const first = editor.addArea({ page: 1, rect: { x: 60.004, y: 40, width: 200, height: 14 } });
-    expect(first).toEqual({ id: "area_1", page: 1, rect: { x: 60, y: 40, width: 200, height: 14 }, source: { kind: "literal", value: null } });
-    const second = editor.addArea({ page: 2, rect: { x: 600, y: 780, width: 50, height: 50 }, label: "Tick", source: { kind: "component", componentId: "subscribe" }, draw: { kind: "check" } });
+    expect(first).toEqual({
+      id: "area_1",
+      page: 1,
+      rect: { x: 60, y: 40, width: 200, height: 14 },
+      source: { kind: "literal", value: null }
+    });
+    const second = editor.addArea({
+      page: 2,
+      rect: { x: 600, y: 780, width: 50, height: 50 },
+      label: "Tick",
+      source: { kind: "component", componentId: "subscribe" },
+      draw: { kind: "check" }
+    });
     // Clamped onto the page: 612 wide, 792 tall.
-    expect(second).toEqual({ id: "area_2", label: "Tick", page: 2, rect: { x: 562, y: 742, width: 50, height: 50 }, source: { kind: "component", componentId: "subscribe" }, draw: { kind: "check" } });
+    expect(second).toEqual({
+      id: "area_2",
+      label: "Tick",
+      page: 2,
+      rect: { x: 562, y: 742, width: 50, height: 50 },
+      source: { kind: "component", componentId: "subscribe" },
+      draw: { kind: "check" }
+    });
     expect(editor.areas().map((area) => area.id)).toEqual(["area_1", "area_2"]);
 
     editor.setAreaSource("area_1", { kind: "template", text: "{{fullName}}" });
@@ -180,7 +260,12 @@ describe("template mode", () => {
       format: { kind: "text" }
     });
     editor.updateArea("area_1", { label: "", draw: { align: undefined }, format: undefined });
-    expect(editor.area("area_1")).toEqual({ id: "area_1", page: 1, rect: { x: 0, y: 40, width: 612, height: 14 }, source: { kind: "template", text: "{{fullName}}" } });
+    expect(editor.area("area_1")).toEqual({
+      id: "area_1",
+      page: 1,
+      rect: { x: 0, y: 40, width: 612, height: 14 },
+      source: { kind: "template", text: "{{fullName}}" }
+    });
     expect(editor.area("area_2")?.checkedValue).toBe("Yes");
     editor.setAreaCheckedValue("area_2", "");
     expect(editor.area("area_2")).not.toHaveProperty("checkedValue");
@@ -202,20 +287,34 @@ describe("template mode", () => {
     expect(editor.layout()).not.toHaveProperty("areas");
 
     // Seeded from a layout, the areas come back as they were.
-    const seeded = createTemplateMappingEditor({ layoutId: "paper", template: TEMPLATE, inspection: INSPECTION, areas: [second] });
+    const seeded = createTemplateMappingEditor({
+      layoutId: "paper",
+      template: TEMPLATE,
+      inspection: INSPECTION,
+      areas: [second]
+    });
     expect(seeded.areas()).toEqual([second]);
     expect(newAreaId(["area_1", "area_3"])).toBe("area_2");
   });
 
   it("makes an area a fillable field and back, keeping only the field choices that differ from the defaults", () => {
-    const editor = createTemplateMappingEditor({ layoutId: "paper", template: TEMPLATE, inspection: { ...INSPECTION, fields: [] } });
+    const editor = createTemplateMappingEditor({
+      layoutId: "paper",
+      template: TEMPLATE,
+      inspection: { ...INSPECTION, fields: [] }
+    });
     const area = editor.addArea({ page: 1, rect: { x: 10, y: 10, width: 100, height: 14 } });
     expect(editor.area(area.id)).not.toHaveProperty("field");
     editor.updateArea(area.id, { field: {} });
     expect(editor.area(area.id)?.field).toEqual({});
     editor.updateArea(area.id, { field: { name: "applicant", required: true, tooltip: "Your name" } });
     editor.updateArea(area.id, { field: { readOnly: true } });
-    expect(editor.area(area.id)?.field).toEqual({ name: "applicant", required: true, readOnly: true, tooltip: "Your name" });
+    expect(editor.area(area.id)?.field).toEqual({
+      name: "applicant",
+      required: true,
+      readOnly: true,
+      tooltip: "Your name"
+    });
     // Cleared or unticked choices leave; the field stays.
     editor.updateArea(area.id, { field: { name: "", required: false, readOnly: undefined, tooltip: "" } });
     expect(editor.area(area.id)?.field).toEqual({});
@@ -223,7 +322,12 @@ describe("template mode", () => {
     editor.updateArea(area.id, { field: null });
     expect(editor.area(area.id)).not.toHaveProperty("field");
     // Seeded from a layout, the field block comes back as it was, as a copy.
-    const seeded = createTemplateMappingEditor({ layoutId: "paper", template: TEMPLATE, inspection: INSPECTION, areas: [{ ...area, field: { name: "x" } }] });
+    const seeded = createTemplateMappingEditor({
+      layoutId: "paper",
+      template: TEMPLATE,
+      inspection: INSPECTION,
+      areas: [{ ...area, field: { name: "x" } }]
+    });
     const copy = seeded.area(area.id)!;
     copy.field!.name = "changed";
     expect(seeded.area(area.id)?.field).toEqual({ name: "x" });
@@ -231,10 +335,25 @@ describe("template mode", () => {
 
   it("clamps a rectangle onto the page, no smaller than the floor, rounded to a hundredth", () => {
     const page = { width: 612, height: 792 };
-    expect(clampAreaRect({ x: 10.004, y: 20.006, width: 100, height: 14 }, page)).toEqual({ x: 10, y: 20.01, width: 100, height: 14 });
-    expect(clampAreaRect({ x: 600, y: 700, width: 100, height: 200 }, page)).toEqual({ x: 512, y: 592, width: 100, height: 200 });
+    expect(clampAreaRect({ x: 10.004, y: 20.006, width: 100, height: 14 }, page)).toEqual({
+      x: 10,
+      y: 20.01,
+      width: 100,
+      height: 14
+    });
+    expect(clampAreaRect({ x: 600, y: 700, width: 100, height: 200 }, page)).toEqual({
+      x: 512,
+      y: 592,
+      width: 100,
+      height: 200
+    });
     expect(clampAreaRect({ x: -10, y: -10, width: 1, height: 1 }, page)).toEqual({ x: 0, y: 0, width: 4, height: 4 });
     expect(clampAreaRect({ x: 0, y: 0, width: 1, height: 1 }, page, 0)).toEqual({ x: 0, y: 0, width: 1, height: 1 });
-    expect(clampAreaRect({ x: 0, y: 0, width: 9999, height: 9999 }, page)).toEqual({ x: 0, y: 0, width: 612, height: 792 });
+    expect(clampAreaRect({ x: 0, y: 0, width: 9999, height: 9999 }, page)).toEqual({
+      x: 0,
+      y: 0,
+      width: 612,
+      height: 792
+    });
   });
 });

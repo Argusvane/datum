@@ -63,8 +63,13 @@ const shows = (form: DatumFormElement, title: string): boolean => heading(form)?
  */
 function fillDrawn(form: DatumFormElement): string[] {
   const filled: string[] = [];
-  for (const input of drawn(form)?.querySelectorAll<HTMLInputElement>("input:not([type=hidden]):not([readonly]):not([disabled])") ?? []) {
-    input.value = input.type === "number" || input.inputMode === "numeric" || input.inputMode === "decimal" ? "1200" : "ada@example.org";
+  for (const input of drawn(form)?.querySelectorAll<HTMLInputElement>(
+    "input:not([type=hidden]):not([readonly]):not([disabled])"
+  ) ?? []) {
+    input.value =
+      input.type === "number" || input.inputMode === "numeric" || input.inputMode === "decimal"
+        ? "1200"
+        : "ada@example.org";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     filled.push(input.id);
@@ -86,7 +91,12 @@ describe("demo/presentation.html", () => {
     await until(() => form.page === "details");
     const select = document.getElementById("journey") as HTMLSelectElement;
     await until(() => select.options.length === 4);
-    expect([...select.options].map((option) => option.textContent)).toEqual(["Form's choice", "Whole form", "Apply", "Public"]);
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      "Form's choice",
+      "Whole form",
+      "Apply",
+      "Public"
+    ]);
 
     form.runtime!.setValue("email", "ada@example.org");
     form.runtime!.setValue("@apply.greeting", "Ada");
@@ -153,7 +163,9 @@ describe("demo/presentation.html: a required field a presentation leaves out", (
     await until(() => form.page === "all" && drawn(form)?.querySelector("[data-journey-page-focus]") && !heading(form));
 
     const summary = (): string[] =>
-      [...(drawn(form)?.querySelectorAll<HTMLElement>("[role=alert][tabindex='-1'] li") ?? [])].map((item) => item.textContent!.trim());
+      [...(drawn(form)?.querySelectorAll<HTMLElement>("[role=alert][tabindex='-1'] li") ?? [])].map((item) =>
+        item.textContent!.trim()
+      );
     expect((await form.submit()).accepted).toBe(false);
     await until(() => summary().length === 2);
     // The engine words `required` itself, so the bare code never shows.

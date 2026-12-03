@@ -23,29 +23,51 @@ const { values: args } = parseArgs({ options: { port: { type: "string", default:
 const results = [];
 /** The host the page checks run in (both hosts catch the same faults); empty for the checks that need no page. */
 let currentHost = "";
-const expect = (name, ok, detail) => results.push({ name: currentHost ? `[${currentHost}] ${name}` : name, ok: !!ok, ...(ok ? {} : { detail }) });
+const expect = (name, ok, detail) =>
+  results.push({ name: currentHost ? `[${currentHost}] ${name}` : name, ok: !!ok, ...(ok ? {} : { detail }) });
 
 /** The last shared check of `name` the scenario recorded. */
 const lastShared = (t, name) => t.record.shared.at(-1)?.checks.find((c) => c.name === name);
 /** Whether any shared check of `name` recorded since index `from` failed. */
-const failedSince = (t, name, from) => t.record.shared.slice(from).some((s) => s.checks.some((c) => c.name === name && !c.ok));
+const failedSince = (t, name, from) =>
+  t.record.shared.slice(from).some((s) => s.checks.some((c) => c.name === name && !c.ok));
 
 // ── The reporter (no browser) ──────────────────────────────────────────────────────────────
 
 {
-  const checklist = [{ id: "AAA-01", title: "covered" }, { id: "AAA-02", title: "no scenario" }, { id: "AAA-03", title: "pending" }];
+  const checklist = [
+    { id: "AAA-01", title: "covered" },
+    { id: "AAA-02", title: "no scenario" },
+    { id: "AAA-03", title: "pending" }
+  ];
   const records = [
     { id: "a", features: ["AAA-01"], status: "pass" },
     { id: "c", features: ["AAA-03"], status: "pending", pending: "waits for phase 4" }
   ];
   const features = featureStatuses(checklist, records);
-  expect("report: a feature no scenario covers is uncovered, not pending", features.find((f) => f.id === "AAA-02")?.status === "uncovered", features);
-  expect("report: a feature whose scenarios are declared pending stays pending", features.find((f) => f.id === "AAA-03")?.status === "pending", features);
+  expect(
+    "report: a feature no scenario covers is uncovered, not pending",
+    features.find((f) => f.id === "AAA-02")?.status === "uncovered",
+    features
+  );
+  expect(
+    "report: a feature whose scenarios are declared pending stays pending",
+    features.find((f) => f.id === "AAA-03")?.status === "pending",
+    features
+  );
   const summary = summarize(records, features);
   expect("report: an uncovered feature fails a full run", runFailed(summary) === true, summary);
-  expect("report: a run narrowed by --only reports it without failing", runFailed(summary, { partial: true }) === false, summary);
+  expect(
+    "report: a run narrowed by --only reports it without failing",
+    runFailed(summary, { partial: true }) === false,
+    summary
+  );
   const covered = featureStatuses(checklist.slice(0, 1), records.slice(0, 1));
-  expect("report: a run with every feature covered and passing does not fail", runFailed(summarize(records.slice(0, 1), covered)) === false, covered);
+  expect(
+    "report: a run with every feature covered and passing does not fail",
+    runFailed(summarize(records.slice(0, 1), covered)) === false,
+    covered
+  );
 }
 
 // ── The runner's exit when nothing runs (no browser: it stops before the build) ─────────────
@@ -53,7 +75,11 @@ const failedSince = (t, name, from) => t.record.shared.slice(from).some((s) => s
 {
   const run = (...argv) => spawnSync(process.execPath, [join(here, "run.mjs"), ...argv], { encoding: "utf8" });
   const skipped = run("--host", "live", "--only", "element-binding-id");
-  expect("runner: a scenario that runs only in the element, asked of the live host, exits 2 (nothing ran)", skipped.status === 2, { status: skipped.status, stderr: skipped.stderr });
+  expect(
+    "runner: a scenario that runs only in the element, asked of the live host, exits 2 (nothing ran)",
+    skipped.status === 2,
+    { status: skipped.status, stderr: skipped.stderr }
+  );
   const none = run("--only", "NO-SUCH-FEATURE");
   expect("runner: --only matching nothing exits 2", none.status === 2, { status: none.status, stderr: none.stderr });
 }
@@ -78,7 +104,11 @@ const CHECKS = [
         const load = window.fc.load;
         window.fc.load = async (options) => {
           const loaded = await load(options);
-          window.fc.hostElement().dispatchEvent(new CustomEvent("datum-binding-error", { detail: { hook: "template", message: "injected at mount" } }));
+          window.fc
+            .hostElement()
+            .dispatchEvent(
+              new CustomEvent("datum-binding-error", { detail: { hook: "template", message: "injected at mount" } })
+            );
           return loaded;
         };
       });
@@ -92,21 +122,42 @@ const CHECKS = [
     name: "runtime: a binding error is reported once, not again at the next check",
     async run(t) {
       await t.load("single");
-      await t.page.evaluate(() => window.fc.hostElement().dispatchEvent(new CustomEvent("datum-binding-error", { detail: { hook: "probe", message: "once" } })));
+      await t.page.evaluate(() =>
+        window.fc
+          .hostElement()
+          .dispatchEvent(new CustomEvent("datum-binding-error", { detail: { hook: "probe", message: "once" } }))
+      );
       await t.shared("raised");
       const first = lastShared(t, "runtime");
       await t.shared("again");
-      expect(this.name, first?.ok === false && lastShared(t, "runtime")?.ok === true, [first, lastShared(t, "runtime")]);
+      expect(this.name, first?.ok === false && lastShared(t, "runtime")?.ok === true, [
+        first,
+        lastShared(t, "runtime")
+      ]);
     }
   },
-  ...["aria-controls", "aria-errormessage", "aria-owns", "aria-activedescendant", "aria-describedby", "aria-labelledby"].map((attr) => ({
+  ...[
+    "aria-controls",
+    "aria-errormessage",
+    "aria-owns",
+    "aria-activedescendant",
+    "aria-describedby",
+    "aria-labelledby"
+  ].map((attr) => ({
     name: `references: ${attr} naming a missing id fails`,
     async run(t) {
       await t.load("coverage-tabs");
-      await t.page.evaluate((a) => window.fc.hostElement().shadowRoot.querySelector('[role="tab"]').setAttribute(a, "no-such-id"), attr);
+      await t.page.evaluate(
+        (a) => window.fc.hostElement().shadowRoot.querySelector('[role="tab"]').setAttribute(a, "no-such-id"),
+        attr
+      );
       await t.shared("broken reference");
       const references = lastShared(t, "references");
-      expect(this.name, references?.ok === false && references.problems.some((p) => p.message.startsWith(`${attr}="no-such-id"`)), references);
+      expect(
+        this.name,
+        references?.ok === false && references.problems.some((p) => p.message.startsWith(`${attr}="no-such-id"`)),
+        references
+      );
     }
   })),
   {
@@ -131,7 +182,11 @@ const CHECKS = [
         await pause();
         return window.fc.announcements().map((a) => a.text);
       });
-      expect(this.name, JSON.stringify(said) === JSON.stringify(["7 characters left", "7 characters left", "7 characters left"]), said);
+      expect(
+        this.name,
+        JSON.stringify(said) === JSON.stringify(["7 characters left", "7 characters left", "7 characters left"]),
+        said
+      );
     }
   }
 ];
@@ -142,25 +197,26 @@ try {
   const { files } = await buildHost({});
   server = await serve(files, Number(args.port));
   browser = await chromium.launch();
-  for (const host of ["live", "element"]) for (const check of CHECKS) {
-    currentHost = host;
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    const page = await context.newPage();
-    page.setDefaultTimeout(5000);
-    try {
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("DOM.enable");
-      await cdp.send("Accessibility.enable");
-      await page.goto(`${server.url}?host=${host}`);
-      await page.waitForFunction(() => window.fc?.ready === true, undefined, { timeout: 10000 });
-      const record = { id: "selfcheck", features: [], fixtures: [], checks: [], shared: [], console: [] };
-      await check.run.call(check, new Scenario(page, cdp, record));
-    } catch (error) {
-      expect(check.name, false, `threw: ${String(error?.message ?? error).split("\n")[0]}`);
-    } finally {
-      await context.close().catch(() => undefined);
+  for (const host of ["live", "element"])
+    for (const check of CHECKS) {
+      currentHost = host;
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      try {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("DOM.enable");
+        await cdp.send("Accessibility.enable");
+        await page.goto(`${server.url}?host=${host}`);
+        await page.waitForFunction(() => window.fc?.ready === true, undefined, { timeout: 10000 });
+        const record = { id: "selfcheck", features: [], fixtures: [], checks: [], shared: [], console: [] };
+        await check.run.call(check, new Scenario(page, cdp, record));
+      } catch (error) {
+        expect(check.name, false, `threw: ${String(error?.message ?? error).split("\n")[0]}`);
+      } finally {
+        await context.close().catch(() => undefined);
+      }
     }
-  }
 } catch (error) {
   console.error(`selfcheck: ${error?.stack ?? error}`);
   await browser?.close().catch(() => undefined);
@@ -170,7 +226,8 @@ try {
 await browser?.close().catch(() => undefined);
 await server?.close();
 
-for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name}${r.ok ? "" : `  ${JSON.stringify(r.detail).slice(0, 400)}`}`);
+for (const r of results)
+  console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name}${r.ok ? "" : `  ${JSON.stringify(r.detail).slice(0, 400)}`}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\nselfcheck: ${results.length - failed} caught, ${failed} missed`);
 process.exit(failed > 0 ? 1 : 0);

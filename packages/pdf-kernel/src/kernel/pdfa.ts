@@ -80,8 +80,12 @@ export function declaredPdfA(pdf: PDFDocument): PdfAConformance | undefined {
   if (!xml) {
     return undefined;
   }
-  const part = /<pdfaid:part(?:\s[^>]*)?>\s*([123])\s*<\/pdfaid:part>/.exec(xml) ?? /\bpdfaid:part\s*=\s*["']([123])["']/.exec(xml);
-  const letter = /<pdfaid:conformance(?:\s[^>]*)?>\s*([ABUabu])\s*<\/pdfaid:conformance>/.exec(xml) ?? /\bpdfaid:conformance\s*=\s*["']([ABUabu])["']/.exec(xml);
+  const part =
+    /<pdfaid:part(?:\s[^>]*)?>\s*([123])\s*<\/pdfaid:part>/.exec(xml) ??
+    /\bpdfaid:part\s*=\s*["']([123])["']/.exec(xml);
+  const letter =
+    /<pdfaid:conformance(?:\s[^>]*)?>\s*([ABUabu])\s*<\/pdfaid:conformance>/.exec(xml) ??
+    /\bpdfaid:conformance\s*=\s*["']([ABUabu])["']/.exec(xml);
   if (!part || !letter) {
     return undefined;
   }
@@ -110,7 +114,10 @@ function accessibleClaim(pdf: PDFDocument, claim: PdfAConformance, warnings: Pdf
   }
   const demote = (reason: string): PdfAConformance => {
     const level = pdfAWithLevel(claim, "u");
-    warnings.push({ code: "pdfa.level", message: `PDF/A-${claim} was asked for, but ${reason}; the document declares PDF/A-${level}.` });
+    warnings.push({
+      code: "pdfa.level",
+      message: `PDF/A-${claim} was asked for, but ${reason}; the document declares PDF/A-${level}.`
+    });
     return level;
   };
   if (!pdf.catalog.has(PDFName.of("StructTreeRoot"))) {
@@ -128,7 +135,12 @@ function accessibleClaim(pdf: PDFDocument, claim: PdfAConformance, warnings: Pdf
 }
 
 function xmlEscape(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 
 /**
@@ -136,11 +148,25 @@ function xmlEscape(text: string): string {
  * must name the same instant. `undefined` for a string that is not a PDF date.
  */
 export function pdfDateToXmp(value: string): string | undefined {
-  const match = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:(Z)|([+-])(\d{2})'?(\d{2})?'?)?/.exec(value.trim());
+  const match = /^D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(?:(Z)|([+-])(\d{2})'?(\d{2})?'?)?/.exec(
+    value.trim()
+  );
   if (!match) {
     return undefined;
   }
-  const [, year, month = "01", day = "01", hour = "00", minute = "00", second = "00", utc, sign, offsetHour, offsetMinute = "00"] = match;
+  const [
+    ,
+    year,
+    month = "01",
+    day = "01",
+    hour = "00",
+    minute = "00",
+    second = "00",
+    utc,
+    sign,
+    offsetHour,
+    offsetMinute = "00"
+  ] = match;
   const zone = utc || !sign ? "Z" : `${sign}${offsetHour}:${offsetMinute}`;
   return `${year}-${month}-${day}T${hour}:${minute}:${second}${zone}`;
 }
@@ -169,7 +195,10 @@ export function buildXmpPacket(pdf: PDFDocument, claim: PdfAConformance, warning
     if (iso === undefined) {
       // An Info date XMP cannot mirror would leave the two in disagreement; the entry goes.
       info?.delete(PDFName.of(key));
-      warnings.push({ code: "pdfa.info", message: `The document's ${key} ("${raw}") is not a PDF date and was dropped so the metadata stays consistent.` });
+      warnings.push({
+        code: "pdfa.info",
+        message: `The document's ${key} ("${raw}") is not a PDF date and was dropped so the metadata stays consistent.`
+      });
     }
     return iso;
   };
@@ -190,7 +219,9 @@ export function buildXmpPacket(pdf: PDFDocument, claim: PdfAConformance, warning
     dc.push(`<dc:creator><rdf:Seq><rdf:li>${xmlEscape(author)}</rdf:li></rdf:Seq></dc:creator>`);
   }
   if (subject !== undefined) {
-    dc.push(`<dc:description><rdf:Alt><rdf:li xml:lang="x-default">${xmlEscape(subject)}</rdf:li></rdf:Alt></dc:description>`);
+    dc.push(
+      `<dc:description><rdf:Alt><rdf:li xml:lang="x-default">${xmlEscape(subject)}</rdf:li></rdf:Alt></dc:description>`
+    );
   }
   const xmp: string[] = [];
   if (creator !== undefined) {
@@ -210,12 +241,18 @@ export function buildXmpPacket(pdf: PDFDocument, claim: PdfAConformance, warning
     pdfNs.push(`<pdf:Keywords>${xmlEscape(keywords)}</pdf:Keywords>`);
   }
 
-  const descriptions = [`<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">${dc.join("")}</rdf:Description>`];
+  const descriptions = [
+    `<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">${dc.join("")}</rdf:Description>`
+  ];
   if (xmp.length > 0) {
-    descriptions.push(`<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/">${xmp.join("")}</rdf:Description>`);
+    descriptions.push(
+      `<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/">${xmp.join("")}</rdf:Description>`
+    );
   }
   if (pdfNs.length > 0) {
-    descriptions.push(`<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">${pdfNs.join("")}</rdf:Description>`);
+    descriptions.push(
+      `<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">${pdfNs.join("")}</rdf:Description>`
+    );
   }
   descriptions.push(
     `<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"><pdfaid:part>${pdfAPartOf(claim)}</pdfaid:part><pdfaid:conformance>${claim[1]!.toUpperCase()}</pdfaid:conformance></rdf:Description>`
@@ -279,13 +316,19 @@ export function existingIntent(pdf: PDFDocument): Intent | undefined {
     if (profileRef instanceof PDFRef && n) {
       return { components: n.asNumber(), profileRef };
     }
-    return { components: 3, profileRef: profileRef instanceof PDFRef ? profileRef : pdf.context.register(profile ?? pdf.context.obj({})) };
+    return {
+      components: 3,
+      profileRef: profileRef instanceof PDFRef ? profileRef : pdf.context.register(profile ?? pdf.context.obj({}))
+    };
   }
   return undefined;
 }
 
 /** The configured profile as bytes and components, or nothing (with a warning) when it cannot be used. */
-function configuredProfile(intent: PdfOutputIntent | undefined, warnings: PdfWarning[]): { bytes: Uint8Array; components: 1 | 3 | 4 } | undefined {
+function configuredProfile(
+  intent: PdfOutputIntent | undefined,
+  warnings: PdfWarning[]
+): { bytes: Uint8Array; components: 1 | 3 | 4 } | undefined {
   if (!intent) {
     return undefined;
   }
@@ -299,7 +342,10 @@ function configuredProfile(intent: PdfOutputIntent | undefined, warnings: PdfWar
   } else {
     // A built-in profile is the kernel's own; anything else had to be resolved before the request.
     const { source } = intent.profile;
-    const builtin = source.storage === PDF_BUILTIN_ASSET_STORAGE && typeof source.ref === "string" ? builtinProfile(source.ref) : undefined;
+    const builtin =
+      source.storage === PDF_BUILTIN_ASSET_STORAGE && typeof source.ref === "string"
+        ? builtinProfile(source.ref)
+        : undefined;
     if (!builtin) {
       warnings.push({
         code: "pdfa.outputIntent",
@@ -314,7 +360,10 @@ function configuredProfile(intent: PdfOutputIntent | undefined, warnings: PdfWar
   }
   const components = iccComponents(bytes);
   if (components === undefined) {
-    warnings.push({ code: "pdfa.outputIntent", message: `The output intent profile for "${intent.identifier}" is not an ICC profile; the document declares ${SRGB_IDENTIFIER} instead.` });
+    warnings.push({
+      code: "pdfa.outputIntent",
+      message: `The output intent profile for "${intent.identifier}" is not an ICC profile; the document declares ${SRGB_IDENTIFIER} instead.`
+    });
     return undefined;
   }
   return { bytes, components };
@@ -325,7 +374,10 @@ function writeOutputIntent(pdf: PDFDocument, configured: PdfOutputIntent | undef
   const present = existingIntent(pdf);
   if (present) {
     if (configured) {
-      warnings.push({ code: "pdfa.outputIntent", message: "The document already declares a PDF/A output intent, which stays; the configured one was not applied." });
+      warnings.push({
+        code: "pdfa.outputIntent",
+        message: "The document already declares a PDF/A output intent, which stays; the configured one was not applied."
+      });
     }
     return present;
   }
@@ -452,7 +504,10 @@ export function cidSetBitmap(glyphCount: number): Uint8Array {
 }
 
 /** A CFF INDEX at `offset`: its item count and where the next structure starts; `undefined` when it does not fit. */
-function cffIndex(view: DataView, offset: number): { count: number; end: number; items: Array<[number, number]> } | undefined {
+function cffIndex(
+  view: DataView,
+  offset: number
+): { count: number; end: number; items: Array<[number, number]> } | undefined {
   if (offset + 2 > view.byteLength) {
     return undefined;
   }
@@ -502,7 +557,7 @@ function cffDictOperand(view: DataView, start: number, end: number, operator: nu
     } else if (b0 === 30) {
       // A real number: nibbles to 0xf; its value is not one this reader needs.
       at += 1;
-      while (at < end && (view.getUint8(at) & 0x0f) !== 0x0f && (view.getUint8(at) >> 4) !== 0x0f) {
+      while (at < end && (view.getUint8(at) & 0x0f) !== 0x0f && view.getUint8(at) >> 4 !== 0x0f) {
         at += 1;
       }
       at += 1;
@@ -560,7 +615,12 @@ export function completeFontDescriptors(pdf: PDFDocument, warnings: PdfWarning[]
     }
     const type = object.lookup(PDFName.of("Type"));
     const subtype = object.lookup(PDFName.of("Subtype"));
-    if (type instanceof PDFName && type.decodeText() === "Font" && subtype instanceof PDFName && subtype.decodeText() === "CIDFontType0") {
+    if (
+      type instanceof PDFName &&
+      type.decodeText() === "Font" &&
+      subtype instanceof PDFName &&
+      subtype.decodeText() === "CIDFontType0"
+    ) {
       object.delete(PDFName.of("CIDToGIDMap"));
       continue;
     }
@@ -609,7 +669,9 @@ function completeAnnotations(pdf: PDFDocument): void {
       continue;
     }
     const rect = annotation.lookupMaybe(PDFName.of("Rect"), PDFArray);
-    const numbers = rect ? rect.asArray().map((entry) => (entry instanceof PDFNumber ? entry.asNumber() : 0)) : [0, 0, 0, 0];
+    const numbers = rect
+      ? rect.asArray().map((entry) => (entry instanceof PDFNumber ? entry.asNumber() : 0))
+      : [0, 0, 0, 0];
     const width = Math.abs((numbers[2] ?? 0) - (numbers[0] ?? 0));
     const height = Math.abs((numbers[3] ?? 0) - (numbers[1] ?? 0));
     const empty = context.register(context.formXObject([], { BBox: [0, 0, width, height], Resources: {} }));

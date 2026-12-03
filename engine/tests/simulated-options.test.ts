@@ -28,7 +28,12 @@ describe("parseSimulatedOptions", () => {
 
   it("reads a JSON list of strings or { value, label }, a localized label kept as authored", () => {
     const label = { default: "Ontario", locales: { fr: "Ontario (fr)" } };
-    expect(parseSimulatedOptions(JSON.stringify(["a", { value: 2, label: "Two" }, { value: "on", label }, { value: "x" }]), words)).toEqual([
+    expect(
+      parseSimulatedOptions(
+        JSON.stringify(["a", { value: 2, label: "Two" }, { value: "on", label }, { value: "x" }]),
+        words
+      )
+    ).toEqual([
       { value: "a", label: "a" },
       { value: "2", label: "Two" },
       { value: "on", label },
@@ -40,7 +45,8 @@ describe("parseSimulatedOptions", () => {
     const lines = (count: number): string => Array.from({ length: count }, (_, index) => `v${index}`).join("\n");
     expect(parseSimulatedOptions(lines(MAX_IMPORTED_OPTIONS), words)).toHaveLength(MAX_IMPORTED_OPTIONS);
     expect(parseSimulatedOptions(lines(MAX_IMPORTED_OPTIONS + 1), words)).toBe(TOO_LARGE);
-    const json = (count: number): string => JSON.stringify(Array.from({ length: count }, (_, index) => ({ value: `v${index}` })));
+    const json = (count: number): string =>
+      JSON.stringify(Array.from({ length: count }, (_, index) => ({ value: `v${index}` })));
     expect(parseSimulatedOptions(json(MAX_IMPORTED_OPTIONS), words)).toHaveLength(MAX_IMPORTED_OPTIONS);
     expect(parseSimulatedOptions(json(MAX_IMPORTED_OPTIONS + 1), words)).toBe(TOO_LARGE);
   });
@@ -49,7 +55,9 @@ describe("parseSimulatedOptions", () => {
     expect(MAX_IMPORTED_OPTIONS_BYTES).toBe(2 * 1024 * 1024);
     expect(parseSimulatedOptions("x".repeat(MAX_IMPORTED_OPTIONS_BYTES + 1), words)).toBe(TOO_LARGE);
     // One long line under the byte cap is one option, not a refusal.
-    expect(parseSimulatedOptions("x".repeat(MAX_IMPORTED_OPTIONS_BYTES), words)).toEqual([{ value: "x".repeat(MAX_IMPORTED_OPTIONS_BYTES), label: "x".repeat(MAX_IMPORTED_OPTIONS_BYTES) }]);
+    expect(parseSimulatedOptions("x".repeat(MAX_IMPORTED_OPTIONS_BYTES), words)).toEqual([
+      { value: "x".repeat(MAX_IMPORTED_OPTIONS_BYTES), label: "x".repeat(MAX_IMPORTED_OPTIONS_BYTES) }
+    ]);
   });
 
   it("says what is wrong with a JSON list it cannot use", () => {
@@ -63,11 +71,16 @@ describe("parseSimulatedOptions", () => {
     const french = new BuilderWords();
     french.locale = "fr";
     french.catalog = { fr: { "settings.sources.tooLarge": "Liste trop longue : {max} options au plus." } };
-    expect(parseSimulatedOptions(Array.from({ length: MAX_IMPORTED_OPTIONS + 1 }, () => "v").join("\n"), french)).toBe(`Liste trop longue : ${MAX_IMPORTED_OPTIONS} options au plus.`);
+    expect(parseSimulatedOptions(Array.from({ length: MAX_IMPORTED_OPTIONS + 1 }, () => "v").join("\n"), french)).toBe(
+      `Liste trop longue : ${MAX_IMPORTED_OPTIONS} options au plus.`
+    );
   });
 
   it("lives below the shell: the module imports nothing from the web components", () => {
-    const source = readFileSync(join(import.meta.dirname, "..", "form-engine", "builder", "controller", "simulated-options.ts"), "utf8");
+    const source = readFileSync(
+      join(import.meta.dirname, "..", "form-engine", "builder", "controller", "simulated-options.ts"),
+      "utf8"
+    );
     const imports = [...source.matchAll(/from\s+"([^"]+)"/g)].map((match) => match[1]);
     expect(imports.some((path) => path!.includes("web-component"))).toBe(false);
     expect(imports.some((path) => path!.includes("/agent/"))).toBe(false);

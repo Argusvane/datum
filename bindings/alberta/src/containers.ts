@@ -16,15 +16,26 @@
  * that owns the selection can drive from state. Datum's own draw them in Alberta's tokens
  * (`fallbackTokens`, css.ts), and `unsupported()` reports it.
  */
-import type { AdapterEntry, GridAdapter, GridRow, GroupAdapter, LiveBinding } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  AdapterEntry,
+  GridAdapter,
+  GridRow,
+  GroupAdapter,
+  LiveBinding
+} from "../../../engine/form-engine/render/live/contract.js";
 import { bool, type Lit } from "./shared.js";
 
-export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: GroupAdapter; dataGrid: GridAdapter; withGrid(entry: GroupAdapter): AdapterEntry } {
+export function createContainers(
+  lit: Lit,
+  datum: LiveBinding
+): { fieldset: GroupAdapter; dataGrid: GridAdapter; withGrid(entry: GroupAdapter): AdapterEntry } {
   const { html, nothing, ifDefined } = lit;
 
   /** Datum's generic group: its layouts (stack, row, columns) around the children. */
   const datumEntry = datum.components["fieldset"];
-  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find((adapter): adapter is GroupAdapter => adapter.kind === "group");
+  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find(
+    (adapter): adapter is GroupAdapter => adapter.kind === "group"
+  );
 
   const fieldset: GroupAdapter = {
     kind: "group",
@@ -52,7 +63,13 @@ export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: Grou
     name: "goa-table",
     capabilities: { hideLabel: "drawn", rowNumbers: "drawn" },
     template: (s) => {
-      const button = (offered: boolean, press: (() => void) | undefined, caption: string, row: Pick<GridRow, "label">, action: string) =>
+      const button = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        row: Pick<GridRow, "label">,
+        action: string
+      ) =>
         offered
           ? html`<goa-button
               type="tertiary"
@@ -72,9 +89,14 @@ export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: Grou
         ? html`<goa-button type="secondary" id=${s.addId} data-row-action="add" disabled=${bool(s.add === undefined)} @click=${() => s.add?.()}>${s.captions.add}</goa-button>`
         : nothing;
       const empty = s.rows.length === 0 ? html`<div class="datum-goa-hint">${s.captions.empty}</div>` : nothing;
-      const error = s.errors.length > 0 ? html`<div id=${ifDefined(s.errorId)} class="datum-goa-error"><goa-icon type="warning" theme="filled" size="small"></goa-icon><span>${s.errors.join("; ")}</span></div>` : nothing;
+      const error =
+        s.errors.length > 0
+          ? html`<div id=${ifDefined(s.errorId)} class="datum-goa-error"><goa-icon type="warning" theme="filled" size="small"></goa-icon><span>${s.errors.join("; ")}</span></div>`
+          : nothing;
       const legend = (hidden: boolean) =>
-        s.legend === undefined ? nothing : html`<legend class=${hidden ? "datum-goa-sr-only" : "datum-goa-legend"}>${s.legend}</legend>${s.hint ? html`<div class="datum-goa-hint">${s.hint}</div>` : nothing}`;
+        s.legend === undefined
+          ? nothing
+          : html`<legend class=${hidden ? "datum-goa-sr-only" : "datum-goa-legend"}>${s.legend}</legend>${s.hint ? html`<div class="datum-goa-hint">${s.hint}</div>` : nothing}`;
       // `auto` leaves the layout to the form (a table while wide, stacked when narrow): goa-table cannot change with the width, and the
       // cells' labels are kept when the author left it to the form, so it is drawn stacked. A table is drawn when the author asked for one.
       if (s.layout === "table" && !s.responsive) {
@@ -98,7 +120,8 @@ export function createContainers(lit: Lit, datum: LiveBinding): { fieldset: Grou
       return html`<fieldset class="datum-goa-group datum-goa-grid datum-goa-grid--stacked">
         ${legend(s.hideLegend)}${error}${empty}
         ${s.eachRow(
-          (row) => html`<fieldset class="datum-goa-group datum-goa-row"><legend class=${s.showRowNumbers ? "datum-goa-legend" : "datum-goa-sr-only"}>${row.label}</legend>${row.cells.map((cell) => cell.content)}${buttons(row)}</fieldset>`
+          (row) =>
+            html`<fieldset class="datum-goa-group datum-goa-row"><legend class=${s.showRowNumbers ? "datum-goa-legend" : "datum-goa-sr-only"}>${row.label}</legend>${row.cells.map((cell) => cell.content)}${buttons(row)}</fieldset>`
         )}
         <div class="datum-goa-grid-add">${add}</div>
       </fieldset>`;

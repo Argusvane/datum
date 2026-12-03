@@ -36,7 +36,14 @@ function form(configuration: Record<string, unknown> = {}): ComponentNode {
 }
 
 function error(id: string, code: string, componentId: string | undefined, extra: Partial<FormError> = {}): FormError {
-  return { id, code, ...(componentId !== undefined ? { componentId } : {}), stage: "field", source: "client", ...extra };
+  return {
+    id,
+    code,
+    ...(componentId !== undefined ? { componentId } : {}),
+    stage: "field",
+    source: "client",
+    ...extra
+  };
 }
 
 async function render(root: ComponentNode, errors: FormError[], extra: Partial<RenderOrchestratorRequest> = {}) {
@@ -117,7 +124,13 @@ describe("worded errors on the render model", () => {
   });
 
   it("gives a notice id only when notices exist", () => {
-    const none = buildAccessibilitySemantics({ componentId: "a", required: false, readonly: false, disabled: false, errors: [] });
+    const none = buildAccessibilitySemantics({
+      componentId: "a",
+      required: false,
+      readonly: false,
+      disabled: false,
+      errors: []
+    });
     expect(none.noticeId).toBeUndefined();
     const some = buildAccessibilitySemantics({
       componentId: "a",
@@ -139,8 +152,22 @@ describe("error summary entries on the render output", () => {
       error("e2", "required", "age")
     ]);
     expect(output.meta.errorSummary.entries).toEqual([
-      { targetPath: "name", componentId: "name", label: "Full name", message: "This field is required", text: "Full name: This field is required", authored: false },
-      { targetPath: "age", componentId: "age", label: "Age", message: "Tell us your age.", text: "Age: Tell us your age.", authored: true }
+      {
+        targetPath: "name",
+        componentId: "name",
+        label: "Full name",
+        message: "This field is required",
+        text: "Full name: This field is required",
+        authored: false
+      },
+      {
+        targetPath: "age",
+        componentId: "age",
+        label: "Age",
+        message: "Tell us your age.",
+        text: "Age: Tell us your age.",
+        authored: true
+      }
     ]);
     // The counts keep including every error.
     expect(output.meta.errorSummary.total).toBe(3);
@@ -149,7 +176,11 @@ describe("error summary entries on the render output", () => {
 
   it("words a form-level error as text ahead of the field entries", async () => {
     const output = await render(form(), [
-      error("h1", "delivery.failed", undefined, { stage: "host", source: "server", message: "The form could not be sent." }),
+      error("h1", "delivery.failed", undefined, {
+        stage: "host",
+        source: "server",
+        message: "The form could not be sent."
+      }),
       error("e1", "required", "name")
     ]);
     expect(output.meta.errorSummary.formEntries).toEqual([
@@ -187,7 +218,9 @@ describe("error summary entries on the render output", () => {
       }
     };
     const state = { ...new FormStateStore("en").snapshot(), values: { "items[0].sku": "a", "items[1].sku": "" } };
-    const output = await render(root, [error("e1", "required", "sku", { path: parseComponentPath("items[1].sku") })], { state });
+    const output = await render(root, [error("e1", "required", "sku", { path: parseComponentPath("items[1].sku") })], {
+      state
+    });
     expect(output.meta.errorSummary.entries).toEqual([
       {
         targetPath: "items[1].sku",
@@ -206,7 +239,11 @@ describe("error summary entries on the render output", () => {
 
 describe("summary entries say whether their message was written for the error", () => {
   const authoredOf = async (errors: FormError[], extra: Partial<RenderOrchestratorRequest> = {}) =>
-    (await render(form(), errors, extra)).meta.errorSummary.entries.map((entry) => [entry.componentId, entry.message, entry.authored]);
+    (await render(form(), errors, extra)).meta.errorSummary.entries.map((entry) => [
+      entry.componentId,
+      entry.message,
+      entry.authored
+    ]);
 
   it("calls the engine's own sentence and a binding pack's wording default, and every author's or host's words authored", async () => {
     expect(await authoredOf([error("e1", "required", "name"), error("e2", "required", "age")])).toEqual([
@@ -214,21 +251,36 @@ describe("summary entries say whether their message was written for the error", 
       ["age", "Tell us your age.", true]
     ]);
     // A binding's language pack: its messages and its per-type texts are default wordings too.
-    const pack = { messages: { en: { required: "Enter information to continue." } }, texts: { en: { "error.pattern": "Use the format, {{label}}." } } };
-    expect(await authoredOf([error("e1", "required", "name"), error("e2", "pattern", "name")], { wording: { pack } })).toEqual([
+    const pack = {
+      messages: { en: { required: "Enter information to continue." } },
+      texts: { en: { "error.pattern": "Use the format, {{label}}." } }
+    };
+    expect(
+      await authoredOf([error("e1", "required", "name"), error("e2", "pattern", "name")], { wording: { pack } })
+    ).toEqual([
       ["name", "Enter information to continue.", false],
       ["name", "Use the format, full name.", false]
     ]);
     // The page's catalog and the page's error texts are the host's words for the error.
-    expect(await authoredOf([error("e1", "required", "name")], { wording: { messages: { required: "Page wording." } } })).toEqual([["name", "Page wording.", true]]);
-    expect(await authoredOf([error("e1", "required", "name")], { wording: { texts: { "error.required": "Enter {{label}}" } } })).toEqual([["name", "Enter full name", true]]);
+    expect(
+      await authoredOf([error("e1", "required", "name")], { wording: { messages: { required: "Page wording." } } })
+    ).toEqual([["name", "Page wording.", true]]);
+    expect(
+      await authoredOf([error("e1", "required", "name")], {
+        wording: { texts: { "error.required": "Enter {{label}}" } }
+      })
+    ).toEqual([["name", "Enter full name", true]]);
   });
 
   it("calls a message the error carries authored, unless the engine's own sentence stands in its place", async () => {
     // A server's code of its own, worded by the server.
-    expect(await authoredOf([error("e1", "taken", "name", { source: "server", message: "That name is taken." })])).toEqual([["name", "That name is taken.", true]]);
+    expect(
+      await authoredOf([error("e1", "taken", "name", { source: "server", message: "That name is taken." })])
+    ).toEqual([["name", "That name is taken.", true]]);
     // An engine code a kernel baked an English message into reads as the engine's sentence: a default.
-    expect(await authoredOf([error("e1", "date", "name", { source: "wasm", message: "Enter a real date" })])).toEqual([["name", "Enter a real date", false]]);
+    expect(await authoredOf([error("e1", "date", "name", { source: "wasm", message: "Enter a real date" })])).toEqual([
+      ["name", "Enter a real date", false]
+    ]);
   });
 });
 
@@ -264,19 +316,35 @@ describe("summary entries and the markup's summary", () => {
 describe("field locking flags", () => {
   it("keeps readOnly, disabled and the mode lock as separate facts", () => {
     const configured = { readOnly: false, disabled: false };
-    expect(resolveFieldLocking({ readOnlyByMode: false, workedOut: false, configured })).toEqual({ readOnly: false, disabled: false, lockedByMode: false });
-    expect(resolveFieldLocking({ readOnlyByMode: false, workedOut: false, configured: { readOnly: true, disabled: false } })).toEqual({
+    expect(resolveFieldLocking({ readOnlyByMode: false, workedOut: false, configured })).toEqual({
+      readOnly: false,
+      disabled: false,
+      lockedByMode: false
+    });
+    expect(
+      resolveFieldLocking({ readOnlyByMode: false, workedOut: false, configured: { readOnly: true, disabled: false } })
+    ).toEqual({
       readOnly: true,
       disabled: false,
       lockedByMode: false
     });
-    expect(resolveFieldLocking({ readOnlyByMode: false, workedOut: false, configured: { readOnly: false, disabled: true } })).toEqual({
+    expect(
+      resolveFieldLocking({ readOnlyByMode: false, workedOut: false, configured: { readOnly: false, disabled: true } })
+    ).toEqual({
       readOnly: false,
       disabled: true,
       lockedByMode: false
     });
-    expect(resolveFieldLocking({ readOnlyByMode: true, workedOut: false, configured })).toEqual({ readOnly: true, disabled: false, lockedByMode: true });
-    expect(resolveFieldLocking({ readOnlyByMode: false, workedOut: true, configured })).toEqual({ readOnly: true, disabled: false, lockedByMode: false });
+    expect(resolveFieldLocking({ readOnlyByMode: true, workedOut: false, configured })).toEqual({
+      readOnly: true,
+      disabled: false,
+      lockedByMode: true
+    });
+    expect(resolveFieldLocking({ readOnlyByMode: false, workedOut: true, configured })).toEqual({
+      readOnly: true,
+      disabled: false,
+      lockedByMode: false
+    });
   });
 
   it("lets the effective state replace the configuration", () => {
@@ -293,8 +361,16 @@ describe("field locking flags", () => {
   it("puts the flags on the model by mode", async () => {
     const root = form({});
     const interactive = await render(root, []);
-    expect(interactive.components.find((c) => c.id === "name")).toMatchObject({ readOnly: false, disabled: false, lockedByMode: false });
+    expect(interactive.components.find((c) => c.id === "name")).toMatchObject({
+      readOnly: false,
+      disabled: false,
+      lockedByMode: false
+    });
     const review = await render(root, [], { mode: "readonly" });
-    expect(review.components.find((c) => c.id === "name")).toMatchObject({ readOnly: true, disabled: false, lockedByMode: true });
+    expect(review.components.find((c) => c.id === "name")).toMatchObject({
+      readOnly: true,
+      disabled: false,
+      lockedByMode: true
+    });
   });
 });

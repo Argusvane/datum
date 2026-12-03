@@ -67,7 +67,9 @@ export type CommitmentTypeName = keyof typeof COMMITMENT_TYPE_OIDS;
 
 /** The name of a commitment-type OID, or the OID itself for one this kernel does not name. */
 export function commitmentTypeName(oidValue: string): CommitmentTypeName | string {
-  const entry = (Object.entries(COMMITMENT_TYPE_OIDS) as Array<[CommitmentTypeName, string]>).find(([, candidate]) => candidate === oidValue);
+  const entry = (Object.entries(COMMITMENT_TYPE_OIDS) as Array<[CommitmentTypeName, string]>).find(
+    ([, candidate]) => candidate === oidValue
+  );
   return entry ? entry[0] : oidValue;
 }
 
@@ -107,7 +109,11 @@ function signingCertificateV2(leaf: ParsedCertificate): Uint8Array {
 }
 
 export function signedAttributes(input: SignedAttributesInput): SignedAttributes {
-  const attributes = [attribute(OID.contentType, oid(OID.data)), attribute(OID.messageDigest, octetString(input.digest)), attribute(OID.signingCertificateV2, signingCertificateV2(input.leaf))];
+  const attributes = [
+    attribute(OID.contentType, oid(OID.data)),
+    attribute(OID.messageDigest, octetString(input.digest)),
+    attribute(OID.signingCertificateV2, signingCertificateV2(input.leaf))
+  ];
   if (input.subFilter === "adbe.pkcs7.detached") {
     attributes.push(attribute(OID.signingTime, time(input.signingTime)));
   }
@@ -157,7 +163,10 @@ export function normalizeSignatureValue(value: Uint8Array, algorithm: PdfSignatu
       // fall through to the error below
     }
   }
-  throw new PdfKernelError("signature", `An ECDSA signature value must be DER (r, s) or ${size * 2} raw bytes; ${value.length} bytes were given`);
+  throw new PdfKernelError(
+    "signature",
+    `An ECDSA signature value must be DER (r, s) or ${size * 2} raw bytes; ${value.length} bytes were given`
+  );
 }
 
 /**
@@ -330,7 +339,12 @@ export function parseSignedData(cms: Uint8Array): ParsedCms {
       const qualifiers = fields[1] && fields[1].tag === TAG.sequence ? children(cms, fields[1], 8) : [];
       for (const qualifier of qualifiers) {
         const [qualifierOid, qualifierValue] = children(cms, qualifier, 9);
-        if (qualifierOid && qualifierOid.tag === TAG.oid && qualifierValue && readOid(cms, qualifierOid) === OID.datumStatement) {
+        if (
+          qualifierOid &&
+          qualifierOid.tag === TAG.oid &&
+          qualifierValue &&
+          readOid(cms, qualifierOid) === OID.datumStatement
+        ) {
           commitment.statement = readString(cms, qualifierValue);
         }
       }
@@ -513,7 +527,11 @@ function timestampSignerOf(token: Uint8Array, signerInfo: Tlv): ParsedTimestampS
   if (!signedAttrs || !signatureAlgorithmNode || !signatureNode || !digestOid) {
     throw new PdfKernelError("signature", "The timestamp's SignerInfo has no signed attributes or no signature");
   }
-  const signatureAlgorithmOid = children(token, expect(signatureAlgorithmNode, TAG.sequence, "a signature algorithm"), 5)[0];
+  const signatureAlgorithmOid = children(
+    token,
+    expect(signatureAlgorithmNode, TAG.sequence, "a signature algorithm"),
+    5
+  )[0];
   if (!signatureAlgorithmOid) {
     throw new PdfKernelError("signature", "Malformed signature algorithm");
   }
@@ -663,6 +681,7 @@ export function parseTimestampToken(bytes: Uint8Array): ParsedTimestamp {
  * SHA-384 or SHA-512. A SHA-1 imprint is not taken as vouching for anything.
  */
 export function timestampCovers(timestamp: ParsedTimestamp, signatureValue: Uint8Array): boolean {
-  const digest = timestamp.imprintAlgorithm === OID.sha1 ? undefined : digestFor(timestamp.imprintAlgorithm, signatureValue);
+  const digest =
+    timestamp.imprintAlgorithm === OID.sha1 ? undefined : digestFor(timestamp.imprintAlgorithm, signatureValue);
   return digest !== undefined && bytesEqual(timestamp.imprint, digest);
 }

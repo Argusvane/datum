@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { kernelStructureLocaleMax } from "@argusvane/datum-engine";
 
-import { chromePartProblem, definitionTreeProblem, formDefinitionProblem, journeyConfigurationProblem, pdfConfigurationProblem } from "../src/support.js";
+import {
+  chromePartProblem,
+  definitionTreeProblem,
+  formDefinitionProblem,
+  journeyConfigurationProblem,
+  pdfConfigurationProblem
+} from "../src/support.js";
 
 const form = (configuration: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): any => ({
   id: "f",
@@ -23,23 +29,39 @@ describe("the side blocks a setter takes as a whole", () => {
 describe("Open's language codes", () => {
   it("refuses a code longer than the server reads, in the list and as the default", () => {
     const long = `en-${"a".repeat(kernelStructureLocaleMax())}`;
-    expect(formDefinitionProblem(form({}, { localization: { supportedLocales: [{ code: "en" }, { code: long }] } }))).toMatch(/supportedLocales\[1\].*longer than/);
-    expect(formDefinitionProblem(form({}, { localization: { supportedLocales: [{ code: long }] } }))).toMatch(/supportedLocales\[0\].*longer than/);
-    expect(formDefinitionProblem(form({}, { localization: { defaultLocale: long } }))).toMatch(/defaultLocale.*longer than/);
+    expect(
+      formDefinitionProblem(form({}, { localization: { supportedLocales: [{ code: "en" }, { code: long }] } }))
+    ).toMatch(/supportedLocales\[1\].*longer than/);
+    expect(formDefinitionProblem(form({}, { localization: { supportedLocales: [{ code: long }] } }))).toMatch(
+      /supportedLocales\[0\].*longer than/
+    );
+    expect(formDefinitionProblem(form({}, { localization: { defaultLocale: long } }))).toMatch(
+      /defaultLocale.*longer than/
+    );
     const fits = `en-${"a".repeat(kernelStructureLocaleMax() - 3)}`;
-    expect(formDefinitionProblem(form({}, { localization: { supportedLocales: [{ code: "en" }, { code: fits }], defaultLocale: fits } }))).toBeUndefined();
+    expect(
+      formDefinitionProblem(
+        form({}, { localization: { supportedLocales: [{ code: "en" }, { code: fits }], defaultLocale: fits } })
+      )
+    ).toBeUndefined();
   });
 });
 
 describe("chrome part ids at load", () => {
   const chrome = (header: unknown[], footer: unknown[] = []) => form({ chrome: { header, footer } });
-  const part = (id: string | undefined, text = "Hello") => ({ ...(id === undefined ? {} : { id }), type: "text", text });
+  const part = (id: string | undefined, text = "Hello") => ({
+    ...(id === undefined ? {} : { id }),
+    type: "text",
+    text
+  });
 
   it("names a part with no id, an unsafe id and a repeated id, and says nothing of a good chrome", () => {
     expect(chromePartProblem(chrome([part("welcome")], [part("privacy")]))).toBeUndefined();
     expect(chromePartProblem(form())).toBeUndefined();
     expect(chromePartProblem(chrome([part(undefined)]))).toMatch(/header part 1 has no id/);
-    expect(chromePartProblem(chrome([part("welcome"), { type: "group", id: "row", parts: [part(undefined)] }]))).toMatch(/header part 2\.1 has no id/);
+    expect(
+      chromePartProblem(chrome([part("welcome"), { type: "group", id: "row", parts: [part(undefined)] }]))
+    ).toMatch(/header part 2\.1 has no id/);
     expect(chromePartProblem(chrome([part("__proto__")]))).toMatch(/header part 1.*__proto__/);
     expect(chromePartProblem(chrome([part("same")], [part("same")]))).toMatch(/header part 1.*"same".*more than one/);
   });
@@ -59,9 +81,13 @@ describe("tab ids at load", () => {
 
   it("refuses a tab id every object has, so a hostile file cannot break the builder that opens it", () => {
     for (const id of ["constructor", "toString", "hasOwnProperty"]) {
-      expect(definitionTreeProblem(withTabs([{ id, label: "Odd" }])), id).toMatch(/root > content > sections: A tab id cannot be a name every object has/);
+      expect(definitionTreeProblem(withTabs([{ id, label: "Odd" }])), id).toMatch(
+        /root > content > sections: A tab id cannot be a name every object has/
+      );
     }
-    expect(definitionTreeProblem(withTabs(JSON.parse('[{ "id": "__proto__" }]')))).toMatch(/A tab id cannot be a name every object has/);
+    expect(definitionTreeProblem(withTabs(JSON.parse('[{ "id": "__proto__" }]')))).toMatch(
+      /A tab id cannot be a name every object has/
+    );
   });
 
   it("opens a form whose tab ids are only repeated or out of grammar, which draws: the save check refuses it", () => {

@@ -24,7 +24,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(here, "..");
 const ID = /^[a-z][a-z0-9-]*$/;
 
-const pascal = (id) => id.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("");
+const pascal = (id) =>
+  id
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join("");
 const unscoped = (name) => name.replace(/^@/, "").replace(/\//g, "-");
 const posix = (path) => path.split("\\").join("/");
 
@@ -46,7 +50,14 @@ export function scaffold({ id, designSystem, release, packageName, global: globa
     license: "MIT",
     description: `${designSystem} binding for the Datum form renderer: Datum's components drawn in the design system's own markup.`,
     type: "module",
-    datumBinding: { id, designSystem, release, bundle: `dist/${id}.js`, global: globalName ?? `DatumBinding${pascal(id)}`, budgetKb },
+    datumBinding: {
+      id,
+      designSystem,
+      release,
+      bundle: `dist/${id}.js`,
+      global: globalName ?? `DatumBinding${pascal(id)}`,
+      budgetKb
+    },
     scripts: {
       build: kit("build"),
       typecheck: "tsc --noEmit",
@@ -80,17 +91,37 @@ npm run kit:serve        # the reference and the binding side by side (ports 520
 
 Write it from docs/binding-authoring.md. What this binding does outside its own form is in docs/side-effects.md.
 `;
-  files["tsconfig.json"] = `${JSON.stringify({
-    compilerOptions: { target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", lib: ["ES2022", "DOM", "DOM.Iterable"], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, isolatedModules: true, noEmit: true, skipLibCheck: true, types: [] },
-    include: ["src/**/*.ts"]
-  }, null, 2)}\n`;
-  files["binding-check.json"] = `${JSON.stringify({
-    designSystem,
-    binding: "src/index.ts",
-    stylesheets: [],
-    scripts: [],
-    fonts: []
-  }, null, 2)}\n`;
+  files["tsconfig.json"] = `${JSON.stringify(
+    {
+      compilerOptions: {
+        target: "ES2022",
+        module: "NodeNext",
+        moduleResolution: "NodeNext",
+        lib: ["ES2022", "DOM", "DOM.Iterable"],
+        strict: true,
+        noUncheckedIndexedAccess: true,
+        exactOptionalPropertyTypes: true,
+        isolatedModules: true,
+        noEmit: true,
+        skipLibCheck: true,
+        types: []
+      },
+      include: ["src/**/*.ts"]
+    },
+    null,
+    2
+  )}\n`;
+  files["binding-check.json"] = `${JSON.stringify(
+    {
+      designSystem,
+      binding: "src/index.ts",
+      stylesheets: [],
+      scripts: [],
+      fonts: []
+    },
+    null,
+    2
+  )}\n`;
   files["src/index.ts"] = `/**
  * The ${designSystem} binding on the engine contract: \`createBinding(lit, datum)\`.
  *
@@ -168,7 +199,10 @@ line is a question not yet asked.
 export function write({ root, files }, { dryRun = false } = {}) {
   for (const [path, text] of Object.entries(files)) {
     const file = join(root, path);
-    if (dryRun) { console.log(`  ${file}`); continue; }
+    if (dryRun) {
+      console.log(`  ${file}`);
+      continue;
+    }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
@@ -178,7 +212,10 @@ export function main(argv) {
   const args = { _: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    const next = () => { if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`); return argv[++i]; };
+    const next = () => {
+      if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`);
+      return argv[++i];
+    };
     if (arg === "--design-system") args.designSystem = next();
     else if (arg === "--release") args.release = next();
     else if (arg === "--package") args.packageName = next();
@@ -191,20 +228,36 @@ export function main(argv) {
     else args._.push(arg);
   }
   if (args.help) {
-    console.log("usage: node scripts/new-binding.mjs <id> --design-system \"Name\" --release 1.2.3 [--package npm-name] [--global Name] [--budget-kb 12] [--dir path] [--dry-run]");
+    console.log(
+      'usage: node scripts/new-binding.mjs <id> --design-system "Name" --release 1.2.3 [--package npm-name] [--global Name] [--budget-kb 12] [--dir path] [--dry-run]'
+    );
     return 0;
   }
   const id = args._[0];
-  if (!id || !ID.test(id)) throw new Error('give the binding an id: lower case letters, digits and hyphens, starting with a letter (for example "govuk")');
+  if (!id || !ID.test(id))
+    throw new Error(
+      'give the binding an id: lower case letters, digits and hyphens, starting with a letter (for example "govuk")'
+    );
   if (!args.designSystem) throw new Error("--design-system is required");
   if (!args.release) throw new Error("--release is required (the one release the binding pins)");
   if (args.budgetKb !== undefined && !(args.budgetKb > 0)) throw new Error("--budget-kb must be a positive number");
-  const made = scaffold({ id, designSystem: args.designSystem, release: args.release, packageName: args.packageName, global: args.global, budgetKb: args.budgetKb, dir: args.dir });
-  if (existsSync(join(made.root, "package.json"))) throw new Error(`${made.root} already holds a package: nothing was written`);
+  const made = scaffold({
+    id,
+    designSystem: args.designSystem,
+    release: args.release,
+    packageName: args.packageName,
+    global: args.global,
+    budgetKb: args.budgetKb,
+    dir: args.dir
+  });
+  if (existsSync(join(made.root, "package.json")))
+    throw new Error(`${made.root} already holds a package: nothing was written`);
   console.log(args.dryRun ? `would write ${made.root}:` : `writing ${made.root}:`);
   write(made, { dryRun: args.dryRun });
   if (!args.dryRun) {
-    console.log(`\nNext, in ${made.root}:\n  npm install\n  fill binding-check.json with the design system's files (paths under /node_modules/, served from the package), write src/index.ts and reference/*.html\n  npm run kit:check   (exits 2, "nothing asserted", until a reference case replaces the skipped placeholder)\nThe guide: docs/binding-authoring.md`);
+    console.log(
+      `\nNext, in ${made.root}:\n  npm install\n  fill binding-check.json with the design system's files (paths under /node_modules/, served from the package), write src/index.ts and reference/*.html\n  npm run kit:check   (exits 2, "nothing asserted", until a reference case replaces the skipped placeholder)\nThe guide: docs/binding-authoring.md`
+    );
   }
   return 0;
 }

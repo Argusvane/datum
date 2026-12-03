@@ -22,22 +22,29 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => shell(element).querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  shell(element).querySelector<T>(selector)!;
 const wrap = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-shell=wrap]");
-const canvasEl = (element: DatumFormBuilderElement) => q(element, "datum-builder-canvas") as HTMLElement & { previewing: boolean };
+const canvasEl = (element: DatumFormBuilderElement) =>
+  q(element, "datum-builder-canvas") as HTMLElement & { previewing: boolean };
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const form = (element: DatumFormBuilderElement): ShadowRoot => canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
+const form = (element: DatumFormBuilderElement): ShadowRoot =>
+  canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const press = (target: HTMLElement, key: string): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
 };
 
 function resizeTo(element: DatumFormBuilderElement, width: number, height = 844): void {
-  wrap(element).getBoundingClientRect = () => ({ width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect;
+  wrap(element).getBoundingClientRect = () =>
+    ({ width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) }) as DOMRect;
   window.dispatchEvent(new Event("resize"));
 }
 
-async function mount(setup?: (element: DatumFormBuilderElement) => void, size: [number, number] = [390, 844]): Promise<DatumFormBuilderElement> {
+async function mount(
+  setup?: (element: DatumFormBuilderElement) => void,
+  size: [number, number] = [390, 844]
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = sampleDefinition();
   setup?.(element);
@@ -57,8 +64,19 @@ function holdClock(): { t: number } {
 
 /** jsdom has no PointerEvent: a mouse event with the pointer fields the gestures read. */
 function pointer(type: string, target: Element, x: number, y: number): void {
-  const event = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, composed: true, cancelable: true, button: 0 });
-  Object.defineProperties(event, { pointerId: { value: 3 }, isPrimary: { value: true }, pointerType: { value: "touch" } });
+  const event = new MouseEvent(type, {
+    clientX: x,
+    clientY: y,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    button: 0
+  });
+  Object.defineProperties(event, {
+    pointerId: { value: 3 },
+    isPrimary: { value: true },
+    pointerType: { value: "touch" }
+  });
   target.dispatchEvent(event);
 }
 
@@ -74,7 +92,9 @@ function swipe(clock: { t: number }, target: Element, dx: number, dy: number, ms
 
 function touch(type: string, target: Element, x: number, y: number): Event {
   const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
-  Object.defineProperty(event, "touches", { value: type === "touchend" || type === "touchcancel" ? [] : [{ clientX: x, clientY: y }] });
+  Object.defineProperty(event, "touches", {
+    value: type === "touchend" || type === "touchcancel" ? [] : [{ clientX: x, clientY: y }]
+  });
   target.dispatchEvent(event);
   return event;
 }
@@ -403,7 +423,9 @@ describe("the small phone, the landscape phone and the tier change", () => {
   it("keeps the phone layout for a short viewport with a coarse pointer, at a width over 768", async () => {
     const element = await mount();
     Object.defineProperty(window, "innerHeight", { value: 390, configurable: true, writable: true });
-    window.matchMedia = ((query: string) => ({ matches: query === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)"
+    })) as unknown as typeof window.matchMedia;
     resizeTo(element, 844, 390);
     expect(element.builder!.phoneLayout).toBe(true);
     expect(element.builder!.narrowLayout).toBe(true);
@@ -413,11 +435,15 @@ describe("the small phone, the landscape phone and the tier change", () => {
     expect(wrap(element).hasAttribute("data-sheet-tall")).toBe(true);
 
     // The same size with a mouse is a small desktop window, not a phone.
-    window.matchMedia = ((query: string) => ({ matches: query !== "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query !== "(pointer: coarse)"
+    })) as unknown as typeof window.matchMedia;
     resizeTo(element, 845, 390);
     expect(element.builder!.phoneLayout).toBe(false);
     // A tall window with a coarse pointer (a tablet) is not a phone either.
-    window.matchMedia = ((query: string) => ({ matches: query === "(pointer: coarse)" })) as unknown as typeof window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)"
+    })) as unknown as typeof window.matchMedia;
     Object.defineProperty(window, "innerHeight", { value: 1000, configurable: true, writable: true });
     resizeTo(element, 845, 1000);
     expect(element.builder!.phoneLayout).toBe(false);

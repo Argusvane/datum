@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine";
 
-import { InMemorySubmissionStore, SUBMISSION_ROUTES, createKernelValidator, createSubmissionService } from "../src/index.js";
+import {
+  InMemorySubmissionStore,
+  SUBMISSION_ROUTES,
+  createKernelValidator,
+  createSubmissionService
+} from "../src/index.js";
 
 /**
  * The catalog listing a route can serve carries the public copy of each form, never
@@ -14,7 +19,12 @@ const ROW = "ZZ_SNAPSHOT_ROW_5520";
 const secret = (formula: string) => ({ formula, run: "server-secret" as const });
 
 function form(): FormDefinition {
-  const node = (id: string, rules: Record<string, unknown>): ComponentNode => ({ id, type: "text", configuration: { label: id }, rules: rules as NonNullable<ComponentNode["rules"]> });
+  const node = (id: string, rules: Record<string, unknown>): ComponentNode => ({
+    id,
+    type: "text",
+    configuration: { label: id },
+    rules: rules as NonNullable<ComponentNode["rules"]>
+  });
   return {
     id: "cat",
     version: "1",
@@ -41,7 +51,9 @@ function form(): FormDefinition {
 // (the default is fail).
 async function setup() {
   const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator: createKernelValidator() });
-  await service.register(form(), { validation: { unknownFields: "strip", formulaErrors: "warn", optionSnapshot: { cities: [{ value: ROW }] } } });
+  await service.register(form(), {
+    validation: { unknownFields: "strip", formulaErrors: "warn", optionSnapshot: { cities: [{ value: ROW }] } }
+  });
   return service;
 }
 
@@ -55,8 +67,19 @@ describe("the service's catalog listing", () => {
     expect(text).not.toContain("server-secret");
     expect(text).not.toContain(ROW);
     // the form, its counts and the rest of its settings are all still there
-    expect(listed[0]).toMatchObject({ key: "cat@1", title: "Catalog", counts: { accepted: 0, rejected: 0 }, settings: { validation: { unknownFields: "strip" } } });
-    expect(listed[0]!.definition.root.children?.content?.map((child) => child.id)).toEqual(["gate", "city", "ok", "broken", "shown"]);
+    expect(listed[0]).toMatchObject({
+      key: "cat@1",
+      title: "Catalog",
+      counts: { accepted: 0, rejected: 0 },
+      settings: { validation: { unknownFields: "strip" } }
+    });
+    expect(listed[0]!.definition.root.children?.content?.map((child) => child.id)).toEqual([
+      "gate",
+      "city",
+      "ok",
+      "broken",
+      "shown"
+    ]);
   });
 
   it("keeps the problem on a secret rule (where and code) and the whole problem on a rule that is not secret", async () => {
@@ -67,7 +90,9 @@ describe("the service's catalog listing", () => {
       code: expect.any(String),
       message: expect.not.stringContaining(LIT)
     });
-    expect(problems.find((problem) => problem.where === "rules:shown:visibleWhen")).toMatchObject({ text: "gate = 1 and (" });
+    expect(problems.find((problem) => problem.where === "rules:shown:visibleWhen")).toMatchObject({
+      text: "gate = 1 and ("
+    });
   });
 
   it("listCatalogFull hands the registering host the entries exactly as registered", async () => {
@@ -86,7 +111,10 @@ describe("the service's catalog listing", () => {
     await service.listCatalog();
     expect(JSON.stringify(await service.getEntry("cat@1"))).toContain(`${LIT}-ok`);
     const envelope = {
-      versionContext: { form: { id: "cat", version: "1" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+      versionContext: {
+        form: { id: "cat", version: "1" },
+        client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+      },
       submission: { locale: "en", values: { gate: `${LIT}-ok` } }
     };
     expect((await service.validate({ document: envelope })).errors.map((error) => error.componentId)).toContain("ok");
@@ -98,7 +126,10 @@ describe("the service's catalog listing", () => {
     expect(JSON.stringify(answer)).not.toContain(LIT);
     expect(answer).toMatchObject({ op: "check" });
     if (answer.op === "check") {
-      expect(answer.problems.map((problem) => problem.where)).toEqual(["rules:broken:requiredWhen", "rules:shown:visibleWhen"]);
+      expect(answer.problems.map((problem) => problem.where)).toEqual([
+        "rules:broken:requiredWhen",
+        "rules:shown:visibleWhen"
+      ]);
     }
   });
 

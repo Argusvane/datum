@@ -1,4 +1,12 @@
-import { PDFDict, PDFDocument, PDFName, PDFRawStream, PDFStream, decodePDFRawStream, type SecurityOptions } from "@cantoo/pdf-lib";
+import {
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFStream,
+  decodePDFRawStream,
+  type SecurityOptions
+} from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 
 import type { PdfFillArea } from "@argusvane/datum-engine/render";
@@ -15,12 +23,25 @@ import { FILL_OPTIONS } from "./pdfa-fixtures.js";
  */
 const template = formTemplate;
 
-const FILL_ONLY: SecurityOptions = { userPassword: "", ownerPassword: "owner", algorithm: "AES-128", permissions: { printing: "lowResolution", fillingForms: true } };
+const FILL_ONLY: SecurityOptions = {
+  userPassword: "",
+  ownerPassword: "owner",
+  algorithm: "AES-128",
+  permissions: { printing: "lowResolution", fillingForms: true }
+};
 
 const latin1 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("latin1");
 const codes = (warnings: Array<{ code: string }>): string[] => warnings.map((warning) => warning.code);
 
-const draw: PdfFillArea["draw"] = { kind: "text", fontSize: 10, align: "start", valign: "top", padding: 2, wrap: true, bold: false };
+const draw: PdfFillArea["draw"] = {
+  kind: "text",
+  fontSize: 10,
+  align: "start",
+  valign: "top",
+  padding: 2,
+  wrap: true,
+  bold: false
+};
 const AREA: PdfFillArea = { id: "note", page: 1, rect: { x: 20, y: 20, width: 200, height: 20 }, value: "Drawn", draw };
 
 describe("encrypted templates", () => {
@@ -39,14 +60,48 @@ describe("encrypted templates", () => {
 
   it("reads each cipher and revision, with object streams too", async () => {
     const forms: Array<[string, SecurityOptions, { useObjectStreams: boolean }]> = [
-      ["AES-256 (R6)", { userPassword: "", ownerPassword: "owner", algorithm: "AES-256", permissions: { fillingForms: true } }, { useObjectStreams: true }],
-      ["AES-128 (R4)", { userPassword: "", ownerPassword: "owner", algorithm: "AES-128", permissions: { fillingForms: true } }, { useObjectStreams: true }],
-      ["RC4-128 (R3)", { userPassword: "", ownerPassword: "owner", algorithm: "RC4-128", allowWeakCryptography: true, permissions: { fillingForms: true } }, { useObjectStreams: false }],
+      [
+        "AES-256 (R6)",
+        { userPassword: "", ownerPassword: "owner", algorithm: "AES-256", permissions: { fillingForms: true } },
+        { useObjectStreams: true }
+      ],
+      [
+        "AES-128 (R4)",
+        { userPassword: "", ownerPassword: "owner", algorithm: "AES-128", permissions: { fillingForms: true } },
+        { useObjectStreams: true }
+      ],
+      [
+        "RC4-128 (R3)",
+        {
+          userPassword: "",
+          ownerPassword: "owner",
+          algorithm: "RC4-128",
+          allowWeakCryptography: true,
+          permissions: { fillingForms: true }
+        },
+        { useObjectStreams: false }
+      ],
       // Revision 2 has no fill bit of its own: bit 6 (annotate) governs.
-      ["RC4-40 (R2)", { userPassword: "", ownerPassword: "owner", algorithm: "RC4-40", allowWeakCryptography: true, permissions: { annotating: true } }, { useObjectStreams: false }]
+      [
+        "RC4-40 (R2)",
+        {
+          userPassword: "",
+          ownerPassword: "owner",
+          algorithm: "RC4-40",
+          allowWeakCryptography: true,
+          permissions: { annotating: true }
+        },
+        { useObjectStreams: false }
+      ]
     ];
     for (const [label, security, save] of forms) {
-      const filled = await fillTemplate(await template(security, save), { Name: label }, FILL_OPTIONS, await fonts(), ENV);
+      const filled = await fillTemplate(
+        await template(security, save),
+        { Name: label },
+        FILL_OPTIONS,
+        await fonts(),
+        ENV
+      );
       expect(codes(filled.warnings), label).toEqual(["template.decrypted"]);
       expect((await reload(filled.bytes)).getForm().getTextField("Name").getText(), label).toBe(label);
     }
@@ -54,33 +109,75 @@ describe("encrypted templates", () => {
 
   it("warns, rather than refuses, when flattening or drawing areas goes beyond a template that forbids modifying", async () => {
     const bytes = await template(FILL_ONLY);
-    const flattened = await fillTemplate(bytes, { Name: "Ada" }, { ...FILL_OPTIONS, flatten: true }, await fonts(), ENV);
+    const flattened = await fillTemplate(
+      bytes,
+      { Name: "Ada" },
+      { ...FILL_OPTIONS, flatten: true },
+      await fonts(),
+      ENV
+    );
     expect(codes(flattened.warnings)).toEqual(["template.decrypted", "template.permissions"]);
     expect((await reload(flattened.bytes)).getForm().getFields()).toHaveLength(0);
 
-    const drawn = await fillTemplate(bytes, { Name: "Ada" }, FILL_OPTIONS, await fonts(), ENV, [AREA], undefined, undefined, PLAN_THEME);
+    const drawn = await fillTemplate(
+      bytes,
+      { Name: "Ada" },
+      FILL_OPTIONS,
+      await fonts(),
+      ENV,
+      [AREA],
+      undefined,
+      undefined,
+      PLAN_THEME
+    );
     expect(codes(drawn.warnings)).toEqual(["template.decrypted", "template.permissions"]);
     expect(drawn.areas?.map((area) => area.status)).toEqual(["filled"]);
 
     // The owner allows modifying: the decryption is still said, the permissions are not in question.
     const modifiable = await template({ ...FILL_ONLY, permissions: { fillingForms: true, modifying: true } });
-    const flat = await fillTemplate(modifiable, { Name: "Ada" }, { ...FILL_OPTIONS, flatten: true }, await fonts(), ENV, [AREA], undefined, undefined, PLAN_THEME);
+    const flat = await fillTemplate(
+      modifiable,
+      { Name: "Ada" },
+      { ...FILL_OPTIONS, flatten: true },
+      await fonts(),
+      ENV,
+      [AREA],
+      undefined,
+      undefined,
+      PLAN_THEME
+    );
     expect(codes(flat.warnings)).toEqual(["template.decrypted"]);
   });
 
   it("refuses a template whose owner does not allow filling", async () => {
-    const bytes = await template({ userPassword: "", ownerPassword: "owner", algorithm: "AES-128", permissions: { printing: "highResolution" } });
+    const bytes = await template({
+      userPassword: "",
+      ownerPassword: "owner",
+      algorithm: "AES-128",
+      permissions: { printing: "highResolution" }
+    });
     const attempt = fillTemplate(bytes, { Name: "Ada" }, FILL_OPTIONS, await fonts(), ENV);
-    await expect(attempt).rejects.toMatchObject({ code: "template", message: expect.stringContaining("do not allow filling its form fields") });
+    await expect(attempt).rejects.toMatchObject({
+      code: "template",
+      message: expect.stringContaining("do not allow filling its form fields")
+    });
     // Inspecting reads what the owner allows without filling anything: it still answers.
     const info = await inspectTemplate(bytes);
     expect(info.permissions).toMatchObject({ print: true, printHighQuality: true, fillForms: false, modify: false });
   });
 
   it("refuses a template that needs a real password, saying it is encrypted, and never asks for one", async () => {
-    const bytes = await template({ userPassword: "open sesame", ownerPassword: "owner", algorithm: "AES-128", permissions: { fillingForms: true } });
+    const bytes = await template({
+      userPassword: "open sesame",
+      ownerPassword: "owner",
+      algorithm: "AES-128",
+      permissions: { fillingForms: true }
+    });
     for (const attempt of [fillTemplate(bytes, {}, FILL_OPTIONS, await fonts(), ENV), inspectTemplate(bytes)]) {
-      await expect(attempt).rejects.toMatchObject({ code: "template", message: expect.stringMatching(/encrypted with a password.*unencrypted copy/) });
+      await expect(attempt).rejects.toMatchObject({
+        code: "template",
+        message: expect.stringMatching(/encrypted with a password.*unencrypted copy/)
+      });
     }
   });
 
@@ -92,8 +189,14 @@ describe("encrypted templates", () => {
     const noId = Uint8Array.from(bytes);
     noId.set(Buffer.from("/XX"), trailer);
     for (const attempt of [fillTemplate(noId, {}, FILL_OPTIONS, await fonts(), ENV), inspectTemplate(noId)]) {
-      const failure = await attempt.then(() => undefined, (error: unknown) => error as Error);
-      expect(failure).toMatchObject({ code: "template", message: expect.stringMatching(/^The template is encrypted and could not be read: .+/) });
+      const failure = await attempt.then(
+        () => undefined,
+        (error: unknown) => error as Error
+      );
+      expect(failure).toMatchObject({
+        code: "template",
+        message: expect.stringMatching(/^The template is encrypted and could not be read: .+/)
+      });
       expect(failure?.message).not.toMatch(/with a password|unencrypted copy/);
     }
   });
@@ -104,21 +207,69 @@ describe("encrypted templates", () => {
     const encrypt = pdf.context.lookup(pdf.context.trailerInfo.Encrypt, PDFDict);
     encrypt.set(PDFName.of("Filter"), PDFName.of("Adobe.PubSec"));
     const foreign = await pdf.save({ useObjectStreams: false });
-    await expect(inspectTemplate(foreign)).rejects.toMatchObject({ code: "template", message: expect.stringMatching(/security handler.*unencrypted copy/) });
+    await expect(inspectTemplate(foreign)).rejects.toMatchObject({
+      code: "template",
+      message: expect.stringMatching(/security handler.*unencrypted copy/)
+    });
   });
 
   it("inspect says the original was encrypted and what the owner allows", async () => {
     const info = await inspectTemplate(await template(FILL_ONLY));
     expect(info.encrypted).toBe(true);
-    expect(info.permissions).toEqual({ print: true, printHighQuality: false, modify: false, copy: false, annotate: false, fillForms: true, assemble: false });
+    expect(info.permissions).toEqual({
+      print: true,
+      printHighQuality: false,
+      modify: false,
+      copy: false,
+      annotate: false,
+      fillForms: true,
+      assemble: false
+    });
     expect(info.fields.map((field) => field.name)).toEqual(["Name", "Agree"]);
     expect(info.warnings).toBeUndefined();
 
-    const open = await inspectTemplate(await template({ userPassword: "", ownerPassword: "owner", algorithm: "AES-256", permissions: { printing: "highResolution", modifying: true, copying: true, annotating: true, fillingForms: true, documentAssembly: true } }));
-    expect(open.permissions).toEqual({ print: true, printHighQuality: true, modify: true, copy: true, annotate: true, fillForms: true, assemble: true });
+    const open = await inspectTemplate(
+      await template({
+        userPassword: "",
+        ownerPassword: "owner",
+        algorithm: "AES-256",
+        permissions: {
+          printing: "highResolution",
+          modifying: true,
+          copying: true,
+          annotating: true,
+          fillingForms: true,
+          documentAssembly: true
+        }
+      })
+    );
+    expect(open.permissions).toEqual({
+      print: true,
+      printHighQuality: true,
+      modify: true,
+      copy: true,
+      annotate: true,
+      fillForms: true,
+      assemble: true
+    });
 
-    const revisionTwo = await inspectTemplate(await template({ userPassword: "", ownerPassword: "owner", algorithm: "RC4-40", allowWeakCryptography: true, permissions: { printing: true, annotating: true } }));
-    expect(revisionTwo.permissions).toMatchObject({ print: true, printHighQuality: true, annotate: true, fillForms: true, modify: false, assemble: false });
+    const revisionTwo = await inspectTemplate(
+      await template({
+        userPassword: "",
+        ownerPassword: "owner",
+        algorithm: "RC4-40",
+        allowWeakCryptography: true,
+        permissions: { printing: true, annotating: true }
+      })
+    );
+    expect(revisionTwo.permissions).toMatchObject({
+      print: true,
+      printHighQuality: true,
+      annotate: true,
+      fillForms: true,
+      modify: false,
+      assemble: false
+    });
   });
 
   it("leaves an unencrypted template as it was: no permissions, no new warnings", async () => {
@@ -126,13 +277,25 @@ describe("encrypted templates", () => {
     const info = await inspectTemplate(bytes);
     expect(info.encrypted).toBe(false);
     expect(info).not.toHaveProperty("permissions");
-    const filled = await fillTemplate(bytes, { Name: "Ada" }, { ...FILL_OPTIONS, flatten: true }, await fonts(), ENV, [AREA], undefined, undefined, PLAN_THEME);
+    const filled = await fillTemplate(
+      bytes,
+      { Name: "Ada" },
+      { ...FILL_OPTIONS, flatten: true },
+      await fonts(),
+      ENV,
+      [AREA],
+      undefined,
+      undefined,
+      PLAN_THEME
+    );
     expect(filled.warnings).toEqual([]);
   });
 
   it("still refuses an encrypted template for PDF/A, keyed on what it was as supplied", async () => {
     const bytes = await template({ ...FILL_ONLY, permissions: { fillingForms: true, modifying: true } });
-    await expect(fillTemplate(bytes, {}, FILL_OPTIONS, await fonts(), ENV, [], { pdfa: "2b" })).rejects.toMatchObject({ code: "conformance" });
+    await expect(fillTemplate(bytes, {}, FILL_OPTIONS, await fonts(), ENV, [], { pdfa: "2b" })).rejects.toMatchObject({
+      code: "conformance"
+    });
   });
 
   it("reads a stream stored in the clear behind the Identity crypt filter (the XMP of /EncryptMetadata false)", async () => {
@@ -145,7 +308,11 @@ describe("encrypted templates", () => {
       '<?xpacket end="w"?>'
     ].join("\n");
     const pdf = await PDFDocument.load(await template(FILL_ONLY), { ignoreEncryption: true, updateMetadata: false });
-    const stream = pdf.context.stream(new TextEncoder().encode(xmp), { Type: "Metadata", Subtype: "XML", Filter: "Crypt" });
+    const stream = pdf.context.stream(new TextEncoder().encode(xmp), {
+      Type: "Metadata",
+      Subtype: "XML",
+      Filter: "Crypt"
+    });
     pdf.catalog.set(PDFName.of("Metadata"), pdf.context.register(stream));
     const bytes = await pdf.save({ useObjectStreams: false });
 

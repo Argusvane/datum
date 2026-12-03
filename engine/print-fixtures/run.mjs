@@ -45,7 +45,8 @@ function portRange() {
   const value = process.env.PRINT_FIXTURE_PORTS;
   if (!value) return [5000, 5009];
   const match = /^(\d{1,5})-(\d{1,5})$/.exec(value.trim());
-  if (!match || Number(match[1]) > Number(match[2])) throw new Error(`PRINT_FIXTURE_PORTS must be "start-end" (got "${value}")`);
+  if (!match || Number(match[1]) > Number(match[2]))
+    throw new Error(`PRINT_FIXTURE_PORTS must be "start-end" (got "${value}")`);
   return [Number(match[1]), Number(match[2])];
 }
 const PORTS = portRange();
@@ -118,17 +119,27 @@ const contrastScript = () => {
   if (document.querySelectorAll("script").length > 0) problems.push("a script in the print document");
   const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content");
   if (csp !== "script-src 'none'") problems.push(`CSP meta is ${JSON.stringify(csp)}`);
-  for (const element of document.querySelectorAll(".datum-print__answer, .dp-answer, .dp-label, .dp-choice__label, .datum-print td, .datum-print th")) {
+  for (const element of document.querySelectorAll(
+    ".datum-print__answer, .dp-answer, .dp-label, .dp-choice__label, .datum-print td, .datum-print th"
+  )) {
     if (!element.textContent.trim()) continue;
     const style = getComputedStyle(element);
     const match = /rgba?\(([^)]+)\)/.exec(style.color);
-    const parts = match ? match[1].split(/[ ,/]+/).filter(Boolean).map(Number) : [0, 0, 0, 1];
+    const parts = match
+      ? match[1]
+          .split(/[ ,/]+/)
+          .filter(Boolean)
+          .map(Number)
+      : [0, 0, 0, 1];
     const alpha = parts.length > 3 ? parts[3] : 1;
     const contrast = 1.05 / (lum(parts.slice(0, 3)) + 0.05);
     let opacity = 1;
-    for (let node = element; node && node.nodeType === 1; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+    for (let node = element; node && node.nodeType === 1; node = node.parentElement)
+      opacity *= Number(getComputedStyle(node).opacity);
     if (contrast < 4.5 || alpha < 1 || opacity < 1) {
-      problems.push(`greyed text "${element.textContent.trim().slice(0, 40)}": contrast ${contrast.toFixed(2)}, alpha ${alpha}, opacity ${opacity}`);
+      problems.push(
+        `greyed text "${element.textContent.trim().slice(0, 40)}": contrast ${contrast.toFixed(2)}, alpha ${alpha}, opacity ${opacity}`
+      );
     }
   }
   return problems;
@@ -140,11 +151,17 @@ const squash = (text) => text.replace(/\s+/g, "");
 const HOST_POLICIES = {
   none: { csp: "" },
   "strict-style": { csp: "default-src 'self'; script-src 'self'; style-src 'self'" },
-  "trusted-types": { csp: "script-src 'self'; style-src 'self'; require-trusted-types-for 'script'; trusted-types lit-html datum-print" },
-  "trusted-types-without-print": { csp: "script-src 'self'; require-trusted-types-for 'script'; trusted-types lit-html", refuses: /datum-print/ }
+  "trusted-types": {
+    csp: "script-src 'self'; style-src 'self'; require-trusted-types-for 'script'; trusted-types lit-html datum-print"
+  },
+  "trusted-types-without-print": {
+    csp: "script-src 'self'; require-trusted-types-for 'script'; trusted-types lit-html",
+    refuses: /datum-print/
+  }
 };
 
-const HOST_PAGE = '<!doctype html><html><head><meta charset="utf-8"><script type="module" src="/host/frame.js"></script></head><body><p>host</p></body></html>';
+const HOST_PAGE =
+  '<!doctype html><html><head><meta charset="utf-8"><script type="module" src="/host/frame.js"></script></head><body><p>host</p></body></html>';
 
 /** In the host page: present `html` through the frame, look at it once its sheets are in, print nothing. */
 const presentInHost = async (html) => {
@@ -158,7 +175,9 @@ const presentInHost = async (html) => {
         const label = doc.querySelector(".dp-label");
         const answer = doc.querySelector(".dp-answer");
         const sheets = [...doc.styleSheets, ...(doc.adoptedStyleSheets ?? [])];
-        const pageRules = sheets.flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.constructor.name === "CSSPageRule").length;
+        const pageRules = sheets
+          .flatMap((sheet) => [...sheet.cssRules])
+          .filter((rule) => rule.constructor.name === "CSSPageRule").length;
         seen = {
           framePosition: frameStyle.position,
           frameOpacity: frameStyle.opacity,
@@ -166,7 +185,8 @@ const presentInHost = async (html) => {
           labelWeight: label ? getComputedStyle(label).fontWeight : "none",
           answerRule: answer ? getComputedStyle(answer).borderBottomWidth : "none",
           pageRules,
-          policyMeta: doc.querySelector('head > meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? null
+          policyMeta:
+            doc.querySelector('head > meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? null
         };
         return [];
       },
@@ -188,11 +208,17 @@ function checkHost(policy, result, violations) {
   if (!result.ok) return [`print threw: ${result.error}`];
   const seen = result.seen;
   if (!seen) return ["the frame was never checked"];
-  if (seen.framePosition !== "fixed" || seen.frameOpacity !== "0" || seen.frameLeft > -1000) problems.push(`the frame shows on the page: ${seen.framePosition}, opacity ${seen.frameOpacity}, left ${seen.frameLeft}`);
-  if (seen.labelWeight === "400" || seen.labelWeight === "none") problems.push(`labels are unstyled (weight ${seen.labelWeight})`);
-  if (seen.answerRule === "0px" || seen.answerRule === "none") problems.push(`answers have no rule (${seen.answerRule})`);
+  if (seen.framePosition !== "fixed" || seen.frameOpacity !== "0" || seen.frameLeft > -1000)
+    problems.push(
+      `the frame shows on the page: ${seen.framePosition}, opacity ${seen.frameOpacity}, left ${seen.frameLeft}`
+    );
+  if (seen.labelWeight === "400" || seen.labelWeight === "none")
+    problems.push(`labels are unstyled (weight ${seen.labelWeight})`);
+  if (seen.answerRule === "0px" || seen.answerRule === "none")
+    problems.push(`answers have no rule (${seen.answerRule})`);
   if (seen.pageRules < 1) problems.push("no @page rule reached the frame");
-  if (seen.policyMeta !== "script-src 'none'") problems.push(`the frame's policy meta is ${JSON.stringify(seen.policyMeta)}`);
+  if (seen.policyMeta !== "script-src 'none'")
+    problems.push(`the frame's policy meta is ${JSON.stringify(seen.policyMeta)}`);
   for (const violation of violations) problems.push(`policy violation: ${violation}`);
   return problems;
 }
@@ -217,7 +243,8 @@ function checkCase(printCase, pages, domProblems) {
       const a = pageOf(label);
       const b = pageOf(answer);
       const where = (n) => (n < 0 ? "nowhere" : `page ${n + 1}`);
-      if (a < 0 || b < 0 || a !== b) problems.push(`"${label}" (${where(a)}) and its answer "${answer}" (${where(b)}) are not on one page`);
+      if (a < 0 || b < 0 || a !== b)
+        problems.push(`"${label}" (${where(a)}) and its answer "${answer}" (${where(b)}) are not on one page`);
     }
   } else {
     // The paper form's own words stand in the blank and the filled rendition; only the blank one is free of answers.
@@ -227,14 +254,17 @@ function checkCase(printCase, pages, domProblems) {
     }
     // The filled form carries the answers in the paper form's boxes: every one must be on the paper.
     if (rendition === "filled") {
-      for (const text of expect.filledText ?? expect.answersOnly) if (!has(text)) problems.push(`filled: the answer "${text}" is missing`);
+      for (const text of expect.filledText ?? expect.answersOnly)
+        if (!has(text)) problems.push(`filled: the answer "${text}" is missing`);
     }
-    for (const word of ["Not answered", "Aucune réponse"]) if (has(word)) problems.push(`${rendition}: "${word}" printed`);
+    for (const word of ["Not answered", "Aucune réponse"])
+      if (has(word)) problems.push(`${rendition}: "${word}" printed`);
   }
   // A panel's look is a class on its group, which the PDF's text cannot show: read it off the document that was printed.
   for (const [id, look] of expect.groupLooks ?? []) {
     const drawn = new RegExp(`data-component-id="${id}"><section class="[^"]*\\bdp-group--${look}\\b`);
-    if (!drawn.test(printCase.html)) problems.push(`${rendition}: the group "${id}" is not drawn as the ${look} look (no dp-group--${look})`);
+    if (!drawn.test(printCase.html))
+      problems.push(`${rendition}: the group "${id}" is not drawn as the ${look} look (no dp-group--${look})`);
   }
   if (expect.order) {
     let at = -1;
@@ -246,7 +276,13 @@ function checkCase(printCase, pages, domProblems) {
   }
   // Overlapping text and text off the page.
   pages.forEach((page, index) => {
-    const boxes = page.items.map((item) => ({ ...item, x0: item.x, x1: item.x + item.w, y0: item.y - item.h * 0.2, y1: item.y + item.h * 0.75 }));
+    const boxes = page.items.map((item) => ({
+      ...item,
+      x0: item.x,
+      x1: item.x + item.w,
+      y0: item.y - item.h * 0.2,
+      y1: item.y + item.h * 0.75
+    }));
     for (const box of boxes) {
       if (box.x0 < -0.5 || box.x1 > page.width + 0.5 || box.y0 < -0.5 || box.y1 > page.height + 0.5) {
         problems.push(`page ${index + 1}: "${box.str.slice(0, 40)}" runs off the page`);
@@ -288,7 +324,8 @@ async function main() {
   const { printCases } = await import(pathToFileURL(outfile).href);
   const frameBuild = await esbuild.build({
     stdin: {
-      contents: 'import { presentPrintDocument } from "./form-engine/render/web-component/print-frame.ts"; window.presentPrintDocument = presentPrintDocument;',
+      contents:
+        'import { presentPrintDocument } from "./form-engine/render/web-component/print-frame.ts"; window.presentPrintDocument = presentPrintDocument;',
       resolveDir: engineDir,
       sourcefile: "host-frame.ts",
       loader: "ts"
@@ -300,7 +337,12 @@ async function main() {
     logLevel: "warning"
   });
   const frameJs = frameBuild.outputFiles[0].text;
-  const only = args.only ? args.only.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+  const only = args.only
+    ? args.only
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined;
   const cases = await printCases(only);
   if (cases.length === 0) {
     console.error(`--only ${args.only} matches no fixture.`);
@@ -316,7 +358,11 @@ async function main() {
     ["/host/frame.js", { body: frameJs, type: "text/javascript" }]
   ]);
   for (const [name, policy] of Object.entries(HOST_POLICIES)) {
-    files.set(`/host/${name}`, { body: HOST_PAGE, type: "text/html", ...(policy.csp ? { headers: { "content-security-policy": policy.csp } } : {}) });
+    files.set(`/host/${name}`, {
+      body: HOST_PAGE,
+      type: "text/html",
+      ...(policy.csp ? { headers: { "content-security-policy": policy.csp } } : {})
+    });
   }
   const server = createServer((request, response) => {
     const file = files.get(new URL(request.url ?? "/", "http://127.0.0.1").pathname);
@@ -348,7 +394,9 @@ async function main() {
       writeFileSync(join(out, `${printCase.name}.html`), printCase.html);
       files.set(`/case/${printCase.name}.pdf`, { body: pdf, type: "application/pdf" });
       const pages = await reader.evaluate((url) => window.readPdf(url), `/case/${printCase.name}.pdf`);
-      pages.forEach((p, index) => writeFileSync(join(out, `${printCase.name}-p${index + 1}.png`), Buffer.from(p.png.split(",")[1], "base64")));
+      pages.forEach((p, index) =>
+        writeFileSync(join(out, `${printCase.name}-p${index + 1}.png`), Buffer.from(p.png.split(",")[1], "base64"))
+      );
       const problems = checkCase(printCase, pages, domProblems);
       report.push({
         case: printCase.name,
@@ -359,16 +407,21 @@ async function main() {
         problems,
         text: pages.map((p) => p.items.map((item) => item.str).join(" "))
       });
-      console.log(`${problems.length === 0 ? "pass" : "FAIL"}  ${printCase.name} (${printCase.theme}, ${pages.length} page${pages.length === 1 ? "" : "s"})${problems.map((problem) => `\n      ${problem}`).join("")}`);
+      console.log(
+        `${problems.length === 0 ? "pass" : "FAIL"}  ${printCase.name} (${printCase.theme}, ${pages.length} page${pages.length === 1 ? "" : "s"})${problems.map((problem) => `\n      ${problem}`).join("")}`
+      );
     }
     // The print frame under host policies, with a basic and a Datum answers document.
-    const hostCases = cases.filter((printCase) => printCase.rendition === "answers").filter((printCase, index, all) => all.findIndex((other) => other.theme === printCase.theme) === index);
+    const hostCases = cases
+      .filter((printCase) => printCase.rendition === "answers")
+      .filter((printCase, index, all) => all.findIndex((other) => other.theme === printCase.theme) === index);
     for (const [name, policy] of Object.entries(HOST_POLICIES)) {
       for (const printCase of hostCases) {
         const page = await context.newPage();
         const violations = [];
         page.on("console", (message) => {
-          if (/Content Security Policy|Trusted Type/i.test(message.text())) violations.push(message.text().slice(0, 200));
+          if (/Content Security Policy|Trusted Type/i.test(message.text()))
+            violations.push(message.text().slice(0, 200));
         });
         await page.goto(`http://127.0.0.1:${port}/host/${name}`);
         await page.waitForFunction(() => typeof window.presentPrintDocument === "function");
@@ -378,7 +431,9 @@ async function main() {
         const problems = checkHost(policy, result, policy.refuses ? [] : violations);
         const caseName = `host-${name}-${printCase.theme}`;
         report.push({ case: caseName, theme: printCase.theme, problems, seen: result.seen ?? null });
-        console.log(`${problems.length === 0 ? "pass" : "FAIL"}  ${caseName}${problems.map((problem) => `\n      ${problem}`).join("")}`);
+        console.log(
+          `${problems.length === 0 ? "pass" : "FAIL"}  ${caseName}${problems.map((problem) => `\n      ${problem}`).join("")}`
+        );
       }
     }
   } finally {

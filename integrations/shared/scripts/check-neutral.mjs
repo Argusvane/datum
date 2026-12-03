@@ -16,7 +16,7 @@ const BINARY = /\.(gz|zip|wasm|png|jpg|jpeg|gif|woff2?|ttf|otf|pdf|ico)$/i; // b
 
 const files = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? (SKIP_DIRS.has(e.name) ? [] : files(join(dir, e.name))) : [join(dir, e.name)],
+    e.isDirectory() ? (SKIP_DIRS.has(e.name) ? [] : files(join(dir, e.name))) : [join(dir, e.name)]
   );
 
 const hits = [];
@@ -24,13 +24,17 @@ for (const file of files(root)) {
   const rel = relative(root, file).split("\\").join("/");
   if (EXEMPT.has(rel)) continue;
   if (BINARY.test(rel)) continue;
-  readFileSync(file, "utf8").split("\n").forEach((line, i) => {
-    const m = HOSTS.exec(line);
-    if (m) hits.push(`${rel}:${i + 1}: names a host (${m[0]})`);
-  });
+  readFileSync(file, "utf8")
+    .split("\n")
+    .forEach((line, i) => {
+      const m = HOSTS.exec(line);
+      if (m) hits.push(`${rel}:${i + 1}: names a host (${m[0]})`);
+    });
 }
 if (hits.length > 0) {
-  console.error(`shared:check-neutral: ${hits.length} line(s) under integrations/shared name a host:\n${hits.join("\n")}`);
+  console.error(
+    `shared:check-neutral: ${hits.length} line(s) under integrations/shared name a host:\n${hits.join("\n")}`
+  );
   process.exit(1);
 }
 console.log("shared:check-neutral: integrations/shared names no host");

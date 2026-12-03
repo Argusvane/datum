@@ -39,7 +39,8 @@ export function watchContext(context, { local }) {
         return route.continue();
       });
       context.on("response", (response) => {
-        if (response.status() >= 400 && !leaves(response.url(), local)) missing.add(`${response.status()} ${response.url()}`);
+        if (response.status() >= 400 && !leaves(response.url(), local))
+          missing.add(`${response.status()} ${response.url()}`);
       });
     },
     take() {

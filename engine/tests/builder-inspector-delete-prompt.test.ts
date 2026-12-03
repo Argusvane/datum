@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /*
@@ -30,11 +33,14 @@ const form = (title: string): ComponentNode => ({
   }
 });
 
-const ids = (controller: BuilderController): string[] => (controller.snapshot().children?.content ?? []).map((node) => node.id);
+const ids = (controller: BuilderController): string[] =>
+  (controller.snapshot().children?.content ?? []).map((node) => node.id);
 
-const props = (element: DatumBuilderElement): ShadowRoot => (element.shadowRoot!.querySelector(".props") as HTMLElement).shadowRoot!;
+const props = (element: DatumBuilderElement): ShadowRoot =>
+  (element.shadowRoot!.querySelector(".props") as HTMLElement).shadowRoot!;
 
-const confirmButton = (element: DatumBuilderElement): HTMLElement | null => props(element).querySelector<HTMLElement>("[data-confirm-delete]");
+const confirmButton = (element: DatumBuilderElement): HTMLElement | null =>
+  props(element).querySelector<HTMLElement>("[data-confirm-delete]");
 
 /** The builder on form A with the inspector's Delete prompt up for "name". */
 function promptOpen(): DatumBuilderElement {

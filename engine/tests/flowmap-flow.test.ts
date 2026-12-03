@@ -55,13 +55,23 @@ const FORM = formOf(
 );
 
 function edgesOf(flow: JourneyFlow): string[] {
-  return flow.edges.map((edge) => `${edge.kind}:${edge.from}>${edge.to}${edge.routeIndex !== undefined ? `#${edge.routeIndex}` : ""}${edge.otherwise ? " otherwise" : ""}${edge.live ? "" : " dead"}`);
+  return flow.edges.map(
+    (edge) =>
+      `${edge.kind}:${edge.from}>${edge.to}${edge.routeIndex !== undefined ? `#${edge.routeIndex}` : ""}${edge.otherwise ? " otherwise" : ""}${edge.live ? "" : " dead"}`
+  );
 }
 
 /** Every outcome the path engine can give, conditions free, over the journey's compiled copy. */
-function everyOutcome(root: ComponentNode, written: Journey): { shown: Set<string>; ends: boolean; taken: Set<string> } {
+function everyOutcome(
+  root: ComponentNode,
+  written: Journey
+): { shown: Set<string>; ends: boolean; taken: Set<string> } {
   const problems: FormulaProblem[] = [];
-  const journey = (kernelCompileJourney({ journeys: [written] }, kernelParseFormula, formulaFunctionSignatures(), problems) as { journeys: Journey[] }).journeys[0]!;
+  const journey = (
+    kernelCompileJourney({ journeys: [written] }, kernelParseFormula, formulaFunctionSignatures(), problems) as {
+      journeys: Journey[];
+    }
+  ).journeys[0]!;
   expect(problems).toEqual([]);
   const conditions: Expression[] = [];
   const see = (expression: Expression | undefined): void => {
@@ -82,12 +92,18 @@ function everyOutcome(root: ComponentNode, written: Journey): { shown: Set<strin
   let ends = false;
   for (let mask = 0; mask < 1 << bits; mask += 1) {
     const truth = new Map(conditions.map((expression, index) => [expression, (mask & (1 << index)) !== 0]));
-    const trace = journeyPath(journey, { values: {}, ownership, evaluate: (expression) => truth.get(expression) === true });
+    const trace = journeyPath(journey, {
+      values: {},
+      ownership,
+      evaluate: (expression) => truth.get(expression) === true
+    });
     for (const pageId of trace.pages) {
       shown.add(pageId);
     }
     for (const decision of trace.decisions) {
-      taken.add(decision.kind === "route" ? `route:${decision.pageId}#${decision.routeIndex}` : `next:${decision.pageId}`);
+      taken.add(
+        decision.kind === "route" ? `route:${decision.pageId}#${decision.routeIndex}` : `next:${decision.pageId}`
+      );
     }
     if (trace.end === "end") {
       ends = true;
@@ -105,7 +121,9 @@ function flowFacts(journey: Journey, flow: JourneyFlow): { shown: Set<string>; e
     taken: new Set(
       flow.edges
         .filter((edge) => edge.live)
-        .map((edge) => (edge.kind === "route" ? `route:${id(edge.from)}#${edge.routeIndex}` : `${edge.kind}:${id(edge.from)}`))
+        .map((edge) =>
+          edge.kind === "route" ? `route:${id(edge.from)}#${edge.routeIndex}` : `${edge.kind}:${id(edge.from)}`
+        )
     )
   };
 }
@@ -146,7 +164,9 @@ function randomJourney(seed: number, repeatIds = false): Journey {
     const components = ["q1", "q2", "q3", "q4", "q5", "hid", "hid2", "hid3", "hid4"];
     const pages: JourneyPage[] = [];
     for (let index = 0; index < count; index += 1) {
-      const page: JourneyPage = { id: repeatIds && index > 0 && next() < 0.4 ? `p${Math.floor(next() * index)}` : `p${index}` };
+      const page: JourneyPage = {
+        id: repeatIds && index > 0 && next() < 0.4 ? `p${Math.floor(next() * index)}` : `p${index}`
+      };
       if (next() < 0.2) {
         page.kind = "exit";
       }
@@ -162,7 +182,8 @@ function randomJourney(seed: number, repeatIds = false): Journey {
       const routeCount = Math.floor(next() * 3.4);
       for (let n = 0; n < routeCount; n += 1) {
         const roll = next();
-        const to = roll < 0.12 ? "$end" : roll < 0.2 ? "missing" : pick(Array.from({ length: count }, (_value, at) => `p${at}`));
+        const to =
+          roll < 0.12 ? "$end" : roll < 0.2 ? "missing" : pick(Array.from({ length: count }, (_value, at) => `p${at}`));
         routes.push(next() < 0.6 ? { when: cond(), to } : { to });
       }
       if (routes.length > 0) {
@@ -190,8 +211,16 @@ describe("journeyFlow", () => {
   });
 
   it("says a fall-through after conditional routes is the otherwise, and an unconditional route removes it", () => {
-    const flow = journeyFlow(journeyOf(
-        { id: "ask", components: ["a"], routes: [{ when: cond(), to: "three" }, { when: cond(), to: "four" }] },
+    const flow = journeyFlow(
+      journeyOf(
+        {
+          id: "ask",
+          components: ["a"],
+          routes: [
+            { when: cond(), to: "three" },
+            { when: cond(), to: "four" }
+          ]
+        },
         { id: "two", components: ["b"], routes: [{ when: cond(), to: "four" }, { to: "three" }] },
         { id: "three", components: ["c"], routes: [{ to: "$end" }] },
         { id: "four", components: ["d"] }
@@ -206,13 +235,27 @@ describe("journeyFlow", () => {
       "route:2>4#0",
       "next:3>4"
     ]);
-    expect(flow.edges.filter((edge) => edge.kind === "route").map((edge) => edge.conditional)).toEqual([true, true, true, false, false]);
+    expect(flow.edges.filter((edge) => edge.kind === "route").map((edge) => edge.conditional)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false
+    ]);
   });
 
   it("says otherwise only after a conditional route that is drawn", () => {
-    const flow = journeyFlow(journeyOf(
+    const flow = journeyFlow(
+      journeyOf(
         { id: "one", components: ["a"] },
-        { id: "two", components: ["b"], routes: [{ when: cond(), to: "one" }, { when: cond(), to: "missing" }] },
+        {
+          id: "two",
+          components: ["b"],
+          routes: [
+            { when: cond(), to: "one" },
+            { when: cond(), to: "missing" }
+          ]
+        },
         { id: "three", components: ["c"], routes: [{ when: cond(), to: "one" }, { to: "$end" }] },
         { id: "four", components: ["d"], routes: [{ to: "$end" }] }
       )
@@ -229,7 +272,8 @@ describe("journeyFlow", () => {
   });
 
   it("puts every page the walk arrives at on the path, one with nothing on it or with questions that may all hide included", () => {
-    const flow = journeyFlow(journeyOf(
+    const flow = journeyFlow(
+      journeyOf(
         { id: "one", components: ["a"] },
         { id: "empty" },
         { id: "hideable", components: ["hid", "hid2"] },
@@ -249,9 +293,14 @@ describe("journeyFlow", () => {
   });
 
   it("ranks the reasons a route is ignored, errors first", () => {
-    const flow = journeyFlow(journeyOf(
+    const flow = journeyFlow(
+      journeyOf(
         { id: "one", components: ["a"] },
-        { id: "two", components: ["b"], routes: [{ to: "two" }, { to: "three" }, { to: "one" }, { when: cond(), to: "missing" }, { to: "three" }] },
+        {
+          id: "two",
+          components: ["b"],
+          routes: [{ to: "two" }, { to: "three" }, { to: "one" }, { when: cond(), to: "missing" }, { to: "three" }]
+        },
         { id: "three", kind: "exit", components: ["note"], routes: [{ to: "nowhere" }, { to: "$end" }, { to: "one" }] }
       )
     );
@@ -284,7 +333,11 @@ describe("journeyFlow", () => {
     expect([...runtime.shown].sort()).toEqual(["A", "C"]);
     expect(runtime.shown.has("B")).toBe(false);
     // One finding for each page the map draws unreachable: B, and the second A.
-    expect(diagnoseJourney(FORM, journey).filter((d) => d.code === "page.unreachable").map((d) => d.pageId)).toEqual(["B", "A"]);
+    expect(
+      diagnoseJourney(FORM, journey)
+        .filter((d) => d.code === "page.unreachable")
+        .map((d) => d.pageId)
+    ).toEqual(["B", "A"]);
 
     // A (always to the exit), the exit, A again (always to the end): the runtime always stops
     // at the exit, so the journey can never be submitted — the map and the diagnostics agree.
@@ -295,7 +348,9 @@ describe("journeyFlow", () => {
     );
     expect(journeyFlow(stops).ends).toBe(false);
     expect(everyOutcome(FORM, stops).ends).toBe(false);
-    expect(diagnoseJourney(FORM, stops).map((d) => d.code)).toEqual(expect.arrayContaining(["journey.no-end", "page.unreachable"]));
+    expect(diagnoseJourney(FORM, stops).map((d) => d.code)).toEqual(
+      expect.arrayContaining(["journey.no-end", "page.unreachable"])
+    );
   });
 
   it("shows a page holding only what its configuration hides, as the runtime does", () => {
@@ -312,11 +367,16 @@ describe("journeyFlow", () => {
     expect(edgesOf(flow)).toEqual(["next:0>1", "route:1>5#0", "next:2>3 dead", "next:3>4 dead", "next:4>5 dead"]);
     expect(everyOutcome(FORM, journey).shown).toEqual(new Set(["one", "fixed"]));
     const diagnostics = diagnoseJourney(FORM, journey);
-    expect(diagnostics.filter((d) => d.code === "page.unreachable").map((d) => d.pageId)).toEqual(["boxed", "shown", "last"]);
+    expect(diagnostics.filter((d) => d.code === "page.unreachable").map((d) => d.pageId)).toEqual([
+      "boxed",
+      "shown",
+      "last"
+    ]);
   });
 
   it("marks what follows an unreachable page dead", () => {
-    const flow = journeyFlow(journeyOf(
+    const flow = journeyFlow(
+      journeyOf(
         { id: "one", components: ["a"], routes: [{ to: "three" }] },
         { id: "lost", components: ["hid"], routes: [{ when: cond(), to: "$end" }] },
         { id: "three", components: ["c"] }
@@ -327,7 +387,9 @@ describe("journeyFlow", () => {
   });
 
   it("does not end when every walk stops at an exit, nor with no pages", () => {
-    expect(journeyFlow(journeyOf({ id: "one", components: ["a"] }, { id: "stop", kind: "exit", components: ["note"] })).ends).toBe(false);
+    expect(
+      journeyFlow(journeyOf({ id: "one", components: ["a"] }, { id: "stop", kind: "exit", components: ["note"] })).ends
+    ).toBe(false);
     expect(journeyFlow(journeyOf())).toEqual({ pages: [], edges: [], ignored: [], ends: false });
   });
 
@@ -395,7 +457,13 @@ describe("journeyFlow", () => {
           routeIndex: edge.routeIndex,
           conditional: edge.conditional
         }));
-        const drawn = flow.edges.map((edge) => ({ from: edge.from, to: edge.to, kind: edge.kind, routeIndex: edge.routeIndex, conditional: edge.conditional }));
+        const drawn = flow.edges.map((edge) => ({
+          from: edge.from,
+          to: edge.to,
+          kind: edge.kind,
+          routeIndex: edge.routeIndex,
+          conditional: edge.conditional
+        }));
         expect(drawn, JSON.stringify(journey)).toEqual(expected);
       }
     });

@@ -2,9 +2,22 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createPdfBuilderMode, type PdfBuilderModeOptions } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
-import { readTranslation, sourceHash, type FormTranslations, type TextAddress } from "../form-engine/core/localization/translations.js";
-import type { PdfConfiguration, PdfGeneratedLayout, PdfTemplateArea, PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
+import {
+  createPdfBuilderMode,
+  type PdfBuilderModeOptions
+} from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import {
+  readTranslation,
+  sourceHash,
+  type FormTranslations,
+  type TextAddress
+} from "../form-engine/core/localization/translations.js";
+import type {
+  PdfConfiguration,
+  PdfGeneratedLayout,
+  PdfTemplateArea,
+  PdfTemplateLayout
+} from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
 import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
@@ -42,7 +55,12 @@ function layout(id: string, name: string): PdfGeneratedLayout {
       children: {
         body: [
           { id: "title", type: "pdf-text", configuration: { text: "Receipt", variant: "h1" } },
-          { id: "order", type: "pdf-section", configuration: { label: "Order" }, children: { content: [{ id: "note", type: "pdf-text", configuration: { text: "Thanks" } }] } }
+          {
+            id: "order",
+            type: "pdf-section",
+            configuration: { label: "Order" },
+            children: { content: [{ id: "note", type: "pdf-text", configuration: { text: "Thanks" } }] }
+          }
         ],
         header: [],
         footer: []
@@ -58,7 +76,11 @@ function translated(): FormTranslations {
       pdf: {
         receipt: {
           name: entry("Reçu", "Receipt layout"),
-          nodes: { title: { text: entry("Reçu", "Receipt") }, order: { label: entry("Commande", "Order") }, note: { text: entry("Merci", "Thanks") } }
+          nodes: {
+            title: { text: entry("Reçu", "Receipt") },
+            order: { label: entry("Commande", "Order") },
+            note: { text: entry("Merci", "Thanks") }
+          }
         },
         other: { name: entry("Autre", "Other") }
       }
@@ -83,7 +105,11 @@ function formController(initial: FormTranslations) {
   };
 }
 
-function mode(pdf: PdfConfiguration, stand: ReturnType<typeof formController>, options: Partial<PdfBuilderModeOptions> = {}) {
+function mode(
+  pdf: PdfConfiguration,
+  stand: ReturnType<typeof formController>,
+  options: Partial<PdfBuilderModeOptions> = {}
+) {
   return createPdfBuilderMode({
     formRoot: () => FORM,
     runtime: () => ({}) as RenderableRuntime,
@@ -94,7 +120,8 @@ function mode(pdf: PdfConfiguration, stand: ReturnType<typeof formController>, o
   });
 }
 
-const read = (map: FormTranslations, address: TextAddress): string | undefined => readTranslation(map, "fr", address)?.text;
+const read = (map: FormTranslations, address: TextAddress): string | undefined =>
+  readTranslation(map, "fr", address)?.text;
 const at = (owner: string, ...path: string[]): TextAddress => ({ kind: "pdf", owner, path });
 
 const until = async (check: () => unknown): Promise<void> => {
@@ -108,7 +135,12 @@ const until = async (check: () => unknown): Promise<void> => {
 async function open(m: ReturnType<typeof mode>): Promise<void> {
   const host = document.createElement("div");
   document.body.append(host);
-  await m.activate!({ host, root: host.attachShadow({ mode: "open" }), showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) } as never);
+  await m.activate!({
+    host,
+    root: host.attachShadow({ mode: "open" }),
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  } as never);
 }
 
 describe("the PDF mode and the definition's translations", () => {
@@ -116,7 +148,9 @@ describe("the PDF mode and the definition's translations", () => {
     const stand = formController(translated());
     const m = mode({ layouts: [layout("receipt", "Receipt layout"), layout("other", "Other")] }, stand);
     expect(m.documents!.list().map((document) => document.label)).toEqual(["Reçu", "Autre"]);
-    const row = m.languageTexts().find((text) => text.componentId === "pdf.receipt.order" && text.propertyPath === "label")!;
+    const row = m
+      .languageTexts()
+      .find((text) => text.componentId === "pdf.receipt.order" && text.propertyPath === "label")!;
     expect(row).toMatchObject({ default: "Order", address: at("receipt", "nodes", "order", "label") });
     // The option wins over the form's controller as the source of the map.
     const given = mode({ layouts: [layout("receipt", "Receipt layout")] }, stand, { formTranslations: () => ({}) });
@@ -129,11 +163,21 @@ describe("the PDF mode and the definition's translations", () => {
     const document = m.localeDocument();
     expect(document.id).toBe("pdf");
     expect(document.texts()).toContainEqual({ address: at("receipt", "nodes", "note", "text"), default: "Thanks" });
-    const next = document.setDefaults(document.read(), [{ address: at("receipt", "nodes", "note", "text"), default: "Merci" }]) as PdfConfiguration;
-    expect(((next.layouts![0] as PdfGeneratedLayout).root.children!.body![1]!.children!.content![0]!.configuration as { text: string }).text).toBe("Merci");
+    const next = document.setDefaults(document.read(), [
+      { address: at("receipt", "nodes", "note", "text"), default: "Merci" }
+    ]) as PdfConfiguration;
+    expect(
+      (
+        (next.layouts![0] as PdfGeneratedLayout).root.children!.body![1]!.children!.content![0]!.configuration as {
+          text: string;
+        }
+      ).text
+    ).toBe("Merci");
     document.write(next);
     expect(m.layouts[0]).toMatchObject({ id: "receipt" });
-    expect(m.languageTexts().find((text) => text.propertyPath === "text" && text.componentId === "pdf.receipt.note")!.default).toBe("Merci");
+    expect(
+      m.languageTexts().find((text) => text.propertyPath === "text" && text.componentId === "pdf.receipt.note")!.default
+    ).toBe("Merci");
   });
 
   it("prunes a layout's addresses from every language when the layout is deleted, and only that layout's", () => {
@@ -198,11 +242,29 @@ describe("the PDF mode and the definition's translations", () => {
       name: "Paper",
       template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 3, data: "AAA=" },
       fields: [],
-      areas: [{ id: "note", page: 1, rect: { x: 10, y: 10, width: 100, height: 20 }, kind: "text", source: { kind: "template", text: "Hello" } } as PdfTemplateArea]
+      areas: [
+        {
+          id: "note",
+          page: 1,
+          rect: { x: 10, y: 10, width: 100, height: 20 },
+          kind: "text",
+          source: { kind: "template", text: "Hello" }
+        } as PdfTemplateArea
+      ]
     };
     const stand = formController({ fr: { pdf: { paper: { areas: { note: { text: entry("Bonjour", "Hello") } } } } } });
-    const inspection: PdfTemplateInfo = { pageCount: 1, pages: [{ index: 1, width: 612, height: 792 }], fields: [], hasXfa: false, encrypted: false };
-    const m = mode({ layouts: [paper] }, stand, { support: { provider: { id: "fake", abiVersion: "1.0.0", inspect: async () => inspection } as unknown as PdfRenderProvider } });
+    const inspection: PdfTemplateInfo = {
+      pageCount: 1,
+      pages: [{ index: 1, width: 612, height: 792 }],
+      fields: [],
+      hasXfa: false,
+      encrypted: false
+    };
+    const m = mode({ layouts: [paper] }, stand, {
+      support: {
+        provider: { id: "fake", abiVersion: "1.0.0", inspect: async () => inspection } as unknown as PdfRenderProvider
+      }
+    });
     await open(m);
     await until(() => m.ready && m.controller.snapshot().children?.[PDF_TEMPLATE_AREAS_SLOT]?.length === 1);
 
@@ -215,7 +277,10 @@ describe("the PDF mode and the definition's translations", () => {
   it("writes a node's translations again when the designer's Undo brings the node back, source-changed ones as they were", async () => {
     const map = translated();
     // The French line for the note was written against older wording: it must come back stale, not current.
-    (((map.fr!.pdf!.receipt as Record<string, unknown>).nodes as Record<string, Record<string, unknown>>).note as Record<string, unknown>).text = entry("Merci", "Thanks, much");
+    (
+      ((map.fr!.pdf!.receipt as Record<string, unknown>).nodes as Record<string, Record<string, unknown>>)
+        .note as Record<string, unknown>
+    ).text = entry("Merci", "Thanks, much");
     const stand = formController(map);
     const m = mode({ layouts: [layout("receipt", "Receipt layout")] }, stand);
     await open(m);
@@ -224,7 +289,9 @@ describe("the PDF mode and the definition's translations", () => {
     m.controller.remove("note");
     expect(read(stand.held.map, at("receipt", "nodes", "note", "text"))).toBeUndefined();
     m.controller.undo();
-    expect(readTranslation(stand.held.map, "fr", at("receipt", "nodes", "note", "text"))).toEqual(entry("Merci", "Thanks, much"));
+    expect(readTranslation(stand.held.map, "fr", at("receipt", "nodes", "note", "text"))).toEqual(
+      entry("Merci", "Thanks, much")
+    );
     // Its section's own entry, pruned with the section when the section goes, comes back with it.
     m.controller.remove("order");
     expect(read(stand.held.map, at("receipt", "nodes", "order", "label"))).toBeUndefined();
@@ -244,7 +311,18 @@ describe("the PDF mode and the definition's translations", () => {
     await until(() => m.ready);
 
     m.controller.remove("note");
-    stand.held.map = { fr: { ...stand.held.map.fr!, pdf: { ...stand.held.map.fr!.pdf!, receipt: { ...stand.held.map.fr!.pdf!.receipt!, nodes: { ...stand.held.map.fr!.pdf!.receipt!.nodes!, note: { text: entry("Merci beaucoup", "Thanks") } } } } } };
+    stand.held.map = {
+      fr: {
+        ...stand.held.map.fr!,
+        pdf: {
+          ...stand.held.map.fr!.pdf!,
+          receipt: {
+            ...stand.held.map.fr!.pdf!.receipt!,
+            nodes: { ...stand.held.map.fr!.pdf!.receipt!.nodes!, note: { text: entry("Merci beaucoup", "Thanks") } }
+          }
+        }
+      }
+    };
     m.controller.undo();
     expect(read(stand.held.map, at("receipt", "nodes", "note", "text"))).toBe("Merci beaucoup");
   });
@@ -277,7 +355,12 @@ describe("the PDF mode and the definition's translations", () => {
   });
 
   it("does nothing to the map when the form offers no way to rewrite it", () => {
-    const m = createPdfBuilderMode({ formRoot: () => FORM, runtime: () => ({}) as RenderableRuntime, pdf: { layouts: [layout("receipt", "Receipt layout")] }, locale: () => "fr" });
+    const m = createPdfBuilderMode({
+      formRoot: () => FORM,
+      runtime: () => ({}) as RenderableRuntime,
+      pdf: { layouts: [layout("receipt", "Receipt layout")] },
+      locale: () => "fr"
+    });
     m.removeLayout("receipt");
     expect(m.layouts).toEqual([]);
   });
@@ -290,7 +373,8 @@ describe("a layout change and its wording are one step of the form's history", (
     form.replaceTranslations(translated(), { silent: true });
     return form;
   }
-  const realMode = (form: BuilderController, pdf: PdfConfiguration) => mode(pdf, formController({}), { form: () => form });
+  const realMode = (form: BuilderController, pdf: PdfConfiguration) =>
+    mode(pdf, formController({}), { form: () => form });
   const ids = (m: ReturnType<typeof mode>): string[] => m.layouts.map((entry) => entry.id);
 
   it("a layout removed comes back with its wording after one form Undo, and goes again on Redo", () => {
@@ -354,7 +438,10 @@ describe("a layout change and its wording are one step of the form's history", (
     const m = realMode(form, { layouts: [layout("receipt", "Receipt layout")] });
     await open(m);
     await until(() => m.ready);
-    const nodeIds = (): string[] => JSON.stringify((m.layouts[0] as PdfGeneratedLayout).root).match(/"id":"[a-z-]+"/g)?.map((hit) => hit.slice(6, -1)) ?? [];
+    const nodeIds = (): string[] =>
+      JSON.stringify((m.layouts[0] as PdfGeneratedLayout).root)
+        .match(/"id":"[a-z-]+"/g)
+        ?.map((hit) => hit.slice(6, -1)) ?? [];
     m.controller.remove("note");
     expect(nodeIds()).not.toContain("note");
     form.undo();

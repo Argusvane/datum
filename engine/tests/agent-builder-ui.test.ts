@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { AGENT_BUILDER_DEFINITIONS, agentBuilder, contactRequestController, okOf, refusalOf, uiStub, type AgentBuilder } from "./fixtures/agent-builder.js";
+import {
+  AGENT_BUILDER_DEFINITIONS,
+  agentBuilder,
+  contactRequestController,
+  okOf,
+  refusalOf,
+  uiStub,
+  type AgentBuilder
+} from "./fixtures/agent-builder.js";
 import { tryPage } from "./fixtures/agent-builder-try-fakes.js";
 
 /**
@@ -13,7 +21,13 @@ import { tryPage } from "./fixtures/agent-builder-try-fakes.js";
 
 function agentWrite(builder: AgentBuilder, run: () => void): number {
   const shared = builder.catalogue.shared;
-  const scope = shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+  const scope = shared.scope({
+    host: builder.host,
+    signal: new AbortController().signal,
+    revision: () => builder.registration.revision(),
+    session: undefined,
+    state: new Map()
+  });
   return shared.write(scope, run).steps;
 }
 
@@ -27,8 +41,12 @@ describe("open", () => {
     const stub = uiStub();
     const builder = agentBuilder({ ui: stub });
     builder.controller.select("topic");
-    const result = okOf(await builder.execute("open", { tryIt: true, panel: "variables", workspace: "logic", componentId: "topic" }));
-    const order = stub.calls.map((call) => call.method).filter((method) => ["revealComponent", "setWorkspace", "setPanel", "setTrying"].includes(method));
+    const result = okOf(
+      await builder.execute("open", { tryIt: true, panel: "variables", workspace: "logic", componentId: "topic" })
+    );
+    const order = stub.calls
+      .map((call) => call.method)
+      .filter((method) => ["revealComponent", "setWorkspace", "setPanel", "setTrying"].includes(method));
     expect(order).toEqual(["revealComponent", "setWorkspace", "setPanel", "setTrying"]);
     expect(result.shown).toEqual({ componentId: "topic", workspace: "logic", panel: "variables", trying: true });
     expect(result.notDone).toBeUndefined();
@@ -50,7 +68,10 @@ describe("open", () => {
       { what: "panel", reason: "hidden", message: "The host hides the variables panel." }
     ]);
     const off = okOf(await builder.execute("open", { workspace: "pdf", panel: "tests" }));
-    expect((off.notDone as Array<{ reason: string }>).map((entry) => entry.reason)).toEqual(["feature-off", "feature-off"]);
+    expect((off.notDone as Array<{ reason: string }>).map((entry) => entry.reason)).toEqual([
+      "feature-off",
+      "feature-off"
+    ]);
     expect(stub.callsOf("setWorkspace")).toEqual([]);
     expect(stub.state.workspace).toBe("form");
   });
@@ -59,8 +80,17 @@ describe("open", () => {
     const stub = uiStub({ trying: true, triedAnswers: { topic: "other", email: "a@b.c" } });
     const builder = agentBuilder({ ui: stub });
     const kept = okOf(await builder.execute("open", { tryIt: false }));
-    expect(kept.notDone).toEqual([{ what: "tryIt", reason: "tried-answers", message: "The person typed 2 answers in Try it; leaving clears them.", triedPaths: 2 }]);
-    expect(kept.note).toEqual(["Pass discardTriedAnswers: true to leave Try it after telling the person their 2 answers will be cleared."]);
+    expect(kept.notDone).toEqual([
+      {
+        what: "tryIt",
+        reason: "tried-answers",
+        message: "The person typed 2 answers in Try it; leaving clears them.",
+        triedPaths: 2
+      }
+    ]);
+    expect(kept.note).toEqual([
+      "Pass discardTriedAnswers: true to leave Try it after telling the person their 2 answers will be cleared."
+    ]);
     expect(stub.state.trying).toBe(true);
     const left = okOf(await builder.execute("open", { tryIt: false, discardTriedAnswers: true }));
     expect(left.triedAnswersCleared).toBe(2);
@@ -71,7 +101,9 @@ describe("open", () => {
   it("reports Try it as not tryable where the person has none", async () => {
     const stub = uiStub({ canTry: false });
     const result = okOf(await agentBuilder({ ui: stub }).execute("open", { tryIt: true }));
-    expect(result.notDone).toEqual([{ what: "tryIt", reason: "not-tryable", message: "Try it is not available here." }]);
+    expect(result.notDone).toEqual([
+      { what: "tryIt", reason: "not-tryable", message: "Try it is not available here." }
+    ]);
     expect(stub.callsOf("setTrying")).toEqual([]);
     const refusedByShell = uiStub({ setTryingAnswers: false });
     const fallback = okOf(await agentBuilder({ ui: refusedByShell }).execute("open", { tryIt: true }));
@@ -111,7 +143,12 @@ describe("history", () => {
   it("answers ok with done 0 when there is nothing to undo or redo", async () => {
     const builder = agentBuilder();
     const result = okOf(await builder.execute("history", { action: "undo" }));
-    expect(result).toMatchObject({ action: "undo", requested: 1, done: 0, undo: { steps: 0, ownSteps: 0, canUndo: false, canRedo: false } });
+    expect(result).toMatchObject({
+      action: "undo",
+      requested: 1,
+      done: 0,
+      undo: { steps: 0, ownSteps: 0, canUndo: false, canRedo: false }
+    });
     expect(result.shown).toBeUndefined();
   });
 
@@ -157,7 +194,10 @@ describe("history", () => {
       controller.dropError = "This step could not be undone, nor can the ones before it.";
     });
     const refused = refusalOf(await builder.execute("history", { action: "undo" }));
-    expect(refused).toMatchObject({ code: "undo-failed", details: { done: 0, message: "This step could not be undone, nor can the ones before it." } });
+    expect(refused).toMatchObject({
+      code: "undo-failed",
+      details: { done: 0, message: "This step could not be undone, nor can the ones before it." }
+    });
     failing.mockRestore();
     const real = controller.undo.bind(controller);
     let calls = 0;
@@ -170,7 +210,10 @@ describe("history", () => {
       real();
     });
     const partial = okOf(await builder.execute("history", { action: "undo", steps: 2 }));
-    expect(partial).toMatchObject({ done: 1, stoppedBecause: "This step could not be undone, nor can the ones before it." });
+    expect(partial).toMatchObject({
+      done: 1,
+      stoppedBecause: "This step could not be undone, nor can the ones before it."
+    });
   });
 
   it("is refused while the person has any draft, and in a designer or Try it", async () => {
@@ -179,15 +222,23 @@ describe("history", () => {
     drafted.controller.setDraftProperty("email", "label", "E-mail");
     expect(refusalOf(await drafted.execute("history", { action: "undo" })).code).toBe("unsaved-draft");
     const designer = agentBuilder({ ui: uiStub({ mode: "pdf" }) });
-    expect(refusalOf(await designer.execute("history", { action: "undo" }))).toMatchObject({ code: "wrong-mode", details: { mode: "pdf" } });
+    expect(refusalOf(await designer.execute("history", { action: "undo" }))).toMatchObject({
+      code: "wrong-mode",
+      details: { mode: "pdf" }
+    });
     const trying = agentBuilder({ ui: uiStub({ trying: true, triedAnswers: { topic: "sales" } }) });
-    expect(refusalOf(await trying.execute("history", { action: "undo" }))).toMatchObject({ code: "try-it-on", details: { triedPaths: 1 } });
+    expect(refusalOf(await trying.execute("history", { action: "undo" }))).toMatchObject({
+      code: "try-it-on",
+      details: { triedPaths: 1 }
+    });
   });
 
   it("shows an undo to the person: the selection revealed, the touched ids highlighted, announced, a Redo notice", async () => {
     const stub = uiStub();
     const builder = agentBuilder({ ui: stub });
-    agentWrite(builder, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
     builder.controller.select("email");
     const result = okOf(await builder.execute("history", { action: "undo" }));
     expect(result.shown).toEqual({ componentId: "email" });
@@ -247,7 +298,13 @@ describe("the history's top after the person's own Undo", () => {
   /** A write's notice, as shared.show draws it after an agent write. */
   function writeWithNotice(builder: AgentBuilder, run: () => void): void {
     const shared = builder.catalogue.shared;
-    const scope = shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+    const scope = shared.scope({
+      host: builder.host,
+      signal: new AbortController().signal,
+      revision: () => builder.registration.revision(),
+      session: undefined,
+      state: new Map()
+    });
     const { steps } = shared.write(scope, run);
     shared.show(scope, { ids: [], announce: "Assistant added 1 component", undoSteps: steps });
   }
@@ -309,10 +366,18 @@ describe("open's prompt refusal", () => {
   it("names the external leave guard in details.prompt, as begin_session does", async () => {
     const builder = agentBuilder({ ui: uiStub() });
     const subject = { id: "layout-1", label: "Main layout", blocked: false };
-    builder.controller.setLeaveGuard({ pending: () => true, subject: () => subject, save: () => true, discard: () => undefined });
+    builder.controller.setLeaveGuard({
+      pending: () => true,
+      subject: () => subject,
+      save: () => true,
+      discard: () => undefined
+    });
     expect(builder.controller.requestLeave(() => undefined)).toBe(false);
     const opened = refusalOf(await builder.execute("open", { panel: "outline" }));
-    expect(opened).toMatchObject({ code: "unsaved-draft", details: { reason: "prompt", prompt: { componentId: "layout-1", action: "leave", external: subject } } });
+    expect(opened).toMatchObject({
+      code: "unsaved-draft",
+      details: { reason: "prompt", prompt: { componentId: "layout-1", action: "leave", external: subject } }
+    });
     const begun = refusalOf(await builder.execute("begin_session", { purpose: "x" }));
     expect(begun.details).toEqual(opened.details);
   });
@@ -347,17 +412,24 @@ describe("open { binding }", () => {
     const stub = uiStub();
     const builder = agentBuilder({ ui: stub });
     const result = okOf(await builder.execute("open", { binding: "nope", panel: "outline" }));
-    expect(result.notDone).toEqual([{ what: "binding", reason: "not-available", message: "The builder offers no binding nope; it offers gcds." }]);
+    expect(result.notDone).toEqual([
+      { what: "binding", reason: "not-available", message: "The builder offers no binding nope; it offers gcds." }
+    ]);
     expect(stub.callsOf("setBinding")).toEqual([]);
     expect(stub.state.panel).toBe("outline");
     expect(result.shown).not.toHaveProperty("binding");
   });
 
   it("reports a builder that offers no bindings, and a shell that refused the id", async () => {
-    const bare = new BuilderController({ initialRoot: contactRequestController().snapshot(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
+    const bare = new BuilderController({
+      initialRoot: contactRequestController().snapshot(),
+      componentDefinitions: AGENT_BUILDER_DEFINITIONS
+    });
     const none = uiStub();
     const empty = okOf(await agentBuilder({ controller: bare, ui: none }).execute("open", { binding: "gcds" }));
-    expect(empty.notDone).toEqual([{ what: "binding", reason: "not-available", message: "The builder offers no binding gcds; it offers none." }]);
+    expect(empty.notDone).toEqual([
+      { what: "binding", reason: "not-available", message: "The builder offers no binding gcds; it offers none." }
+    ]);
     expect(none.callsOf("setBinding")).toEqual([]);
     const refused = uiStub({ bindingAnswers: false });
     const raced = okOf(await agentBuilder({ ui: refused }).execute("open", { binding: "gcds" }));
@@ -367,8 +439,15 @@ describe("open { binding }", () => {
 
   it("reports the binding picker left off as feature-off", async () => {
     const stub = uiStub();
-    const result = okOf(await agentBuilder({ ui: stub, featureOn: { "binding-picker": false } }).execute("open", { binding: "gcds", panel: "outline" }));
-    expect(result.notDone).toEqual([{ what: "binding", reason: "feature-off", message: "The binding-picker feature is off in this host." }]);
+    const result = okOf(
+      await agentBuilder({ ui: stub, featureOn: { "binding-picker": false } }).execute("open", {
+        binding: "gcds",
+        panel: "outline"
+      })
+    );
+    expect(result.notDone).toEqual([
+      { what: "binding", reason: "feature-off", message: "The binding-picker feature is off in this host." }
+    ]);
     expect(stub.callsOf("setBinding")).toEqual([]);
     expect(stub.state.panel).toBe("outline");
   });
@@ -380,7 +459,13 @@ describe("open { binding }", () => {
     (stub.state.session as { onStop(): void }).onStop();
     await Promise.resolve();
     const result = okOf(await builder.execute("open", { binding: "gcds", panel: "outline" }));
-    expect(result.notDone).toEqual([{ what: "binding", reason: "stopped", message: "The person stopped you; a binding change waits until they allow you again." }]);
+    expect(result.notDone).toEqual([
+      {
+        what: "binding",
+        reason: "stopped",
+        message: "The person stopped you; a binding change waits until they allow you again."
+      }
+    ]);
     expect(stub.callsOf("setBinding")).toEqual([]);
     expect(stub.state.panel).toBe("outline");
   });
@@ -392,24 +477,34 @@ describe("open { binding }", () => {
     builder.controller.setDraftProperty("topic", "label", "Subject");
     okOf(await builder.execute("open", { binding: "gcds" }));
     expect(builder.controller.hasPendingChanges("topic")).toBe(true);
-    expect(refusalOf(await agentBuilder({ ui: uiStub() }).execute("open", {})).details).toMatchObject({ problems: [{ expected: expect.stringContaining("binding") }] });
+    expect(refusalOf(await agentBuilder({ ui: uiStub() }).execute("open", {})).details).toMatchObject({
+      problems: [{ expected: expect.stringContaining("binding") }]
+    });
   });
 
   it("describes the property and the call in the documented words", async () => {
     const tool = agentBuilder({ ui: uiStub() }).catalogue.tools.find((entry) => entry.name === "open") as unknown as {
       description: string;
-      inputSchema: { properties: { binding: { type: string; maxLength: number; description: string }; discardTriedAnswers: { description: string } } };
+      inputSchema: {
+        properties: {
+          binding: { type: string; maxLength: number; description: string };
+          discardTriedAnswers: { description: string };
+        };
+      };
     };
     expect(tool.inputSchema.properties.binding).toEqual({
       type: "string",
       maxLength: 128,
-      description: "Preview the form in this design-system binding: an id from describe_builder bindings, or '' for the default look. Only the builder's preview changes, not the form."
+      description:
+        "Preview the form in this design-system binding: an id from describe_builder bindings, or '' for the default look. Only the builder's preview changes, not the form."
     });
     expect(tool.inputSchema.properties.discardTriedAnswers.description).toBe(
       "Needed with tryIt: false, or a workspace change while Try it is on, only when the person typed some tried answers themselves; they are cleared. Tell the person first."
     );
     expect(tool.description).toContain("or previews the form in another design-system binding.");
-    expect(tool.description).toContain("To open a journey or a PDF layout in its designer use documents with action 'open'; to fill the tried form use try_it.");
+    expect(tool.description).toContain(
+      "To open a journey or a PDF layout in its designer use documents with action 'open'; to fill the tried form use try_it."
+    );
   });
 });
 
@@ -430,8 +525,17 @@ describe("open and the tried answers: only the person's count", () => {
     page.tryIt.runtime.setValue("email", "person@example.org");
     okOf(await page.builder.execute("try_it", { action: "fill", answers: { full_name: "Ana" } }));
     const held = okOf(await page.builder.execute("open", { tryIt: false }));
-    expect(held.notDone).toEqual([{ what: "tryIt", reason: "tried-answers", message: "The person typed 1 answers in Try it; leaving clears them.", triedPaths: 1 }]);
-    expect(held.note).toEqual(["Pass discardTriedAnswers: true to leave Try it after telling the person their 1 answers will be cleared."]);
+    expect(held.notDone).toEqual([
+      {
+        what: "tryIt",
+        reason: "tried-answers",
+        message: "The person typed 1 answers in Try it; leaving clears them.",
+        triedPaths: 1
+      }
+    ]);
+    expect(held.note).toEqual([
+      "Pass discardTriedAnswers: true to leave Try it after telling the person their 1 answers will be cleared."
+    ]);
     expect(page.stub.state.trying).toBe(true);
     const left = okOf(await page.builder.execute("open", { tryIt: false, discardTriedAnswers: true }));
     expect(left.triedAnswersCleared).toBe(2);
@@ -455,7 +559,10 @@ describe("open and the tried answers: only the person's count", () => {
     // The same value, typed by the person (dirty), counts.
     const typed = tryPage({ tryIt: { trying: true } });
     typed.tryIt.runtime.setValue("email", "person@example.org");
-    expect((okOf(await typed.builder.execute("describe_builder", {})).tryIt as { answered: { byPerson: number } }).answered.byPerson).toBe(1);
+    expect(
+      (okOf(await typed.builder.execute("describe_builder", {})).tryIt as { answered: { byPerson: number } }).answered
+        .byPerson
+    ).toBe(1);
   });
 
   it("applies the same rule to a workspace change while Try it is on", async () => {
@@ -468,7 +575,14 @@ describe("open and the tried answers: only the person's count", () => {
     const typed = tryPage({ tryIt: { trying: true } });
     typed.tryIt.runtime.setValue("email", "person@example.org");
     const held = okOf(await typed.builder.execute("open", { workspace: "logic" }));
-    expect(held.notDone).toEqual([{ what: "workspace", reason: "tried-answers", message: "The person typed 1 answers in Try it; leaving clears them.", triedPaths: 1 }]);
+    expect(held.notDone).toEqual([
+      {
+        what: "workspace",
+        reason: "tried-answers",
+        message: "The person typed 1 answers in Try it; leaving clears them.",
+        triedPaths: 1
+      }
+    ]);
     expect(typed.stub.state.workspace).toBe("form");
   });
 
@@ -481,7 +595,13 @@ describe("open and the tried answers: only the person's count", () => {
   });
 
   it("describes history as reaching none of the outside changes", async () => {
-    const tool = agentBuilder().catalogue.tools.find((entry) => entry.name === "history") as unknown as { description: string };
-    expect(tool.description.endsWith(" It does not reach journey and PDF layout list changes, Try it settings or the form's identity; their results carry a reverse call, and end_session { undo: true } and the person's Undo all take back yours.")).toBe(true);
+    const tool = agentBuilder().catalogue.tools.find((entry) => entry.name === "history") as unknown as {
+      description: string;
+    };
+    expect(
+      tool.description.endsWith(
+        " It does not reach journey and PDF layout list changes, Try it settings or the form's identity; their results carry a reverse call, and end_session { undo: true } and the person's Undo all take back yours."
+      )
+    ).toBe(true);
   });
 });

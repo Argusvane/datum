@@ -40,14 +40,21 @@ function passkeyDefinition() {
   definition.root.children = {
     content: [
       ...(definition.root.children?.content ?? []),
-      { id: "sign", type: "button", configuration: { label: "Submit with passkey", action: "submit", signature: "webauthn" } }
+      {
+        id: "sign",
+        type: "button",
+        configuration: { label: "Submit with passkey", action: "submit", signature: "webauthn" }
+      }
     ]
   };
   return definition;
 }
 
 const envelope: CanonicalSubmission = {
-  versionContext: { form: { id: "intake", version: "3" }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: "intake", version: "3" },
+    client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+  },
   submission: { locale: "en", values: { fullName: "Ada Lovelace" } }
 };
 
@@ -61,8 +68,12 @@ describe("the WebAuthn chunk", () => {
     await until(() => element.renderer?.shadowRoot?.querySelector("form"));
     // A plain submit signs nothing: the chunk is still not fetched.
     const submits: DatumFormSubmitDetail[] = [];
-    element.addEventListener("datum-submit", (event) => submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
-    element.renderer!.shadowRoot!.querySelector<HTMLElement>('[data-button-action="submit"]:not([data-button-signature])')!.click();
+    element.addEventListener("datum-submit", (event) =>
+      submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail)
+    );
+    element
+      .renderer!.shadowRoot!.querySelector<HTMLElement>('[data-button-action="submit"]:not([data-button-signature])')!
+      .click();
     await until(() => submits.length === 1);
     expect(submits[0]!.submission?.signatures).toBeUndefined();
     expect(chunk.imports).toBe(0);
@@ -80,7 +91,11 @@ describe("the WebAuthn chunk", () => {
   it("is not fetched when a provider is created; <datum-form> preloads it when signing is allowed and a provider is assigned", async () => {
     expect(chunk.imports).toBe(0);
     const authenticator = await createSoftwareAuthenticator({ rpId: RP, origin: ORIGIN });
-    const provider = createWebAuthnSigningProvider({ rpId: RP, credentials: () => [authenticator.record()], credentialsContainer: authenticator.container() });
+    const provider = createWebAuthnSigningProvider({
+      rpId: RP,
+      credentials: () => [authenticator.record()],
+      credentialsContainer: authenticator.container()
+    });
     expect(provider.id).toBe("webauthn");
     expect(createWebAuthnSigningProvider({ id: "site-passkey", rpId: RP, discoverable: true }).id).toBe("site-passkey");
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -158,16 +173,28 @@ describe("the WebAuthn chunk", () => {
     const detail = await element.submit({ signWith: "webauthn" });
     expect(detail.accepted).toBe(true);
     const signature = detail.submission?.signatures?.[0];
-    expect(signature).toMatchObject({ participantId: "submitter", algorithm: "webauthn-es256", signedAt: new Date("2026-09-15T10:00:00Z").getTime() });
+    expect(signature).toMatchObject({
+      participantId: "submitter",
+      algorithm: "webauthn-es256",
+      signedAt: new Date("2026-09-15T10:00:00Z").getTime()
+    });
     expect(chunk.imports).toBe(1);
 
     // A second signature, and a direct call, reuse the one load.
-    const results = await provider.sign({ canonical: signedCanonicalOf(envelope, "values"), participants: [{ id: "applicant", role: "primary" }], modeId: "m", format: normalizeSigningFormat({ scope: "values" }) });
+    const results = await provider.sign({
+      canonical: signedCanonicalOf(envelope, "values"),
+      participants: [{ id: "applicant", role: "primary" }],
+      modeId: "m",
+      format: normalizeSigningFormat({ scope: "values" })
+    });
     expect(results[0]).toMatchObject({ participantId: "applicant", algorithm: "webauthn-es256" });
     expect(signed).toEqual([authenticator.id, authenticator.id]);
 
     // The verifier is a wrapper too, and agrees with what signed.
-    const verdicts = await verifyWebAuthnSubmission({ ...envelope, signatures: results }, { expectedOrigins: [ORIGIN], rpId: RP, requireUserVerification: true });
+    const verdicts = await verifyWebAuthnSubmission(
+      { ...envelope, signatures: results },
+      { expectedOrigins: [ORIGIN], rpId: RP, requireUserVerification: true }
+    );
     expect(verdicts).toHaveLength(1);
     expect(verdicts[0]).toMatchObject({ valid: true, participantId: "applicant", credentialId: authenticator.id });
     expect(chunk.imports).toBe(1);
@@ -175,7 +202,9 @@ describe("the WebAuthn chunk", () => {
 
   it("refuses to sign with no credential, with the engine's error and its instance", async () => {
     const provider = createWebAuthnSigningProvider({ rpId: RP, credentials: () => [] });
-    const failure = await provider.sign({ canonical: "{}", participants: [], modeId: "m", format: normalizeSigningFormat({}) }).catch((error: unknown) => error);
+    const failure = await provider
+      .sign({ canonical: "{}", participants: [], modeId: "m", format: normalizeSigningFormat({}) })
+      .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(WebAuthnError);
     expect(failure).toMatchObject({ code: "no_credentials" });
   });

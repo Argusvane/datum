@@ -116,7 +116,8 @@ export function kernelDataGridsPending(root: unknown): boolean {
     if (kernelDataGridNeedsNormal(top.node)) {
       return true;
     }
-    const children: unknown = top.node !== null && typeof top.node === "object" ? (top.node as { children?: unknown }).children : undefined;
+    const children: unknown =
+      top.node !== null && typeof top.node === "object" ? (top.node as { children?: unknown }).children : undefined;
     if (top.level >= limit || children === null || typeof children !== "object" || Array.isArray(children)) {
       continue;
     }
@@ -183,7 +184,16 @@ export function kernelNormalizeDataGrids(root: ComponentNode): ComponentNode {
           for (let at = walked.length - 1; at >= 0; at -= 1) {
             const child: unknown = walked[at];
             if (child !== null && typeof child === "object") {
-              stack.push({ node: child as ComponentNode, next: child as ComponentNode, level: frame.level + 1, into: walked, at, open: false, slots: [], lists: [] });
+              stack.push({
+                node: child as ComponentNode,
+                next: child as ComponentNode,
+                level: frame.level + 1,
+                into: walked,
+                at,
+                open: false,
+                slots: [],
+                lists: []
+              });
             }
           }
         }
@@ -211,9 +221,17 @@ export function kernelNormalizeDataGrids(root: ComponentNode): ComponentNode {
       for (let s = 0; s < frame.slots.length; s += 1) {
         const slot = frame.slots[s] as string;
         const walked = frame.lists[s];
-        Object.defineProperty(groups, slot, { value: walked !== undefined ? walked : children[slot], writable: true, enumerable: true, configurable: true });
+        Object.defineProperty(groups, slot, {
+          value: walked !== undefined ? walked : children[slot],
+          writable: true,
+          enumerable: true,
+          configurable: true
+        });
       }
-      const copy = next === frame.node ? (kernelGridCopy(next as unknown as Record<string, unknown>, []) as unknown as ComponentNode) : next;
+      const copy =
+        next === frame.node
+          ? (kernelGridCopy(next as unknown as Record<string, unknown>, []) as unknown as ComponentNode)
+          : next;
       (copy as unknown as Record<string, unknown>).children = groups;
       next = copy;
     }
@@ -543,7 +561,14 @@ export function kernelFlattenRows(
   root: ComponentNode,
   prepared?: KernelPrepared,
   shapes?: Record<string, string | false>
-): { values: Record<string, unknown>; malformed: string[]; superseded: string[]; unreadable: string[]; emptyRows: string[]; filledRows: string[] } {
+): {
+  values: Record<string, unknown>;
+  malformed: string[];
+  superseded: string[];
+  unreadable: string[];
+  emptyRows: string[];
+  filledRows: string[];
+} {
   const lists = kernelPreparedGet(prepared, root, "rowLists", () => kernelRowListPaths(root));
   const branches = kernelPreparedGet(prepared, root, "branches", () => {
     const known = kernelPreparedGet(prepared, root, "knownShapes", () => kernelKnownKeyShapes(root));
@@ -699,7 +724,13 @@ export function kernelPartitionValues(
   keyMemo?: KernelKeyMemo
 ): { known: Record<string, unknown>; unknownKeys: string[]; superseded: string[]; emptyRows: string[] } {
   // One memo for the flattening and the partition (and, in a run, the fold): they read the same keys.
-  const memo: KernelKeyMemo = keyMemo !== undefined ? keyMemo : { defined: kernelRecord() as Record<string, boolean>, shapes: kernelRecord() as Record<string, string | false> };
+  const memo: KernelKeyMemo =
+    keyMemo !== undefined
+      ? keyMemo
+      : {
+          defined: kernelRecord() as Record<string, boolean>,
+          shapes: kernelRecord() as Record<string, string | false>
+        };
   const shapes = memo.shapes;
   const rows = kernelFlattenRows(values, root, prepared, shapes);
   const knownShapes = kernelPreparedGet(prepared, root, "knownShapes", () => kernelKnownKeyShapes(root));
@@ -743,10 +774,7 @@ export function kernelPartitionValues(
  * The validated-data guarantee in its default form: any submitted key the schema does not
  * define is silently dropped. Known keys pass through untouched, in their original order.
  */
-export function kernelSanitizeValues(
-  values: Record<string, unknown>,
-  root: ComponentNode
-): Record<string, unknown> {
+export function kernelSanitizeValues(values: Record<string, unknown>, root: ComponentNode): Record<string, unknown> {
   return kernelPartitionValues(values, root).known;
 }
 
@@ -814,11 +842,7 @@ export function kernelTreeIndex(root: ComponentNode): {
  * drift.
  */
 export function kernelClaimsData(node: ComponentNode): boolean {
-  return (
-    node.collection !== undefined ||
-    kernelIsDataScopeContainer(node) ||
-    kernelFoldHoldsOwnAnswer(node)
-  );
+  return node.collection !== undefined || kernelIsDataScopeContainer(node) || kernelFoldHoldsOwnAnswer(node);
 }
 
 /**
@@ -827,7 +851,10 @@ export function kernelClaimsData(node: ComponentNode): boolean {
  * `billing_street` wherever its answer is stored. No prototype, for the same reason as
  * {@link kernelTreeIndex}: the fold looks submitted keys up in it.
  */
-export function kernelComponentIdsByPath(root: ComponentNode, valuePaths?: Record<string, string>): Record<string, string[]> {
+export function kernelComponentIdsByPath(
+  root: ComponentNode,
+  valuePaths?: Record<string, string>
+): Record<string, string[]> {
   const paths = valuePaths !== undefined ? valuePaths : kernelValuePaths(root);
   const byPath = kernelRecord() as Record<string, string[]>;
   function visit(node: ComponentNode): void {
@@ -863,7 +890,9 @@ export function kernelComponentIdsByPath(root: ComponentNode, valuePaths?: Recor
  */
 export function kernelValueIndex(values: Record<string, unknown>): KernelIndexRow[] {
   const rows: KernelIndexRow[] = [];
-  const keys = Object.keys(kernelSortKeys(Object.fromEntries(Object.keys(values).map((key) => [key, 0]))) as Record<string, unknown>);
+  const keys = Object.keys(
+    kernelSortKeys(Object.fromEntries(Object.keys(values).map((key) => [key, 0]))) as Record<string, unknown>
+  );
   for (const key of keys) {
     const value = values[key];
     if (value === undefined) {
@@ -878,7 +907,13 @@ export function kernelValueIndex(values: Record<string, unknown>): KernelIndexRo
     if (Array.isArray(value)) {
       let scalars = true;
       for (const item of value as unknown[]) {
-        if (item !== null && item !== undefined && typeof item !== "string" && typeof item !== "number" && typeof item !== "boolean") {
+        if (
+          item !== null &&
+          item !== undefined &&
+          typeof item !== "string" &&
+          typeof item !== "number" &&
+          typeof item !== "boolean"
+        ) {
           scalars = false;
           break;
         }
@@ -886,7 +921,11 @@ export function kernelValueIndex(values: Record<string, unknown>): KernelIndexRo
       if (scalars) {
         for (let position = 0; position < value.length; position += 1) {
           const item: unknown = value[position];
-          rows.push({ path, delta: delta.length > 0 ? delta + "." + position : String(position), value: item === undefined ? null : item });
+          rows.push({
+            path,
+            delta: delta.length > 0 ? delta + "." + position : String(position),
+            value: item === undefined ? null : item
+          });
         }
         continue;
       }

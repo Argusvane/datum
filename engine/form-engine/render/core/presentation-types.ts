@@ -13,8 +13,7 @@ import type { JourneyRenderKit } from "./journey-render-kit.js";
 
 /** A tab or step a node sits behind: which one must be open for the node to be seen, outermost first. */
 export type PresentationReveal =
-  | { kind: "tab"; tabsId: string; slotId: string }
-  | { kind: "step"; stepsId: string; stepId: string };
+  { kind: "tab"; tabsId: string; slotId: string } | { kind: "step"; stepsId: string; stepId: string };
 
 interface NodeBase {
   /** The component id (for a page: the page id). */
@@ -228,12 +227,7 @@ export interface PresentationPage extends NodeBase {
 }
 
 export type PresentationNode =
-  | PresentationField
-  | PresentationGroup
-  | PresentationTabs
-  | PresentationSteps
-  | PresentationGrid
-  | PresentationPage;
+  PresentationField | PresentationGroup | PresentationTabs | PresentationSteps | PresentationGrid | PresentationPage;
 
 export interface PresentationTree {
   mode: RenderMode;
@@ -309,7 +303,9 @@ export interface PresentationFoldOptions {
    * the components it lists (with their subtrees), each component once: on the earliest page that
    * lists it or a container holding it. Wins over `meta.journey`.
    */
-  pages?: ReadonlyArray<{ pageId: string; title: string; description?: string | undefined; members: readonly string[] }> | undefined;
+  pages?:
+    | ReadonlyArray<{ pageId: string; title: string; description?: string | undefined; members: readonly string[] }>
+    | undefined;
   /**
    * The form's own heading level, its place in the page's outline (the host's `headingLevel`); 1
    * when left out. A container directly in the form (or a journey page) is at this level and

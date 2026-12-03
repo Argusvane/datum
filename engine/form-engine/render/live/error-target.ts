@@ -10,7 +10,10 @@ import type { ErrorFocusTarget } from "../core/error-accessibility.js";
 import type { DrawnField } from "./mount.js";
 
 /** The drawn field the first error goes to; `undefined` when none is drawn (a grid's own error, a field the page does not draw). */
-export function errorFieldOf(fields: readonly DrawnField[], target: ErrorFocusTarget | undefined): DrawnField | undefined {
+export function errorFieldOf(
+  fields: readonly DrawnField[],
+  target: ErrorFocusTarget | undefined
+): DrawnField | undefined {
   if (target === undefined) {
     return undefined;
   }
@@ -24,5 +27,8 @@ export function errorFieldOf(fields: readonly DrawnField[], target: ErrorFocusTa
       return undefined;
     }
   }
-  return fields.find((candidate) => candidate.node.id === (target.targetComponentId ?? target.componentId) && candidate.state.row === undefined);
+  return fields.find(
+    (candidate) =>
+      candidate.node.id === (target.targetComponentId ?? target.componentId) && candidate.state.row === undefined
+  );
 }

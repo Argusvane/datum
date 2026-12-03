@@ -17,5 +17,7 @@ export function registerPdfRenderMode(): void {
   // the call's `themeId`, the lookup (`pdf.resolveTheme`) and the binding's suggestion
   // (`pdf.binding`), and the definition's `kinds` map (`pdf.kinds`). The request's own `theme`
   // is the form's look, which paper never reads.
-  registerRenderModeAdapter("pdf", async (request, modelContext) => buildPdfRenderModel(request.root, request.state, request.resolver, modelContext, { ...request.pdf }));
+  registerRenderModeAdapter("pdf", async (request, modelContext) =>
+    buildPdfRenderModel(request.root, request.state, request.resolver, modelContext, { ...request.pdf })
+  );
 }

@@ -18,7 +18,8 @@ afterEach(cleanUp);
 const file = (name: string, text = "hello", type = "text/plain"): File => new File([text], name, { type });
 
 const single = () => definitionOf([{ id: "doc", type: "file", configuration: { label: "Document" } }]);
-const several = () => definitionOf([{ id: "doc", type: "file", configuration: { label: "Documents", multiple: true, accept: ".pdf" } }]);
+const several = () =>
+  definitionOf([{ id: "doc", type: "file", configuration: { label: "Documents", multiple: true, accept: ".pdf" } }]);
 
 /** Waits for a store (a FileReader) and the draw that follows it. */
 async function stored(form: Parameters<typeof settled>[0]): Promise<void> {
@@ -27,7 +28,11 @@ async function stored(form: Parameters<typeof settled>[0]): Promise<void> {
   }
 }
 
-function drag(target: Element, type: string, init: { files?: File[]; types?: string[]; related?: Node | null } = {}): Event {
+function drag(
+  target: Element,
+  type: string,
+  init: { files?: File[]; types?: string[]; related?: Node | null } = {}
+): Event {
   const event = new Event(type, { bubbles: true, composed: true, cancelable: true });
   Object.defineProperty(event, "dataTransfer", { value: { files: init.files ?? [], types: init.types ?? ["Files"] } });
   if (init.related !== undefined) {
@@ -40,7 +45,10 @@ function drag(target: Element, type: string, init: { files?: File[]; types?: str
 describe("live files: state", () => {
   it("gives the adapter the attachments, whether the field takes several, and what it accepts", async () => {
     const { root, runtime, form } = await mounted(several(), { features: [createFilesFeature()] });
-    runtime.setValue("doc", [{ storage: "base64", name: "a.pdf", type: "application/pdf", size: 3, data: "YWJj" }, { storage: "s3", name: "b.pdf", type: "", size: 9 }]);
+    runtime.setValue("doc", [
+      { storage: "base64", name: "a.pdf", type: "application/pdf", size: 3, data: "YWJj" },
+      { storage: "s3", name: "b.pdf", type: "", size: 9 }
+    ]);
     await settled(form);
     const items = wrapper(root, "doc").querySelectorAll("li");
     expect(items).toHaveLength(2);
@@ -51,7 +59,9 @@ describe("live files: state", () => {
     expect(picker.multiple).toBe(true);
     expect(picker.getAttribute("accept")).toBe(".pdf");
     // An item's id is made from the attachment, not its place in the list.
-    expect(items[1]?.getAttribute("data-file")).toBe(fileItemId("doc", { storage: "s3", name: "b.pdf", type: "", size: 9 }));
+    expect(items[1]?.getAttribute("data-file")).toBe(
+      fileItemId("doc", { storage: "s3", name: "b.pdf", type: "", size: 9 })
+    );
   });
 });
 
@@ -73,7 +83,11 @@ describe("live files: picking", () => {
     await stored(form);
     handed.get("doc")?.files?.([file("b.pdf"), file("c.pdf")]);
     await stored(form);
-    expect((runtime.state().values["doc"] as Array<{ name: string }>).map((entry) => entry.name)).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
+    expect((runtime.state().values["doc"] as Array<{ name: string }>).map((entry) => entry.name)).toEqual([
+      "a.pdf",
+      "b.pdf",
+      "c.pdf"
+    ]);
     expect(wrapper(root, "doc").querySelector(".status")?.textContent).toBe("You have selected 2 files: b.pdf, c.pdf");
   });
 
@@ -95,18 +109,24 @@ describe("live files: picking", () => {
         return { storage: "bucket", name: picked.name, type: picked.type, size: picked.size };
       }
     };
-    const { runtime, form, errors } = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "bucket" } }]), {
-      features: [createFilesFeature({ storage: createFileStorageResolver([bucket]) })]
-    });
+    const { runtime, form, errors } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "bucket" } }]),
+      {
+        features: [createFilesFeature({ storage: createFileStorageResolver([bucket]) })]
+      }
+    );
     handed.get("doc")?.files?.([file("a.txt")]);
     await stored(form);
     expect(calls).toEqual(["doc:doc:bucket"]);
     expect(runtime.state().values["doc"]).toMatchObject({ storage: "bucket", name: "a.txt" });
 
     const failing: FileStorage = { kind: "bucket", store: async () => Promise.reject(new Error("offline")) };
-    const second = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "bucket" } }]), {
-      features: [createFilesFeature({ storage: () => createFileStorageResolver([failing]) })]
-    });
+    const second = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "bucket" } }]),
+      {
+        features: [createFilesFeature({ storage: () => createFileStorageResolver([failing]) })]
+      }
+    );
     handed.get("doc")?.files?.([file("a.txt")]);
     await stored(second.form);
     expect(second.runtime.state().values["doc"]).toBeUndefined();
@@ -117,7 +137,10 @@ describe("live files: picking", () => {
 
   it("reports a storage kind nothing registered, and stores nothing", async () => {
     quiet();
-    const { runtime, form, errors } = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "vault" } }]), { features: [createFilesFeature()] });
+    const { runtime, form, errors } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", storage: "vault" } }]),
+      { features: [createFilesFeature()] }
+    );
     handed.get("doc")?.files?.([file("a.txt")]);
     await stored(form);
     expect(runtime.state().values["doc"]).toBeUndefined();
@@ -126,7 +149,10 @@ describe("live files: picking", () => {
   });
 
   it("drops a pick on a read-only field", async () => {
-    const { runtime, form } = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", readOnly: true } }]), { features: [createFilesFeature()] });
+    const { runtime, form } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", readOnly: true } }]),
+      { features: [createFilesFeature()] }
+    );
     handed.get("doc")?.files?.([file("a.txt")]);
     await stored(form);
     expect(runtime.state().values["doc"]).toBeUndefined();
@@ -134,7 +160,13 @@ describe("live files: picking", () => {
 });
 
 describe("live files: removing and downloading", () => {
-  const embedded: Base64FileAttachment = { storage: "base64", name: "a.txt", type: "text/plain", size: 3, data: "YWJj" };
+  const embedded: Base64FileAttachment = {
+    storage: "base64",
+    name: "a.txt",
+    type: "text/plain",
+    size: 3,
+    data: "YWJj"
+  };
 
   it("drops one attachment and says which went; a single-file field goes back to holding nothing", async () => {
     const { root, runtime, form } = await mounted(several(), { features: [createFilesFeature()] });
@@ -155,12 +187,21 @@ describe("live files: removing and downloading", () => {
 
   it("refuses a removal on a read-only field but allows the download", async () => {
     const created: Blob[] = [];
-    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: (blob: Blob) => (created.push(blob), "blob:test"), revokeObjectURL: () => undefined }));
+    vi.stubGlobal(
+      "URL",
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => (created.push(blob), "blob:test"),
+        revokeObjectURL: () => undefined
+      })
+    );
     const clicked: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       clicked.push(this.download);
     });
-    const { root, runtime, form } = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", readOnly: true } }]), { features: [createFilesFeature()] });
+    const { root, runtime, form } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", readOnly: true } }]),
+      { features: [createFilesFeature()] }
+    );
     runtime.setValue("doc", embedded);
     await settled(form);
     (wrapper(root, "doc").querySelector("button.remove") as HTMLButtonElement).click();
@@ -192,7 +233,8 @@ describe("live files: removing and downloading", () => {
     const { root, runtime, form } = await mounted(several(), { features: [createFilesFeature()] });
     runtime.setValue("doc", [embedded, { ...embedded, name: "b.txt" }, { ...embedded, name: "c.txt" }]);
     await settled(form);
-    const clears = (): Array<() => void> => timers.mock.calls.filter((call) => call[1] === FILE_STATUS_CLEAR_MS).map((call) => call[0] as () => void);
+    const clears = (): Array<() => void> =>
+      timers.mock.calls.filter((call) => call[1] === FILE_STATUS_CLEAR_MS).map((call) => call[0] as () => void);
     const status = (): string | null | undefined => wrapper(root, "doc").querySelector(".status")?.textContent;
     (wrapper(root, "doc").querySelectorAll("button.remove")[0] as HTMLButtonElement).click();
     await stored(form);
@@ -285,7 +327,10 @@ describe("live files: drag and drop belong to the wrapper", () => {
   });
 
   it("refuses a drop on a read-only field", async () => {
-    const { root, runtime, form } = await mounted(definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", readOnly: true } }]), { features: [createFilesFeature()] });
+    const { root, runtime, form } = await mounted(
+      definitionOf([{ id: "doc", type: "file", configuration: { label: "Doc", readOnly: true } }]),
+      { features: [createFilesFeature()] }
+    );
     await settled(form);
     drag(wrapper(root, "doc"), "drop", { files: [file("a.pdf")] });
     await stored(form);
@@ -297,7 +342,17 @@ describe("live files: drag and drop belong to the wrapper", () => {
     await settled(form);
     const box = wrapper(root, "doc");
     const button = box.querySelector("[data-file-button]") as HTMLElement;
-    button.getBoundingClientRect = () => ({ left: 0, right: 100, top: 0, bottom: 40, width: 100, height: 40, x: 0, y: 0, toJSON: () => ({}) });
+    button.getBoundingClientRect = () => ({
+      left: 0,
+      right: 100,
+      top: 0,
+      bottom: 40,
+      width: 100,
+      height: 40,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    });
     const picker = box.querySelector("input[type=file]") as HTMLInputElement;
     const press = (x: number, y: number): void => {
       const event = new Event("pointerdown", { bubbles: true, composed: true });
@@ -330,10 +385,14 @@ describe("live files: the state an adapter is typed for", () => {
       features: [
         {
           id: "earlier",
-          fieldState: (state, node) => (node.model.file ? ({ ...state, files: [], multiple: true } as FileFieldState) : undefined)
+          fieldState: (state, node) =>
+            node.model.file ? ({ ...state, files: [], multiple: true } as FileFieldState) : undefined
         },
         createFilesFeature(),
-        { id: "after", fieldState: (state, node) => (node.model.file ? (seen.push(state as FileFieldState), undefined) : undefined) }
+        {
+          id: "after",
+          fieldState: (state, node) => (node.model.file ? (seen.push(state as FileFieldState), undefined) : undefined)
+        }
       ]
     });
     await settled(form);

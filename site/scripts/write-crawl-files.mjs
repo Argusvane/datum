@@ -18,7 +18,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** The site's full address, without a trailing slash. */
 export function siteUrlFrom(env = process.env) {
   const given = env.SITE_URL?.trim();
-  const url = given ? given : new URL(env.SITE_BASE?.trim() || "/", JSON.parse(readFileSync(join(root, "site.json"), "utf8")).origin).toString();
+  const url = given
+    ? given
+    : new URL(
+        env.SITE_BASE?.trim() || "/",
+        JSON.parse(readFileSync(join(root, "site.json"), "utf8")).origin
+      ).toString();
   return url.replace(/\/+$/, "");
 }
 
@@ -36,7 +41,9 @@ function htmlFiles(folder, base = folder) {
 /** The addresses of the built site: marketing pages by file name, docs pages as clean URLs under docs/. */
 export function pageAddresses(outDir, siteUrl) {
   const addresses = [];
-  for (const file of readdirSync(outDir).filter((name) => name.endsWith(".html") && name !== "404.html").sort()) {
+  for (const file of readdirSync(outDir)
+    .filter((name) => name.endsWith(".html") && name !== "404.html")
+    .sort()) {
     addresses.push(`${siteUrl}/${file === "index.html" ? "" : file}`);
   }
   let docs = [];

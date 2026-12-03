@@ -23,7 +23,12 @@ afterEach(() => {
 });
 
 function runtimeOf(content: ComponentNode[]): FormRuntime {
-  const form = { id: "containers", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration: {}, children: { content } } } as FormDefinition;
+  const form = {
+    id: "containers",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration: {}, children: { content } }
+  } as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "m", validate: true, sign: false, serverValidation: false });
   return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
@@ -38,7 +43,8 @@ async function mounted(runtime: FormRuntime): Promise<ShadowRoot> {
   return element.shadowRoot!;
 }
 
-const idsIn = (scope: ParentNode): string[] => [...scope.querySelectorAll<HTMLElement>("[data-component-id]")].map((box) => box.dataset.componentId!);
+const idsIn = (scope: ParentNode): string[] =>
+  [...scope.querySelectorAll<HTMLElement>("[data-component-id]")].map((box) => box.dataset.componentId!);
 
 describe("a grid", () => {
   const text = (id: string, label: string): ComponentNode => ({ id, type: "text", configuration: { label } });

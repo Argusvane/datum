@@ -11,7 +11,13 @@
  *   button is secondary. They take no `disabled` (the design system's policy): a busy press draws
  *   `aria-disabled` on the button inside.
  */
-import type { ButtonFieldState, FieldAdapter, FormNoticeState, LiveBinding, SummaryEntry } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  ButtonFieldState,
+  FieldAdapter,
+  FormNoticeState,
+  LiveBinding,
+  SummaryEntry
+} from "../../../engine/form-engine/render/live/contract.js";
 import { busyButton, headingOf, languageOf, type Hydrating, type Lit } from "./shared.js";
 
 type Hook<K extends keyof LiveBinding> = NonNullable<LiveBinding[K]>;
@@ -29,7 +35,12 @@ export function createChrome(
   const { html, nothing, ifDefined, ref } = lit;
 
   // The renderer hears the press by `data-button-action` on the element it lands on, a custom element included.
-  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" => (variant === "link" || variant === "tertiary" ? "tertiary" : variant === "secondary" || variant === "light" || variant === "dark" || variant === "danger" ? "secondary" : "primary");
+  const buttonType = (variant: string | undefined): "primary" | "secondary" | "tertiary" =>
+    variant === "link" || variant === "tertiary"
+      ? "tertiary"
+      : variant === "secondary" || variant === "light" || variant === "dark" || variant === "danger"
+        ? "secondary"
+        : "primary";
 
   const button: FieldAdapter<ButtonFieldState> = {
     kind: "field",
@@ -50,7 +61,9 @@ export function createChrome(
     ready: async (field) => {
       await (field.querySelector("ontario-button") as Hydrating | null)?.componentOnReady?.();
     },
-    focusTarget: (field) => field.querySelector("ontario-button")?.shadowRoot?.querySelector<HTMLElement>("button") ?? field.querySelector<HTMLElement>("ontario-button")
+    focusTarget: (field) =>
+      field.querySelector("ontario-button")?.shadowRoot?.querySelector<HTMLElement>("button") ??
+      field.querySelector<HTMLElement>("ontario-button")
   };
 
   /**
@@ -74,7 +87,9 @@ export function createChrome(
       )}
     </ul>`;
     const alert = html`<ontario-page-alert type="error" heading=${state.heading}>${list}</ontario-page-alert>`;
-    return state.echo === true ? html`<div class="datum-ontario-summary-box" aria-hidden="true" inert>${alert}</div>` : html`<div class="datum-ontario-summary-box" role="alert" tabindex="-1" aria-label=${state.heading}>${alert}</div>`;
+    return state.echo === true
+      ? html`<div class="datum-ontario-summary-box" aria-hidden="true" inert>${alert}</div>`
+      : html`<div class="datum-ontario-summary-box" role="alert" tabindex="-1" aria-label=${state.heading}>${alert}</div>`;
   };
 
   /**
@@ -82,15 +97,18 @@ export function createChrome(
    * renderer's `focusNotice` finds (the class and `tabindex`). The alert needs a heading: the host's
    * title led by the kind's word (so colour and icon are not the only cue), else the kind's word alone,
    * else the message. The echo copy at the other end of the form is hidden from assistive technology
- * and inert, so nothing in it (a link in the alert) is a tab stop.
+   * and inert, so nothing in it (a link in the alert) is a tab stop.
    */
   const NOTICE_TYPES = { success: "success", info: "informational", warning: "warning", error: "error" } as const;
   const notice: Hook<"notice"> = (n: FormNoticeState) => {
     const word = n.kindWord.replace(/\s*:?\s*$/, "");
-    const heading = n.title !== undefined ? `${n.kindWord.trimEnd()} ${n.title}`.trim() : word !== "" ? word : (n.message ?? "");
-    const body = html`${n.message !== undefined && heading !== n.message ? html`<p>${n.message}</p>` : nothing}${n.details.length > 0
-      ? html`<dl class="datum-ontario-receipt__details">${n.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
-      : nothing}`;
+    const heading =
+      n.title !== undefined ? `${n.kindWord.trimEnd()} ${n.title}`.trim() : word !== "" ? word : (n.message ?? "");
+    const body = html`${n.message !== undefined && heading !== n.message ? html`<p>${n.message}</p>` : nothing}${
+      n.details.length > 0
+        ? html`<dl class="datum-ontario-receipt__details">${n.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
+        : nothing
+    }`;
     const card = html`<ontario-page-alert type=${NOTICE_TYPES[n.kind]} heading=${heading}>${body}</ontario-page-alert>`;
     return n.echo
       ? html`<div class="datum-ontario-receipt" aria-hidden="true" inert>${card}</div>`

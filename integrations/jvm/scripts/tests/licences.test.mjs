@@ -21,32 +21,48 @@ const EXPECTED = {
   "datum-programs": ["datum-pdf-program.LICENSE.txt"]
 };
 const skipNoDist = existsSync(join(bundleDist, "feature-files.json")) ? false : "run `npm run datum:build` first";
-const skipNoStaging = Object.keys(EXPECTED).every((module) => existsSync(join(staged, module))) ? false : "run `npm run jvm:assets` first";
+const skipNoStaging = Object.keys(EXPECTED).every((module) => existsSync(join(staged, module)))
+  ? false
+  : "run `npm run jvm:assets` first";
 
-test("the licence files planned for datum-ui, datum-pdf and datum-programs are their bundles' own, and no module lists another's", { skip: skipNoDist }, () => {
-  const manifest = JSON.parse(readFileSync(join(bundleDist, "feature-files.json"), "utf8"));
-  const pdfFeatureFiles = new Set(["pdf", "pdf-pages"].flatMap((token) => manifest.features[token].files));
-  const everyDistFile = readdirSync(bundleDist, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(bundleDist, join(entry.parentPath, entry.name)).split("\\").join("/"))
-    .sort();
-  const licenceFiles = everyDistFile.filter(isBundleLicenceFile);
-  const { buckets } = allocateDistFiles({ distFiles: everyDistFile.filter((file) => !isBundleLicenceFile(file)), pdfFeatureFiles });
-  const planned = Object.fromEntries(Object.keys(EXPECTED).map((module) => {
-    const { files, missing } = licenceFilesFor(buckets[module], licenceFiles);
-    assert.deepEqual(missing, [], module);
-    return [module, files];
-  }));
-  assert.deepEqual(planned, EXPECTED);
-  const all = Object.values(planned).flat();
-  assert.equal(new Set(all).size, all.length, "a licence file is in two modules");
-});
+test(
+  "the licence files planned for datum-ui, datum-pdf and datum-programs are their bundles' own, and no module lists another's",
+  { skip: skipNoDist },
+  () => {
+    const manifest = JSON.parse(readFileSync(join(bundleDist, "feature-files.json"), "utf8"));
+    const pdfFeatureFiles = new Set(["pdf", "pdf-pages"].flatMap((token) => manifest.features[token].files));
+    const everyDistFile = readdirSync(bundleDist, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(bundleDist, join(entry.parentPath, entry.name)).split("\\").join("/"))
+      .sort();
+    const licenceFiles = everyDistFile.filter(isBundleLicenceFile);
+    const { buckets } = allocateDistFiles({
+      distFiles: everyDistFile.filter((file) => !isBundleLicenceFile(file)),
+      pdfFeatureFiles
+    });
+    const planned = Object.fromEntries(
+      Object.keys(EXPECTED).map((module) => {
+        const { files, missing } = licenceFilesFor(buckets[module], licenceFiles);
+        assert.deepEqual(missing, [], module);
+        return [module, files];
+      })
+    );
+    assert.deepEqual(planned, EXPECTED);
+    const all = Object.values(planned).flat();
+    assert.equal(new Set(all).size, all.length, "a licence file is in two modules");
+  }
+);
 
 test("the staged modules hold their bundles' licence files and none is in two modules", { skip: skipNoStaging }, () => {
-  const held = Object.fromEntries(Object.keys(EXPECTED).map((module) => [
-    module,
-    readdirSync(join(staged, module), { recursive: true }).map((file) => basename(String(file))).filter((name) => isBundleLicenceFile(name)).sort()
-  ]));
+  const held = Object.fromEntries(
+    Object.keys(EXPECTED).map((module) => [
+      module,
+      readdirSync(join(staged, module), { recursive: true })
+        .map((file) => basename(String(file)))
+        .filter((name) => isBundleLicenceFile(name))
+        .sort()
+    ])
+  );
   assert.deepEqual(held, EXPECTED);
   const all = Object.values(held).flat();
   assert.equal(new Set(all).size, all.length, "a licence file is in two modules");

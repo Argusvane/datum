@@ -20,8 +20,10 @@ const node = { model: { node: { configuration: {} }, optionState: { items } } } 
 const draw = {} as DrawContext;
 const stateOf = (answer: unknown): FieldState => ({ id: "f", answer, value: "" }) as unknown as FieldState;
 
-const ticked = (answer: unknown): boolean => (FIELD_STATE_BUILDERS.checkbox?.(stateOf(answer), node, draw) as CheckboxFieldState).checked;
-const picked = (answer: unknown): readonly string[] => (FIELD_STATE_BUILDERS.checkboxes?.(stateOf(answer), node, draw) as CheckboxesFieldState).selected;
+const ticked = (answer: unknown): boolean =>
+  (FIELD_STATE_BUILDERS.checkbox?.(stateOf(answer), node, draw) as CheckboxFieldState).checked;
+const picked = (answer: unknown): readonly string[] =>
+  (FIELD_STATE_BUILDERS.checkboxes?.(stateOf(answer), node, draw) as CheckboxesFieldState).selected;
 
 describe("lone checkbox: ticked by true only", () => {
   it("ticks true", () => {

@@ -35,7 +35,11 @@ describe("a WebAuthn chunk that fails to load", () => {
   it("fails the signature closed and reports it, tries again on the next one, and signs once the chunk arrives", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const authenticator = await createSoftwareAuthenticator({ rpId: RP, origin: "http://localhost:5173" });
-    const provider = createWebAuthnSigningProvider({ rpId: RP, credentials: () => [authenticator.record()], credentialsContainer: authenticator.container() });
+    const provider = createWebAuthnSigningProvider({
+      rpId: RP,
+      credentials: () => [authenticator.record()],
+      credentialsContainer: authenticator.container()
+    });
     // Creating the provider fetches nothing; <datum-form> below preloads it, and that load fails, is swallowed, and is forgotten.
     expect(chunk.imports).toBe(0);
     const request = { canonical: "{}", participants: [], modeId: "m", format: normalizeSigningFormat({}) };

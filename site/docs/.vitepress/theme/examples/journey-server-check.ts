@@ -30,13 +30,32 @@ type Field = { field: string | null; code: string };
  * One verdict: the sandbox run over the answers with the journey, and with the page for a page's
  * check, then what only the service knows. A page's check keeps the errors of the page's fields.
  */
-async function judge(values: Record<string, unknown>, locale: string, journeyId: string | undefined, page: string | undefined, refuseEmail: boolean): Promise<{ errors: Field[]; outcome?: SandboxOutcome; log: string[] }> {
+async function judge(
+  values: Record<string, unknown>,
+  locale: string,
+  journeyId: string | undefined,
+  page: string | undefined,
+  refuseEmail: boolean
+): Promise<{ errors: Field[]; outcome?: SandboxOutcome; log: string[] }> {
   const form = await serviceDefinition();
   const journey = form.journey?.journeys?.find((entry) => entry.id === journeyId);
-  if (journeyId !== undefined && !journey) return { errors: [{ field: null, code: "journey.unknown" }], log: [`no journey "${journeyId}" in the service's copy of the form`] };
-  const outcome = await runSandbox({ formId: form.id, form: form.root, values, locale, ...(journey ? { journey } : {}), ...(page ? { page } : {}) });
+  if (journeyId !== undefined && !journey)
+    return {
+      errors: [{ field: null, code: "journey.unknown" }],
+      log: [`no journey "${journeyId}" in the service's copy of the form`]
+    };
+  const outcome = await runSandbox({
+    formId: form.id,
+    form: form.root,
+    values,
+    locale,
+    ...(journey ? { journey } : {}),
+    ...(page ? { page } : {})
+  });
   let errors: Field[] = outcome.errors.map((error) => ({ field: error.componentId ?? null, code: error.code }));
-  const log = [`the sandbox ran${page ? ` for page "${page}"` : ""}: ${errors.length === 0 ? "no errors" : errors.map((error) => `${error.field ?? "form"} ${error.code}`).join(", ")}`];
+  const log = [
+    `the sandbox ran${page ? ` for page "${page}"` : ""}: ${errors.length === 0 ? "no errors" : errors.map((error) => `${error.field ?? "form"} ${error.code}`).join(", ")}`
+  ];
   if (refuseEmail && typeof values.email === "string" && values.email !== "") {
     errors.push({ field: "email", code: "taken" });
     log.push(`an application under ${values.email} is already open: email taken`);
@@ -113,11 +132,27 @@ export const journeyServerCheckExample: ExampleSpec = {
     if (options.reply === "unreachable") return { fail: true };
     const refuseEmail = options.reply === "taken";
     // Both routes take the delivery: { document, submissionKey } on submit, { document, scope, pageId? } on validate.
-    const delivery = JSON.parse(request.body) as { document: { submission: { values: Record<string, unknown>; locale?: string; journey?: { id: string } } }; scope?: string; pageId?: string };
+    const delivery = JSON.parse(request.body) as {
+      document: { submission: { values: Record<string, unknown>; locale?: string; journey?: { id: string } } };
+      scope?: string;
+      pageId?: string;
+    };
     const submission = delivery.document.submission;
     const page = request.path === CHECK_URL && delivery.scope === "page" ? delivery.pageId : undefined;
-    const { errors, log } = await judge(submission.values, submission.locale ?? "en", submission.journey?.id, page, refuseEmail);
+    const { errors, log } = await judge(
+      submission.values,
+      submission.locale ?? "en",
+      submission.journey?.id,
+      page,
+      refuseEmail
+    );
     if (request.path === CHECK_URL) return { status: 200, body: { accepted: errors.length === 0, errors }, log };
-    return errors.length === 0 ? { status: 200, body: { id: "sub_7f3a", reference: "HS-20417", status: "accepted", digest: "sha256:9c1e4b", handled: false }, log } : { status: 422, body: { errors }, log };
+    return errors.length === 0
+      ? {
+          status: 200,
+          body: { id: "sub_7f3a", reference: "HS-20417", status: "accepted", digest: "sha256:9c1e4b", handled: false },
+          log
+        }
+      : { status: 422, body: { errors }, log };
   }
 };

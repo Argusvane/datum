@@ -98,7 +98,21 @@ const VALUE_FLAGS = new Set([
   "--max-saves"
 ]);
 const BUILDER_ONLY = new Set(["--builder-form", "--state-file", "--definition-limit", "--max-saves", "--dry-run"]);
-const BOOLEAN_FLAGS = new Set(["--pdf", "--parity", "--all", "--heavy", "--quiet", "--allow-writes", "--i-installed-the-suite-fixture", "--json", "--help", "-h", "--version", "--builder", "--dry-run"]);
+const BOOLEAN_FLAGS = new Set([
+  "--pdf",
+  "--parity",
+  "--all",
+  "--heavy",
+  "--quiet",
+  "--allow-writes",
+  "--i-installed-the-suite-fixture",
+  "--json",
+  "--help",
+  "-h",
+  "--version",
+  "--builder",
+  "--dry-run"
+]);
 const ENDPOINT_ONLY = new Set([
   "--auth-header",
   "--cookie",
@@ -264,7 +278,9 @@ export function parseArgs(argv: readonly string[]): CliOptions {
           throw new UsageError(`--abi-floor must look like ${DEFAULT_ABI_FLOOR}, not "${value}"`);
         }
         if (!abiFloorHolds(value as string)) {
-          throw new UsageError(`--abi-floor must be ${DEFAULT_ABI_FLOOR} or a later version of its major, not "${value}"`);
+          throw new UsageError(
+            `--abi-floor must be ${DEFAULT_ABI_FLOOR} or a later version of its major, not "${value}"`
+          );
         }
         options.abiFloor = value as string;
         break;
@@ -353,7 +369,15 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         if (!Number.isInteger(number) || number < least) {
           throw new UsageError(`${flag} is a whole number of at least ${least}, not "${value}"`);
         }
-        options[flag === "--body-limit" ? "bodyLimit" : flag === "--max-requests" ? "maxRequests" : flag === "--delay-ms" ? "delayMs" : "timeoutMs"] = number;
+        options[
+          flag === "--body-limit"
+            ? "bodyLimit"
+            : flag === "--max-requests"
+              ? "maxRequests"
+              : flag === "--delay-ms"
+                ? "delayMs"
+                : "timeoutMs"
+        ] = number;
         break;
       }
       case "--builder":
@@ -411,7 +435,10 @@ export function parseArgs(argv: readonly string[]): CliOptions {
 }
 
 function splitList(value: string): string[] {
-  return value.split(",").map((part) => part.trim()).filter((part) => part !== "");
+  return value
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
 }
 
 /** Whether a floor is the suite's own or a later version of the same major. */

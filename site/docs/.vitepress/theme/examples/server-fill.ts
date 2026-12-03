@@ -1,6 +1,19 @@
 /** An existing PDF filled on the server: the endpoint writes the answers into an AcroForm it keeps and answers with the filled file. */
 import { pdfPage } from "./server-pdf";
-import { COUNTRIES, env, failed, json, pdfKernel, rejected, serverBytes, serverForm, toBase64, validate, warningLines, type Envelope } from "./server-stand-in";
+import {
+  COUNTRIES,
+  env,
+  failed,
+  json,
+  pdfKernel,
+  rejected,
+  serverBytes,
+  serverForm,
+  toBase64,
+  validate,
+  warningLines,
+  type Envelope
+} from "./server-stand-in";
 import type { ExampleSpec } from "./types";
 
 const ENDPOINT = "/api/submissions/fill";

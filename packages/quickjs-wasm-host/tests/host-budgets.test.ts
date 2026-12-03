@@ -13,8 +13,14 @@ import { createQuickJsWorkerHost } from "../src/worker-host.js";
  * kilobyte, and the cap when its top-level op is `test`.
  */
 
-const form = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "note", type: "textarea", configuration: {} }] } } as unknown as ComponentNode;
-const runContext = (noteKb: number): string => JSON.stringify({ formId: "f", values: { note: "n".repeat(noteKb * 1024) }, locale: "en", form });
+const form = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "note", type: "textarea", configuration: {} }] }
+} as unknown as ComponentNode;
+const runContext = (noteKb: number): string =>
+  JSON.stringify({ formId: "f", values: { note: "n".repeat(noteKb * 1024) }, locale: "en", form });
 
 // A stand-in program that spends a known wall-clock time per call (its own `Date`, no kernel): a run
 // takes 600 ms, a `check` or `test` request a second; the host's ABI probe and the budget's own
@@ -26,8 +32,17 @@ const SLOW_PROGRAM = `
   globalThis.__datum_inspect = function (r) { var q = JSON.parse(r); if (q.op === "test" || q.op === "check") { spin(1000); } return JSON.stringify({ ok: true, op: q.op, rules: [] }); };
   "ready";`;
 
-const checkWithOpInside = JSON.stringify({ abi: WASM_ABI_VERSION, definition: { root: { id: "form", type: "form", configuration: { op: "test" }, children: {} } }, op: "check" });
-const testRequest = JSON.stringify({ abi: WASM_ABI_VERSION, op: "test", definition: { root: { id: "form", type: "form", configuration: {}, children: {} } }, tests: "" });
+const checkWithOpInside = JSON.stringify({
+  abi: WASM_ABI_VERSION,
+  definition: { root: { id: "form", type: "form", configuration: { op: "test" }, children: {} } },
+  op: "check"
+});
+const testRequest = JSON.stringify({
+  abi: WASM_ABI_VERSION,
+  op: "test",
+  definition: { root: { id: "form", type: "form", configuration: {}, children: {} } },
+  tests: ""
+});
 
 const outcome = (call: () => unknown): Promise<string> =>
   Promise.resolve()
@@ -43,13 +58,19 @@ describe("default sandbox budgets", () => {
     const adapter = new QuickJsWasmHostAdapter();
     const sandbox = await adapter.instantiateSandbox([]);
     try {
-      const big = abi.serializeContext({ formId: "f", values: { note: "n".repeat(400 * 1024) }, locale: "en", form }, WasmValidationHost.STRICT_POLICY);
+      const big = abi.serializeContext(
+        { formId: "f", values: { note: "n".repeat(400 * 1024) }, locale: "en", form },
+        WasmValidationHost.STRICT_POLICY
+      );
       adapter.runSandbox(sandbox, big);
       expect(sandbox.host.limits.maxEvalMs).toBe(withRequestSize(250, big));
       expect(sandbox.host.limits.maxEvalMs).toBeGreaterThanOrEqual(250 + 800);
       expect([...(sandbox.budgets?.values() ?? [])]).toEqual([250]);
       // The same form with small answers is back to the definition's own budget.
-      adapter.runSandbox(sandbox, abi.serializeContext({ formId: "f", values: {}, locale: "en", form }, WasmValidationHost.STRICT_POLICY));
+      adapter.runSandbox(
+        sandbox,
+        abi.serializeContext({ formId: "f", values: {}, locale: "en", form }, WasmValidationHost.STRICT_POLICY)
+      );
       expect(sandbox.host.limits.maxEvalMs).toBe(250);
       expect(withRequestSize(4_900, "x".repeat(200 * 1024))).toBe(SCALED_CAP_MS);
     } finally {
@@ -60,7 +81,9 @@ describe("default sandbox budgets", () => {
   it("reads an inspect request's op from its top level, never from a value inside the definition", () => {
     expect(inspectBudget(testRequest)).toBe(SCALED_CAP_MS);
     expect(inspectBudget(checkWithOpInside)).toBe(250);
-    expect(inspectBudget(JSON.stringify({ abi: WASM_ABI_VERSION, definition: { tests: { op: "test" } }, op: "public" }))).toBe(250);
+    expect(
+      inspectBudget(JSON.stringify({ abi: WASM_ABI_VERSION, definition: { tests: { op: "test" } }, op: "public" }))
+    ).toBe(250);
   });
 
   it("gives both hosts the same budgets: a run grows with its request, a test request gets the cap, a check holding {op: test} does not", async () => {
@@ -93,7 +116,9 @@ describe("default sandbox budgets", () => {
     const sandbox = await adapter.instantiateSandbox([]);
     try {
       sandbox.host.limits.maxRequestLength = 1_000;
-      expect(() => adapter.runSandbox(sandbox, runContext(2))).toThrow(expect.objectContaining({ code: "request_refused" }));
+      expect(() => adapter.runSandbox(sandbox, runContext(2))).toThrow(
+        expect.objectContaining({ code: "request_refused" })
+      );
       // No budget was asked for: the definition was never scanned, parsed or inspected.
       expect(sandbox.budgets).toBeUndefined();
     } finally {

@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DraftError, type DraftStore, type FormDraft } from "../form-engine/persistence/core/draft-store.js";
 import { assertDraftCompatible } from "../form-engine/persistence/core/draft-compatibility.js";
 import { InMemoryDraftStore } from "../form-engine/persistence/local-storage/in-memory-draft-store.js";
-import { BrowserLocalDraftStore, type StorageLike } from "../form-engine/persistence/local-storage/browser-local-draft-store.js";
+import {
+  BrowserLocalDraftStore,
+  type StorageLike
+} from "../form-engine/persistence/local-storage/browser-local-draft-store.js";
 import { IndexedDbDraftStore } from "../form-engine/persistence/indexeddb/indexeddb-draft-store.js";
 import { ServerDraftStore } from "../form-engine/persistence/server/server-draft-store.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
@@ -15,7 +18,9 @@ import { ValidationPipeline } from "../form-engine/validation/core/validation-pi
 // The web components package is outside this package's compile root: its `server:<url>` store
 // is loaded by path, not by import (its own `@argusvane/datum-engine` import resolves to this engine).
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const { createUrlDraftStore } = (await import(/* @vite-ignore */ resolve(repo, "packages/datum/src/draft-store-url.ts"))) as {
+const { createUrlDraftStore } = (await import(
+  /* @vite-ignore */ resolve(repo, "packages/datum/src/draft-store-url.ts")
+)) as {
   createUrlDraftStore(url: string): DraftStore;
 };
 
@@ -33,7 +38,9 @@ afterEach(() => {
 });
 
 /** What a rejection was, read off the error itself. */
-async function failure(promise: Promise<unknown>): Promise<{ error: unknown; code?: string; message?: string; name?: string }> {
+async function failure(
+  promise: Promise<unknown>
+): Promise<{ error: unknown; code?: string; message?: string; name?: string }> {
   try {
     await promise;
   } catch (error) {
@@ -64,7 +71,12 @@ function runtime(withVersions = false): FormRuntime {
     id: "f",
     version: "1",
     schemaVersion: "1",
-    root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+    root: {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+    }
   };
   return new FormRuntime(definition as never, {
     submissionModes: modes,
@@ -97,14 +109,24 @@ describe("DraftError at every place a draft is refused", () => {
   });
 
   it("the IndexedDB store: draft.notFound, 'Draft not found: <id>'", async () => {
-    const repository = { put: async () => undefined, get: async () => undefined, list: async () => [], delete: async () => undefined };
+    const repository = {
+      put: async () => undefined,
+      get: async () => undefined,
+      list: async () => [],
+      delete: async () => undefined
+    };
     const seen = await failure(new IndexedDbDraftStore(repository).load("missing"));
     expect(seen.error).toBeInstanceOf(DraftError);
     expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
   });
 
   it("the server store over a host's API: draft.notFound, 'Draft not found: <id>'", async () => {
-    const api = { saveDraft: async () => undefined, loadDraft: async () => undefined, listDrafts: async () => [], deleteDraft: async () => undefined };
+    const api = {
+      saveDraft: async () => undefined,
+      loadDraft: async () => undefined,
+      listDrafts: async () => [],
+      deleteDraft: async () => undefined
+    };
     const seen = await failure(new ServerDraftStore(api).load("missing"));
     expect(seen.error).toBeInstanceOf(DraftError);
     expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
@@ -120,7 +142,10 @@ describe("DraftError at every place a draft is refused", () => {
   });
 
   it("the web components' server:<url> store: any other failing status stays a plain Error (not a draft verdict)", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500, statusText: "Server Error" }) as Response));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, status: 500, statusText: "Server Error" }) as Response)
+    );
     const seen = await failure(createUrlDraftStore("https://forms.example/api/drafts").load("d1"));
     expect(seen.error).toBeInstanceOf(Error);
     expect(seen.error).not.toBeInstanceOf(DraftError);
@@ -130,13 +155,18 @@ describe("DraftError at every place a draft is refused", () => {
   it("the compatibility check: draft.incompatible, 'Draft is incompatible: <issues>'", () => {
     let thrown: unknown;
     try {
-      assertDraftCompatible(draft({ runtime: { schemaVersion: "2", rendererVersion: "1.0.0" } }), { formVersion: "1", schemaVersion: "1" });
+      assertDraftCompatible(draft({ runtime: { schemaVersion: "2", rendererVersion: "1.0.0" } }), {
+        formVersion: "1",
+        schemaVersion: "1"
+      });
     } catch (error) {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(DraftError);
     expect((thrown as DraftError).code).toBe("draft.incompatible");
-    expect((thrown as DraftError).message).toBe("Draft is incompatible: draft schema version 2 is incompatible with runtime schema 1");
+    expect((thrown as DraftError).message).toBe(
+      "Draft is incompatible: draft schema version 2 is incompatible with runtime schema 1"
+    );
     // A compatible draft passes as before.
     expect(() => assertDraftCompatible(draft(), { formVersion: "1", schemaVersion: "1" })).not.toThrow();
   });
@@ -153,7 +183,9 @@ describe("DraftError at every place a draft is refused", () => {
   it("the runtime, for a version its policy refuses: draft.incompatible through the check, nothing restored", async () => {
     const form = runtime(true);
     form.setValue("name", "Grace");
-    const seen = await failure(form.hydrateFromDraft(draft({ runtime: { schemaVersion: "9", rendererVersion: "1.0.0" } })));
+    const seen = await failure(
+      form.hydrateFromDraft(draft({ runtime: { schemaVersion: "9", rendererVersion: "1.0.0" } }))
+    );
     expect(seen.error).toBeInstanceOf(DraftError);
     expect(seen.code).toBe("draft.incompatible");
     expect(seen.message).toMatch(/^Draft is incompatible: draft schema version 9 /);

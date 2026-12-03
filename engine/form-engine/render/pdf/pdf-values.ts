@@ -151,7 +151,12 @@ export function formatPdfValue(
   return text === formatted.text ? formatted : { ...formatted, text, bidiStripped: true };
 }
 
-function formatPdfValueRaw(model: RenderComponentModel, texts: PdfValueTexts, value: unknown, locale: string | undefined): PdfFormattedValue {
+function formatPdfValueRaw(
+  model: RenderComponentModel,
+  texts: PdfValueTexts,
+  value: unknown,
+  locale: string | undefined
+): PdfFormattedValue {
   if (YES_NO_TYPES.has(model.type)) {
     const checked = value === true || value === "true";
     return { text: checked ? texts.yes : texts.no, checked, empty: false };
@@ -173,9 +178,7 @@ function formatPdfValueRaw(model: RenderComponentModel, texts: PdfValueTexts, va
     const attachments = readFileAttachments(value);
     if (attachments.length > 0) {
       return {
-        text: attachments
-          .map((attachment) => `${attachment.name} (${formatFileSize(attachment.size)})`)
-          .join(", "),
+        text: attachments.map((attachment) => `${attachment.name} (${formatFileSize(attachment.size)})`).join(", "),
         empty: false
       };
     }
@@ -317,7 +320,12 @@ export class PdfModelIndex {
         if (collectionPathOf(model.node) !== collectionPath) {
           continue;
         }
-        const rowKeys = buildRowKeys({ id: "__row", type: "form", configuration: {}, children: { content: [model.node] } });
+        const rowKeys = buildRowKeys({
+          id: "__row",
+          type: "form",
+          configuration: {},
+          children: { content: [model.node] }
+        });
         for (const [id, rowKey] of rowKeys) {
           const field = this.byId.get(id);
           if (field && !byKey.has(rowKey)) {

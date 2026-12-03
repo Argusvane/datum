@@ -27,14 +27,18 @@ export function sourcesOfEsbuildOutput(text, root) {
 
 /** Writes `<dist>/<name>.LICENSE.txt` for the built `files` (paths relative to `root`); returns the package count. */
 export function writeThirdPartyLicence({ root, name, files }) {
-  const sources = files.flatMap((file) => sourcesOfEsbuildOutput(readFileSync(join(root, file), "utf8"), root).map((path) => ({ file: path, scope: "core" })));
+  const sources = files.flatMap((file) =>
+    sourcesOfEsbuildOutput(readFileSync(join(root, file), "utf8"), root).map((path) => ({ file: path, scope: "core" }))
+  );
   const packages = collectPackages(sources);
   const problems = packageProblems(packages);
   if (problems.length > 0) {
     throw new Error(`${name}: ${problems.join("; ")}`);
   }
   if (packages.size === 0) {
-    throw new Error(`${name}: found no third-party package in ${files.join(", ")}: is the output minified, or built without path comments?`);
+    throw new Error(
+      `${name}: found no third-party package in ${files.join(", ")}: is the output minified, or built without path comments?`
+    );
   }
   const dist = join(root, "dist");
   mkdirSync(dist, { recursive: true });

@@ -11,25 +11,52 @@ import { SLOW_FACTOR } from "./slow-machine.js";
 describe("journeys on the QuickJS program, hardening", () => {
   it("a calculation never reads an answer the journey withheld, and so derives nothing from a forged one", async () => {
     const form: any = {
-      id: "form", type: "form", configuration: {},
-      children: { content: [
-        { id: "resident", type: "select", configuration: { required: true, options: [{ value: "yes", label: "y" }, { value: "no", label: "n" }] } },
-        { id: "income", type: "number", configuration: { required: true } },
-        { id: "eligible", type: "checkbox", configuration: {}, rules: { value: "income < 30000" } },
-        { id: "bonus", type: "text", configuration: { required: true } }
-      ] }
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          {
+            id: "resident",
+            type: "select",
+            configuration: {
+              required: true,
+              options: [
+                { value: "yes", label: "y" },
+                { value: "no", label: "n" }
+              ]
+            }
+          },
+          { id: "income", type: "number", configuration: { required: true } },
+          { id: "eligible", type: "checkbox", configuration: {}, rules: { value: "income < 30000" } },
+          { id: "bonus", type: "text", configuration: { required: true } }
+        ]
+      }
     };
-    const journey: any = { id: "j", pages: [
-      { id: "who", components: ["resident"], routes: [{ when: 'not(resident = "yes")', to: "result" }] },
-      { id: "money", components: ["income"] },
-      { id: "result", components: ["eligible"], routes: [{ when: "not(eligible = true)", to: "$end" }] },
-      { id: "extra", components: ["bonus"] }
-    ] };
+    const journey: any = {
+      id: "j",
+      pages: [
+        { id: "who", components: ["resident"], routes: [{ when: 'not(resident = "yes")', to: "result" }] },
+        { id: "money", components: ["income"] },
+        { id: "result", components: ["eligible"], routes: [{ when: "not(eligible = true)", to: "$end" }] },
+        { id: "extra", components: ["bonus"] }
+      ]
+    };
     const abi = new JsonWasmAbi();
-    const hosts = { inproc: new InProcessWasmHostAdapter().instantiate([], abi), quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi) };
+    const hosts = {
+      inproc: new InProcessWasmHostAdapter().instantiate([], abi),
+      quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi)
+    };
     for (const [name, host] of Object.entries(hosts)) {
       const run = async (values: Record<string, unknown>) =>
-        abi.deserializeOutcome(await host.run(abi.serializeContext({ formId: "f", values, locale: "en", form, journey } as never, WasmValidationHost.STRICT_POLICY)));
+        abi.deserializeOutcome(
+          await host.run(
+            abi.serializeContext(
+              { formId: "f", values, locale: "en", form, journey } as never,
+              WasmValidationHost.STRICT_POLICY
+            )
+          )
+        );
       const honest = await run({ resident: "no" });
       expect(honest.errors, name).toEqual([]);
       expect(honest.values?.eligible, name).not.toBe(true);
@@ -50,33 +77,70 @@ describe("journeys on the QuickJS program, hardening", () => {
 
   it("a calculation that moves the page that feeds it is fold.unsettled; an omitted on-path optional input is the person's empty answer", async () => {
     const abi = new JsonWasmAbi();
-    const hosts = { inproc: new InProcessWasmHostAdapter().instantiate([], abi), quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi) };
-    const osc: any = { id: "form", type: "form", configuration: {}, children: { content: [
-      { id: "n0", type: "number", configuration: {} },
-      { id: "n1", type: "number", configuration: {} },
-      { id: "c0", type: "number", configuration: {}, rules: { value: "n1 + n0" } }
-    ] } };
-    const oscJourney: any = { id: "j", pages: [
-      { id: "p0", components: ["n0", "c0"], routes: [{ when: "c0 > 3", to: "$end" }] },
-      { id: "p1", components: ["n1"] }
-    ] };
-    const money: any = { id: "form", type: "form", configuration: {}, children: { content: [
-      { id: "resident", type: "select", configuration: { required: true, options: [{ value: "yes", label: "y" }] } },
-      { id: "income", type: "number", configuration: {} },
-      { id: "eligible", type: "checkbox", configuration: {}, rules: { value: "income < 30000" } },
-      { id: "bonus", type: "text", configuration: { required: true } }
-    ] } };
-    const moneyJourney: any = { id: "j", pages: [
-      { id: "who", components: ["resident"], routes: [{ when: 'not(resident = "yes")', to: "result" }] },
-      { id: "money", components: ["income"] },
-      { id: "result", components: ["eligible"], routes: [{ when: "not(eligible = true)", to: "$end" }] },
-      { id: "extra", components: ["bonus"] }
-    ] };
+    const hosts = {
+      inproc: new InProcessWasmHostAdapter().instantiate([], abi),
+      quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi)
+    };
+    const osc: any = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "n0", type: "number", configuration: {} },
+          { id: "n1", type: "number", configuration: {} },
+          { id: "c0", type: "number", configuration: {}, rules: { value: "n1 + n0" } }
+        ]
+      }
+    };
+    const oscJourney: any = {
+      id: "j",
+      pages: [
+        { id: "p0", components: ["n0", "c0"], routes: [{ when: "c0 > 3", to: "$end" }] },
+        { id: "p1", components: ["n1"] }
+      ]
+    };
+    const money: any = {
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          {
+            id: "resident",
+            type: "select",
+            configuration: { required: true, options: [{ value: "yes", label: "y" }] }
+          },
+          { id: "income", type: "number", configuration: {} },
+          { id: "eligible", type: "checkbox", configuration: {}, rules: { value: "income < 30000" } },
+          { id: "bonus", type: "text", configuration: { required: true } }
+        ]
+      }
+    };
+    const moneyJourney: any = {
+      id: "j",
+      pages: [
+        { id: "who", components: ["resident"], routes: [{ when: 'not(resident = "yes")', to: "result" }] },
+        { id: "money", components: ["income"] },
+        { id: "result", components: ["eligible"], routes: [{ when: "not(eligible = true)", to: "$end" }] },
+        { id: "extra", components: ["bonus"] }
+      ]
+    };
     for (const [name, host] of Object.entries(hosts)) {
       const run = async (form: any, journey: any, values: any) =>
-        abi.deserializeOutcome(await host.run(abi.serializeContext({ formId: "f", values, locale: "en", form, journey } as never, WasmValidationHost.STRICT_POLICY))) as any;
+        abi.deserializeOutcome(
+          await host.run(
+            abi.serializeContext(
+              { formId: "f", values, locale: "en", form, journey } as never,
+              WasmValidationHost.STRICT_POLICY
+            )
+          )
+        ) as any;
       const unsettled = await run(osc, oscJourney, { n0: 4, n1: 5 });
-      expect(unsettled.errors.map((e: any) => e.code), name).toContain("fold.unsettled");
+      expect(
+        unsettled.errors.map((e: any) => e.code),
+        name
+      ).toContain("fold.unsettled");
       expect(unsettled.values, name).toBeUndefined();
       const honest = await run(money, moneyJourney, { resident: "yes" });
       const forged = await run(money, moneyJourney, { resident: "yes", eligible: true, bonus: "x" });
@@ -99,8 +163,14 @@ describe("journeys on the QuickJS program, hardening", () => {
       values["f" + i] = "a";
     }
     const form = { id: "form", type: "form", configuration: {}, children: { content } };
-    const journeyed = abi.serializeContext({ formId: "f", values, locale: "en", form, journey: { id: "j", pages } } as never, WasmValidationHost.STRICT_POLICY);
-    const plain = abi.serializeContext({ formId: "f", values, locale: "en", form } as never, WasmValidationHost.STRICT_POLICY);
+    const journeyed = abi.serializeContext(
+      { formId: "f", values, locale: "en", form, journey: { id: "j", pages } } as never,
+      WasmValidationHost.STRICT_POLICY
+    );
+    const plain = abi.serializeContext(
+      { formId: "f", values, locale: "en", form } as never,
+      WasmValidationHost.STRICT_POLICY
+    );
     const quick = await new QuickJsWasmHostAdapter().instantiate([], abi);
     // The best of seven warm runs: the program is parsed and the engine's caches primed, as a
     // server's second request, and a loaded machine's noise does not decide it. A starved machine
@@ -133,28 +203,65 @@ describe("journeys on the QuickJS program, hardening", () => {
     const DAY = "2026-10-14";
     const onDay = `today() = "${DAY}"`;
     const form: any = {
-      id: "form", type: "form", configuration: {},
-      children: { content: [
-        { id: "name", type: "text", configuration: { required: true } },
-        { id: "consent", type: "checkbox", configuration: { required: true } },
-        { id: "bye", type: "html", configuration: {} }
-      ] }
+      id: "form",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "name", type: "text", configuration: { required: true } },
+          { id: "consent", type: "checkbox", configuration: { required: true } },
+          { id: "bye", type: "html", configuration: {} }
+        ]
+      }
     };
     const journeys: Record<string, any> = {
-      page: { id: "j", pages: [{ id: "p1", components: ["name"], routes: [{ when: `not(${onDay})`, to: "$end" }] }, { id: "p2", components: ["consent"] }] },
-      route: { id: "j", pages: [{ id: "p1", components: ["name"], routes: [{ when: onDay, to: "p3" }] }, { id: "p2", components: ["consent"] }, { id: "p3", components: [] }] },
-      exit: { id: "j", pages: [{ id: "p1", components: ["name"], routes: [{ when: `not(${onDay})`, to: "p2" }] }, { id: "stop", kind: "exit", components: ["bye"] }, { id: "p2", components: ["consent"] }] }
+      page: {
+        id: "j",
+        pages: [
+          { id: "p1", components: ["name"], routes: [{ when: `not(${onDay})`, to: "$end" }] },
+          { id: "p2", components: ["consent"] }
+        ]
+      },
+      route: {
+        id: "j",
+        pages: [
+          { id: "p1", components: ["name"], routes: [{ when: onDay, to: "p3" }] },
+          { id: "p2", components: ["consent"] },
+          { id: "p3", components: [] }
+        ]
+      },
+      exit: {
+        id: "j",
+        pages: [
+          { id: "p1", components: ["name"], routes: [{ when: `not(${onDay})`, to: "p2" }] },
+          { id: "stop", kind: "exit", components: ["bye"] },
+          { id: "p2", components: ["consent"] }
+        ]
+      }
     };
     // Each reads the clock in a route on its first page (a page has no condition of its own).
     const listed: Record<string, string> = { page: "p1", route: "p1", exit: "p1" };
     const abi = new JsonWasmAbi();
-    const hosts = { inproc: new InProcessWasmHostAdapter().instantiate([], abi), quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi) };
+    const hosts = {
+      inproc: new InProcessWasmHostAdapter().instantiate([], abi),
+      quickjs: await new QuickJsWasmHostAdapter().instantiate([], abi)
+    };
     for (const [name, host] of Object.entries(hosts)) {
       for (const [kind, journey] of Object.entries(journeys)) {
         const run = async (values: any, day?: string) =>
-          abi.deserializeOutcome(await host.run(abi.serializeContext({ formId: "f", values, locale: "en", form, journey, ...(day ? { today: day } : {}) } as never, WasmValidationHost.STRICT_POLICY))) as any;
+          abi.deserializeOutcome(
+            await host.run(
+              abi.serializeContext(
+                { formId: "f", values, locale: "en", form, journey, ...(day ? { today: day } : {}) } as never,
+                WasmValidationHost.STRICT_POLICY
+              )
+            )
+          ) as any;
         const noDay = await run({ name: "a", consent: true });
-        expect(noDay.errors.map((e: any) => e.code), name + " " + kind).toEqual(["journey.clockDependent"]);
+        expect(
+          noDay.errors.map((e: any) => e.code),
+          name + " " + kind
+        ).toEqual(["journey.clockDependent"]);
         expect(noDay.errors[0].parameters, name + " " + kind).toEqual({ journey: "j", page: listed[kind] });
         expect(noDay.values, name + " " + kind).toBeUndefined();
         // A day that does not match takes the other branch, as the browser's does.

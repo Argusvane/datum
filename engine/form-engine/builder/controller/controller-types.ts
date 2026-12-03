@@ -3,7 +3,12 @@
  * methods take and give. They sit apart from the class so a panel, a mode or a host that only
  * names them reads them here; `builder-controller.ts` exports them as it always has.
  */
-import type { ComponentDefinition, ComponentPaletteEntry, PropertyEditorField, DataSourceSet } from "../../core/schema/contracts.js";
+import type {
+  ComponentDefinition,
+  ComponentPaletteEntry,
+  PropertyEditorField,
+  DataSourceSet
+} from "../../core/schema/contracts.js";
 import type { ComponentNode, LocalizationConfiguration, SlotDefinition } from "../../core/schema/types.js";
 import type { AdapterEntry, LiveAssets, LiveBinding } from "../../render/live/contract.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
@@ -291,7 +296,8 @@ export interface BuilderControllerOptions {
    * Listed by {@link BuilderController.problemsOf} and refused by
    * {@link BuilderController.commitDraft}, the unsaved-changes prompt's Save included.
    */
-  problems?: ((edited: ComponentNode, tree: ComponentNode, componentId: string) => readonly BuilderProblem[]) | undefined;
+  problems?:
+    ((edited: ComponentNode, tree: ComponentNode, componentId: string) => readonly BuilderProblem[]) | undefined;
   /**
    * The choices of a `select` property that declares none (see `InspectorModelOptions.fieldChoices`):
    * the form's components for a journey question, the pages a route may go to. Called with the
@@ -333,7 +339,8 @@ export interface BuilderControllerOptions {
    * Only the inspector's drawing and the draft's reading of it follow: the definition (what the
    * Languages workspace lists, what a draft is checked against) is not changed.
    */
-  inspectorFields?: ((node: ComponentNode) => ReadonlyArray<{ section: string; field: PropertyEditorField }> | undefined) | undefined;
+  inspectorFields?:
+    ((node: ComponentNode) => ReadonlyArray<{ section: string; field: PropertyEditorField }> | undefined) | undefined;
   /**
    * Ids a new node never takes although no node has them now: a journey's deleted pages, which
    * a route may still name, so a page added later is not the one it goes to. Read

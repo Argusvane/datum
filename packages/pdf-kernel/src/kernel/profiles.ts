@@ -47,7 +47,20 @@ function padded(bytes: number[]): number[] {
 /** A v2 `textDescriptionType`: the ASCII form, and empty Unicode and Macintosh forms. */
 function descriptionTag(text: string): number[] {
   const chars = [...ascii(text), 0];
-  return padded([...ascii("desc"), 0, 0, 0, 0, ...u32(chars.length), ...chars, ...u32(0), ...u32(0), ...u16(0), 0, ...new Array<number>(67).fill(0)]);
+  return padded([
+    ...ascii("desc"),
+    0,
+    0,
+    0,
+    0,
+    ...u32(chars.length),
+    ...chars,
+    ...u32(0),
+    ...u32(0),
+    ...u16(0),
+    0,
+    ...new Array<number>(67).fill(0)
+  ]);
 }
 
 function textTag(text: string): number[] {
@@ -91,15 +104,23 @@ export function grayGamma22Profile(): Uint8Array {
     ...ascii("mntr"),
     ...ascii("GRAY"),
     ...ascii("XYZ "),
-    ...u16(2026), ...u16(1), ...u16(1), ...u16(0), ...u16(0), ...u16(0), // a fixed creation date
+    ...u16(2026),
+    ...u16(1),
+    ...u16(1),
+    ...u16(0),
+    ...u16(0),
+    ...u16(0), // a fixed creation date
     ...ascii("acsp"),
     ...u32(0), // platform: none
     ...u32(0), // flags
     ...u32(0), // manufacturer
     ...u32(0), // model
-    ...u32(0), ...u32(0), // attributes
+    ...u32(0),
+    ...u32(0), // attributes
     ...u32(0), // rendering intent: perceptual
-    ...s15Fixed16(0.9642), ...s15Fixed16(1.0), ...s15Fixed16(0.8249), // the PCS illuminant, D50
+    ...s15Fixed16(0.9642),
+    ...s15Fixed16(1.0),
+    ...s15Fixed16(0.8249), // the PCS illuminant, D50
     ...u32(0) // creator
   ];
   while (header.length < 128) {
@@ -127,5 +148,7 @@ export function builtinProfile(id: string): Uint8Array | undefined {
 
 /** Every built-in profile's bytes match what the schema says of it — a check the tests run. */
 export function builtinProfileSizes(): Record<string, number> {
-  return Object.fromEntries(PDF_BUILTIN_PROFILES.map((profile) => [profile.id, builtinProfile(profile.id)?.length ?? -1]));
+  return Object.fromEntries(
+    PDF_BUILTIN_PROFILES.map((profile) => [profile.id, builtinProfile(profile.id)?.length ?? -1])
+  );
 }

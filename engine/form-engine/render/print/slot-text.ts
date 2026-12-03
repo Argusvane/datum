@@ -43,7 +43,14 @@ const COUNTERS: ReadonlyMap<string, "page" | "pages"> = new Map([
  * host's context are read by the slot for itself, whatever the form's fields are called.
  */
 export function printSlotReadsAnswer(path: string): boolean {
-  return path !== "title" && path !== "date" && !COUNTERS.has(path) && path !== "receipt" && !path.startsWith("receipt.") && !path.startsWith("host.");
+  return (
+    path !== "title" &&
+    path !== "date" &&
+    !COUNTERS.has(path) &&
+    path !== "receipt" &&
+    !path.startsWith("receipt.") &&
+    !path.startsWith("host.")
+  );
 }
 
 /** A value as slot text: a string as it is, a finite number in digits, anything else nothing. */
@@ -67,7 +74,10 @@ function valueAt(path: string, scope: PrintSlotScope): unknown {
   if (path === "receipt" || path.startsWith("receipt.")) {
     return kernelExprReadNested(scope.receipt ?? {}, path.slice("receipt.".length));
   }
-  return kernelExprReadScopedPath(path, { values: scope.values as Record<string, unknown>, ...(scope.hostContext ? { hostContext: scope.hostContext as Record<string, unknown> } : {}) });
+  return kernelExprReadScopedPath(path, {
+    values: scope.values as Record<string, unknown>,
+    ...(scope.hostContext ? { hostContext: scope.hostContext as Record<string, unknown> } : {})
+  });
 }
 
 /**
@@ -113,7 +123,9 @@ export function resolvePrintSlot(template: string, scope: PrintSlotScope): Print
     pushText(text);
   }
   const prints =
-    placeholders === 0 ? pieces.some((piece) => "text" in piece && piece.text.trim() !== "") : counters > 0 || valued > 0;
+    placeholders === 0
+      ? pieces.some((piece) => "text" in piece && piece.text.trim() !== "")
+      : counters > 0 || valued > 0;
   return prints ? pieces : undefined;
 }
 

@@ -9,7 +9,17 @@
  * field being settled.
  */
 import { html, ifDefined, live } from "../lit.js";
-import type { Adapter, ChoiceOption, CheckboxesFieldState, CheckboxFieldState, FieldAdapter, FieldState, RadioFieldState, SelectFieldState, View } from "../contract.js";
+import type {
+  Adapter,
+  ChoiceOption,
+  CheckboxesFieldState,
+  CheckboxFieldState,
+  FieldAdapter,
+  FieldState,
+  RadioFieldState,
+  SelectFieldState,
+  View
+} from "../contract.js";
 import {
   ariaStates,
   assembleParts,
@@ -51,7 +61,11 @@ function firstControl(field: HTMLElement): HTMLElement | null {
  * under `optionHint: "named"` the hint is part of the name instead. `errorId` is the group's error
  * line while the group is invalid (`choiceState: "each"`): it describes the option too.
  */
-function optionWiring(option: ChoiceOption, errorId: string | undefined, named: boolean): { labelledby: string | undefined; describedby: string | undefined } {
+function optionWiring(
+  option: ChoiceOption,
+  errorId: string | undefined,
+  named: boolean
+): { labelledby: string | undefined; describedby: string | undefined } {
   if (option.hint === undefined || option.hintId === undefined) {
     return { labelledby: undefined, describedby: errorId };
   }
@@ -74,11 +88,20 @@ function optionText(option: ChoiceOption): View {
 
 interface GroupParts {
   options: readonly ChoiceOption[];
-  inputs: (option: ChoiceOption, wiring: ReturnType<typeof optionWiring>, optionState: { invalid: string | undefined; required: string | undefined }) => View;
+  inputs: (
+    option: ChoiceOption,
+    wiring: ReturnType<typeof optionWiring>,
+    optionState: { invalid: string | undefined; required: string | undefined }
+  ) => View;
 }
 
 /** The group's options as rows, each a label around its input and text. */
-function optionRows(state: FieldState, kind: "radio" | "checkbox", options: DatumFieldOptions, parts: GroupParts): View[] {
+function optionRows(
+  state: FieldState,
+  kind: "radio" | "checkbox",
+  options: DatumFieldOptions,
+  parts: GroupParts
+): View[] {
   const each = options.controls.choiceState === "each";
   const aria = ariaStates(state, options);
   const optionState = each ? aria : { invalid: undefined, required: undefined };
@@ -104,7 +127,9 @@ function groupDescribedBy(state: FieldState, options: DatumFieldOptions): string
 
 // ── Radio ──────────────────────────────────────────────────────────────────────────────────
 
-export function createRadioAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<RadioFieldState> {
+export function createRadioAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<RadioFieldState> {
   return {
     kind: "field",
     name: "datum-radio",
@@ -135,7 +160,8 @@ export function createRadioAdapter(options: DatumFieldOptions = resolveFieldOpti
           }}
         />`
       });
-      const order = options.controls.groupError === "afterLegend" ? errorBeforeControl(options.fieldOrder) : options.fieldOrder;
+      const order =
+        options.controls.groupError === "afterLegend" ? errorBeforeControl(options.fieldOrder) : options.fieldOrder;
       // A radio group is a `fieldset`/`legend` pair: a label names one control, a group names a set.
       return html`<fieldset
         id=${state.id}
@@ -156,7 +182,9 @@ export function createRadioAdapter(options: DatumFieldOptions = resolveFieldOpti
 
 // ── Checkboxes ─────────────────────────────────────────────────────────────────────────────
 
-export function createCheckboxesAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<CheckboxesFieldState> {
+export function createCheckboxesAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<CheckboxesFieldState> {
   return {
     kind: "field",
     name: "datum-checkboxes",
@@ -186,7 +214,8 @@ export function createCheckboxesAdapter(options: DatumFieldOptions = resolveFiel
           }}
         />`
       });
-      const order = options.controls.groupError === "afterLegend" ? errorBeforeControl(options.fieldOrder) : options.fieldOrder;
+      const order =
+        options.controls.groupError === "afterLegend" ? errorBeforeControl(options.fieldOrder) : options.fieldOrder;
       // No aria-required on the group: a `group` has no required state, so the legend's marker is
       // announced instead (and each box carries the state under `choiceState: "each"`).
       return html`<fieldset
@@ -206,7 +235,9 @@ export function createCheckboxesAdapter(options: DatumFieldOptions = resolveFiel
 
 // ── Single checkbox ────────────────────────────────────────────────────────────────────────
 
-export function createCheckboxAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<CheckboxFieldState> {
+export function createCheckboxAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<CheckboxFieldState> {
   return {
     kind: "field",
     name: "datum-checkbox",
@@ -250,11 +281,20 @@ export function createCheckboxAdapter(options: DatumFieldOptions = resolveFieldO
 
 // ── Select ─────────────────────────────────────────────────────────────────────────────────
 
-export function createSelectAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<SelectFieldState> {
+export function createSelectAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<SelectFieldState> {
   return {
     kind: "field",
     name: "datum-select",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template: (state, on) => {
       const aria = ariaStates(state, options);
       // An optional select keeps its empty option listed and choosable, so the answer can be
@@ -282,10 +322,18 @@ export function createSelectAdapter(options: DatumFieldOptions = resolveFieldOpt
       </select>`;
       // A drawn chevron needs an element to sit on: a select takes no pseudo-element, so the face
       // around it carries the glyph.
-      const control = options.controls.selectChevron === "drawn" ? html`<span class="datum-form__select-face">${select}</span>` : select;
+      const control =
+        options.controls.selectChevron === "drawn"
+          ? html`<span class="datum-form__select-face">${select}</span>`
+          : select;
       return html`<label class=${fieldClassNames(state, "select")} for=${state.id}
         >${assembleParts(
-          { label: labelView(state, options), description: descriptionView(state), control, error: errorView(state, options) },
+          {
+            label: labelView(state, options),
+            description: descriptionView(state),
+            control,
+            error: errorView(state, options)
+          },
           options.fieldOrder,
           state
         )}</label

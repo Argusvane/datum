@@ -23,7 +23,9 @@ import {
  * `fr-CA`, a little Spanish.
  */
 
-const intake = JSON.parse(readFileSync(resolve(process.cwd(), "tests/fixtures/customer-intake.translations.json"), "utf8")) as FormDefinition;
+const intake = JSON.parse(
+  readFileSync(resolve(process.cwd(), "tests/fixtures/customer-intake.translations.json"), "utf8")
+) as FormDefinition;
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -66,7 +68,9 @@ async function mount(runtime: FormRuntime, setup?: (element: DatumFormRendererEl
 
 /** The words the field's control is named by: its `<label>`. */
 const labelOf = (root: ShadowRoot, componentId: string): string | undefined => {
-  const control = root.querySelector<HTMLInputElement>(`[data-component-id="${componentId}"] :is(input, select, textarea)`);
+  const control = root.querySelector<HTMLInputElement>(
+    `[data-component-id="${componentId}"] :is(input, select, textarea)`
+  );
   return control?.labels?.[0]?.textContent?.replace(/\s+/g, " ").trim();
 };
 
@@ -81,10 +85,14 @@ const describedOf = (root: ShadowRoot, componentId: string): string => {
 };
 
 /** Every heading the form draws, in order. */
-const headings = (root: ShadowRoot): string[] => Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")).map((heading) => heading.textContent?.trim() ?? "");
+const headings = (root: ShadowRoot): string[] =>
+  Array.from(root.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")).map(
+    (heading) => heading.textContent?.trim() ?? ""
+  );
 
 /** The language switcher: the one select that is no field's. */
-const switcher = (root: ShadowRoot): HTMLSelectElement | undefined => Array.from(root.querySelectorAll("select")).find((select) => select.closest("[data-component-id]") === null);
+const switcher = (root: ShadowRoot): HTMLSelectElement | undefined =>
+  Array.from(root.querySelectorAll("select")).find((select) => select.closest("[data-component-id]") === null);
 
 const words = (root: ShadowRoot): string => (root.querySelector("form")?.textContent ?? "").replace(/\s+/g, " ");
 
@@ -138,12 +146,19 @@ describe("the renderer element words every text from the definition's map", () =
   });
 
   it("lets the host's catalog word a text over the definition's own, and the host's own parts keep their words", async () => {
-    const catalog: TranslationCatalog = { "fr-CA": { components: { fullName: { label: "Nom (catalogue)" } }, chrome: { welcome: { text: "Bienvenue (hôte)" } } } };
+    const catalog: TranslationCatalog = {
+      "fr-CA": {
+        components: { fullName: { label: "Nom (catalogue)" } },
+        chrome: { welcome: { text: "Bienvenue (hôte)" } }
+      }
+    };
     const runtime = runtimeFor(intake, undefined, catalog);
     runtime.setLocale("fr-CA");
     const { root } = await mount(runtime, (element) => {
       element.chrome = {
-        footer: [{ type: "text", text: { default: "Powered by the host", locales: { "fr-CA": "Propulsé par l'hôte" } } }]
+        footer: [
+          { type: "text", text: { default: "Powered by the host", locales: { "fr-CA": "Propulsé par l'hôte" } } }
+        ]
       } as never;
     });
     expect(labelOf(root, "fullName")).toContain("Nom (catalogue)");

@@ -44,7 +44,8 @@ describe("the Identity section's problems", () => {
     const root = formPanelRoot(element);
     await until(() => root.querySelector('input[data-identity-field="id"]'));
     const idBox = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[data-identity-field="id"]')!;
-    const versionBox = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[data-identity-field="version"]')!;
+    const versionBox = (): HTMLInputElement =>
+      root.querySelector<HTMLInputElement>('input[data-identity-field="version"]')!;
     expect(root.querySelector('[data-problem="identity.id"]')).toBeNull();
 
     type(idBox(), "x".repeat(kernelStructureNameMax() + 1));
@@ -55,7 +56,9 @@ describe("the Identity section's problems", () => {
     expect(root.querySelector('[data-problem="identity.version"]')).toBeNull();
 
     type(versionBox(), "1".repeat(kernelStructureVersionMax() + 1));
-    expect(root.querySelector('[data-problem="identity.version"]')?.textContent).toBe(`The version can be at most ${kernelStructureVersionMax()} characters.`);
+    expect(root.querySelector('[data-problem="identity.version"]')?.textContent).toBe(
+      `The version can be at most ${kernelStructureVersionMax()} characters.`
+    );
 
     // Save leads to the first box rather than doing nothing, and the draft is still held.
     root.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defineDatumBuilderElement, type BuilderFileActions, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type BuilderFileActions,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { definitionSizeProblem } from "../form-engine/builder/web-component/definition-size.js";
 
@@ -19,7 +23,12 @@ afterEach(() => {
 });
 
 function formRoot(): ComponentNode {
-  return { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] } };
+  return {
+    id: "root",
+    type: "form",
+    configuration: { title: "Sample" },
+    children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
+  };
 }
 
 function mount(actions: BuilderFileActions, setup?: (element: DatumBuilderElement) => void): DatumBuilderElement {
@@ -31,7 +40,8 @@ function mount(actions: BuilderFileActions, setup?: (element: DatumBuilderElemen
   return element;
 }
 
-const q = <T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, selector: string): T => element.shadowRoot!.querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, selector: string): T =>
+  element.shadowRoot!.querySelector<T>(selector)!;
 
 async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
   const started = Date.now();
@@ -76,7 +86,9 @@ describe("Open reads a file only up to the cap", () => {
     await until(() => element.shadowRoot?.querySelector("[data-file-input]"));
     chooseFile(element, new File([`{"pad":"${"x".repeat(3072 - 10)}"}`], "big.json"));
     await until(() => !q(element, "[data-file-error]").hidden);
-    expect(q(element, "[data-file-error-message]").textContent).toBe('Could not read "big.json": it is 3 KB; up to 2 KB is read.');
+    expect(q(element, "[data-file-error-message]").textContent).toBe(
+      'Could not read "big.json": it is 3 KB; up to 2 KB is read.'
+    );
     expect(read).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
   });

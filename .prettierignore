@@ -1,0 +1,8 @@
+# Prettier formats the JavaScript and TypeScript sources (the `format` scripts in package.json name the
+# extensions); it also skips everything .gitignore lists.
+package-lock.json
+
+# Program fixtures that hosts load as text: their bytes are the fixture, and the JVM copies match them.
+packages/conformance-suite/src/host-check/fixtures/
+packages/form-test/tests/vitest-helper-project/fixtures/
+integrations/jvm/**/src/*/resources/

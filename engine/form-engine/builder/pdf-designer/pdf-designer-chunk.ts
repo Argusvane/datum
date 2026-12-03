@@ -6,7 +6,12 @@
  * alone never carries any of it.
  */
 export { bindableComponents, createPdfDesigner } from "./pdf-designer.js";
-export { createPdfTemplateDesigner, followRenameInTemplateTree, mappingSummary, noFillableFieldsText } from "./pdf-template-designer.js";
+export {
+  createPdfTemplateDesigner,
+  followRenameInTemplateTree,
+  mappingSummary,
+  noFillableFieldsText
+} from "./pdf-template-designer.js";
 export { createAddPopover, createPreviewDialog } from "./pdf-designer-panels.js";
 export { pdfFieldOwnName, planTemplateFormFields, suggestFieldMappings } from "./template-mode.js";
 export { createTemplatePageViewer } from "./template-pages.js";

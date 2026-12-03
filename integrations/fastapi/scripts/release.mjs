@@ -50,7 +50,16 @@ const valueOf = (name) => {
   const value = argv[at].includes("=") ? argv[at].slice(name.length + 1) : argv[at + 1];
   return value && !value.startsWith("--") ? value : fail(`${name} takes a value.`);
 };
-const known = new Set(["--version", "--dry-run", "--check-only", "--check-pins", "--allow-stale", "--skip-security-suite", "--help", "-h"]);
+const known = new Set([
+  "--version",
+  "--dry-run",
+  "--check-only",
+  "--check-pins",
+  "--allow-stale",
+  "--skip-security-suite",
+  "--help",
+  "-h"
+]);
 for (const [index, arg] of argv.entries()) {
   const flag = arg.split("=")[0];
   if (arg.startsWith("-") && !known.has(flag)) {
@@ -73,7 +82,12 @@ if (requested !== undefined && !VERSION_PATTERN.test(requested)) {
 const env = { ...process.env, UV_PYTHON: process.env.UV_PYTHON ?? "3.14.6" };
 const run = (command, args, { cwd = FASTAPI_ROOT, capture = false } = {}) => {
   console.log(`$ ${[command, ...args].join(" ")}`);
-  const result = spawnSync(command, args, { cwd, env, encoding: "utf8", stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit" });
+  const result = spawnSync(command, args, {
+    cwd,
+    env,
+    encoding: "utf8",
+    stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit"
+  });
   if (result.error) {
     fail(`could not run ${command}: ${result.error.message}`);
   }
@@ -83,7 +97,14 @@ const run = (command, args, { cwd = FASTAPI_ROOT, capture = false } = {}) => {
   return result.stdout;
 };
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
-const treeDigest = () => createHash("sha256").update(readMembers().map((member) => `${member.name}\n${member.text}`).join("\0")).digest("hex");
+const treeDigest = () =>
+  createHash("sha256")
+    .update(
+      readMembers()
+        .map((member) => `${member.name}\n${member.text}`)
+        .join("\0")
+    )
+    .digest("hex");
 
 // --check-pins: the tag workflow's version assertion (the tag names the version; the tree must already carry it).
 if (checkPins) {
@@ -91,7 +112,9 @@ if (checkPins) {
   if (problems.length > 0) {
     fail(`version and pin check failed:\n  ${problems.join("\n  ")}`);
   }
-  console.log(`${LABEL}: every member${requested ? ` is at ${requested} and every` : " agrees and every"} sibling pin equals the member it names.`);
+  console.log(
+    `${LABEL}: every member${requested ? ` is at ${requested} and every` : " agrees and every"} sibling pin equals the member it names.`
+  );
   process.exit(0);
 }
 
@@ -99,8 +122,12 @@ const inferred = [...new Set(readMembers().map((member) => member.version))];
 const version = requested ?? (checkOnly && inferred.length === 1 ? inferred[0] : fail("--version is required."));
 const outDir = join(FASTAPI_ROOT, "dist", `datum-fastapi-${version}`);
 const twineCheck = (files) => run("uv", ["tool", "run", "twine", "check", "--strict", ...files]);
-const postCheck = () => run("uv", ["run", "--frozen", "--no-sync", "python", "-I", join(here, "postcheck.py"), outDir, version]);
-const distFiles = () => readdirSync(outDir).filter((file) => file.endsWith(".whl") || file.endsWith(".tar.gz")).sort();
+const postCheck = () =>
+  run("uv", ["run", "--frozen", "--no-sync", "python", "-I", join(here, "postcheck.py"), outDir, version]);
+const distFiles = () =>
+  readdirSync(outDir)
+    .filter((file) => file.endsWith(".whl") || file.endsWith(".tar.gz"))
+    .sort();
 
 if (checkOnly) {
   if (!existsSync(outDir)) {
@@ -118,9 +145,22 @@ if (dryRun) {
   root = join(FASTAPI_ROOT, "build", "release-stage");
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
-  const skip = new Set([".venv", "__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache", ".hypothesis", "build", "dist", "node_modules"]);
+  const skip = new Set([
+    ".venv",
+    "__pycache__",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".pytest_cache",
+    ".hypothesis",
+    "build",
+    "dist",
+    "node_modules"
+  ]);
   for (const entry of ["pyproject.toml", "uv.lock", "packages"]) {
-    cpSync(join(FASTAPI_ROOT, entry), join(root, entry), { recursive: true, filter: (source) => !skip.has(basename(source)) });
+    cpSync(join(FASTAPI_ROOT, entry), join(root, entry), {
+      recursive: true,
+      filter: (source) => !skip.has(basename(source))
+    });
   }
   console.log(`${LABEL}: dry run in ${relative(REPO, root)}; the assets are taken as they are in the tree.`);
 }
@@ -157,9 +197,14 @@ if (dryRun) {
     const pkg = name.replace(/^argusvane-/, "").replaceAll("-", "_");
     const recordPath = join(root, "packages", name, "src", pkg, "datum-build.json");
     if (!existsSync(recordPath)) {
-      fail(`${name}: ${relative(FASTAPI_ROOT, recordPath)} is missing; run \`npm run fastapi:assets\` once, then repeat the dry run.`);
+      fail(
+        `${name}: ${relative(FASTAPI_ROOT, recordPath)} is missing; run \`npm run fastapi:assets\` once, then repeat the dry run.`
+      );
     }
-    writeFileSync(recordPath, `${JSON.stringify({ ...JSON.parse(readFileSync(recordPath, "utf8")), version }, null, 2)}\n`);
+    writeFileSync(
+      recordPath,
+      `${JSON.stringify({ ...JSON.parse(readFileSync(recordPath, "utf8")), version }, null, 2)}\n`
+    );
   }
 } else {
   run("npm", ["run", "fastapi:assets", ...(allowStale ? ["--", "--allow-stale"] : [])], { cwd: REPO });
@@ -172,7 +217,18 @@ if (skipSecurity) {
   if (!existsSync(join(suite, "dist", "cli.mjs"))) {
     run("node", [join(suite, "scripts", "build-cli.mjs")], { cwd: suite });
   }
-  run("node", [join(suite, "dist", "cli.mjs"), "--program", join(REPO, "packages", "datum", "dist", "datum-sandbox-program.js"), "--all", "--gate", "release"], { cwd: REPO });
+  run(
+    "node",
+    [
+      join(suite, "dist", "cli.mjs"),
+      "--program",
+      join(REPO, "packages", "datum", "dist", "datum-sandbox-program.js"),
+      "--all",
+      "--gate",
+      "release"
+    ],
+    { cwd: REPO }
+  );
 }
 
 // Step 4: build, twine, post-checks.
@@ -184,8 +240,19 @@ twineCheck(files.map((file) => join(outDir, file)));
 postCheck();
 
 // Step 5: release.json, SHA256SUMS, README.md.
-const buildRecord = JSON.parse(readFileSync(join(root, "packages", "argusvane-datum-core", "src", "datum_core", "datum-build.json"), "utf8"));
-const order = ["argusvane-datum-qjs-wasm", "argusvane-datum-programs", "argusvane-datum-assets-ui", "argusvane-datum-assets-pdf", "argusvane-datum-sandbox", "argusvane-datum-core", "argusvane-datum-sandbox-wasmtime", "argusvane-datum-fastapi"];
+const buildRecord = JSON.parse(
+  readFileSync(join(root, "packages", "argusvane-datum-core", "src", "datum_core", "datum-build.json"), "utf8")
+);
+const order = [
+  "argusvane-datum-qjs-wasm",
+  "argusvane-datum-programs",
+  "argusvane-datum-assets-ui",
+  "argusvane-datum-assets-pdf",
+  "argusvane-datum-sandbox",
+  "argusvane-datum-core",
+  "argusvane-datum-sandbox-wasmtime",
+  "argusvane-datum-fastapi"
+];
 const entry = (file) => ({ file, size: statSync(join(outDir, file)).size, sha256: sha256(join(outDir, file)) });
 const git = spawnSync("git", ["rev-parse", "HEAD"], { cwd: REPO, encoding: "utf8" }).stdout?.trim() || null;
 const release = {
@@ -196,17 +263,25 @@ const release = {
   sandboxAbi: buildRecord.sandboxAbi,
   pdfAbi: buildRecord.pdfAbi,
   commit: git,
-  distributions: order.map((name) => ({ name, files: files.filter((file) => file.startsWith(`${name.replaceAll("-", "_")}-`)).map(entry) })),
+  distributions: order.map((name) => ({
+    name,
+    files: files.filter((file) => file.startsWith(`${name.replaceAll("-", "_")}-`)).map(entry)
+  })),
   uploaded: false
 };
 writeFileSync(join(outDir, "release.json"), `${JSON.stringify(release, null, 2)}\n`);
-writeFileSync(join(outDir, "SHA256SUMS"), `${files.map((file) => `${sha256(join(outDir, file))}  ${file}`).join("\n")}\n`);
+writeFileSync(
+  join(outDir, "SHA256SUMS"),
+  `${files.map((file) => `${sha256(join(outDir, file))}  ${file}`).join("\n")}\n`
+);
 writeFileSync(
   join(outDir, "README.md"),
   `# Datum for FastAPI ${version}\n\nBuild ${buildRecord.buildId}; sandbox ABI ${buildRecord.sandboxAbi}, PDF ABI ${buildRecord.pdfAbi}. Verify with \`shasum -a 256 -c SHA256SUMS\`.\n\n` +
     `Install from these files:\n\n\`\`\`\npip install --find-links . "argusvane-datum-fastapi[all]==${version}"\n\`\`\`\n\nOr, once published:\n\n\`\`\`\npip install "argusvane-datum-fastapi[all]==${version}"\n\`\`\`\n`
 );
-console.log(`${LABEL}: wrote ${relative(REPO, outDir)}/{release.json,SHA256SUMS,README.md} and ${files.length} distribution files; nothing uploaded.`);
+console.log(
+  `${LABEL}: wrote ${relative(REPO, outDir)}/{release.json,SHA256SUMS,README.md} and ${files.length} distribution files; nothing uploaded.`
+);
 
 if (dryRun) {
   rmSync(root, { recursive: true, force: true });
@@ -216,5 +291,7 @@ if (dryRun) {
   console.log(`${LABEL}: dry run complete; the members' pyproject.toml files are unchanged.`);
 } else {
   run("node", ["--test", join(here, "tests", "pins.test.mjs")], { cwd: REPO });
-  console.log(`${LABEL}: review the diff and commit it. Do not push the tag yet: the Maven release comes first and the tag is pushed after it (docs/releasing.md).`);
+  console.log(
+    `${LABEL}: review the diff and commit it. Do not push the tag yet: the Maven release comes first and the tag is pushed after it (docs/releasing.md).`
+  );
 }

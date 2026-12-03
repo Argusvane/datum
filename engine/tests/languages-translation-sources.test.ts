@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { addressOf, isStale, makeDefaultLocale, readTranslation, sourceHash, STALE_SOURCE, writeTranslation, writeTranslationEntry } from "../form-engine/core/localization/translations.js";
+import {
+  addressOf,
+  isStale,
+  makeDefaultLocale,
+  readTranslation,
+  sourceHash,
+  STALE_SOURCE,
+  writeTranslation,
+  writeTranslationEntry
+} from "../form-engine/core/localization/translations.js";
 import type { FormTranslations } from "../form-engine/core/localization/translations.js";
 
 const at = addressOf.component("name", "label");
@@ -8,15 +17,24 @@ const at = addressOf.component("name", "label");
 describe("an entry whose source is not a fingerprint", () => {
   it("is kept as a stale marker when it is moved, never refused", () => {
     const long = "z".repeat(5_000);
-    const hostile = { fr: { components: { name: { label: { text: "Nom", source: long } } } } } as unknown as FormTranslations;
-    const kept = writeTranslationEntry(undefined, "fr", at, readTranslation(hostile, "fr", at) as { text: string; source: string });
+    const hostile = {
+      fr: { components: { name: { label: { text: "Nom", source: long } } } }
+    } as unknown as FormTranslations;
+    const kept = writeTranslationEntry(
+      undefined,
+      "fr",
+      at,
+      readTranslation(hostile, "fr", at) as { text: string; source: string }
+    );
     expect(readTranslation(kept, "fr", at)).toEqual({ text: "Nom", source: STALE_SOURCE });
     expect(isStale(readTranslation(kept, "fr", at) as { text: string; source: string }, "Name")).toBe(true);
     expect(isStale({ text: "x", source: STALE_SOURCE }, "")).toBe(true);
   });
 
   it("survives Make default: the demoted default keeps the promoted entry's marker", () => {
-    const start = { fr: { components: { name: { label: { text: "Nom", source: "not a fingerprint!" } } } } } as unknown as FormTranslations;
+    const start = {
+      fr: { components: { name: { label: { text: "Nom", source: "not a fingerprint!" } } } }
+    } as unknown as FormTranslations;
     const { translations, defaults } = makeDefaultLocale(start, [{ address: at, default: "Name" }], "en", "fr");
     expect(defaults[0]?.default).toBe("Nom");
     // The promoted text answered other wording than "Name", so the old default comes back as it

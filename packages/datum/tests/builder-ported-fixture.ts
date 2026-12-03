@@ -33,14 +33,19 @@ export async function mountBuilder(definition: FormDefinition): Promise<DatumFor
 
 export const shellOf = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 export const canvasElOf = (element: DatumFormBuilderElement) =>
-  shellOf(element).querySelector("datum-builder-canvas")! as HTMLElement & { previewing: boolean; previewRoot(): ShadowRoot | undefined };
+  shellOf(element).querySelector("datum-builder-canvas")! as HTMLElement & {
+    previewing: boolean;
+    previewRoot(): ShadowRoot | undefined;
+  };
 export const canvasPanelOf = (element: DatumFormBuilderElement): ShadowRoot => canvasElOf(element).shadowRoot!;
 /** The previewed form's own shadow root: the fields and the builder's chrome around them. */
-export const previewOf = (element: DatumFormBuilderElement): ShadowRoot | undefined => canvasElOf(element)?.previewRoot();
+export const previewOf = (element: DatumFormBuilderElement): ShadowRoot | undefined =>
+  canvasElOf(element)?.previewRoot();
 export const propsEl = (element: DatumFormBuilderElement) =>
   shellOf(element).querySelector("datum-builder-properties")! as HTMLElement & { collapsed: boolean };
 export const propsOf = (element: DatumFormBuilderElement): ShadowRoot => propsEl(element).shadowRoot!;
-export const toolbarOf = (element: DatumFormBuilderElement): ShadowRoot => shellOf(element).querySelector("datum-builder-toolbar")!.shadowRoot!;
+export const toolbarOf = (element: DatumFormBuilderElement): ShadowRoot =>
+  shellOf(element).querySelector("datum-builder-toolbar")!.shadowRoot!;
 
 /** The root's top-level component ids, in order. */
 export const idsOf = (element: DatumFormBuilderElement): string[] =>
@@ -53,7 +58,11 @@ export const idsOf = (element: DatumFormBuilderElement): string[] =>
  * during `dragover`; `getData` is for the drop). Both coordinates are the one position, so a
  * zone on either axis reads the same place.
  */
-export function builderDrag(type: string, payload: unknown, options: { position?: number; effectAllowed?: string } = {}): DragEvent {
+export function builderDrag(
+  type: string,
+  payload: unknown,
+  options: { position?: number; effectAllowed?: string } = {}
+): DragEvent {
   const store = new Map<string, string>([[BUILDER_DRAG_MIME_TYPE, JSON.stringify(payload)]]);
   const event = new Event(type, { bubbles: true, cancelable: true, composed: true }) as DragEvent;
   const position = options.position ?? 0;
@@ -85,7 +94,17 @@ export const templateText = (id = "dragged"): unknown => ({
 export function stackRects(nodes: HTMLElement[], height = 20): void {
   nodes.forEach((node, i) =>
     Object.defineProperty(node, "getBoundingClientRect", {
-      value: () => ({ top: i * height, height, bottom: i * height + height, left: 0, right: 100, width: 100, x: 0, y: i * height, toJSON: () => ({}) }),
+      value: () => ({
+        top: i * height,
+        height,
+        bottom: i * height + height,
+        left: 0,
+        right: 100,
+        width: 100,
+        x: 0,
+        y: i * height,
+        toJSON: () => ({})
+      }),
       configurable: true
     })
   );

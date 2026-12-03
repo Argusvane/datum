@@ -47,10 +47,12 @@ import type { Lit, TemplateResult } from "../../../engine/form-engine/render/liv
 import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
 
 /** A class list from names, skipping empty ones. */
-export const cls = (...names: ReadonlyArray<string | false | undefined>): string => names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
+export const cls = (...names: ReadonlyArray<string | false | undefined>): string =>
+  names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
 
 /** `aria-describedby` from the ids that exist (the state's own list), else no attribute. */
-export const describedByOf = (ids: readonly string[] | undefined): string | undefined => (ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined);
+export const describedByOf = (ids: readonly string[] | undefined): string | undefined =>
+  ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined;
 
 /** The first control of a field, for a summary link: GOV.UK links an error to the first control of the field. */
 export function firstControl(field: HTMLElement): HTMLElement | null {
@@ -105,11 +107,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     html`<legend id=${s.labelId} class=${cls("govuk-fieldset__legend", s.hideLabel && "govuk-visually-hidden")}>${s.label + optionalMark(s)}</legend>`;
 
   const hint = (s: FieldState, extra?: string): View =>
-    s.hint !== undefined && s.hint !== "" ? html`<div id=${ifDefined(s.hintId)} class=${cls("govuk-hint", extra)}>${s.hint}</div>` : nothing;
+    s.hint !== undefined && s.hint !== ""
+      ? html`<div id=${ifDefined(s.hintId)} class=${cls("govuk-hint", extra)}>${s.hint}</div>`
+      : nothing;
 
   /** A journey page's line saying the value is worked out from other answers: a hint under the id `describedBy` names after the hint. */
   const workedOut = (s: FieldState): View =>
-    s.workedOut !== undefined && s.workedOutId !== undefined ? html`<div id=${s.workedOutId} class="govuk-hint" data-worked-out>${s.workedOut}</div>` : nothing;
+    s.workedOut !== undefined && s.workedOutId !== undefined
+      ? html`<div id=${s.workedOutId} class="govuk-hint" data-worked-out>${s.workedOut}</div>`
+      : nothing;
 
   /** govuk-error-message, its "Error:" read before the words. */
   const error = (s: FieldState): View =>
@@ -142,13 +148,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       : html`<div id=${c.limitId} class="govuk-hint govuk-character-count__message govuk-visually-hidden">${c.limit}</div>
           <div class=${cls("govuk-character-count__message", "govuk-character-count__status", c.over ? "govuk-error-message" : "govuk-hint")} aria-hidden="true" data-count-status>${c.status}</div>`;
 
-  const groupClass = (s: FieldState, ...more: Array<string | false | undefined>): string => cls("govuk-form-group", s.errors.length > 0 && "govuk-form-group--error", ...more);
+  const groupClass = (s: FieldState, ...more: Array<string | false | undefined>): string =>
+    cls("govuk-form-group", s.errors.length > 0 && "govuk-form-group--error", ...more);
 
   /** What a text box and a textarea share: label, hint, error, the box, notices, the count. */
   const textField = (s: TextFieldState, control: View): TemplateResult =>
     html`<div class=${groupClass(s, s.characterCount !== undefined && "govuk-character-count")}>${label(s)}${hint(s)}${workedOut(s)}${error(s)}${control}${notices(s)}${count(s.characterCount)}</div>`;
 
-  const spellcheck = (value: boolean | undefined): string | undefined => (value === undefined ? undefined : String(value));
+  const spellcheck = (value: boolean | undefined): string | undefined =>
+    value === undefined ? undefined : String(value);
 
   /** A box's affixes, as govuk-input__wrapper holds them. */
   const affixed = (s: TextFieldState, input: View): View =>
@@ -164,7 +172,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     // No placeholder (GOV.UK advises against one). The count is GOV.UK's markup as its script leaves
     // it, with the renderer counting and announcing (`countsCharacters: "renderer"`): drawn, since the
     // renderer's announcer speaks only for a count the adapter answers `drawn`.
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", characterCount: "drawn", hideLabel: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -200,7 +217,14 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const textarea: FieldAdapter<TextareaFieldState> = {
     kind: "field",
     name: "govuk-textarea",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", characterCount: "drawn", hideLabel: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      characterCount: "drawn",
+      hideLabel: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -246,7 +270,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const number: FieldAdapter<NumberFieldState> = {
     kind: "field",
     name: "govuk-number",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", hideLabel: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      hideLabel: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       const whole = typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0;
@@ -307,14 +339,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
         </select>
         ${notices(s)}
       </div>`;
-    },
+    }
     // Read-only: the renderer's guard stops the popup and the keys, and marks the select aria-readonly.
   };
 
   // ── Radios and checkboxes ──────────────────────────────────────────────────────────────────
 
   const optionHint = (option: ChoiceOption, kind: "radios" | "checkboxes"): View =>
-    option.hint !== undefined && option.hintId !== undefined ? html`<div id=${option.hintId} class=${`govuk-hint govuk-${kind}__hint`}>${option.hint}</div>` : nothing;
+    option.hint !== undefined && option.hintId !== undefined
+      ? html`<div id=${option.hintId} class=${`govuk-hint govuk-${kind}__hint`}>${option.hint}</div>`
+      : nothing;
 
   /**
    * The fieldset a choice group draws: legend, hint, error, the items, notices. A plain fieldset,
@@ -436,11 +470,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   const PARTS = ["day", "month", "year"] as const;
   type Part = (typeof PARTS)[number];
-  const WIDTH: Record<Part, string> = { day: "govuk-input--width-2", month: "govuk-input--width-2", year: "govuk-input--width-4" };
+  const WIDTH: Record<Part, string> = {
+    day: "govuk-input--width-2",
+    month: "govuk-input--width-2",
+    year: "govuk-input--width-4"
+  };
   const PART_WORD = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
 
   const readParts = (group: Element | null): DateParts => {
-    const read = (part: Part): string => group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
+    const read = (part: Part): string =>
+      group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
     return { year: read("year"), month: read("month"), day: read("day") };
   };
 
@@ -450,10 +489,14 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", hideLabel: "drawn" },
     template(s, on) {
       const report = (event: Event, interim: boolean): void => {
-        on.parts(readParts((event.currentTarget as Element).closest(".govuk-date-input")), interim ? { interim: true } : undefined);
+        on.parts(
+          readParts((event.currentTarget as Element).closest(".govuk-date-input")),
+          interim ? { interim: true } : undefined
+        );
       };
       // An invalid date marks the boxes that need work: those it lacks, else every box.
-      const marked = (part: Part): boolean => s.errors.length > 0 && (s.missingParts.length === 0 || s.missingParts.includes(part));
+      const marked = (part: Part): boolean =>
+        s.errors.length > 0 && (s.missingParts.length === 0 || s.missingParts.includes(part));
       // The field is left only when focus goes out of the whole date: tabbing day to month checks nothing.
       const left = (event: FocusEvent): void => {
         const into = event.relatedTarget;
@@ -489,7 +532,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     },
     // The first box the date still lacks, else the day: where GOV.UK's summary link to a date lands. Datum's
     // own focus on part boxes, wrapped (the boxes are marked `data-value-part`, day first).
-    focusTarget: (field, s) => datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]')
+    focusTarget: (field, s) =>
+      datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]')
   };
 
   // ── Button ─────────────────────────────────────────────────────────────────────────────────
@@ -498,7 +542,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const startIcon = svg`<svg class="govuk-button__start-icon" xmlns="http://www.w3.org/2000/svg" width="17.5" height="19" viewBox="0 0 33 40" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0h13l20 20-20 20H0l20-20z"/></svg>`;
 
   const buttonVariant = (variant: string | undefined): string | false =>
-    variant === "secondary" ? "govuk-button--secondary" : variant === "danger" || variant === "warning" ? "govuk-button--warning" : variant === "light" ? "govuk-button--inverse" : variant === "start" ? "govuk-button--start" : false;
+    variant === "secondary"
+      ? "govuk-button--secondary"
+      : variant === "danger" || variant === "warning"
+        ? "govuk-button--warning"
+        : variant === "light"
+          ? "govuk-button--inverse"
+          : variant === "start"
+            ? "govuk-button--start"
+            : false;
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

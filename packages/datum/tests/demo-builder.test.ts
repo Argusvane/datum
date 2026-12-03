@@ -57,7 +57,9 @@ async function runPage(): Promise<void> {
     const source = script.textContent ?? "";
     const imports = [...source.matchAll(STATIC_IMPORT)].map((match) => match[1]!);
     const body = source.replace(STATIC_IMPORT, "").replace(/\bimport\(/g, "load(");
-    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => (...values: unknown[]) => Promise<unknown>;
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (
+      ...args: string[]
+    ) => (...values: unknown[]) => Promise<unknown>;
     running.push(
       (async () => {
         for (const url of imports) {
@@ -82,7 +84,9 @@ describe("demo/builder.html", () => {
     // The sample form over the network: a later task, as a fetch is.
     vi.stubGlobal("fetch", async (url: string) => {
       await new Promise((resolve) => setTimeout(resolve, 20));
-      return new URL(String(url), location.href).pathname === "/demo/intake-form.json" ? new Response(sample, { status: 200 }) : new Response("", { status: 404 });
+      return new URL(String(url), location.href).pathname === "/demo/intake-form.json"
+        ? new Response(sample, { status: 200 })
+        : new Response("", { status: 404 });
     });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -93,7 +97,9 @@ describe("demo/builder.html", () => {
 
     // The builder reports a builder theme it cannot resolve on the console and as `datum-error`, which
     // the page's Events card lists.
-    const unresolved = errors.mock.calls.map((call) => String(call[0])).filter((message) => /Unknown builder theme/.test(message));
+    const unresolved = errors.mock.calls
+      .map((call) => String(call[0]))
+      .filter((message) => /Unknown builder theme/.test(message));
     expect(unresolved).toEqual([]);
     await until(() => document.getElementById("events")!.textContent!.includes("datum-builder-change"));
     expect(document.getElementById("events")!.textContent).not.toContain("datum-error");

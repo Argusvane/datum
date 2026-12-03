@@ -36,7 +36,9 @@ function jsonFiles(): Array<[string, unknown]> {
 }
 
 // The site package is outside this package's compile root: loaded by path, not by import.
-const siteDemos = (await import(/* @vite-ignore */ resolve(repo, "site/src/demo-forms.ts"))) as { examples: Array<{ id: string; definition: unknown }> };
+const siteDemos = (await import(/* @vite-ignore */ resolve(repo, "site/src/demo-forms.ts"))) as {
+  examples: Array<{ id: string; definition: unknown }>;
+};
 
 const corpus: Array<[string, unknown]> = [
   ["engine FIXTURE_FORM", FIXTURE_FORM],
@@ -52,7 +54,9 @@ describe("the shipped definitions pass the kernel's structural check", () => {
   });
 
   it.each(corpus)("%s", (_name, definition) => {
-    const answer = runInspect({ abi: WASM_ABI_VERSION, op: "check", definition }, formulaFunctionSignatures(), [...FORMULA_FUNCTION_NAMES]);
+    const answer = runInspect({ abi: WASM_ABI_VERSION, op: "check", definition }, formulaFunctionSignatures(), [
+      ...FORMULA_FUNCTION_NAMES
+    ]);
     expect(answer).toMatchObject({ ok: true, op: "check", structure: [], structureWarnings: [] });
   });
 });

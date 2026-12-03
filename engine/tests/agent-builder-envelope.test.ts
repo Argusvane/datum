@@ -310,7 +310,9 @@ function fuzzSet(): unknown[] {
     JSON.parse('{"__proto__": {"polluted": true}}') as unknown,
     JSON.parse('{"componentId": "email", "__proto__": {"polluted": true}}') as unknown,
     JSON.parse('{"components": [{"type": "text", "__proto__": {"polluted": true}}]}') as unknown,
-    JSON.parse('{"edits": [{"componentId": "email", "propertyPath": "label", "value": {"__proto__": {"polluted": true}}}]}') as unknown,
+    JSON.parse(
+      '{"edits": [{"componentId": "email", "propertyPath": "label", "value": {"__proto__": {"polluted": true}}}]}'
+    ) as unknown,
     { componentId: "__proto__" },
     { componentId: "constructor" },
     { componentId: "email", newId: "__proto__" },
@@ -356,7 +358,9 @@ function fuzzSet(): unknown[] {
     { edits: [{ componentId: "root", target: "ghost", propertyPath: "version", value: "1" }] },
     { again: "yes" },
     JSON.parse('{"action": "fill", "answers": {"__proto__": {"polluted": true}}}') as unknown,
-    JSON.parse('{"action": "translate", "translations": [{"__proto__": {"polluted": true}, "textId": "x", "language": "fr-CA", "text": "y"}]}') as unknown,
+    JSON.parse(
+      '{"action": "translate", "translations": [{"__proto__": {"polluted": true}, "textId": "x", "language": "fr-CA", "text": "y"}]}'
+    ) as unknown,
     JSON.parse('{"action": "settings", "sources": [{"sourceId": "__proto__", "options": ["a"]}]}') as unknown,
     { action: "add", code: "__proto__" },
     { action: "open", kind: "journey", id: "__proto__" },
@@ -405,7 +409,20 @@ const GOOD_ARGUMENTS: Readonly<Record<string, Row>> = {
 };
 
 /** Wrong values the schema-driven fuzz gives each property of each action in turn. */
-const WRONG_VALUES: readonly unknown[] = [null, 7, -1, 1.5, "", "ghost", true, [], [null], {}, { deep: { deeper: [1] } }, "x".repeat(70_000)];
+const WRONG_VALUES: readonly unknown[] = [
+  null,
+  7,
+  -1,
+  1.5,
+  "",
+  "ghost",
+  true,
+  [],
+  [null],
+  {},
+  { deep: { deeper: [1] } },
+  "x".repeat(70_000)
+];
 
 /**
  * Inputs JSON cannot hold: an in-page caller can hand `execute()` a cycle. The registrar answers
@@ -470,10 +487,25 @@ describe("builder envelope", () => {
       ["list_tests", { includeSource: true }, "ok"],
       ["begin_session", { purpose: "Round trip" }, "ok"],
       ["add_components", { components: [{ type: "text", id: "phone", label: "Phone" }] }, "ok"],
-      ["add_components", { components: [{ type: "fieldset", label: "Extra", children: [{ type: "text", label: "Inside" }] }], dryRun: true }, "ok"],
-      ["add_components", { components: [{ type: "text", label: "Bad rule", rules: { visibleWhen: "topic = (" } }] }, "formula-error"],
+      [
+        "add_components",
+        {
+          components: [{ type: "fieldset", label: "Extra", children: [{ type: "text", label: "Inside" }] }],
+          dryRun: true
+        },
+        "ok"
+      ],
+      [
+        "add_components",
+        { components: [{ type: "text", label: "Bad rule", rules: { visibleWhen: "topic = (" } }] },
+        "formula-error"
+      ],
       ["set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "Email address" }] }, "ok"],
-      ["set_properties", { edits: [{ componentId: "email", propertyPath: "rules.visibleWhen", value: "topic = (" }] }, "formula-error"],
+      [
+        "set_properties",
+        { edits: [{ componentId: "email", propertyPath: "rules.visibleWhen", value: "topic = (" }] },
+        "formula-error"
+      ],
       ["rename_component", { componentId: "phone", newId: "phone_number" }, "ok"],
       ["move_component", { componentId: "phone_number", parentId: "details", slotId: "content", index: 0 }, "ok"],
       ["move_component", { componentId: "phone_number", parentId: "ghost" }, "unknown-component"],
@@ -524,146 +556,196 @@ describe("builder envelope", () => {
     }
   });
 
-  it("every later tool and every action of every folded tool answers an envelope that survives a JSON round trip, over the full page", { timeout: 60_000 }, async () => {
-    const { page, fakes } = fullPage();
-    const builder = page.builder;
-    let textId = "";
-    // `items` marks an ok row that must carry a non-empty `refused`, so the per-item walk runs over
-    // real items on a success (otherwise only nothing-written's `details.refused` would feed it).
-    type Call = { name: string; input: () => unknown; outcome: string; before?: () => void; items?: true };
-    const call = (name: string, input: unknown, outcome: string, before?: () => void): Call => ({ name, input: () => input, outcome, ...(before !== undefined ? { before } : {}) });
-    // Each row pins its outcome, as the first round trip does; the refusals among them are the
-    // body's own answers (the documented codes), so a body that stops being reached shows here.
-    const calls: Call[] = [
-      call("describe_builder", {}, "ok"),
-      call("begin_session", { purpose: "Later tools round trip" }, "ok"),
-      call("try_it", { action: "read" }, "ok"),
-      call("try_it", { action: "fill", answers: { full_name: "Ana", topic: "other" } }, "ok"),
-      { ...call("try_it", { action: "fill", answers: { full_name: "Ana", ghost: 1 } }, "ok"), items: true },
-      call("try_it", { action: "edit_rows", collection: "ghost", rowAction: "add" }, "unknown-field"),
-      call("try_it", { action: "navigate", to: "next" }, "not-a-journey"),
-      call("try_it", { action: "check" }, "ok"),
-      call("try_it", { action: "submit" }, "ok"),
-      call("try_it", { action: "settings", trySubmission: { outcome: "refuse", refusalMessage: "No" }, sources: [{ sourceId: "provinces", options: ["on", { value: "qc", label: "Québec" }] }] }, "ok"),
-      call("try_it", { action: "clear", discardTriedAnswers: true }, "ok"),
-      call("open", { tryIt: false }, "ok"),
-      call("languages", { action: "list" }, "ok"),
-      call("languages", { action: "texts", group: "fields", limit: 5 }, "ok"),
-      { name: "languages", input: () => ({ action: "translate", translations: [{ textId, language: "fr-CA", text: "Nom complet" }] }), outcome: "ok" },
-      {
-        name: "languages",
-        input: () => ({ action: "translate", translations: [{ textId, language: "fr-CA", text: "Nom" }, { textId: "ghost", language: "fr-CA", text: "x" }] }),
-        outcome: "ok",
-        items: true
-      },
-      call("languages", { action: "add", code: "de", label: "Deutsch" }, "ok"),
-      call("languages", { action: "rename", code: "de", to: "de-CH" }, "ok"),
-      call("languages", { action: "relabel", code: "de-CH", label: "Swiss German" }, "ok"),
-      call("languages", { action: "preview", code: "fr-CA" }, "ok"),
-      call("languages", { action: "set_default", code: "fr-CA" }, "ok"),
-      call("languages", { action: "translate", translations: [{ textId: "ghost", language: "fr-CA", text: "x" }] }, "nothing-written"),
-      call("documents", { action: "list", kind: "journey" }, "ok"),
-      call("documents", { action: "open", kind: "journey", id: "intake" }, "ok"),
-      call("documents", { action: "new", kind: "journey", name: "Second", shape: "sections" }, "ok"),
-      call("documents", { action: "duplicate", kind: "journey", id: "intake" }, "ok"),
-      call("documents", { action: "rename", kind: "journey", id: "intake", name: "Intake two" }, "ok"),
-      call("documents", { action: "set_default", kind: "journey", id: "journey-1" }, "ok"),
-      call("documents", { action: "list", kind: "pdf_layout" }, "ok"),
-      call("documents", { action: "open", kind: "pdf_layout", id: "summary" }, "ok"),
-      call("documents", { action: "new", kind: "pdf_layout", from: "blank", name: "Blank" }, "ok"),
-      call("documents", { action: "new", kind: "pdf_layout", from: "template", templateId: "t2125-2026" }, "ok"),
-      call("documents", { action: "duplicate", kind: "pdf_layout", id: "summary" }, "ok"),
-      call("documents", { action: "rename", kind: "pdf_layout", id: "summary", name: "Short summary" }, "ok"),
-      call("documents", { action: "set_default", kind: "pdf_layout", id: "cra-t2125" }, "ok"),
-      call("documents", { action: "move", kind: "pdf_layout", id: "summary", toIndex: 1 }, "ok"),
-      call("documents", { action: "preview_pdf", kind: "pdf_layout", id: "summary" }, "ok"),
-      call("documents", { action: "map_fields", kind: "pdf_layout" }, "ok", () => openTemplate(fakes)),
-      call("documents", { action: "create_form_fields", kind: "pdf_layout" }, "ok"),
-      call("documents", { action: "move", kind: "journey", id: "intake", toIndex: 0 }, "bad-input"),
-      call("remove_part", { kind: "language", id: "de-CH" }, "ok"),
-      call("remove_part", { kind: "journey", id: "intake" }, "ok"),
-      call("documents", { action: "restore_removed", kind: "journey", id: "intake" }, "ok"),
-      call("remove_part", { kind: "pdf_layout", id: "summary" }, "ok"),
-      call("documents", { action: "restore_removed", kind: "pdf_layout", id: "summary" }, "ok"),
-      call("documents", { action: "restore_removed", kind: "pdf_layout", id: "summary" }, "nothing-to-restore"),
-      call("remove_part", { kind: "journey", id: "ghost" }, "unknown-document"),
-      call("get_definition", { section: "data-model" }, "ok"),
-      call("add_components", { fromData: '{"budget": 12}' }, "ok"),
-      call("add_components", { fromData: "{not json" }, "data-unreadable"),
-      call("set_properties", { edits: [{ componentId: "root", target: "identity", propertyPath: "version", value: "1.1.0" }] }, "ok"),
-      call("open", { binding: "gcds" }, "ok"),
-      call("save", {}, "ok"),
-      call("save", {}, "already-saved"),
-      call("end_session", { summary: "Done", undo: true }, "ok"),
-      call("describe_builder", {}, "ok")
-    ];
-    const seen = new Set<string>();
-    const actions = new Set<string>();
-    for (const row of calls) {
-      row.before?.();
-      const input = row.input() as Row;
-      const where = `${row.name} ${JSON.stringify(input)}`;
-      const result = (await builder.execute(row.name, input)) as Row;
-      seen.add(row.name);
-      expect(typeof result.ok, where).toBe("boolean");
-      expect(result.ok === true ? "ok" : result.code, `${where}: ${String(result.message)}`).toBe(row.outcome);
-      expect(result.tool, where).toBe(row.name);
-      expectItemRefusals(result, where);
-      if (row.items === true) {
-        expect(Array.isArray(result.refused) && (result.refused as unknown[]).length > 0, `${where}: per-item refusals on an ok result`).toBe(true);
-      }
-      expect(result.builder, where).toBe("builder-1");
-      expect(typeof result.revision, where).toBe("number");
-      if (result.ok === false) {
-        expectRefusalShape(result, where);
-        expect(result.code, where).not.toBe("internal");
-      }
-      // The body was reached: an ok, or a refusal of its own (not the argument check's, not a
-      // missing page or chunk).
-      if (result.ok === true || !["bad-input", "no-ui", "chunk-unavailable", "feature-off"].includes(result.code as string)) {
-        actions.add(`${row.name}:${String(input.action ?? input.kind ?? "")}:${String(input.action !== undefined ? (input.kind ?? "") : "")}`);
-      }
-      expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
-      expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
-      if (row.name === "languages" && input.action === "texts") {
-        textId = ((result.texts as Row[] | undefined)?.[0]?.textId as string | undefined) ?? "";
-        expect(textId, "the texts page names a text").not.toBe("");
-      }
-    }
-    // Every later tool ran, and with the first round trip the two lists cover every name.
-    for (const name of BUILDER_AGENT_TOOL_NAMES.slice(19)) {
-      expect(seen.has(name), name).toBe(true);
-    }
-    expect(new Set([...PHASE2_NAMES, ...SESSION_TOOL_NAMES, ...seen])).toEqual(new Set(ALL_NAMES));
-    // Every action of every folded tool reached its body at least once (documents for each kind
-    // that has it; remove_part's kind is its action), read from the schemas, so a new action
-    // fails here until a row covers it. The journey kind has no move, map_fields,
-    // create_form_fields or preview_pdf: the folded check refuses those bad-input (the row above).
-    // history's undo / redo are in the round trip above.
-    const folded = new Map([...foldedActions()].filter(([name]) => name !== "history"));
-    expect([...folded.keys()].sort()).toEqual(["documents", "languages", "remove_part", "try_it"]);
-    const PDF_ONLY_ACTIONS = new Set(["move", "map_fields", "create_form_fields", "preview_pdf"]);
-    for (const [name, spec] of folded) {
-      for (const value of spec.values) {
-        if (spec.key === "kind") {
-          expect(actions.has(`${name}:${value}:`), `${name} kind ${value}`).toBe(true);
-          continue;
+  it(
+    "every later tool and every action of every folded tool answers an envelope that survives a JSON round trip, over the full page",
+    { timeout: 60_000 },
+    async () => {
+      const { page, fakes } = fullPage();
+      const builder = page.builder;
+      let textId = "";
+      // `items` marks an ok row that must carry a non-empty `refused`, so the per-item walk runs over
+      // real items on a success (otherwise only nothing-written's `details.refused` would feed it).
+      type Call = { name: string; input: () => unknown; outcome: string; before?: () => void; items?: true };
+      const call = (name: string, input: unknown, outcome: string, before?: () => void): Call => ({
+        name,
+        input: () => input,
+        outcome,
+        ...(before !== undefined ? { before } : {})
+      });
+      // Each row pins its outcome, as the first round trip does; the refusals among them are the
+      // body's own answers (the documented codes), so a body that stops being reached shows here.
+      const calls: Call[] = [
+        call("describe_builder", {}, "ok"),
+        call("begin_session", { purpose: "Later tools round trip" }, "ok"),
+        call("try_it", { action: "read" }, "ok"),
+        call("try_it", { action: "fill", answers: { full_name: "Ana", topic: "other" } }, "ok"),
+        { ...call("try_it", { action: "fill", answers: { full_name: "Ana", ghost: 1 } }, "ok"), items: true },
+        call("try_it", { action: "edit_rows", collection: "ghost", rowAction: "add" }, "unknown-field"),
+        call("try_it", { action: "navigate", to: "next" }, "not-a-journey"),
+        call("try_it", { action: "check" }, "ok"),
+        call("try_it", { action: "submit" }, "ok"),
+        call(
+          "try_it",
+          {
+            action: "settings",
+            trySubmission: { outcome: "refuse", refusalMessage: "No" },
+            sources: [{ sourceId: "provinces", options: ["on", { value: "qc", label: "Québec" }] }]
+          },
+          "ok"
+        ),
+        call("try_it", { action: "clear", discardTriedAnswers: true }, "ok"),
+        call("open", { tryIt: false }, "ok"),
+        call("languages", { action: "list" }, "ok"),
+        call("languages", { action: "texts", group: "fields", limit: 5 }, "ok"),
+        {
+          name: "languages",
+          input: () => ({ action: "translate", translations: [{ textId, language: "fr-CA", text: "Nom complet" }] }),
+          outcome: "ok"
+        },
+        {
+          name: "languages",
+          input: () => ({
+            action: "translate",
+            translations: [
+              { textId, language: "fr-CA", text: "Nom" },
+              { textId: "ghost", language: "fr-CA", text: "x" }
+            ]
+          }),
+          outcome: "ok",
+          items: true
+        },
+        call("languages", { action: "add", code: "de", label: "Deutsch" }, "ok"),
+        call("languages", { action: "rename", code: "de", to: "de-CH" }, "ok"),
+        call("languages", { action: "relabel", code: "de-CH", label: "Swiss German" }, "ok"),
+        call("languages", { action: "preview", code: "fr-CA" }, "ok"),
+        call("languages", { action: "set_default", code: "fr-CA" }, "ok"),
+        call(
+          "languages",
+          { action: "translate", translations: [{ textId: "ghost", language: "fr-CA", text: "x" }] },
+          "nothing-written"
+        ),
+        call("documents", { action: "list", kind: "journey" }, "ok"),
+        call("documents", { action: "open", kind: "journey", id: "intake" }, "ok"),
+        call("documents", { action: "new", kind: "journey", name: "Second", shape: "sections" }, "ok"),
+        call("documents", { action: "duplicate", kind: "journey", id: "intake" }, "ok"),
+        call("documents", { action: "rename", kind: "journey", id: "intake", name: "Intake two" }, "ok"),
+        call("documents", { action: "set_default", kind: "journey", id: "journey-1" }, "ok"),
+        call("documents", { action: "list", kind: "pdf_layout" }, "ok"),
+        call("documents", { action: "open", kind: "pdf_layout", id: "summary" }, "ok"),
+        call("documents", { action: "new", kind: "pdf_layout", from: "blank", name: "Blank" }, "ok"),
+        call("documents", { action: "new", kind: "pdf_layout", from: "template", templateId: "t2125-2026" }, "ok"),
+        call("documents", { action: "duplicate", kind: "pdf_layout", id: "summary" }, "ok"),
+        call("documents", { action: "rename", kind: "pdf_layout", id: "summary", name: "Short summary" }, "ok"),
+        call("documents", { action: "set_default", kind: "pdf_layout", id: "cra-t2125" }, "ok"),
+        call("documents", { action: "move", kind: "pdf_layout", id: "summary", toIndex: 1 }, "ok"),
+        call("documents", { action: "preview_pdf", kind: "pdf_layout", id: "summary" }, "ok"),
+        call("documents", { action: "map_fields", kind: "pdf_layout" }, "ok", () => openTemplate(fakes)),
+        call("documents", { action: "create_form_fields", kind: "pdf_layout" }, "ok"),
+        call("documents", { action: "move", kind: "journey", id: "intake", toIndex: 0 }, "bad-input"),
+        call("remove_part", { kind: "language", id: "de-CH" }, "ok"),
+        call("remove_part", { kind: "journey", id: "intake" }, "ok"),
+        call("documents", { action: "restore_removed", kind: "journey", id: "intake" }, "ok"),
+        call("remove_part", { kind: "pdf_layout", id: "summary" }, "ok"),
+        call("documents", { action: "restore_removed", kind: "pdf_layout", id: "summary" }, "ok"),
+        call("documents", { action: "restore_removed", kind: "pdf_layout", id: "summary" }, "nothing-to-restore"),
+        call("remove_part", { kind: "journey", id: "ghost" }, "unknown-document"),
+        call("get_definition", { section: "data-model" }, "ok"),
+        call("add_components", { fromData: '{"budget": 12}' }, "ok"),
+        call("add_components", { fromData: "{not json" }, "data-unreadable"),
+        call(
+          "set_properties",
+          { edits: [{ componentId: "root", target: "identity", propertyPath: "version", value: "1.1.0" }] },
+          "ok"
+        ),
+        call("open", { binding: "gcds" }, "ok"),
+        call("save", {}, "ok"),
+        call("save", {}, "already-saved"),
+        call("end_session", { summary: "Done", undo: true }, "ok"),
+        call("describe_builder", {}, "ok")
+      ];
+      const seen = new Set<string>();
+      const actions = new Set<string>();
+      for (const row of calls) {
+        row.before?.();
+        const input = row.input() as Row;
+        const where = `${row.name} ${JSON.stringify(input)}`;
+        const result = (await builder.execute(row.name, input)) as Row;
+        seen.add(row.name);
+        expect(typeof result.ok, where).toBe("boolean");
+        expect(result.ok === true ? "ok" : result.code, `${where}: ${String(result.message)}`).toBe(row.outcome);
+        expect(result.tool, where).toBe(row.name);
+        expectItemRefusals(result, where);
+        if (row.items === true) {
+          expect(
+            Array.isArray(result.refused) && (result.refused as unknown[]).length > 0,
+            `${where}: per-item refusals on an ok result`
+          ).toBe(true);
         }
-        for (const kind of spec.kinds ?? [""]) {
-          if (kind === "journey" && PDF_ONLY_ACTIONS.has(value)) {
+        expect(result.builder, where).toBe("builder-1");
+        expect(typeof result.revision, where).toBe("number");
+        if (result.ok === false) {
+          expectRefusalShape(result, where);
+          expect(result.code, where).not.toBe("internal");
+        }
+        // The body was reached: an ok, or a refusal of its own (not the argument check's, not a
+        // missing page or chunk).
+        if (
+          result.ok === true ||
+          !["bad-input", "no-ui", "chunk-unavailable", "feature-off"].includes(result.code as string)
+        ) {
+          actions.add(
+            `${row.name}:${String(input.action ?? input.kind ?? "")}:${String(input.action !== undefined ? (input.kind ?? "") : "")}`
+          );
+        }
+        expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
+        expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
+        if (row.name === "languages" && input.action === "texts") {
+          textId = ((result.texts as Row[] | undefined)?.[0]?.textId as string | undefined) ?? "";
+          expect(textId, "the texts page names a text").not.toBe("");
+        }
+      }
+      // Every later tool ran, and with the first round trip the two lists cover every name.
+      for (const name of BUILDER_AGENT_TOOL_NAMES.slice(19)) {
+        expect(seen.has(name), name).toBe(true);
+      }
+      expect(new Set([...PHASE2_NAMES, ...SESSION_TOOL_NAMES, ...seen])).toEqual(new Set(ALL_NAMES));
+      // Every action of every folded tool reached its body at least once (documents for each kind
+      // that has it; remove_part's kind is its action), read from the schemas, so a new action
+      // fails here until a row covers it. The journey kind has no move, map_fields,
+      // create_form_fields or preview_pdf: the folded check refuses those bad-input (the row above).
+      // history's undo / redo are in the round trip above.
+      const folded = new Map([...foldedActions()].filter(([name]) => name !== "history"));
+      expect([...folded.keys()].sort()).toEqual(["documents", "languages", "remove_part", "try_it"]);
+      const PDF_ONLY_ACTIONS = new Set(["move", "map_fields", "create_form_fields", "preview_pdf"]);
+      for (const [name, spec] of folded) {
+        for (const value of spec.values) {
+          if (spec.key === "kind") {
+            expect(actions.has(`${name}:${value}:`), `${name} kind ${value}`).toBe(true);
             continue;
           }
-          expect(actions.has(`${name}:${value}:${kind}`), `${name} ${value}${kind !== "" ? ` (${kind})` : ""}`).toBe(true);
+          for (const kind of spec.kinds ?? [""]) {
+            if (kind === "journey" && PDF_ONLY_ACTIONS.has(value)) {
+              continue;
+            }
+            expect(actions.has(`${name}:${value}:${kind}`), `${name} ${value}${kind !== "" ? ` (${kind})` : ""}`).toBe(
+              true
+            );
+          }
         }
       }
     }
-  });
+  );
 
   it("try_it edit_rows reaches its ok body on a page with a table: an added row with refused cells round-trips and its items carry the item-refusal codes", async () => {
     // The full page has no table, so the round trip above only reaches edit_rows' unknown-field
     // refusal; this is its ok payload (written, refused, rows, next) under the same checks.
     const page = tryPage({ root: tableRoot(), tryIt: { trying: true } });
-    const input = { action: "edit_rows", collection: "items", rowAction: "add", values: { qty: "abc", ghost: 1, note: "n" } };
+    const input = {
+      action: "edit_rows",
+      collection: "items",
+      rowAction: "add",
+      values: { qty: "abc", ghost: 1, note: "n" }
+    };
     const where = `try_it ${JSON.stringify(input)}`;
     const result = (await page.builder.execute("try_it", input)) as Row;
     expect(result.ok === true ? "ok" : result.code, `${where}: ${String(result.message)}`).toBe("ok");
@@ -671,7 +753,10 @@ describe("builder envelope", () => {
     expect(result.builder, where).toBe("builder-1");
     expect(typeof result.revision, where).toBe("number");
     expectItemRefusals(result, where);
-    expect(Array.isArray(result.refused) && (result.refused as unknown[]).length > 0, `${where}: per-item refusals on an ok result`).toBe(true);
+    expect(
+      Array.isArray(result.refused) && (result.refused as unknown[]).length > 0,
+      `${where}: per-item refusals on an ok result`
+    ).toBe(true);
     expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
     expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
   });
@@ -694,67 +779,23 @@ describe("builder envelope", () => {
     }
   });
 
-  it("no tool rejects or throws for the fuzz set, on the stub page and on the full page; every answer is an envelope that round-trips", { timeout: 120_000 }, async () => {
-    for (const [page, builder] of [
-      ["stub page", builderUnderTest()],
-      ["full page", fullPage().page.builder]
-    ] as const) {
-      for (const name of ALL_NAMES) {
-        for (const input of fuzzSet()) {
-          const where = `${page}: ${name} ${JSON.stringify(input)?.slice(0, 120)}`;
-          // The registrar itself, not the fixture's `execute`, whose `input = {}` default would turn
-          // the omitted-input (`undefined`) case into a second `{}`.
-          const result = (await builder.registrar.execute(name, input)) as Row;
-          expect(typeof result.ok, where).toBe("boolean");
-          expect(result.tool, where).toBe(name);
-          expectItemRefusals(result, where);
-          if (result.ok === false) {
-            expectRefusalShape(result, where);
-            expect(result.code, where).not.toBe("internal");
-          }
-          expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
-          expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
-        }
-      }
-      // Nothing reached a prototype.
-      expect(({} as Row).polluted).toBeUndefined();
-      expect((Object.prototype as Row).polluted).toBeUndefined();
-      // The builder still works afterwards.
-      const described = (await builder.execute("describe_builder", {})) as Row;
-      expect(described.ok, page).toBe(true);
-      const form = (await builder.execute("get_form", {})) as Row;
-      expect(form.ok, page).toBe(true);
-    }
-  });
-
-  it("every action of every folded tool, each property given each wrong value in turn, answers an envelope; an action outside the enum and an argument of the other kind are bad-input", { timeout: 300_000 }, async () => {
-    const { page, fakes } = fullPage();
-    openTemplate(fakes);
-    const builder = page.builder;
-    const properties = schemaProperties();
-    const codes = new Map<string, number>();
-    for (const [name, spec] of foldedActions()) {
-      for (const kind of spec.kinds ?? [undefined]) {
-        for (const action of spec.values) {
-          const good = GOOD_ARGUMENTS[`${name}:${action}${kind !== undefined ? `:${kind}` : ""}`] ?? {};
-          const base: Row = { [spec.key]: action, ...(kind !== undefined ? { kind } : {}), ...good };
-          const inputs: Row[] = [base];
-          for (const key of properties.get(name) ?? []) {
-            if (key === spec.key || (kind !== undefined && key === "kind")) {
-              continue;
-            }
-            for (const value of WRONG_VALUES) {
-              inputs.push({ ...base, [key]: value });
-            }
-          }
-          for (const input of inputs) {
-            const where = `${name} ${JSON.stringify(input).slice(0, 160)}`;
+  it(
+    "no tool rejects or throws for the fuzz set, on the stub page and on the full page; every answer is an envelope that round-trips",
+    { timeout: 120_000 },
+    async () => {
+      for (const [page, builder] of [
+        ["stub page", builderUnderTest()],
+        ["full page", fullPage().page.builder]
+      ] as const) {
+        for (const name of ALL_NAMES) {
+          for (const input of fuzzSet()) {
+            const where = `${page}: ${name} ${JSON.stringify(input)?.slice(0, 120)}`;
+            // The registrar itself, not the fixture's `execute`, whose `input = {}` default would turn
+            // the omitted-input (`undefined`) case into a second `{}`.
             const result = (await builder.registrar.execute(name, input)) as Row;
             expect(typeof result.ok, where).toBe("boolean");
             expect(result.tool, where).toBe(name);
             expectItemRefusals(result, where);
-            const outcome = result.ok === true ? "ok" : (result.code as string);
-            codes.set(outcome, (codes.get(outcome) ?? 0) + 1);
             if (result.ok === false) {
               expectRefusalShape(result, where);
               expect(result.code, where).not.toBe("internal");
@@ -763,31 +804,89 @@ describe("builder envelope", () => {
             expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
           }
         }
+        // Nothing reached a prototype.
+        expect(({} as Row).polluted).toBeUndefined();
+        expect((Object.prototype as Row).polluted).toBeUndefined();
+        // The builder still works afterwards.
+        const described = (await builder.execute("describe_builder", {})) as Row;
+        expect(described.ok, page).toBe(true);
+        const form = (await builder.execute("get_form", {})) as Row;
+        expect(form.ok, page).toBe(true);
       }
-      // An action outside the enum, for each folded tool.
-      const outside = (await builder.registrar.execute(name, { [spec.key]: "sideways", ...(spec.kinds !== undefined ? { kind: spec.kinds[0] } : {}), id: "x" })) as Row;
-      expect(outside, name).toMatchObject({ ok: false, tool: name, code: "bad-input" });
     }
-    // The schema check and the folded check answered most wrong values; the bodies answered the
-    // rest, with an ok or a refusal of their own (both kinds are in the run).
-    expect(codes.get("bad-input") ?? 0).toBeGreaterThan(0);
-    expect(codes.get("ok") ?? 0).toBeGreaterThan(0);
-    expect([...codes.keys()].filter((code) => !["ok", "bad-input", "builder-unknown"].includes(code)).length).toBeGreaterThan(3);
-    // An argument only the other kind reads, and an action the kind does not have.
-    for (const input of [
-      { action: "new", kind: "journey", from: "blank" },
-      { action: "new", kind: "pdf_layout", shape: "sections" },
-      { action: "move", kind: "journey", id: "intake", toIndex: 0 },
-      { action: "map_fields", kind: "journey" },
-      { action: "preview_pdf", kind: "journey", id: "intake" }
-    ]) {
-      const result = (await builder.registrar.execute("documents", input)) as Row;
-      expect(result, JSON.stringify(input)).toMatchObject({ ok: false, code: "bad-input" });
-      expect(JSON.stringify(result.details), JSON.stringify(input)).toMatch(/kind '/);
+  );
+
+  it(
+    "every action of every folded tool, each property given each wrong value in turn, answers an envelope; an action outside the enum and an argument of the other kind are bad-input",
+    { timeout: 300_000 },
+    async () => {
+      const { page, fakes } = fullPage();
+      openTemplate(fakes);
+      const builder = page.builder;
+      const properties = schemaProperties();
+      const codes = new Map<string, number>();
+      for (const [name, spec] of foldedActions()) {
+        for (const kind of spec.kinds ?? [undefined]) {
+          for (const action of spec.values) {
+            const good = GOOD_ARGUMENTS[`${name}:${action}${kind !== undefined ? `:${kind}` : ""}`] ?? {};
+            const base: Row = { [spec.key]: action, ...(kind !== undefined ? { kind } : {}), ...good };
+            const inputs: Row[] = [base];
+            for (const key of properties.get(name) ?? []) {
+              if (key === spec.key || (kind !== undefined && key === "kind")) {
+                continue;
+              }
+              for (const value of WRONG_VALUES) {
+                inputs.push({ ...base, [key]: value });
+              }
+            }
+            for (const input of inputs) {
+              const where = `${name} ${JSON.stringify(input).slice(0, 160)}`;
+              const result = (await builder.registrar.execute(name, input)) as Row;
+              expect(typeof result.ok, where).toBe("boolean");
+              expect(result.tool, where).toBe(name);
+              expectItemRefusals(result, where);
+              const outcome = result.ok === true ? "ok" : (result.code as string);
+              codes.set(outcome, (codes.get(outcome) ?? 0) + 1);
+              if (result.ok === false) {
+                expectRefusalShape(result, where);
+                expect(result.code, where).not.toBe("internal");
+              }
+              expect(JSON.parse(JSON.stringify(result)), where).toStrictEqual(result);
+              expect(jsonByteLength(result), where).toBeLessThanOrEqual(RESULT_BYTE_LIMIT);
+            }
+          }
+        }
+        // An action outside the enum, for each folded tool.
+        const outside = (await builder.registrar.execute(name, {
+          [spec.key]: "sideways",
+          ...(spec.kinds !== undefined ? { kind: spec.kinds[0] } : {}),
+          id: "x"
+        })) as Row;
+        expect(outside, name).toMatchObject({ ok: false, tool: name, code: "bad-input" });
+      }
+      // The schema check and the folded check answered most wrong values; the bodies answered the
+      // rest, with an ok or a refusal of their own (both kinds are in the run).
+      expect(codes.get("bad-input") ?? 0).toBeGreaterThan(0);
+      expect(codes.get("ok") ?? 0).toBeGreaterThan(0);
+      expect(
+        [...codes.keys()].filter((code) => !["ok", "bad-input", "builder-unknown"].includes(code)).length
+      ).toBeGreaterThan(3);
+      // An argument only the other kind reads, and an action the kind does not have.
+      for (const input of [
+        { action: "new", kind: "journey", from: "blank" },
+        { action: "new", kind: "pdf_layout", shape: "sections" },
+        { action: "move", kind: "journey", id: "intake", toIndex: 0 },
+        { action: "map_fields", kind: "journey" },
+        { action: "preview_pdf", kind: "journey", id: "intake" }
+      ]) {
+        const result = (await builder.registrar.execute("documents", input)) as Row;
+        expect(result, JSON.stringify(input)).toMatchObject({ ok: false, code: "bad-input" });
+        expect(JSON.stringify(result.details), JSON.stringify(input)).toMatch(/kind '/);
+      }
+      expect((Object.prototype as Row).polluted).toBeUndefined();
+      expect(((await builder.execute("describe_builder", {})) as Row).ok).toBe(true);
     }
-    expect((Object.prototype as Row).polluted).toBeUndefined();
-    expect(((await builder.execute("describe_builder", {})) as Row).ok).toBe(true);
-  });
+  );
 
   /**
    * The routing runs before the input caps, so a
@@ -815,7 +914,10 @@ describe("builder envelope", () => {
    */
   it.fails("a try_it fill refused per item for a too-long string carries a code from the per-item list", async () => {
     const builder = fullPage().page.builder;
-    const result = (await builder.execute("try_it", { action: "fill", answers: { full_name: "x".repeat(10_001) } })) as Row;
+    const result = (await builder.execute("try_it", {
+      action: "fill",
+      answers: { full_name: "x".repeat(10_001) }
+    })) as Row;
     const items = (result.refused ?? (result.details as Row | undefined)?.refused) as Row[] | undefined;
     expect(items?.length ?? 0).toBeGreaterThan(0);
     expectItemRefusals(result, "try_it fill too long");

@@ -17,7 +17,13 @@
 import type { FormError } from "../../core/errors/form-error.js";
 import type { PresentationIndex } from "../../core/journey/presentation.js";
 import { addressOf, resolveText } from "../../core/localization/translations.js";
-import { ENGINE_VALIDATION_CODES, layerValidationMessages, readValidationMessages, resolveValidationMessage, type ValidationMessageCatalog } from "../../core/localization/validation-messages.js";
+import {
+  ENGINE_VALIDATION_CODES,
+  layerValidationMessages,
+  readValidationMessages,
+  resolveValidationMessage,
+  type ValidationMessageCatalog
+} from "../../core/localization/validation-messages.js";
 import { DATA_GRID_ROWS_CAP, dataGridSettingsOf, isDataGrid, rowOperationsOf } from "../../core/schema/data-grid.js";
 import { ANSWERS_FREE_PROPERTY_PATH } from "../../core/schema/data-source-capability.js";
 import { journeyPageFormIds, type JourneyPage } from "../../core/schema/journey.js";
@@ -161,11 +167,25 @@ export async function indexTried(runtime: TriedRuntime, budgetMs: number = TRY_I
       }
     }
   }
-  return { runtime, locale: runtime.state().locale, output, models, modelById, modelByPath, rowKeys: buildRowKeys(runtime.formRoot()), provisional, onPage: pageOf(runtime, models, modelById) };
+  return {
+    runtime,
+    locale: runtime.state().locale,
+    output,
+    models,
+    modelById,
+    modelByPath,
+    rowKeys: buildRowKeys(runtime.formRoot()),
+    provisional,
+    onPage: pageOf(runtime, models, modelById)
+  };
 }
 
 /** The components a journey's current page draws: its members and their descendants. */
-function pageOf(runtime: TriedRuntime, models: readonly RenderComponentModel[], modelById: ReadonlyMap<string, RenderComponentModel>): Set<string> | undefined {
+function pageOf(
+  runtime: TriedRuntime,
+  models: readonly RenderComponentModel[],
+  modelById: ReadonlyMap<string, RenderComponentModel>
+): Set<string> | undefined {
   const view = runtime.journeyView?.();
   if (view === undefined) {
     return undefined;
@@ -193,20 +213,33 @@ export function shownNow(index: TriedIndex, model: RenderComponentModel, visible
 // ---- the registrar's input refusals, for what the schema subset cannot say -----------------------
 
 /** `bad-input` with every problem at once (the registrar's shape and hint). */
-export function badInput(problems: ReadonlyArray<{ key: string; expected: string }>, message = "The arguments do not fit try_it's schema."): ToolRefusal {
-  return new ToolRefusal("bad-input", message, "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", {
-    problems: problems.map((problem) => ({ ...problem }))
-  });
+export function badInput(
+  problems: ReadonlyArray<{ key: string; expected: string }>,
+  message = "The arguments do not fit try_it's schema."
+): ToolRefusal {
+  return new ToolRefusal(
+    "bad-input",
+    message,
+    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+    {
+      problems: problems.map((problem) => ({ ...problem }))
+    }
+  );
 }
 
 /** `too-large { what: "input" }` for a list over its cap. */
 export function tooLarge(key: string, limit: number, got: number): ToolRefusal {
-  return new ToolRefusal("too-large", `${key} carries ${got} entries, over the ${limit} entry limit.`, `Send fewer items per call (at most ${limit} for ${key}) and call again for the rest.`, {
-    what: "input",
-    limit,
-    got,
-    key
-  });
+  return new ToolRefusal(
+    "too-large",
+    `${key} carries ${got} entries, over the ${limit} entry limit.`,
+    `Send fewer items per call (at most ${limit} for ${key}) and call again for the rest.`,
+    {
+      what: "input",
+      limit,
+      got,
+      key
+    }
+  );
 }
 
 // ---- values ---------------------------------------------------------------------------------
@@ -223,7 +256,9 @@ export function nonEmpty(value: unknown): boolean {
     return !Number.isNaN(value);
   }
   if (typeof value === "object") {
-    return Object.values(value as Record<string, unknown>).some((inner) => inner === true || (inner !== false && nonEmpty(inner)));
+    return Object.values(value as Record<string, unknown>).some(
+      (inner) => inner === true || (inner !== false && nonEmpty(inner))
+    );
   }
   return true;
 }
@@ -239,7 +274,10 @@ export interface TypedAnswers {
  * holds its value is the assistant's; any other non-empty key the person typed (a dirty key, or a
  * cell of a table whose rows they changed) is the person's. Calculations and defaults are nobody's.
  */
-export function typedCounts(typed: TypedAnswers, tried: ReadonlyMap<string, string>): { byPerson: number; byAssistant: number; personKeys: string[] } {
+export function typedCounts(
+  typed: TypedAnswers,
+  tried: ReadonlyMap<string, string>
+): { byPerson: number; byAssistant: number; personKeys: string[] } {
   let byAssistant = 0;
   const personKeys: string[] = [];
   for (const [key, value] of Object.entries(typed.values)) {
@@ -267,7 +305,12 @@ function typedByPerson(key: string, dirty: ReadonlySet<string>): boolean {
 }
 
 /** Whose answer a key holds now, for a tried field's `typedBy`. */
-export function typedByOf(key: string, value: unknown, typed: TypedAnswers, tried: ReadonlyMap<string, string>): "person" | "assistant" | undefined {
+export function typedByOf(
+  key: string,
+  value: unknown,
+  typed: TypedAnswers,
+  tried: ReadonlyMap<string, string>
+): "person" | "assistant" | undefined {
   if (!nonEmpty(value)) {
     return undefined;
   }
@@ -334,8 +377,19 @@ export function columnsOf(model: RenderComponentModel, index: TriedIndex): Field
       for (const child of children ?? []) {
         const key = index.rowKeys.get(child.id);
         const template = index.modelById.get(child.id);
-        if (key !== undefined && template !== undefined && !(isGroupNode(child) && child.collection === undefined) && unfillableStaticKind(template) === undefined) {
-          columns.push({ key, id: child.id, label: cutString(template.label, LABEL_CAP), kind: kindOfNode(template), required: template.accessibility.required });
+        if (
+          key !== undefined &&
+          template !== undefined &&
+          !(isGroupNode(child) && child.collection === undefined) &&
+          unfillableStaticKind(template) === undefined
+        ) {
+          columns.push({
+            key,
+            id: child.id,
+            label: cutString(template.label, LABEL_CAP),
+            kind: kindOfNode(template),
+            required: template.accessibility.required
+          });
         }
         if (child.collection === undefined) {
           walk(child);
@@ -406,11 +460,23 @@ function ownerOfTemplate(model: RenderComponentModel, index: TriedIndex): Render
   return undefined;
 }
 
-function rowRef(index: TriedIndex, template: RenderComponentModel, collection: string, row: number, key: string, ownerId: string): ResolvedPath {
+function rowRef(
+  index: TriedIndex,
+  template: RenderComponentModel,
+  collection: string,
+  row: number,
+  key: string,
+  ownerId: string
+): ResolvedPath {
   const path = `${collection}[${row}].${key}`;
   const count = collectionEntryCount(index.runtime.state().values, collection);
   const cell = index.modelByPath.get(path);
-  return { model: cell ?? template, path, id: template.id, row: { collection, index: row, key, ownerId, exists: row < count } };
+  return {
+    model: cell ?? template,
+    path,
+    id: template.id,
+    row: { collection, index: row, key, ownerId, exists: row < count }
+  };
 }
 
 /**
@@ -424,7 +490,18 @@ export function resolveTried(ref: string, index: TriedIndex): ResolvedPath | und
     if (byPath.row !== undefined) {
       const parsed = rowPathOf(byPath.valuePath);
       const key = byPath.rowKey ?? parsed?.key ?? byPath.id;
-      return { model: byPath, path: byPath.valuePath, id: byPath.id, row: { collection: byPath.row.collectionPath, index: byPath.row.index, key, ownerId: byPath.row.ownerId, exists: true } };
+      return {
+        model: byPath,
+        path: byPath.valuePath,
+        id: byPath.id,
+        row: {
+          collection: byPath.row.collectionPath,
+          index: byPath.row.index,
+          key,
+          ownerId: byPath.row.ownerId,
+          exists: true
+        }
+      };
     }
     const owner = ownerOfTemplate(byPath, index);
     if (owner !== undefined && !isNestedCollection(byPath)) {
@@ -474,7 +551,13 @@ export function writabilityOfPath(resolved: ResolvedPath, index: TriedIndex): Wr
   const stateId = resolved.row !== undefined ? resolved.row.ownerId : resolved.model.id;
   const effective = states.get(stateId) ?? states.get(resolved.model.id);
   const cell = resolved.row !== undefined ? states.get(resolved.model.id) : undefined;
-  return writabilityOfState(resolved.model, kindOfNode(resolved.model), effective, cell, placeOf(resolved.model, index.runtime));
+  return writabilityOfState(
+    resolved.model,
+    kindOfNode(resolved.model),
+    effective,
+    cell,
+    placeOf(resolved.model, index.runtime)
+  );
 }
 
 // ---- Try it's words for a refused path ---------------------------------------------------------
@@ -488,7 +571,11 @@ function levenshtein(a: string, b: string): number {
     const current = [i];
     for (let j = 1; j <= b.length; j += 1) {
       const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
-      current[j] = Math.min((previous[j] as number) + 1, (current[j - 1] as number) + 1, (previous[j - 1] as number) + cost);
+      current[j] = Math.min(
+        (previous[j] as number) + 1,
+        (current[j - 1] as number) + 1,
+        (previous[j - 1] as number) + cost
+      );
     }
     previous = current;
   }
@@ -525,13 +612,15 @@ export function unknownFieldRefusal(ref: string, index: TriedIndex): ItemRefusal
 }
 
 const NOT_WRITABLE_HINTS: Readonly<Record<WhyNotWritable, string>> = {
-  hidden: "The form hides this field right now; another answer may reveal it (try_it { action: 'read', include: 'all' } lists the hidden ones).",
+  hidden:
+    "The form hides this field right now; another answer may reveal it (try_it { action: 'read', include: 'all' } lists the hidden ones).",
   disabled: "The form does not allow changing this field; tell the person.",
   readonly: "The form does not allow changing this field; tell the person.",
   calculated: "The form works this value out itself; write the fields it depends on.",
   unfillable: "Files, signatures, buttons and nested tables must be handled by the person; ask them.",
   group: "This is a container; write its fields' paths instead.",
-  presentation: "This field belongs to another page of the journey; move there with try_it { action: 'navigate' }, then fill it."
+  presentation:
+    "This field belongs to another page of the journey; move there with try_it { action: 'navigate' }, then fill it."
 };
 
 export function notWritableRefusal(path: string, why: WhyNotWritable, unfillableKind?: UnfillableKind): ItemRefusal {
@@ -553,7 +642,12 @@ export function notWritableRefusal(path: string, why: WhyNotWritable, unfillable
               : why === "presentation"
                 ? "belongs to another page of the journey"
                 : `cannot be filled by an assistant (${unfillableKind ?? "unfillable"})`;
-  return { code: "not-writable", message: `The tried field '${path}' ${what}.`, hint: NOT_WRITABLE_HINTS[why], details };
+  return {
+    code: "not-writable",
+    message: `The tried field '${path}' ${what}.`,
+    hint: NOT_WRITABLE_HINTS[why],
+    details
+  };
 }
 
 function describeGot(got: unknown): string {
@@ -575,7 +669,10 @@ export function answerRefusal(problem: AnswerProblem): ItemRefusal {
   switch (problem.code) {
     case "invalid-value": {
       const expected = problem.expected ?? "a value the field takes";
-      const message = problem.kind === "date" ? `${describeGot(problem.input)} is not a date in the form YYYY-MM-DD.` : `${describeGot(problem.input)} is not ${expected} for '${problem.path}'.`;
+      const message =
+        problem.kind === "date"
+          ? `${describeGot(problem.input)} is not a date in the form YYYY-MM-DD.`
+          : `${describeGot(problem.input)} is not ${expected} for '${problem.path}'.`;
       return { code: "invalid-value", message, hint: `Pass ${expected} for \`${problem.path}\`.`, details };
     }
     case "too-large":
@@ -636,10 +733,20 @@ export function noSuchRowRefusal(collection: string, index: number, rows: number
 
 export function rowsLockedRefusal(collection: string, operation: "add" | "remove" | "replace"): ItemRefusal {
   const done = operation === "add" ? "added" : operation === "remove" ? "removed" : "replaced";
-  return { code: "rows-locked", message: `Rows of '${collection}' cannot be ${done}.`, hint: `Rows cannot be ${done} here; tell the person.`, details: { collection, operation } };
+  return {
+    code: "rows-locked",
+    message: `Rows of '${collection}' cannot be ${done}.`,
+    hint: `Rows cannot be ${done} here; tell the person.`,
+    details: { collection, operation }
+  };
 }
 
-export function rowsLimitRefusal(collection: string, bounds: { min: number; max: number | null }, rows: number, asked: number): ItemRefusal {
+export function rowsLimitRefusal(
+  collection: string,
+  bounds: { min: number; max: number | null },
+  rows: number,
+  asked: number
+): ItemRefusal {
   return {
     code: "rows-limit",
     message: `'${collection}' would hold ${asked} rows, outside its bounds.`,
@@ -648,7 +755,13 @@ export function rowsLimitRefusal(collection: string, bounds: { min: number; max:
   };
 }
 
-export function personDataRefusal(collection: string, label: string, index: number | undefined, paths: string[], whole: boolean): ItemRefusal {
+export function personDataRefusal(
+  collection: string,
+  label: string,
+  index: number | undefined,
+  paths: string[],
+  whole: boolean
+): ItemRefusal {
   const details: Record<string, unknown> = { collection, paths };
   if (index !== undefined) {
     details.index = index;
@@ -674,7 +787,12 @@ export function personDataRefusal(collection: string, label: string, index: numb
 export function listedModels(index: TriedIndex): RenderComponentModel[] {
   const out: RenderComponentModel[] = [];
   for (const model of index.models) {
-    if (model.parentId === undefined || model.row !== undefined || index.rowKeys.has(model.id) || unfillableStaticKind(model) !== undefined) {
+    if (
+      model.parentId === undefined ||
+      model.row !== undefined ||
+      index.rowKeys.has(model.id) ||
+      unfillableStaticKind(model) !== undefined
+    ) {
       continue;
     }
     if (kindOfNode(model) === "group") {
@@ -690,7 +808,8 @@ export function displayOf(model: RenderComponentModel, kind: FieldKind, value: u
   if (kind !== "choice" && kind !== "multichoice") {
     return undefined;
   }
-  const labelOf = (option: string): string => model.optionState.items.find((item) => item.value === option)?.label ?? option;
+  const labelOf = (option: string): string =>
+    model.optionState.items.find((item) => item.value === option)?.label ?? option;
   if (kind === "choice") {
     return typeof value === "string" && value !== "" ? cutString(labelOf(value), LABEL_CAP) : undefined;
   }
@@ -743,7 +862,9 @@ export function readFields(
       if (kind === "collection") {
         const collection = collectionOf(model);
         const rows = rowsOf(typed.values, collection);
-        field.value = rows.map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)])));
+        field.value = rows.map((row) =>
+          Object.fromEntries(Object.entries(row).map(([key, value]) => [key, echoed(value)]))
+        );
         let person = false;
         let assistant = false;
         for (const [row, entry] of rows.entries()) {
@@ -791,7 +912,10 @@ function locate(index: TriedIndex | undefined, componentId: string | undefined):
   if (model === undefined) {
     return {};
   }
-  return { path: kindOfNode(model) === "collection" ? collectionOf(model) : model.valuePath, label: cutString(model.label, LABEL_CAP) };
+  return {
+    path: kindOfNode(model) === "collection" ? collectionOf(model) : model.valuePath,
+    label: cutString(model.label, LABEL_CAP)
+  };
 }
 
 /** Try it's check problems (the panel's) with their paths (at most 100; the count is the caller's). */
@@ -799,7 +923,10 @@ export function checkProblems(problems: readonly TryCheckProblem[], index: Tried
   return problems.slice(0, PROBLEMS_CAP).map((problem) => {
     // The panel's words where the site's catalog changed none; else the form's own (`own`).
     const worded = problem.own ?? problem;
-    const out: TryProblem = { label: cutString(worded.label, LABEL_CAP), message: cutString(worded.message, VALUE_CAP) };
+    const out: TryProblem = {
+      label: cutString(worded.label, LABEL_CAP),
+      message: cutString(worded.message, VALUE_CAP)
+    };
     const where = locate(index, problem.componentId);
     if (where.path !== undefined) {
       out.path = where.path;
@@ -829,14 +956,29 @@ function errorWords(root: ComponentNode, locale: string): (error: FormError) => 
   walk(root);
   const formCatalog = readValidationMessages(root.configuration);
   return (error) => {
-    const message = resolveValidationMessage(error, (error.componentId !== undefined ? catalogs.get(error.componentId) : undefined) ?? formCatalog, locale);
-    return message === error.code ? (ENGINE_VALIDATION_CODES.find((entry) => entry.code === error.code)?.label ?? message) : message;
+    const message = resolveValidationMessage(
+      error,
+      (error.componentId !== undefined ? catalogs.get(error.componentId) : undefined) ?? formCatalog,
+      locale
+    );
+    return message === error.code
+      ? (ENGINE_VALIDATION_CODES.find((entry) => entry.code === error.code)?.label ?? message)
+      : message;
   };
 }
 
 /** The blocking errors the tried form shows (a Submit's or a page move's), as problems; `ids` narrows them. */
-export function errorProblems(index: TriedIndex, ids?: ReadonlySet<string>): { problems: TryProblem[]; problemCount: number } {
-  const blocking = index.runtime.errors().filter((error) => (error.severity ?? "error") === "error" && (ids === undefined || (error.componentId !== undefined && ids.has(error.componentId))));
+export function errorProblems(
+  index: TriedIndex,
+  ids?: ReadonlySet<string>
+): { problems: TryProblem[]; problemCount: number } {
+  const blocking = index.runtime
+    .errors()
+    .filter(
+      (error) =>
+        (error.severity ?? "error") === "error" &&
+        (ids === undefined || (error.componentId !== undefined && ids.has(error.componentId)))
+    );
   const word = errorWords(index.runtime.formRoot(), index.locale);
   const problems = blocking.slice(0, PROBLEMS_CAP).map((error) => {
     const where = locate(index, error.componentId);
@@ -862,7 +1004,13 @@ export function requiredProblem(model: RenderComponentModel, path: string): TryP
  * A journey page's heading: its title in the tried form's language (the page's string worded
  * through the tried form's translations at `journeys › <journey> › pages › <page> › title`), else the label of the first component it draws (the journey's own rule), else its id.
  */
-export function pageTitle(page: JourneyPage, locale: string, id: string, runtime?: TriedRuntime, journeyId?: string): string {
+export function pageTitle(
+  page: JourneyPage,
+  locale: string,
+  id: string,
+  runtime?: TriedRuntime,
+  journeyId?: string
+): string {
   // The form's own translations alone: the site's catalog wording is never returned to an assistant.
   const sources = runtime !== undefined ? { translations: runtime.translations?.() } : undefined;
   let title: string | undefined = page.title;
@@ -873,7 +1021,10 @@ export function pageTitle(page: JourneyPage, locale: string, id: string, runtime
     const first = journeyPageFormIds(page)[0];
     const node = first !== undefined ? runtime.componentTree().find(first) : undefined;
     const label = (node?.configuration as { label?: unknown } | undefined)?.label;
-    title = typeof label === "string" && sources !== undefined && node !== undefined ? resolveText(label, addressOf.component(node.id, "label"), locale, sources) : undefined;
+    title =
+      typeof label === "string" && sources !== undefined && node !== undefined
+        ? resolveText(label, addressOf.component(node.id, "label"), locale, sources)
+        : undefined;
   }
   return cutString(title !== undefined && title.trim() !== "" ? title.trim() : id, LABEL_CAP);
 }

@@ -113,7 +113,10 @@ export function componentIdOfPath(root: ComponentNode, path: string): string | u
  * open: the code decides no rule, the step names no component (a formula), or the component has
  * no rule of that kind (a field that is required by its settings, not by a rule).
  */
-export function decidingRuleOf(root: ComponentNode, step: FormTestStepResult): { componentId: string; kind: TestsRuleKind } | undefined {
+export function decidingRuleOf(
+  root: ComponentNode,
+  step: FormTestStepResult
+): { componentId: string; kind: TestsRuleKind } | undefined {
   if (step.code === undefined) {
     return undefined;
   }
@@ -128,7 +131,12 @@ export function decidingRuleOf(root: ComponentNode, step: FormTestStepResult): {
       const record = entry as Record<string, unknown> | null;
       if (record !== null && typeof record === "object" && record["code"] === "rule") {
         errorCode = "rule";
-        path ??= typeof record["path"] === "string" ? record["path"] : typeof record["componentId"] === "string" ? record["componentId"] : undefined;
+        path ??=
+          typeof record["path"] === "string"
+            ? record["path"]
+            : typeof record["componentId"] === "string"
+              ? record["componentId"]
+              : undefined;
         break;
       }
     }

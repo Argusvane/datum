@@ -7,21 +7,34 @@ import {
   kernelIsNumberAnswer,
   type FieldInputState
 } from "../form-engine/core/schema/answer-kinds.js";
-import { DEFAULT_VALIDATION_MESSAGES, resolveValidationMessage } from "../form-engine/core/localization/validation-messages.js";
+import {
+  DEFAULT_VALIDATION_MESSAGES,
+  resolveValidationMessage
+} from "../form-engine/core/localization/validation-messages.js";
 import type { ValidationContext } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { createFieldConstraintsStage, validationCodesRaisedBy } from "../form-engine/validation/core/field-constraints.js";
+import {
+  createFieldConstraintsStage,
+  validationCodesRaisedBy
+} from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../form-engine/validation/wasm/in-process-host.js";
 import {
   PORTABLE_KERNEL_FUNCTIONS,
   kernelRunFieldConstraints,
   runKernel as kernelRun,
   type KernelOutcome
 } from "../form-engine/validation/wasm/portable-kernel.js";
-import { JsonWasmAbi, WasmValidationHost, type WasmSubmissionContext } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import {
+  JsonWasmAbi,
+  WasmValidationHost,
+  type WasmSubmissionContext
+} from "../form-engine/validation/wasm/wasm-validation-host.js";
 import { APPLY_BELOW, applyJourney, presentationRoot } from "./fixtures/presentation-form.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 
@@ -167,16 +180,22 @@ describe("the number and date predicates", () => {
     };
     const stage = createFieldConstraintsStage(root);
     const clientCodes = (values: Record<string, unknown>): string[] =>
-      (stage.validate({ formId: "f", values, locale: "en" }) as { errors: Array<{ componentId?: string; code: string }> }).errors.map(
-        (error) => `${error.componentId}:${error.code}`
-      );
+      (
+        stage.validate({ formId: "f", values, locale: "en" }) as {
+          errors: Array<{ componentId?: string; code: string }>;
+        }
+      ).errors.map((error) => `${error.componentId}:${error.code}`);
     const kernelCodes = (values: Record<string, unknown>): string[] =>
       kernelRunFieldConstraints(root, values, "en").map((error) => `${error.componentId}:${error.code}`);
     for (const [value, passes] of NUMBERS) {
       const values = { amount: value, when: "2026-02-03" };
       const label = `number ${JSON.stringify(value) ?? String(value)}`;
       expect(clientCodes(values), label).toEqual(kernelCodes(values));
-      const empty = value === "" || value === "  " || (typeof value === "number" && !Number.isFinite(value)) || (Array.isArray(value) && value.length === 0);
+      const empty =
+        value === "" ||
+        value === "  " ||
+        (typeof value === "number" && !Number.isFinite(value)) ||
+        (Array.isArray(value) && value.length === 0);
       expect(clientCodes(values), label).toEqual(passes ? [] : empty ? ["amount:required"] : ["amount:number"]);
     }
     for (const [value, passes] of DATES) {
@@ -195,11 +214,24 @@ describe("the number and date predicates", () => {
       children: { content: [{ id: "code", type: "number", configuration: { maxLength: 2, pattern: "[0-9]+" } }] }
     };
     const stage = createFieldConstraintsStage(root);
-    for (const [value, code] of [["abcdef", "number"], ["123", "maxLength"], ["1.", "pattern"], ["12", undefined]] as const) {
-      const client = (stage.validate({ formId: "f", values: { code: value }, locale: "en" }) as { errors: Array<{ code: string }> }).errors;
+    for (const [value, code] of [
+      ["abcdef", "number"],
+      ["123", "maxLength"],
+      ["1.", "pattern"],
+      ["12", undefined]
+    ] as const) {
+      const client = (
+        stage.validate({ formId: "f", values: { code: value }, locale: "en" }) as { errors: Array<{ code: string }> }
+      ).errors;
       const kernel = kernelRunFieldConstraints(root, { code: value }, "en");
-      expect(client.map((error) => error.code), value).toEqual(code === undefined ? [] : [code]);
-      expect(kernel.map((error) => error.code), value).toEqual(code === undefined ? [] : [code]);
+      expect(
+        client.map((error) => error.code),
+        value
+      ).toEqual(code === undefined ? [] : [code]);
+      expect(
+        kernel.map((error) => error.code),
+        value
+      ).toEqual(code === undefined ? [] : [code]);
     }
   });
 });
@@ -210,10 +242,26 @@ function formRoot(children: ComponentNode[]): ComponentNode {
   return { id: "root", type: "form", configuration: {}, children: { content: children } };
 }
 
-type StageError = { code: string; componentId?: string; path?: string; stage: string; source: string; parameters?: Record<string, unknown> };
+type StageError = {
+  code: string;
+  componentId?: string;
+  path?: string;
+  stage: string;
+  source: string;
+  parameters?: Record<string, unknown>;
+};
 
-function stageErrors(root: ComponentNode, values: Record<string, unknown>, inputStates?: ValidationContext["inputStates"]): StageError[] {
-  const context: ValidationContext = { formId: "f", values, locale: "en", ...(inputStates !== undefined ? { inputStates } : {}) };
+function stageErrors(
+  root: ComponentNode,
+  values: Record<string, unknown>,
+  inputStates?: ValidationContext["inputStates"]
+): StageError[] {
+  const context: ValidationContext = {
+    formId: "f",
+    values,
+    locale: "en",
+    ...(inputStates !== undefined ? { inputStates } : {})
+  };
   return (createFieldConstraintsStage(root).validate(context) as { errors: StageError[] }).errors;
 }
 
@@ -233,19 +281,39 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
   });
 
   it("collects every number and date component, constraints or none", () => {
-    expect(stageErrors(formRoot([{ id: "plain", type: "number", configuration: {} }]), { plain: "x" }).map((error) => error.code)).toEqual(["number"]);
+    expect(
+      stageErrors(formRoot([{ id: "plain", type: "number", configuration: {} }]), { plain: "x" }).map(
+        (error) => error.code
+      )
+    ).toEqual(["number"]);
   });
 
   it("says number, marked badInput, for a number box the browser could not read — in place of required, with or without it", () => {
     const states = { age: { badInput: true }, count: { badInput: true } } as const;
     expect(stageErrors(root, { age: "", born: "2026-02-28" }, states)).toEqual([
-      { code: "number", componentId: "age", path: "age", stage: "field-constraints", source: "client", parameters: { badInput: true } },
-      { code: "number", componentId: "count", path: "count", stage: "field-constraints", source: "client", parameters: { badInput: true } }
+      {
+        code: "number",
+        componentId: "age",
+        path: "age",
+        stage: "field-constraints",
+        source: "client",
+        parameters: { badInput: true }
+      },
+      {
+        code: "number",
+        componentId: "count",
+        path: "count",
+        stage: "field-constraints",
+        source: "client",
+        parameters: { badInput: true }
+      }
     ]);
     // An answer there after all: the state says nothing, the answer is judged.
     expect(stageErrors(root, { age: 4, born: "2026-02-28", count: 2 }, states)).toEqual([]);
     // A badInput state on a date (the browser's date box typed in part) says date, marked the same way.
-    expect(stageErrors(root, { born: "" }, { born: { badInput: true } }).map((error) => [error.code, error.parameters])).toEqual([
+    expect(
+      stageErrors(root, { born: "" }, { born: { badInput: true } }).map((error) => [error.code, error.parameters])
+    ).toEqual([
       ["date", { badInput: true }],
       ["required", undefined]
     ]);
@@ -275,18 +343,34 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
     }
     // An optional date typed in part is told too.
     const optional = formRoot([{ id: "when", type: "date", configuration: {} }]);
-    expect(stageErrors(optional, {}, { when: { incomplete: { missing: ["year"] } } }).map((error) => error.code)).toEqual(["dateIncomplete"]);
+    expect(
+      stageErrors(optional, {}, { when: { incomplete: { missing: ["year"] } } }).map((error) => error.code)
+    ).toEqual(["dateIncomplete"]);
     // Every part missing is simply empty; none missing, or not a date, says nothing more.
-    expect(stageErrors(root, { count: 1 }, { born: { incomplete: { missing: ["day", "month", "year"] } } }).map((error) => error.code)).toEqual(["required"]);
-    expect(stageErrors(root, { count: 1 }, { born: { incomplete: { missing: [] } } }).map((error) => error.code)).toEqual(["required"]);
-    expect(stageErrors(root, { born: "2026-01-01" }, { count: { incomplete: { missing: ["year"] } } }).map((error) => error.code)).toEqual(["required"]);
+    expect(
+      stageErrors(root, { count: 1 }, { born: { incomplete: { missing: ["day", "month", "year"] } } }).map(
+        (error) => error.code
+      )
+    ).toEqual(["required"]);
+    expect(
+      stageErrors(root, { count: 1 }, { born: { incomplete: { missing: [] } } }).map((error) => error.code)
+    ).toEqual(["required"]);
+    expect(
+      stageErrors(root, { born: "2026-01-01" }, { count: { incomplete: { missing: ["year"] } } }).map(
+        (error) => error.code
+      )
+    ).toEqual(["required"]);
   });
 
   it("reads the input states by their own keys only", () => {
     const named = formRoot([{ id: "constructor", type: "date", configuration: { required: true } }]);
-    const inherited = Object.create({ constructor: { incomplete: { missing: ["year"] } } }) as ValidationContext["inputStates"];
+    const inherited = Object.create({
+      constructor: { incomplete: { missing: ["year"] } }
+    }) as ValidationContext["inputStates"];
     expect(stageErrors(named, {}, inherited).map((error) => error.code)).toEqual(["required"]);
-    expect(stageErrors(named, {}, { constructor: { incomplete: { missing: ["year" as const] } } }).map((error) => error.code)).toEqual(["dateIncomplete"]);
+    expect(
+      stageErrors(named, {}, { constructor: { incomplete: { missing: ["year" as const] } } }).map((error) => error.code)
+    ).toEqual(["dateIncomplete"]);
   });
 
   it("reads a field of a repeating section entry by entry: the browser and the kernel at each entry's key, a bare key by neither", () => {
@@ -304,22 +388,30 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
         }
       }
     ]);
-    const where = (errors: ReadonlyArray<{ componentId?: string | undefined; code: string; path?: string | undefined }>) =>
-      errors.map((error) => `${error.componentId}:${error.code}@${error.path}`);
+    const where = (
+      errors: ReadonlyArray<{ componentId?: string | undefined; code: string; path?: string | undefined }>
+    ) => errors.map((error) => `${error.componentId}:${error.code}@${error.path}`);
     // An entry's answers are held to the field's checks at the entry's own key.
     const entries = { "items[0].qty": "abc", "items[0].sku": "abc", "items[1].qty": "12", "items[1].sku": "ABC" };
     const expected = ["qty:number@items[0].qty", "sku:pattern@items[0].sku"];
     expect(where(stageErrors(section, entries))).toEqual(expected);
     expect(where(kernelRunFieldConstraints(section, entries, "en"))).toEqual(expected);
-    expect(where(runKernel({ formId: "f", values: entries, locale: "en", form: section }, []).errors)).toEqual(expected);
+    expect(where(runKernel({ formId: "f", values: entries, locale: "en", form: section }, []).errors)).toEqual(
+      expected
+    );
     // The bare keys are no keys the form defines for a section's entries: the kernel strips them (and
     // accepts) or refuses them as unknown, before any check; the browser's stage does not read them.
     const bare = { qty: "abc", sku: "abc" };
     expect(stageErrors(section, bare)).toEqual([]);
     const context = { formId: "f", values: bare, locale: "en", form: section };
     expect(runKernel(context, [])).toEqual({ errors: [], values: {}, index: [] });
-    expect(codes(runKernel({ ...context, unknownFields: "reject" as const }, []).errors)).toEqual(["-:unknown_field", "-:unknown_field"]);
-    expect(runKernel({ ...context, unknownFields: "reject" as const }, []).errors.map((error) => error.parameters?.field)).toEqual(["qty", "sku"]);
+    expect(codes(runKernel({ ...context, unknownFields: "reject" as const }, []).errors)).toEqual([
+      "-:unknown_field",
+      "-:unknown_field"
+    ]);
+    expect(
+      runKernel({ ...context, unknownFields: "reject" as const }, []).errors.map((error) => error.parameters?.field)
+    ).toEqual(["qty", "sku"]);
     // Rows posted whole are the same entries.
     const whole = { items: [{ qty: "abc", sku: "abc" }] };
     expect(where(runKernel({ ...context, values: whole }, []).errors)).toEqual(expected);
@@ -327,8 +419,15 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
 
   it("lists number for a number, date, dateIncomplete and date.year for a date, for the messages editor", () => {
     expect(validationCodesRaisedBy({ id: "n", type: "number", configuration: {} })).toEqual(["number"]);
-    expect(validationCodesRaisedBy({ id: "n", type: "number", configuration: { required: true } })).toEqual(["required", "number"]);
-    expect(validationCodesRaisedBy({ id: "d", type: "date", configuration: {} })).toEqual(["date", "dateIncomplete", "date.year"]);
+    expect(validationCodesRaisedBy({ id: "n", type: "number", configuration: { required: true } })).toEqual([
+      "required",
+      "number"
+    ]);
+    expect(validationCodesRaisedBy({ id: "d", type: "date", configuration: {} })).toEqual([
+      "date",
+      "dateIncomplete",
+      "date.year"
+    ]);
     expect(validationCodesRaisedBy(root)).toEqual(["required", "number", "date", "dateIncomplete", "date.year"]);
     expect(validationCodesRaisedBy({ id: "t", type: "text", configuration: {} })).toEqual([]);
   });
@@ -338,9 +437,13 @@ describe("the field-constraints stage: number, date and dateIncomplete", () => {
     expect(DEFAULT_VALIDATION_MESSAGES.date).toBe("Enter a real date");
     expect(DEFAULT_VALIDATION_MESSAGES.dateIncomplete).toBe("Enter a complete date");
     expect(resolveValidationMessage({ code: "number" }, undefined, "en")).toBe("Enter a number");
-    expect(resolveValidationMessage({ code: "dateIncomplete", parameters: { missing: "year" } }, { dateIncomplete: "The date must include a {missing}" }, "en")).toBe(
-      "The date must include a year"
-    );
+    expect(
+      resolveValidationMessage(
+        { code: "dateIncomplete", parameters: { missing: "year" } },
+        { dateIncomplete: "The date must include a {missing}" },
+        "en"
+      )
+    ).toBe("The date must include a year");
     // `required` has a sentence of its own, so no core code shows bare.
     expect(resolveValidationMessage({ code: "required" }, undefined, "en")).toBe(DEFAULT_VALIDATION_MESSAGES.required);
   });
@@ -354,7 +457,13 @@ const ENVELOPE = {
 };
 
 function definitionOf(children: ComponentNode[], journey?: FormDefinition["journey"]): FormDefinition {
-  return { id: "validity", version: "1.0.0", schemaVersion: "1.0.0", root: formRoot(children), ...(journey ? { journey } : {}) };
+  return {
+    id: "validity",
+    version: "1.0.0",
+    schemaVersion: "1.0.0",
+    root: formRoot(children),
+    ...(journey ? { journey } : {})
+  };
 }
 
 function codes(errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] {
@@ -374,7 +483,9 @@ function browser(form: FormDefinition, sandboxed: boolean, spy?: (context: Valid
     submissionModes: modes(),
     validationPipeline: new ValidationPipeline([
       createFieldConstraintsStage(form.root),
-      ...(spy ? [{ id: "spy", version: "1", validate: (context: ValidationContext) => (spy(context), { errors: [] }) }] : [])
+      ...(spy
+        ? [{ id: "spy", version: "1", validate: (context: ValidationContext) => (spy(context), { errors: [] }) }]
+        : [])
     ]),
     ...(sandboxed ? { wasmValidationHost: createInProcessWasmValidationHost([]) } : {})
   });
@@ -420,7 +531,10 @@ describe("FormRuntime input states", () => {
     runtime.setInputState("born", { incomplete: { missing: ["month", "year"] } });
     runtime.setInputState("age", { badInput: true });
     const errors = await runtime.validate();
-    expect(seen[1]?.inputStates).toEqual({ born: { incomplete: { missing: ["month", "year"] } }, age: { badInput: true } });
+    expect(seen[1]?.inputStates).toEqual({
+      born: { incomplete: { missing: ["month", "year"] } },
+      age: { badInput: true }
+    });
     expect(codes(errors)).toEqual(["age:number", "born:dateIncomplete"]);
     // Neither a draft's values nor the envelope carries them.
     const sent = await runtime.submit("send", ENVELOPE);
@@ -437,7 +551,11 @@ describe("FormRuntime input states", () => {
       requiredComponents: { age: true },
       inputStates: { born: { incomplete: { missing: ["year"] } } }
     } as WasmSubmissionContext;
-    expect(JSON.parse(abi.serializeContext(context, WasmValidationHost.STRICT_POLICY))).toEqual({ formId: "f", values: {}, form: JSON.parse(JSON.stringify(MIXED.root)) });
+    expect(JSON.parse(abi.serializeContext(context, WasmValidationHost.STRICT_POLICY))).toEqual({
+      formId: "f",
+      values: {},
+      form: JSON.parse(JSON.stringify(MIXED.root))
+    });
 
     // And the sandbox a browser runs is handed none: its verdict is the envelope's.
     const requests: string[] = [];
@@ -446,7 +564,10 @@ describe("FormRuntime input states", () => {
       submissionModes: modes(),
       validationPipeline: new ValidationPipeline([]),
       wasmValidationHost: new WasmValidationHost([], {
-        instance: { abiVersion: inner.abiVersion, run: (payload: string) => (requests.push(payload), inner.run(payload)) }
+        instance: {
+          abiVersion: inner.abiVersion,
+          run: (payload: string) => (requests.push(payload), inner.run(payload))
+        }
       })
     });
     runtime.setInputState("born", { incomplete: { missing: ["year"] } });
@@ -503,7 +624,10 @@ describe("FormRuntime input states", () => {
     misshapen.setValue("born", "2026-02-31");
     const refused = await misshapen.submit("submit", ENVELOPE);
     expect(codes(refused.errors)).toEqual(["age:number", "born:date"]);
-    const server = runKernel({ formId: "validity", values: { shown: false, age: "abc", born: "2026-02-31" }, locale: "en", form: form.root }, []);
+    const server = runKernel(
+      { formId: "validity", values: { shown: false, age: "abc", born: "2026-02-31" }, locale: "en", form: form.root },
+      []
+    );
     expect(codes(server.errors)).toEqual(["age:number", "born:date"]);
 
     // Hidden and empty, whatever its control said: nothing to hold to a shape.
@@ -537,7 +661,15 @@ describe("FormRuntime input states", () => {
     expect(codes(submitted.errors)).toEqual([]);
     expect(submitted.accepted).toBe(true);
     // The server's verdict over what was sent is the same.
-    const server = runKernel({ formId: "validity", values: submitted.canonicalSubmission?.submission.values ?? {}, locale: "en", form: form.root }, []);
+    const server = runKernel(
+      {
+        formId: "validity",
+        values: submitted.canonicalSubmission?.submission.values ?? {},
+        locale: "en",
+        form: form.root
+      },
+      []
+    );
     expect(server.errors).toEqual([]);
   });
 });
@@ -559,7 +691,13 @@ async function everySide(
   form: FormDefinition,
   answers: Record<string, unknown>,
   states: Record<string, FieldInputState> = {}
-): Promise<{ alone: Verdict; sandboxed: Verdict; server: Verdict; sent: Record<string, unknown>; outcome: KernelOutcome }> {
+): Promise<{
+  alone: Verdict;
+  sandboxed: Verdict;
+  server: Verdict;
+  sent: Record<string, unknown>;
+  outcome: KernelOutcome;
+}> {
   const run = async (sandboxed: boolean, mode: "submit" | "send") => {
     const runtime = browser(form, sandboxed);
     for (const [key, value] of Object.entries(answers)) {
@@ -572,11 +710,16 @@ async function everySide(
   };
   const alone = await run(false, "submit");
   const sandboxed = await run(true, "submit");
-  const sent = (sandboxed.accepted ? sandboxed : await run(true, "send")).canonicalSubmission?.submission.values as Record<string, unknown>;
+  const sent = (sandboxed.accepted ? sandboxed : await run(true, "send")).canonicalSubmission?.submission
+    .values as Record<string, unknown>;
   const context = { formId: form.id, values: sent, locale: "en", form: form.root };
   const outcome = runKernel(context, []);
   const abi = new JsonWasmAbi();
-  const crossed = abi.deserializeOutcome(new InProcessWasmHostAdapter().instantiate([], abi).run(abi.serializeContext(context, WasmValidationHost.STRICT_POLICY)) as string);
+  const crossed = abi.deserializeOutcome(
+    new InProcessWasmHostAdapter()
+      .instantiate([], abi)
+      .run(abi.serializeContext(context, WasmValidationHost.STRICT_POLICY)) as string
+  );
   expect(crossed).toEqual(JSON.parse(JSON.stringify(outcome)));
   const raw = runKernel({ ...context, values: answers }, []);
   expect(codes(raw.errors)).toEqual(codes(outcome.errors));
@@ -597,7 +740,9 @@ describe("number and date parity on every side", () => {
     expect(sides.alone).toEqual(refused);
     expect(sides.sandboxed).toEqual(refused);
     expect(sides.server).toEqual(refused);
-    expect(sides.outcome.errors.every((error) => error.source === "wasm" && error.stage === "field-constraints")).toBe(true);
+    expect(sides.outcome.errors.every((error) => error.source === "wasm" && error.stage === "field-constraints")).toBe(
+      true
+    );
   });
 
   it("accepts numeric strings and real dates everywhere, unchanged", async () => {
@@ -614,7 +759,10 @@ describe("number and date parity on every side", () => {
   });
 
   it("the client-only states: the browser says more, the server over the same envelope says required or nothing", async () => {
-    const states: Record<string, FieldInputState> = { age: { badInput: true }, born: { incomplete: { missing: ["day"] } } };
+    const states: Record<string, FieldInputState> = {
+      age: { badInput: true },
+      born: { incomplete: { missing: ["day"] } }
+    };
     const sides = await everySide(MIXED, {}, states);
     expect(sides.alone).toEqual({ accepted: false, errors: ["age:number", "born:dateIncomplete"] });
     expect(sides.sandboxed).toEqual(sides.alone);
@@ -635,17 +783,45 @@ describe("number and date parity on every side", () => {
     const journey = applyJourney();
     const honest = runKernel({ formId: "presentation", values: APPLY_BELOW, locale: "en", form: root, journey }, []);
     expect(honest.errors).toEqual([]);
-    const forged = runKernel({ formId: "presentation", values: { ...APPLY_BELOW, annual_income: "lots" }, locale: "en", form: root, journey }, []);
-    expect(forged.errors).toEqual([{ code: "number", componentId: "annual_income", path: "annual_income", stage: "field-constraints", source: "wasm" }]);
+    const forged = runKernel(
+      { formId: "presentation", values: { ...APPLY_BELOW, annual_income: "lots" }, locale: "en", form: root, journey },
+      []
+    );
+    expect(forged.errors).toEqual([
+      {
+        code: "number",
+        componentId: "annual_income",
+        path: "annual_income",
+        stage: "field-constraints",
+        source: "wasm"
+      }
+    ]);
     expect(forged.values).toBeUndefined();
     // Still listed as worked out in the browser: judged, not reproduced.
     expect(forged.clientDerived).toEqual(["annual_income"]);
     // A numeric string passes as the number it spells.
-    expect(runKernel({ formId: "presentation", values: { ...APPLY_BELOW, annual_income: "36000" }, locale: "en", form: root, journey }, []).errors).toEqual([]);
+    expect(
+      runKernel(
+        {
+          formId: "presentation",
+          values: { ...APPLY_BELOW, annual_income: "36000" },
+          locale: "en",
+          form: root,
+          journey
+        },
+        []
+      ).errors
+    ).toEqual([]);
   });
 
   it("holds a presentation's own number field to its kind in the browser's own-field stage", async () => {
-    const form: FormDefinition = { id: "presentation", version: "1.0.0", schemaVersion: "1.0.0", root: presentationRoot(), journey: { journeys: [applyJourney()] } };
+    const form: FormDefinition = {
+      id: "presentation",
+      version: "1.0.0",
+      schemaVersion: "1.0.0",
+      root: presentationRoot(),
+      journey: { journeys: [applyJourney()] }
+    };
     const runtime = browser(form, false);
     runtime.setValue(runtime.presentationValuePathOf("work_email") as string, "ada@example.org");
     runtime.setValue("@apply.m1", "12 kg");
@@ -679,8 +855,47 @@ function patternIsDateAnswer(value: unknown): boolean {
 }
 
 describe("kernelIsDateAnswer by character codes", () => {
-  const years = ["0000", "0001", "0004", "0100", "0400", "1900", "2000", "2023", "2024", "2100", "9999", "٢٠٢٤", "２０２４", "20e4", "２024", "202", "20240"];
-  const months = ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "1", "١٢", "-1", " 1", "1 ", "0a"];
+  const years = [
+    "0000",
+    "0001",
+    "0004",
+    "0100",
+    "0400",
+    "1900",
+    "2000",
+    "2023",
+    "2024",
+    "2100",
+    "9999",
+    "٢٠٢٤",
+    "２０２４",
+    "20e4",
+    "２024",
+    "202",
+    "20240"
+  ];
+  const months = [
+    "00",
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06",
+    "07",
+    "08",
+    "09",
+    "10",
+    "11",
+    "12",
+    "13",
+    "1",
+    "١٢",
+    "-1",
+    " 1",
+    "1 ",
+    "0a"
+  ];
   const days = ["00", "01", "28", "29", "30", "31", "32", "3", "٠١", "1 ", "+1", "0x"];
 
   it("accepts and refuses exactly what the pattern did, over years, months, days and separators", () => {
@@ -715,7 +930,15 @@ describe("kernelIsDateAnswer by character codes", () => {
   });
 
   it("refuses digits of other scripts, stray whitespace, a trailing newline and anything but a text", () => {
-    for (const value of ["٢٠٢٤-٠٢-٠١", "２０２４-０２-０１", "2024-02-01\n", "\n2024-02-01", "2024-02-01 ", "2024-02-0１", "2024-02-01\u0000"]) {
+    for (const value of [
+      "٢٠٢٤-٠٢-٠١",
+      "２０２４-０２-０１",
+      "2024-02-01\n",
+      "\n2024-02-01",
+      "2024-02-01 ",
+      "2024-02-0１",
+      "2024-02-01\u0000"
+    ]) {
       expect(kernelIsDateAnswer(value), JSON.stringify(value)).toBe(false);
       expect(patternIsDateAnswer(value), JSON.stringify(value)).toBe(false);
     }

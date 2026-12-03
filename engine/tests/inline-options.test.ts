@@ -73,9 +73,13 @@ describe("inline options — reading", () => {
       { value: "yes", label: "Oui" },
       { value: "no", label: "Non merci" }
     ]);
-    expect(resolveInlineOptionItems(YES_NO, "answer", "de", { translations: FRENCH }).map((item) => item.label)).toEqual(["Yes", "No"]);
+    expect(
+      resolveInlineOptionItems(YES_NO, "answer", "de", { translations: FRENCH }).map((item) => item.label)
+    ).toEqual(["Yes", "No"]);
     // Another component's translations are not this one's.
-    expect(resolveInlineOptionItems(YES_NO, "other", "fr-CA", { translations: FRENCH }).map((item) => item.label)).toEqual(["Yes", "No"]);
+    expect(
+      resolveInlineOptionItems(YES_NO, "other", "fr-CA", { translations: FRENCH }).map((item) => item.label)
+    ).toEqual(["Yes", "No"]);
   });
 
   it("keeps a translation on its option when the list is reordered", () => {
@@ -92,9 +96,11 @@ describe("inline options — reading", () => {
       component: { id: "answer", type: "radio", configuration: {} }
     });
     expect(contribution?.fields?.[0]).toMatchObject({ type: "options-editor", propertyPath: "options" });
-    expect(createInlineOptionsCapability({ propertyPath: "choices" }).configureEditor?.({
-      component: { id: "answer", type: "radio", configuration: {} }
-    })?.fields?.[0]?.propertyPath).toBe("choices");
+    expect(
+      createInlineOptionsCapability({ propertyPath: "choices" }).configureEditor?.({
+        component: { id: "answer", type: "radio", configuration: {} }
+      })?.fields?.[0]?.propertyPath
+    ).toBe("choices");
   });
 });
 
@@ -169,7 +175,15 @@ describe("inline options — resolution", () => {
       }
     };
     const options = Object.fromEntries(
-      ["one", "two", "three"].map((id) => [id, { options: { yes: { label: { text: "Oui", source: sourceHash("Yes") } }, no: { label: { text: "Non", source: sourceHash("No") } } } }])
+      ["one", "two", "three"].map((id) => [
+        id,
+        {
+          options: {
+            yes: { label: { text: "Oui", source: sourceHash("Yes") } },
+            no: { label: { text: "Non", source: sourceHash("No") } }
+          }
+        }
+      ])
     );
     const html = (await markupOf(root, { locale: "fr-CA", translations: { "fr-CA": { components: options } } })).html;
     expect(html).toContain('<option value="yes">Oui</option>');
@@ -203,7 +217,13 @@ describe("inline options — descriptions", () => {
       { value: "none", label: "None" }
     ]);
     const translations: FormTranslations = {
-      "fr-CA": { components: { kind: { options: { business: { description: { text: "Pour une entreprise", source: sourceHash("For a company") } } } } } }
+      "fr-CA": {
+        components: {
+          kind: {
+            options: { business: { description: { text: "Pour une entreprise", source: sourceHash("For a company") } } }
+          }
+        }
+      }
     };
     expect(resolveInlineOptionItems(options, "kind", "fr-CA", { translations })).toEqual([
       { value: "business", label: "Business", description: "Pour une entreprise" },

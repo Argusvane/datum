@@ -12,13 +12,16 @@ import { languagesController } from "./fixtures/builder-languages.js";
 
 const TWO = { supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }], defaultLocale: "en" };
 
-const codes = (ctrl: BuilderController): string[] => (ctrl.localization()?.supportedLocales ?? []).map((entry) => (typeof entry === "string" ? entry : entry.code));
+const codes = (ctrl: BuilderController): string[] =>
+  (ctrl.localization()?.supportedLocales ?? []).map((entry) => (typeof entry === "string" ? entry : entry.code));
 
 /** What the Languages workspace does for Add and Remove: one committed action per language that differs from `next`. */
 function apply(ctrl: BuilderController, next: typeof TWO): boolean {
   const wanted = next.supportedLocales.map((entry) => entry.code);
   const have = codes(ctrl);
-  const removed = have.filter((code) => !wanted.includes(code)).map((code) => ctrl.localizationActions.removeLocale(code));
+  const removed = have
+    .filter((code) => !wanted.includes(code))
+    .map((code) => ctrl.localizationActions.removeLocale(code));
   const added = wanted.filter((code) => !have.includes(code)).map((code) => ctrl.localizationActions.addLocale(code));
   return [...removed, ...added].every(Boolean);
 }
@@ -100,7 +103,10 @@ describe("language edits in the history", () => {
 
   it("keeps the silent write a mode makes to mirror the form's languages out of the history", () => {
     const ctrl = languagesController(TWO);
-    ctrl.setLocalization({ ...TWO, supportedLocales: [...TWO.supportedLocales, { code: "es" } as never] }, { silent: true });
+    ctrl.setLocalization(
+      { ...TWO, supportedLocales: [...TWO.supportedLocales, { code: "es" } as never] },
+      { silent: true }
+    );
     expect(codes(ctrl)).toEqual(["en", "fr", "es"]);
     expect(ctrl.canUndo()).toBe(false);
   });

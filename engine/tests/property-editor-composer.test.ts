@@ -47,10 +47,7 @@ describe("property editor composer", () => {
       ]
     });
 
-    expect(composed?.fields.map((f) => f.id)).toEqual([
-      "required-field",
-      "component-field"
-    ]);
+    expect(composed?.fields.map((f) => f.id)).toEqual(["required-field", "component-field"]);
   });
 
   it("replaces generated editor in replace mode", () => {

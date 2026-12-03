@@ -29,7 +29,14 @@ import { scalarText } from "../core/scalar-text.js";
 import type { PdfSignatureSettings } from "./pdf-abi.js";
 import type { PdfDocumentAttachment, PdfDocumentConformance, PdfWarning } from "./pdf-document.js";
 import type { PdfThemeColors, PdfTypography } from "./pdf-theme.js";
-import { PdfModelIndex, formatPdfPlainValue, formatPdfValue, isMaskedPdfAnswer, stripAnswerBidi, type PdfValueTexts } from "./pdf-values.js";
+import {
+  PdfModelIndex,
+  formatPdfPlainValue,
+  formatPdfValue,
+  isMaskedPdfAnswer,
+  stripAnswerBidi,
+  type PdfValueTexts
+} from "./pdf-values.js";
 import { PDF_ANSWER_MASK } from "./standard-renditions.js";
 import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText } from "./template-text.js";
 
@@ -76,7 +83,9 @@ export const DEFAULT_TEMPLATE_FILL_OPTIONS: Required<PdfTemplateFillOptions> = {
   appearances: "regenerate"
 };
 
-export function resolveTemplateFillOptions(options: PdfTemplateFillOptions | undefined): Required<PdfTemplateFillOptions> {
+export function resolveTemplateFillOptions(
+  options: PdfTemplateFillOptions | undefined
+): Required<PdfTemplateFillOptions> {
   return {
     flatten: options?.flatten === true,
     readOnly: options?.readOnly === true,
@@ -171,7 +180,9 @@ class ValueTranslator {
       return this.map.has(key) ? mapped : value;
     }
     if (Array.isArray(value)) {
-      return value.map((entry) => (typeof entry === "string" || typeof entry === "number" ? this.text(String(entry)) : entry));
+      return value.map((entry) =>
+        typeof entry === "string" || typeof entry === "number" ? this.text(String(entry)) : entry
+      );
     }
     if (typeof value === "object") {
       // A `checkboxes` answer: the picked keys are the answers. Only they are carried, translated
@@ -210,7 +221,12 @@ function componentValue(
     // answer is on when it is, or contains, the checked value.
     const on = boolean
       ? raw === true || raw === "true"
-      : (Array.isArray(raw) ? raw.map(scalarText) : raw === undefined || raw === null ? [] : [scalarText(raw)]).includes(mapping.checkedValue);
+      : (Array.isArray(raw)
+          ? raw.map(scalarText)
+          : raw === undefined || raw === null
+            ? []
+            : [scalarText(raw)]
+        ).includes(mapping.checkedValue);
     return on ? mapping.checkedValue : false;
   }
   // An answer's text never carries the direction controls of `stripAnswerBidi`, in a list, a
@@ -310,7 +326,10 @@ function resolveBinding(
       break;
     }
     case "template": {
-      const text = resolveText(source.text, textAddress, context.locale, { translations: context.translations, catalog: context.translationCatalog });
+      const text = resolveText(source.text, textAddress, context.locale, {
+        translations: context.translations,
+        catalog: context.translationCatalog
+      });
       const rendered = renderTemplateText(text, {
         ...ruleContext(context),
         // A placeholder names a component by id, by value path or by an entry's indexed path
@@ -332,16 +351,23 @@ function resolveBinding(
       // The render model compiles the layout first, so a formula string has become a tree by
       // here; a direct caller's string is parsed on the spot, and one the parser rejects
       // prints blank with a word, as it does under the render model's `warn` policy.
-      const expression = pdfRuleExpression(source.expression, context.functions ? Object.keys(context.functions) : undefined);
+      const expression = pdfRuleExpression(
+        source.expression,
+        context.functions ? Object.keys(context.functions) : undefined
+      );
       if (expression === undefined) {
-        warnings.push({ code: "formula.invalid", message: `${subject} has an expression source that could not be read; it prints blank.` });
+        warnings.push({
+          code: "formula.invalid",
+          message: `${subject} has an expression source that could not be read; it prints blank.`
+        });
         break;
       }
       value = evaluateTemplateExpression(expression, ruleContext(context));
       break;
     }
     case "literal": {
-      value = source.value === null ? null : typeof source.value === "boolean" ? source.value : scalarText(source.value);
+      value =
+        source.value === null ? null : typeof source.value === "boolean" ? source.value : scalarText(source.value);
       break;
     }
     default:
@@ -384,13 +410,25 @@ export function resolveFieldMappings(
   };
   for (const mapping of layout.fields) {
     // A fill text is worded under the layout by the mapping's PDF field: `pdf › layout › fields › field › text`.
-    values[mapping.pdfField] = resolveBinding(mapping, `Field "${mapping.pdfField}"`, pdfFillTextAddress(layout.id, "fields", mapping.pdfField), context, warnings);
+    values[mapping.pdfField] = resolveBinding(
+      mapping,
+      `Field "${mapping.pdfField}"`,
+      pdfFillTextAddress(layout.id, "fields", mapping.pdfField),
+      context,
+      warnings
+    );
   }
   const areaList = layout.areas ?? [];
   // Resolved together: a name taken from a label is made unique among the areas.
   const areaFields = resolvePdfAreaFields(areaList);
   areaList.forEach((area, index) => {
-    const value = resolveBinding(area, `Area "${area.label ?? area.id}"`, pdfFillTextAddress(layout.id, "areas", area.id), context, warnings);
+    const value = resolveBinding(
+      area,
+      `Area "${area.label ?? area.id}"`,
+      pdfFillTextAddress(layout.id, "areas", area.id),
+      context,
+      warnings
+    );
     const field = areaFields[index];
     areas.push({
       id: area.id,

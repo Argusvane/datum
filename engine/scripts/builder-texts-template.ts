@@ -26,8 +26,21 @@ import { MOVE_EN } from "../form-engine/builder/drag-drop/move-texts-en.js";
 import { AGENT_EN } from "../form-engine/agent/builder/agent-texts-en.js";
 
 export const ALL_BUILDER_TABLES: readonly Record<string, string>[] = [
-  CORE_EN, JOURNEY_EN, JOURNEY_MAP_EN, JOURNEY_PREVIEW_EN, JOURNEY_AUTHORING_EN, DATA_EN,
-  LANGUAGES_EN, LOGIC_EN, OVERVIEW_EN, PALETTE_EN, FORMULA_EN, TRY_EN, PDF_EN, MOVE_EN, AGENT_EN
+  CORE_EN,
+  JOURNEY_EN,
+  JOURNEY_MAP_EN,
+  JOURNEY_PREVIEW_EN,
+  JOURNEY_AUTHORING_EN,
+  DATA_EN,
+  LANGUAGES_EN,
+  LOGIC_EN,
+  OVERVIEW_EN,
+  PALETTE_EN,
+  FORMULA_EN,
+  TRY_EN,
+  PDF_EN,
+  MOVE_EN,
+  AGENT_EN
 ];
 
 /** `{ [locale]: { key: English } }` over the union of all tables, keys sorted. */

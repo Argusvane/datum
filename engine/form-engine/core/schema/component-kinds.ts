@@ -111,7 +111,13 @@ export function kernelIsKindBase(base: unknown): boolean {
 
 /** The own entry the definition's `kinds` map gives `type`, read tolerantly; `undefined` for none (an engine type has none). */
 export function kernelKindEntry(type: string, kinds: unknown): unknown {
-  if (kinds === undefined || kinds === null || typeof kinds !== "object" || Array.isArray(kinds) || kernelIsEngineType(type)) {
+  if (
+    kinds === undefined ||
+    kinds === null ||
+    typeof kinds !== "object" ||
+    Array.isArray(kinds) ||
+    kernelIsEngineType(type)
+  ) {
     return undefined;
   }
   if (!Object.prototype.hasOwnProperty.call(kinds, type)) {

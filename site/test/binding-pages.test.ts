@@ -1,15 +1,42 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error the spec is a plain module shared with the copy script
-import { BINDING_ASSETS, NOT_SERVED_FONTS, PACKAGE_NOTICES, REFERENCE_BINDINGS } from "../scripts/binding-assets-spec.mjs";
+import {
+  BINDING_ASSETS,
+  NOT_SERVED_FONTS,
+  PACKAGE_NOTICES,
+  REFERENCE_BINDINGS
+  // @ts-expect-error the spec is a plain module shared with the copy script
+} from "../scripts/binding-assets-spec.mjs";
 // @ts-expect-error a plain module shared with the copy scripts
 import { scanPublished } from "../scripts/published-scan.mjs";
 import facts from "../src/binding-facts.json";
 import { AXE_VERSION, datumNumbers, numbersOf, referenceBindings, scriptFile } from "../src/bindings";
-import { NON_AFFILIATION, behaviourLine, cardEqualityLine, cardPicturesLine, conformanceLine, equalityLine, knownLines, networkCardLine, networkDetail, pageOf, sizeLine, snippet } from "../src/render-bindings";
+import {
+  NON_AFFILIATION,
+  behaviourLine,
+  cardEqualityLine,
+  cardPicturesLine,
+  conformanceLine,
+  equalityLine,
+  knownLines,
+  networkCardLine,
+  networkDetail,
+  pageOf,
+  sizeLine,
+  snippet
+} from "../src/render-bindings";
 
 // The binding pages: Datum's own theme beside the eight reference bindings. What they print is what
 // kit:check measured (src/binding-facts.json), held here to the packages so it cannot drift; what
@@ -48,7 +75,14 @@ describe("binding pages", () => {
   });
 
   it("links every page's nav to the bindings, with the Developers entry standing for all of them", () => {
-    for (const file of ["index.html", "features.html", "partners.html", "bindings.html", "binding-datum.html", ...ids.map((id) => `binding-${id}.html`)]) {
+    for (const file of [
+      "index.html",
+      "features.html",
+      "partners.html",
+      "bindings.html",
+      "binding-datum.html",
+      ...ids.map((id) => `binding-${id}.html`)
+    ]) {
       expect(read(file), file).toContain('data-pages="bindings.html binding-*">Examples<');
     }
   });
@@ -73,7 +107,9 @@ describe("the measured numbers", () => {
       // Known cases: every one has a reason, the reasons are the ones counted, and the page words them.
       const defects = numbers.knownDefects ?? [];
       expect(defects.filter((defect) => defect.suite === "behaviour").length, id).toBe(numbers.behaviour.known ?? 0);
-      expect(defects.filter((defect) => defect.suite === "conformance").length, id).toBe(numbers.conformance.known ?? 0);
+      expect(defects.filter((defect) => defect.suite === "conformance").length, id).toBe(
+        numbers.conformance.known ?? 0
+      );
       for (const defect of defects) expect(defect.reason.trim().length, `${id} ${defect.case}`).toBeGreaterThan(20);
       expect(knownLines(numbers).length, id).toBe(defects.length);
     }
@@ -94,7 +130,9 @@ describe("the measured numbers", () => {
 
   it("words them from the data", () => {
     const gcds = numbersOf("gcds");
-    expect(equalityLine(gcds)).toBe(`${gcds.equality.pass} of ${gcds.equality.pass + gcds.equality.fail} cases (${gcds.equality.tier1} against the design system's own markup, ${gcds.equality.tier2} against the binding's own pictures)`);
+    expect(equalityLine(gcds)).toBe(
+      `${gcds.equality.pass} of ${gcds.equality.pass + gcds.equality.fail} cases (${gcds.equality.tier1} against the design system's own markup, ${gcds.equality.tier2} against the binding's own pictures)`
+    );
     expect(sizeLine(gcds)).toBe(`${gcds.gzipKb} KB gzip of a ${gcds.budgetKb} KB budget`);
     const { pass, fail, skip, pending } = gcds.conformance;
     expect(conformanceLine(gcds)).toBe(`${pass} pass, ${fail} fail, ${skip} skipped, ${pending} pending`);
@@ -109,7 +147,9 @@ describe("the measured numbers", () => {
     expect(knownLines(fluent)[0]).toMatch(/^MV-01 \(behaviour\): Fluent's own fluent-field throws/);
     expect(knownLines(numbersOf("gcds"))).toEqual([]);
     // The page prints the note and the list under the numbers.
-    expect(read("src/render-bindings.ts")).toContain('top.append(el("p", "binding-note", KNOWN_NOTE), list(knownLinesOf))');
+    expect(read("src/render-bindings.ts")).toContain(
+      'top.append(el("p", "binding-note", KNOWN_NOTE), list(knownLinesOf))'
+    );
   });
 
   it("puts on the index card only the tier-1 cases as equality, and the tier-2 pictures in their own row", () => {
@@ -117,8 +157,12 @@ describe("the measured numbers", () => {
       const { tier1, tier1Pass, tier2, pass } = numbersOf(binding.id).equality;
       expect(tier1Pass, binding.id).toBeLessThanOrEqual(tier1);
       expect(tier1Pass, binding.id).toBeLessThanOrEqual(pass);
-      expect(cardEqualityLine(binding.name, numbersOf(binding.id))).toBe(`${tier1Pass} of ${tier1} against ${binding.name} markup`);
-      expect(cardPicturesLine(numbersOf(binding.id))).toBe(tier2 === 0 ? "None" : `${tier2} against the binding's own pictures`);
+      expect(cardEqualityLine(binding.name, numbersOf(binding.id))).toBe(
+        `${tier1Pass} of ${tier1} against ${binding.name} markup`
+      );
+      expect(cardPicturesLine(numbersOf(binding.id))).toBe(
+        tier2 === 0 ? "None" : `${tier2} against the binding's own pictures`
+      );
     }
     // GCDS has as many tier-2 pictures as tier-1 cases: the card says 12 of 12, not 24 of 24.
     expect(cardEqualityLine("GC Design System", numbersOf("gcds"))).toBe("12 of 12 against GC Design System markup");
@@ -163,23 +207,34 @@ describe("the design-system files the pages publish", () => {
   it("covers every file a binding's binding-check.json names, and every host file the page lists", () => {
     for (const binding of referenceBindings) {
       const check = json(join(root, "bindings", binding.id, "binding-check.json"));
-      const named: string[] = [...(check.stylesheets ?? []), ...(check.scripts ?? [])].map((item: string | { url: string }) => published(typeof item === "string" ? item : item.url));
+      const named: string[] = [...(check.stylesheets ?? []), ...(check.scripts ?? [])].map(
+        (item: string | { url: string }) => published(typeof item === "string" ? item : item.url)
+      );
       const spec = BINDING_ASSETS[binding.id];
       expect(spec, binding.id).toBeDefined();
-      const covered = (file: string): boolean => spec.vendor.some((item: { from: string }) => file === published(item.from) || file.startsWith(`${published(item.from)}/`));
+      const covered = (file: string): boolean =>
+        spec.vendor.some(
+          (item: { from: string }) => file === published(item.from) || file.startsWith(`${published(item.from)}/`)
+        );
       for (const file of named) expect(covered(file), `${binding.id}: ${file}`).toBe(true);
       const names = named.map((file) => file.split("/").pop());
-      for (const file of [...binding.host.stylesheets, ...binding.host.scripts.map(scriptFile)]) expect(names, `${binding.id}: ${file}`).toContain(file);
+      for (const file of [...binding.host.stylesheets, ...binding.host.scripts.map(scriptFile)])
+        expect(names, `${binding.id}: ${file}`).toContain(file);
       // A classic script and the attributes its design system reads from its own element reach the snippet as binding-check.json gives them.
       for (const item of check.scripts ?? []) {
         const url = typeof item === "string" ? item : item.url;
         const listed = binding.host.scripts.find((script) => scriptFile(script) === url.split("/").pop());
         const classic = typeof item === "object" && item.classic === true;
         expect(typeof listed === "object" && listed.classic === true, `${binding.id}: ${url} classic`).toBe(classic);
-        expect(Object.keys((typeof listed === "object" && listed.attributes) || {}).sort(), `${binding.id}: ${url} attributes`).toEqual(Object.keys((typeof item === "object" && item.attributes) || {}).sort());
+        expect(
+          Object.keys((typeof listed === "object" && listed.attributes) || {}).sort(),
+          `${binding.id}: ${url} attributes`
+        ).toEqual(Object.keys((typeof item === "object" && item.attributes) || {}).sort());
         const code = snippet(binding);
-        if (classic) expect(code, binding.id).toContain(`{ url: "/design-system/${scriptFile(listed!)}", classic: true`);
-        for (const key of Object.keys((typeof item === "object" && item.attributes) || {})) expect(code, `${binding.id}: ${key}`).toContain(`"${key}": "/design-system`);
+        if (classic)
+          expect(code, binding.id).toContain(`{ url: "/design-system/${scriptFile(listed!)}", classic: true`);
+        for (const key of Object.keys((typeof item === "object" && item.attributes) || {}))
+          expect(code, `${binding.id}: ${key}`).toContain(`"${key}": "/design-system`);
       }
       expect(binding.host.stylesheets.length + binding.host.scripts.length, binding.id).toBe(named.length);
     }
@@ -188,19 +243,38 @@ describe("the design-system files the pages publish", () => {
   it("notices each package a binding page publishes, and no GC Design System font package: no page vendors one", () => {
     expect(PACKAGE_NOTICES["gcds-components-1.7.0"]).toContain("Not published");
     expect(Object.keys(PACKAGE_NOTICES)).not.toContain("gcds-fonts-1.1.1");
-    for (const spec of Object.values(BINDING_ASSETS) as Array<{ notices: Record<string, string> }>) expect(Object.keys(spec.notices)).not.toContain("gcds-fonts-1.1.1");
+    for (const spec of Object.values(BINDING_ASSETS) as Array<{ notices: Record<string, string> }>)
+      expect(Object.keys(spec.notices)).not.toContain("gcds-fonts-1.1.1");
   });
 
   it("never copies GDS Transport: the GOV.UK entry takes the stylesheet and one script, redacts the faces, and the page says the fallback", () => {
     expect(NOT_SERVED_FONTS.govuk).toBe("GDS Transport");
     const spec = BINDING_ASSETS.govuk;
-    expect(spec.vendor.map((item: { from: string }) => item.from)).toEqual(["node_modules/govuk-frontend-6.6.0/dist/govuk/govuk-frontend.min.css", "node_modules/govuk-frontend-6.6.0/dist/govuk/all.bundle.js"]);
+    expect(spec.vendor.map((item: { from: string }) => item.from)).toEqual([
+      "node_modules/govuk-frontend-6.6.0/dist/govuk/govuk-frontend.min.css",
+      "node_modules/govuk-frontend-6.6.0/dist/govuk/all.bundle.js"
+    ]);
     expect(spec.redact.some(([, pattern]: [RegExp, RegExp]) => pattern.source.includes("GDS Transport"))).toBe(true);
     const page = referenceBindings.find((binding) => binding.id === "govuk")!;
-    expect(page.notes.map((note) => note.text).join(" ")).toMatch(/GDS Transport[^.]*licensed for GOV\.UK services only[^]*Arial/);
-    const css = readFileSync(join(root, "bindings", "govuk", "node_modules", "govuk-frontend-6.6.0", "dist", "govuk", "govuk-frontend.min.css"), "utf8");
+    expect(page.notes.map((note) => note.text).join(" ")).toMatch(
+      /GDS Transport[^.]*licensed for GOV\.UK services only[^]*Arial/
+    );
+    const css = readFileSync(
+      join(
+        root,
+        "bindings",
+        "govuk",
+        "node_modules",
+        "govuk-frontend-6.6.0",
+        "dist",
+        "govuk",
+        "govuk-frontend.min.css"
+      ),
+      "utf8"
+    );
     // The redaction patterns match the pinned release's stylesheet the number of times the spec expects.
-    for (const [, pattern, , expected] of spec.redact as Array<[RegExp, RegExp, string, number]>) expect(css.match(pattern)?.length, String(pattern)).toBe(expected);
+    for (const [, pattern, , expected] of spec.redact as Array<[RegExp, RegExp, string, number]>)
+      expect(css.match(pattern)?.length, String(pattern)).toBe(expected);
   });
 
   it("leaves no GDS Transport file, face or crest in what was copied", () => {
@@ -215,18 +289,32 @@ describe("the design-system files the pages publish", () => {
       }
     };
     walk(target);
-    expect(files.filter((file) => /gds[-_ ]?transport/i.test(file) || /(^|\/)(light|bold)-[0-9a-f]{10}-v\d\.woff2?$/.test(file))).toEqual([]);
+    expect(
+      files.filter(
+        (file) => /gds[-_ ]?transport/i.test(file) || /(^|\/)(light|bold)-[0-9a-f]{10}-v\d\.woff2?$/.test(file)
+      )
+    ).toEqual([]);
     expect(files.filter((file) => file.startsWith("govuk/") && /\.(woff2?|ttf|otf|eot)$/.test(file))).toEqual([]);
-    const css = readFileSync(join(target, "govuk", "files", "govuk-frontend-6.6.0", "dist", "govuk", "govuk-frontend.min.css"), "utf8");
+    const css = readFileSync(
+      join(target, "govuk", "files", "govuk-frontend-6.6.0", "dist", "govuk", "govuk-frontend.min.css"),
+      "utf8"
+    );
     expect(css).not.toMatch(/GDS Transport["']?\s*[;},]?[^}]*src:/);
     expect(css).not.toContain("@font-face");
     expect(css).not.toContain("govuk-crest");
     // Every government mark the spec leaves out is absent.
     expect(files.filter((file) => /QUEBEC_(blanc|couleur)|ontario-logo|supergraphic|favicon/i.test(file))).toEqual([]);
     // The manifest points at files that exist.
-    const manifest = json(join(target, "manifest.json")) as Record<string, { script: string; stylesheets: Array<{ url: string }>; scripts: Array<{ url: string }> }>;
+    const manifest = json(join(target, "manifest.json")) as Record<
+      string,
+      { script: string; stylesheets: Array<{ url: string }>; scripts: Array<{ url: string }> }
+    >;
     for (const [id, entry] of Object.entries(manifest)) {
-      for (const url of [entry.script, ...entry.stylesheets.map((item) => item.url), ...entry.scripts.map((item) => item.url)]) {
+      for (const url of [
+        entry.script,
+        ...entry.stylesheets.map((item) => item.url),
+        ...entry.scripts.map((item) => item.url)
+      ]) {
         expect(existsSync(join(target, url)), `${id}: ${url}`).toBe(true);
       }
     }
@@ -247,23 +335,44 @@ describe("the design-system files the pages publish", () => {
       writeFileSync(join(dir, path), text);
     };
     try {
-      put("ds/govuk/govuk-frontend.min.css", "@font-face{font-family:GDS Transport;src:url(/assets/fonts/light-94a07e06a1-v2.woff2)}a{background:url(/assets/images/govuk-crest.svg)}");
+      put(
+        "ds/govuk/govuk-frontend.min.css",
+        "@font-face{font-family:GDS Transport;src:url(/assets/fonts/light-94a07e06a1-v2.woff2)}a{background:url(/assets/images/govuk-crest.svg)}"
+      );
       put("ds/govuk/assets/images/govuk-crest.svg");
       put("ds/govuk/assets/fonts/bold-b542beb274-v2.woff2");
       put("ds/quebec/img/QUEBEC_couleur.svg");
       put("ds/ontario-components/assets/ontario-logo--desktop.svg");
       put("ds/ontario-components/assets/footer-default-supergraphic-logo.svg");
       put("ds/uswds/img/favicons/favicon.ico");
-      put("ds/gcds/p-1.entry.js", 'h("svg",{}),`<svg viewBox="0 0 1 1" aria-labelledby="signature-en-title">\\n<title id="signature-en-title">Government of Canada</title><path d="M0 0"/></svg>`');
+      put(
+        "ds/gcds/p-1.entry.js",
+        'h("svg",{}),`<svg viewBox="0 0 1 1" aria-labelledby="signature-en-title">\\n<title id="signature-en-title">Government of Canada</title><path d="M0 0"/></svg>`'
+      );
       put("ds/alberta/index.js", "x='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTE4IiBoZWlnaHQ9IjMyIiB2aWV3Qm94'");
       const found = scanPublished(dir).join("\n");
-      for (const what of ["an @font-face rule for GDS Transport", "a reference to the GOV.UK crest", "the GOV.UK crest", "a GDS Transport face", "the Government of Québec signature", "a government's logo, favicon or supergraphic", "the Government of Canada signature or wordmark", "a Government of Alberta header logo"]) {
+      for (const what of [
+        "an @font-face rule for GDS Transport",
+        "a reference to the GOV.UK crest",
+        "the GOV.UK crest",
+        "a GDS Transport face",
+        "the Government of Québec signature",
+        "a government's logo, favicon or supergraphic",
+        "the Government of Canada signature or wordmark",
+        "a Government of Alberta header logo"
+      ]) {
         expect(found, what).toContain(what);
       }
       // What the copies leave: the title without its artwork, the empty svg, a face that is not GDS Transport.
       rmSync(dir, { recursive: true, force: true });
-      put("ds/gcds/p-1.entry.js", '`<svg viewBox="0 0 1 1" aria-labelledby="signature-en-title">\\n<title id="signature-en-title">Government of Canada</title></svg>`');
-      put("ds/alberta/index.js", "x='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4='");
+      put(
+        "ds/gcds/p-1.entry.js",
+        '`<svg viewBox="0 0 1 1" aria-labelledby="signature-en-title">\\n<title id="signature-en-title">Government of Canada</title></svg>`'
+      );
+      put(
+        "ds/alberta/index.js",
+        "x='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4='"
+      );
       put("ds/govuk/govuk-frontend.min.css", "body{font-family:arial,sans-serif}");
       put("ds/uswds/fonts/public-sans/PublicSans-Bold.woff2");
       expect(scanPublished(dir)).toEqual([]);
@@ -274,19 +383,33 @@ describe("the design-system files the pages publish", () => {
 });
 
 describe("the words keep the scope", () => {
-  const designSystems = /GC Design System|GCDS|GOV\.UK|USWDS|U\.S\. Web Design System|Bootstrap|Nova Scotia|Alberta|Ontario|Qu[eé]bec/i;
+  const designSystems =
+    /GC Design System|GCDS|GOV\.UK|USWDS|U\.S\. Web Design System|Bootstrap|Nova Scotia|Alberta|Ontario|Qu[eé]bec/i;
   const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+/);
 
   it("claims no accessibility for a design system's binding, in the copy, the pages or the docs", () => {
     // The words a visitor reads: string literals of the sources (not addresses), the text of the pages and the docs.
-    const literals = (source: string): string[] => [...source.matchAll(/"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((match) => match[1] ?? match[2] ?? "").filter((text) => !/^https?:/.test(text));
+    const literals = (source: string): string[] =>
+      [...source.matchAll(/"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)]
+        .map((match) => match[1] ?? match[2] ?? "")
+        .filter((text) => !/^https?:/.test(text));
     const words = (html: string): string => html.replace(/<[^>]*>/g, " ");
-    const sources = [...literals(read("src/pillars.ts")), ...literals(read("src/bindings.ts")), ...literals(read("src/render-bindings.ts")), read("docs/bindings.md"), words(read("features.html")), words(read("index.html"))];
+    const sources = [
+      ...literals(read("src/pillars.ts")),
+      ...literals(read("src/bindings.ts")),
+      ...literals(read("src/render-bindings.ts")),
+      read("docs/bindings.md"),
+      words(read("features.html")),
+      words(read("index.html"))
+    ];
     for (const text of sources) {
       for (const sentence of sentences(text)) {
-        if (!designSystems.test(sentence) || !/accessib/i.test(sentence) || !/binding|theme|Datum/i.test(sentence)) continue;
+        if (!designSystems.test(sentence) || !/accessib/i.test(sentence) || !/binding|theme|Datum/i.test(sentence))
+          continue;
         // The only sentences that name both are the ones that disclaim.
-        expect(sentence, sentence).toMatch(/no accessibility claim|nothing about|not claim|authority for its own|keeps its own accessibility|never|no support promise/i);
+        expect(sentence, sentence).toMatch(
+          /no accessibility claim|nothing about|not claim|authority for its own|keeps its own accessibility|never|no support promise/i
+        );
       }
     }
   });
@@ -317,8 +440,13 @@ describe("what a binding fetches, and whose it is", () => {
     for (const binding of referenceBindings) {
       const check = json(join(root, "bindings", binding.id, "binding-check.json"));
       const named: string[] = (check.network ?? []).map((entry: { host: string }) => entry.host);
-      for (const host of named) expect(binding.network.map((entry) => entry.host), `${binding.id}: ${host}`).toContain(host);
-      for (const entry of binding.network) expect(entry.reason.length, `${binding.id}: ${entry.host}`).toBeGreaterThan(10);
+      for (const host of named)
+        expect(
+          binding.network.map((entry) => entry.host),
+          `${binding.id}: ${host}`
+        ).toContain(host);
+      for (const entry of binding.network)
+        expect(entry.reason.length, `${binding.id}: ${entry.host}`).toBeGreaterThan(10);
     }
     // The pages word it the same way: the hosts on the card, each with its reason on the page.
     const alberta = referenceBindings.find((binding) => binding.id === "alberta")!;
@@ -330,8 +458,16 @@ describe("what a binding fetches, and whose it is", () => {
   // The published copies are what a page loads: every address its stylesheets and scripts fetch is listed.
   // The folder is built by the copy script, so a checkout that never ran it has nothing to scan.
   (existsSync(demoBindings) ? it : it.skip)("lists every third-party host the published files fetch", () => {
-    const walk = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(folder, entry.name)) : [join(folder, entry.name)]));
-    const patterns = [/@import\s*(?:url\()?['"]?(https?:\/\/[^'")\s;]+)/g, /url\(\s*['"]?(https?:\/\/[^'")\s]+)/g, /<script[^>]+src=["'](https?:\/\/[^"']+)/g, /<link[^>]+href=["'](https?:\/\/[^"']+)/g];
+    const walk = (folder: string): string[] =>
+      readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+        entry.isDirectory() ? walk(join(folder, entry.name)) : [join(folder, entry.name)]
+      );
+    const patterns = [
+      /@import\s*(?:url\()?['"]?(https?:\/\/[^'")\s;]+)/g,
+      /url\(\s*['"]?(https?:\/\/[^'")\s]+)/g,
+      /<script[^>]+src=["'](https?:\/\/[^"']+)/g,
+      /<link[^>]+href=["'](https?:\/\/[^"']+)/g
+    ];
     for (const binding of referenceBindings) {
       const folder = join(demoBindings, binding.id);
       if (!existsSync(folder)) continue;
@@ -340,13 +476,19 @@ describe("what a binding fetches, and whose it is", () => {
         const text = readFileSync(file, "utf8");
         for (const pattern of patterns) for (const match of text.matchAll(pattern)) found.add(new URL(match[1]!).host);
       }
-      for (const host of found) expect(binding.network.map((entry) => entry.host), `${binding.id} fetches ${host}`).toContain(host);
+      for (const host of found)
+        expect(
+          binding.network.map((entry) => entry.host),
+          `${binding.id} fetches ${host}`
+        ).toContain(host);
     }
   });
 
   it("says on every binding page and on the index that Datum is not affiliated with or endorsed by the owners", () => {
     const code = read("src/render-bindings.ts");
-    expect(NON_AFFILIATION).toBe("Datum is not affiliated with or endorsed by the owner of any design system named here.");
+    expect(NON_AFFILIATION).toBe(
+      "Datum is not affiliated with or endorsed by the owner of any design system named here."
+    );
     expect(code).toContain("${NON_AFFILIATION}");
     expect(code).toContain("Datum is not affiliated with or endorsed by the design system's owner, ${binding.by}.");
     expect(code).toContain('["Design system by", binding.by]');

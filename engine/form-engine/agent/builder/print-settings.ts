@@ -4,7 +4,13 @@
  * `get_component` shows for the root and what `set_properties` accepts and checks is declared
  * here: each setting's path, control, words and default.
  */
-import { DEFAULT_PRINT_CONFIGURATION, PRINT_RENDITIONS, PRINT_SCALE_MAX, PRINT_SCALE_MIN, isPrintRendition } from "../../core/schema/print.js";
+import {
+  DEFAULT_PRINT_CONFIGURATION,
+  PRINT_RENDITIONS,
+  PRINT_SCALE_MAX,
+  PRINT_SCALE_MIN,
+  isPrintRendition
+} from "../../core/schema/print.js";
 import type { InspectorControl, InspectorField } from "../../builder/property-editor/inspector-model.js";
 
 interface RootPrintSetting {
@@ -21,7 +27,8 @@ interface RootPrintSetting {
   step?: number;
 }
 
-const SLOT_WORDS = "One line of text; placeholders go in double braces: title, date, page, pages, receipt.PATH, host.KEY or a field's data path. Empty prints nothing there; unset keeps the default.";
+const SLOT_WORDS =
+  "One line of text; placeholders go in double braces: title, date, page, pages, receipt.PATH, host.KEY or a field's data path. Empty prints nothing there; unset keeps the default.";
 
 const SETTINGS: readonly RootPrintSetting[] = [
   {
@@ -39,7 +46,13 @@ const SETTINGS: readonly RootPrintSetting[] = [
     fallback: DEFAULT_PRINT_CONFIGURATION.defaultRendition,
     choices: PRINT_RENDITIONS.map((value) => ({ value, label: value }))
   },
-  { path: "print.titleOnFirstPage", control: "checkbox", label: "Title at the top of the form", description: "The form's title above the first page's content.", fallback: DEFAULT_PRINT_CONFIGURATION.titleOnFirstPage },
+  {
+    path: "print.titleOnFirstPage",
+    control: "checkbox",
+    label: "Title at the top of the form",
+    description: "The form's title above the first page's content.",
+    fallback: DEFAULT_PRINT_CONFIGURATION.titleOnFirstPage
+  },
   {
     path: "print.scale",
     control: "number",
@@ -50,10 +63,34 @@ const SETTINGS: readonly RootPrintSetting[] = [
     max: PRINT_SCALE_MAX,
     step: 0.05
   },
-  { path: "print.header.start", control: "localized-text", label: "Header, start", description: SLOT_WORDS, fallback: DEFAULT_PRINT_CONFIGURATION.header.start },
-  { path: "print.header.end", control: "localized-text", label: "Header, end", description: SLOT_WORDS, fallback: DEFAULT_PRINT_CONFIGURATION.header.end },
-  { path: "print.footer.start", control: "localized-text", label: "Footer, start", description: SLOT_WORDS, fallback: DEFAULT_PRINT_CONFIGURATION.footer.start },
-  { path: "print.footer.end", control: "localized-text", label: "Footer, end", description: `${SLOT_WORDS} Unset: the page number line.`, fallback: null },
+  {
+    path: "print.header.start",
+    control: "localized-text",
+    label: "Header, start",
+    description: SLOT_WORDS,
+    fallback: DEFAULT_PRINT_CONFIGURATION.header.start
+  },
+  {
+    path: "print.header.end",
+    control: "localized-text",
+    label: "Header, end",
+    description: SLOT_WORDS,
+    fallback: DEFAULT_PRINT_CONFIGURATION.header.end
+  },
+  {
+    path: "print.footer.start",
+    control: "localized-text",
+    label: "Footer, start",
+    description: SLOT_WORDS,
+    fallback: DEFAULT_PRINT_CONFIGURATION.footer.start
+  },
+  {
+    path: "print.footer.end",
+    control: "localized-text",
+    label: "Footer, end",
+    description: `${SLOT_WORDS} Unset: the page number line.`,
+    fallback: null
+  },
   {
     path: "print.journeyPageBreaks",
     control: "checkbox",

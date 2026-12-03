@@ -31,7 +31,11 @@ export function createContainers(lit: Lit) {
   const { html, ifDefined, nothing } = lit;
 
   /** A heading of `level`, clamped to what HTML has. */
-  const heading = (level: number, props: { id?: string | undefined; className: string; focusable?: boolean }, content: View | string): TemplateResult => {
+  const heading = (
+    level: number,
+    props: { id?: string | undefined; className: string; focusable?: boolean },
+    content: View | string
+  ): TemplateResult => {
     const id = ifDefined(props.id);
     const tabindex = props.focusable === true ? "-1" : nothing;
     switch (Math.min(6, Math.max(1, Math.round(level)))) {
@@ -86,7 +90,8 @@ export function createContainers(lit: Lit) {
     kind: "group",
     name: "bootstrap-button-group",
     capabilities: {},
-    template: (s) => html`<ul class=${cls("list-unstyled", "d-flex", "flex-wrap", "gap-2", "mb-3", ...s.classNames)}>${s.eachItem((item) => html`<li>${item.content}</li>`)}</ul>`
+    template: (s) =>
+      html`<ul class=${cls("list-unstyled", "d-flex", "flex-wrap", "gap-2", "mb-3", ...s.classNames)}>${s.eachItem((item) => html`<li>${item.content}</li>`)}</ul>`
   };
 
   // ── Tabs ───────────────────────────────────────────────────────────────────────────────────
@@ -98,7 +103,10 @@ export function createContainers(lit: Lit) {
     behaviour: { keyboard: "renderer" },
     template(s: TabsState): TemplateResult {
       const legendId = `${s.key}__name`;
-      const legend = s.legend !== undefined ? html`<p id=${legendId} class=${cls("fw-semibold", "mb-2", s.hideLegend && "visually-hidden")}>${s.legend}</p>` : nothing;
+      const legend =
+        s.legend !== undefined
+          ? html`<p id=${legendId} class=${cls("fw-semibold", "mb-2", s.hideLegend && "visually-hidden")}>${s.legend}</p>`
+          : nothing;
 
       if (s.flat) {
         // A review or a print: every tab as a headed section.
@@ -162,7 +170,14 @@ export function createContainers(lit: Lit) {
     template(s: GridState): TemplateResult {
       const stacked = s.layout === "stacked";
       const actions = s.offers.remove || s.offers.reorder;
-      const rowButton = (offered: boolean, press: (() => void) | undefined, caption: string, action: string, row: GridRow, tone: string): View =>
+      const rowButton = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        action: string,
+        row: GridRow,
+        tone: string
+      ): View =>
         offered
           ? html`<button
               type="button"
@@ -188,9 +203,11 @@ export function createContainers(lit: Lit) {
         return html`<tr data-row-index=${row.index}>
           ${s.showRowNumbers ? html`<th scope="row" id=${nameId} class="fw-normal">${row.label}</th>` : nothing}
           ${row.cells.map((cell, at) => html`<td data-column-id=${cell.columnId}>${at === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="visually-hidden">${row.label}</span>` : nothing}${cell.content}</td>`)}
-          ${actions
-            ? html`<td class="text-nowrap datum-bs-grid-actions">${row.cells.length === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="visually-hidden">${row.label}</span>` : nothing}<div class="d-flex gap-2">${buttons(row)}</div></td>`
-            : nothing}
+          ${
+            actions
+              ? html`<td class="text-nowrap datum-bs-grid-actions">${row.cells.length === 0 && !s.showRowNumbers ? html`<span id=${nameId} class="visually-hidden">${row.label}</span>` : nothing}<div class="d-flex gap-2">${buttons(row)}</div></td>`
+              : nothing
+          }
         </tr>`;
       });
 
@@ -202,18 +219,24 @@ export function createContainers(lit: Lit) {
           </tr></thead>`
         : nothing;
 
-      const described = [s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter((id): id is string => id !== undefined);
+      const described = [
+        s.legend !== undefined && s.hint !== undefined ? s.hintId : undefined,
+        s.errors.length > 0 ? s.errorId : undefined
+      ].filter((id): id is string => id !== undefined);
       return html`<fieldset id=${s.id} class=${cls("mb-3", ...s.classNames)} aria-describedby=${ifDefined(described.length > 0 ? described.join(" ") : undefined)}>
         ${s.legend !== undefined ? html`<legend id="${s.key}__group-label" class=${s.hideLegend ? "visually-hidden" : legendSize(s.level)}>${s.legend}${requiredOf(s)}</legend>` : nothing}
         ${s.legend !== undefined && s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="form-text mt-0 mb-3">${s.hint}</div>` : nothing}
-        ${s.rows.length === 0
-          ? html`<p class="form-text">${s.captions.empty}</p>`
-          : stacked
-            ? rows
-            : html`<div class="table-responsive"><table class="table align-top datum-bs-grid">${head}<tbody>${rows}</tbody></table></div>`}
+        ${
+          s.rows.length === 0
+            ? html`<p class="form-text">${s.captions.empty}</p>`
+            : stacked
+              ? rows
+              : html`<div class="table-responsive"><table class="table align-top datum-bs-grid">${head}<tbody>${rows}</tbody></table></div>`
+        }
         ${s.errors.length > 0 && s.errorId !== undefined ? html`<div id=${s.errorId} class="invalid-feedback d-block mb-2">${s.errors.join("; ")}</div>` : nothing}
-        ${s.offers.add
-          ? html`<button
+        ${
+          s.offers.add
+            ? html`<button
               type="button"
               id=${s.addId}
               class="btn btn-outline-primary btn-sm"
@@ -221,7 +244,8 @@ export function createContainers(lit: Lit) {
               ?disabled=${s.add === undefined}
               @click=${() => s.add?.()}
             >${s.captions.add}</button>`
-          : nothing}
+            : nothing
+        }
       </fieldset>`;
     }
   };
@@ -236,7 +260,11 @@ export function createContainers(lit: Lit) {
       const heading_ = (step: StepState, index: number): TemplateResult =>
         s.flat
           ? heading(s.level + 1, { id: step.headingId, className: "h5", focusable: true }, step.label)
-          : heading(s.level + 1, { id: step.headingId, className: "visually-hidden", focusable: true }, `${s.words("stepOf", { n: index + 1, total: s.steps.length })}${s.words("stepTagSeparator")}${step.label}`);
+          : heading(
+              s.level + 1,
+              { id: step.headingId, className: "visually-hidden", focusable: true },
+              `${s.words("stepOf", { n: index + 1, total: s.steps.length })}${s.words("stepTagSeparator")}${step.label}`
+            );
       const panel = (step: StepState, index: number): TemplateResult => html`<section
         class=${cls("datum-bs-step-panel", ...step.classNames)}
         data-step-panel=${step.id}
@@ -253,9 +281,11 @@ export function createContainers(lit: Lit) {
       const pill = (step: StepState, index: number): TemplateResult => {
         const current = step.status === "active";
         const label = html`${index + 1}. ${step.label}${step.statusText !== "" ? html` <span class="visually-hidden">${step.statusText}</span>` : nothing}`;
-        return html`<li class="nav-item" data-step-status=${step.status}>${step.select !== undefined && !current
-          ? html`<button type="button" class="nav-link" @click=${() => step.select?.()}>${label}</button>`
-          : html`<span class=${cls("nav-link", current && "active", !current && "disabled")} aria-current=${current ? "step" : nothing} aria-disabled=${current ? nothing : "true"}>${label}</span>`}</li>`;
+        return html`<li class="nav-item" data-step-status=${step.status}>${
+          step.select !== undefined && !current
+            ? html`<button type="button" class="nav-link" @click=${() => step.select?.()}>${label}</button>`
+            : html`<span class=${cls("nav-link", current && "active", !current && "disabled")} aria-current=${current ? "step" : nothing} aria-disabled=${current ? nothing : "true"}>${label}</span>`
+        }</li>`;
       };
       return html`<div class=${root} data-step-container=${s.id} data-step-active=${ifDefined(s.activeStepId ?? "")}>
         <ol class="nav nav-pills mb-3" data-step-indicator>${s.steps.map(pill)}</ol>

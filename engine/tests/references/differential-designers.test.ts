@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import { journeyRenameEdits, journeyTreeRenames } from "../../form-engine/builder/journey-designer/journey-references.js";
+import {
+  journeyRenameEdits,
+  journeyTreeRenames
+} from "../../form-engine/builder/journey-designer/journey-references.js";
 import { treeFromJourney } from "../../form-engine/builder/journey-designer/journey-tree.js";
 import { followRenameInLayoutTree } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
 import { followRenameInTemplateTree } from "../../form-engine/builder/pdf-designer/pdf-template-designer.js";
@@ -60,13 +63,25 @@ function opened(layout: Record<string, unknown>, r: Rng): Opened | undefined {
     return {
       ...node,
       id: `n${n++}`,
-      ...(node.children ? { children: Object.fromEntries(Object.entries(node.children).map(([slot, group]) => [slot, Array.isArray(group) ? group.map(reId) : group])) } : {})
+      ...(node.children
+        ? {
+            children: Object.fromEntries(
+              Object.entries(node.children).map(([slot, group]) => [
+                slot,
+                Array.isArray(group) ? group.map(reId) : group
+              ])
+            )
+          }
+        : {})
     };
   };
   const when = layout.when === undefined ? {} : { when: structuredClone(layout.when) };
   if (layout.kind === "generated" && layout.root && typeof layout.root === "object") {
     const root = reId(structuredClone(layout.root) as ComponentNode);
-    return { kind: "generated", tree: { ...root, id: "document", configuration: { ...(root.configuration as Record<string, unknown>), ...when } } };
+    return {
+      kind: "generated",
+      tree: { ...root, id: "document", configuration: { ...(root.configuration as Record<string, unknown>), ...when } }
+    };
   }
   if (layout.kind !== "template") {
     return undefined;
@@ -76,9 +91,21 @@ function opened(layout: Record<string, unknown>, r: Rng): Opened | undefined {
     part(copy);
     return { id, type, configuration: copy };
   };
-  const widgets = (Array.isArray(layout.fields) ? layout.fields : []).map((field: unknown, at: number) => node("pdf-widget", `widget_${at}`, field));
-  const areas = (Array.isArray(layout.areas) ? layout.areas : []).map((area: unknown, at: number) => node("pdf-area", `area_${at}`, area));
-  return { kind: "template", tree: { id: "template", type: "pdf-template", configuration: { ...when }, children: { widgets, areas } } as ComponentNode };
+  const widgets = (Array.isArray(layout.fields) ? layout.fields : []).map((field: unknown, at: number) =>
+    node("pdf-widget", `widget_${at}`, field)
+  );
+  const areas = (Array.isArray(layout.areas) ? layout.areas : []).map((area: unknown, at: number) =>
+    node("pdf-area", `area_${at}`, area)
+  );
+  return {
+    kind: "template",
+    tree: {
+      id: "template",
+      type: "pdf-template",
+      configuration: { ...when },
+      children: { widgets, areas }
+    } as ComponentNode
+  };
 }
 
 /** A value a draft may hold at `key`, naming the form's components (`ids`) one way or another. */
@@ -94,7 +121,15 @@ function draftValue(r: Rng, key: string, ids: readonly string[], committed: unkn
     case 3:
       return { kind: "path", path: `${id}.x` };
     case 4:
-      return key === "source" ? { kind: r.pick(["component", "path", "template", "expression", "literal"]), componentId: id, path: id, text: `{{${id}}}`, expression: `${id} + 1` } : `{{${id}}} and ${id}`;
+      return key === "source"
+        ? {
+            kind: r.pick(["component", "path", "template", "expression", "literal"]),
+            componentId: id,
+            path: id,
+            text: `{{${id}}}`,
+            expression: `${id} + 1`
+          }
+        : `{{${id}}} and ${id}`;
     case 5:
       return { default: `{{${id}}}`, fr: `{{${r.pick(ids)}}}` };
     case 6:
@@ -109,10 +144,25 @@ function draft(controller: BuilderController, r: Rng, ids: readonly string[]): v
   const visit = (node: ComponentNode): void => {
     if (r.chance(0.5)) {
       const config = (node.configuration ?? {}) as Record<string, unknown>;
-      const keys = ["when", "componentId", "collectionPath", "text", "label", "expression", "name", "source", "source.componentId", "source.path", "source.text", "source.expression"];
+      const keys = [
+        "when",
+        "componentId",
+        "collectionPath",
+        "text",
+        "label",
+        "expression",
+        "name",
+        "source",
+        "source.componentId",
+        "source.path",
+        "source.text",
+        "source.expression"
+      ];
       for (let count = 1 + r.int(3); count > 0; count -= 1) {
         const key = r.pick(keys);
-        const committed = key.includes(".") ? (config.source as Record<string, unknown> | undefined)?.[key.slice("source.".length)] : config[key];
+        const committed = key.includes(".")
+          ? (config.source as Record<string, unknown> | undefined)?.[key.slice("source.".length)]
+          : config[key];
         const value = draftValue(r, key, ids, committed);
         // A drafted component id that is no id is out of the comparison too (fixed-kinds.ts).
         if (!isComponentIdThatIsNoId(key, value)) {
@@ -130,7 +180,12 @@ function draft(controller: BuilderController, r: Rng, ids: readonly string[]): v
 /** What a controller holds: the tree, its drafts and whether it can step back or forward. */
 function state(controller: BuilderController): string {
   const drafts = (controller as unknown as { drafts: Map<string, unknown> }).drafts;
-  return JSON.stringify({ tree: controller.snapshot(), drafts: [...drafts], undo: controller.canUndo(), redo: controller.canRedo() });
+  return JSON.stringify({
+    tree: controller.snapshot(),
+    drafts: [...drafts],
+    undo: controller.canUndo(),
+    redo: controller.canRedo()
+  });
 }
 
 reportSeedOnFailure(import.meta.url);
@@ -165,7 +220,8 @@ describe(seeded("the open designers' followers on the reference index follow as 
           if (!op) {
             break;
           }
-          const [from, to, dataPath] = op.kind === "rename" ? [op.from, op.to, op.dataPath ? [op.dataPath] : undefined] : ["", "", op.moves];
+          const [from, to, dataPath] =
+            op.kind === "rename" ? [op.from, op.to, op.dataPath ? [op.dataPath] : undefined] : ["", "", op.moves];
           const options = r.chance(0.5) ? { unrecorded: true } : {};
           const label = `${name} layout ${index} step ${step}`;
           const followed = followRenameInLayoutTree(current, from, to, dataPath, options);
@@ -229,7 +285,9 @@ describe(seeded("the open designers' followers on the reference index follow as 
           }
           const [from, to] = op.kind === "rename" ? [op.from, op.to] : ["", ""];
           const label = `${name} journey ${index} step ${step}`;
-          expect(JSON.stringify(journeyTreeRenames(tree, from, to)), label).toBe(JSON.stringify(legacyJourneyTreeRenames(tree, from, to)));
+          expect(JSON.stringify(journeyTreeRenames(tree, from, to)), label).toBe(
+            JSON.stringify(legacyJourneyTreeRenames(tree, from, to))
+          );
           const made = journeyRenameEdits(tree, "form", from, to);
           expect(JSON.stringify(made), label).toBe(JSON.stringify(legacyJourneyRenameEdits(tree, "form", from, to)));
           applyEdits(tree, made);
@@ -256,7 +314,10 @@ function duplicateNode(root: ComponentNode, id: string): void {
 }
 
 /** `edits` made on `root` as the journey's controller makes them (`setProperties`). */
-function applyEdits(root: ComponentNode, edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" }>): void {
+function applyEdits(
+  root: ComponentNode,
+  edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" }>
+): void {
   const find = (node: ComponentNode, id: string): ComponentNode | undefined => {
     if (node.id === id) {
       return node;
@@ -280,11 +341,15 @@ function applyEdits(root: ComponentNode, edits: ReadonlyArray<{ componentId: str
       node.children = structuredClone(edit.value) as Record<string, ComponentNode[]>;
       continue;
     }
-    let target = (edit.target === "rules" ? (node.rules ??= {}) : (node.configuration ??= {})) as Record<string, unknown>;
+    let target = (edit.target === "rules" ? (node.rules ??= {}) : (node.configuration ??= {})) as Record<
+      string,
+      unknown
+    >;
     const parts = edit.propertyPath.split(".");
     const last = parts.pop()!;
     for (const part of parts) {
-      target = target[part] = typeof target[part] === "object" && target[part] !== null ? (target[part] as Record<string, unknown>) : {};
+      target = target[part] =
+        typeof target[part] === "object" && target[part] !== null ? (target[part] as Record<string, unknown>) : {};
     }
     target[last] = structuredClone(edit.value);
   }

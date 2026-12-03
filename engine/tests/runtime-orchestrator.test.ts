@@ -139,7 +139,15 @@ describe("RuntimeOrchestrator: whose state judges a value key", () => {
 
     // The hidden-value policy judges an entry by its section, after its owner and before its
     // leading segment (the fold's order): `order.items[0].code` by `order_items`, not `order`.
-    const hiddenSection = { visible: false, disabled: false, readonly: false, runValidation: false, requiredApplies: false, submitValue: false, clearValue: false };
+    const hiddenSection = {
+      visible: false,
+      disabled: false,
+      readonly: false,
+      runValidation: false,
+      requiredApplies: false,
+      submitValue: false,
+      clearValue: false
+    };
     const shown = { ...hiddenSection, visible: true, runValidation: true, requiredApplies: true, submitValue: true };
     const states = new Map([
       ["name", shown],
@@ -201,20 +209,32 @@ interface PresentationHarness {
 }
 
 /** An orchestrator over the shared presentation fixture, wired to a store as `FormRuntime` wires its own. */
-function presentationHarness(options: { root?: ComponentNode; journey?: Journey; store?: FormStateStore; signatures?: FormulaFunctionSignature[] } = {}): PresentationHarness {
+function presentationHarness(
+  options: {
+    root?: ComponentNode;
+    journey?: Journey;
+    store?: FormStateStore;
+    signatures?: FormulaFunctionSignature[];
+  } = {}
+): PresentationHarness {
   // Compiled first, as `FormRuntime` compiles its definition: the orchestrator and the fold read the compiled copy.
-  const compiled = compileFormDefinition({
-    id: "presentation",
-    version: "1.0.0",
-    schemaVersion: "1.0.0",
-    root: options.root ?? presentationRoot(),
-    journey: { journeys: [options.journey ?? applyJourney()] }
-  }, { signatures: options.signatures ?? [] }).definition;
+  const compiled = compileFormDefinition(
+    {
+      id: "presentation",
+      version: "1.0.0",
+      schemaVersion: "1.0.0",
+      root: options.root ?? presentationRoot(),
+      journey: { journeys: [options.journey ?? applyJourney()] }
+    },
+    { signatures: options.signatures ?? [] }
+  ).definition;
   const root = compiled.root;
   const journey = compiled.journey?.journeys?.[0] as Journey;
   const ownership = journeyOwnership(root, journey);
   const shapes = kernelKnownKeyShapes(root);
-  const index = buildPresentationIndex(root, journey, ownership, (key) => kernelDefinesKey(shapes, key)) as PresentationIndex;
+  const index = buildPresentationIndex(root, journey, ownership, (key) =>
+    kernelDefinesKey(shapes, key)
+  ) as PresentationIndex;
   const store = options.store ?? new FormStateStore("en");
   if (options.store === undefined) {
     store.startJourney(journey.id, journey.pages[0]?.id ?? "");
@@ -223,7 +243,13 @@ function presentationHarness(options: { root?: ComponentNode; journey?: Journey;
     eventBus: new EventBus(),
     formId: "presentation",
     applyComputedValue: (path, value) => store.setComputedValue(parseComponentPath(path), value),
-    journey: () => ({ journey, ownership, path: journeyPath, place: journeyPlacements, evaluate: (expression, values) => evaluateExpression(expression, { values }) }),
+    journey: () => ({
+      journey,
+      ownership,
+      path: journeyPath,
+      place: journeyPlacements,
+      evaluate: (expression, values) => evaluateExpression(expression, { values })
+    }),
     presentation: () => index,
     recordWritten: (targetPath, value, held) => store.setJourneyWritten(targetPath, value, held)
   });
@@ -250,7 +276,9 @@ function applyWith(changes: Record<string, Partial<JourneyPage>>): Journey {
 
 /** The fixture's `income` page with one of its own fields changed. */
 function incomeWith(id: string, change: Record<string, unknown>): Journey {
-  const entries = (applyJourney().pages[1]?.components ?? []).map((entry) => (typeof entry !== "string" && entry.id === id ? { ...entry, ...change } : entry));
+  const entries = (applyJourney().pages[1]?.components ?? []).map((entry) =>
+    typeof entry !== "string" && entry.id === id ? { ...entry, ...change } : entry
+  );
   return applyWith({ income: { components: entries } });
 }
 
@@ -260,10 +288,15 @@ describe("RuntimeOrchestrator: the form pipeline never sees a presentation's own
     expect(orchestrator.isPresentationKey("@apply.m1")).toBe(true);
     expect(orchestrator.isPresentationKey("@public.note")).toBe(true);
     expect(orchestrator.isPresentationKey("email")).toBe(false);
-    expect(orchestrator.formValues({ email: "a@b.co", "@apply.m1": 1, "@public.note": "x", "@": 2 })).toEqual({ email: "a@b.co" });
+    expect(orchestrator.formValues({ email: "a@b.co", "@apply.m1": 1, "@public.note": "x", "@": 2 })).toEqual({
+      email: "a@b.co"
+    });
 
     // No journey, no index: the keys an earlier presentation left are as far from the pipeline.
-    const bare = new RuntimeOrchestrator(new ComponentTree(presentationRoot()), { eventBus: new EventBus(), formId: "f" });
+    const bare = new RuntimeOrchestrator(new ComponentTree(presentationRoot()), {
+      eventBus: new EventBus(),
+      formId: "f"
+    });
     const store = new FormStateStore("en");
     store.setValue(parseComponentPath("@apply.m1"), 7);
     store.setValue(parseComponentPath("name"), "Ada");
@@ -272,7 +305,13 @@ describe("RuntimeOrchestrator: the form pipeline never sees a presentation's own
 
     // A form that defines an `@` key keeps it: a hand-written collection path, say.
     const defining = presentationRoot();
-    defining.children?.content?.push({ id: "rows", type: "repeatingSection", configuration: {}, collection: { collectionPath: "@rows" }, children: { content: [{ id: "sku", type: "text", configuration: {} }] } });
+    defining.children?.content?.push({
+      id: "rows",
+      type: "repeatingSection",
+      configuration: {},
+      collection: { collectionPath: "@rows" },
+      children: { content: [{ id: "sku", type: "text", configuration: {} }] }
+    });
     const keeps = new RuntimeOrchestrator(new ComponentTree(defining), { eventBus: new EventBus(), formId: "f" });
     expect(keeps.isPresentationKey("@rows[0].sku")).toBe(false);
     expect(keeps.formValues({ "@rows[0].sku": "A1", "@apply.m1": 1 })).toEqual({ "@rows[0].sku": "A1" });
@@ -280,7 +319,12 @@ describe("RuntimeOrchestrator: the form pipeline never sees a presentation's own
 
   it("gives a form calculation that reads an own answer nothing to read, and keeps the own answers out of the submittable view", () => {
     const root = presentationRoot();
-    root.children?.content?.push({ id: "first_month", type: "number", configuration: {}, rules: { value: "sum(`@apply.m1`)" } });
+    root.children?.content?.push({
+      id: "first_month",
+      type: "number",
+      configuration: {},
+      rules: { value: "sum(`@apply.m1`)" }
+    });
     const harness = presentationHarness({ root });
     harness.set("@apply.m1", 12000);
     expect(harness.values().first_month).toBe(0);
@@ -352,7 +396,10 @@ describe("RuntimeOrchestrator: worked-out values", () => {
   it("knows its own writes across a resume: `written` restored clears, `written` lost keeps the answer", () => {
     const before = presentationHarness();
     before.set("@apply.m1", 1200);
-    const saved = JSON.parse(JSON.stringify({ values: before.values(), written: before.written() })) as { values: Record<string, unknown>; written: Record<string, unknown> };
+    const saved = JSON.parse(JSON.stringify({ values: before.values(), written: before.written() })) as {
+      values: Record<string, unknown>;
+      written: Record<string, unknown>;
+    };
     expect(saved).toEqual({ values: { "@apply.m1": 1200, annual_income: 1200 }, written: { annual_income: 1200 } });
 
     const resume = (written: Record<string, unknown> | undefined): PresentationHarness => {
@@ -385,7 +432,10 @@ describe("RuntimeOrchestrator: worked-out values", () => {
   it("starts a recompute from the sources the last one could read, so a keystroke settles in one round — until the answers are replaced wholesale", () => {
     const harness = presentationHarness();
     harness.recompute();
-    const folds = vi.spyOn(harness.orchestrator as unknown as { foldOver: (...args: unknown[]) => unknown }, "foldOver");
+    const folds = vi.spyOn(
+      harness.orchestrator as unknown as { foldOver: (...args: unknown[]) => unknown },
+      "foldOver"
+    );
     harness.set("@apply.m1", 1000);
     expect(folds).toHaveBeenCalledTimes(1);
     expect(harness.values().annual_income).toBe(1000);
@@ -413,7 +463,9 @@ describe("RuntimeOrchestrator: worked-out values", () => {
 
     // `income` skipped: its own fields are not shown, so the value it wrote is cleared; the
     // own answers stay, and the page works it out again once it is back on the path.
-    const skipping = presentationHarness({ journey: applyWith({ details: { routes: [{ when: 'name != "ask"', to: "assist" }] } }) });
+    const skipping = presentationHarness({
+      journey: applyWith({ details: { routes: [{ when: 'name != "ask"', to: "assist" }] } })
+    });
     skipping.set("name", "ask");
     skipping.set("@apply.m1", 300);
     expect(skipping.values().annual_income).toBe(300);
@@ -458,17 +510,32 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
   it("gives an own field its own rules' state on a page the path takes, and hides every own node of a page it skips", () => {
     const journey = incomeWith("m1", { configuration: { label: "Month 1", required: true } });
     const harness = presentationHarness({
-      journey: { ...journey, pages: journey.pages.map((page) => (page.id === "details" ? { ...page, routes: [{ when: 'name != "ask"', to: "assist" }] } : page)) }
+      journey: {
+        ...journey,
+        pages: journey.pages.map((page) =>
+          page.id === "details" ? { ...page, routes: [{ when: 'name != "ask"', to: "assist" }] } : page
+        )
+      }
     });
     harness.set("name", "ask");
     expect(harness.orchestrator.stateOf("m1")).toMatchObject({
-      effective: { visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue: false },
+      effective: {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        runValidation: true,
+        requiredApplies: true,
+        submitValue: false
+      },
       required: true,
       own: { ownRequired: true }
     });
     expect(harness.orchestrator.stateOf("m2")?.required).toBe(false);
     harness.set("name", "skip");
-    expect(harness.orchestrator.stateOf("m1")).toMatchObject({ effective: { visible: false, runValidation: false, requiredApplies: false, submitValue: false }, required: true });
+    expect(harness.orchestrator.stateOf("m1")).toMatchObject({
+      effective: { visible: false, runValidation: false, requiredApplies: false, submitValue: false },
+      required: true
+    });
     expect(harness.orchestrator.stateOf("income_total")?.effective.visible).toBe(false);
   });
 
@@ -480,13 +547,26 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
     const harness = presentationHarness({ root });
     harness.set("name", "hide");
     // Hidden with its target — and the page, holding nothing else, stays on the path, showing nothing.
-    expect(harness.orchestrator.stateOf("work_email")?.effective).toMatchObject({ visible: false, disabled: true, runValidation: false });
+    expect(harness.orchestrator.stateOf("work_email")?.effective).toMatchObject({
+      visible: false,
+      disabled: true,
+      runValidation: false
+    });
     expect(harness.orchestrator.lastJourneyTrace()?.pages).toEqual(["details", "income"]);
     harness.set("name", "show");
-    expect(harness.orchestrator.stateOf("work_email")?.effective).toEqual(harness.orchestrator.effectiveStateFor("email"));
-    expect(harness.orchestrator.stateOf("work_email")?.effective).toMatchObject({ visible: true, disabled: true, submitValue: true });
+    expect(harness.orchestrator.stateOf("work_email")?.effective).toEqual(
+      harness.orchestrator.effectiveStateFor("email")
+    );
+    expect(harness.orchestrator.stateOf("work_email")?.effective).toMatchObject({
+      visible: true,
+      disabled: true,
+      submitValue: true
+    });
 
-    expect(harness.orchestrator.stateOf("income_total")?.effective).toEqual({ ...harness.orchestrator.effectiveStateFor("annual_income"), readonly: true });
+    expect(harness.orchestrator.stateOf("income_total")?.effective).toEqual({
+      ...harness.orchestrator.effectiveStateFor("annual_income"),
+      readonly: true
+    });
     expect(harness.orchestrator.effectiveStateFor("annual_income")?.readonly).toBe(false);
     // The copy's marker is the form field's Required; it has none of its own to be held to.
     expect(harness.orchestrator.stateOf("income_total")).toMatchObject({ required: true, own: { ownRequired: false } });
@@ -500,20 +580,49 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
     expect(ticked.orchestrator.stateOf("work_email")).toMatchObject({ required: true, own: { ownRequired: true } });
     expect(ticked.orchestrator.isRequired("email")).toBe(false);
 
-    const unticked = presentationHarness({ journey: applyWith({ details: { components: [{ id: "work_email", type: "text", configuration: { fills: "email" } }] } }) });
+    const unticked = presentationHarness({
+      journey: applyWith({
+        details: { components: [{ id: "work_email", type: "text", configuration: { fills: "email" } }] }
+      })
+    });
     unticked.recompute();
     expect(unticked.orchestrator.stateOf("work_email")).toMatchObject({ required: true, own: { ownRequired: false } });
 
     const byRule = presentationHarness({
       root: optionalTarget,
-      journey: applyWith({ details: { components: [{ id: "work_email", type: "text", configuration: { fills: "email" }, rules: { requiredWhen: nameIs("must") } }] } })
+      journey: applyWith({
+        details: {
+          components: [
+            {
+              id: "work_email",
+              type: "text",
+              configuration: { fills: "email" },
+              rules: { requiredWhen: nameIs("must") }
+            }
+          ]
+        }
+      })
     });
     byRule.recompute();
     expect(byRule.orchestrator.stateOf("work_email")?.required).toBe(false);
     byRule.set("name", "must");
     expect(byRule.orchestrator.stateOf("work_email")).toMatchObject({ required: true, own: { ownRequired: true } });
     // `rules: null`, hand-written, is no rule.
-    const nullRules = presentationHarness({ root: optionalTarget, journey: applyWith({ details: { components: [{ id: "work_email", type: "text", configuration: { fills: "email" }, rules: null as unknown as Record<string, unknown> }] } }) });
+    const nullRules = presentationHarness({
+      root: optionalTarget,
+      journey: applyWith({
+        details: {
+          components: [
+            {
+              id: "work_email",
+              type: "text",
+              configuration: { fills: "email" },
+              rules: null as unknown as Record<string, unknown>
+            }
+          ]
+        }
+      })
+    });
     nullRules.recompute();
     expect(nullRules.orchestrator.stateOf("work_email")?.required).toBe(false);
   });
@@ -524,15 +633,35 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
       details: {
         components: [
           { id: "kind", type: "text", configuration: {} },
-          { id: "extra", type: "text", configuration: { required: true }, rules: { visibleWhen: 'kind = "more"', enabledWhen: nameIs("Ada") } },
-          { id: "work_email", type: "text", configuration: { fills: "email", hidden: true }, rules: { visibleWhen: never } },
+          {
+            id: "extra",
+            type: "text",
+            configuration: { required: true },
+            rules: { visibleWhen: 'kind = "more"', enabledWhen: nameIs("Ada") }
+          },
+          {
+            id: "work_email",
+            type: "text",
+            configuration: { fills: "email", hidden: true },
+            rules: { visibleWhen: never }
+          },
           {
             id: "box",
             type: "fieldset",
             rules: { visibleWhen: never },
-            children: { content: [{ type: "journey-field", configuration: { componentId: "name" } }, { id: "inside", type: "text" }] }
+            children: {
+              content: [
+                { type: "journey-field", configuration: { componentId: "name" } },
+                { id: "inside", type: "text" }
+              ]
+            }
           },
-          { id: "lonely", type: "fieldset", rules: { visibleWhen: never }, children: { content: [{ id: "within", type: "text", configuration: { required: true } }] } }
+          {
+            id: "lonely",
+            type: "fieldset",
+            rules: { visibleWhen: never },
+            children: { content: [{ id: "within", type: "text", configuration: { required: true } }] }
+          }
         ]
       }
     });
@@ -546,18 +675,43 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
     expect(harness.orchestrator.stateOf("work_email")?.effective.visible).toBe(true);
     expect(harness.orchestrator.stateOf("box")?.effective.visible).toBe(true);
     expect(harness.orchestrator.stateOf("inside")?.effective.visible).toBe(true);
-    expect(harness.orchestrator.stateOf("@apply/ref-1")?.effective).toEqual(harness.orchestrator.effectiveStateFor("name"));
+    expect(harness.orchestrator.stateOf("@apply/ref-1")?.effective).toEqual(
+      harness.orchestrator.effectiveStateFor("name")
+    );
     // A layout of own content alone hides, and what it holds with it.
     expect(harness.orchestrator.stateOf("lonely")?.effective.visible).toBe(false);
-    expect(harness.orchestrator.stateOf("within")?.effective).toMatchObject({ visible: false, runValidation: false, requiredApplies: false });
+    expect(harness.orchestrator.stateOf("within")?.effective).toMatchObject({
+      visible: false,
+      runValidation: false,
+      requiredApplies: false
+    });
   });
 
   it("lays the own nodes after the form's in the merged maps, and keeps the form's own maps the form's", () => {
     const harness = presentationHarness();
     harness.recompute();
     const merged = [...harness.orchestrator.mergedEffectiveStates().keys()];
-    expect(merged).toEqual(["form", "email", "name", "money", "annual_income", "approved_amount", "work_email", "m1", "m2", "m3", "income_total"]);
-    expect([...harness.orchestrator.effectiveStates().keys()]).toEqual(["form", "email", "name", "money", "annual_income", "approved_amount"]);
+    expect(merged).toEqual([
+      "form",
+      "email",
+      "name",
+      "money",
+      "annual_income",
+      "approved_amount",
+      "work_email",
+      "m1",
+      "m2",
+      "m3",
+      "income_total"
+    ]);
+    expect([...harness.orchestrator.effectiveStates().keys()]).toEqual([
+      "form",
+      "email",
+      "name",
+      "money",
+      "annual_income",
+      "approved_amount"
+    ]);
     expect([...harness.orchestrator.mergedRequiredComponents()]).toEqual([
       ["email", true],
       ["name", false],
@@ -570,7 +724,13 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
       ["m3", false],
       ["income_total", true]
     ]);
-    expect([...harness.orchestrator.requiredComponents().keys()]).toEqual(["email", "name", "money", "annual_income", "approved_amount"]);
+    expect([...harness.orchestrator.requiredComponents().keys()]).toEqual([
+      "email",
+      "name",
+      "money",
+      "annual_income",
+      "approved_amount"
+    ]);
     expect(harness.orchestrator.stateOf("nobody")).toBeUndefined();
     expect(harness.orchestrator.presentationStateOf("email")).toBeUndefined();
   });
@@ -583,7 +743,11 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
           { id: "toString", type: "number" },
           // Not an id at all (rule A): the entry is dropped, and nothing is polluted.
           { id: "__proto__", type: "number", configuration: { required: true } },
-          { id: "income_total", type: "journey-value", configuration: { to: "annual_income", value: "sum(isPrototypeOf, toString)" } }
+          {
+            id: "income_total",
+            type: "journey-value",
+            configuration: { to: "annual_income", value: "sum(isPrototypeOf, toString)" }
+          }
         ]
       }
     });
@@ -593,7 +757,10 @@ describe("RuntimeOrchestrator: the overlay for a presentation's own nodes", () =
     expect(harness.index.keyOf("isPrototypeOf")).toBe("@apply.isPrototypeOf");
     expect(harness.index.keyOf("__proto__")).toBeUndefined();
     expect(harness.index.keyOf("valueOf")).toBeUndefined();
-    expect(harness.orchestrator.stateOf("isPrototypeOf")).toMatchObject({ required: true, effective: { visible: true } });
+    expect(harness.orchestrator.stateOf("isPrototypeOf")).toMatchObject({
+      required: true,
+      effective: { visible: true }
+    });
     expect(harness.orchestrator.stateOf("__proto__")).toBeUndefined();
     expect(harness.orchestrator.stateOf("hasOwnProperty")).toBeUndefined();
     // Unanswered, the sum is not written: an inherited member is no answer.
@@ -619,7 +786,12 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
       type: "form",
       configuration: {},
       children: {
-        content: Object.entries(rules).map(([id, own]) => ({ id, type: "text", configuration: retained.includes(id) ? { hiddenValueBehavior: "retain" } : {}, ...(own !== undefined ? { rules: own } : {}) }))
+        content: Object.entries(rules).map(([id, own]) => ({
+          id,
+          type: "text",
+          configuration: retained.includes(id) ? { hiddenValueBehavior: "retain" } : {},
+          ...(own !== undefined ? { rules: own } : {})
+        }))
       }
     });
   }
@@ -627,11 +799,14 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
   it("reads the day once per recompute and hands it to every rule and calculation", () => {
     const days = ["2026-10-07", "2025-01-01"];
     const today = vi.fn(() => days.shift());
-    const orchestrator = new RuntimeOrchestrator(datedTree({ late: { visibleWhen: after }, day: { value: "today()" }, gated: { requiredWhen: after } }), {
-      eventBus: new EventBus(),
-      formId: "f1",
-      today
-    });
+    const orchestrator = new RuntimeOrchestrator(
+      datedTree({ late: { visibleWhen: after }, day: { value: "today()" }, gated: { requiredWhen: after } }),
+      {
+        eventBus: new EventBus(),
+        formId: "f1",
+        today
+      }
+    );
     const store = new FormStateStore("en");
     orchestrator.recompute(store.snapshot());
     expect(today).toHaveBeenCalledTimes(1);
@@ -646,20 +821,29 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
   });
 
   it("evaluates a clock rule as no day without a today dependency: today() is no answer", () => {
-    const orchestrator = new RuntimeOrchestrator(datedTree({ late: { visibleWhen: after } }), { eventBus: new EventBus(), formId: "f1" });
+    const orchestrator = new RuntimeOrchestrator(datedTree({ late: { visibleWhen: after } }), {
+      eventBus: new EventBus(),
+      formId: "f1"
+    });
     orchestrator.recompute(new FormStateStore("en").snapshot());
     expect(orchestrator.effectiveStateFor("late")?.visible).toBe(false);
   });
 
   it("ignores a rule scoped to the server, and applies one scoped to the browser or to both", () => {
     const hide = "false";
-    const tree = datedTree({
-      by_server: { visibleWhen: { formula: hide, run: "server" }, requiredWhen: { formula: "true", run: "server-secret" } },
-      by_browser: { visibleWhen: { formula: hide, run: "browser" } },
-      by_both: { visibleWhen: { formula: hide } },
-      calc: { value: { formula: '"server"', run: "server" } },
-      text_rule: { visibleWhen: "by_both = 1" }
-    }, ["by_both"]); // text_rule reads by_both, which the hide rule hides: it must keep its answer to be read
+    const tree = datedTree(
+      {
+        by_server: {
+          visibleWhen: { formula: hide, run: "server" },
+          requiredWhen: { formula: "true", run: "server-secret" }
+        },
+        by_browser: { visibleWhen: { formula: hide, run: "browser" } },
+        by_both: { visibleWhen: { formula: hide } },
+        calc: { value: { formula: '"server"', run: "server" } },
+        text_rule: { visibleWhen: "by_both = 1" }
+      },
+      ["by_both"]
+    ); // text_rule reads by_both, which the hide rule hides: it must keep its answer to be read
     const orchestrator = new RuntimeOrchestrator(tree, { eventBus: new EventBus(), formId: "f1" });
     const store = new FormStateStore("en");
     store.setValue({ segments: [{ key: "calc" }] }, "sent");
@@ -679,12 +863,20 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
   it("puts the plugins' functions on every rule context", () => {
     // Compiled copies, as a `FormRuntime` that knows the plugin hands them over: the orchestrator reads the trees.
     const shout = { kind: "call", name: "shout", args: [{ kind: "path", path: "name" }] } as unknown as Expression;
-    const shown = { kind: "binary", operator: "eq", left: shout, right: { kind: "literal", value: "ADA" } } as unknown as RuleSource;
-    const orchestrator = new RuntimeOrchestrator(datedTree({ name: undefined, loud: { value: shout as unknown as RuleSource }, shown: { visibleWhen: shown } }), {
-      eventBus: new EventBus(),
-      formId: "f1",
-      functions: { shout: (args) => String(args[0] ?? "").toUpperCase() }
-    });
+    const shown = {
+      kind: "binary",
+      operator: "eq",
+      left: shout,
+      right: { kind: "literal", value: "ADA" }
+    } as unknown as RuleSource;
+    const orchestrator = new RuntimeOrchestrator(
+      datedTree({ name: undefined, loud: { value: shout as unknown as RuleSource }, shown: { visibleWhen: shown } }),
+      {
+        eventBus: new EventBus(),
+        formId: "f1",
+        functions: { shout: (args) => String(args[0] ?? "").toUpperCase() }
+      }
+    );
     const store = new FormStateStore("en");
     store.setValue({ segments: [{ key: "name" }] }, "Ada");
     orchestrator.recompute(store.snapshot());
@@ -717,7 +909,11 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
           f: { visibleWhen: call("fine") },
           g: { visibleWhen: call("later") }
         }),
-        { eventBus: new EventBus(), formId: "f1", functions: Object.fromEntries(Object.entries(results).map(([name, make]) => [name, () => make()])) }
+        {
+          eventBus: new EventBus(),
+          formId: "f1",
+          functions: Object.fromEntries(Object.entries(results).map(([name, make]) => [name, () => make()]))
+        }
       );
       const store = new FormStateStore("en");
       // Several recomputes, and nothing throws "did not converge": each result is no answer, stably.
@@ -733,7 +929,10 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
       expect(orchestrator.effectiveStateFor("f")?.visible).toBe(false);
       const lines = warn.mock.calls.map((callArgs) => String(callArgs[0]));
       for (const name of ["nan", "later", "fn", "when", "money"]) {
-        expect(lines.filter((line) => line.includes(`"${name}"`)), name).toHaveLength(1);
+        expect(
+          lines.filter((line) => line.includes(`"${name}"`)),
+          name
+        ).toHaveLength(1);
       }
       expect(lines.filter((line) => line.includes('"fine"'))).toHaveLength(0);
     } finally {
@@ -745,12 +944,17 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
     const long = 'padStart("a", 20000, "b")';
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      const orchestrator = new RuntimeOrchestrator(datedTree({ padded: { value: long } }), { eventBus: new EventBus(), formId: "f1" });
+      const orchestrator = new RuntimeOrchestrator(datedTree({ padded: { value: long } }), {
+        eventBus: new EventBus(),
+        formId: "f1"
+      });
       const store = new FormStateStore("en");
       orchestrator.recompute(store.snapshot());
       orchestrator.recompute(store.snapshot());
       const lines = warn.mock.calls.map((callArgs) => String(callArgs[0])).filter((line) => line.includes("padStart"));
-      expect(lines).toEqual(["[FormRuntime] formula function: padStart: the length is clamped to the 10,000 character cap (text.truncated)"]);
+      expect(lines).toEqual([
+        "[FormRuntime] formula function: padStart: the length is clamped to the 10,000 character cap (text.truncated)"
+      ]);
     } finally {
       warn.mockRestore();
     }
@@ -774,7 +978,11 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
         }
       }),
       // The runtime's wiring: a computed value lands in the store (`FormRuntime.applyComputedValue`).
-      { eventBus: new EventBus(), formId: "f1", applyComputedValue: (id, value) => store.setComputedValue(parseComponentPath(id), value) }
+      {
+        eventBus: new EventBus(),
+        formId: "f1",
+        applyComputedValue: (id, value) => store.setComputedValue(parseComponentPath(id), value)
+      }
     );
     const empty = orchestrator.recompute(store.snapshot());
     expect(empty.computedWrites).toEqual([]);
@@ -794,13 +1002,18 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
     expect(cleared.computedWrites).toEqual([{ componentId: "fee", value: undefined }]);
     expect(orchestrator.effectiveValues().fee).toBeUndefined();
     expect(store.snapshot().values.fee).toBeUndefined();
-    expect(Object.values(store.snapshot().values).some((value) => typeof value === "number" && !Number.isFinite(value))).toBe(false);
+    expect(
+      Object.values(store.snapshot().values).some((value) => typeof value === "number" && !Number.isFinite(value))
+    ).toBe(false);
     expect(orchestrator.effectiveStateFor("fee_known")?.visible).toBe(false);
   });
 
   it("refuses a calculation whose if flips itself through its own answer: it does not converge", () => {
     const flip = "if component = 1 then 2 else 1";
-    const orchestrator = new RuntimeOrchestrator(datedTree({ flipper: { value: flip } }), { eventBus: new EventBus(), formId: "f1" });
+    const orchestrator = new RuntimeOrchestrator(datedTree({ flipper: { value: flip } }), {
+      eventBus: new EventBus(),
+      formId: "f1"
+    });
     expect(() => orchestrator.recompute(new FormStateStore("en").snapshot())).toThrow(/did not converge/);
   });
 
@@ -813,15 +1026,28 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
       for (let i = 0; i < n; i += 1) {
         const rule: RuleSource =
           i === n - 1
-            ? ({ kind: "arithmetic", operator: "add", left: { kind: "call", name: "tick", args: [{ kind: "path", path: "x" }] }, right: { kind: "literal", value: 1 } } as unknown as RuleSource)
+            ? ({
+                kind: "arithmetic",
+                operator: "add",
+                left: { kind: "call", name: "tick", args: [{ kind: "path", path: "x" }] },
+                right: { kind: "literal", value: 1 }
+              } as unknown as RuleSource)
             : `k${i + 1} + 1`;
         links.push({ id: `k${i}`, type: "number", configuration: {}, rules: { value: rule } } as ComponentNode);
       }
-      const orchestrator = new RuntimeOrchestrator(new ComponentTree({ id: "root", type: "form", configuration: {}, children: { content: links } }), {
-        eventBus: new EventBus(),
-        formId: "f1",
-        functions: { tick: (args) => { passes += 1; return args[0]; } }
-      });
+      const orchestrator = new RuntimeOrchestrator(
+        new ComponentTree({ id: "root", type: "form", configuration: {}, children: { content: links } }),
+        {
+          eventBus: new EventBus(),
+          formId: "f1",
+          functions: {
+            tick: (args) => {
+              passes += 1;
+              return args[0];
+            }
+          }
+        }
+      );
       const store = new FormStateStore("en");
       store.setValue(parseComponentPath("x"), 1);
       orchestrator.recompute(store.snapshot());
@@ -839,7 +1065,12 @@ describe("RuntimeOrchestrator: the day, the functions and the run scopes", () =>
         content: [
           { id: "t", type: "text", configuration: {} },
           { id: "parts", type: "text", configuration: {}, rules: { value: 'split(t, ",")' } },
-          { id: "shape", type: "text", configuration: {}, rules: { value: { kind: "call", name: "makeShape", args: [{ kind: "path", path: "t" }] } } },
+          {
+            id: "shape",
+            type: "text",
+            configuration: {},
+            rules: { value: { kind: "call", name: "makeShape", args: [{ kind: "path", path: "t" }] } }
+          },
           { id: "first", type: "text", configuration: {}, rules: { value: "first(parts)" } }
         ]
       }
@@ -870,7 +1101,16 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
             id: "outer",
             type: "container",
             configuration: {},
-            children: { content: [{ id: "inner", type: "container", configuration: {}, children: { content: [{ id: "leaf", type: "text", configuration: {} }] } }] }
+            children: {
+              content: [
+                {
+                  id: "inner",
+                  type: "container",
+                  configuration: {},
+                  children: { content: [{ id: "leaf", type: "text", configuration: {} }] }
+                }
+              ]
+            }
           },
           { id: "top", type: "text", configuration: {} }
         ]
@@ -883,7 +1123,15 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
     return {
       resolve: (node: ComponentNode, context: { ancestorValuesFor(id: string): Record<string, unknown> }) => {
         seen[node.id] = context.ancestorValuesFor(node.id);
-        return { visible: true, disabled: false, readonly: false, requiredApplies: true, runValidation: true, submitValue: true, clearValue: false } as never;
+        return {
+          visible: true,
+          disabled: false,
+          readonly: false,
+          requiredApplies: true,
+          runValidation: true,
+          submitValue: true,
+          clearValue: false
+        } as never;
       }
     };
   }
@@ -893,7 +1141,11 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
     const parentOf = vi.spyOn(tree, "parentOf");
     const ancestorsOf = vi.spyOn(tree, "ancestorsOf");
     const seen: Record<string, Record<string, unknown>> = {};
-    const orchestrator = new RuntimeOrchestrator(tree, { eventBus: new EventBus(), formId: "f", semanticStateResolver: recordingResolver(seen) });
+    const orchestrator = new RuntimeOrchestrator(tree, {
+      eventBus: new EventBus(),
+      formId: "f",
+      semanticStateResolver: recordingResolver(seen)
+    });
     const store = new FormStateStore("en");
     store.setValue(parseComponentPath("outer"), "O");
     store.setValue(parseComponentPath("outer.inner"), "I");
@@ -907,7 +1159,9 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
     expect(Object.keys(seen.top ?? {})).toEqual(["root"]);
     expect(seen.root).toEqual({});
     // The same chain the tree gives.
-    expect(Object.keys(seen.leaf ?? {})).toEqual(new ComponentTree(nestedTree().getRoot()).ancestorsOf("leaf").map((node) => node.id));
+    expect(Object.keys(seen.leaf ?? {})).toEqual(
+      new ComponentTree(nestedTree().getRoot()).ancestorsOf("leaf").map((node) => node.id)
+    );
     expect(parentOf).not.toHaveBeenCalled();
     expect(ancestorsOf).not.toHaveBeenCalled();
   });
@@ -921,7 +1175,11 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
         return recordingResolver(seen).resolve(node, context);
       }
     };
-    const orchestrator = new RuntimeOrchestrator(nestedTree(), { eventBus: new EventBus(), formId: "f", semanticStateResolver: resolver });
+    const orchestrator = new RuntimeOrchestrator(nestedTree(), {
+      eventBus: new EventBus(),
+      formId: "f",
+      semanticStateResolver: resolver
+    });
     orchestrator.recompute(new FormStateStore("en").snapshot());
     expect(ask?.("nobody")).toEqual({});
     expect(ask?.("constructor")).toEqual({});
@@ -983,7 +1241,12 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { visibleWhen: 'a = "x"' } }] }
+      children: {
+        content: [
+          { id: "a", type: "text", configuration: {} },
+          { id: "b", type: "text", configuration: {}, rules: { visibleWhen: 'a = "x"' } }
+        ]
+      }
     } as unknown as ComponentNode);
     const orchestrator = new RuntimeOrchestrator(tree, { eventBus: new EventBus(), formId: "f" });
     const store = new FormStateStore("en");
@@ -1042,7 +1305,9 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
   it("reports the node count of the fold in RECOMPUTE_COMPLETED", () => {
     const bus = new EventBus();
     const counts: unknown[] = [];
-    bus.subscribe(FormEventType.RECOMPUTE_COMPLETED, (event) => counts.push((event.data as { nodeCount: number }).nodeCount));
+    bus.subscribe(FormEventType.RECOMPUTE_COMPLETED, (event) =>
+      counts.push((event.data as { nodeCount: number }).nodeCount)
+    );
     const orchestrator = new RuntimeOrchestrator(calculatedTree(), { eventBus: bus, formId: "f" });
     orchestrator.recompute(new FormStateStore("en").snapshot());
     expect(counts).toEqual([5]);

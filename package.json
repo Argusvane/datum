@@ -24,6 +24,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "format": "prettier --write \"**/*.{ts,mts,cts,js,mjs,cjs}\"",
+    "format:check": "prettier --check \"**/*.{ts,mts,cts,js,mjs,cjs}\"",
     "setup": "node scripts/setup.mjs",
     "worktree": "node scripts/worktree.mjs",
     "engine:build": "npm --prefix ./engine run build",
@@ -85,5 +87,8 @@
     "offline:test": "node --test scripts/offline/tests/*.test.mjs",
     "site:docs-dev": "npm --prefix ./site run docs:dev",
     "site:docs-build": "npm --prefix ./site run docs:build"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
   }
 }

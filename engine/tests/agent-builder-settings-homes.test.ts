@@ -3,7 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { BuilderWords, type BuilderTextCatalog } from "../form-engine/builder/logic/builder-texts.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { AGENT_BUILDER_DEFINITIONS, AGENT_BUILDER_PALETTE, agentBuilder, contactRequestRoot, okOf, refusalOf, uiStub } from "./fixtures/agent-builder.js";
+import {
+  AGENT_BUILDER_DEFINITIONS,
+  AGENT_BUILDER_PALETTE,
+  agentBuilder,
+  contactRequestRoot,
+  okOf,
+  refusalOf,
+  uiStub
+} from "./fixtures/agent-builder.js";
 
 /**
  * Where `set_properties` reaches the form itself: `target: "identity"` changes the form's id, version or schemaVersion within the
@@ -47,7 +55,10 @@ describe("target: identity", () => {
     const builder = agentBuilder();
     const result = okOf(await builder.execute("set_properties", { edits: [identityEdit("id", "  contact-us  ")] }));
     expect(builder.controller.identity()?.id).toBe("contact-us");
-    expect(result.note).toEqual(["The identity change is not on the undo history; Undo all restores it.", "Sites store forms by id; tell the person the form now saves under the new id."]);
+    expect(result.note).toEqual([
+      "The identity change is not on the undo history; Undo all restores it.",
+      "Sites store forms by id; tell the person the form now saves under the new id."
+    ]);
   });
 
   it("is no write when the value is the form's own", async () => {
@@ -76,25 +87,47 @@ describe("target: identity", () => {
     for (const [edit, key] of cases) {
       const refused = refusalOf(await builder.execute("set_properties", { edits: [edit] }));
       expect(refused, JSON.stringify(edit)).toMatchObject({ code: "bad-input" });
-      expect((refused.details as { problems: Array<{ key: string }> }).problems[0]?.key, JSON.stringify(edit)).toBe(key);
+      expect((refused.details as { problems: Array<{ key: string }> }).problems[0]?.key, JSON.stringify(edit)).toBe(
+        key
+      );
     }
     // An id at the limit is fine.
     okOf(await builder.execute("set_properties", { edits: [identityEdit("id", "x".repeat(128))] }));
     expect(builder.controller.identity()).not.toEqual(before);
-    expect(refusalOf(await builder.execute("set_properties", { edits: [identityEdit("version", "2", "nowhere")] })).code).toBe("unknown-component");
+    expect(
+      refusalOf(await builder.execute("set_properties", { edits: [identityEdit("version", "2", "nowhere")] })).code
+    ).toBe("unknown-component");
   });
 
   it("is protected-setting { by: host } when the host owns the identity, and under partial lands in skipped", async () => {
-    const controller = new BuilderController({ initialRoot: contactRequestRoot(), componentDefinitions: AGENT_BUILDER_DEFINITIONS, componentTypes: AGENT_BUILDER_PALETTE });
+    const controller = new BuilderController({
+      initialRoot: contactRequestRoot(),
+      componentDefinitions: AGENT_BUILDER_DEFINITIONS,
+      componentTypes: AGENT_BUILDER_PALETTE
+    });
     expect(controller.identity()).toBeUndefined();
     const builder = agentBuilder({ controller });
     const refused = refusalOf(await builder.execute("set_properties", { edits: [identityEdit("version", "2.0.0")] }));
-    expect(refused).toMatchObject({ code: "protected-setting", retryable: false, details: { propertyPath: "version", by: "host" } });
+    expect(refused).toMatchObject({
+      code: "protected-setting",
+      retryable: false,
+      details: { propertyPath: "version", by: "host" }
+    });
     expect(refused.hint).toBe("The site manages this setting; tell the person.");
     const partial = okOf(
-      await builder.execute("set_properties", { partial: true, edits: [identityEdit("version", "2.0.0"), { componentId: "email", propertyPath: "label", value: "Mail" }] })
+      await builder.execute("set_properties", {
+        partial: true,
+        edits: [identityEdit("version", "2.0.0"), { componentId: "email", propertyPath: "label", value: "Mail" }]
+      })
     );
-    expect(partial.skipped).toEqual([{ componentId: "root", propertyPath: "version", code: "protected-setting", details: { propertyPath: "version", by: "host" } }]);
+    expect(partial.skipped).toEqual([
+      {
+        componentId: "root",
+        propertyPath: "version",
+        code: "protected-setting",
+        details: { propertyPath: "version", by: "host" }
+      }
+    ]);
     expect(partial.written).toHaveLength(1);
     expect(controller.identity()).toBeUndefined();
   });
@@ -112,17 +145,29 @@ describe("target: identity", () => {
 
   it("goes with configuration edits of the same call: one history step, one journal entry", async () => {
     const builder = agentBuilder();
-    const result = okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, identityEdit("version", "2.0.0")] }));
+    const result = okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, identityEdit("version", "2.0.0")]
+      })
+    );
     expect(result).toMatchObject({ undo: { steps: 1, journaled: true }, identity: { after: { version: "2.0.0" } } });
     expect(result.written).toHaveLength(1);
-    expect(builder.catalogue.shared.journal.forCall(builder.catalogue.shared.memory.outside[0]?.call as string)).toHaveLength(1);
+    expect(
+      builder.catalogue.shared.journal.forCall(builder.catalogue.shared.memory.outside[0]?.call as string)
+    ).toHaveLength(1);
   });
 
   it("announces both the property change and the identity change when one call makes both", async () => {
     const stub = uiStub();
     const builder = agentBuilder({ ui: stub });
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, identityEdit("id", "new-id")] }));
-    expect(stub.callsOf("announce")).toEqual([["Assistant changed 1 property on Mail. Assistant changed the form's identity"]]);
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, identityEdit("id", "new-id")]
+      })
+    );
+    expect(stub.callsOf("announce")).toEqual([
+      ["Assistant changed 1 property on Mail. Assistant changed the form's identity"]
+    ]);
     // An identity-only call keeps its own sentence.
     okOf(await builder.execute("set_properties", { edits: [identityEdit("version", "2.0.0")] }));
     expect(stub.callsOf("announce").at(-1)).toEqual(["Assistant changed the form's identity"]);
@@ -134,8 +179,14 @@ describe("target: identity", () => {
     words.locale = "xx";
     words.catalog = { xx: { "agent.did.setAndIdentity": "{set} / {identity}" } } as unknown as BuilderTextCatalog;
     const builder = agentBuilder({ ui: stub, host: { words: () => words } });
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, identityEdit("id", "new-id")] }));
-    expect(stub.callsOf("announce")).toEqual([["Assistant changed 1 property on Mail / Assistant changed the form's identity"]]);
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, identityEdit("id", "new-id")]
+      })
+    );
+    expect(stub.callsOf("announce")).toEqual([
+      ["Assistant changed 1 property on Mail / Assistant changed the form's identity"]
+    ]);
   });
 
   it("is restored by Undo all (end_session { undo: true }) and by the reverse call", async () => {
@@ -146,9 +197,15 @@ describe("target: identity", () => {
     expect(ended.session).toMatchObject({ undone: 1 });
     expect(builder.controller.identity()).toEqual(IDENTITY);
 
-    const changed = okOf(await builder.execute("set_properties", { edits: [identityEdit("version", "3.0.0"), identityEdit("schemaVersion", "2")] }));
+    const changed = okOf(
+      await builder.execute("set_properties", {
+        edits: [identityEdit("version", "3.0.0"), identityEdit("schemaVersion", "2")]
+      })
+    );
     expect(builder.controller.identity()).toEqual({ ...IDENTITY, version: "3.0.0", schemaVersion: "2" });
-    okOf(await builder.execute((changed.reverse as { tool: string }).tool, (changed.reverse as { input: unknown }).input));
+    okOf(
+      await builder.execute((changed.reverse as { tool: string }).tool, (changed.reverse as { input: unknown }).input)
+    );
     expect(builder.controller.identity()).toEqual(IDENTITY);
   });
 
@@ -175,16 +232,31 @@ describe("target: identity", () => {
 });
 
 describe("paths the site manages", () => {
-  const withManaged = (...paths: string[]): ReturnType<typeof agentBuilder> => agentBuilder({ ui: uiStub({ managed: paths }) });
+  const withManaged = (...paths: string[]): ReturnType<typeof agentBuilder> =>
+    agentBuilder({ ui: uiStub({ managed: paths }) });
 
   it("refuses an edit whose path is a managed one or under it, writing nothing (all or nothing)", async () => {
     const builder = withManaged("data.answersFree", "title");
     const before = builder.controller.snapshot();
-    const exact = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "title", value: "Other" }] }));
+    const exact = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "root", propertyPath: "title", value: "Other" }]
+      })
+    );
     expect(exact).toMatchObject({ code: "protected-setting", details: { propertyPath: "title", by: "host" } });
     expect(exact.hint).toBe("The site manages this setting; tell the person.");
-    const under = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "Mail" }, { componentId: "root", propertyPath: "data.answersFree.mode", value: "x" }] }));
-    expect(under).toMatchObject({ code: "protected-setting", details: { propertyPath: "data.answersFree", by: "host" } });
+    const under = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [
+          { componentId: "email", propertyPath: "label", value: "Mail" },
+          { componentId: "root", propertyPath: "data.answersFree.mode", value: "x" }
+        ]
+      })
+    );
+    expect(under).toMatchObject({
+      code: "protected-setting",
+      details: { propertyPath: "data.answersFree", by: "host" }
+    });
     expect(builder.controller.snapshot()).toEqual(before);
   });
 
@@ -199,7 +271,14 @@ describe("paths the site manages", () => {
         ]
       })
     );
-    expect(result.skipped).toEqual([{ componentId: "root", propertyPath: "title", code: "protected-setting", details: { propertyPath: "title", by: "host" } }]);
+    expect(result.skipped).toEqual([
+      {
+        componentId: "root",
+        propertyPath: "title",
+        code: "protected-setting",
+        details: { propertyPath: "title", by: "host" }
+      }
+    ]);
     expect(result.written).toEqual([expect.objectContaining({ componentId: "email", propertyPath: "label" })]);
     expect(rootConfiguration(builder).title).toBe("Contact request");
   });
@@ -208,36 +287,71 @@ describe("paths the site manages", () => {
     const root = contactRequestRoot();
     root.configuration = { ...(root.configuration ?? {}), data: { answersFree: true, other: 1 } };
     const builder = agentBuilder({ root, ui: uiStub({ managed: ["data.answersFree"] }) });
-    const replaced = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "data", value: { other: 2 } }] }));
-    expect(replaced).toMatchObject({ code: "protected-setting", details: { propertyPath: "data.answersFree", by: "host" } });
-    const cleared = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "data", value: null }] }));
+    const replaced = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "root", propertyPath: "data", value: { other: 2 } }]
+      })
+    );
+    expect(replaced).toMatchObject({
+      code: "protected-setting",
+      details: { propertyPath: "data.answersFree", by: "host" }
+    });
+    const cleared = refusalOf(
+      await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "data", value: null }] })
+    );
     expect(cleared.code).toBe("protected-setting");
     expect((rootConfiguration(builder).data as Record<string, unknown>).other).toBe(1);
     // A parent write that leaves the descendant as it is passes.
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "data", value: { answersFree: true, other: 2 } }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "root", propertyPath: "data", value: { answersFree: true, other: 2 } }]
+      })
+    );
     expect((rootConfiguration(builder).data as Record<string, unknown>).other).toBe(2);
   });
 
   it("lets a parent write through while the protected descendant is absent and stays absent", async () => {
     const builder = withManaged("data.answersFree");
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "data", value: { other: 1 } }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "root", propertyPath: "data", value: { other: 1 } }]
+      })
+    );
     expect((rootConfiguration(builder).data as Record<string, unknown>).other).toBe(1);
-    const sets = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "data", value: { answersFree: true } }] }));
+    const sets = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "root", propertyPath: "data", value: { answersFree: true } }]
+      })
+    );
     expect(sets).toMatchObject({ code: "protected-setting", details: { propertyPath: "data.answersFree" } });
   });
 
   it("reads the list at the call (a site that lists nothing refuses nothing)", async () => {
     const stub = uiStub({ managed: [] });
     const builder = agentBuilder({ ui: stub });
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "title", value: "Other" }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "root", propertyPath: "title", value: "Other" }]
+      })
+    );
     stub.state.managed = ["title"];
-    expect(refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "root", propertyPath: "title", value: "Third" }] })).code).toBe("protected-setting");
+    expect(
+      refusalOf(
+        await builder.execute("set_properties", {
+          edits: [{ componentId: "root", propertyPath: "title", value: "Third" }]
+        })
+      ).code
+    ).toBe("protected-setting");
   });
 });
 
 describe("agentTools, the author's switch", () => {
   const AUTHOR = { propertyPath: "agentTools", by: "author" };
-  const edit = (value: unknown, propertyPath = "agentTools", componentId = "root"): Record<string, unknown> => ({ componentId, propertyPath, value });
+  const edit = (value: unknown, propertyPath = "agentTools", componentId = "root"): Record<string, unknown> => ({
+    componentId,
+    propertyPath,
+    value
+  });
 
   it("refuses the path on the root, writing nothing, with the author's message and hint", async () => {
     const builder = agentBuilder();
@@ -258,15 +372,21 @@ describe("agentTools, the author's switch", () => {
 
   it("refuses a path under it, and a value of null (removing the switch is the author's too)", async () => {
     const builder = agentBuilder();
-    expect(refusalOf(await builder.execute("set_properties", { edits: [edit("x", "agentTools.mode")] })).details).toEqual(AUTHOR);
+    expect(
+      refusalOf(await builder.execute("set_properties", { edits: [edit("x", "agentTools.mode")] })).details
+    ).toEqual(AUTHOR);
     expect(refusalOf(await builder.execute("set_properties", { edits: [edit(null)] })).details).toEqual(AUTHOR);
     expect(rootConfiguration(builder)).not.toHaveProperty("agentTools");
   });
 
   it("lists it in skipped under partial, by author, and writes the rest", async () => {
     const builder = agentBuilder();
-    const result = okOf(await builder.execute("set_properties", { partial: true, edits: [edit("off"), edit("Other", "title")] }));
-    expect(result.skipped).toEqual([{ componentId: "root", propertyPath: "agentTools", code: "protected-setting", details: AUTHOR }]);
+    const result = okOf(
+      await builder.execute("set_properties", { partial: true, edits: [edit("off"), edit("Other", "title")] })
+    );
+    expect(result.skipped).toEqual([
+      { componentId: "root", propertyPath: "agentTools", code: "protected-setting", details: AUTHOR }
+    ]);
     expect(result.written).toEqual([expect.objectContaining({ componentId: "root", propertyPath: "title" })]);
     expect(rootConfiguration(builder).title).toBe("Other");
     expect(rootConfiguration(builder)).not.toHaveProperty("agentTools");
@@ -275,7 +395,11 @@ describe("agentTools, the author's switch", () => {
   it("answers by host when the site lists agentTools as managed (the host check runs first)", async () => {
     const builder = agentBuilder({ ui: uiStub({ managed: ["agentTools"] }) });
     const refused = refusalOf(await builder.execute("set_properties", { edits: [edit("off")] }));
-    expect(refused).toMatchObject({ message: "agentTools is managed by the site; nothing was written.", hint: "The site manages this setting; tell the person.", details: { propertyPath: "agentTools", by: "host" } });
+    expect(refused).toMatchObject({
+      message: "agentTools is managed by the site; nothing was written.",
+      hint: "The site manages this setting; tell the person.",
+      details: { propertyPath: "agentTools", by: "host" }
+    });
   });
 
   it("leaves other components' agentTools and the rules target alone (an ordinary unknown property)", async () => {
@@ -290,7 +414,13 @@ describe("agentTools, the author's switch", () => {
 describe("history and the author's switch (the five steps)", () => {
   function agentWrite(builder: ReturnType<typeof agentBuilder>, run: () => void): void {
     const shared = builder.catalogue.shared;
-    const scope = shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+    const scope = shared.scope({
+      host: builder.host,
+      signal: new AbortController().signal,
+      revision: () => builder.registration.revision(),
+      session: undefined,
+      state: new Map()
+    });
     shared.write(scope, run);
   }
   const switchOf = (builder: ReturnType<typeof agentBuilder>): unknown => rootConfiguration(builder).agentTools;
@@ -314,7 +444,8 @@ describe("history and the author's switch (the five steps)", () => {
     const refused = refusalOf(await builder.execute("history", { action: "undo", steps: 5, beyondOwn: true }));
     expect(refused).toMatchObject({
       code: "protected-setting",
-      message: "A step changed agentTools, the form author's switch for assistants, so it was put back and history stopped there; the steps before it stayed applied.",
+      message:
+        "A step changed agentTools, the form author's switch for assistants, so it was put back and history stopped there; the steps before it stayed applied.",
       hint: "Whether assistants may fill this form is the author's choice in Form settings; tell the person.",
       details: { propertyPath: "agentTools", by: "author", applied: 2 }
     });
@@ -344,7 +475,10 @@ describe("history and the author's switch (the five steps)", () => {
     builder.controller.setProperty("root", "agentTools", "off");
     const show = vi.spyOn(builder.catalogue.shared, "show");
     const refused = refusalOf(await builder.execute("history", { action: "undo", beyondOwn: true }));
-    expect(refused).toMatchObject({ code: "protected-setting", details: { propertyPath: "agentTools", by: "author", applied: 0 } });
+    expect(refused).toMatchObject({
+      code: "protected-setting",
+      details: { propertyPath: "agentTools", by: "author", applied: 0 }
+    });
     expect(switchOf(builder)).toBe("off");
     expect(show).not.toHaveBeenCalled();
   });
@@ -403,14 +537,32 @@ describe("history and the author's switch (the five steps)", () => {
 });
 
 describe("header and footer parts", () => {
-  const edit = (propertyPath: string, value: unknown): Record<string, unknown> => ({ componentId: "root", propertyPath, value });
-  const chrome = (builder: ReturnType<typeof agentBuilder>): Record<string, unknown> | undefined => rootConfiguration(builder).chrome as Record<string, unknown> | undefined;
+  const edit = (propertyPath: string, value: unknown): Record<string, unknown> => ({
+    componentId: "root",
+    propertyPath,
+    value
+  });
+  const chrome = (builder: ReturnType<typeof agentBuilder>): Record<string, unknown> | undefined =>
+    rootConfiguration(builder).chrome as Record<string, unknown> | undefined;
 
   it("writes parts the reader keeps", async () => {
     const builder = agentBuilder();
-    okOf(await builder.execute("set_properties", { edits: [edit("chrome.header", [{ id: "welcome", type: "text", text: "Welcome" }, { id: "row", type: "group", parts: [{ id: "title", type: "form-title" }] }])] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [
+          edit("chrome.header", [
+            { id: "welcome", type: "text", text: "Welcome" },
+            { id: "row", type: "group", parts: [{ id: "title", type: "form-title" }] }
+          ])
+        ]
+      })
+    );
     expect((chrome(builder)?.header as unknown[]).length).toBe(2);
-    okOf(await builder.execute("set_properties", { edits: [edit("chrome", { footer: [{ id: "thanks", type: "text", text: "Thanks" }] })] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [edit("chrome", { footer: [{ id: "thanks", type: "text", text: "Thanks" }] })]
+      })
+    );
     expect((chrome(builder)?.footer as unknown[]).length).toBe(1);
     okOf(await builder.execute("set_properties", { edits: [edit("chrome.header", null)] }));
     expect(chrome(builder)?.header).toBeUndefined();
@@ -419,16 +571,65 @@ describe("header and footer parts", () => {
   it("refuses a part the reader would drop: blocked-property naming the part", async () => {
     const builder = agentBuilder();
     const before = builder.controller.snapshot();
-    const unknown = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome.header", [{ id: "a", type: "text", text: "ok" }, { id: "b", type: "carousel" }])] }));
-    expect(unknown).toMatchObject({ code: "blocked-property", details: { componentId: "root", propertyPath: "chrome.header", message: "Part 1 has an unknown type, no id, or a group inside a group." } });
-    const footer = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome.footer", [{ id: "logo", type: "image" }])] }));
-    expect(footer).toMatchObject({ code: "blocked-property", details: { propertyPath: "chrome.footer", message: "Part 0 has an unknown type, no id, or a group inside a group." } });
+    const unknown = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [
+          edit("chrome.header", [
+            { id: "a", type: "text", text: "ok" },
+            { id: "b", type: "carousel" }
+          ])
+        ]
+      })
+    );
+    expect(unknown).toMatchObject({
+      code: "blocked-property",
+      details: {
+        componentId: "root",
+        propertyPath: "chrome.header",
+        message: "Part 1 has an unknown type, no id, or a group inside a group."
+      }
+    });
+    const footer = refusalOf(
+      await builder.execute("set_properties", { edits: [edit("chrome.footer", [{ id: "logo", type: "image" }])] })
+    );
+    expect(footer).toMatchObject({
+      code: "blocked-property",
+      details: {
+        propertyPath: "chrome.footer",
+        message: "Part 0 has an unknown type, no id, or a group inside a group."
+      }
+    });
     // A part without an id has no key for its translations: the reader drops it, so the write is refused.
-    const noId = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome.header", [{ type: "text", text: "no id" }])] }));
-    expect(noId).toMatchObject({ code: "blocked-property", details: { propertyPath: "chrome.header", message: "Part 0 has an unknown type, no id, or a group inside a group." } });
-    const inGroup = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome.header", [{ id: "row", type: "group", parts: [{ id: "a", type: "text", text: "ok" }, { id: "b", type: "nope" }] }])] }));
+    const noId = refusalOf(
+      await builder.execute("set_properties", { edits: [edit("chrome.header", [{ type: "text", text: "no id" }])] })
+    );
+    expect(noId).toMatchObject({
+      code: "blocked-property",
+      details: {
+        propertyPath: "chrome.header",
+        message: "Part 0 has an unknown type, no id, or a group inside a group."
+      }
+    });
+    const inGroup = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [
+          edit("chrome.header", [
+            {
+              id: "row",
+              type: "group",
+              parts: [
+                { id: "a", type: "text", text: "ok" },
+                { id: "b", type: "nope" }
+              ]
+            }
+          ])
+        ]
+      })
+    );
     expect(inGroup.code).toBe("blocked-property");
-    const notAList = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome.header", { type: "text" })] }));
+    const notAList = refusalOf(
+      await builder.execute("set_properties", { edits: [edit("chrome.header", { type: "text" })] })
+    );
     expect(notAList.code).toBe("blocked-property");
     expect(builder.controller.snapshot()).toEqual(before);
   });
@@ -436,16 +637,45 @@ describe("header and footer parts", () => {
   it("refuses a part id the header and footer share: translations are keyed by it, unique across both", async () => {
     const builder = agentBuilder();
     const before = builder.controller.snapshot();
-    const shared = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome", { header: [{ id: "note", type: "text", text: "Top" }], footer: [{ id: "note", type: "text", text: "Bottom" }] })] }));
-    expect(shared).toMatchObject({ code: "blocked-property", details: { propertyPath: "chrome", message: 'The part id "note" is used twice; every header and footer part needs an id of its own, unique across both.' } });
+    const shared = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [
+          edit("chrome", {
+            header: [{ id: "note", type: "text", text: "Top" }],
+            footer: [{ id: "note", type: "text", text: "Bottom" }]
+          })
+        ]
+      })
+    );
+    expect(shared).toMatchObject({
+      code: "blocked-property",
+      details: {
+        propertyPath: "chrome",
+        message:
+          'The part id "note" is used twice; every header and footer part needs an id of its own, unique across both.'
+      }
+    });
     expect(builder.controller.snapshot()).toEqual(before);
-    okOf(await builder.execute("set_properties", { edits: [edit("chrome", { header: [{ id: "note", type: "text", text: "Top" }], footer: [{ id: "note_2", type: "text", text: "Bottom" }] })] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [
+          edit("chrome", {
+            header: [{ id: "note", type: "text", text: "Top" }],
+            footer: [{ id: "note_2", type: "text", text: "Bottom" }]
+          })
+        ]
+      })
+    );
     expect((chrome(builder)?.footer as Array<{ id: string }>)[0]?.id).toBe("note_2");
   });
 
   it("checks the header and footer of a write to chrome itself", async () => {
     const builder = agentBuilder();
-    const bypass = refusalOf(await builder.execute("set_properties", { edits: [edit("chrome", { header: [{ id: "a", type: "carousel" }], frame: "seamless" })] }));
+    const bypass = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [edit("chrome", { header: [{ id: "a", type: "carousel" }], frame: "seamless" })]
+      })
+    );
     expect(bypass).toMatchObject({ code: "blocked-property", details: { propertyPath: "chrome.header" } });
     expect(chrome(builder)).toBeUndefined();
     // A chrome write that leaves the regions alone passes.

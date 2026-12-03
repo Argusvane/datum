@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DEFAULT_VALIDATION_MESSAGES, ENGINE_VALIDATION_CODES, resolveValidationMessage } from "../form-engine/core/localization/validation-messages.js";
+import {
+  DEFAULT_VALIDATION_MESSAGES,
+  ENGINE_VALIDATION_CODES,
+  resolveValidationMessage
+} from "../form-engine/core/localization/validation-messages.js";
 import { datePartsFocusTarget } from "../form-engine/render/live/datum/date.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
-import { kernelFormTestOpEngineCodes, kernelFormTestOpMessagesEn } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  kernelFormTestOpEngineCodes,
+  kernelFormTestOpMessagesEn
+} from "../form-engine/validation/wasm/portable-kernel.js";
 import { definitionOf, runtimeOf, settled, quiet, unmountAll, wrapper } from "./live-chrome-harness.js";
 import { alertsOf, mountDatum } from "./live-datum-kit.js";
 
@@ -49,7 +56,12 @@ describe("a date's year typed short", () => {
     for (const required of [true, false]) {
       const definition = born({ required });
       const stage = createFieldConstraintsStage(definition.root);
-      const result = await stage.validate({ formId: "f", values: { born: "" }, locale: "en", inputStates: { born: { shortYear: true } } });
+      const result = await stage.validate({
+        formId: "f",
+        values: { born: "" },
+        locale: "en",
+        inputStates: { born: { shortYear: true } }
+      });
       expect(result.errors.map((error) => error.code)).toEqual(["date.year"]);
     }
   });
@@ -63,7 +75,11 @@ describe("a date's year typed short", () => {
   });
 
   it("is an engine code worded in English, the same on the kernel's side", () => {
-    expect(ENGINE_VALIDATION_CODES.find((entry) => entry.code === "date.year")).toEqual({ code: "date.year", label: "A date's year is not four digits", parameters: [] });
+    expect(ENGINE_VALIDATION_CODES.find((entry) => entry.code === "date.year")).toEqual({
+      code: "date.year",
+      label: "A date's year is not four digits",
+      parameters: []
+    });
     expect(DEFAULT_VALIDATION_MESSAGES["date.year"]).toBe("Enter the year in four digits");
     expect(resolveValidationMessage({ code: "date.year" }, undefined, "en")).toBe("Enter the year in four digits");
     expect(kernelFormTestOpMessagesEn()["date.year"]).toBe("Enter the year in four digits");
@@ -72,7 +88,8 @@ describe("a date's year typed short", () => {
 });
 
 describe("a date's year typed short, in Datum's three boxes", () => {
-  const part = (root: ShadowRoot, name: string): HTMLInputElement => wrapper(root, "born").querySelector(`[data-value-part="${name}"]`) as HTMLInputElement;
+  const part = (root: ShadowRoot, name: string): HTMLInputElement =>
+    wrapper(root, "born").querySelector(`[data-value-part="${name}"]`) as HTMLInputElement;
   const typeIn = (element: HTMLInputElement, value: string): void => {
     element.value = value;
     element.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

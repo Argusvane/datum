@@ -7,18 +7,41 @@ import { kernelStructureLimits } from "../form-engine/core/expressions/definitio
 import { kernelComponentTooDeep } from "../form-engine/core/expressions/compile.js";
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "group", version: "1.0.0", createDefault: () => ({ id: "group", type: "group", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "group",
+    version: "1.0.0",
+    createDefault: () => ({ id: "group", type: "group", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
-const make = () => new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: DEFS });
+const make = () =>
+  new BuilderController({
+    initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+    componentDefinitions: DEFS
+  });
 const group = (id: string): ComponentNode => ({ id, type: "group", configuration: {}, children: { content: [] } });
 // The kernel's own depth rule, the one check and Open refuse a form by (structure checks do not report depth).
 const tooDeep = (c: BuilderController): boolean => kernelComponentTooDeep(c.snapshot(), undefined) !== undefined;
 const chain = (c: BuilderController, tag: string, length: number): void => {
   let parent = "root";
   for (let i = 0; i < length; i += 1) {
-    expect(c.insertComponents([{ node: group(`${tag}${i}`), parentId: parent, slotId: "content" } as never]).ok).toBe(true);
+    expect(c.insertComponents([{ node: group(`${tag}${i}`), parentId: parent, slotId: "content" } as never]).ok).toBe(
+      true
+    );
     parent = `${tag}${i}`;
   }
 };
@@ -85,7 +108,12 @@ const nestedChain = (tag: string, length: number): ComponentNode => {
   }
   return node;
 };
-const ids = (node: ComponentNode): string[] => [node.id, ...Object.values(node.children ?? {}).flat().flatMap(ids)];
+const ids = (node: ComponentNode): string[] => [
+  node.id,
+  ...Object.values(node.children ?? {})
+    .flat()
+    .flatMap(ids)
+];
 
 describe("the builder counts component depth as the kernel does", () => {
   const limit = kernelStructureLimits().depth;
@@ -96,7 +124,9 @@ describe("the builder counts component depth as the kernel does", () => {
     expect(c.dropError).toBeUndefined();
     expect(ids(c.snapshot())).toContain("edge");
     expect(tooDeep(c)).toBe(false);
-    expect(c.insertComponents([{ node: group("edge2"), parentId: `p${limit - 1}`, slotId: "content" } as never]).ok).toBe(true);
+    expect(
+      c.insertComponents([{ node: group("edge2"), parentId: `p${limit - 1}`, slotId: "content" } as never]).ok
+    ).toBe(true);
     expect(tooDeep(c)).toBe(false);
   });
 
@@ -106,7 +136,9 @@ describe("the builder counts component depth as the kernel does", () => {
     c.add("text", `p${limit}`, "content", { id: "under" });
     expect(c.dropError).toMatch(/levels deep/);
     expect(ids(c.snapshot())).not.toContain("under");
-    const result = c.insertComponents([{ node: nestedChain("z", 40), parentId: "shallow", slotId: "content" } as never]);
+    const result = c.insertComponents([
+      { node: nestedChain("z", 40), parentId: "shallow", slotId: "content" } as never
+    ]);
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/levels deep/);
     expect(tooDeep(c)).toBe(false);
@@ -116,7 +148,9 @@ describe("the builder counts component depth as the kernel does", () => {
     const c = formWithBranch("d", limit + 3);
     expect(tooDeep(c)).toBe(true);
     // A deep chain elsewhere, past the limit but no deeper than the branch already was.
-    const elsewhere = c.insertComponents([{ node: nestedChain("z", limit), parentId: "shallow", slotId: "content" } as never]);
+    const elsewhere = c.insertComponents([
+      { node: nestedChain("z", limit), parentId: "shallow", slotId: "content" } as never
+    ]);
     expect(elsewhere.ok).toBe(false);
     expect(elsewhere.error).toMatch(/levels deep/);
     // Another component in the too-deep branch, or one deeper than it.
@@ -134,12 +168,25 @@ describe("the builder counts component depth as the kernel does", () => {
 
   it("setProperties refuses a children map that nests past the limit", () => {
     const c = formWithBranch("p", limit - 1);
-    const children = { content: [{ id: "a", type: "group", configuration: {}, children: { content: [{ id: "b", type: "text", configuration: {} }] } }] };
-    expect(() => c.setProperties([{ componentId: `p${limit - 1}`, propertyPath: "children", value: children, target: "children" }])).toThrow(/levels deep/);
+    const children = {
+      content: [
+        {
+          id: "a",
+          type: "group",
+          configuration: {},
+          children: { content: [{ id: "b", type: "text", configuration: {} }] }
+        }
+      ]
+    };
+    expect(() =>
+      c.setProperties([{ componentId: `p${limit - 1}`, propertyPath: "children", value: children, target: "children" }])
+    ).toThrow(/levels deep/);
     expect(ids(c.snapshot())).not.toContain("a");
     expect(tooDeep(c)).toBe(false);
     // An empty container at the deepest level is within it.
-    c.setProperties([{ componentId: `p${limit - 1}`, propertyPath: "children", value: { content: [group("a")] }, target: "children" }]);
+    c.setProperties([
+      { componentId: `p${limit - 1}`, propertyPath: "children", value: { content: [group("a")] }, target: "children" }
+    ]);
     expect(ids(c.snapshot())).toContain("a");
     expect(tooDeep(c)).toBe(false);
   });

@@ -106,7 +106,11 @@ const headingKey = (containerKey: string, stepId: string): string => `${containe
  * step for the form, and each row's container is its own.
  */
 function navigates(live: LiveContext, containerKey: string): boolean {
-  return typeof (live.runtime as StepsRuntime).navigate === "function" && live.options.canvasHooks === undefined && !memoryOf(live).inRows.has(containerKey);
+  return (
+    typeof (live.runtime as StepsRuntime).navigate === "function" &&
+    live.options.canvasHooks === undefined &&
+    !memoryOf(live).inRows.has(containerKey)
+  );
 }
 
 /** A steps container drawn in a collection's row: where its row's answers are (`items[1]`). */
@@ -176,22 +180,37 @@ function inRow(path: string, entryPath: string): boolean {
 }
 
 /** Continue: checks the step on show, and either goes to its first error or opens `next`. */
-function proceed(live: LiveContext, containerKey: string, current: string, next: string, row: RowOf | undefined): Promise<void> {
+function proceed(
+  live: LiveContext,
+  containerKey: string,
+  current: string,
+  next: string,
+  row: RowOf | undefined
+): Promise<void> {
   return moving(live, async () => {
     const authoring = live.options.canvasHooks !== undefined;
     const runtime = live.runtime as StepsRuntime;
     if (!authoring && typeof runtime.validate === "function") {
       // In a row, the step's components are every row's: the check is of this row's answers alone.
-      const errors = await runtime.validate(row === undefined ? { scope: current } : { scope: current, entry: row.entryPath });
+      const errors = await runtime.validate(
+        row === undefined ? { scope: current } : { scope: current, entry: row.entryPath }
+      );
       // The check resolves with every stored error, the other rows' too: this row's hold it.
       const ofRow = (error: unknown): boolean => {
         const path = (error as { path?: ComponentPath } | undefined)?.path;
         return row === undefined || (path !== undefined && inRow(stringifyComponentPath(path), row.entryPath));
       };
-      const blocking = Array.isArray(errors) && errors.some((error) => ((error as { severity?: string } | undefined)?.severity ?? "error") === "error" && ofRow(error));
+      const blocking =
+        Array.isArray(errors) &&
+        errors.some(
+          (error) => ((error as { severity?: string } | undefined)?.severity ?? "error") === "error" && ofRow(error)
+        );
       if (blocking) {
         await live.updated();
-        const first = row === undefined ? undefined : live.fields().find((field) => field.state.invalid && inRow(field.state.valuePath, row.entryPath));
+        const first =
+          row === undefined
+            ? undefined
+            : live.fields().find((field) => field.state.invalid && inRow(field.state.valuePath, row.entryPath));
         if (first !== undefined) {
           live.focusField(first.key);
         } else {
@@ -232,7 +251,18 @@ function stepContent(step: PresentationStep, draw: DrawContext): TemplateResult 
   const canvas = hooks?.renderContainer;
   if (canvas) {
     const drawn = inner;
-    inner = draw.live.call("renderContainer", step.id, () => canvas({ model: step.model, kind: "group", label: step.label, slots: new Map(slots.map((slot) => [slot.slotId, slot.content])) }, drawn)) ?? drawn;
+    inner =
+      draw.live.call("renderContainer", step.id, () =>
+        canvas(
+          {
+            model: step.model,
+            kind: "group",
+            label: step.label,
+            slots: new Map(slots.map((slot) => [slot.slotId, slot.content]))
+          },
+          drawn
+        )
+      ) ?? drawn;
   }
   return html`<div class="datum-live-container" data-container-id=${step.id} data-kind="step">${inner}</div>`;
 }
@@ -244,7 +274,8 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
   // Kept by the instance: the same steps container drawn in each row of a grid is one per row.
   const own = node.key;
   const rowScope = node.model.row;
-  const row: RowOf | undefined = rowScope !== undefined ? { entryPath: `${rowScope.collectionPath}[${rowScope.index}]` } : undefined;
+  const row: RowOf | undefined =
+    rowScope !== undefined ? { entryPath: `${rowScope.collectionPath}[${rowScope.index}]` } : undefined;
   if (row !== undefined) {
     memory.inRows.add(own);
   }
@@ -291,12 +322,16 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
     memory.headings.set(headingKey(own, step.id), headingId);
     const reached = status === "completed" || status === "visited";
     // A step a rule hides is listed, holding nothing: it is not a place to go.
-    const select = !flat && step.id !== active && (authoring || (reached && step.visible)) ? () => void goTo(live, own, step.id) : undefined;
+    const select =
+      !flat && step.id !== active && (authoring || (reached && step.visible))
+        ? () => void goTo(live, own, step.id)
+        : undefined;
     return {
       id: step.id,
       label: step.label,
       status,
-      statusText: status === "completed" ? words("stepCompleted") : status === "active" ? "" : words("stepNotCompleted"),
+      statusText:
+        status === "completed" ? words("stepCompleted") : status === "active" ? "" : words("stepNotCompleted"),
       tag: step.tag,
       shown: flat || step.id === active,
       hideLabel: step.hideLabel,
@@ -323,22 +358,38 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
     words,
     text: componentTextOf(node.model.node, draw.form.locale, draw.words.words),
     steps,
-    eachStep: (drawStep) => html`${repeat(steps, (step) => step.id, (step) => drawStep(step))}`,
+    eachStep: (drawStep) =>
+      html`${repeat(
+        steps,
+        (step) => step.id,
+        (step) => drawStep(step)
+      )}`,
     flat,
     activeStepId: active,
     progress: total > 0 ? words("stepOf", { n: activeIndex + 1, total }) : "",
     others: draw.nodes(node.others),
     ...(previous ? { back: { label: words("back"), go: () => void goTo(live, own, previous.id) } } : {}),
-    ...(following && active !== undefined ? { next: { label: words("continue"), go: () => void proceed(live, own, active, following.id, row) } } : {}),
+    ...(following && active !== undefined
+      ? { next: { label: words("continue"), go: () => void proceed(live, own, active, following.id, row) } }
+      : {}),
     busy: live.busy() !== undefined
   };
 
   const resolved = live.resolve<StepsAdapter>("steps", node.type, "steps", state);
-  const { from, inner } = drawContainer(live, node, resolved, defaultStepsAdapter, state, "group", () => html`${steps.map((step) => (step.shown ? step.content : nothing))}${state.others}`, {
-    kind: "steps",
-    label: undefined,
-    slots: () => new Map(steps.map((step) => [step.id, step.content]))
-  });
+  const { from, inner } = drawContainer(
+    live,
+    node,
+    resolved,
+    defaultStepsAdapter,
+    state,
+    "group",
+    () => html`${steps.map((step) => (step.shown ? step.content : nothing))}${state.others}`,
+    {
+      kind: "steps",
+      label: undefined,
+      slots: () => new Map(steps.map((step) => [step.id, step.content]))
+    }
+  );
   // Datum's look (its adapter, or the renderer's own default, which is Datum's) inside another binding is tinted by its tokens.
   return draw.container(node, "steps", inner, undefined, from !== "binding" && from !== "binding-base");
 }

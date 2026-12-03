@@ -2,17 +2,36 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_CHROME_PANEL_TAG, defineBuilderChromePanel, type DatumBuilderChromePanelElement } from "../form-engine/builder/web-component/builder-chrome-panel.js";
-import { DATUM_BUILDER_PROPERTIES_TAG, defineBuilderPanels, type DatumBuilderPropertiesElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  DATUM_BUILDER_CHROME_PANEL_TAG,
+  defineBuilderChromePanel,
+  type DatumBuilderChromePanelElement
+} from "../form-engine/builder/web-component/builder-chrome-panel.js";
+import {
+  DATUM_BUILDER_PROPERTIES_TAG,
+  defineBuilderPanels,
+  type DatumBuilderPropertiesElement
+} from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS } from "./fixtures/agent-builder-definitions.js";
 import { languagesController } from "./fixtures/builder-languages.js";
-import { DATUM_BUILDER_PALETTE_TAG, defineBuilderPalette, type DatumBuilderPaletteElement } from "../form-engine/builder/palette/command-palette.js";
+import {
+  DATUM_BUILDER_PALETTE_TAG,
+  defineBuilderPalette,
+  type DatumBuilderPaletteElement
+} from "../form-engine/builder/palette/command-palette.js";
 import { createJourneyAddPopover } from "../form-engine/builder/journey-designer/journey-designer-panels.js";
 import { createAddPopover } from "../form-engine/builder/pdf-designer/pdf-designer-panels.js";
 import { mountFormulaTextarea } from "../form-engine/builder/formula/formula-textarea.js";
-import { DATUM_BUILDER_LANGUAGES_TAG, defineLanguagesSurface, type DatumBuilderLanguagesElement } from "../form-engine/builder/languages/languages-surface.js";
+import {
+  DATUM_BUILDER_LANGUAGES_TAG,
+  defineLanguagesSurface,
+  type DatumBuilderLanguagesElement
+} from "../form-engine/builder/languages/languages-surface.js";
 
 /*
  * Enter and Escape typed through an input method (Japanese, Chinese, Korean) pick a candidate
@@ -46,11 +65,25 @@ function type(box: HTMLInputElement, text: string): void {
 
 /** The composing keys: one marked `isComposing`, and Safari's, which carries keyCode 229 instead. */
 const composing: Array<[string, (key: string) => KeyboardEvent]> = [
-  ["isComposing", (key) => new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, composed: true, cancelable: true })],
-  ["keyCode 229", (key) => new KeyboardEvent("keydown", { key, keyCode: 229, bubbles: true, composed: true, cancelable: true } as KeyboardEventInit)]
+  [
+    "isComposing",
+    (key) => new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, composed: true, cancelable: true })
+  ],
+  [
+    "keyCode 229",
+    (key) =>
+      new KeyboardEvent("keydown", {
+        key,
+        keyCode: 229,
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      } as KeyboardEventInit)
+  ]
 ];
 
-const press = (key: string): KeyboardEvent => new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true });
+const press = (key: string): KeyboardEvent =>
+  new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true });
 
 function inspector(): { controller: BuilderController; root: ShadowRoot } {
   const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
@@ -130,7 +163,11 @@ describe("Header & footer while text is composed", () => {
 });
 
 describe("the document rename box while text is composed", () => {
-  async function renaming(): Promise<{ element: DatumBuilderElement; renamed: string[]; box: () => HTMLInputElement | null }> {
+  async function renaming(): Promise<{
+    element: DatumBuilderElement;
+    renamed: string[];
+    box: () => HTMLInputElement | null;
+  }> {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = { initialRoot: form(), componentTypes: [{ type: "text", label: "Text" }] };
     document.body.append(element);
@@ -155,7 +192,8 @@ describe("the document rename box while text is composed", () => {
     for (let i = 0; i < 50 && element.mode !== "docs"; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    const box = (): HTMLInputElement | null => element.shadowRoot!.querySelector<HTMLInputElement>("[data-document-rename]");
+    const box = (): HTMLInputElement | null =>
+      element.shadowRoot!.querySelector<HTMLInputElement>("[data-document-rename]");
     element.shadowRoot!.querySelector<HTMLElement>("[data-document-menu]")!.click();
     element.shadowRoot!.querySelector<HTMLElement>('[data-document-action="rename"]')!.click();
     return { element, renamed, box };
@@ -183,7 +221,12 @@ describe("the command palette while text is composed", () => {
       const palette = document.createElement(DATUM_BUILDER_PALETTE_TAG) as DatumBuilderPaletteElement;
       document.body.append(palette);
       const ran: string[] = [];
-      palette.open({ commands: [{ id: "view:outline", label: "Show outline", group: "view", run: () => void ran.push("view:outline") }], recent: [] });
+      palette.open({
+        commands: [
+          { id: "view:outline", label: "Show outline", group: "view", run: () => void ran.push("view:outline") }
+        ],
+        recent: []
+      });
       const box = palette.shadowRoot!.querySelector<HTMLInputElement>("[data-palette-input]")!;
       box.dispatchEvent(compose("Enter"));
       expect(ran).toEqual([]);

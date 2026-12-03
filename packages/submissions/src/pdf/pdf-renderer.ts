@@ -124,13 +124,20 @@ export function createProviderPdfRenderer(deps: ProviderPdfRendererDeps): Submis
   const { provider, fonts } = deps;
   // `IN_PROCESS_PDF_PROVIDER_ID` of @argusvane/datum-pdf-kernel, not imported here: that package is heavy.
   if (provider.id === "datum-pdf-kernel") {
-    warnDevelopmentOnly("The in-process PDF provider (createInProcessPdfProvider)", "Bind the PDF program in a QuickJS host instead.");
+    warnDevelopmentOnly(
+      "The in-process PDF provider (createInProcessPdfProvider)",
+      "Bind the PDF program in a QuickJS host instead."
+    );
   }
   const templates = deps.templates ?? BASE64_TEMPLATE_RESOLVER;
 
   return {
     async render(input) {
-      const env = { createdAt: input.createdAt, documentId: input.documentId, ...(deps.producer ? { producer: deps.producer } : {}) };
+      const env = {
+        createdAt: input.createdAt,
+        documentId: input.documentId,
+        ...(deps.producer ? { producer: deps.producer } : {})
+      };
       const inputs: PdfDocumentInputs & { today?: string; formulaErrors?: FormulaErrorPolicy } = {
         form: input.definition.root,
         ...(input.definition.pdf ? { pdf: input.definition.pdf } : {}),
@@ -160,7 +167,10 @@ export function createProviderPdfRenderer(deps: ProviderPdfRendererDeps): Submis
         const signature = pdfSignatureSpec(document.signature, input.signer);
         const rendered = await provider.render(buildPdfRenderRequest(document, fonts, env, undefined, signature));
         warnings.push(...rendered.warnings);
-        const bytes = rendered.signing && input.signer ? await complete(provider, rendered.bytes, rendered.signing, signature!, input.signer) : rendered.bytes;
+        const bytes =
+          rendered.signing && input.signer
+            ? await complete(provider, rendered.bytes, rendered.signing, signature!, input.signer)
+            : rendered.bytes;
         return {
           bytes,
           pageCount: rendered.pageCount,
@@ -183,7 +193,10 @@ export function createProviderPdfRenderer(deps: ProviderPdfRendererDeps): Submis
         const signature = pdfSignatureSpec(plan.signature, input.signer);
         const filled = await provider.fill(buildPdfFillRequest(plan, templateBytes, fonts, env, signature));
         warnings.push(...filled.warnings);
-        const bytes = filled.signing && input.signer ? await complete(provider, filled.bytes, filled.signing, signature!, input.signer) : filled.bytes;
+        const bytes =
+          filled.signing && input.signer
+            ? await complete(provider, filled.bytes, filled.signing, signature!, input.signer)
+            : filled.bytes;
         return {
           bytes,
           pageCount: filled.pageCount,
@@ -230,8 +243,16 @@ async function resolveTemplate(
   try {
     return await templates.resolve(source);
   } catch (error) {
-    const why = choice === "condition" ? " (its condition held on the answers)" : choice === "asked" ? " (the layout set for this form)" : "";
-    throw new PdfKernelError("template", `Template layout "${layoutId}"${why} has no PDF this server can resolve: ${error instanceof Error ? error.message : String(error)}`);
+    const why =
+      choice === "condition"
+        ? " (its condition held on the answers)"
+        : choice === "asked"
+          ? " (the layout set for this form)"
+          : "";
+    throw new PdfKernelError(
+      "template",
+      `Template layout "${layoutId}"${why} has no PDF this server can resolve: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 
@@ -239,7 +260,11 @@ async function resolveTemplate(
 async function complete(
   provider: PdfRenderProvider,
   prepared: Uint8Array,
-  signing: { toBeSigned: string; toBeSignedDigest: string; signatureAlgorithm: import("@argusvane/datum-engine").PdfSignatureAlgorithm },
+  signing: {
+    toBeSigned: string;
+    toBeSignedDigest: string;
+    signatureAlgorithm: import("@argusvane/datum-engine").PdfSignatureAlgorithm;
+  },
   spec: import("@argusvane/datum-engine").PdfSignatureSpec,
   signer: PdfSigner
 ): Promise<Uint8Array> {
@@ -248,6 +273,12 @@ async function complete(
   }
   const value = await signer.sign(base64ToBytes(signing.toBeSigned), signing.signatureAlgorithm);
   const { timestamp: _timestamp, ...settings } = spec;
-  const completed = await provider.complete(buildPdfCompleteRequest(prepared, { ...settings, value: bytesToBase64(value), toBeSignedDigest: signing.toBeSignedDigest }));
+  const completed = await provider.complete(
+    buildPdfCompleteRequest(prepared, {
+      ...settings,
+      value: bytesToBase64(value),
+      toBeSignedDigest: signing.toBeSignedDigest
+    })
+  );
   return completed.bytes;
 }

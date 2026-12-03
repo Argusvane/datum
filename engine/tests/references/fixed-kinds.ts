@@ -17,7 +17,12 @@ function isConditionTree(condition: unknown): boolean {
 
 /** Whether a journey condition's text spells a scoped read (`row.`, `ancestor.`). */
 function spellsScopedRead(condition: unknown): boolean {
-  const text = typeof condition === "string" ? condition : isRecord(condition) && typeof condition.formula === "string" ? condition.formula : undefined;
+  const text =
+    typeof condition === "string"
+      ? condition
+      : isRecord(condition) && typeof condition.formula === "string"
+        ? condition.formula
+        : undefined;
   return text !== undefined && /(^|[^A-Za-z0-9_.])(row|ancestor)\./.test(text);
 }
 
@@ -195,7 +200,11 @@ export function withoutPdfFieldBindingsIdAndPath<T>(pdf: T, root: ComponentNode)
   }
   const copy = structuredClone(pdf);
   eachPdfNode(copy, (node) => {
-    if (node.type === "pdf-field" && isRecord(node.configuration) && ambiguous.has(node.configuration.componentId as string)) {
+    if (
+      node.type === "pdf-field" &&
+      isRecord(node.configuration) &&
+      ambiguous.has(node.configuration.componentId as string)
+    ) {
       delete node.configuration.componentId;
     }
   });

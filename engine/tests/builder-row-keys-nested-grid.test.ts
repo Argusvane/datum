@@ -21,7 +21,12 @@ const DEFS: ComponentDefinition[] = [
   holder("form"),
   holder("container"),
   holder("dataGrid"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: {} }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: {} }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 const nested = (rules: Record<string, string>, inContainer: boolean): ComponentNode => {
@@ -39,7 +44,10 @@ const nested = (rules: Record<string, string>, inContainer: boolean): ComponentN
     configuration: {},
     collection: { collectionPath: "orders" },
     children: {
-      content: [{ id: "ref", type: "text", configuration: {} }, inContainer ? { id: "box", type: "container", configuration: {}, children: { content: [lines] } } : lines]
+      content: [
+        { id: "ref", type: "text", configuration: {} },
+        inContainer ? { id: "box", type: "container", configuration: {}, children: { content: [lines] } } : lines
+      ]
     }
   };
 };
@@ -47,7 +55,12 @@ const nested = (rules: Record<string, string>, inContainer: boolean): ComponentN
 const make = (inContainer: boolean): BuilderController =>
   new BuilderController({
     componentDefinitions: DEFS,
-    initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [nested({ visibleWhen: 'row.ref != ""' }, inContainer)] } }
+    initialRoot: {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [nested({ visibleWhen: 'row.ref != ""' }, inContainer)] }
+    }
   });
 
 const linesRules = (ctrl: BuilderController, inContainer: boolean) => {

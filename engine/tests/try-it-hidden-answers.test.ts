@@ -20,7 +20,12 @@ const tree: ComponentNode = {
     content: [
       { id: "more", type: "checkbox", configuration: { label: "Tell us more" } },
       { id: "detail", type: "text", configuration: { label: "Detail" }, rules: { visibleWhen: "more = true" } },
-      { id: "note", type: "text", configuration: { label: "Note", hiddenValueBehavior: "clear" }, rules: { visibleWhen: "more = true" } },
+      {
+        id: "note",
+        type: "text",
+        configuration: { label: "Note", hiddenValueBehavior: "clear" },
+        rules: { visibleWhen: "more = true" }
+      },
       {
         id: "lines",
         type: "dataGrid",
@@ -44,7 +49,9 @@ async function submitted(): Promise<{ detail: BuilderTrySubmitDetail; sent: Reco
   preview.setValue("more", false);
   const canvas = new EventTarget() as unknown as HTMLElement;
   const seen: BuilderTrySubmitDetail[] = [];
-  canvas.addEventListener("builder-try-submit", (event) => seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail));
+  canvas.addEventListener("builder-try-submit", (event) =>
+    seen.push((event as CustomEvent<BuilderTrySubmitDetail>).detail)
+  );
   const sent: Record<string, unknown>[] = [];
   const checks: TryItServerChecks = {
     run: async (request) => {
@@ -52,13 +59,26 @@ async function submitted(): Promise<{ detail: BuilderTrySubmitDetail; sent: Reco
       return { valid: true, errors: [] } as never;
     }
   } as TryItServerChecks;
-  const panel = { hidden: false, innerHTML: "", contains: () => false, querySelector: () => null, querySelectorAll: () => [], getRootNode: () => ({}) };
+  const panel = {
+    hidden: false,
+    innerHTML: "",
+    contains: () => false,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getRootNode: () => ({})
+  };
   const tryIt = createTryIt({
     canvas,
     root: () => ({ querySelector: () => panel }) as unknown as ShadowRoot,
     controller: () => controller,
     preview: () => preview,
-    renderer: () => ({ notice: undefined, focusFirstError: () => undefined, focusNotice: () => undefined, revealComponent: () => undefined }) as never,
+    renderer: () =>
+      ({
+        notice: undefined,
+        focusFirstError: () => undefined,
+        focusNotice: () => undefined,
+        revealComponent: () => undefined
+      }) as never,
     trySettings: () => controller,
     serverChecks: () => checks,
     pdf: () => undefined,

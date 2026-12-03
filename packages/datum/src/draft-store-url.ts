@@ -53,7 +53,8 @@ export function createUrlDraftStore(url: string): DraftStore {
     }
     return target.href;
   };
-  const failed = (what: string, response: Response): Error => new Error(`${what} failed: ${response.status} ${response.statusText}`.trim());
+  const failed = (what: string, response: Response): Error =>
+    new Error(`${what} failed: ${response.status} ${response.statusText}`.trim());
   return {
     async save(draft: FormDraft): Promise<void> {
       const response = await fetch(at(draft.id), {

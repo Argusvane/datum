@@ -5,7 +5,16 @@ import type { GridAdapter, GridState } from "../form-engine/render/live/contract
 import { createDataGridFeature, gridAddId } from "../form-engine/render/live/data-grid.js";
 import { lit } from "../form-engine/render/live/lit.js";
 import type { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { createBinding, definitionOf, mounted, quiet, runtimeOf, settled, type, unmountAll } from "./live-chrome-harness.js";
+import {
+  createBinding,
+  definitionOf,
+  mounted,
+  quiet,
+  runtimeOf,
+  settled,
+  type,
+  unmountAll
+} from "./live-chrome-harness.js";
 
 /*
  * The data grid and the repeating section (render/live/data-grid.ts): rows
@@ -46,7 +55,9 @@ const skuInputs = (root: ShadowRoot): HTMLInputElement[] =>
     .filter((w) => w.querySelector("label")?.textContent === "SKU")
     .map((w) => w.querySelector("input") as HTMLInputElement);
 const button = (root: ShadowRoot, row: number | "add", action?: string): HTMLButtonElement =>
-  (row === "add" ? root.querySelector(`[data-row-action="add"]`) : rowsOf(root)[row]?.querySelector(`[data-row-action="${action}"]`)) as HTMLButtonElement;
+  (row === "add"
+    ? root.querySelector(`[data-row-action="add"]`)
+    : rowsOf(root)[row]?.querySelector(`[data-row-action="${action}"]`)) as HTMLButtonElement;
 
 describe("data grid: the rows", () => {
   it("draws a row per entry, keyed by the entry, so a removal leaves the other rows' nodes, answers and focus with them", async () => {
@@ -74,11 +85,16 @@ describe("data grid: the rows", () => {
   it("gives every cell field the DOM contract with the row's own value path", async () => {
     quiet();
     const m = await mounted(gridForm(), { runtime: withRows({}, ["A", "B"]), features: [createDataGridFeature()] });
-    const paths = Array.from(m.root.querySelectorAll(".datum-live-field")).map((w) => w.getAttribute("data-value-path"));
+    const paths = Array.from(m.root.querySelectorAll(".datum-live-field")).map((w) =>
+      w.getAttribute("data-value-path")
+    );
     expect(paths).toHaveLength(4);
     expect(new Set(paths).size).toBe(4);
     expect(paths.every((p) => p?.startsWith("items"))).toBe(true);
-    const state = m.live().fields().find((f) => f.state.row?.index === 1);
+    const state = m
+      .live()
+      .fields()
+      .find((f) => f.state.row?.index === 1);
     expect(state?.state.row).toMatchObject({ index: 1, label: "Row 2", ownerId: "items", collectionPath: "items" });
     expect(state?.state.row?.rowKey).toBeTruthy();
   });
@@ -100,20 +116,29 @@ describe("data grid: the buttons", () => {
   it("stops Add at the maximum and Remove at the minimum, drawing the button disabled, and offers only what the grid has", async () => {
     quiet();
     // Two rows open at the minimum, which is also the maximum.
-    const full = await mounted(gridForm({ maxRows: 2, minRows: 2 }), { runtime: runtimeOf(gridForm({ maxRows: 2, minRows: 2 })), features: [createDataGridFeature()] });
+    const full = await mounted(gridForm({ maxRows: 2, minRows: 2 }), {
+      runtime: runtimeOf(gridForm({ maxRows: 2, minRows: 2 })),
+      features: [createDataGridFeature()]
+    });
     expect(button(full.root, "add").disabled).toBe(true);
     expect(button(full.root, 0, "remove").disabled).toBe(true);
     expect(button(full.root, 0, "up").disabled).toBe(true);
     expect(button(full.root, 1, "down").disabled).toBe(true);
     expect(button(full.root, 0, "down").disabled).toBe(false);
 
-    const bare = await mounted(gridForm({ canAdd: false, canRemove: false, canReorder: false, initialRows: 1 }), { runtime: runtimeOf(gridForm({ canAdd: false, canRemove: false, canReorder: false, initialRows: 1 })), features: [createDataGridFeature()] });
+    const bare = await mounted(gridForm({ canAdd: false, canRemove: false, canReorder: false, initialRows: 1 }), {
+      runtime: runtimeOf(gridForm({ canAdd: false, canRemove: false, canReorder: false, initialRows: 1 })),
+      features: [createDataGridFeature()]
+    });
     expect(bare.root.querySelectorAll("[data-row-action]")).toHaveLength(0);
   });
 
   it("puts focus after a removal on the row now in its place, the previous row after the last, the Add button after the only one", async () => {
     quiet();
-    const m = await mounted(gridForm(), { runtime: withRows({}, ["A", "B", "C"]), features: [createDataGridFeature()] });
+    const m = await mounted(gridForm(), {
+      runtime: withRows({}, ["A", "B", "C"]),
+      features: [createDataGridFeature()]
+    });
     button(m.root, 1, "remove").click();
     await settled(m.form);
     expect(skuInputs(m.root).map((i) => i.value)).toEqual(["A", "C"]);
@@ -168,7 +193,11 @@ describe("data grid: the buttons", () => {
 
   it("offers no press in a review or a disabled form, and a lock drops the writes", async () => {
     quiet();
-    const review = await mounted(gridForm(), { runtime: withRows({}, ["A", "B"]), mode: "readonly", features: [createDataGridFeature()] });
+    const review = await mounted(gridForm(), {
+      runtime: withRows({}, ["A", "B"]),
+      mode: "readonly",
+      features: [createDataGridFeature()]
+    });
     expect(review.root.querySelectorAll("[data-row-action]")).toHaveLength(0);
     expect(skuInputs(review.root).every((i) => i.readOnly)).toBe(true);
 
@@ -186,16 +215,26 @@ describe("data grid: the buttons", () => {
 describe("data grid: the layout and the state", () => {
   it("hides the labels of the cells' fields in the table layout and keeps them in the stacked one and the auto one", async () => {
     quiet();
-    const labels = (root: ShadowRoot): Array<string | null> => Array.from(root.querySelectorAll("label")).map((l) => l.getAttribute("data-hidden"));
-    const table = await mounted(gridForm({ layout: "table" }), { runtime: withRows({ layout: "table" }, ["A"]), features: [createDataGridFeature()] });
+    const labels = (root: ShadowRoot): Array<string | null> =>
+      Array.from(root.querySelectorAll("label")).map((l) => l.getAttribute("data-hidden"));
+    const table = await mounted(gridForm({ layout: "table" }), {
+      runtime: withRows({ layout: "table" }, ["A"]),
+      features: [createDataGridFeature()]
+    });
     expect(labels(table.root)).toEqual(["true", "true"]);
     expect(table.root.querySelector("table")).not.toBeNull();
 
-    const auto = await mounted(gridForm({ layout: "auto" }), { runtime: withRows({ layout: "auto" }, ["A"]), features: [createDataGridFeature()] });
+    const auto = await mounted(gridForm({ layout: "auto" }), {
+      runtime: withRows({ layout: "auto" }, ["A"]),
+      features: [createDataGridFeature()]
+    });
     // Left to the form, the binding's stylesheet hides them while the grid is wide: they are kept for the stacked view.
     expect(labels(auto.root)).toEqual([null, null]);
 
-    const stacked = await mounted(gridForm({ layout: "stacked" }), { runtime: withRows({ layout: "stacked" }, ["A"]), features: [createDataGridFeature()] });
+    const stacked = await mounted(gridForm({ layout: "stacked" }), {
+      runtime: withRows({ layout: "stacked" }, ["A"]),
+      features: [createDataGridFeature()]
+    });
     expect(labels(stacked.root)).toEqual([null, null]);
     // One DOM serves both layouts; the stylesheet restyles it by `data-layout`.
     expect(stacked.root.querySelector('fieldset[data-layout="stacked"]')).not.toBeNull();
@@ -219,7 +258,15 @@ describe("data grid: the layout and the state", () => {
       {
         id: "items",
         type: "dataGrid",
-        configuration: { label: "Items", hint: "x", description: "Things", initialRows: 0, canReorder: true, addLabel: "Add item", maxRows: 3 },
+        configuration: {
+          label: "Items",
+          hint: "x",
+          description: "Things",
+          initialRows: 0,
+          canReorder: true,
+          addLabel: "Add item",
+          maxRows: 3
+        },
         collection: { collectionPath: "items" },
         children: {
           content: [
@@ -231,7 +278,11 @@ describe("data grid: the layout and the state", () => {
     ]);
     const runtime = runtimeOf(definition);
     runtime.addRows("items", [{ sku: "A" }, { sku: "B" }]);
-    const m = await mounted(definition, { runtime, binding: createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: adapter } }), features: [createDataGridFeature()] });
+    const m = await mounted(definition, {
+      runtime,
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: adapter } }),
+      features: [createDataGridFeature()]
+    });
     expect(state?.layout).toBe("table");
     expect(state?.columns).toEqual([
       { id: "sku", label: "SKU", required: false, width: "12rem" },
@@ -261,7 +312,10 @@ describe("data grid: the layout and the state", () => {
   it("shows the grid's own errors under the form's error presentation", async () => {
     quiet();
     let state: GridState | undefined;
-    const adapter: GridAdapter = { kind: "grid", template: (s) => ((state = s), lit.html`<div>${s.eachRow(() => lit.html``)}</div>`) };
+    const adapter: GridAdapter = {
+      kind: "grid",
+      template: (s) => ((state = s), lit.html`<div>${s.eachRow(() => lit.html``)}</div>`)
+    };
     const binding = createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: adapter } });
     const m = await mounted(gridForm({ minRows: 1 }), { binding, features: [createDataGridFeature()] });
     m.runtime.setValues({ items: [] });
@@ -270,7 +324,11 @@ describe("data grid: the layout and the state", () => {
     expect(state?.errors.length).toBeGreaterThan(0);
     expect(state?.errorId).toBe("items__error");
 
-    const hidden = await mounted(gridForm({ minRows: 1 }), { binding, features: [createDataGridFeature()], errorPresentation: { showComponentErrors: false, showErrorSummary: true } });
+    const hidden = await mounted(gridForm({ minRows: 1 }), {
+      binding,
+      features: [createDataGridFeature()],
+      errorPresentation: { showComponentErrors: false, showErrorSummary: true }
+    });
     hidden.runtime.setValues({ items: [] });
     await hidden.runtime.validate();
     await settled(hidden.form);
@@ -286,7 +344,11 @@ describe("data grid: the layout and the state", () => {
         throw new Error("no grid");
       }
     };
-    const m = await mounted(gridForm(), { runtime: withRows({}, ["A"]), binding: createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: broken } }), features: [createDataGridFeature()] });
+    const m = await mounted(gridForm(), {
+      runtime: withRows({}, ["A"]),
+      binding: createBinding(lit, { components: { ...createBinding(lit).components, dataGrid: broken } }),
+      features: [createDataGridFeature()]
+    });
     expect(m.errors.map((e) => e.hook)).toEqual(["template"]);
     expect(rowsOf(m.root)).toHaveLength(1);
     expect(m.form.adapterOf("items")?.from).toBe("renderer");

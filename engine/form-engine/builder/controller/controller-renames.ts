@@ -6,7 +6,13 @@
  * language. Kept apart from the controller, which holds the steps these make.
  */
 import type { ComponentRules } from "../../core/schema/types.js";
-import { pluckKeyMovesOf, renamePlaceholderPaths, rowKeyMoveOf, type ValuePathMove, type ValuePathMoves } from "../formula/rename.js";
+import {
+  pluckKeyMovesOf,
+  renamePlaceholderPaths,
+  rowKeyMoveOf,
+  type ValuePathMove,
+  type ValuePathMoves
+} from "../formula/rename.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
 import { rewritePdfTextTranslations } from "../references/rewrite-translation-texts.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
@@ -54,7 +60,13 @@ export const RECENT_STEPS_KEPT = 32;
  * once it has run. Whether the rename was made: when it is not, `edit` has not run and is the
  * caller's to make.
  */
-export function renameWith(controller: ControllerInternals, currentId: string, nextIdRaw: string, edit: BuilderCommand | undefined, configuration: unknown): boolean {
+export function renameWith(
+  controller: ControllerInternals,
+  currentId: string,
+  nextIdRaw: string,
+  edit: BuilderCommand | undefined,
+  configuration: unknown
+): boolean {
   const tree = controller.editor.componentTree();
   const node = tree.find(currentId);
   if (!node) {
@@ -110,7 +122,11 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
     // The rename and every follow-up below are one entry of the history:
     // Undo takes the id back with the rules, translations and row fields that
     // followed it, and whatever a listener rewrites as it hears of the rename joins too.
-    const step = new RenameStep({ from: currentId, to: nextId }, [...(edit ? [edit] : []), renameNodeCommand(tree, currentId, nextId)], (by) => historyStepped(controller, step, by));
+    const step = new RenameStep(
+      { from: currentId, to: nextId },
+      [...(edit ? [edit] : []), renameNodeCommand(tree, currentId, nextId)],
+      (by) => historyStepped(controller, step, by)
+    );
     controller.editor.execute(step);
     controller.openRename = step;
     remember(controller, step);
@@ -134,7 +150,11 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
       // A Check answers step's row wording is keyed by the component's id too, and moves with it.
       const renamedIds: RenamedTextId[] = [{ kind: "components", from: currentId, to: nextId }];
       if (controller.translationsValue && isSafeSegment(nextId)) {
-        const moved = translationsCommand(controller, controller.translationsValue, moveComponentTranslations(controller.translationsValue, currentId, nextId, renamedIds));
+        const moved = translationsCommand(
+          controller,
+          controller.translationsValue,
+          moveComponentTranslations(controller.translationsValue, currentId, nextId, renamedIds)
+        );
         if (moved) {
           controller.editor.execute(moved);
         }
@@ -175,21 +195,28 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
       const rowRules = followRowKeys(controller, tree, keyMoves);
       // The print header and footer read answers by value path: they follow every path the step moved.
       const pathsAfter = buildDataPaths(tree.getRoot());
-      followPrintSlots(controller,
+      followPrintSlots(
+        controller,
         tree,
         [...pathsBefore].flatMap(([id, was]) => {
           const now = pathsAfter.get(id === currentId ? nextId : id);
           return now !== undefined && now !== was ? [{ from: was, to: now }] : [];
         })
       );
-      const followedById = controller.renameFollowsRulesOption === false ? { rules: [], unparsed: [] } : followRenameInRules(controller, tree, currentId, nextId);
+      const followedById =
+        controller.renameFollowsRulesOption === false
+          ? { rules: [], unparsed: [] }
+          : followRenameInRules(controller, tree, currentId, nextId);
       const followed = { rules: [...new Set([...followedById.rules, ...rowRules])], unparsed: followedById.unparsed };
       controller.renameNotesValue = followed.unparsed;
       const dataPathAfter = dataPathBefore === undefined ? undefined : buildDataPaths(tree.getRoot()).get(nextId);
       controller.renamedToAnnounce = {
         from: currentId,
         to: nextId,
-        ...(dataPathBefore !== undefined && dataPathAfter !== undefined && (dataPathBefore !== currentId || dataPathAfter !== nextId) && dataPathBefore !== dataPathAfter
+        ...(dataPathBefore !== undefined &&
+        dataPathAfter !== undefined &&
+        (dataPathBefore !== currentId || dataPathAfter !== nextId) &&
+        dataPathBefore !== dataPathAfter
           ? { dataPath: { from: dataPathBefore, to: dataPathAfter } }
           : {}),
         ...(followed.rules.length > 0 ? { rules: followed.rules } : {}),
@@ -207,7 +234,8 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
     });
     return true;
   } catch (error) {
-    controller.idError = error instanceof Error ? error.message : controller.builderWords().text("controller.idInvalid");
+    controller.idError =
+      error instanceof Error ? error.message : controller.builderWords().text("controller.idInvalid");
     controller.emitChange("edit");
     return false;
   }
@@ -223,7 +251,12 @@ export function renameWith(controller: ControllerInternals, currentId: string, n
 export function executeMovingData(controller: ControllerInternals, command: BuilderCommand): RenameStep | undefined {
   const tree = controller.editor.componentTree();
   const before = dataPlacesOf(tree);
-  const step: RenameStep = new RenameStep({ from: "", to: "" }, [command], (by) => historyStepped(controller, step, by), "MOVE_DATA");
+  const step: RenameStep = new RenameStep(
+    { from: "", to: "" },
+    [command],
+    (by) => historyStepped(controller, step, by),
+    "MOVE_DATA"
+  );
   controller.editor.execute(step);
   const after = dataPlacesOf(tree);
   const moves: ValuePathMove[] = [];
@@ -256,7 +289,11 @@ export function executeMovingData(controller: ControllerInternals, command: Buil
  * and so do their translations: a translation as fresh as its default before stays fresh. Run
  * inside the step that moved them, so its Undo takes them back.
  */
-export function followPrintSlots(controller: ControllerInternals, tree: ComponentTree, moves: readonly ValuePathMove[]): void {
+export function followPrintSlots(
+  controller: ControllerInternals,
+  tree: ComponentTree,
+  moves: readonly ValuePathMove[]
+): void {
   const followed = movePrintSlotReferences(tree.getRoot(), controller.translationsValue, moves);
   if (followed.print) {
     controller.editor.execute(new SetPropertyCommand(tree, tree.rootId(), "print", followed.print));
@@ -274,9 +311,19 @@ export function followPrintSlots(controller: ControllerInternals, tree: Componen
  * `translation-pdf-text`, read against the layouts the PDF mode lends. Run inside the step, so
  * its Undo takes them back.
  */
-export function followPdfTextTranslations(controller: ControllerInternals, from: string, to: string, dataPath: ValuePathMoves | undefined): void {
-  const pdf = controller.outsideDocuments?.().find((document) => document.id === "pdf")?.read() as PdfConfiguration | undefined;
-  const next = rewritePdfTextTranslations(controller.translationsValue, pdf, (text) => renamePlaceholderPaths(text, from, to, dataPath));
+export function followPdfTextTranslations(
+  controller: ControllerInternals,
+  from: string,
+  to: string,
+  dataPath: ValuePathMoves | undefined
+): void {
+  const pdf = controller
+    .outsideDocuments?.()
+    .find((document) => document.id === "pdf")
+    ?.read() as PdfConfiguration | undefined;
+  const next = rewritePdfTextTranslations(controller.translationsValue, pdf, (text) =>
+    renamePlaceholderPaths(text, from, to, dataPath)
+  );
   const command = translationsCommand(controller, controller.translationsValue, next);
   if (command) {
     controller.editor.execute(command);
@@ -290,12 +337,19 @@ export function followPdfTextTranslations(controller: ControllerInternals, from:
  * section by key (`pluck(items, "<key>")`). Run inside the step that moved them. The ids of the
  * components whose rules in the tree it rewrote.
  */
-export function followRowKeys(controller: ControllerInternals, tree: ComponentTree, moves: readonly ValuePathMove[]): string[] {
+export function followRowKeys(
+  controller: ControllerInternals,
+  tree: ComponentTree,
+  moves: readonly ValuePathMove[]
+): string[] {
   const keysByCollection = new Map<string, { from: string; to: string }[]>();
   for (const move of moves) {
     const row = rowKeyMoveOf(move);
     if (row) {
-      keysByCollection.set(row.collection, [...(keysByCollection.get(row.collection) ?? []), { from: row.from, to: row.to }]);
+      keysByCollection.set(row.collection, [
+        ...(keysByCollection.get(row.collection) ?? []),
+        { from: row.from, to: row.to }
+      ]);
     }
   }
   const commands: BuilderCommand[] = [];
@@ -340,10 +394,17 @@ export function followRowKeys(controller: ControllerInternals, tree: ComponentTr
  * renames whose scenarios land late each keep theirs. After any other edit, or for a rename
  * the builder does not know, `run` writes a step of its own. Whether it joined.
  */
-export function followRename(controller: ControllerInternals, rename: { from: string; to: string }, run: () => void): boolean {
+export function followRename(
+  controller: ControllerInternals,
+  rename: { from: string; to: string },
+  run: () => void
+): boolean {
   // `rename` is the rename's ids, or the first value path an edit moved (`dataMoved[0]`), a
   // rename's Save included.
-  const names = (step: RenameStep): boolean => [step.rename, step.moved].some((handle) => handle !== undefined && handle.from === rename.from && handle.to === rename.to);
+  const names = (step: RenameStep): boolean =>
+    [step.rename, step.moved].some(
+      (handle) => handle !== undefined && handle.from === rename.from && handle.to === rename.to
+    );
   const open = controller.openRename;
   if (open !== undefined && names(open)) {
     open.join(run);
@@ -363,7 +424,12 @@ export function followRename(controller: ControllerInternals, rename: { from: st
   // were made, after this one. So each Undo takes one rename's scenarios back with its id. Any
   // other step since (an edit of the scenarios among them) makes it a step of its own.
   const since = known === undefined ? undefined : controller.editor.entriesAfter(known);
-  if (known !== undefined && since !== undefined && since.length > 0 && since.every((entry) => entry instanceof RenameStep)) {
+  if (
+    known !== undefined &&
+    since !== undefined &&
+    since.length > 0 &&
+    since.every((entry) => entry instanceof RenameStep)
+  ) {
     controller.lateJoin = known;
     try {
       controller.editor.offerTo(known, () => known.join(run));
@@ -397,7 +463,9 @@ export function historyStepped(controller: ControllerInternals, step: RenameStep
   const moved = step.dataMoved !== undefined && step.dataMoved.length > 0;
   if (moved) {
     // An Undo moves the answers back, so its moves run the other way; a Redo's are the first run's.
-    controller.dataMovedToAnnounce = step.dataMoved!.map((move) => (by === "undo" ? { from: move.to, to: move.from } : { from: move.from, to: move.to }));
+    controller.dataMovedToAnnounce = step.dataMoved!.map((move) =>
+      by === "undo" ? { from: move.to, to: move.from } : { from: move.from, to: move.to }
+    );
   }
   if (by === "redo" && (step.id === "RENAME_COMPONENT" || moved)) {
     controller.redoneStep = step;
@@ -429,12 +497,21 @@ export function renameStepped(controller: ControllerInternals, step: RenameStep,
  * left byte for byte is not written at all. A formula the parser rejects is left as it stands and reported in
  * `unparsed`, once per component and rule.
  */
-export function followRenameInRules(controller: ControllerInternals, tree: ComponentTree, from: string, to: string): { rules: string[]; unparsed: BuilderRenameNote[] } {
+export function followRenameInRules(
+  controller: ControllerInternals,
+  tree: ComponentTree,
+  from: string,
+  to: string
+): { rules: string[]; unparsed: BuilderRenameNote[] } {
   const rules: string[] = [];
   const unparsed: BuilderRenameNote[] = [];
   const report = (componentId: string, notes: ReadonlyArray<{ rule: string; formula: string }>): void => {
     for (const note of notes) {
-      if (!unparsed.some((entry) => entry.componentId === componentId && entry.rule === note.rule && entry.formula === note.formula)) {
+      if (
+        !unparsed.some(
+          (entry) => entry.componentId === componentId && entry.rule === note.rule && entry.formula === note.formula
+        )
+      ) {
         unparsed.push({ componentId, rule: note.rule, from, to, formula: note.formula });
       }
     }

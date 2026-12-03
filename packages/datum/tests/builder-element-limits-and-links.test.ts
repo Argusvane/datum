@@ -50,7 +50,9 @@ describe("an uploaded PDF template and max-definition-bytes", () => {
     const element = await mount({ "max-definition-bytes": "100000" });
     // 60 000 bytes are 80 000 of base64 and fit; the form's own JSON and a second copy do not.
     element.pdfMode!.addTemplateLayout(upload(60_000), "One");
-    expect(() => element.pdfMode!.addTemplateLayout(upload(60_000, "two.pdf"), "Two")).toThrowError(/would make this form/);
+    expect(() => element.pdfMode!.addTemplateLayout(upload(60_000, "two.pdf"), "Two")).toThrowError(
+      /would make this form/
+    );
     expect(() => element.pdfMode!.duplicateLayout("one")).toThrowError(/would make this form/);
     expect(element.pdfMode!.layouts.map((layout) => layout.id)).toEqual(["one"]);
   });
@@ -61,20 +63,30 @@ describe("an uploaded PDF template and max-definition-bytes", () => {
     document.body.innerHTML = "";
 
     const standard = await mount();
-    expect(() => standard.pdfMode!.addTemplateLayout(upload(1_600_000), "Paper")).toThrowError(/would make this form 2\.\d+ MB\. A form opens only up to 2 MB/);
+    expect(() => standard.pdfMode!.addTemplateLayout(upload(1_600_000), "Paper")).toThrowError(
+      /would make this form 2\.\d+ MB\. A form opens only up to 2 MB/
+    );
   });
 
   it("does not hold a template from the host's store to it: its bytes stay out of the definition", async () => {
     const element = await mount({ "max-definition-bytes": "100000" });
-    const hosted: PdfTemplateSource = { storage: "asset", name: "big.pdf", type: "application/pdf", size: 20_000_000, ref: { id: "big" } };
+    const hosted: PdfTemplateSource = {
+      storage: "asset",
+      name: "big.pdf",
+      type: "application/pdf",
+      size: 20_000_000,
+      ref: { id: "big" }
+    };
     expect(() => element.pdfMode!.addTemplateLayout(hosted, "Hosted")).not.toThrow();
     expect(JSON.stringify(element.definition)).not.toContain("AAAA");
   });
 });
 
 describe("the Formula reference link", () => {
-  const panel = (element: DatumFormBuilderElement): HTMLElement => element.builder!.shadowRoot!.querySelector("datum-builder-variables-panel") as HTMLElement;
-  const link = (element: DatumFormBuilderElement): HTMLAnchorElement | null => panel(element).shadowRoot!.querySelector<HTMLAnchorElement>("[data-variables-reference]");
+  const panel = (element: DatumFormBuilderElement): HTMLElement =>
+    element.builder!.shadowRoot!.querySelector("datum-builder-variables-panel") as HTMLElement;
+  const link = (element: DatumFormBuilderElement): HTMLAnchorElement | null =>
+    panel(element).shadowRoot!.querySelector<HTMLAnchorElement>("[data-variables-reference]");
 
   it("is not drawn in the Variables panel until the host sets formulaReferenceHref", async () => {
     const element = await mount({ features: "-pdf" });

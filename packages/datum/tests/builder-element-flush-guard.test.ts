@@ -22,7 +22,10 @@ const field = (id: string) => ({ id, type: "text", configuration: { label: id } 
 const ids = (el: DatumFormBuilderElement) => el.controller?.snapshot().children?.content?.map((child) => child.id);
 
 /** Every datum-error and every uncaught error the page hears while `run` goes. */
-async function listen(el: HTMLElement, run: () => Promise<void> | void): Promise<{ heard: string[]; uncaught: string[] }> {
+async function listen(
+  el: HTMLElement,
+  run: () => Promise<void> | void
+): Promise<{ heard: string[]; uncaught: string[] }> {
   const heard: string[] = [];
   const uncaught: string[] = [];
   const onDatumError = (event: Event) => heard.push((event as CustomEvent<{ message: string }>).detail.message);
@@ -174,7 +177,9 @@ describe("a definition handed over without an identity", () => {
 describe("a language block from outside", () => {
   it("whose default language is not text loads, with no error, and the canvas has its tree", async () => {
     const el = document.createElement("datum-form-builder") as DatumFormBuilderElement;
-    el.definition = wrap([field("a")], { localization: { defaultLocale: 5, supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }] } });
+    el.definition = wrap([field("a")], {
+      localization: { defaultLocale: 5, supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }] }
+    });
     const { heard, uncaught } = await listen(el, async () => {
       document.body.append(el);
       await until(() => el.controller);

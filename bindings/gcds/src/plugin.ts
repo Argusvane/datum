@@ -17,7 +17,12 @@
  * layers the form's translations and the host catalog; other settings (a link's
  * address, a notice's role) are read from the configuration as they are.
  */
-import type { CapabilityDefinition, ComponentDefinition, FormPlugin, PropertyEditorField } from "../../../engine/form-engine/core/schema/contracts.js";
+import type {
+  CapabilityDefinition,
+  ComponentDefinition,
+  FormPlugin,
+  PropertyEditorField
+} from "../../../engine/form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../../engine/form-engine/core/schema/types.js";
 import type { FieldAdapter, FieldState } from "../../../engine/form-engine/render/live/contract.js";
 import { createDate, GCDS_DATE_TYPE } from "./date.js";
@@ -36,22 +41,41 @@ function merge(component: ComponentNode, configuration: unknown): ComponentNode 
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
     return component;
   }
-  const base = component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration) ? (component.configuration as Record<string, unknown>) : {};
+  const base =
+    component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration)
+      ? (component.configuration as Record<string, unknown>)
+      : {};
   return { ...component, configuration: { ...base, ...(configuration as Record<string, unknown>) } };
 }
 
-const property = (id: string, field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }): CapabilityDefinition => ({
+const property = (
+  id: string,
+  field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
+): CapabilityDefinition => ({
   id,
   version: "1.0.0",
   configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
   apply: merge
 });
 
-const text = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
-const words = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
-const flag = (id: string, label: string, description?: string): CapabilityDefinition => property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
-const choice = (id: string, label: string, choices: ReadonlyArray<readonly [string, string]>, defaultValue: string): CapabilityDefinition =>
-  property(id, { type: "select", label, defaultValue, choices: choices.map(([value, name]) => ({ value, label: name })) });
+const text = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
+const words = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
+const flag = (id: string, label: string, description?: string): CapabilityDefinition =>
+  property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
+const choice = (
+  id: string,
+  label: string,
+  choices: ReadonlyArray<readonly [string, string]>,
+  defaultValue: string
+): CapabilityDefinition =>
+  property(id, {
+    type: "select",
+    label,
+    defaultValue,
+    choices: choices.map(([value, name]) => ({ value, label: name }))
+  });
 
 /** The usual editor set for a value-bearing field. */
 const fieldCapabilities = (): CapabilityDefinition[] => [
@@ -67,28 +91,64 @@ const fieldCapabilities = (): CapabilityDefinition[] => [
 /** A component's configuration as a record. */
 const configurationOf = (state: FieldState): Readonly<Record<string, unknown>> => {
   const configuration = state.model.node.configuration;
-  return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration)
+    ? (configuration as Record<string, unknown>)
+    : {};
 };
 
-const stringOf = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value : undefined);
+const stringOf = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
 /** An address from the configuration, or none when it is blank or one a browser would run (`javascript:`); the caller's default stands in. */
 const addressOf = (value: unknown): string | undefined => {
   const address = stringOf(value);
   return address !== undefined && isSafeAddress(address) ? address : undefined;
 };
-const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback);
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 
 /** A content definition: no answer, no base, no editor beyond its own properties. */
-const content = (type: string, label: string, icon: string, capabilities: CapabilityDefinition[], defaults: Record<string, unknown>, adapter: (lit: Lit) => FieldAdapter, id = type): ComponentDefinition => ({
+const content = (
+  type: string,
+  label: string,
+  icon: string,
+  capabilities: CapabilityDefinition[],
+  defaults: Record<string, unknown>,
+  adapter: (lit: Lit) => FieldAdapter,
+  id = type
+): ComponentDefinition => ({
   type,
   version: "1.0.0",
   createDefault: () => ({ id, type, configuration: { ...defaults } }),
-  capabilities: [...capabilities, text("cssClass", "CSS classes", "Space-separated class names, added to this component's element.")],
+  capabilities: [
+    ...capabilities,
+    text("cssClass", "CSS classes", "Space-separated class names, added to this component's element.")
+  ],
   adapter: (lit: Lit) => adapter(lit),
   palette: { label, group: GROUP, icon, binding: BINDING }
 });
 
-const ICONS = ["arrow-down", "arrow-up", "arrow-up-down", "checkmark-circle", "chevron-down", "chevron-left", "chevron-right", "chevron-up", "close", "download", "email", "exclamation-circle", "external", "filter", "info-circle", "phone", "search", "sort", "tune", "warning-triangle"] as const;
+const ICONS = [
+  "arrow-down",
+  "arrow-up",
+  "arrow-up-down",
+  "checkmark-circle",
+  "chevron-down",
+  "chevron-left",
+  "chevron-right",
+  "chevron-up",
+  "close",
+  "download",
+  "email",
+  "exclamation-circle",
+  "external",
+  "filter",
+  "info-circle",
+  "phone",
+  "search",
+  "sort",
+  "tune",
+  "warning-triangle"
+] as const;
 const ROLES = ["info", "success", "warning", "danger"] as const;
 
 const date: ComponentDefinition = {
@@ -105,7 +165,15 @@ const header = content(
   "gcds-header",
   "GC header",
   "▭",
-  [text("langHref", "Other-language page", "The address of this page in the other official language (the language toggle)."), text("skipToHref", "Skip link target", "The address the hidden skip link jumps to, usually #main-content."), flag("signatureHasLink", "Signature links to Canada.ca")],
+  [
+    text(
+      "langHref",
+      "Other-language page",
+      "The address of this page in the other official language (the language toggle)."
+    ),
+    text("skipToHref", "Skip link target", "The address the hidden skip link jumps to, usually #main-content."),
+    flag("signatureHasLink", "Signature links to Canada.ca")
+  ],
   { langHref: "#", skipToHref: "#main-content", signatureHasLink: true },
   ({ html }): FieldAdapter => ({
     kind: "field",
@@ -122,7 +190,23 @@ const card = content(
   "gcds-card",
   "GC card",
   "▢",
-  [words("title", "Title"), words("description", "Description"), words("badge", "Badge", "At most 20 characters."), text("href", "Link address"), choice("titleTag", "Heading level", [["h3", "h3"], ["h4", "h4"], ["h5", "h5"], ["h6", "h6"]], "h3")],
+  [
+    words("title", "Title"),
+    words("description", "Description"),
+    words("badge", "Badge", "At most 20 characters."),
+    text("href", "Link address"),
+    choice(
+      "titleTag",
+      "Heading level",
+      [
+        ["h3", "h3"],
+        ["h4", "h4"],
+        ["h5", "h5"],
+        ["h6", "h6"]
+      ],
+      "h3"
+    )
+  ],
   { title: "Card title", description: "What the card is about.", href: "#" },
   ({ html, ifDefined }): FieldAdapter => ({
     kind: "field",
@@ -146,7 +230,30 @@ const link = content(
   "gcds-link",
   "GC link",
   "🔗",
-  [words("text", "Text"), text("href", "Address"), flag("external", "Opens another site"), choice("size", "Size", [["regular", "Regular"], ["small", "Small"], ["inherit", "Inherit"]], "regular"), choice("display", "Display", [["inline", "Inline"], ["block", "Block"]], "inline")],
+  [
+    words("text", "Text"),
+    text("href", "Address"),
+    flag("external", "Opens another site"),
+    choice(
+      "size",
+      "Size",
+      [
+        ["regular", "Regular"],
+        ["small", "Small"],
+        ["inherit", "Inherit"]
+      ],
+      "regular"
+    ),
+    choice(
+      "display",
+      "Display",
+      [
+        ["inline", "Inline"],
+        ["block", "Block"]
+      ],
+      "inline"
+    )
+  ],
   { text: "A link", href: "#" },
   ({ html }): FieldAdapter => ({
     kind: "field",
@@ -175,7 +282,8 @@ const details = content(
   ({ html }): FieldAdapter => ({
     kind: "field",
     name: "gcds-details",
-    template: (s) => html`<gcds-details details-title=${s.text("title") ?? ""} ?open=${configurationOf(s).open === true}><gcds-text>${s.text("body") ?? ""}</gcds-text></gcds-details>`,
+    template: (s) =>
+      html`<gcds-details details-title=${s.text("title") ?? ""} ?open=${configurationOf(s).open === true}><gcds-text>${s.text("body") ?? ""}</gcds-text></gcds-details>`,
     ready: readyOf("gcds-details")
   })
 );
@@ -184,7 +292,27 @@ const notice = content(
   "gcds-notice",
   "GC notice",
   "ℹ",
-  [choice("role", "Kind", ROLES.map((role) => [role, role] as const), "info"), words("title", "Title"), words("body", "Content"), choice("titleTag", "Heading level", [["h2", "h2"], ["h3", "h3"], ["h4", "h4"], ["h5", "h5"]], "h2")],
+  [
+    choice(
+      "role",
+      "Kind",
+      ROLES.map((role) => [role, role] as const),
+      "info"
+    ),
+    words("title", "Title"),
+    words("body", "Content"),
+    choice(
+      "titleTag",
+      "Heading level",
+      [
+        ["h2", "h2"],
+        ["h3", "h3"],
+        ["h4", "h4"],
+        ["h5", "h5"]
+      ],
+      "h2"
+    )
+  ],
   { role: "info", title: "Notice title", body: "What the person should know." },
   ({ html }): FieldAdapter => ({
     kind: "field",
@@ -207,7 +335,31 @@ const icon = content(
   "gcds-icon",
   "GC icon",
   "★",
-  [choice("name", "Icon", ICONS.map((name) => [name, name] as const), "info-circle"), choice("size", "Size", [["inherit", "Inherit"], ["text-small", "Small text"], ["text", "Text"], ["h6", "h6"], ["h5", "h5"], ["h4", "h4"], ["h3", "h3"], ["h2", "h2"], ["h1", "h1"]], "text"), words("label", "Description", "Read out for the icon; blank leaves it decorative.")],
+  [
+    choice(
+      "name",
+      "Icon",
+      ICONS.map((name) => [name, name] as const),
+      "info-circle"
+    ),
+    choice(
+      "size",
+      "Size",
+      [
+        ["inherit", "Inherit"],
+        ["text-small", "Small text"],
+        ["text", "Text"],
+        ["h6", "h6"],
+        ["h5", "h5"],
+        ["h4", "h4"],
+        ["h3", "h3"],
+        ["h2", "h2"],
+        ["h1", "h1"]
+      ],
+      "text"
+    ),
+    words("label", "Description", "Read out for the icon; blank leaves it decorative.")
+  ],
   { name: "info-circle", size: "text" },
   ({ html, ifDefined }): FieldAdapter => ({
     kind: "field",

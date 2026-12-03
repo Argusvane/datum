@@ -202,7 +202,12 @@ describe("capResult", () => {
   });
 
   it("keeps builder on a builder envelope and omits form, revision when absent", () => {
-    const envelope = { ok: true, tool: "get_outline", builder: "builder-1", nodes: Array.from({ length: 9000 }, (_, i) => ({ i })) };
+    const envelope = {
+      ok: true,
+      tool: "get_outline",
+      builder: "builder-1",
+      nodes: Array.from({ length: 9000 }, (_, i) => ({ i }))
+    };
     const { result } = capResult(envelope, 1000);
     expect(result.builder).toBe("builder-1");
     expect("form" in result).toBe(false);

@@ -33,12 +33,28 @@ function patched(pattern: RegExp | string, replacement: string, what: string): s
 }
 
 /** A blank required field is reported under another code: the outcome bytes differ for every run that has it. */
-const renamedRequiredProgram = (): string => patched(/code: "required",(\s+componentId,\s+path,\s+stage: "field-constraints")/, 'code: "requiredX",$1', "required renamed");
+const renamedRequiredProgram = (): string =>
+  patched(
+    /code: "required",(\s+componentId,\s+path,\s+stage: "field-constraints")/,
+    'code: "requiredX",$1',
+    "required renamed"
+  );
 /** The digest of every document differs by a leading character. */
-const wrongDigestProgram = (): string => patched(/digest: kernelSha256Hex\(kernelUtf8Binary\(canonical\)\)/, 'digest: "0" + kernelSha256Hex(kernelUtf8Binary(canonical))', "digest prefixed");
+const wrongDigestProgram = (): string =>
+  patched(
+    /digest: kernelSha256Hex\(kernelUtf8Binary\(canonical\)\)/,
+    'digest: "0" + kernelSha256Hex(kernelUtf8Binary(canonical))',
+    "digest prefixed"
+  );
 
 const run = (program: string, extra: Partial<Parameters<typeof runParityVectors>[0]> = {}) =>
-  runParityVectors({ program: programFromText(program, "p.js", "file"), golden, vectors: VECTORS, gate: "full", ...extra });
+  runParityVectors({
+    program: programFromText(program, "p.js", "file"),
+    golden,
+    vectors: VECTORS,
+    gate: "full",
+    ...extra
+  });
 
 describe("the byte comparator", () => {
   it("says equal for equal text, and where and how two texts part otherwise", () => {
@@ -52,22 +68,42 @@ describe("the byte comparator", () => {
 });
 
 describe("the divergence ledger", () => {
-  const entry = (extra: Partial<Divergence> = {}): Divergence => ({ vector: "PAR-03/CTL-01", reason: "r", between: "kernel-program", ...extra });
+  const entry = (extra: Partial<Divergence> = {}): Divergence => ({
+    vector: "PAR-03/CTL-01",
+    reason: "r",
+    between: "kernel-program",
+    ...extra
+  });
 
   it("fails what no entry declares and excuses what one does", () => {
-    const outcome = settleAgainstLedger("PAR-03", "kernel-program", ["CTL-01", "CTL-02"], ["CTL-01", "CTL-02"], [entry()]);
+    const outcome = settleAgainstLedger(
+      "PAR-03",
+      "kernel-program",
+      ["CTL-01", "CTL-02"],
+      ["CTL-01", "CTL-02"],
+      [entry()]
+    );
     expect(outcome.undeclared).toEqual(["CTL-02"]);
     expect(outcome.declared.map((row) => row.key)).toEqual(["CTL-01"]);
     expect(outcome.stale).toEqual([]);
   });
 
   it("calls an entry stale when the run compared its vector and found it agreeing, and ignores one it never compared", () => {
-    expect(settleAgainstLedger("PAR-03", "kernel-program", ["CTL-01"], [], [entry()]).stale.map((row) => row.why)).toEqual(["no longer diverges"]);
+    expect(
+      settleAgainstLedger("PAR-03", "kernel-program", ["CTL-01"], [], [entry()]).stale.map((row) => row.why)
+    ).toEqual(["no longer diverges"]);
     expect(settleAgainstLedger("PAR-03", "kernel-program", ["CTL-02"], [], [entry()]).stale).toEqual([]);
   });
 
   it("lets an expired entry excuse nothing", () => {
-    const outcome = settleAgainstLedger("PAR-03", "kernel-program", ["CTL-01"], ["CTL-01"], [entry({ expires: "2020-01-01" })], new Date("2026-10-14"));
+    const outcome = settleAgainstLedger(
+      "PAR-03",
+      "kernel-program",
+      ["CTL-01"],
+      ["CTL-01"],
+      [entry({ expires: "2020-01-01" })],
+      new Date("2026-10-14")
+    );
     expect(outcome.undeclared).toEqual(["CTL-01"]);
     expect(outcome.stale.map((row) => row.why)).toEqual(["expired 2020-01-01"]);
   });
@@ -82,7 +118,14 @@ describe("parity over the built program", () => {
   it("passes PAR-01 to PAR-05, leaves PAR-06 pending on the endpoint runner, and reports the corpus", async () => {
     const output = await run(builtProgramText());
     const statuses = Object.fromEntries(output.results.map((result) => [result.id, result.status]));
-    expect(statuses).toEqual({ "PAR-01": "PASS", "PAR-02": "PASS", "PAR-03": "PASS", "PAR-04": "PASS", "PAR-05": "PASS", "PAR-06": "XFAIL" });
+    expect(statuses).toEqual({
+      "PAR-01": "PASS",
+      "PAR-02": "PASS",
+      "PAR-03": "PASS",
+      "PAR-04": "PASS",
+      "PAR-05": "PASS",
+      "PAR-06": "XFAIL"
+    });
     expect(output.report.adapters).toEqual(["kernel", "program"]);
     expect(output.report.corpus.core).toBe(7);
     expect(output.report.corpus.adversarial).toBe(36);
@@ -100,7 +143,9 @@ describe("parity over the built program", () => {
 
   it("takes every vector that opted into parity as a PAR-03 row, and says what it left out", () => {
     const { rows, skipped } = corpusRows(VECTORS, false);
-    expect(rows.map((row) => row.key)).toEqual(expect.arrayContaining(["CTL-01", "CTL-02", "CTL-03", "CTL-04", "CTL-05", "CTL-06"]));
+    expect(rows.map((row) => row.key)).toEqual(
+      expect.arrayContaining(["CTL-01", "CTL-02", "CTL-03", "CTL-04", "CTL-05", "CTL-06"])
+    );
     expect(skipped.some((line) => line.startsWith("CTL-06#"))).toBe(true);
     expect(rows.some((row) => row.key.startsWith("PAR-"))).toBe(false);
   });
@@ -126,7 +171,9 @@ describe("a program with an injected divergence", () => {
   it("fails PAR-05 when the program's digest is not the others'", async () => {
     const output = await run(wrongDigestProgram());
     expect(output.results.find((result) => result.id === "PAR-05")?.status).toBe("FAIL");
-    expect(output.results.find((result) => result.id === "PAR-05")?.notes).toMatch(/program disagree with the golden file/);
+    expect(output.results.find((result) => result.id === "PAR-05")?.notes).toMatch(
+      /program disagree with the golden file/
+    );
     // The digest rides in the outcome bytes of the vectors that send a document (CAN-01, CAN-02), so PAR-03 sees the lie too, and only there.
     const par03 = output.results.find((result) => result.id === "PAR-03");
     expect(par03?.status).toBe("FAIL");
@@ -135,7 +182,11 @@ describe("a program with an injected divergence", () => {
   });
 
   it("fails the whole run through runSuite, with the parity section in the report", async () => {
-    const report: Report = await runSuite({ program: programFromText(renamedRequiredProgram(), "p.js", "file"), modes: ["parity"], gate: "release" });
+    const report: Report = await runSuite({
+      program: programFromText(renamedRequiredProgram(), "p.js", "file"),
+      modes: ["parity"],
+      gate: "release"
+    });
     expect(report.verdict).toBe("FAIL");
     expect(report.run.modes).toEqual(["parity"]);
     expect(report.parity?.corpus.core).toBe(7);
@@ -146,9 +197,17 @@ describe("a program with an injected divergence", () => {
   it("passes when every difference is declared in the ledger, and says so", async () => {
     const broken = renamedRequiredProgram();
     const first = await run(broken, { only: ["PAR-03"] });
-    const keys = /undeclared: ([^|]+)/.exec(first.results[0]?.notes ?? "")?.[1]?.split(", ").map((key) => key.trim()) ?? [];
+    const keys =
+      /undeclared: ([^|]+)/
+        .exec(first.results[0]?.notes ?? "")?.[1]
+        ?.split(", ")
+        .map((key) => key.trim()) ?? [];
     expect(keys.length).toBeGreaterThan(0);
-    const ledger: Divergence[] = keys.map((key) => ({ vector: `PAR-03/${key}`, reason: "renamed on purpose", between: "kernel-program" }));
+    const ledger: Divergence[] = keys.map((key) => ({
+      vector: `PAR-03/${key}`,
+      reason: "renamed on purpose",
+      between: "kernel-program"
+    }));
     const second = await run(broken, { only: ["PAR-03"], ledger });
     expect(second.results[0]?.status).toBe("PASS");
     expect(second.results[0]?.notes).toMatch(/declared: .*renamed on purpose/);
@@ -158,11 +217,15 @@ describe("a program with an injected divergence", () => {
 
 describe("a stale ledger entry", () => {
   it("warns (not fails) when the declared divergence is gone", async () => {
-    const ledger: Divergence[] = [{ vector: "PAR-03/CTL-01", reason: "was a drift in 2.11", between: "kernel-program" }];
+    const ledger: Divergence[] = [
+      { vector: "PAR-03/CTL-01", reason: "was a drift in 2.11", between: "kernel-program" }
+    ];
     const output = await run(builtProgramText(), { only: ["PAR-03"], ledger });
     expect(output.results[0]?.status).toBe("WARN");
     expect(output.results[0]?.notes).toMatch(/stale ledger: PAR-03\/CTL-01 no longer diverges/);
-    expect(output.report.divergences).toEqual([{ vector: "PAR-03/CTL-01", reason: "was a drift in 2.11", stale: true }]);
+    expect(output.report.divergences).toEqual([
+      { vector: "PAR-03/CTL-01", reason: "was a drift in 2.11", stale: true }
+    ]);
   });
 
   it("does not fail the run unless --fail-on warn", async () => {
@@ -170,7 +233,13 @@ describe("a stale ledger entry", () => {
     const lenient = await runSuite({ program: builtProgram(), modes: ["parity"], only: ["PAR-03"], ledger });
     expect(lenient.results.map((result) => result.status)).toEqual(["WARN"]);
     expect(lenient.verdict).toBe("PASS");
-    const strict = await runSuite({ program: builtProgram(), modes: ["parity"], only: ["PAR-03"], ledger, failOn: "warn" });
+    const strict = await runSuite({
+      program: builtProgram(),
+      modes: ["parity"],
+      only: ["PAR-03"],
+      ledger,
+      failOn: "warn"
+    });
     expect(strict.verdict).toBe("FAIL");
     expect(strict.parity?.divergences).toEqual([{ vector: "PAR-03/CTL-01", reason: "r", stale: true }]);
   });
@@ -185,7 +254,13 @@ describe("digest parity over the CAN-02 corpus", () => {
       expect(rows.length).toBeGreaterThanOrEqual(20);
       for (const row of rows) {
         expect(row.disagree, row.name).toEqual([]);
-        expect(Object.keys(row.digest).sort(), row.name).toEqual(["golden", "kernel", "program", "reference", "submissions"]);
+        expect(Object.keys(row.digest).sort(), row.name).toEqual([
+          "golden",
+          "kernel",
+          "program",
+          "reference",
+          "submissions"
+        ]);
         expect(new Set(Object.values(row.digest)).size, row.name).toBe(1);
         expect(new Set(Object.values(row.canonical)).size, row.name).toBe(1);
       }
@@ -244,13 +319,32 @@ describe("the command line", () => {
   it("runs parity alone with --parity and program plus parity with --all", async () => {
     const path = join(work, "program.js");
     writeFileSync(path, builtProgramText());
-    for (const [flag, modes] of [["--parity", ["parity"]], ["--all", ["program", "parity"]]] as const) {
+    for (const [flag, modes] of [
+      ["--parity", ["parity"]],
+      ["--all", ["program", "parity"]]
+    ] as const) {
       let text = "";
-      const code = await runCli(["--program", path, flag, "--only", flag === "--all" ? "CTL-01,PAR-02" : "PAR-02", "--format", "json", "--out", "-"], { ...out, stdout: (chunk) => void (text += chunk) });
+      const code = await runCli(
+        [
+          "--program",
+          path,
+          flag,
+          "--only",
+          flag === "--all" ? "CTL-01,PAR-02" : "PAR-02",
+          "--format",
+          "json",
+          "--out",
+          "-"
+        ],
+        { ...out, stdout: (chunk) => void (text += chunk) }
+      );
       expect(code, flag).toBe(0);
       const report = JSON.parse(text) as Report;
       expect(report.run.modes, flag).toEqual(modes);
-      expect(report.results.map((result) => result.id), flag).toEqual(flag === "--all" ? ["CTL-01", "PAR-02"] : ["PAR-02"]);
+      expect(
+        report.results.map((result) => result.id),
+        flag
+      ).toEqual(flag === "--all" ? ["CTL-01", "PAR-02"] : ["PAR-02"]);
     }
   });
 });

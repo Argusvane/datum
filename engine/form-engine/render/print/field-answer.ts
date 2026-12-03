@@ -78,7 +78,11 @@ export function formatPrintNumber(value: string, locale: string): string {
   }
   const digits = match[1]?.length ?? 0;
   try {
-    const format = new Intl.NumberFormat(intlTag(locale), { useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const format = new Intl.NumberFormat(intlTag(locale), {
+      useGrouping: false,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
+    });
     // A decimal string is formatted exactly (Intl.NumberFormat v3), past a double's precision.
     return format.format(trimmed as unknown as number);
   } catch {
@@ -98,7 +102,13 @@ export function formatPrintDate(value: string, locale: string, gregorian = false
     return value;
   }
   try {
-    return new Intl.DateTimeFormat(locale.replace(/_/g, "-"), { year: "numeric", month: "long", day: "numeric", timeZone: "UTC", ...(gregorian ? { calendar: "gregory" } : {}) }).format(date);
+    return new Intl.DateTimeFormat(locale.replace(/_/g, "-"), {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+      ...(gregorian ? { calendar: "gregory" } : {})
+    }).format(date);
   } catch {
     return value;
   }
@@ -121,10 +131,16 @@ function calendarDateOf(value: string): Date | undefined {
 /** The order a locale writes a date's parts in, read from Intl (en-US: month day year; fr: day month year), in the Gregorian calendar the stored date is in. */
 function datePartOrder(locale: string): Array<"day" | "month" | "year"> {
   try {
-    const parts = new Intl.DateTimeFormat(locale.replace(/_/g, "-"), { year: "numeric", month: "long", day: "numeric", timeZone: "UTC", calendar: "gregory" }).formatToParts(
-      new Date(Date.UTC(2026, 2, 15))
-    );
-    const order = parts.map((part) => part.type).filter((type): type is "day" | "month" | "year" => type === "day" || type === "month" || type === "year");
+    const parts = new Intl.DateTimeFormat(locale.replace(/_/g, "-"), {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+      calendar: "gregory"
+    }).formatToParts(new Date(Date.UTC(2026, 2, 15)));
+    const order = parts
+      .map((part) => part.type)
+      .filter((type): type is "day" | "month" | "year" => type === "day" || type === "month" || type === "year");
     return order.length === 3 ? order : ["day", "month", "year"];
   } catch {
     return ["day", "month", "year"];
@@ -146,7 +162,11 @@ function datePartValues(value: string, locale: string): { day: string; month: st
   const [year, month, day] = [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()];
   let named: string | undefined;
   try {
-    const parts = new Intl.DateTimeFormat(locale.replace(/_/g, "-"), { month: "long", timeZone: "UTC", calendar: "gregory" }).formatToParts(date);
+    const parts = new Intl.DateTimeFormat(locale.replace(/_/g, "-"), {
+      month: "long",
+      timeZone: "UTC",
+      calendar: "gregory"
+    }).formatToParts(date);
     const worded = parts.find((part) => part.type === "month")?.value;
     // A locale that writes the month as a number ("3月") has no name to give: digits.
     named = worded !== undefined && !/\d/u.test(worded) ? worded : undefined;
@@ -160,7 +180,11 @@ function storedText(value: unknown): string {
   if (value === undefined || value === null) {
     return "";
   }
-  return typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : "";
+  return typeof value === "string"
+    ? value
+    : typeof value === "number" || typeof value === "boolean"
+      ? String(value)
+      : "";
 }
 
 export interface FieldContext {
@@ -178,7 +202,12 @@ export { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES };
 const NOT_PRINTED: ReadonlySet<string> = new Set(["button", "button-group", "image", "signature", "pdf-signature"]);
 
 /** One field as paper shows it; `undefined` for one that prints nothing. */
-export function fieldOf(model: RenderComponentModel, base: string, context: FieldContext, note?: string): PrintField | undefined {
+export function fieldOf(
+  model: RenderComponentModel,
+  base: string,
+  context: FieldContext,
+  note?: string
+): PrintField | undefined {
   if (NOT_PRINTED.has(base) || model.buttonAction !== undefined) {
     return undefined;
   }
@@ -207,7 +236,15 @@ export function fieldOf(model: RenderComponentModel, base: string, context: Fiel
   let empty = blank || isBlankAnswer(value);
   switch (base) {
     case "radio":
-      answer = { shape: "choices", multiple: false, single: false, options: withStored(options((option) => option === stored), [stored]) };
+      answer = {
+        shape: "choices",
+        multiple: false,
+        single: false,
+        options: withStored(
+          options((option) => option === stored),
+          [stored]
+        )
+      };
       break;
     case "checkboxes": {
       const picked = Array.isArray(value)
@@ -215,20 +252,46 @@ export function fieldOf(model: RenderComponentModel, base: string, context: Fiel
         : value && typeof value === "object"
           ? new Set(Object.entries(value as Record<string, unknown>).flatMap(([key, on]) => (on === true ? [key] : [])))
           : new Set<string>();
-      answer = { shape: "choices", multiple: true, single: false, options: withStored(options((option) => picked.has(option)), [...picked]) };
+      answer = {
+        shape: "choices",
+        multiple: true,
+        single: false,
+        options: withStored(
+          options((option) => picked.has(option)),
+          [...picked]
+        )
+      };
       empty = blank || picked.size === 0;
       break;
     }
     case "checkbox":
-      answer = { shape: "choices", multiple: true, single: true, options: [{ label: model.label, chosen: value === true }] };
+      answer = {
+        shape: "choices",
+        multiple: true,
+        single: true,
+        options: [{ label: model.label, chosen: value === true }]
+      };
       empty = blank || value !== true;
       break;
     case "select":
       answer = blank
         ? { shape: "choices", multiple: false, single: false, options: options(() => false) }
         : filled
-          ? { shape: "choices", multiple: false, single: false, options: withStored(options((option) => option === stored), [stored]) }
-          : { shape: "text", text: model.optionState.items.find((item) => item.value === stored)?.label ?? stored, lines: 1, multiline: false };
+          ? {
+              shape: "choices",
+              multiple: false,
+              single: false,
+              options: withStored(
+                options((option) => option === stored),
+                [stored]
+              )
+            }
+          : {
+              shape: "text",
+              text: model.optionState.items.find((item) => item.value === stored)?.label ?? stored,
+              lines: 1,
+              multiline: false
+            };
       break;
     case "date": {
       if (blank || filled) {
@@ -257,7 +320,12 @@ export function fieldOf(model: RenderComponentModel, base: string, context: Fiel
     }
     case "textarea": {
       const rows = configurationOf(model.node)["rows"];
-      answer = { shape: "text", text: stored, lines: typeof rows === "number" && rows > 0 ? Math.min(20, Math.round(rows)) : 4, multiline: true };
+      answer = {
+        shape: "text",
+        text: stored,
+        lines: typeof rows === "number" && rows > 0 ? Math.min(20, Math.round(rows)) : 4,
+        multiline: true
+      };
       break;
     }
     case "text":
@@ -272,7 +340,12 @@ export function fieldOf(model: RenderComponentModel, base: string, context: Fiel
               ? base === "number"
                 ? formatPrintNumber(stored, context.locale)
                 : stored
-              : withAffixes(base === "number" ? formatPrintNumber(stored, context.locale) : stored, context.signGap, model.prefix, model.suffix),
+              : withAffixes(
+                  base === "number" ? formatPrintNumber(stored, context.locale) : stored,
+                  context.signGap,
+                  model.prefix,
+                  model.suffix
+                ),
         lines: 1,
         multiline: false,
         ...(model.prefix ? { prefix: model.prefix } : {}),
@@ -291,7 +364,16 @@ export function fieldOf(model: RenderComponentModel, base: string, context: Fiel
   if (!empty && answer.shape === "text" && isMaskedAnswerType(model.type, base)) {
     answer = { shape: "text", text: ANSWER_MASK, lines: answer.lines, multiline: answer.multiline };
   }
-  const field: PrintField = { kind: "field", id: model.id, type: model.type, base, label: model.label, required: model.accessibility.required, empty, answer };
+  const field: PrintField = {
+    kind: "field",
+    id: model.id,
+    type: model.type,
+    base,
+    label: model.label,
+    required: model.accessibility.required,
+    empty,
+    answer
+  };
   if (model.description) {
     field.hint = model.description;
   }

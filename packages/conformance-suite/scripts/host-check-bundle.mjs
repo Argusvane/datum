@@ -21,8 +21,16 @@ function rawText(root) {
   return {
     name: "raw-text",
     setup(build) {
-      build.onResolve({ filter: /\?raw$/ }, (args) => ({ path: relative(root, resolve(dirname(args.importer), args.path.slice(0, -"?raw".length))).split(sep).join("/"), namespace: "raw-text" }));
-      build.onLoad({ filter: /.*/, namespace: "raw-text" }, async (args) => ({ contents: await readFile(resolve(root, args.path), "utf8"), loader: "text" }));
+      build.onResolve({ filter: /\?raw$/ }, (args) => ({
+        path: relative(root, resolve(dirname(args.importer), args.path.slice(0, -"?raw".length)))
+          .split(sep)
+          .join("/"),
+        namespace: "raw-text"
+      }));
+      build.onLoad({ filter: /.*/, namespace: "raw-text" }, async (args) => ({
+        contents: await readFile(resolve(root, args.path), "utf8"),
+        loader: "text"
+      }));
     }
   };
 }
@@ -41,6 +49,8 @@ export function hostCheckBuildOptions(root, outfile) {
     keepNames: false,
     plugins: [rawText(root)],
     logLevel: "warning",
-    banner: { js: "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);" }
+    banner: {
+      js: "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);"
+    }
   };
 }

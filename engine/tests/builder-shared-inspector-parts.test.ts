@@ -52,9 +52,7 @@ describe("inspector parts follow the builder's features", () => {
     mode: "default",
     nodeId: "root",
     nodeType: "form",
-    sections: [
-      { id: "settings", title: "Settings", fields: [field("title", "t")] }
-    ]
+    sections: [{ id: "settings", title: "Settings", fields: [field("title", "t")] }]
   };
   const base = (node: ComponentNode): PropertiesPanelOptions => ({
     tab: "properties",
@@ -104,7 +102,16 @@ describe("inspector parts follow the builder's features", () => {
           {
             id: "print",
             title: "On paper",
-            fields: [{ ...field("print.on", ""), control: "select", choices: [{ value: "", label: "Both" }, { value: "paper", label: "Paper", disabled: true }] }]
+            fields: [
+              {
+                ...field("print.on", ""),
+                control: "select",
+                choices: [
+                  { value: "", label: "Both" },
+                  { value: "paper", label: "Paper", disabled: true }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -129,7 +136,10 @@ describe("inspector parts follow the builder's features", () => {
       {
         id: "settings",
         title: "Settings",
-        fields: [select("action", action, ["submit", "download", "pdf"]), select("signature", signature, ["", "webauthn"])]
+        fields: [
+          select("action", action, ["submit", "download", "pdf"]),
+          select("signature", signature, ["", "webauthn"])
+        ]
       }
     ]
   });
@@ -144,22 +154,37 @@ describe("inspector parts follow the builder's features", () => {
     const on = propertiesPanelHtml(buttonModel("submit", ""), button, buttonOptions());
     expect(on).toContain('<option value="pdf"');
     expect(on).toContain('<option value="webauthn"');
-    const off = propertiesPanelHtml(buttonModel("submit", ""), button, buttonOptions({ pdfAction: false, webauthn: false }));
+    const off = propertiesPanelHtml(
+      buttonModel("submit", ""),
+      button,
+      buttonOptions({ pdfAction: false, webauthn: false })
+    );
     expect(off).not.toContain('<option value="pdf"');
     expect(off).not.toContain('<option value="webauthn"');
     expect(off).toContain('<option value="download"');
   });
 
   it("keeps a stored value the choices no longer offer, so a round trip rewrites nothing", () => {
-    const html = propertiesPanelHtml(buttonModel("pdf", "webauthn"), button, buttonOptions({ pdfAction: false, webauthn: false }));
+    const html = propertiesPanelHtml(
+      buttonModel("pdf", "webauthn"),
+      button,
+      buttonOptions({ pdfAction: false, webauthn: false })
+    );
     expect(html).toMatch(/<option value="pdf" selected>/);
     expect(html).toMatch(/<option value="webauthn" selected>/);
   });
 
   it("does not touch a select that is not a button's", () => {
     const text: ComponentNode = { id: "t", type: "text", configuration: {} };
-    const model: InspectorModel = { mode: "default", nodeId: "t", nodeType: "text", sections: [{ id: "s", title: "S", fields: [select("action", "pdf", ["pdf"])] }] };
-    expect(propertiesPanelHtml(model, text, { ...buttonOptions({ pdfAction: false }) })).toContain('<option value="pdf"');
+    const model: InspectorModel = {
+      mode: "default",
+      nodeId: "t",
+      nodeType: "text",
+      sections: [{ id: "s", title: "S", fields: [select("action", "pdf", ["pdf"])] }]
+    };
+    expect(propertiesPanelHtml(model, text, { ...buttonOptions({ pdfAction: false }) })).toContain(
+      '<option value="pdf"'
+    );
   });
 });
 

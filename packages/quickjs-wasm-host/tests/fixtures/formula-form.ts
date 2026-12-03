@@ -40,7 +40,15 @@ export const FORMULA_INPUTS = [
 ] as const;
 
 /** The components whose server-side rules read the clock, in document order. */
-export const FORMULA_CLOCK_DEPENDENT = ["age_years", "month_start", "month_end", "days_left", "overdue", "in_window", "adult_note"] as const;
+export const FORMULA_CLOCK_DEPENDENT = [
+  "age_years",
+  "month_start",
+  "month_end",
+  "days_left",
+  "overdue",
+  "in_window",
+  "adult_note"
+] as const;
 
 /** The components holding a `server` or `server-secret` rule, in document order. */
 export const FORMULA_SERVER_RULES = ["size", "big_reason"] as const;
@@ -127,7 +135,11 @@ export function formulaRoot(): ComponentNode {
         // join, reverse, sort, append
         field("tag_summary", "text", value('join(reverse(sort(append(distinct(split(tags, ",")), "extra"))), ";")')),
         // startsWith, endsWith, contains, or
-        field("has_a", "checkbox", value('startsWith(first_name, "A") or endsWith(last_name, "a") or contains(first_name, "d")')),
+        field(
+          "has_a",
+          "checkbox",
+          value('startsWith(first_name, "A") or endsWith(last_name, "a") or contains(first_name, "d")')
+        ),
         // indexOf
         field("a_at", "number", value('indexOf(first_name, "a")')),
         // replace
@@ -187,7 +199,12 @@ export function formulaRoot(): ComponentNode {
         // a browser-only calculation (the server takes it as sent)
         field("local_note", "text", { value: { formula: "upper(nickname)", run: "browser" } }),
         // a browser-only visibility rule on a required field
-        field("nickname_note", "text", { visibleWhen: { formula: "not(empty(nickname))", run: "browser" } }, { required: true }),
+        field(
+          "nickname_note",
+          "text",
+          { visibleWhen: { formula: "not(empty(nickname))", run: "browser" } },
+          { required: true }
+        ),
         // a secret required rule
         field("big_reason", "text", { requiredWhen: { formula: "amount > 1000", run: "server-secret" } }),
         // a clock-dependent visibility rule
@@ -312,10 +329,26 @@ export function formulaAnswerSets(): Array<{ label: string; values: Record<strin
     { label: "honest", values: formulaHonestAnswers() },
     {
       label: "small amount",
-      values: { first_name: "Ada", last_name: "Byron", nickname: "A", email: "a@b", tags: "x", amount_text: "7", region: "ON", amount: 50, rate: 5, dob: "1990-02-28", options: { a: false }, nickname_note: "a note" }
+      values: {
+        first_name: "Ada",
+        last_name: "Byron",
+        nickname: "A",
+        email: "a@b",
+        tags: "x",
+        amount_text: "7",
+        region: "ON",
+        amount: 50,
+        rate: 5,
+        dob: "1990-02-28",
+        options: { a: false },
+        nickname_note: "a note"
+      }
     },
     { label: "stale calculations", values: formulaStaleAnswers() },
     { label: "a minor on both days", values: { ...formulaHonestAnswers(), dob: "2010-01-01" } },
-    { label: "empty paths", values: { ...formulaHonestAnswers(), options: [], tags: "", nickname: "", amount_text: "" } }
+    {
+      label: "empty paths",
+      values: { ...formulaHonestAnswers(), options: [], tags: "", nickname: "", amount_text: "" }
+    }
   ];
 }

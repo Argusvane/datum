@@ -32,7 +32,11 @@ const processIo: HostCliIo = {
 export const HOST_EXIT = { pass: 0, fail: 1, usage: 2, inconclusive: 3, internal: 4 } as const;
 
 /** The whole command line as a function: arguments in, an exit code out. Never throws. */
-export async function runHostCheckCli(argv: readonly string[], io: HostCliIo = processIo, hooks: HostCliHooks = {}): Promise<number> {
+export async function runHostCheckCli(
+  argv: readonly string[],
+  io: HostCliIo = processIo,
+  hooks: HostCliHooks = {}
+): Promise<number> {
   try {
     const args = parseHostArgs(argv);
     switch (args.command) {
@@ -55,10 +59,14 @@ export async function runHostCheckCli(argv: readonly string[], io: HostCliIo = p
     }
   } catch (error) {
     if (error instanceof HostUsageError || error instanceof TargetError || error instanceof SelectionError) {
-      io.stderr(`${KIT_NAME}: ${error.message}\n${error instanceof HostUsageError ? `${KIT_NAME} --help shows the options\n` : ""}`);
+      io.stderr(
+        `${KIT_NAME}: ${error.message}\n${error instanceof HostUsageError ? `${KIT_NAME} --help shows the options\n` : ""}`
+      );
       return HOST_EXIT.usage;
     }
-    io.stderr(`${KIT_NAME}: internal error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    io.stderr(
+      `${KIT_NAME}: internal error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
+    );
     return HOST_EXIT.internal;
   }
 }
@@ -69,7 +77,14 @@ function list(args: HostCheckArgs, io: HostCliIo): number {
       `${JSON.stringify(
         {
           kit: { name: KIT_NAME, version: KIT_VERSION, caseSet: CASE_SET_ID, caseCount: CASES.length },
-          cases: CASES.map((entry) => ({ id: entry.id, capability: entry.capability, title: entry.title, order: entry.order, oracle: entry.oracle, expects: entry.expects }))
+          cases: CASES.map((entry) => ({
+            id: entry.id,
+            capability: entry.capability,
+            title: entry.title,
+            order: entry.order,
+            oracle: entry.oracle,
+            expects: entry.expects
+          }))
         },
         null,
         2
@@ -79,7 +94,9 @@ function list(args: HostCheckArgs, io: HostCliIo): number {
   }
   const lines = ["ID       Capability        Title"];
   for (const entry of CASES) lines.push(`${entry.id.padEnd(8)} ${entry.capability.padEnd(17)} ${entry.title}`);
-  const empty = Object.keys(CAPABILITY_NOTES).filter((capability) => moduleOf(capability as keyof typeof CAPABILITY_NOTES).cases.length === 0);
+  const empty = Object.keys(CAPABILITY_NOTES).filter(
+    (capability) => moduleOf(capability as keyof typeof CAPABILITY_NOTES).cases.length === 0
+  );
   if (empty.length > 0) lines.push("", `No cases yet: ${empty.join(", ")} (naming one exits 2).`);
   io.stdout(`${lines.join("\n")}\n`);
   return HOST_EXIT.pass;
@@ -115,9 +132,15 @@ function fixtures(args: HostCheckArgs, io: HostCliIo): number {
   io.stdout(
     [
       "",
-      "Spring Boot: add file:" + join(dir, "fixture-form.json") + " to datum.forms.locations for every capability that posts the fixture form.",
-      "runtime-down (a test deployment): datum.runtime.programs.sandbox=file:" + join(dir, "stale-program.js") + " and datum.runtime.fail-fast=false.",
-      "host-context (a test deployment): add file:" + join(dir, "fixture-host-context-form.json") + " to datum.forms.locations, switch the dry run on (datum.web.api.endpoints.test=true) and wire a test-only host context provider that answers {role: <X-Datum-Test-Role>} for datum-host-context.",
+      "Spring Boot: add file:" +
+        join(dir, "fixture-form.json") +
+        " to datum.forms.locations for every capability that posts the fixture form.",
+      "runtime-down (a test deployment): datum.runtime.programs.sandbox=file:" +
+        join(dir, "stale-program.js") +
+        " and datum.runtime.fail-fast=false.",
+      "host-context (a test deployment): add file:" +
+        join(dir, "fixture-host-context-form.json") +
+        " to datum.forms.locations, switch the dry run on (datum.web.api.endpoints.test=true) and wire a test-only host context provider that answers {role: <X-Datum-Test-Role>} for datum-host-context.",
       ""
     ].join("\n")
   );
@@ -144,17 +167,28 @@ function agentTools(args: HostCheckArgs, io: HostCliIo): number {
   } catch (error) {
     throw new HostUsageError(`--tools ${file} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
   }
-  const tools = Array.isArray(dump) ? dump : dump !== null && typeof dump === "object" && Array.isArray((dump as { tools?: unknown }).tools) ? ((dump as { tools: unknown[] }).tools) : undefined;
-  if (tools === undefined) throw new HostUsageError(`--tools ${file} must hold an array of tools (getTools() or agentTools() as JSON)`);
+  const tools = Array.isArray(dump)
+    ? dump
+    : dump !== null && typeof dump === "object" && Array.isArray((dump as { tools?: unknown }).tools)
+      ? (dump as { tools: unknown[] }).tools
+      : undefined;
+  if (tools === undefined)
+    throw new HostUsageError(`--tools ${file} must hold an array of tools (getTools() or agentTools() as JSON)`);
   const golden = JSON.parse(agentGoldenText) as AgentToolsGolden;
   const findings = compareToolDump(golden, tools);
   if (args.json) {
-    io.stdout(`${JSON.stringify({ kit: { name: KIT_NAME, version: KIT_VERSION }, golden: { toolsets: golden.toolsets }, findings }, null, 2)}\n`);
+    io.stdout(
+      `${JSON.stringify({ kit: { name: KIT_NAME, version: KIT_VERSION }, golden: { toolsets: golden.toolsets }, findings }, null, 2)}\n`
+    );
   } else if (findings.length === 0) {
-    io.stdout(`${KIT_NAME} agent-tools: ${tools.length} tools match the catalogue (${golden.toolsets.form}, ${golden.toolsets.builder})\n`);
+    io.stdout(
+      `${KIT_NAME} agent-tools: ${tools.length} tools match the catalogue (${golden.toolsets.form}, ${golden.toolsets.builder})\n`
+    );
   } else {
     for (const finding of findings) io.stdout(`${findingLine(finding)}\n`);
-    io.stdout(`${KIT_NAME} agent-tools: ${findings.length} finding${findings.length === 1 ? "" : "s"} against the catalogue (${golden.toolsets.form}, ${golden.toolsets.builder})\n`);
+    io.stdout(
+      `${KIT_NAME} agent-tools: ${findings.length} finding${findings.length === 1 ? "" : "s"} against the catalogue (${golden.toolsets.form}, ${golden.toolsets.builder})\n`
+    );
   }
   return findings.length === 0 ? HOST_EXIT.pass : HOST_EXIT.fail;
 }
@@ -166,7 +200,8 @@ function findingLine(finding: AgentToolsFinding): string {
     const text = typeof value === "string" ? JSON.stringify(value) : (JSON.stringify(value) ?? "undefined");
     return text.length > 160 ? `${text.slice(0, 157)}...` : text;
   };
-  const values = "expected" in finding || "got" in finding ? `: expected ${show(finding.expected)}, got ${show(finding.got)}` : "";
+  const values =
+    "expected" in finding || "got" in finding ? `: expected ${show(finding.expected)}, got ${show(finding.got)}` : "";
   return `${finding.kind.padEnd(12)} ${where}${values}`;
 }
 
@@ -189,7 +224,9 @@ async function run(args: HostCheckArgs, io: HostCliIo, hooks: HostCliHooks): Pro
         group = result.capability;
         io.stdout(`== ${group}\n`);
       }
-      io.stdout(`${result.status.padEnd(4)} ${result.id} ${result.title}${result.status === "PASS" ? "" : `\n     ${result.observed}`}\n`);
+      io.stdout(
+        `${result.status.padEnd(4)} ${result.id} ${result.title}${result.status === "PASS" ? "" : `\n     ${result.observed}`}\n`
+      );
     }
   });
   summarize(target, outcome, io);
@@ -215,11 +252,15 @@ async function run(args: HostCheckArgs, io: HostCliIo, hooks: HostCliHooks): Pro
 
 function summarize(target: HostTarget, outcome: RunOutcome, io: HostCliIo): void {
   for (const summary of outcome.capabilities) {
-    io.stdout(`== ${summary.capability}: ${summary.pass} passed, ${summary.fail} failed, ${summary.skip} skipped${summary.exercised || !outcome.preflight.ok ? "" : " (asserted nothing)"}\n`);
+    io.stdout(
+      `== ${summary.capability}: ${summary.pass} passed, ${summary.fail} failed, ${summary.skip} skipped${summary.exercised || !outcome.preflight.ok ? "" : " (asserted nothing)"}\n`
+    );
   }
   const pass = outcome.results.filter((result) => result.status === "PASS").length;
   const fail = outcome.results.filter((result) => result.status === "FAIL").length;
   const skip = outcome.results.filter((result) => result.status === "SKIP").length;
-  io.stdout(`== ${outcome.verdict}: ${pass} passed, ${fail} failed, ${skip} skipped, ${outcome.requestsSent} requests to ${target.baseUrl} (exit ${outcome.exitCode})\n`);
+  io.stdout(
+    `== ${outcome.verdict}: ${pass} passed, ${fail} failed, ${skip} skipped, ${outcome.requestsSent} requests to ${target.baseUrl} (exit ${outcome.exitCode})\n`
+  );
   for (const reason of outcome.reasons) io.stdout(`   ${reason}\n`);
 }

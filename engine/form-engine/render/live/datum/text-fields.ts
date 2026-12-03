@@ -57,11 +57,23 @@ function numberInputMode(state: NumberFieldState): "numeric" | "decimal" {
 
 // ── Text ───────────────────────────────────────────────────────────────────────────────────
 
-export function createTextAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<TextFieldState> {
+export function createTextAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<TextFieldState> {
   return {
     kind: "field",
     name: "datum-text",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "drawn", prefix: "drawn", suffix: "drawn", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      prefix: "drawn",
+      suffix: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template: (state, on) => {
       const { disabled, readonly } = lockedState(state);
       const aria = ariaStates(state, options);
@@ -106,18 +118,30 @@ export function createTextAdapter(options: DatumFieldOptions = resolveFieldOptio
 
 // ── Textarea ───────────────────────────────────────────────────────────────────────────────
 
-export function createTextareaAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<TextareaFieldState> {
+export function createTextareaAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<TextareaFieldState> {
   return {
     kind: "field",
     name: "datum-textarea",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "drawn", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template: (state, on) => {
       const { disabled, readonly } = lockedState(state);
       const aria = ariaStates(state, options);
       const leave = leaveListeners(on);
       // A read-only textarea opens at the value's line count: it shows an answer rather than inviting
       // one. Growing it to what wrapped is the renderer's readonly-sizing module, for every binding.
-      const rows = state.readOnly ? Math.max(1, state.value.split("\n").length) : (state.rows ?? options.controls.textareaRows);
+      const rows = state.readOnly
+        ? Math.max(1, state.value.split("\n").length)
+        : (state.rows ?? options.controls.textareaRows);
       return html`<label class=${fieldClassNames(state, "textarea")} for=${state.id}
         >${assembleParts(
           {
@@ -182,12 +206,23 @@ function standsFor(input: HTMLInputElement, state: NumberFieldState): boolean {
   return state.value !== "" && input.value.trim() !== "" && Number(input.value) === Number(state.value);
 }
 
-export function createNumberAdapter(options: DatumFieldOptions = resolveFieldOptions(undefined)): FieldAdapter<NumberFieldState> {
+export function createNumberAdapter(
+  options: DatumFieldOptions = resolveFieldOptions(undefined)
+): FieldAdapter<NumberFieldState> {
   const asText = options.controls.number === "text";
   return {
     kind: "field",
     name: asText ? "datum-number-text" : "datum-number",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "drawn", prefix: "drawn", suffix: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      prefix: "drawn",
+      suffix: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template: (state, on) => {
       const { disabled, readonly } = lockedState(state);
       const aria = ariaStates(state, options);

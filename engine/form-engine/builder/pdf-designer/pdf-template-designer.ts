@@ -11,11 +11,34 @@
  * ride along untouched until the fields can be listed.
  */
 import type { LocalizedText, PropertyEditorValueMap } from "../../core/schema/contracts.js";
-import { addressOf, readTranslation, resolveText, type FormTranslations, type TextAddress, type TextSources, type TranslationCatalog } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  readTranslation,
+  resolveText,
+  type FormTranslations,
+  type TextAddress,
+  type TextSources,
+  type TranslationCatalog
+} from "../../core/localization/translations.js";
 import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { parseInlineOptions } from "../../core/schema/inline-options.js";
 import type { RuleSource } from "../../core/expressions/expression.js";
-import { DEFAULT_PDF_AREA_DRAW, pdfFieldNameProblem, readPdfValueMap, resolvePdfAreaFields, validatePdfLayout, type PdfFieldMapping, type PdfFieldMappingSource, type PdfMappingBinding, type PdfTemplateArea, type PdfTemplateAreaDraw, type PdfTemplateAreaField, type PdfTemplateLayout, type PdfTemplateSource, type PdfValueFormat } from "../../core/schema/pdf-layout.js";
+import {
+  DEFAULT_PDF_AREA_DRAW,
+  pdfFieldNameProblem,
+  readPdfValueMap,
+  resolvePdfAreaFields,
+  validatePdfLayout,
+  type PdfFieldMapping,
+  type PdfFieldMappingSource,
+  type PdfMappingBinding,
+  type PdfTemplateArea,
+  type PdfTemplateAreaDraw,
+  type PdfTemplateAreaField,
+  type PdfTemplateLayout,
+  type PdfTemplateSource,
+  type PdfValueFormat
+} from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
 import type { PdfBindableComponent } from "../../render/pdf/pdf-components.js";
@@ -31,8 +54,18 @@ import {
   pdfTemplateComponentTypes,
   type PdfTemplateText
 } from "../../render/pdf/pdf-template-components.js";
-import type { BuilderController, BuilderControllerOptions, BuilderNote, BuilderProblem } from "../controller/builder-controller.js";
-import { renameInRuleSource, renamePlaceholderPaths, unparsedFormulaNaming, type ValuePathMoves } from "../formula/rename.js";
+import type {
+  BuilderController,
+  BuilderControllerOptions,
+  BuilderNote,
+  BuilderProblem
+} from "../controller/builder-controller.js";
+import {
+  renameInRuleSource,
+  renamePlaceholderPaths,
+  unparsedFormulaNaming,
+  type ValuePathMoves
+} from "../formula/rename.js";
 import { eachPdfTreeNode, pdfSourceSite } from "../references/collect-pdf.js";
 import { renameComponentSource } from "../references/rewrite-pdf.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
@@ -47,7 +80,13 @@ import { builderPlural, builderText, formatListText } from "./pdf-texts-en.js";
 import { formulaFieldsOf } from "../formula/formula-fields.js";
 import { formulaEditorState } from "../formula/formula-textarea.js";
 import { extractDependencies } from "../../rules/dependencies/dependency-extractor.js";
-import { followBindingProperty, followStringProperty, writeTreeRename, type TreeRenameOptions, type TreeRenameWrites } from "./layout-conditions.js";
+import {
+  followBindingProperty,
+  followStringProperty,
+  writeTreeRename,
+  type TreeRenameOptions,
+  type TreeRenameWrites
+} from "./layout-conditions.js";
 import { bindableComponents } from "./pdf-designer.js";
 import { clampAreaRect } from "./template-mode.js";
 import { slotChildren } from "../../core/tree/slots.js";
@@ -130,7 +169,11 @@ function nonEmpty(value: unknown): string | undefined {
 
 /** `widget_` plus the field's name, made an id: letters and digits, runs of anything else one underscore. */
 export function widgetNodeId(pdfField: string, taken: ReadonlySet<string>): string {
-  const slug = pdfField.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "field";
+  const slug =
+    pdfField
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "field";
   const base = `widget_${slug}`;
   if (!taken.has(base)) {
     return base;
@@ -247,7 +290,10 @@ function bindingToConfig(binding: PdfMappingBinding | undefined, nullIsUnset = f
     out.values = Object.fromEntries(values);
   }
   if (binding?.format) {
-    out.format = { kind: binding.format.kind, ...(binding.format.pattern !== undefined ? { pattern: binding.format.pattern } : {}) };
+    out.format = {
+      kind: binding.format.kind,
+      ...(binding.format.pattern !== undefined ? { pattern: binding.format.pattern } : {})
+    };
   }
   return out;
 }
@@ -267,14 +313,25 @@ function sourceFromConfig(config: Record_): PdfFieldMappingSource | undefined {
     }
     case "literal": {
       const value = source.value;
-      return { kind: "literal", value: value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) ? value : "" };
+      return {
+        kind: "literal",
+        value:
+          value === null ||
+          typeof value === "string" ||
+          typeof value === "boolean" ||
+          (typeof value === "number" && Number.isFinite(value))
+            ? value
+            : ""
+      };
     }
     case "path": {
       const path = nonEmpty(source.path);
       return path ? { kind: "path", path } : undefined;
     }
     case "expression":
-      return source.expression !== undefined ? { kind: "expression", expression: source.expression as never } : undefined;
+      return source.expression !== undefined
+        ? { kind: "expression", expression: source.expression as never }
+        : undefined;
     default:
       return undefined;
   }
@@ -295,7 +352,10 @@ function bindingExtrasFromConfig(config: Record_): Pick<PdfMappingBinding, "chec
   const kind = format?.kind;
   if (kind === "text" || kind === "number" || kind === "date" || kind === "boolean") {
     // A number of decimals written as a number prints as the same digits in a string do.
-    const pattern = typeof format?.pattern === "number" && Number.isFinite(format.pattern) ? format.pattern : nonEmpty(format?.pattern);
+    const pattern =
+      typeof format?.pattern === "number" && Number.isFinite(format.pattern)
+        ? format.pattern
+        : nonEmpty(format?.pattern);
     out.format = { kind, ...(pattern !== undefined ? { pattern } : {}) } as PdfValueFormat;
   }
   return out;
@@ -396,7 +456,8 @@ function pruneConformance(value: unknown): Record_ | undefined {
 
 function readRect(value: unknown): PdfTemplateArea["rect"] {
   const rect = isRecord(value) ? value : {};
-  const num = (entry: unknown, fallback: number): number => (typeof entry === "number" && Number.isFinite(entry) ? entry : fallback);
+  const num = (entry: unknown, fallback: number): number =>
+    typeof entry === "number" && Number.isFinite(entry) ? entry : fallback;
   return { x: num(rect.x, 0), y: num(rect.y, 0), width: num(rect.width, 72), height: num(rect.height, 18) };
 }
 
@@ -411,7 +472,10 @@ function placedRect(rect: PdfTemplateArea["rect"], page: PageSize | undefined): 
   return page ? clampAreaRect(rect, page) : rect;
 }
 
-function areaFromNode(node: ComponentNode, pageOf: (index: number) => PageSize | undefined = () => undefined): PdfTemplateArea {
+function areaFromNode(
+  node: ComponentNode,
+  pageOf: (index: number) => PageSize | undefined = () => undefined
+): PdfTemplateArea {
   const config = readConfig(node);
   const page = readPage(config.page);
   const area: PdfTemplateArea = {
@@ -438,7 +502,10 @@ function areaFromNode(node: ComponentNode, pageOf: (index: number) => PageSize |
   return area;
 }
 
-function areaToNode(area: PdfTemplateArea, pageOf: (index: number) => PageSize | undefined = () => undefined): ComponentNode {
+function areaToNode(
+  area: PdfTemplateArea,
+  pageOf: (index: number) => PageSize | undefined = () => undefined
+): ComponentNode {
   const { source: _source, checkedValue: _checked, values: _values, format: _format, ...rest } = area;
   return {
     id: area.id,
@@ -561,7 +628,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   collectIds(options.formRoot);
   // The saved paths, as the Data workspace lists them: the path each answer is stored under, with its name.
   const savedPaths = buildDataPaths(options.formRoot);
-  const dataPathChoices = formulaFieldsOf(options.formRoot, { locale, dataPathOf: (id) => savedPaths.get(id) }).map((field) => ({ value: field.path, label: field.label }));
+  const dataPathChoices = formulaFieldsOf(options.formRoot, { locale, dataPathOf: (id) => savedPaths.get(id) }).map(
+    (field) => ({ value: field.path, label: field.label })
+  );
   const templateFieldNames = (inspection?.fields ?? []).map((field) => field.name);
 
   const { fields: _fields, areas: _areas, id: _id, kind: _kind, template, ...rootSettings } = layout;
@@ -585,13 +654,25 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
    */
   const valueMapBasis = (
     widget: ComponentNode
-  ): { rows: Array<{ value: string; label: LocalizedText }> | undefined; targets: string[]; stale: StaleValueMapEntries } | undefined => {
+  ):
+    | {
+        rows: Array<{ value: string; label: LocalizedText }> | undefined;
+        targets: string[];
+        stale: StaleValueMapEntries;
+      }
+    | undefined => {
     const config = readConfig(widget);
     const info = typeof config.pdfField === "string" ? fieldInfo.get(config.pdfField) : undefined;
-    if (!info || (info.kind !== "radio" && info.kind !== "dropdown" && info.kind !== "listbox") || !info.options || info.options.length === 0) {
+    if (
+      !info ||
+      (info.kind !== "radio" && info.kind !== "dropdown" && info.kind !== "listbox") ||
+      !info.options ||
+      info.options.length === 0
+    ) {
       return undefined;
     }
-    const componentId = isRecord(config.source) && config.source.kind === "component" ? nonEmpty(config.source.componentId) : undefined;
+    const componentId =
+      isRecord(config.source) && config.source.kind === "component" ? nonEmpty(config.source.componentId) : undefined;
     const component = componentId !== undefined ? formNodes.get(componentId) : undefined;
     if (!component) {
       return undefined;
@@ -606,9 +687,18 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     } else if (readSourceId(componentConfig) === undefined && Array.isArray(componentConfig.options)) {
       // A list that was emptied is still a list: every entry of the map is then stale. A
       // component with no `options` at all (a text box) has answers of any kind.
-      rows = parseInlineOptions(componentConfig.options).map((option) => ({ value: option.value, label: resolveText(option.label, addressOf.option(component.id, option.value, "label"), locale, textSources) || option.value }));
+      rows = parseInlineOptions(componentConfig.options).map((option) => ({
+        value: option.value,
+        label:
+          resolveText(option.label, addressOf.option(component.id, option.value, "label"), locale, textSources) ||
+          option.value
+      }));
     }
-    return { rows, targets: info.options, stale: staleValueMapEntries(readPdfValueMap(config.values), rows, info.options) };
+    return {
+      rows,
+      targets: info.options,
+      stale: staleValueMapEntries(readPdfValueMap(config.values), rows, info.options)
+    };
   };
 
   /**
@@ -630,12 +720,20 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       byOrderLabel: texts("pdfTemplate.values.byOrder"),
       byOrderHint: texts("pdfTemplate.values.byOrder.hint"),
       ...(stale.remove.length > 0
-        ? { stale: stale.remove, removeStaleLabel: texts("pdfTemplate.values.removeStale"), removeStaleHint: texts("pdfTemplate.values.removeStale.hint") }
+        ? {
+            stale: stale.remove,
+            removeStaleLabel: texts("pdfTemplate.values.removeStale"),
+            removeStaleHint: texts("pdfTemplate.values.removeStale.hint")
+          }
         : {})
     };
   };
 
-  const quoted = (items: string[]): string => formatListText(items.map((item) => `"${item}"`), { type: "conjunction", ...text });
+  const quoted = (items: string[]): string =>
+    formatListText(
+      items.map((item) => `"${item}"`),
+      { type: "conjunction", ...text }
+    );
 
   /**
    * The notices under the Values section: answers that name no option of the PDF field and have
@@ -649,7 +747,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     }
     const notes: BuilderNote[] = [];
     const chosen = readPdfValueMap(readConfig(edited).values);
-    const unmatched = spec.rows.filter((row) => !spec.targets.some((target) => target.value === row.value) && !chosen?.has(row.value));
+    const unmatched = spec.rows.filter(
+      (row) => !spec.targets.some((target) => target.value === row.value) && !chosen?.has(row.value)
+    );
     if (unmatched.length > 0) {
       const names = formatListText(
         unmatched.map((row) => `"${typeof row.label === "string" ? row.label : row.value}"`),
@@ -659,10 +759,21 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     }
     const stale = valueMapBasis(edited)?.stale;
     if (stale && stale.keys.length > 0) {
-      notes.push({ target: "values", message: builderText("pdfTemplate.values.staleKeys", { names: quoted(stale.keys) }, text) });
+      notes.push({
+        target: "values",
+        message: builderText("pdfTemplate.values.staleKeys", { names: quoted(stale.keys) }, text)
+      });
     }
     if (stale && stale.targets.length > 0) {
-      notes.push({ target: "values", message: builderPlural("pdfTemplate.values.staleTargets", stale.targets.length, { names: quoted(stale.targets) }, text) });
+      notes.push({
+        target: "values",
+        message: builderPlural(
+          "pdfTemplate.values.staleTargets",
+          stale.targets.length,
+          { names: quoted(stale.targets) },
+          text
+        )
+      });
     }
     return notes;
   };
@@ -689,7 +800,14 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   /** The sentence the layout's status shows for {@link staleValueMapsOf}; `undefined` when nothing is stale. */
   const staleSummary = (tree: ComponentNode): string | undefined => {
     const stale = staleValueMapsOf(tree);
-    return stale.length === 0 ? undefined : builderPlural("pdfTemplate.values.staleLayout", stale.length, { names: quoted(stale.map((entry) => entry.pdfField)) }, text);
+    return stale.length === 0
+      ? undefined
+      : builderPlural(
+          "pdfTemplate.values.staleLayout",
+          stale.length,
+          { names: quoted(stale.map((entry) => entry.pdfField)) },
+          text
+        );
   };
 
   const definitions = pdfTemplateComponentDefinitions({
@@ -720,7 +838,11 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       // component, or for a PDF field that is not a radio group, dropdown or list, would
       // otherwise go on translating answers with nothing in the inspector to say so.
       const kind = fieldInfo.get(pdfField)?.kind;
-      if (extras.values && (source.kind !== "component" || (kind !== undefined && kind !== "radio" && kind !== "dropdown" && kind !== "listbox"))) {
+      if (
+        extras.values &&
+        (source.kind !== "component" ||
+          (kind !== undefined && kind !== "radio" && kind !== "dropdown" && kind !== "listbox"))
+      ) {
         delete extras.values;
       }
       out.push({ pdfField, source, ...extras });
@@ -730,7 +852,17 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
 
   const layoutFrom = (tree: ComponentNode): PdfTemplateLayout => {
     const config = readConfig(tree);
-    const { template: source, name, options: fill, accessibility, conformance, signature, attachments, when, ...unknown } = config;
+    const {
+      template: source,
+      name,
+      options: fill,
+      accessibility,
+      conformance,
+      signature,
+      attachments,
+      when,
+      ...unknown
+    } = config;
     const next: PdfTemplateLayout = {
       id: layout.id,
       kind: "template",
@@ -790,7 +922,10 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
    * `component` source names, the leading name of a `path`, and those an `expression` reads.
    * `ids` is the form's ids when the caller holds a newer form than the designer was built over.
    */
-  const missingFromSource = (source: PdfFieldMappingSource | undefined, ids: ReadonlySet<string> = formIds): string[] => {
+  const missingFromSource = (
+    source: PdfFieldMappingSource | undefined,
+    ids: ReadonlySet<string> = formIds
+  ): string[] => {
     if (source === undefined) {
       return [];
     }
@@ -798,7 +933,8 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     if (source.kind === "component") {
       return ids.has(source.componentId) ? [] : [source.componentId];
     }
-    const paths = source.kind === "path" ? [source.path] : source.kind === "expression" ? readSourcePaths(source.expression) : [];
+    const paths =
+      source.kind === "path" ? [source.path] : source.kind === "expression" ? readSourcePaths(source.expression) : [];
     const missing = new Set<string>();
     for (const path of paths) {
       const leading = journeyLeadingSegment(path);
@@ -810,7 +946,11 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   };
 
   /** The issues of a widget or an area as `edited` stands, each with the property it is about. */
-  const issuesOf = (edited: ComponentNode, tree: ComponentNode, forProblems: boolean): Array<{ target: string; message: string }> => {
+  const issuesOf = (
+    edited: ComponentNode,
+    tree: ComponentNode,
+    forProblems: boolean
+  ): Array<{ target: string; message: string }> => {
     const config = readConfig(edited);
     const issues: Array<{ target: string; message: string }> = [];
     const source = sourceFromConfig(config);
@@ -836,8 +976,18 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
     }
     // A formula that does not read holds Save's way to it (as a rule's does); it prints blank on its own.
-    if (forProblems && source?.kind === "expression" && typeof source.expression === "string" && source.expression.trim() !== "") {
-      const parse = formulaEditorState(source.expression, { fields: [], signatures: SOURCE_SIGNATURES, scopes: [], locale: locale }).problems.find((problem) => problem.kind === "parse");
+    if (
+      forProblems &&
+      source?.kind === "expression" &&
+      typeof source.expression === "string" &&
+      source.expression.trim() !== ""
+    ) {
+      const parse = formulaEditorState(source.expression, {
+        fields: [],
+        signatures: SOURCE_SIGNATURES,
+        scopes: [],
+        locale: locale
+      }).problems.find((problem) => problem.kind === "parse");
       if (parse) {
         issues.push({ target: "source.expression", message: parse.message });
       }
@@ -855,7 +1005,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     const field = fieldFromConfig(config.field);
     if (field) {
       const typed = field.name !== undefined && field.name.trim() !== "";
-      const problem = typed ? pdfFieldNameProblem(field.name!, (key, params) => builderText(key, params, text)) : undefined;
+      const problem = typed
+        ? pdfFieldNameProblem(field.name!, (key, params) => builderText(key, params, text))
+        : undefined;
       if (problem) {
         issues.push({ target: "field.name", message: problem });
       } else {
@@ -864,7 +1016,15 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         if (name !== undefined && clash !== undefined) {
           issues.push({
             target: typed ? "field.name" : "label",
-            message: builderText("pdf.field.clash", { clash, name, fix: builderText(typed ? "pdf.field.clash.typeName" : "pdf.field.clash.rename", undefined, text) }, text)
+            message: builderText(
+              "pdf.field.clash",
+              {
+                clash,
+                name,
+                fix: builderText(typed ? "pdf.field.clash.typeName" : "pdf.field.clash.rename", undefined, text)
+              },
+              text
+            )
           });
         }
       }
@@ -884,7 +1044,11 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       if (target === undefined || problems.some((entry) => entry.target === target)) {
         continue;
       }
-      problems.push({ target, message: target === "conformance.attachment.name" ? builderText("pdf.attachment.name.path", undefined, text) : problem });
+      problems.push({
+        target,
+        message:
+          target === "conformance.attachment.name" ? builderText("pdf.attachment.name.path", undefined, text) : problem
+      });
     }
     return problems;
   };
@@ -899,7 +1063,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         continue;
       }
       const chosen = readPdfValueMap(config.values);
-      const unmatched = spec.rows.some((row) => !spec.targets.some((target) => target.value === row.value) && !chosen?.has(row.value));
+      const unmatched = spec.rows.some(
+        (row) => !spec.targets.some((target) => target.value === row.value) && !chosen?.has(row.value)
+      );
       const stale = valueMapBasis(widget)?.stale;
       if (unmatched || (stale !== undefined && (stale.keys.length > 0 || stale.targets.length > 0))) {
         out.push(config.pdfField);
@@ -909,7 +1075,8 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
   };
 
   /** Whether a read path (`address.city`, an id) reaches the data path a form field is stored under. */
-  const pathReaches = (read: string, stored: string): boolean => read === stored || stored.startsWith(`${read}.`) || stored.startsWith(`${read}[]`);
+  const pathReaches = (read: string, stored: string): boolean =>
+    read === stored || stored.startsWith(`${read}.`) || stored.startsWith(`${read}[]`);
 
   const coverageOf = (tree: ComponentNode, formRoot: ComponentNode = options.formRoot): TemplateCoverage => {
     const ids = new Set<string>();
@@ -921,8 +1088,14 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
     const mappings = fieldsFrom(tree);
     // What the layout reads, by id and by path: the mappings of the fields and of the areas drawn on the pages.
     const sources: Array<{ source: PdfFieldMappingSource | undefined; address: TextAddress }> = [
-      ...mappings.map((mapping) => ({ source: mapping.source as PdfFieldMappingSource | undefined, address: pdfFillTextAddress(layout.id, "fields", mapping.pdfField) })),
-      ...childrenOf(tree, PDF_TEMPLATE_AREAS_SLOT).map((node) => ({ source: sourceFromConfig(readConfig(node)), address: pdfFillTextAddress(layout.id, "areas", node.id) }))
+      ...mappings.map((mapping) => ({
+        source: mapping.source as PdfFieldMappingSource | undefined,
+        address: pdfFillTextAddress(layout.id, "fields", mapping.pdfField)
+      })),
+      ...childrenOf(tree, PDF_TEMPLATE_AREAS_SLOT).map((node) => ({
+        source: sourceFromConfig(readConfig(node)),
+        address: pdfFillTextAddress(layout.id, "areas", node.id)
+      }))
     ];
     const readIds = new Set<string>();
     const readPaths = new Set<string>();
@@ -935,7 +1108,12 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
         readSourcePaths(source.expression).forEach((path) => readPaths.add(path));
       } else if (source?.kind === "template") {
         // Every wording of the text: a translation may place an answer the default does not.
-        const wordings = [source.text, ...Object.keys(options.translations ?? {}).flatMap((code) => readTranslation(options.translations, code, address)?.text ?? [])];
+        const wordings = [
+          source.text,
+          ...Object.keys(options.translations ?? {}).flatMap(
+            (code) => readTranslation(options.translations, code, address)?.text ?? []
+          )
+        ];
         for (const wording of wordings) {
           for (const match of wording.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
             readPaths.add(match[1]!);
@@ -944,7 +1122,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
     }
     const stored = buildDataPaths(formRoot);
-    const labels = new Map(bindableComponents(formRoot, locale, textSources).map((component) => [component.id, component.label] as const));
+    const labels = new Map(
+      bindableComponents(formRoot, locale, textSources).map((component) => [component.id, component.label] as const)
+    );
     const unplaced: TemplateCoverage["unplaced"] = [];
     for (const [id, label] of labels) {
       const node = findIn(formRoot, id);
@@ -957,7 +1137,9 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       }
     }
     return {
-      mapped: mappings.filter((mapping) => missingFromSource(mapping.source, ids).length === 0).map((mapping) => mapping.pdfField),
+      mapped: mappings
+        .filter((mapping) => missingFromSource(mapping.source, ids).length === 0)
+        .map((mapping) => mapping.pdfField),
       unplaced,
       mismatched: mismatchedFieldsOf(tree)
     };
@@ -1024,16 +1206,22 @@ export function createPdfTemplateDesigner(options: PdfTemplateDesignerOptions): 
       // changes is a problem, said once, under its box (`problemsFor`).
       const issues = issuesOf(edited, tree, false)
         // A path typed now is linted as it is typed; the rest say only what the committed node already has.
-        .filter((issue) => issue.target === "source.path" || !committed || JSON.stringify(readNested(edited, issue.target) ?? null) === JSON.stringify(readNested(committed, issue.target) ?? null))
+        .filter(
+          (issue) =>
+            issue.target === "source.path" ||
+            !committed ||
+            JSON.stringify(readNested(edited, issue.target) ?? null) ===
+              JSON.stringify(readNested(committed, issue.target) ?? null)
+        )
         .map((issue) => ({ target: issue.target, message: issue.message }));
       // The Values notice follows the draft as the map is edited, so it is not held to the committed node.
       return [...issues, ...valueMapNotes(edited)];
     },
-    problemsFor: (edited, tree) => (edited.type === PDF_TEMPLATE_COMPONENT_TYPE ? rootProblems(edited) : issuesOf(edited, tree, true)),
+    problemsFor: (edited, tree) =>
+      edited.type === PDF_TEMPLATE_COMPONENT_TYPE ? rootProblems(edited) : issuesOf(edited, tree, true),
     components
   };
 }
-
 
 const SOURCE_SIGNATURES = formulaFunctionSignatures();
 
@@ -1075,8 +1263,11 @@ export function followRenameInTemplateTree(
     const config = isRecord(node.configuration) ? node.configuration : {};
     // The reference index's place for the committed source's kind; a formula is read from the draft whatever the kind.
     const place = pdfSourceSite(isRecord(config.source) ? config.source.kind : undefined);
-    const committedSource = place?.kind === "pdf-source-expression" ? (config.source as Record<string, unknown>).expression : undefined;
-    const drafted = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, "source.expression") : committedSource;
+    const committedSource =
+      place?.kind === "pdf-source-expression" ? (config.source as Record<string, unknown>).expression : undefined;
+    const drafted = controller.hasPendingChanges(node.id)
+      ? controller.draftProperty(node.id, "source.expression")
+      : committedSource;
     for (const text of new Set([committedSource, drafted])) {
       const naming = text === undefined ? undefined : unparsedFormulaNaming(text, from);
       if (naming !== undefined && !unparsed.some((entry) => entry.nodeId === node.id && entry.formula === naming)) {
@@ -1085,11 +1276,26 @@ export function followRenameInTemplateTree(
     }
     // A component or path source follows too (the id or the leading name of the path), and a
     // template fill's placeholders, which read the form by value path as a path source does.
-    if (place?.kind === "pdf-source-component" && followStringProperty(controller, node, "source.componentId", (id) => renameComponentSource(id, from, to), writes)) {
+    if (
+      place?.kind === "pdf-source-component" &&
+      followStringProperty(controller, node, "source.componentId", (id) => renameComponentSource(id, from, to), writes)
+    ) {
       changed = true;
-    } else if (place?.kind === "pdf-source-path" && followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)) {
+    } else if (
+      place?.kind === "pdf-source-path" &&
+      followBindingProperty(controller, node, "source.path", "source.path", from, to, dataPath, writes)
+    ) {
       changed = true;
-    } else if (place?.kind === "pdf-source-template" && followStringProperty(controller, node, "source.text", (text) => renamePlaceholderPaths(text, from, to, dataPath), writes)) {
+    } else if (
+      place?.kind === "pdf-source-template" &&
+      followStringProperty(
+        controller,
+        node,
+        "source.text",
+        (text) => renamePlaceholderPaths(text, from, to, dataPath),
+        writes
+      )
+    ) {
       changed = true;
     }
     const nextCommitted = committedSource === undefined ? undefined : renameInRuleSource(committedSource, from, to);
@@ -1115,7 +1321,12 @@ const SUMMARY_NAMES = 4;
 function namedList(names: readonly string[], words: BuilderTextOptions): string {
   const quotedNames = names.map((name) => `"${name}"`);
   return formatListText(
-    quotedNames.length > SUMMARY_NAMES ? [...quotedNames.slice(0, SUMMARY_NAMES), builderText("pdf.fill.more", { count: quotedNames.length - SUMMARY_NAMES }, words)] : quotedNames,
+    quotedNames.length > SUMMARY_NAMES
+      ? [
+          ...quotedNames.slice(0, SUMMARY_NAMES),
+          builderText("pdf.fill.more", { count: quotedNames.length - SUMMARY_NAMES }, words)
+        ]
+      : quotedNames,
     { ...words, type: "conjunction" }
   );
 }
@@ -1129,12 +1340,29 @@ function namedList(names: readonly string[], words: BuilderTextOptions): string 
 export function mappingSummary(coverage: TemplateCoverage, suggested: number, words: BuilderTextOptions): string {
   const parts = [
     builderPlural("pdf.summary.map.mapped", coverage.mapped.length, undefined, words) +
-      (suggested > 0 ? builderText("pdf.summary.map.new", { count: suggested }, words) : builderText("pdf.summary.map.none", undefined, words)),
+      (suggested > 0
+        ? builderText("pdf.summary.map.new", { count: suggested }, words)
+        : builderText("pdf.summary.map.none", undefined, words)),
     coverage.unplaced.length > 0
-      ? builderPlural("pdf.summary.map.unplaced", coverage.unplaced.length, { names: namedList(coverage.unplaced.map((entry) => entry.label), words) }, words)
+      ? builderPlural(
+          "pdf.summary.map.unplaced",
+          coverage.unplaced.length,
+          {
+            names: namedList(
+              coverage.unplaced.map((entry) => entry.label),
+              words
+            )
+          },
+          words
+        )
       : builderText("pdf.summary.map.unplaced.none", undefined, words),
     coverage.mismatched.length > 0
-      ? builderPlural("pdf.summary.map.mismatch", coverage.mismatched.length, { names: namedList(coverage.mismatched, words) }, words)
+      ? builderPlural(
+          "pdf.summary.map.mismatch",
+          coverage.mismatched.length,
+          { names: namedList(coverage.mismatched, words) },
+          words
+        )
       : builderText("pdf.summary.map.mismatch.none", undefined, words)
   ];
   return parts.join(" ");

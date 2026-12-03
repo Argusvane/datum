@@ -468,7 +468,9 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
   // (source position, order, key), forward between known nodes only.
   const nodes: FlowNodeInput[] = [];
   const position = new Map<string, number>();
-  for (const node of [...input.nodes].sort((a, b) => finite(a.order, 0) - finite(b.order, 0) || compareText(a.key, b.key))) {
+  for (const node of [...input.nodes].sort(
+    (a, b) => finite(a.order, 0) - finite(b.order, 0) || compareText(a.key, b.key)
+  )) {
     if (!position.has(node.key)) {
       position.set(node.key, nodes.length);
       nodes.push(node);
@@ -484,7 +486,9 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     })
     .sort(
       (a, b) =>
-        (position.get(a.from) as number) - (position.get(b.from) as number) || finite(a.order, 0) - finite(b.order, 0) || compareText(a.key, b.key)
+        (position.get(a.from) as number) - (position.get(b.from) as number) ||
+        finite(a.order, 0) - finite(b.order, 0) ||
+        compareText(a.key, b.key)
     )) {
     if (edgeKeys.has(edge.key)) {
       continue;
@@ -570,7 +574,14 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
       const lower = chain[index + 1]!;
       const bothLanes = vertices[upper]!.key === undefined && vertices[lower]!.key === undefined;
       const id = segments.length;
-      segments.push({ upper, lower, edge: edgeIndex, weight: (bothLanes ? LANE_PULL : END_PULL) * edge.weight, tryIndex: 0, tryCount: 1 });
+      segments.push({
+        upper,
+        lower,
+        edge: edgeIndex,
+        weight: (bothLanes ? LANE_PULL : END_PULL) * edge.weight,
+        tryIndex: 0,
+        tryCount: 1
+      });
       vertices[upper]!.downs.push(id);
       vertices[lower]!.ups.push(id);
     }
@@ -666,7 +677,9 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
       for (const segmentId of neighbours) {
         const segment = segments[segmentId]!;
         if (fromAbove) {
-          sum += pos[segment.upper]! + (nudged ? (segment.tryIndex - (segment.tryCount - 1) / 2) / (segment.tryCount + 1) : 0);
+          sum +=
+            pos[segment.upper]! +
+            (nudged ? (segment.tryIndex - (segment.tryCount - 1) / 2) / (segment.tryCount + 1) : 0);
         } else {
           sum += pos[segment.lower]!;
         }
@@ -796,7 +809,11 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
       const first = layers[rank]![index]!;
       const second = layers[rank]![index + 1]!;
       const crossing = pairCrossings(first, second);
-      if ((vertices[first]!.key === undefined && vertices[second]!.key === undefined) || crossing === 0 || pairCrossings(second, first) !== crossing) {
+      if (
+        (vertices[first]!.key === undefined && vertices[second]!.key === undefined) ||
+        crossing === 0 ||
+        pairCrossings(second, first) !== crossing
+      ) {
         continue;
       }
       const before = snapshot();
@@ -856,7 +873,8 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     const y = vertices[b]!;
     const xNode = x.key !== undefined;
     const yNode = y.key !== undefined;
-    const gap = xNode && yNode ? GAP_NODES : x.label || y.label ? GAP_LABEL : !xNode && !yNode ? GAP_LANES : GAP_NODE_LANE;
+    const gap =
+      xNode && yNode ? GAP_NODES : x.label || y.label ? GAP_LABEL : !xNode && !yNode ? GAP_LANES : GAP_NODE_LANE;
     return (x.across + y.across) / 2 + gap;
   };
 
@@ -1054,7 +1072,9 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     }
     const at = coordinate[block]!;
     const above = layers[previousRank]?.find(
-      (other) => vertices[other]!.key !== undefined && Math.abs(coordinate[blockOf[other]!]! - at) < (vertices[other]!.across + vertex.across) / 2 + GAP_NODES
+      (other) =>
+        vertices[other]!.key !== undefined &&
+        Math.abs(coordinate[blockOf[other]!]! - at) < (vertices[other]!.across + vertex.across) / 2 + GAP_NODES
     );
     if (above === undefined) {
       continue;
@@ -1087,7 +1107,8 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     }
     const centre = across[id]!;
     const sorted = [...vertex.downs].sort(
-      (a, b) => across[segments[a]!.lower]! - across[segments[b]!.lower]! || segments[a]!.tryIndex - segments[b]!.tryIndex
+      (a, b) =>
+        across[segments[a]!.lower]! - across[segments[b]!.lower]! || segments[a]!.tryIndex - segments[b]!.tryIndex
     );
     const inset = Math.min(PORT_INSET, vertex.across / 2);
     const spread = placePorts(
@@ -1121,7 +1142,14 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
         const from = leaveAt(segmentId);
         const to = across[segments[segmentId]!.lower]!;
         if (Math.abs(to - from) >= 0.01) {
-          moving.push({ id: segmentId, from, to, low: Math.min(from, to), high: Math.max(from, to), rightward: to > from });
+          moving.push({
+            id: segmentId,
+            from,
+            to,
+            low: Math.min(from, to),
+            high: Math.max(from, to),
+            rightward: to > from
+          });
         }
       }
     }
@@ -1132,7 +1160,11 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
         x.id - y.id
     );
     const clash = (x: (typeof moving)[number], y: (typeof moving)[number]): boolean => {
-      if (x.rightward !== y.rightward && (x.to === y.to || x.from === y.from) && Math.min(x.high, y.high) <= Math.max(x.low, y.low)) {
+      if (
+        x.rightward !== y.rightward &&
+        (x.to === y.to || x.from === y.from) &&
+        Math.min(x.high, y.high) <= Math.max(x.low, y.low)
+      ) {
         return false;
       }
       return x.low < y.high + TRACK_CLEARANCE && y.low < x.high + TRACK_CLEARANCE;
@@ -1167,7 +1199,11 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
   }
   const along: number[] = [];
   layers.forEach((_layer, rank) => {
-    along.push(rank === 0 ? MARGIN + thickness[0]! / 2 : along[rank - 1]! + thickness[rank - 1]! / 2 + gaps[rank - 1]! + thickness[rank]! / 2);
+    along.push(
+      rank === 0
+        ? MARGIN + thickness[0]! / 2
+        : along[rank - 1]! + thickness[rank - 1]! / 2 + gaps[rank - 1]! + thickness[rank]! / 2
+    );
   });
   const bandTop = (rank: number): number => along[rank]! - thickness[rank]! / 2;
   const bandBottom = (rank: number): number => along[rank]! + thickness[rank]! / 2;
@@ -1180,7 +1216,8 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
   };
 
   // 7. Routing, then the axis swap.
-  const point = (a: number, f: number): FlowPoint => (down ? { x: round(a), y: round(f) } : { x: round(f), y: round(a) });
+  const point = (a: number, f: number): FlowPoint =>
+    down ? { x: round(a), y: round(f) } : { x: round(f), y: round(a) };
   const text = (a: number, f: number): string => {
     const p = point(a, f);
     return `${p.x} ${p.y}`;
@@ -1205,7 +1242,10 @@ export function layoutFlow(input: FlowLayoutInput): FlowLayout {
     const centre = point(across[index]!, along[vertex.rank]!);
     const width = Math.max(0, finite(node.width, 0));
     const height = Math.max(0, finite(node.height, 0));
-    return [node.key, { x: round(centre.x - width / 2), y: round(centre.y - height / 2), width, height, rank: vertex.rank }];
+    return [
+      node.key,
+      { x: round(centre.x - width / 2), y: round(centre.y - height / 2), width, height, rank: vertex.rank }
+    ];
   });
 
   const outEdges: Array<[string, FlowEdgeLayout]> = edges.map((edge, edgeIndex) => {
@@ -1305,7 +1345,10 @@ interface PathCommand {
 /** The path's `d`: a line to where the pen already is dropped, and straight runs merged. */
 function compactPath(commands: readonly PathCommand[]): string {
   const out: PathCommand[] = [];
-  const endOf = (entry: PathCommand): [number, number] => [entry.points[entry.points.length - 2]!, entry.points[entry.points.length - 1]!];
+  const endOf = (entry: PathCommand): [number, number] => [
+    entry.points[entry.points.length - 2]!,
+    entry.points[entry.points.length - 1]!
+  ];
   for (const entry of commands) {
     const previous = out[out.length - 1];
     if (entry.op === "L" && previous !== undefined) {

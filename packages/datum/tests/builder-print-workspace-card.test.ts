@@ -19,7 +19,10 @@ afterEach(() => {
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function mount(definition: FormDefinition = sampleDefinition(), setup?: (element: DatumFormBuilderElement) => void): Promise<DatumFormBuilderElement> {
+async function mount(
+  definition: FormDefinition = sampleDefinition(),
+  setup?: (element: DatumFormBuilderElement) => void
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.setAttribute("features", "-pdf");
   element.definition = definition;
@@ -40,7 +43,9 @@ const MEASURE = (): { height: number; blocks: Array<{ top: number; height: numbe
   ]
 });
 
-async function openPrint(element: DatumFormBuilderElement): Promise<{ surface: DatumBuilderPrintElement; root: ShadowRoot }> {
+async function openPrint(
+  element: DatumFormBuilderElement
+): Promise<{ surface: DatumBuilderPrintElement; root: ShadowRoot }> {
   element.builder!.setWorkspace("print");
   await until(() => surfaceOf(element)?.shadowRoot?.querySelector("[data-print-settings] h2"));
   const surface = surfaceOf(element)!;
@@ -74,9 +79,12 @@ describe("the Print card's paints", () => {
   it("takes an option whose value changed (an id renamed, its label kept) into the picker and the Insert menus", async () => {
     const element = await mount();
     const { root } = await openPrint(element);
-    const pickValues = (): string[] => [...root.querySelectorAll<HTMLOptionElement>("select[data-print-pick] option")].map((option) => option.value);
+    const pickValues = (): string[] =>
+      [...root.querySelectorAll<HTMLOptionElement>("select[data-print-pick] option")].map((option) => option.value);
     const insertValues = (): string[] =>
-      [...root.querySelectorAll<HTMLElement>('[data-print-insert-menu="header.end"] [data-print-insert-item]')].map((item) => item.dataset.printInsertItem!.slice("header.end|".length));
+      [...root.querySelectorAll<HTMLElement>('[data-print-insert-menu="header.end"] [data-print-insert-item]')].map(
+        (item) => item.dataset.printInsertItem!.slice("header.end|".length)
+      );
     expect(pickValues()).toContain("subscribe");
     expect(insertValues()).toContain("field:subscribe");
     element.controller!.renameId("subscribe", "optIn");
@@ -222,7 +230,11 @@ describe("the Print workspace's samples and typed values", () => {
     const element = await mount(definition);
     const builder = element.builder!;
     const { root, surface } = await openPrint(element);
-    await until(() => [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].some((option) => option.value.startsWith("scenario:")));
+    await until(() =>
+      [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].some((option) =>
+        option.value.startsWith("scenario:")
+      )
+    );
     const sample = root.querySelector<HTMLSelectElement>("[data-print-sample]")!;
     sample.value = [...sample.options].find((option) => option.value.startsWith("scenario:"))!.value;
     sample.dispatchEvent(new Event("change", { bubbles: true }));
@@ -231,7 +243,9 @@ describe("the Print workspace's samples and typed values", () => {
     await until(() => surface.prepared!.html.includes("Grace Hopper"), 4000);
     builder.setWorkspace("form");
     await until(() => builder.workspace === "form");
-    element.controller!.setTests({ scenarios: [{ id: "grace", source: 'test "Grace"\n  set fullName = "Ada Byron"' }] } as never);
+    element.controller!.setTests({
+      scenarios: [{ id: "grace", source: 'test "Grace"\n  set fullName = "Ada Byron"' }]
+    } as never);
     builder.setWorkspace("print");
     await until(() => builder.workspace === "print");
     await pause(10);
@@ -247,9 +261,14 @@ describe("the Print workspace's samples and typed values", () => {
     } as unknown as FormDefinition;
     const element = await mount(definition);
     const { root, surface } = await openPrint(element);
-    await until(() => [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].some((option) => option.value.startsWith("scenario:")));
+    await until(() =>
+      [...root.querySelectorAll<HTMLOptionElement>("[data-print-sample] option")].some((option) =>
+        option.value.startsWith("scenario:")
+      )
+    );
     // The replay waits on a gate the test opens.
-    const runner = (surface as unknown as { scenarios: { runner: { replay(...args: unknown[]): Promise<unknown> } } }).scenarios.runner;
+    const runner = (surface as unknown as { scenarios: { runner: { replay(...args: unknown[]): Promise<unknown> } } })
+      .scenarios.runner;
     const replay = runner.replay.bind(runner);
     let open: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (open = resolve));
@@ -265,10 +284,13 @@ describe("the Print workspace's samples and typed values", () => {
     sample.value = [...sample.options].find((option) => option.value.startsWith("scenario:"))!.value;
     sample.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => held === 1);
-    element.controller!.setTests({ scenarios: [{ id: "grace", source: 'test "Grace"\n  set fullName = "Ada Byron"' }] } as never);
+    element.controller!.setTests({
+      scenarios: [{ id: "grace", source: 'test "Grace"\n  set fullName = "Ada Byron"' }]
+    } as never);
     // The tests block changed, so the scenarios are parsed afresh; once they are, and before the
     // draw the edit scheduled, the held replay of the old ones is let out.
-    const scenarios = (): { runner: unknown } | undefined => (surface as unknown as { scenarios?: { runner: unknown } }).scenarios;
+    const scenarios = (): { runner: unknown } | undefined =>
+      (surface as unknown as { scenarios?: { runner: unknown } }).scenarios;
     await until(() => scenarios() !== undefined && scenarios()!.runner !== runner);
     open();
     await pause(300);

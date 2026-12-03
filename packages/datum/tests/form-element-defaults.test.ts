@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/form.js";
 import type { DatumFormElement } from "../src/form.js";
-import { EMAIL_PRESET_MESSAGE, EMAIL_PRESET_PATTERN, type ComponentNode, type FormDefinition } from "@argusvane/datum-engine";
+import {
+  EMAIL_PRESET_MESSAGE,
+  EMAIL_PRESET_PATTERN,
+  type ComponentNode,
+  type FormDefinition
+} from "@argusvane/datum-engine";
 
 import { sampleDefinition, until, withEngineWords } from "./helpers.js";
 import { box, control, describedBy, headingText, noticeOf, summaryOf, type } from "./live-dom.js";
@@ -31,7 +36,12 @@ async function painted(element: DatumFormElement): Promise<ShadowRoot> {
 }
 
 function formWith(children: ComponentNode[], configuration: Record<string, unknown> = {}): FormDefinition {
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration, children: { content: children } } };
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration, children: { content: children } }
+  };
 }
 
 describe("a validation code is worded for the filler", () => {
@@ -59,7 +69,9 @@ describe("a validation code is worded for the filler", () => {
   });
 
   it("words the built-in sentence in French when the form's `texts` translations word it", async () => {
-    const element = mount(withEngineWords(sampleDefinition(), "fr", { messages: { required: "Ce champ est obligatoire" } }));
+    const element = mount(
+      withEngineWords(sampleDefinition(), "fr", { messages: { required: "Ce champ est obligatoire" } })
+    );
     const form = await painted(element);
     element.setLocale("fr-CA");
     await element.validate({ focus: false });
@@ -69,12 +81,19 @@ describe("a validation code is worded for the filler", () => {
 
 describe("the form's title heads the live form", () => {
   it("draws the title typed in Form settings, once, and not when a Form title part already does", async () => {
-    const element = mount(formWith([{ id: "a", type: "text", configuration: { label: "A" } }], { title: "Intake form" }));
+    const element = mount(
+      formWith([{ id: "a", type: "text", configuration: { label: "A" } }], { title: "Intake form" })
+    );
     const form = await painted(element);
     expect(form.querySelectorAll("h1")).toHaveLength(1);
     expect(form.querySelector("h1")?.textContent).toBe("Intake form");
 
-    const placed = mount(formWith([{ id: "a", type: "text", configuration: { label: "A" } }], { title: "Intake form", chrome: { header: [{ id: "title", type: "form-title" }] } }));
+    const placed = mount(
+      formWith([{ id: "a", type: "text", configuration: { label: "A" } }], {
+        title: "Intake form",
+        chrome: { header: [{ id: "title", type: "form-title" }] }
+      })
+    );
     const placedForm = await painted(placed);
     // The part draws the title, and the form's own heading does not repeat it.
     expect(placedForm.querySelector('[data-chrome-part="form-title"]')?.textContent).toBe("Intake form");
@@ -146,11 +165,16 @@ describe("the Email keyboard is a device hint; the stored preset checks for an a
 describe("the built-in confirmation", () => {
   // The kind word in French is the form's `texts` translation (the engine words only English).
   const filled = (setup?: (element: DatumFormElement) => void): DatumFormElement =>
-    mount(withEngineWords(sampleDefinition(), "fr", { texts: { noticeSuccess: "Succès : ", confirmationTitle: "Votre formulaire a été envoyé" } }), (el) => {
-      el.dataSources = { countries: [{ value: "CA", label: "Canada" }] };
-      el.values = { fullName: "Ada Lovelace" };
-      setup?.(el);
-    });
+    mount(
+      withEngineWords(sampleDefinition(), "fr", {
+        texts: { noticeSuccess: "Succès : ", confirmationTitle: "Votre formulaire a été envoyé" }
+      }),
+      (el) => {
+        el.dataSources = { countries: [{ value: "CA", label: "Canada" }] };
+        el.values = { fullName: "Ada Lovelace" };
+        setup?.(el);
+      }
+    );
 
   it("is off by default: an accepted submit leaves what follows to the page", async () => {
     const element = filled();
@@ -194,7 +218,9 @@ describe("the built-in confirmation", () => {
   it("shows the reference the delivery's reply carries", async () => {
     const element = filled((el) => {
       el.confirmation = true;
-      el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.resolve({ receipt: { reference: "GC-48213" } })));
+      el.addEventListener("datum-submit", (event) =>
+        (event as CustomEvent).detail.waitUntil(Promise.resolve({ receipt: { reference: "GC-48213" } }))
+      );
     });
     const form = await painted(element);
     await element.submit();
@@ -213,7 +239,9 @@ describe("the built-in confirmation", () => {
 
     const own = filled((el) => {
       el.confirmation = true;
-      el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.resolve().then(() => el.setNotice({ title: "Mine" }))));
+      el.addEventListener("datum-submit", (event) =>
+        (event as CustomEvent).detail.waitUntil(Promise.resolve().then(() => el.setNotice({ title: "Mine" })))
+      );
     });
     const ownForm = await painted(own);
     await own.submit();
@@ -229,7 +257,9 @@ describe("the built-in confirmation", () => {
 
     const failed = filled((el) => {
       el.confirmation = true;
-      el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.reject(new Error("offline"))));
+      el.addEventListener("datum-submit", (event) =>
+        (event as CustomEvent).detail.waitUntil(Promise.reject(new Error("offline")))
+      );
     });
     await painted(failed);
     await failed.submit();
@@ -238,7 +268,9 @@ describe("the built-in confirmation", () => {
     // fetch() resolves on a 500: a reply that says it is not ok is a refused delivery too.
     const refusedReply = filled((el) => {
       el.confirmation = true;
-      el.addEventListener("datum-submit", (event) => (event as CustomEvent).detail.waitUntil(Promise.resolve({ ok: false, status: 500 })));
+      el.addEventListener("datum-submit", (event) =>
+        (event as CustomEvent).detail.waitUntil(Promise.resolve({ ok: false, status: 500 }))
+      );
     });
     await painted(refusedReply);
     await refusedReply.submit();
@@ -262,7 +294,9 @@ describe("the PDF button checks the answers first", () => {
     }
   });
 
-  async function pressed(values: Record<string, unknown>): Promise<{ element: DatumFormElement; form: ShadowRoot; renders: ReturnType<typeof vi.fn> }> {
+  async function pressed(
+    values: Record<string, unknown>
+  ): Promise<{ element: DatumFormElement; form: ShadowRoot; renders: ReturnType<typeof vi.fn> }> {
     const element = mount(pdfForm(), (el) => {
       el.pdfSupport = { provider: {}, fonts: [] } as never;
       el.values = values;

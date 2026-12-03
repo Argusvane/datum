@@ -16,7 +16,11 @@
  * two regions as drafted, whether the root is dirty, and a prompt naming the root.
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
-import { BuilderController, type BuilderChangeEvent, type BuilderChangeReason } from "../controller/builder-controller.js";
+import {
+  BuilderController,
+  type BuilderChangeEvent,
+  type BuilderChangeReason
+} from "../controller/builder-controller.js";
 import {
   readFormChromeParts,
   type FormChromePart,
@@ -27,7 +31,12 @@ import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { isSafeSegment } from "../../core/localization/translations.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextKey } from "../logic/builder-texts.js";
-import { BuilderPanelElement, PANEL_TITLE_STYLES, describeUnsavedChanges, type BuilderOpenPanelDetail } from "./builder-panels.js";
+import {
+  BuilderPanelElement,
+  PANEL_TITLE_STYLES,
+  describeUnsavedChanges,
+  type BuilderOpenPanelDetail
+} from "./builder-panels.js";
 import type { JsonViewer } from "./json-viewer.js";
 import { mountJsonViewerAfter } from "./json-viewer-loader.js";
 import {
@@ -92,9 +101,18 @@ function chromeTextOf(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function chromeSelectHtml(key: string, fieldName: string, label: string, value: string, choices: ReadonlyArray<{ value: string; label: string }>): string {
+function chromeSelectHtml(
+  key: string,
+  fieldName: string,
+  label: string,
+  value: string,
+  choices: ReadonlyArray<{ value: string; label: string }>
+): string {
   const options = choices
-    .map((choice) => `<option value="${esc(choice.value)}"${choice.value === value ? " selected" : ""}>${esc(choice.label)}</option>`)
+    .map(
+      (choice) =>
+        `<option value="${esc(choice.value)}"${choice.value === value ? " selected" : ""}>${esc(choice.label)}</option>`
+    )
     .join("");
   return `<label><span>${esc(label)}</span><select data-chrome-row="${esc(key)}" data-chrome-field="${fieldName}" aria-label="${esc(label)}">${options}</select></label>`;
 }
@@ -143,7 +161,13 @@ function chromePartFieldsHtml(part: FormChromePart, key: string, w: BuilderWords
     case "html":
       return `<label class="db-chrome-wide"><span>${esc(w.text("chrome.field.html"))}</span><textarea data-chrome-row="${esc(key)}" data-chrome-field="html" aria-label="${esc(w.text("chrome.field.html.label"))}" rows="3">${esc(chromeTextOf(part.html))}</textarea></label>`;
     case "form-title":
-      return chromeSelectHtml(key, "level", w.text("chrome.field.level"), part.level === undefined ? "" : String(part.level), CHROME_LEVEL_CHOICES("1", w));
+      return chromeSelectHtml(
+        key,
+        "level",
+        w.text("chrome.field.level"),
+        part.level === undefined ? "" : String(part.level),
+        CHROME_LEVEL_CHOICES("1", w)
+      );
     case "form-description":
       return `<p class="db-chrome-note">${esc(w.text("chrome.field.description"))}</p>`;
     case "group":
@@ -171,10 +195,20 @@ function chromeAddHtml(key: string, nested: boolean, w: BuilderWords): string {
 /** The pointer line under a part's boxes: the part's coverage and the way to its rows in Languages. */
 type ChromePointer = (part: FormChromePart) => string;
 
-function chromePartRowHtml(part: FormChromePart, key: string, index: number, count: number, nested: boolean, w: BuilderWords, pointer?: ChromePointer): string {
+function chromePartRowHtml(
+  part: FormChromePart,
+  key: string,
+  index: number,
+  count: number,
+  nested: boolean,
+  w: BuilderWords,
+  pointer?: ChromePointer
+): string {
   const ordinal = index + 1;
   const typeChoices = partTypeChoices(nested, w);
-  const alignBox = nested ? "" : chromeSelectHtml(key, "align", w.text("chrome.field.place"), part.align ?? "", CHROME_ALIGN_CHOICES(w));
+  const alignBox = nested
+    ? ""
+    : chromeSelectHtml(key, "align", w.text("chrome.field.place"), part.align ?? "", CHROME_ALIGN_CHOICES(w));
   const children =
     part.type === "group"
       ? `<div class="db-chrome-list db-chrome-list--nested" data-chrome-list="${esc(key)}">${
@@ -203,11 +237,18 @@ function chromePartRowHtml(part: FormChromePart, key: string, index: number, cou
  * `data-chrome-region` section around them, which is how a control is told apart from its
  * twin in the other region.
  */
-export function chromeRegionEditorHtml(region: FormChromeRegion, parts: FormChromePart[], w: BuilderWords = ENGLISH_WORDS, pointer?: ChromePointer): string {
+export function chromeRegionEditorHtml(
+  region: FormChromeRegion,
+  parts: FormChromePart[],
+  w: BuilderWords = ENGLISH_WORDS,
+  pointer?: ChromePointer
+): string {
   const rows =
     parts.length === 0
       ? `<p class="db-chrome-empty">${esc(w.text(region === "header" ? "chrome.empty.header" : "chrome.empty.footer"))}</p>`
-      : parts.map((part, index) => chromePartRowHtml(part, String(index), index, parts.length, false, w, pointer)).join("");
+      : parts
+          .map((part, index) => chromePartRowHtml(part, String(index), index, parts.length, false, w, pointer))
+          .join("");
   return `<section class="db-chrome-region" data-chrome-region="${region}" aria-labelledby="chrome-${region}-title">
       <h4 class="db-chrome-region__title" id="chrome-${region}-title">${esc(w.text(region === "header" ? "chrome.region.header" : "chrome.region.footer"))}</h4>
       <div class="db-chrome-list" data-chrome-list="" data-chrome-focus>${rows}</div>
@@ -355,7 +396,18 @@ export const CHROME_PANEL_STYLES = `
  * Matching walks the rendered controls and compares these rather than building a selector,
  * as the inspector does: `CSS.escape` is not in every DOM the panels run under.
  */
-const FOCUS_KEY_ATTRIBUTES = ["chromeTab", "chromeMore", "chromeRow", "chromeField", "chromeAdd", "chromeAddType", "chromeMove", "chromeRemove", "inspectorSave", "inspectorCancel"] as const;
+const FOCUS_KEY_ATTRIBUTES = [
+  "chromeTab",
+  "chromeMore",
+  "chromeRow",
+  "chromeField",
+  "chromeAdd",
+  "chromeAddType",
+  "chromeMove",
+  "chromeRemove",
+  "inspectorSave",
+  "inspectorCancel"
+] as const;
 
 interface FocusSnapshot {
   key: string;
@@ -469,7 +521,11 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     }
     const rootId = controller.rootId();
     // What a live keystroke changes: the box holds it already, the footer is refreshed in place.
-    const typed = JSON.stringify([controller.draftProperty(rootId, "chrome"), controller.hasPendingChanges(rootId), controller.unsavedChangesPrompt()]);
+    const typed = JSON.stringify([
+      controller.draftProperty(rootId, "chrome"),
+      controller.hasPendingChanges(rootId),
+      controller.unsavedChangesPrompt()
+    ]);
     const clean = JSON.stringify([
       rootId,
       this.primaryValue,
@@ -497,7 +553,12 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       DatumBuilderChromePanelElement.identities.set(value, id);
       return id;
     };
-    return JSON.stringify([controller.localization(), identity(controller.translations()), identity(controller.translationCatalog()), this.languagesOn]);
+    return JSON.stringify([
+      controller.localization(),
+      identity(controller.translations()),
+      identity(controller.translationCatalog()),
+      this.languagesOn
+    ]);
   }
 
   private static readonly identities = new WeakMap<object, number>();
@@ -607,7 +668,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     this.stateKeyClean = keys?.clean;
     const head = `<div class="panel-head chrome-head"><h2 class="panel-title"><strong>${esc(this.words.text("chrome.title"))}</strong></h2></div>`;
     if (!controller) {
-      this.writeMarkup(`${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`);
+      this.writeMarkup(
+        `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel"><p class="empty">${esc(this.words.text("shell.noController"))}</p></div>`
+      );
       return;
     }
     if (!this.primaryValue) {
@@ -654,7 +717,8 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     // screen is where the author answers it (the Form panel draws the same prompt when it is
     // the one open). One overlay at a time: a prompt yields nothing to a Save's confirmation.
     const held = controller.unsavedChangesPrompt();
-    const prompt = held && !held.external && held.componentId === rootId ? describeUnsavedChanges(controller, held) : undefined;
+    const prompt =
+      held && !held.external && held.componentId === rootId ? describeUnsavedChanges(controller, held) : undefined;
     const focus = this.captureFocus();
     const markup = `
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CHROME_PANEL_STYLES}${PANEL_TITLE_STYLES}`)}
@@ -856,11 +920,18 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       // The other region's parts that were given an id here are written with this edit: one Save lands both.
       const other = CHROME_PANEL_REGIONS.find((name) => name !== region)!;
       const adopted = this.adoptedRegions()[other];
-      if (adopted !== undefined && JSON.stringify(adopted) !== JSON.stringify(controller.draftProperty(rootId, chromeRegionPath(other)))) {
+      if (
+        adopted !== undefined &&
+        JSON.stringify(adopted) !== JSON.stringify(controller.draftProperty(rootId, chromeRegionPath(other)))
+      ) {
         controller.setDraftProperty(rootId, chromeRegionPath(other), adopted, meta);
       }
       const chrome = controller.draftProperty(rootId, "chrome");
-      if (chrome && typeof chrome === "object" && Object.values(chrome as Record<string, unknown>).every((value) => value === undefined)) {
+      if (
+        chrome &&
+        typeof chrome === "object" &&
+        Object.values(chrome as Record<string, unknown>).every((value) => value === undefined)
+      ) {
         controller.setDraftProperty(rootId, "chrome", undefined, meta);
       }
     } finally {
@@ -897,7 +968,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
 
   private focusKeyFor(element: HTMLElement): string | undefined {
     const region = element.closest?.<HTMLElement>("[data-chrome-region]")?.dataset.chromeRegion ?? "";
-    const parts = FOCUS_KEY_ATTRIBUTES.filter((name) => element.dataset[name] !== undefined).map((name) => `${name}=${element.dataset[name]}`);
+    const parts = FOCUS_KEY_ATTRIBUTES.filter((name) => element.dataset[name] !== undefined).map(
+      (name) => `${name}=${element.dataset[name]}`
+    );
     return parts.length > 0 ? `${region}|${parts.join("|")}` : undefined;
   }
 
@@ -911,7 +984,8 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     if (key === undefined) {
       return undefined;
     }
-    const text = active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type === "text");
+    const text =
+      active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type === "text");
     return {
       key,
       start: text ? (active as HTMLInputElement).selectionStart : null,
@@ -928,7 +1002,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         continue;
       }
       candidate.focus();
-      if (snapshot.start !== null && (candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement)) {
+      if (
+        snapshot.start !== null &&
+        (candidate instanceof HTMLInputElement || candidate instanceof HTMLTextAreaElement)
+      ) {
         try {
           candidate.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
         } catch {
@@ -1014,7 +1091,13 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       if (openLanguages) {
         const partId = openLanguages.dataset.openInLanguages;
         if (partId) {
-          this.dispatchEvent(new CustomEvent<BuilderLanguagesGotoDetail>("builder-languages-goto", { detail: { kind: "chrome", partId }, bubbles: true, composed: true }));
+          this.dispatchEvent(
+            new CustomEvent<BuilderLanguagesGotoDetail>("builder-languages-goto", {
+              detail: { kind: "chrome", partId },
+              bubbles: true,
+              composed: true
+            })
+          );
         }
         return;
       }
@@ -1101,7 +1184,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     }
     const add = target.closest?.<HTMLElement>("[data-chrome-add]")?.dataset.chromeAdd;
     if (add !== undefined) {
-      const picker = this.regionRoot(region)?.querySelector<HTMLSelectElement>(`[data-chrome-add-type="${chromeKey(add)}"]`);
+      const picker = this.regionRoot(region)?.querySelector<HTMLSelectElement>(
+        `[data-chrome-add-type="${chromeKey(add)}"]`
+      );
       const type = (picker?.value ?? "text") as FormChromePartType;
       const parts = this.draftParts(region);
       const list = add === "" ? parts : (chromePartAt(parts, add) as { parts?: FormChromePart[] } | undefined)?.parts;
@@ -1112,7 +1197,9 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       this.writeParts(region, parts);
       const key = add === "" ? String(list.length - 1) : `${add}.${list.length - 1}`;
       this.regionRoot(region)
-        ?.querySelector<HTMLElement>(`[data-chrome-part-row="${chromeKey(key)}"] input, [data-chrome-part-row="${chromeKey(key)}"] select`)
+        ?.querySelector<HTMLElement>(
+          `[data-chrome-part-row="${chromeKey(key)}"] input, [data-chrome-part-row="${chromeKey(key)}"] select`
+        )
         ?.focus();
       return;
     }
@@ -1130,8 +1217,12 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
         // where that arrow is disabled — the one that brings it back.
         const movedKey = key!.replace(/\d+$/, String(next));
         const root = this.regionRoot(region);
-        const same = root?.querySelector<HTMLButtonElement>(`[data-chrome-move="${chromeKey(`${movedKey}:${delta}`)}"]`);
-        const back = root?.querySelector<HTMLButtonElement>(`[data-chrome-move="${chromeKey(`${movedKey}:${-Number(delta)}`)}"]`);
+        const same = root?.querySelector<HTMLButtonElement>(
+          `[data-chrome-move="${chromeKey(`${movedKey}:${delta}`)}"]`
+        );
+        const back = root?.querySelector<HTMLButtonElement>(
+          `[data-chrome-move="${chromeKey(`${movedKey}:${-Number(delta)}`)}"]`
+        );
         (same && !same.disabled ? same : back)?.focus();
       }
       return;

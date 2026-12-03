@@ -7,14 +7,18 @@ import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { DEFAULT_VALIDATION_MESSAGES, resolveValidationMessage } from "../../form-engine/core/localization/validation-messages.js";
+import {
+  DEFAULT_VALIDATION_MESSAGES,
+  resolveValidationMessage
+} from "../../form-engine/core/localization/validation-messages.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { FormRuntime, type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime.js";
 import {
-  FormRuntime,
-  type FormRuntimeDependencies
-} from "../../form-engine/runtime/browser/form-runtime.js";
-import { applyJourney as fixtureApplyJourney, presentationForm, workEmailAlias } from "../fixtures/presentation-form.js";
+  applyJourney as fixtureApplyJourney,
+  presentationForm,
+  workEmailAlias
+} from "../fixtures/presentation-form.js";
 import type {
   WasmSubmissionContext,
   WasmSubmissionOutcome,
@@ -67,7 +71,14 @@ function applyJourney(overrides: Partial<Journey> = {}): Journey {
   return {
     id: "apply",
     pages: [
-      { id: "about", components: ["age", "resident"], routes: [{ when: lt("age", 18), to: "too-young" }, { when: neq("resident", true), to: "overseas" }] },
+      {
+        id: "about",
+        components: ["age", "resident"],
+        routes: [
+          { when: lt("age", 18), to: "too-young" },
+          { when: neq("resident", true), to: "overseas" }
+        ]
+      },
       { id: "residence", components: ["province"], routes: [{ to: "details" }] },
       { id: "overseas", components: ["abroad"] },
       { id: "details", components: ["notes"], routes: [{ to: "$end" }] },
@@ -93,9 +104,7 @@ function definition(journey: JourneyConfiguration = { journeys: [applyJourney(),
   };
 }
 
-function makeRuntime(
-  options: Partial<FormRuntimeDependencies> & { form?: FormDefinition } = {}
-): FormRuntime {
+function makeRuntime(options: Partial<FormRuntimeDependencies> & { form?: FormDefinition } = {}): FormRuntime {
   const { form, ...deps } = options;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
@@ -167,10 +176,14 @@ describe("journey runtime: opening", () => {
     // "form": the whole form on one page.
     expect(makeRuntime({ journey: "form" }).journeyView()).toBeUndefined();
     // "journey": the definition's default journey, even when the definition opens as a form.
-    expect(makeRuntime({ form: definition({ ...both, opensAs: "form" }), journey: "journey" }).journeyView()?.journeyId).toBe("apply");
+    expect(
+      makeRuntime({ form: definition({ ...both, opensAs: "form" }), journey: "journey" }).journeyView()?.journeyId
+    ).toBe("apply");
     // Absent: the definition decides — opensAs, then defaultJourneyId, then the first journey.
     expect(makeRuntime({ form: definition({ ...both, opensAs: "form" }) }).journeyView()).toBeUndefined();
-    expect(makeRuntime({ form: definition({ ...both, defaultJourneyId: "short" }) }).journeyView()?.journeyId).toBe("short");
+    expect(makeRuntime({ form: definition({ ...both, defaultJourneyId: "short" }) }).journeyView()?.journeyId).toBe(
+      "short"
+    );
     expect(makeRuntime({ form: definition(both) }).journeyView()?.journeyId).toBe("apply");
     // A form with no journey is a form.
     const { journey: _journey, ...plain } = definition();
@@ -221,7 +234,9 @@ describe("journey runtime: opening", () => {
       { journeyId: "short", previousJourneyId: "apply" },
       { journeyId: null, previousJourneyId: "short" }
     ]);
-    expect(pages).toEqual([{ journeyId: "short", fromPageId: null, toPageId: "only", direction: "start", index: 0, total: 1 }]);
+    expect(pages).toEqual([
+      { journeyId: "short", fromPageId: null, toPageId: "only", direction: "start", index: 0, total: 1 }
+    ]);
   });
 });
 
@@ -237,11 +252,21 @@ describe("journey runtime: navigation", () => {
 
     runtime.setValue("age", "30");
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "overseas" });
-    expect(runtime.journeyView()).toMatchObject({ pageId: "overseas", completed: ["about"], backPageId: "about", number: 2 });
+    expect(runtime.journeyView()).toMatchObject({
+      pageId: "overseas",
+      completed: ["about"],
+      backPageId: "about",
+      number: 2
+    });
 
     // A whole-form validation finds the later page's error too; Continue here keeps it.
     await runtime.validate();
-    expect(runtime.errors().map((error) => error.componentId).sort()).toEqual(["country", "notes"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => error.componentId)
+        .sort()
+    ).toEqual(["country", "notes"]);
     runtime.setValue("abroad.nation", "FR");
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "details" });
     expect(runtime.errors().map((error) => error.componentId)).toEqual(["notes"]);
@@ -272,7 +297,14 @@ describe("journey runtime: navigation", () => {
       ["about", "jump"],
       ["residence", "forward"]
     ]);
-    expect(pages[0]).toEqual({ journeyId: "apply", fromPageId: "about", toPageId: "overseas", direction: "forward", index: 1, total: 3 });
+    expect(pages[0]).toEqual({
+      journeyId: "apply",
+      fromPageId: "about",
+      toPageId: "overseas",
+      direction: "forward",
+      index: 1,
+      total: 3
+    });
   });
 
   it("prunes completed pages when the answers reroute, and resumes on the path when the page leaves it", async () => {
@@ -301,7 +333,9 @@ describe("journey runtime: navigation", () => {
     const pages = recordEvents(runtime, FormEventType.PAGE_CHANGED);
     runtime.setValue("resident", true);
     expect(runtime.journeyView()?.pageId).toBe("residence");
-    expect(pages).toEqual([{ journeyId: "apply", fromPageId: "overseas", toPageId: "residence", direction: "resume", index: 1, total: 3 }]);
+    expect(pages).toEqual([
+      { journeyId: "apply", fromPageId: "overseas", toPageId: "residence", direction: "resume", index: 1, total: 3 }
+    ]);
   });
 
   it("lets a beforePageChange hook veto a move the person asked for, never one the runtime makes", async () => {
@@ -344,7 +378,12 @@ describe("journey runtime: navigation", () => {
     const runtime = makeRuntime();
     runtime.setValue("age", "12");
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "too-young" });
-    expect(runtime.journeyView()).toMatchObject({ kind: "exit", final: true, end: "exit", path: ["about", "too-young"] });
+    expect(runtime.journeyView()).toMatchObject({
+      kind: "exit",
+      final: true,
+      end: "exit",
+      path: ["about", "too-young"]
+    });
     expect(await runtime.nextPage()).toEqual({ ok: false, pageId: "too-young", reason: "exit" });
 
     const result = await runtime.submit("submit", envelope);
@@ -373,7 +412,11 @@ describe("journey runtime: what is validated and submitted", () => {
   it("judges a component on no page as the whole form does: not required here, its answer kept and checked; required on the form, it blocks", async () => {
     // A component on no page is judged like the whole form judges it, not hidden.
     const runtime = makeRuntime();
-    expect(runtime.effectiveState("reference")).toMatchObject({ visible: true, runValidation: true, requiredApplies: true });
+    expect(runtime.effectiveState("reference")).toMatchObject({
+      visible: true,
+      runValidation: true,
+      requiredApplies: true
+    });
     expect(runtime.isRequired("reference")).toBe(false);
     await walkResidentBranch(runtime);
     const empty = await runtime.submit("submit", envelope);
@@ -405,7 +448,13 @@ describe("journey runtime: what is validated and submitted", () => {
 
   it("carries no journey in a submission made on one page", async () => {
     const runtime = makeRuntime({ journey: "form" });
-    for (const [key, value] of Object.entries({ age: "30", province: "ON", "abroad.nation": "FR", notes: "n", reference: "R" })) {
+    for (const [key, value] of Object.entries({
+      age: "30",
+      province: "ON",
+      "abroad.nation": "FR",
+      notes: "n",
+      reference: "R"
+    })) {
       runtime.setValue(key, value);
     }
     const result = await runtime.submit("submit", envelope);
@@ -423,8 +472,15 @@ describe("journey runtime: what is validated and submitted", () => {
     const result = await runtime.submit("submit", envelope);
     expect(result.accepted).toBe(false);
     expect(runtime.journeyView()?.pageId).toBe("residence");
-    expect(pages).toEqual([{ journeyId: "apply", fromPageId: "details", toPageId: "residence", direction: "error", index: 1, total: 3 }]);
-    expect(runtime.errors().map((error) => error.componentId).sort()).toEqual(["notes", "province"]);
+    expect(pages).toEqual([
+      { journeyId: "apply", fromPageId: "details", toPageId: "residence", direction: "error", index: 1, total: 3 }
+    ]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => error.componentId)
+        .sort()
+    ).toEqual(["notes", "province"]);
   });
 
   it("shows a host's error on an off-path field without moving, and moves to an on-path one", async () => {
@@ -443,13 +499,28 @@ describe("journey runtime: what is validated and submitted", () => {
     const runtime = makeRuntime();
     await runtime.validate();
     // Off the path (residence): not validated. On no page (reference): judged as on the form, which does not require it.
-    expect(runtime.errors().map((error) => error.componentId).sort()).toEqual(["age", "country", "notes"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => error.componentId)
+        .sort()
+    ).toEqual(["age", "country", "notes"]);
 
     await runtime.validate({ page: "details" });
-    expect(runtime.errors().map((error) => error.componentId).sort()).toEqual(["age", "country", "notes"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => error.componentId)
+        .sort()
+    ).toEqual(["age", "country", "notes"]);
     runtime.setValue("notes", "done");
     await runtime.validate({ page: "details" });
-    expect(runtime.errors().map((error) => error.componentId).sort()).toEqual(["age", "country"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => error.componentId)
+        .sort()
+    ).toEqual(["age", "country"]);
   });
 
   it("hands the sandbox what the envelope will carry, with the journey, and fails closed on a filtered block", async () => {
@@ -471,7 +542,9 @@ describe("journey runtime: what is validated and submitted", () => {
     // so returned no sanitized values: its error is filtered, and nothing is left to submit.
     const blocking = {
       run: async (): Promise<WasmSubmissionOutcome> => ({
-        errors: [{ code: "plugin.flag", componentId: "country", path: "abroad.nation", stage: "plugin", source: "custom" }]
+        errors: [
+          { code: "plugin.flag", componentId: "country", path: "abroad.nation", stage: "plugin", source: "custom" }
+        ]
       })
     } as unknown as WasmValidationHost;
     const closed = makeRuntime({ wasmValidationHost: blocking });
@@ -532,7 +605,12 @@ describe("journey runtime: per-page validation policy", () => {
     const result = await runtime.submit("submit", envelope);
     expect(result.accepted).toBe(false);
     expect(runtime.journeyView()?.pageId).toBe("about");
-    expect(runtime.errors().map((error) => error.componentId).sort()).toEqual(["age", "country", "notes"]);
+    expect(
+      runtime
+        .errors()
+        .map((error) => error.componentId)
+        .sort()
+    ).toEqual(["age", "country", "notes"]);
   });
 
   it("lets a page override the journey's policy", async () => {
@@ -634,8 +712,17 @@ describe("journey runtime: moves the hooks approved, once the path has changed u
     runtime.setValue("resident", false);
     forward.release();
     expect(await continuing).toEqual({ ok: false, pageId: "about", reason: "cancelled" });
-    expect(runtime.journeyView()).toMatchObject({ pageId: "about", path: ["about", "overseas", "details"], completed: [] });
-    expect(blocked.at(-1)).toEqual({ journeyId: "apply", fromPageId: "about", toPageId: "residence", reason: "cancelled" });
+    expect(runtime.journeyView()).toMatchObject({
+      pageId: "about",
+      path: ["about", "overseas", "details"],
+      completed: []
+    });
+    expect(blocked.at(-1)).toEqual({
+      journeyId: "apply",
+      fromPageId: "about",
+      toPageId: "residence",
+      reason: "cancelled"
+    });
     // Continue again asks the hooks about the page the path takes now.
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "overseas" });
 
@@ -675,7 +762,14 @@ describe("journey runtime: a deep-linked page", () => {
       runtime: { schemaVersion: "1", rendererVersion: "0.1.0" },
       locale: "en",
       values: { age: "30", "abroad.nation": "FR" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [], journey: { id: "apply", page, completed } },
+      state: {
+        mode: "normal",
+        touched: [],
+        dirty: [],
+        visitedSteps: [],
+        completedSteps: [],
+        journey: { id: "apply", page, completed }
+      },
       updatedAt: 0
     };
   }
@@ -687,7 +781,9 @@ describe("journey runtime: a deep-linked page", () => {
     const pages = recordEvents(linked, FormEventType.PAGE_CHANGED);
     await linked.hydrateFromDraft(draftOf(["about", "overseas"], "overseas"));
     expect(linked.journeyView()?.pageId).toBe("details");
-    expect(pages).toEqual([{ journeyId: "apply", fromPageId: "about", toPageId: "details", direction: "resume", index: 2, total: 3 }]);
+    expect(pages).toEqual([
+      { journeyId: "apply", fromPageId: "about", toPageId: "details", direction: "resume", index: 2, total: 3 }
+    ]);
 
     // Without a link, the draft's own page.
     const plain = makeRuntime();
@@ -720,7 +816,21 @@ describe("journey runtime: repeating sections stored at their own collection pat
       configuration: {},
       children: {
         content: [
-          { id: "kind", type: "select", configuration: { options: [{ value: "short", label: "short" }, { value: "full", label: "full" }, { value: "skip", label: "skip" }, { value: "next", label: "next" }, { value: "route", label: "route" }, { value: "summary", label: "summary" }, { value: "questions", label: "questions" }] } },
+          {
+            id: "kind",
+            type: "select",
+            configuration: {
+              options: [
+                { value: "short", label: "short" },
+                { value: "full", label: "full" },
+                { value: "skip", label: "skip" },
+                { value: "next", label: "next" },
+                { value: "route", label: "route" },
+                { value: "summary", label: "summary" },
+                { value: "questions", label: "questions" }
+              ]
+            }
+          },
           {
             id: "items",
             type: "repeatingSection",
@@ -847,7 +957,12 @@ describe("journey runtime: a fold that does not settle", () => {
             // empty() keeps each rule a real yes or no: a condition holds only for true (strict truthiness).
             rules: { visibleWhen: "empty(b)" }
           },
-          { id: "b", type: "text", configuration: { hiddenValueBehavior: "exclude-from-submission" }, rules: { visibleWhen: "not(empty(a))" } },
+          {
+            id: "b",
+            type: "text",
+            configuration: { hiddenValueBehavior: "exclude-from-submission" },
+            rules: { visibleWhen: "not(empty(a))" }
+          },
           { id: "c", type: "text", configuration: {} },
           { id: "d", type: "text", configuration: {} }
         ]
@@ -870,9 +985,13 @@ describe("journey runtime: a fold that does not settle", () => {
 
     const refused = await runtime.submit("submit", envelope);
     expect(refused.accepted).toBe(false);
-    expect(refused.errors.map((error) => [error.componentId, error.code, error.severity])).toEqual([[undefined, "fold.unsettled", "error"]]);
+    expect(refused.errors.map((error) => [error.componentId, error.code, error.severity])).toEqual([
+      [undefined, "fold.unsettled", "error"]
+    ]);
     expect(asked).toBe(0);
-    expect(resolveValidationMessage(refused.errors[0]!, undefined, "en")).toBe(DEFAULT_VALIDATION_MESSAGES["fold.unsettled"]);
+    expect(resolveValidationMessage(refused.errors[0]!, undefined, "en")).toBe(
+      DEFAULT_VALIDATION_MESSAGES["fold.unsettled"]
+    );
     expect(DEFAULT_VALIDATION_MESSAGES["fold.unsettled"]).toBeTruthy();
 
     runtime.setValue("b", "");
@@ -884,7 +1003,14 @@ describe("journey runtime: a fold that does not settle", () => {
   it("refuses Continue on the page, with one form-level error however often it is asked", async () => {
     const runtime = makeRuntime({
       // `c` keeps the first page from being empty (and skipped) while both of the others are hidden.
-      form: cycling({ id: "loop", validation: { continue: "page" }, pages: [{ id: "first", components: ["a", "b", "c"] }, { id: "second", components: ["d"] }] })
+      form: cycling({
+        id: "loop",
+        validation: { continue: "page" },
+        pages: [
+          { id: "first", components: ["a", "b", "c"] },
+          { id: "second", components: ["d"] }
+        ]
+      })
     });
     runtime.setValue("a", "x");
     runtime.setValue("b", "y");
@@ -899,7 +1025,11 @@ describe("journey runtime: a fold that does not settle", () => {
 });
 
 describe("journey runtime: errors kept to the path", () => {
-  const codes = (runtime: FormRuntime): string[] => runtime.errors().map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+  const codes = (runtime: FormRuntime): string[] =>
+    runtime
+      .errors()
+      .map((error) => `${error.componentId ?? "-"}:${error.code}`)
+      .sort();
 
   it("drops a page's errors once its components leave the path, announcing it", async () => {
     const runtime = makeRuntime();
@@ -962,9 +1092,14 @@ const presentationEnvelope = {
   client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1.0.0" }
 };
 
-function presentationRuntime(options: Partial<FormRuntimeDependencies> & { form?: FormDefinition; journeys?: Journey[] } = {}): FormRuntime {
+function presentationRuntime(
+  options: Partial<FormRuntimeDependencies> & { form?: FormDefinition; journeys?: Journey[] } = {}
+): FormRuntime {
   const { form, journeys, ...deps } = options;
-  const shape: FormDefinition = form ?? { ...presentationForm(), localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } };
+  const shape: FormDefinition = form ?? {
+    ...presentationForm(),
+    localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] }
+  };
   if (journeys !== undefined) {
     shape.journey = { journeys };
   }
@@ -979,7 +1114,10 @@ function presentationRuntime(options: Partial<FormRuntimeDependencies> & { form?
 
 /** `componentId:code` of every stored error, sorted. */
 function errorCodes(runtime: FormRuntime): string[] {
-  return runtime.errors().map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
+  return runtime
+    .errors()
+    .map((error) => `${error.componentId ?? "-"}:${error.code}`)
+    .sort();
 }
 
 /**
@@ -1003,11 +1141,19 @@ function guardedJourney(): Journey {
         components: [
           workEmailAlias(),
           { id: "nick", type: "text", configuration: { label: "Nickname", required: true, maxLength: 8 } },
-          { id: "secret", type: "text", configuration: { label: "Secret", required: true }, rules: { visibleWhen: eq("nick", "show") } }
+          {
+            id: "secret",
+            type: "text",
+            configuration: { label: "Secret", required: true },
+            rules: { visibleWhen: eq("nick", "show") }
+          }
         ],
         routes: [{ when: neq("name", "more"), to: "income" }]
       },
-      { id: "extra", components: [{ id: "more_info", type: "text", configuration: { label: "More", required: true } }] },
+      {
+        id: "extra",
+        components: [{ id: "more_info", type: "text", configuration: { label: "More", required: true } }]
+      },
       { ...(fixture.pages[1] as Journey["pages"][number]), routes: [] }
     ]
   };
@@ -1016,15 +1162,28 @@ function guardedJourney(): Journey {
 describe("journey runtime: presentations — one lookup for a node's state", () => {
   it("Continue holds the page to its own fields, its alias's field and nothing an overlay hides or another page asks", async () => {
     const runtime = presentationRuntime({ journeys: [guardedJourney()] });
-    expect(runtime.journeyView()).toMatchObject({ pageId: "details", path: ["details", "income"], members: ["work_email", "nick", "secret"] });
+    expect(runtime.journeyView()).toMatchObject({
+      pageId: "details",
+      path: ["details", "income"],
+      members: ["work_email", "nick", "secret"]
+    });
 
     expect(await runtime.nextPage()).toMatchObject({ ok: false, reason: "validation", pageId: "details" });
     // The form's own rule on the form field, the alias's own tick, the own field's — and neither
     // the field its own rule hides nor the one on the page the path skips.
     expect(errorCodes(runtime)).toEqual(["email:required", "nick:required", "work_email:required"]);
-    expect(runtime.errors().find((error) => error.componentId === "nick")).toMatchObject({ stage: "presentation-fields", source: "client" });
-    expect(runtime.errors().find((error) => error.componentId === "work_email")?.path).toEqual({ segments: [{ key: "email" }] });
-    expect(runtime.effectiveState("secret")).toMatchObject({ visible: false, runValidation: false, requiredApplies: false });
+    expect(runtime.errors().find((error) => error.componentId === "nick")).toMatchObject({
+      stage: "presentation-fields",
+      source: "client"
+    });
+    expect(runtime.errors().find((error) => error.componentId === "work_email")?.path).toEqual({
+      segments: [{ key: "email" }]
+    });
+    expect(runtime.effectiveState("secret")).toMatchObject({
+      visible: false,
+      runValidation: false,
+      requiredApplies: false
+    });
     expect(runtime.effectiveState("more_info")).toMatchObject({ visible: false, runValidation: false });
     expect(runtime.isRequired("secret")).toBe(true);
     // Required by its tick, but not held to it while off the path: the map says what a submission holds.
@@ -1116,16 +1275,22 @@ describe("journey runtime: presentations — one lookup for a node's state", () 
     const journey = presentationApplyJourney();
     const income = journey.pages[1] as Journey["pages"][number];
     income.components = (income.components ?? []).map((entry) =>
-      typeof entry !== "string" && entry.id === "m2" ? { ...entry, rules: { visibleWhen: lt("annual_income", 100) } } : entry
+      typeof entry !== "string" && entry.id === "m2"
+        ? { ...entry, rules: { visibleWhen: lt("annual_income", 100) } }
+        : entry
     );
     const runtime = presentationRuntime({ journeys: [journey] });
     runtime.setValue("email", "ada@example.org");
     runtime.setValue("@apply.m1", 50);
     runtime.setValue("@apply.m2", 60);
     expect((await runtime.nextPage()).reason).toBe("validation");
-    expect(runtime.errors()).toEqual([expect.objectContaining({ code: "map.unsettled", stage: "state", source: "client", severity: "error" })]);
+    expect(runtime.errors()).toEqual([
+      expect.objectContaining({ code: "map.unsettled", stage: "state", source: "client", severity: "error" })
+    ]);
     expect(runtime.errors()[0]?.componentId).toBeUndefined();
-    expect(resolveValidationMessage(runtime.errors()[0]!, undefined, "en")).toBe(DEFAULT_VALIDATION_MESSAGES["map.unsettled"]);
+    expect(resolveValidationMessage(runtime.errors()[0]!, undefined, "en")).toBe(
+      DEFAULT_VALIDATION_MESSAGES["map.unsettled"]
+    );
     expect(DEFAULT_VALIDATION_MESSAGES["map.unsettled"]).toMatch(/could not be checked/);
     expect((await runtime.nextPage()).reason).toBe("validation");
     expect(runtime.errors()).toHaveLength(1);
@@ -1163,9 +1328,13 @@ describe("journey runtime: presentations — error hosts, leaving, prefill and l
 
     // Two aliases of one field on a page: the first that shows. The field listed beside them: none.
     const second = { id: "other_email", type: "text", configuration: { fills: "email" } };
-    const twice = presentationRuntime({ journeys: [{ id: "apply", pages: [{ id: "details", components: [second, workEmailAlias(), "name"] }] }] });
+    const twice = presentationRuntime({
+      journeys: [{ id: "apply", pages: [{ id: "details", components: [second, workEmailAlias(), "name"] }] }]
+    });
     expect({ ...twice.journeyView()?.hosts }).toEqual({ email: "other_email" });
-    const beside = presentationRuntime({ journeys: [{ id: "apply", pages: [{ id: "details", components: [workEmailAlias(), "email"] }] }] });
+    const beside = presentationRuntime({
+      journeys: [{ id: "apply", pages: [{ id: "details", components: [workEmailAlias(), "email"] }] }]
+    });
     expect({ ...beside.journeyView()?.hosts }).toEqual({});
     // References draw the field itself: the variant hosts nothing.
     const variant = presentationRuntime({ journey: "public" });
@@ -1187,7 +1356,14 @@ describe("journey runtime: presentations — error hosts, leaving, prefill and l
     expect(runtime.state().values.annual_income).toBe(300);
     expect(runtime.effectiveState("m1")).toBeUndefined();
     expect(runtime.requiredMap().has("work_email")).toBe(false);
-    expect([...runtime.effectiveStatesMap().keys()]).toEqual(["form", "email", "name", "money", "annual_income", "approved_amount"]);
+    expect([...runtime.effectiveStatesMap().keys()]).toEqual([
+      "form",
+      "email",
+      "name",
+      "money",
+      "annual_income",
+      "approved_amount"
+    ]);
     // The mappings stopped: a source changing, or emptied, moves nothing.
     runtime.setValue("@apply.m1", 999);
     expect(runtime.state().values.annual_income).toBe(300);
@@ -1197,7 +1373,9 @@ describe("journey runtime: presentations — error hosts, leaving, prefill and l
     runtime.setValue("email", "ada@example.org");
     const whole = await runtime.submit("submit", presentationEnvelope);
     expect(whole.accepted).toBe(true);
-    expect(whole.canonicalSubmission?.submission).toMatchObject({ values: { email: "ada@example.org", annual_income: 300 } });
+    expect(whole.canonicalSubmission?.submission).toMatchObject({
+      values: { email: "ada@example.org", annual_income: 300 }
+    });
 
     // Another journey starting clears them the same way, and an unsettled worked-out value too.
     const switching = presentationRuntime();
@@ -1213,14 +1391,19 @@ describe("journey runtime: presentations — error hosts, leaving, prefill and l
     // A host's prefill, set as any form value.
     runtime.setValue("email", "prefilled@example.org");
     runtime.setValue("annual_income", 40000);
-    expect(runtime.state().values[runtime.presentationValuePathOf("work_email") as string]).toBe("prefilled@example.org");
+    expect(runtime.state().values[runtime.presentationValuePathOf("work_email") as string]).toBe(
+      "prefilled@example.org"
+    );
     expect(runtime.state().values[runtime.presentationValuePathOf("income_total") as string]).toBe(40000);
     expect(runtime.state().journey?.written).toBeUndefined();
     // Nothing on the page was answered: Continue and the submit take the prefill as it is.
     expect((await runtime.nextPage()).pageId).toBe("income");
     const sent = await runtime.submit("submit", presentationEnvelope);
     expect(sent.accepted).toBe(true);
-    expect(sent.canonicalSubmission?.submission.values).toEqual({ email: "prefilled@example.org", annual_income: 40000 });
+    expect(sent.canonicalSubmission?.submission.values).toEqual({
+      email: "prefilled@example.org",
+      annual_income: 40000
+    });
     // Once a source is answered the page works the field out.
     runtime.setValue("@apply.m1", 10);
     expect(runtime.state().values.annual_income).toBe(10);
@@ -1303,7 +1486,12 @@ function hiddenTargetForm(target: Record<string, unknown>, alias: Record<string,
       children: {
         content: [
           { id: "name", type: "text", configuration: { label: "Name" } },
-          { id: "email", type: "text", configuration: { label: "Email", ...target }, rules: { visibleWhen: eq("name", "show") } }
+          {
+            id: "email",
+            type: "text",
+            configuration: { label: "Email", ...target },
+            rules: { visibleWhen: eq("name", "show") }
+          }
         ]
       }
     },
@@ -1338,7 +1526,14 @@ function presentationDraft(values: Record<string, unknown>, written?: Record<str
     runtime: { schemaVersion: "1.0.0", rendererVersion: "1" },
     locale: "en",
     values,
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [], journey: { id: "apply", page: "income", completed: ["details"], ...(written !== undefined ? { written } : {}) } },
+    state: {
+      mode: "normal",
+      touched: [],
+      dirty: [],
+      visitedSteps: [],
+      completedSteps: [],
+      journey: { id: "apply", page: "income", completed: ["details"], ...(written !== undefined ? { written } : {}) }
+    },
     updatedAt: 1
   };
 }
@@ -1347,17 +1542,26 @@ function presentationDraft(values: Record<string, unknown>, written?: Record<str
 function withM2Rule(visibleWhen: string): Journey {
   const journey = presentationApplyJourney();
   const income = journey.pages[1] as Journey["pages"][number];
-  income.components = (income.components ?? []).map((entry) => (typeof entry !== "string" && entry.id === "m2" ? { ...entry, rules: { visibleWhen } } : entry));
+  income.components = (income.components ?? []).map((entry) =>
+    typeof entry !== "string" && entry.id === "m2" ? { ...entry, rules: { visibleWhen } } : entry
+  );
   return journey;
 }
 
 describe("journey runtime: presentations — regressions", () => {
   it("never lets a hidden alias's own Required or own checks block, whatever its form field opts in to while hidden", async () => {
     // Its own Required; the form field, not required, is validated and required while hidden.
-    const required = hiddenTargetForm({ hiddenValidationBehavior: "validate", hiddenRequiredBehavior: "required" }, { required: true });
+    const required = hiddenTargetForm(
+      { hiddenValidationBehavior: "validate", hiddenRequiredBehavior: "required" },
+      { required: true }
+    );
     const runtime = presentationRuntime({ form: required });
     runtime.setValue("name", "hide");
-    expect(runtime.effectiveState("work_email")).toMatchObject({ visible: false, runValidation: false, requiredApplies: false });
+    expect(runtime.effectiveState("work_email")).toMatchObject({
+      visible: false,
+      runValidation: false,
+      requiredApplies: false
+    });
     expect(runtime.isRequired("work_email")).toBe(true);
     expect(await runtime.nextPage()).toMatchObject({ ok: true, pageId: "last" });
     expect(runtime.errors()).toEqual([]);
@@ -1371,7 +1575,9 @@ describe("journey runtime: presentations — regressions", () => {
     expect(errorCodes(shown)).toEqual(["work_email:required"]);
 
     // Its own length rule, over a long prefilled answer the form validates while hidden.
-    const shaped = presentationRuntime({ form: hiddenTargetForm({ hiddenValidationBehavior: "validate" }, { maxLength: 5 }) });
+    const shaped = presentationRuntime({
+      form: hiddenTargetForm({ hiddenValidationBehavior: "validate" }, { maxLength: 5 })
+    });
     shaped.setValue("email", "much-too-long@example.org");
     shaped.setValue("name", "hide");
     expect(await shaped.nextPage()).toMatchObject({ ok: true, pageId: "last" });
@@ -1428,7 +1634,13 @@ describe("journey runtime: presentations — regressions", () => {
     ];
     const switching = presentationRuntime();
     switching.setErrors(hostErrors);
-    expect(errorCodes(switching)).toEqual(["-:form-level", "email:x", "income_total:late", "m1:odd", "work_email:taken"]);
+    expect(errorCodes(switching)).toEqual([
+      "-:form-level",
+      "email:x",
+      "income_total:late",
+      "m1:odd",
+      "work_email:taken"
+    ]);
     expect(switching.startJourney("public").ok).toBe(true);
     expect(errorCodes(switching)).toEqual(["-:form-level", "email:x"]);
 
@@ -1444,19 +1656,30 @@ describe("journey runtime: presentations — regressions", () => {
     const hiding = withM2Rule(neq("name", "hide"));
     const runtime = presentationRuntime({ journeys: [hiding] });
     expect(runtime.effectiveState("m2")?.visible).toBe(true);
-    await runtime.hydrateFromDraft(presentationDraft({ email: "ada@example.org", name: "hide", "@apply.m2": 500, annual_income: 41000 }));
+    await runtime.hydrateFromDraft(
+      presentationDraft({ email: "ada@example.org", name: "hide", "@apply.m2": 500, annual_income: 41000 })
+    );
     expect(runtime.effectiveState("m2")?.visible).toBe(false);
     expect(runtime.state().values.annual_income).toBe(41000);
     expect(runtime.state().journey?.written).toBeUndefined();
     const sent = await runtime.submit("submit", presentationEnvelope);
     expect(sent.accepted).toBe(true);
-    expect(sent.canonicalSubmission?.submission.values).toEqual({ email: "ada@example.org", name: "hide", annual_income: 41000 });
+    expect(sent.canonicalSubmission?.submission.values).toEqual({
+      email: "ada@example.org",
+      name: "hide",
+      annual_income: 41000
+    });
 
     // F3b: `m2` shows while the total is 100 or more — two answers settle. The draft holds the
     // one the person had (110, written by the page); a fresh runtime's empty start shows only m1.
     const circular = withM2Rule("annual_income >= 100");
     const resumed = presentationRuntime({ journeys: [circular] });
-    await resumed.hydrateFromDraft(presentationDraft({ email: "ada@example.org", "@apply.m1": 50, "@apply.m2": 60, annual_income: 110 }, { annual_income: 110 }));
+    await resumed.hydrateFromDraft(
+      presentationDraft(
+        { email: "ada@example.org", "@apply.m1": 50, "@apply.m2": 60, annual_income: 110 },
+        { annual_income: 110 }
+      )
+    );
     expect(resumed.state().values.annual_income).toBe(110);
     expect(resumed.effectiveState("m2")?.visible).toBe(true);
     expect(resumed.state().journey?.written).toEqual({ annual_income: 110 });
@@ -1466,7 +1689,10 @@ describe("journey runtime: presentations — regressions", () => {
     const runtime = presentationRuntime();
     // `approved_amount` and `name` are no worked-out targets of `apply` (a node since removed, say).
     await runtime.hydrateFromDraft(
-      presentationDraft({ email: "ada@example.org", "@apply.m1": 12000, annual_income: 12000, approved_amount: 500, name: "Ada" }, { annual_income: 12000, approved_amount: 500, name: "Ada" })
+      presentationDraft(
+        { email: "ada@example.org", "@apply.m1": 12000, annual_income: 12000, approved_amount: 500, name: "Ada" },
+        { annual_income: 12000, approved_amount: 500, name: "Ada" }
+      )
     );
     expect(runtime.state().journey?.written).toEqual({ annual_income: 12000 });
     expect(runtime.state().values).toMatchObject({ annual_income: 12000, approved_amount: 500, name: "Ada" });
@@ -1481,7 +1707,14 @@ describe("journey runtime: presentations — regressions", () => {
       id: "coded",
       version: "1.0.0",
       schemaVersion: "1.0.0",
-      root: { id: "form", type: "form", configuration: {}, children: { content: [{ id: "code", type: "text", configuration: { label: "Code", maxLength: 4, pattern: "^[a-z]+$" } }] } },
+      root: {
+        id: "form",
+        type: "form",
+        configuration: {},
+        children: {
+          content: [{ id: "code", type: "text", configuration: { label: "Code", maxLength: 4, pattern: "^[a-z]+$" } }]
+        }
+      },
       journey: {
         journeys: [
           {
@@ -1505,7 +1738,11 @@ describe("journey runtime: presentations — regressions", () => {
     runtime.setValue("@apply.second", "de1");
     expect(runtime.state().values.code).toBe("abcde1");
     // The copy carries the rules to draw them (a length hint), and its own stage would find them broken.
-    expect(runtime.presentationIndex()?.nodeById.joined?.configuration).toMatchObject({ maxLength: 4, pattern: "^[a-z]+$", readOnly: true });
+    expect(runtime.presentationIndex()?.nodeById.joined?.configuration).toMatchObject({
+      maxLength: 4,
+      pattern: "^[a-z]+$",
+      readOnly: true
+    });
     await runtime.validate();
     expect(errorCodes(runtime)).toEqual(["code:maxLength"]);
     expect(runtime.errors()[0]).toMatchObject({ stage: "field-constraints" });
@@ -1515,16 +1752,26 @@ describe("journey runtime: presentations — regressions", () => {
 
 describe("journey runtime: presentations — an own layout nested as deep as the shape checks accept", () => {
   it("runs a journey whose own layout nests 3,000 deep: the index, the own-field checks, Continue and the submit", async () => {
-    let deep: Journey["pages"][number]["components"] extends (infer E)[] | undefined ? E : never = { id: "bottom", type: "text", configuration: { fills: "email", required: true } };
+    let deep: Journey["pages"][number]["components"] extends (infer E)[] | undefined ? E : never = {
+      id: "bottom",
+      type: "text",
+      configuration: { fills: "email", required: true }
+    };
     for (let level = 0; level < 3000; level += 1) {
       deep = { id: `layer_${level}`, type: "fieldset", children: { content: [deep as never] } };
     }
-    const runtime = presentationRuntime({ journeys: [{ id: "deep", pages: [{ id: "p", components: [deep, "annual_income"] }] }] });
+    const runtime = presentationRuntime({
+      journeys: [{ id: "deep", pages: [{ id: "p", components: [deep, "annual_income"] }] }]
+    });
     expect(runtime.journeyView()).toMatchObject({ journeyId: "deep", pageId: "p", hosts: {} });
     expect(runtime.presentationIndex()?.order).toHaveLength(3001);
     expect(runtime.presentationValuePathOf("bottom")).toBe("email");
     const refused = await runtime.submit("submit", presentationEnvelope);
-    expect(refused.errors.map((error) => `${error.componentId}:${error.code}`).sort()).toEqual(["annual_income:required", "bottom:required", "email:required"]);
+    expect(refused.errors.map((error) => `${error.componentId}:${error.code}`).sort()).toEqual([
+      "annual_income:required",
+      "bottom:required",
+      "email:required"
+    ]);
     runtime.setValue("email", "a@b.co");
     runtime.setValue("annual_income", 5);
     const sent = await runtime.submit("submit", presentationEnvelope);
@@ -1541,7 +1788,18 @@ describe("journey runtime: a Check answers page", () => {
       id: "apply",
       pages: [
         ...pages.slice(0, 4).map((page) => (page.id === "details" ? { ...page, routes: [] } : page)),
-        { id: "check", kind: "review", title: "Check your answers", components: [{ id: "declare", type: "paragraph", configuration: { text: "By sending you confirm the details are correct." } }] },
+        {
+          id: "check",
+          kind: "review",
+          title: "Check your answers",
+          components: [
+            {
+              id: "declare",
+              type: "paragraph",
+              configuration: { text: "By sending you confirm the details are correct." }
+            }
+          ]
+        },
         pages[4]!
       ]
     };
@@ -1565,12 +1823,28 @@ describe("journey runtime: a Check answers page", () => {
     const runtime = makeRuntime({ form: reviewForm() });
     await toReview(runtime);
     const view = runtime.journeyView();
-    expect(view).toMatchObject({ kind: "review", final: true, end: "end", path: ["about", "residence", "details", "check"], number: 4, total: 4, members: ["declare"] });
+    expect(view).toMatchObject({
+      kind: "review",
+      final: true,
+      end: "end",
+      path: ["about", "residence", "details", "check"],
+      number: 4,
+      total: 4,
+      members: ["declare"]
+    });
     expect(await runtime.nextPage()).toEqual({ ok: false, pageId: "check", reason: "at-end" });
-    expect(await runtime.journeyAction({ ...view!, hasOwnSubmit: false } as never)).toMatchObject({ kind: "submit", pageId: "check" });
+    expect(await runtime.journeyAction({ ...view!, hasOwnSubmit: false } as never)).toMatchObject({
+      kind: "submit",
+      pageId: "check"
+    });
     const result = await runtime.submit("submit", envelope);
     expect(result.accepted).toBe(true);
-    expect(result.canonicalSubmission?.submission.values).toEqual({ age: "30", resident: true, province: "ON", notes: "none" });
+    expect(result.canonicalSubmission?.submission.values).toEqual({
+      age: "30",
+      resident: true,
+      province: "ON",
+      notes: "none"
+    });
   });
 
   it("a Change link goes back to a completed page, and Continue returns to the review page", async () => {
@@ -1579,13 +1853,26 @@ describe("journey runtime: a Check answers page", () => {
     const pages = recordEvents(runtime, FormEventType.PAGE_CHANGED);
     expect(await runtime.goToPage("residence", { direction: "change" })).toEqual({ ok: true, pageId: "residence" });
     expect(runtime.state().journey?.returnTo).toBe("check");
-    expect(runtime.journeyView()).toMatchObject({ pageId: "residence", final: false, returning: { reviewPageId: "check", nextPageId: "check" }, backPageId: "check" });
+    expect(runtime.journeyView()).toMatchObject({
+      pageId: "residence",
+      final: false,
+      returning: { reviewPageId: "check", nextPageId: "check" },
+      backPageId: "check"
+    });
     runtime.setValue("province", "QC");
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "check" });
     expect(runtime.state().journey?.returnTo).toBeUndefined();
     expect(runtime.journeyView()?.returning).toBeUndefined();
     expect(pages).toEqual([
-      { journeyId: "apply", fromPageId: "check", toPageId: "residence", direction: "change", index: 1, total: 4, returnPageId: "check" },
+      {
+        journeyId: "apply",
+        fromPageId: "check",
+        toPageId: "residence",
+        direction: "change",
+        index: 1,
+        total: 4,
+        returnPageId: "check"
+      },
       { journeyId: "apply", fromPageId: "residence", toPageId: "check", direction: "forward", index: 3, total: 4 }
     ]);
   });
@@ -1626,7 +1913,11 @@ describe("journey runtime: a Check answers page", () => {
     runtime.setValue("resident", false);
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "overseas" });
     // Not completed: Back is the ordinary Back, and the return still stands.
-    expect(runtime.journeyView()).toMatchObject({ pageId: "overseas", backPageId: "about", returning: { reviewPageId: "check", nextPageId: "check" } });
+    expect(runtime.journeyView()).toMatchObject({
+      pageId: "overseas",
+      backPageId: "about",
+      returning: { reviewPageId: "check", nextPageId: "check" }
+    });
     expect(await runtime.previousPage()).toEqual({ ok: true, pageId: "about" });
     expect(runtime.state().journey?.returnTo).toBe("check");
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "overseas" });
@@ -1640,7 +1931,11 @@ describe("journey runtime: a Check answers page", () => {
     await toReview(runtime);
     // A host or an agent changes an answer while the person is on the review page.
     runtime.setValue("resident", false);
-    expect(runtime.journeyView()).toMatchObject({ pageId: "check", path: ["about", "overseas", "details", "check"], frontierPageId: "overseas" });
+    expect(runtime.journeyView()).toMatchObject({
+      pageId: "check",
+      path: ["about", "overseas", "details", "check"],
+      frontierPageId: "overseas"
+    });
     const refused = await runtime.submit("submit", envelope);
     expect(refused.accepted).toBe(false);
     expect(runtime.journeyView()?.pageId).toBe("check");
@@ -1657,12 +1952,24 @@ describe("journey runtime: a Check answers page", () => {
     runtime.setValue("age", "30");
     runtime.setValue("resident", true);
     await runtime.nextPage();
-    expect(await runtime.goToPage("about", { direction: "change" })).toEqual({ ok: false, pageId: "residence", reason: "unreachable" });
+    expect(await runtime.goToPage("about", { direction: "change" })).toEqual({
+      ok: false,
+      pageId: "residence",
+      reason: "unreachable"
+    });
     expect(runtime.state().journey?.returnTo).toBeUndefined();
     const reviewing = makeRuntime({ form: reviewForm() });
     await toReview(reviewing);
-    expect(await reviewing.goToPage("overseas", { direction: "change" })).toEqual({ ok: false, pageId: "check", reason: "unreachable" });
-    expect(await reviewing.goToPage("too-young", { direction: "change" })).toEqual({ ok: false, pageId: "check", reason: "unreachable" });
+    expect(await reviewing.goToPage("overseas", { direction: "change" })).toEqual({
+      ok: false,
+      pageId: "check",
+      reason: "unreachable"
+    });
+    expect(await reviewing.goToPage("too-young", { direction: "change" })).toEqual({
+      ok: false,
+      pageId: "check",
+      reason: "unreachable"
+    });
   });
 
   it("asks beforePageChange, with the direction change, which may veto it", async () => {
@@ -1680,7 +1987,12 @@ describe("journey runtime: a Check answers page", () => {
     const runtime = makeRuntime({ form: reviewForm(), hooks });
     await toReview(runtime);
     seen.length = 0;
-    expect(await runtime.goToPage("about", { direction: "change" })).toEqual({ ok: false, pageId: "check", reason: "vetoed", message: "Not that one" });
+    expect(await runtime.goToPage("about", { direction: "change" })).toEqual({
+      ok: false,
+      pageId: "check",
+      reason: "vetoed",
+      message: "Not that one"
+    });
     expect(runtime.state().journey?.returnTo).toBeUndefined();
     expect(await runtime.goToPage("details", { direction: "change" })).toEqual({ ok: true, pageId: "details" });
     expect(await runtime.nextPage()).toEqual({ ok: true, pageId: "check" });
@@ -1733,7 +2045,9 @@ describe("journey runtime: a Check answers page", () => {
     expect((await runtime.submit("submit", envelope)).accepted).toBe(true);
 
     // Without a review page, the refused send takes the person to the page holding the error.
-    const plain = makeRuntime({ form: definition({ journeys: [(({ validation: _validation, ...rest }) => rest)(applyJourney())] }) });
+    const plain = makeRuntime({
+      form: definition({ journeys: [(({ validation: _validation, ...rest }) => rest)(applyJourney())] })
+    });
     plain.setValue("age", "30");
     plain.setValue("resident", true);
     await plain.nextPage();
@@ -1753,24 +2067,42 @@ describe("journey runtime: a Check answers page", () => {
     await runtime.goToPage("residence", { direction: "change" });
     await runtime.saveDraft("change");
     const draft = await store.load("change");
-    expect(draft.state.journey).toEqual({ id: "apply", page: "residence", completed: ["about", "residence", "details"], returnTo: "check" });
+    expect(draft.state.journey).toEqual({
+      id: "apply",
+      page: "residence",
+      completed: ["about", "residence", "details"],
+      returnTo: "check"
+    });
 
     const resumed = makeRuntime({ form: reviewForm(), draftStore: store, versionContext });
     await resumed.hydrateFromDraft(draft);
-    expect(resumed.journeyView()).toMatchObject({ pageId: "residence", returning: { reviewPageId: "check", nextPageId: "check" } });
+    expect(resumed.journeyView()).toMatchObject({
+      pageId: "residence",
+      returning: { reviewPageId: "check", nextPageId: "check" }
+    });
     expect(resumed.state().journey?.returnTo).toBe("check");
     expect(await resumed.nextPage()).toEqual({ ok: true, pageId: "check" });
 
     // A return target that no longer holds is dropped on the way in: not a review page, or the draft is on it.
     const stale = makeRuntime({ form: reviewForm(), draftStore: store, versionContext });
-    await stale.hydrateFromDraft({ ...draft, state: { ...draft.state, journey: { ...draft.state.journey!, returnTo: "details" } } });
+    await stale.hydrateFromDraft({
+      ...draft,
+      state: { ...draft.state, journey: { ...draft.state.journey!, returnTo: "details" } }
+    });
     expect(stale.state().journey?.returnTo).toBeUndefined();
     const onIt = makeRuntime({ form: reviewForm(), draftStore: store, versionContext });
-    await onIt.hydrateFromDraft({ ...draft, state: { ...draft.state, journey: { ...draft.state.journey!, page: "check" } } });
+    await onIt.hydrateFromDraft({
+      ...draft,
+      state: { ...draft.state, journey: { ...draft.state.journey!, page: "check" } }
+    });
     expect(onIt.journeyView()?.pageId).toBe("check");
     expect(onIt.state().journey?.returnTo).toBeUndefined();
     // A draft saved with no return target says nothing of one.
     await onIt.saveDraft("plain");
-    expect((await store.load("plain")).state.journey).toEqual({ id: "apply", page: "check", completed: ["about", "residence", "details"] });
+    expect((await store.load("plain")).state.journey).toEqual({
+      id: "apply",
+      page: "check",
+      completed: ["about", "residence", "details"]
+    });
   });
 });

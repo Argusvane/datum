@@ -4,10 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildRenderOutput } from "../form-engine/render/core/render-orchestrator.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import { FormStateStore } from "../form-engine/core/state/form-state.js";
-import {
-  computeEffectiveNodeState,
-  type EffectiveNodeState
-} from "../form-engine/core/state/effective-state.js";
+import { computeEffectiveNodeState, type EffectiveNodeState } from "../form-engine/core/state/effective-state.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import type { FormTranslations } from "../form-engine/core/localization/translations.js";
 import type { TranslationCatalog } from "../form-engine/core/schema/contracts.js";
@@ -165,12 +162,19 @@ describe("render orchestrator meta + model enrichment", () => {
     expect(output.components.find((c) => c.id === "name")?.accessibility.required).toBe(true);
     expect(output.components.find((c) => c.id === "hiddenField")?.accessibility.required).toBe(false);
     // Without any map, the tick alone.
-    const bare = await buildRenderOutput({ mode: "interactive", root: ticked, state: new FormStateStore("en").snapshot(), resolver });
+    const bare = await buildRenderOutput({
+      mode: "interactive",
+      root: ticked,
+      state: new FormStateStore("en").snapshot(),
+      resolver
+    });
     expect(bare.components.find((c) => c.id === "name")?.accessibility.required).toBe(true);
   });
 
   // The canonical form in the definition's translations-map shape: strings in English, translations in one map.
-  const intake = JSON.parse(readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+  const intake = JSON.parse(
+    readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+  ) as FormDefinition;
 
   async function intakeModels(locale: string, extra: { translationCatalog?: TranslationCatalog } = {}) {
     const output = await buildRenderOutput({
@@ -210,12 +214,16 @@ describe("render orchestrator meta + model enrichment", () => {
   });
 
   it("lets the host's catalog win over the map, and still resolves a stale entry", async () => {
-    const translationCatalog: TranslationCatalog = { "fr-CA": { components: { fullName: { label: "Nom (catalogue)" } } } };
+    const translationCatalog: TranslationCatalog = {
+      "fr-CA": { components: { fullName: { label: "Nom (catalogue)" } } }
+    };
     const model = await intakeModels("fr-CA", { translationCatalog });
     expect(model("fullName")?.label).toBe("Nom (catalogue)");
     expect(model("contact")?.label).toBe("Mode de contact préféré");
     // Staleness is the builder's concern: an entry that answered other wording still resolves.
-    const stale: FormTranslations = { "fr-CA": { components: { fullName: { label: { text: "Nom complet (ancien)", source: "0" } } } } };
+    const stale: FormTranslations = {
+      "fr-CA": { components: { fullName: { label: { text: "Nom complet (ancien)", source: "0" } } } }
+    };
     const output = await buildRenderOutput({
       mode: "interactive",
       root: intake.root,

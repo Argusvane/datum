@@ -67,7 +67,12 @@ import { scaleTheme } from "./pdf-theme-scale.js";
 export * from "./pdf-theme-defaults.js";
 export * from "./pdf-theme-registry.js";
 export { pdfStyleWarning, readPdfComponentStyle } from "./pdf-theme-merge.js";
-export { selectPdfTheme, type PdfBindingSuggestion, type PdfThemeSelection, type PdfThemeSelectionOptions } from "./pdf-theme-select.js";
+export {
+  selectPdfTheme,
+  type PdfBindingSuggestion,
+  type PdfThemeSelection,
+  type PdfThemeSelectionOptions
+} from "./pdf-theme-select.js";
 
 /**
  * The theme a PDF renders under, defaults filled in. A theme that is not a PDF theme (a host
@@ -79,7 +84,8 @@ export function resolvePdfTheme(
   theme: PdfThemeDefinition | { readonly target?: string } | undefined,
   warn?: (warning: PdfWarning) => void
 ): ResolvedPdfTheme {
-  const settings: PdfThemeSettings = isPdfTheme(theme) && isRecord(theme.pdf) ? theme.pdf : (DEFAULT_PDF_THEME.pdf ?? {});
+  const settings: PdfThemeSettings =
+    isPdfTheme(theme) && isRecord(theme.pdf) ? theme.pdf : (DEFAULT_PDF_THEME.pdf ?? {});
   const resolved: ResolvedPdfTheme = {
     id: isPdfTheme(theme) ? theme.id : DEFAULT_PDF_THEME_ID,
     page: isRecord(settings.page) ? (settings.page as Partial<PdfPageSetup>) : undefined,
@@ -115,10 +121,18 @@ export function themeFontFaces(theme: PdfThemeDefinition | undefined): ThemeFont
   }
   const out: ThemeFontFace[] = [];
   for (const entry of fonts) {
-    if (!isRecord(entry) || typeof entry.family !== "string" || entry.family === "" || typeof entry.file !== "string" || entry.file === "") {
+    if (
+      !isRecord(entry) ||
+      typeof entry.family !== "string" ||
+      entry.family === "" ||
+      typeof entry.file !== "string" ||
+      entry.file === ""
+    ) {
       continue;
     }
-    const coverage = Array.isArray(entry.coverage) ? entry.coverage.filter((tag: unknown): tag is string => typeof tag === "string" && tag !== "") : undefined;
+    const coverage = Array.isArray(entry.coverage)
+      ? entry.coverage.filter((tag: unknown): tag is string => typeof tag === "string" && tag !== "")
+      : undefined;
     out.push({
       family: entry.family,
       file: entry.file,
@@ -141,4 +155,3 @@ export function pdfThemeChoiceFor(theme: ResolvedPdfTheme, type: string): PdfThe
     ...(Object.keys(style).length > 0 ? { style } : {})
   };
 }
-

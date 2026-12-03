@@ -45,7 +45,11 @@ import { ownValue } from "../../core/state/form-state.js";
 import { defaultValidationMessage } from "../../core/localization/validation-messages.js";
 import { kernelExprReadsClock } from "../../rules/evaluator/evaluator.js";
 import type { Expression, RunScope } from "../../core/expressions/expression.js";
-import { DEFAULT_HIDDEN_VALUE_BEHAVIOR, defaultHiddenValueBehaviorFor, type HiddenValueBehavior } from "../../core/state/effective-state.js";
+import {
+  DEFAULT_HIDDEN_VALUE_BEHAVIOR,
+  defaultHiddenValueBehaviorFor,
+  type HiddenValueBehavior
+} from "../../core/state/effective-state.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import {
@@ -74,11 +78,34 @@ import {
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "./builder-texts.js";
 import { LOGIC_EN, builderPlural, builderText } from "./logic-texts-en.js";
-import { buildLogicModelAndWords, expressionReads, withNodeCopy, rulesForFilter, type LogicWords } from "./logic-model.js";
-import { logicJourneyHostOf, watchLogicJourneyHost, type LogicJourneyHost, type LogicOpenRequest, type LogicRouteRef } from "./logic-journey-host.js";
-import type { LogicFilterId, LogicJourneySummary, LogicModel, LogicRule, LogicRuleKind, LogicToken } from "./logic-types.js";
+import {
+  buildLogicModelAndWords,
+  expressionReads,
+  withNodeCopy,
+  rulesForFilter,
+  type LogicWords
+} from "./logic-model.js";
+import {
+  logicJourneyHostOf,
+  watchLogicJourneyHost,
+  type LogicJourneyHost,
+  type LogicOpenRequest,
+  type LogicRouteRef
+} from "./logic-journey-host.js";
+import type {
+  LogicFilterId,
+  LogicJourneySummary,
+  LogicModel,
+  LogicRule,
+  LogicRuleKind,
+  LogicToken
+} from "./logic-types.js";
 import { JOURNEY_END } from "../../core/schema/journey.js";
-import type { BuilderLogicOpenTestDetail, BuilderLogicWriteTestDetail, TestsPinsOf } from "../form-tests/tests-model.js";
+import type {
+  BuilderLogicOpenTestDetail,
+  BuilderLogicWriteTestDetail,
+  TestsPinsOf
+} from "../form-tests/tests-model.js";
 import { showBuilderModal } from "../web-component/modal-place.js";
 
 export const DATUM_BUILDER_LOGIC_TAG = "datum-builder-logic";
@@ -138,7 +165,16 @@ const NEGATED_KINDS: ReadonlySet<LogicRuleKind> = new Set(["hide", "hide-step"])
 const VALUE_KINDS: ReadonlySet<LogicRuleKind> = new Set(["calculate", "default", "min-rows", "max-rows"]);
 
 /** What "New rule" offers, in order (each kind's words are `logic.kind.<stem>` in the catalog). */
-const NEW_RULE_KINDS: readonly LogicRuleKind[] = ["show", "hide", "require", "validate", "calculate", "default", "show-step", "route"];
+const NEW_RULE_KINDS: readonly LogicRuleKind[] = [
+  "show",
+  "hide",
+  "require",
+  "validate",
+  "calculate",
+  "default",
+  "show-step",
+  "route"
+];
 
 /**
  * The catalog key stem of each kind's words: `logic.kind.<stem>` is the editor's head and the New
@@ -178,7 +214,12 @@ const RUN_CHOICES: ReadonlyArray<{ value: RunScope; label: BuilderTextKey; hint:
   { value: "server-secret", label: "run.secret", hint: "run.secret.hint" }
 ];
 
-const RUN_LABELS: Record<RunScope, BuilderTextKey> = { both: "run.both", browser: "run.browser", server: "run.server", "server-secret": "run.secret" };
+const RUN_LABELS: Record<RunScope, BuilderTextKey> = {
+  both: "run.both",
+  browser: "run.browser",
+  server: "run.server",
+  "server-secret": "run.secret"
+};
 
 /** The mark before the problem under the box. */
 const PROBLEM_SVG =
@@ -270,7 +311,21 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   /** The kind each rule was applied as this session; the model prefers it while the stored text is the one written. */
   private authoredStamp = 0;
   private readonly authoredKinds = new Map<string, { kind: LogicRuleKind; stored: string }>();
-  private modelMemo: { hostStamp: string; stamp: number; ctrl: BuilderController; definition: unknown; notes: unknown; locale: unknown; catalog: unknown; functions: string; authored: number; model: LogicModel; words: LogicWords } | undefined;
+  private modelMemo:
+    | {
+        hostStamp: string;
+        stamp: number;
+        ctrl: BuilderController;
+        definition: unknown;
+        notes: unknown;
+        locale: unknown;
+        catalog: unknown;
+        functions: string;
+        authored: number;
+        model: LogicModel;
+        words: LogicWords;
+      }
+    | undefined;
   private fieldsMemo: { stamp: number; ctrl: BuilderController; locale: string; fields: FormulaField[] } | undefined;
   private model: LogicModel | undefined;
   private words: LogicWords | undefined;
@@ -410,10 +465,15 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     dismiss: () => this.requestOpen(() => this.discard()),
     grabLabel: (tall) => this.text(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"),
     opener: () => {
-      const byRule = this.sheetRuleId ? this.root.querySelector<HTMLElement>(`[data-logic-rule="${quoteAttr(this.sheetRuleId)}"]`) : null;
+      const byRule = this.sheetRuleId
+        ? this.root.querySelector<HTMLElement>(`[data-logic-rule="${quoteAttr(this.sheetRuleId)}"]`)
+        : null;
       return byRule ?? this.root.querySelector<HTMLElement>("[data-logic-new]");
     },
-    firstControl: (sheet) => sheet.querySelector<HTMLElement>("[data-logic-target], [data-logic-from], [data-logic-run-btn], [data-logic-close], [data-logic-discard]")
+    firstControl: (sheet) =>
+      sheet.querySelector<HTMLElement>(
+        "[data-logic-target], [data-logic-from], [data-logic-run-btn], [data-logic-close], [data-logic-discard]"
+      )
   });
 
   /** The form's controller: Logic reads and writes the form only. */
@@ -517,8 +577,14 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
    * its first rule, so Open rule never lands nowhere.
    */
   public openRuleFor(componentId: string, kind?: string): void {
-    const own = this.model?.rules.filter((entry) => entry.source.mode === "form" && entry.target.id === componentId) ?? [];
-    const wanted = kind === undefined ? undefined : Object.prototype.hasOwnProperty.call(RULE_KEY_KINDS, kind) ? RULE_KEY_KINDS[kind] : [kind as LogicRuleKind];
+    const own =
+      this.model?.rules.filter((entry) => entry.source.mode === "form" && entry.target.id === componentId) ?? [];
+    const wanted =
+      kind === undefined
+        ? undefined
+        : Object.prototype.hasOwnProperty.call(RULE_KEY_KINDS, kind)
+          ? RULE_KEY_KINDS[kind]
+          : [kind as LogicRuleKind];
     const rule = (wanted ? own.find((entry) => wanted.includes(entry.kind)) : undefined) ?? own[0];
     if (rule) {
       this.requestOpen(() => this.open(rule));
@@ -586,7 +652,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   }
 
   private textOptions(): BuilderTextOptions {
-    return { ...(this.localeValue ? { locale: this.localeValue } : {}), ...(this.catalogValue ? { catalog: this.catalogValue } : {}) };
+    return {
+      ...(this.localeValue ? { locale: this.localeValue } : {}),
+      ...(this.catalogValue ? { catalog: this.catalogValue } : {})
+    };
   }
 
   private text(key: BuilderTextKey, params?: Record<string, string | number>): string {
@@ -608,7 +677,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     return {
       label: this.text(`logic.kind.${stem}` as BuilderTextKey),
       description: this.text(`logic.kind.${stem}.hint` as BuilderTextKey),
-      lead: Object.prototype.hasOwnProperty.call(LOGIC_EN, leadKey) ? this.text(leadKey as BuilderTextKey, { field: field ?? "…" }) : ""
+      lead: Object.prototype.hasOwnProperty.call(LOGIC_EN, leadKey)
+        ? this.text(leadKey as BuilderTextKey, { field: field ?? "…" })
+        : ""
     };
   }
 
@@ -794,7 +865,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       return;
     }
     this.sheetReported = open;
-    this.dispatchEvent(new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent<{ open: boolean }>("builder-sheet-change", { detail: { open }, bubbles: true, composed: true })
+    );
   }
 
   private filtersHtml(model: LogicModel): string {
@@ -809,15 +882,21 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     };
     // A side the builder has no designer for (the pdf / journeys features off) has no rules to filter by.
     const shown = FILTERS.filter((id) => (id === "pdf" || id === "journeys" ? this.openableValue[id] : true));
-    const buttons = shown.map((id) => {
-      const label = this.text(keyOf[id]);
-      const count = model.counts[id] ?? 0;
-      const pressed = this.filter === id && !this.spotlight;
-      return `<button type="button" class="filter" data-logic-filter="${id}" aria-pressed="${pressed}"><span>${esc(label)}</span><span class="filter-count" aria-label="${esc(this.plural(count))}">${count}</span></button>`;
-    }).join("");
+    const buttons = shown
+      .map((id) => {
+        const label = this.text(keyOf[id]);
+        const count = model.counts[id] ?? 0;
+        const pressed = this.filter === id && !this.spotlight;
+        return `<button type="button" class="filter" data-logic-filter="${id}" aria-pressed="${pressed}"><span>${esc(label)}</span><span class="filter-count" aria-label="${esc(this.plural(count))}">${count}</span></button>`;
+      })
+      .join("");
     // A Go to rule is offered where a Journeys mode can write it and a journey has a step to leave.
-    const routes = this.journeyHost()?.ready() === true && model.journeys.some((journey) => journey.pages.some((page) => page.firstOfId && !page.stops));
-    const kinds = NEW_RULE_KINDS.filter((kind) => (kind === "show-step" ? model.steps.length > 0 : kind === "route" ? routes : true));
+    const routes =
+      this.journeyHost()?.ready() === true &&
+      model.journeys.some((journey) => journey.pages.some((page) => page.firstOfId && !page.stops));
+    const kinds = NEW_RULE_KINDS.filter((kind) =>
+      kind === "show-step" ? model.steps.length > 0 : kind === "route" ? routes : true
+    );
     return `<nav class="logic-filters card" aria-label="${esc(this.text("logic.filters.aria"))}">
         <div class="filter-list">${buttons}</div>
         <div class="new-rule">
@@ -894,14 +973,22 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
   private ruleCardHtml(rule: LogicRule): string {
     const selected = this.working?.ruleId === rule.id;
     const chips: string[] = [];
-    const hiddenSent = rule.hiddenValueBehavior ?? (rule.source.mode === "form" ? this.hiddenDefaultOf(rule.target.id) : DEFAULT_HIDDEN_VALUE_BEHAVIOR);
+    const hiddenSent =
+      rule.hiddenValueBehavior ??
+      (rule.source.mode === "form" ? this.hiddenDefaultOf(rule.target.id) : DEFAULT_HIDDEN_VALUE_BEHAVIOR);
     if ((rule.kind === "show" || rule.kind === "hide") && hiddenSent !== "exclude-from-submission") {
-      chips.push(`<span class="chip">${esc(this.text(hiddenSent === "clear" ? "logic.hidden.chip.clear" : "logic.hidden.chip.retain"))}</span>`);
+      chips.push(
+        `<span class="chip">${esc(this.text(hiddenSent === "clear" ? "logic.hidden.chip.clear" : "logic.hidden.chip.retain"))}</span>`
+      );
     }
     if (rule.run === "server") {
-      chips.push(`<span class="chip chip--run" data-logic-run-chip="server">${esc(this.text("chip.serverOnly"))}</span>`);
+      chips.push(
+        `<span class="chip chip--run" data-logic-run-chip="server">${esc(this.text("chip.serverOnly"))}</span>`
+      );
     } else if (rule.run === "server-secret") {
-      chips.push(`<span class="chip chip--secret" data-logic-run-chip="server-secret">${LOCK_SVG}${esc(this.text("chip.secret"))}</span>`);
+      chips.push(
+        `<span class="chip chip--secret" data-logic-run-chip="server-secret">${LOCK_SVG}${esc(this.text("chip.secret"))}</span>`
+      );
     }
     // A Go to rule the Journeys mode writes opens in this editor, so it has no button to the designer.
     const open =
@@ -912,7 +999,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     // paraphrasing it. The pieces are spaced in the markup (the card is a flex row, so the gap
     // comes from CSS and the spaces cost nothing) so the text reads as words, and the read-only
     // note is visually hidden text inside the button, after the sentence.
-    const readonlyNote = rule.editable ? "" : `<span class="sr-only"> (${esc(this.text("logic.readonly.aria"))})</span>`;
+    const readonlyNote = rule.editable
+      ? ""
+      : `<span class="sr-only"> (${esc(this.text("logic.readonly.aria"))})</span>`;
     return `<li class="rule-row">
         <button type="button" class="rule${selected ? " rule--selected" : ""}${rule.editable ? "" : " rule--readonly"}${rule.run === "server-secret" ? " rule--secret" : ""}" data-logic-rule="${esc(rule.id)}" aria-pressed="${selected}">${sentenceHtml(rule.sentence, " ")}${readonlyNote}</button>
         ${chips.join("")}${open}
@@ -957,7 +1046,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const targetControl =
       working.ruleId === undefined
         ? `<select data-logic-target aria-label="${esc(targetWord)}"><option value="">${esc(this.text("logic.editor.choose"))}</option>${targets
-            .map((entry) => `<option value="${esc(entry.id)}"${entry.id === working.componentId ? " selected" : ""}>${esc(entry.label)}</option>`)
+            .map(
+              (entry) =>
+                `<option value="${esc(entry.id)}"${entry.id === working.componentId ? " selected" : ""}>${esc(entry.label)}</option>`
+            )
             .join("")}</select>`
         : `<span class="ref-chip token--field field-pick">${esc(fieldLabel)}</span>`;
     const lead = head.lead;
@@ -970,7 +1062,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
                 `<button type="button" class="menu-item" role="menuitemradio" aria-checked="${choice.value === working.run}" data-logic-run="${choice.value}"><strong>${esc(this.text(choice.label))}</strong><span>${esc(this.text(choice.hint))}</span></button>`
             ).join("")}</div>
           </div>`;
-    const secretNote = working.run === "server-secret" ? `<p class="note" data-tone="warning" data-logic-secret-note>${esc(this.text("run.secret.note"))}</p>` : "";
+    const secretNote =
+      working.run === "server-secret"
+        ? `<p class="note" data-tone="warning" data-logic-secret-note>${esc(this.text("run.secret.note"))}</p>`
+        : "";
     const paper =
       working.kind === "show" || working.kind === "hide" || isStep
         ? `<label class="choice paper-choice"><input type="checkbox" data-logic-paper${working.paper ? " checked" : ""}> ${esc(this.text("logic.editor.paper"))}</label>`
@@ -1055,7 +1150,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (journey && from >= 0) {
       for (const page of journey.pages.slice(from + 1)) {
         if (page.firstOfId) {
-          choices.push({ value: page.id, label: page.exit ? this.text("logic.editor.exitStep", { step: page.label }) : page.label });
+          choices.push({
+            value: page.id,
+            label: page.exit ? this.text("logic.editor.exitStep", { step: page.label }) : page.label
+          });
         }
       }
     }
@@ -1079,7 +1177,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
         })
         .join("");
     return model.journeys
-      .map((journey) => (several ? `<optgroup label="${esc(journey.label)}">${options(journey)}</optgroup>` : options(journey)))
+      .map((journey) =>
+        several ? `<optgroup label="${esc(journey.label)}">${options(journey)}</optgroup>` : options(journey)
+      )
       .join("");
   }
 
@@ -1114,7 +1214,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       category = "other";
     }
     const key = `logic.order.ordinal.${category}`;
-    return this.text((Object.prototype.hasOwnProperty.call(LOGIC_EN, key) ? key : "logic.order.ordinal.other") as BuilderTextKey, { n });
+    return this.text(
+      (Object.prototype.hasOwnProperty.call(LOGIC_EN, key) ? key : "logic.order.ordinal.other") as BuilderTextKey,
+      { n }
+    );
   }
 
   private routeEditorHtml(model: LogicModel, working: Working, route: WorkingRoute): string {
@@ -1128,7 +1231,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       : `<select data-logic-from aria-label="${esc(fromWord)}"><option value="">${esc(this.text("logic.editor.choose"))}</option>${this.routeFromChoices(model)}</select>`;
     const targets = route.pageId === "" ? [] : this.routeTargets(model, route);
     const toControl = `<select data-logic-to aria-label="${esc(toWord)}"${route.pageId === "" ? " disabled" : ""}><option value="">${esc(this.text("logic.editor.choose"))}</option>${targets
-      .map((entry) => `<option value="${esc(entry.value)}"${entry.value === route.to ? " selected" : ""}>${esc(entry.label)}</option>`)
+      .map(
+        (entry) =>
+          `<option value="${esc(entry.value)}"${entry.value === route.to ? " selected" : ""}>${esc(entry.label)}</option>`
+      )
       .join("")}</select>`;
     return `<section class="logic-editor card-stack" aria-labelledby="editor-title" data-logic-editor data-logic-kind="route">
         <div class="card editor-section editor-head">
@@ -1181,7 +1287,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     return `<p class="card pins-line" data-logic-pins>
         <span class="row-label">${esc(this.text("logic.pins.label"))}</span>
         ${pins
-          .map((pin) => `<button type="button" class="chip chip--pin" data-logic-open-test="${esc(pin.id)}" title="${esc(this.text("logic.pins.open", { name: pin.name }))}">${esc(pin.name)}</button>`)
+          .map(
+            (pin) =>
+              `<button type="button" class="chip chip--pin" data-logic-open-test="${esc(pin.id)}" title="${esc(this.text("logic.pins.open", { name: pin.name }))}">${esc(pin.name)}</button>`
+          )
           .join("")}
       </p>`;
   }
@@ -1194,7 +1303,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (working.kind !== "validate") {
       return "";
     }
-    const fallback = defaultValidationMessage("rule", this.ctrl?.currentLocale() ?? "en", { translations: this.ctrl?.translations() }) ?? "";
+    const fallback =
+      defaultValidationMessage("rule", this.ctrl?.currentLocale() ?? "en", {
+        translations: this.ctrl?.translations()
+      }) ?? "";
     return `<div class="field message-row">
           <label for="logic-message">${esc(this.text("logic.editor.message"))}</label>
           <input type="text" id="logic-message" data-logic-message value="${esc(working.message)}" aria-describedby="logic-message-hint">
@@ -1247,7 +1359,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       }
       return examples.length === 0 ? "" : this.tryOneRowHtml(examples);
     }
-    const choice = fields.find((field) => (field.kind === "choice" || field.kind === "flags" || field.kind === "list") && field.options.length > 0);
+    const choice = fields.find(
+      (field) =>
+        (field.kind === "choice" || field.kind === "flags" || field.kind === "list") && field.options.length > 0
+    );
     if (choice) {
       examples.push(`${feelName(choice.path)} = ${JSON.stringify(choice.options[0]!.value)}`);
     }
@@ -1268,7 +1383,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
 
   private tryOneRowHtml(examples: string[]): string {
     return `<div class="try-one"><span class="muted small">${esc(this.text("editor.tryOne"))}</span>${examples
-      .map((formula) => `<button type="button" class="try-chip" data-logic-try-one="${esc(formula)}">${esc(formula)}</button>`)
+      .map(
+        (formula) =>
+          `<button type="button" class="try-chip" data-logic-try-one="${esc(formula)}">${esc(formula)}</button>`
+      )
       .join("")}</div>`;
   }
 
@@ -1282,7 +1400,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const expression = this.workingExpression();
     if (working.route) {
       const destination = this.model ? this.routeToLabel(this.model, working.route) : undefined;
-      return sentenceHtml(words.routeSentence(destination, expression.ok ? expression.expression : undefined, working.text));
+      return sentenceHtml(
+        words.routeSentence(destination, expression.ok ? expression.expression : undefined, working.text)
+      );
     }
     const tokens = words.ruleSentence({
       componentId: working.componentId,
@@ -1321,7 +1441,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     return { signature: `${read.map((field) => field.path).join("|")}|${clock}`, read, clock };
   }
 
-  private tryItHtml(working: Working, known?: { signature: string; read: FormulaField[]; clock: boolean } | undefined): string {
+  private tryItHtml(
+    working: Working,
+    known?: { signature: string; read: FormulaField[]; clock: boolean } | undefined
+  ): string {
     const computed = known ?? this.trySignatureOf(working);
     if (!computed) {
       this.trySignature = "";
@@ -1350,7 +1473,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
         }
         if (field.options.length > 0) {
           return `<label class="field"><span class="field-label">${esc(field.label)}</span><select data-logic-try="${esc(id)}"><option value=""></option>${field.options
-            .map((option) => `<option value="${esc(option.value)}"${value === option.value ? " selected" : ""}>${esc(option.label)}</option>`)
+            .map(
+              (option) =>
+                `<option value="${esc(option.value)}"${value === option.value ? " selected" : ""}>${esc(option.label)}</option>`
+            )
             .join("")}</select></label>`;
         }
         const type = field.kind === "date" ? "date" : "text";
@@ -1392,7 +1518,11 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const out: FormulaField[] = [];
     for (const path of expressionReads(expression)) {
       const field = fields.find(
-        (entry) => entry.path === path || entry.componentId === path || path.startsWith(entry.path + ".") || (entry.componentId !== undefined && path.startsWith(entry.componentId + "."))
+        (entry) =>
+          entry.path === path ||
+          entry.componentId === path ||
+          path.startsWith(entry.path + ".") ||
+          (entry.componentId !== undefined && path.startsWith(entry.componentId + "."))
       );
       if (field && !out.includes(field)) {
         out.push(field);
@@ -1458,7 +1588,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
         outcome = this.text(state?.visible === false ? "try.hidden" : "try.shown", { field: label });
         break;
       case "require":
-        outcome = this.text(runtime.requiredMap().get(working.componentId) ? "try.required" : "try.notRequired", { field: label });
+        outcome = this.text(runtime.requiredMap().get(working.componentId) ? "try.required" : "try.notRequired", {
+          field: label
+        });
         break;
       case "validate": {
         // As the form judges it: an empty answer is never checked; otherwise the fold's verdict.
@@ -1468,7 +1600,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
         if (empty) {
           outcome = this.text("try.unchecked", { field: label });
         } else if (runtime.invalidMap()[working.componentId] === true) {
-          const message = working.message.trim() || defaultValidationMessage("rule", controller.currentLocale(), { translations: controller.translations() }) || "";
+          const message =
+            working.message.trim() ||
+            defaultValidationMessage("rule", controller.currentLocale(), { translations: controller.translations() }) ||
+            "";
           outcome = this.text("try.refused", { field: label, message });
         } else {
           outcome = this.text("try.accepted", { field: label });
@@ -1514,7 +1649,11 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       return "";
     }
     const slot = Object.keys(root.children ?? {})[0] ?? "content";
-    const probe: ComponentNode = { id: ROUTE_PROBE_ID, type: "text", rules: { visibleWhen: expression } } as unknown as ComponentNode;
+    const probe: ComponentNode = {
+      id: ROUTE_PROBE_ID,
+      type: "text",
+      rules: { visibleWhen: expression }
+    } as unknown as ComponentNode;
     root.children = { ...(root.children ?? {}), [slot]: [...(root.children?.[slot] ?? []), probe] };
     const functions = this.pluginFunctions();
     let runtime: BuilderPreviewRuntime;
@@ -1522,7 +1661,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       runtime = new BuilderPreviewRuntime(root, {
         locale: controller.currentLocale(),
         ...(controller.translations() !== undefined ? { translations: controller.translations() } : {}),
-        ...(controller.translationCatalog() !== undefined ? { translationCatalog: controller.translationCatalog() } : {}),
+        ...(controller.translationCatalog() !== undefined
+          ? { translationCatalog: controller.translationCatalog() }
+          : {}),
         today: this.tryToday,
         signatures: this.signatures(),
         ...(functions !== undefined ? { functions } : {})
@@ -1543,29 +1684,38 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const taken = runtime.effectiveStatesMap().get(ROUTE_PROBE_ID)?.visible === true;
     const target = (this.model ? this.routeToLabel(this.model, route) : undefined) ?? "…";
     const later = this.tryFields(expression).filter((field) => !reads(field.componentId ?? field.path));
-    const note = later.length > 0 ? `<span class="muted small" data-logic-try-later>${esc(this.text("try.route.later", { fields: later.map((field) => field.label).join(", ") }))}</span>` : "";
+    const note =
+      later.length > 0
+        ? `<span class="muted small" data-logic-try-later>${esc(this.text("try.route.later", { fields: later.map((field) => field.label).join(", ") }))}</span>`
+        : "";
     return `${TICK_SVG}<span>${esc(this.text(taken ? "try.route.taken" : "try.route.notTaken", { target }))}</span><span class="word side">${esc(this.text("try.bothSides"))}</span>${note}`;
   }
 
   private promptHtml(controller: BuilderController): string {
     const held = controller.unsavedChangesPrompt();
     if (held?.external?.id === GUARD_ID) {
-      return unsavedChangesPromptHtml({
-        componentId: held.external.id,
-        label: held.external.label,
-        action: held.action,
-        blocked: held.external.blocked,
-        ...(this.workingProblem() ? { problems: [this.workingProblem()!] } : {})
-      }, this.textOptions());
+      return unsavedChangesPromptHtml(
+        {
+          componentId: held.external.id,
+          label: held.external.label,
+          action: held.action,
+          blocked: held.external.blocked,
+          ...(this.workingProblem() ? { problems: [this.workingProblem()!] } : {})
+        },
+        this.textOptions()
+      );
     }
     if (this.heldSwitch) {
-      return unsavedChangesPromptHtml({
-        componentId: this.working?.componentId ?? GUARD_ID,
-        label: this.workingLabel(),
-        action: "select",
-        blocked: this.workingProblem() !== undefined,
-        ...(this.workingProblem() ? { problems: [this.workingProblem()!] } : {})
-      }, this.textOptions());
+      return unsavedChangesPromptHtml(
+        {
+          componentId: this.working?.componentId ?? GUARD_ID,
+          label: this.workingLabel(),
+          action: "select",
+          blocked: this.workingProblem() !== undefined,
+          ...(this.workingProblem() ? { problems: [this.workingProblem()!] } : {})
+        },
+        this.textOptions()
+      );
     }
     return "";
   }
@@ -1584,7 +1734,12 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       return memo.fields;
     }
     const labels = this.treeLabels();
-    const fields = formulaFieldsOf(controller.snapshot(), { labelOf: (id) => labels.get(id), locale, translations: controller.translations(), translationCatalog: controller.translationCatalog() });
+    const fields = formulaFieldsOf(controller.snapshot(), {
+      labelOf: (id) => labels.get(id),
+      locale,
+      translations: controller.translations(),
+      translationCatalog: controller.translationCatalog()
+    });
     this.fieldsMemo = { stamp: this.changeStamp, ctrl: controller, locale, fields };
     return fields;
   }
@@ -1609,7 +1764,11 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
 
   private signatures(): FormulaFunctionSignature[] {
     const source = this.functionSource;
-    return formulaSignatures(source !== undefined && !Array.isArray(source) && "signatures" in source ? (source as { signatures(): FormulaFunctionSignature[] }) : undefined);
+    return formulaSignatures(
+      source !== undefined && !Array.isArray(source) && "signatures" in source
+        ? (source as { signatures(): FormulaFunctionSignature[] })
+        : undefined
+    );
   }
 
   private snippets(): FormulaSnippet[] {
@@ -1701,7 +1860,11 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
         const box = textarea.contentDom as HTMLTextAreaElement;
         const focused = textarea.hasFocus;
         const caret = box.selectionStart;
-        const options = { ...this.editorOptions(working), text: textarea.getText(), condition: !VALUE_KINDS.has(working.kind) };
+        const options = {
+          ...this.editorOptions(working),
+          text: textarea.getText(),
+          condition: !VALUE_KINDS.has(working.kind)
+        };
         if (this.referenceHrefValue !== undefined) {
           (options as { referenceHref?: string }).referenceHref = this.referenceHrefValue;
         }
@@ -1753,7 +1916,13 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     // A Go to rule the Journeys mode writes: its own parts, and no field of the form.
     const route: WorkingRoute | undefined =
       rule.kind === "route" && rule.editable && rule.source.mode === "journeys"
-        ? { journeyId: rule.source.journeyId, pageId: rule.source.pageId, to: rule.target.id, openedTo: rule.target.id, routeIndex: rule.source.routeIndex }
+        ? {
+            journeyId: rule.source.journeyId,
+            pageId: rule.source.pageId,
+            to: rule.target.id,
+            openedTo: rule.target.id,
+            routeIndex: rule.source.routeIndex
+          }
         : undefined;
     const working: Working = {
       ruleId: rule.id,
@@ -1797,7 +1966,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       }
       return;
     }
-    this.requestOpen(() => this.openNew("route", { journeyId: request.journeyId, pageId: request.pageId, to: request.to }));
+    this.requestOpen(() =>
+      this.openNew("route", { journeyId: request.journeyId, pageId: request.pageId, to: request.to })
+    );
   }
 
   private openNew(kind: LogicRuleKind, preset?: { journeyId: string; pageId: string; to: string }): void {
@@ -1806,7 +1977,13 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const only = this.model?.journeys.length === 1 ? this.model.journeys[0]!.id : "";
     const route: WorkingRoute | undefined =
       kind === "route"
-        ? { journeyId: preset?.journeyId ?? only, pageId: preset?.pageId ?? "", to: preset?.to ?? "", openedTo: "", routeIndex: undefined }
+        ? {
+            journeyId: preset?.journeyId ?? only,
+            pageId: preset?.pageId ?? "",
+            to: preset?.to ?? "",
+            openedTo: "",
+            routeIndex: undefined
+          }
         : undefined;
     const working: Working = {
       ruleId: undefined,
@@ -1825,7 +2002,12 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       ...(route ? { route } : {})
     };
     // A new Go to rule from the map arrives with its step and target chosen: that is unsaved work, so the baseline is the blank rule.
-    working.baseline = this.serialize({ ...working, kind, componentId: undefined, ...(route ? { route: { ...route, journeyId: only, pageId: "", to: "" } } : {}) });
+    working.baseline = this.serialize({
+      ...working,
+      kind,
+      componentId: undefined,
+      ...(route ? { route: { ...route, journeyId: only, pageId: "", to: "" } } : {})
+    });
     this.working = working;
     this.dropEditor();
     this.runMenuOpen = false;
@@ -1876,7 +2058,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       return { ok: true, expression: undefined };
     }
     if (!state.parsed.ok) {
-      return { ok: false, error: state.problems.find((problem) => problem.kind === "parse")?.message ?? state.parsed.message };
+      return {
+        ok: false,
+        error: state.problems.find((problem) => problem.kind === "parse")?.message ?? state.parsed.message
+      };
     }
     const expression = state.parsed.expression;
     if (expression !== undefined && NEGATED_KINDS.has(working.kind)) {
@@ -1895,7 +2080,11 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       return this.routeProblem(working.route);
     }
     if (!working.componentId) {
-      return this.text(working.kind === "show-step" || working.kind === "hide-step" ? "logic.problem.chooseStep" : "logic.problem.chooseField");
+      return this.text(
+        working.kind === "show-step" || working.kind === "hide-step"
+          ? "logic.problem.chooseStep"
+          : "logic.problem.chooseField"
+      );
     }
     const expression = this.workingExpression();
     if (!expression.ok) {
@@ -1930,7 +2119,13 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     const replaced = this.replacedRule();
     if (replaced !== undefined) {
-      return { severity: "warning", text: this.text("logic.problem.replaces", { field: replaced.target.label, rule: sentenceText(replaced.sentence) }) };
+      return {
+        severity: "warning",
+        text: this.text("logic.problem.replaces", {
+          field: replaced.target.label,
+          rule: sentenceText(replaced.sentence)
+        })
+      };
     }
     const warning = this.currentState()?.problems.find((entry) => entry.kind === "unknownField");
     return warning ? { severity: "warning", text: warning.message } : undefined;
@@ -1960,7 +2155,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     const head = this.kindWords(working.kind).label;
     if (working.route) {
-      return working.route.pageId !== "" && this.model ? `${head}: ${this.routeFromLabel(this.model, working.route)}` : head;
+      return working.route.pageId !== "" && this.model
+        ? `${head}: ${this.routeFromLabel(this.model, working.route)}`
+        : head;
     }
     return working.componentId ? `${head}: ${this.labelOf(working.componentId)}` : head;
   }
@@ -1986,11 +2183,19 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     const stored = this.storedText(working);
     const value: unknown =
-      stored === "" ? undefined : working.run === "both" || BROWSER_ONLY_KEYS.has(working.ruleKey) ? stored : { formula: stored, run: working.run };
+      stored === ""
+        ? undefined
+        : working.run === "both" || BROWSER_ONLY_KEYS.has(working.ruleKey)
+          ? stored
+          : { formula: stored, run: working.run };
     const edits: Array<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" }> = [];
     // The rule itself is written only when its text or run scope changed (or it is new): an
     // untouched rule stays byte-for-byte.
-    if (working.ruleId === undefined || working.text.trim() !== working.openedText.trim() || working.run !== working.openedRun) {
+    if (
+      working.ruleId === undefined ||
+      working.text.trim() !== working.openedText.trim() ||
+      working.run !== working.openedRun
+    ) {
       edits.push({ componentId: working.componentId, propertyPath: working.ruleKey, value, target: "rules" });
     }
     // A check's words: `messages.rule`, a string in the form's default language. Its
@@ -1999,10 +2204,16 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     // with it. Same undo step as the rule.
     if (working.kind === "validate" && value !== undefined && working.message.trim() !== working.openedMessage.trim()) {
       const words = working.message.trim();
-      edits.push({ componentId: working.componentId, propertyPath: "messages.rule", value: words === "" ? undefined : words });
+      edits.push({
+        componentId: working.componentId,
+        propertyPath: "messages.rule",
+        value: words === "" ? undefined : words
+      });
     }
     if (working.kind === "show" || working.kind === "hide") {
-      const storedBehavior = (findNode(controller.snapshot(), working.componentId)?.configuration as Record<string, unknown> | undefined)?.hiddenValueBehavior;
+      const storedBehavior = (
+        findNode(controller.snapshot(), working.componentId)?.configuration as Record<string, unknown> | undefined
+      )?.hiddenValueBehavior;
       // The same key the inspector's "When hidden" writes, and like it only for a choice other than the default.
       const next = working.hidden === this.hiddenDefaultOf(working.componentId) ? undefined : working.hidden;
       if (storedBehavior !== next) {
@@ -2011,15 +2222,25 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     // On paper: printed always while the rule hides it, with the rule's own words as
     // its note the first time; a note the author has since reworded is kept.
-    if (working.kind === "show" || working.kind === "hide" || working.kind === "show-step" || working.kind === "hide-step") {
+    if (
+      working.kind === "show" ||
+      working.kind === "hide" ||
+      working.kind === "show-step" ||
+      working.kind === "hide-step"
+    ) {
       const wasPaper = this.printShowOf(working.componentId) === "always";
       if (working.paper && !wasPaper) {
         edits.push({ componentId: working.componentId, propertyPath: "print.show", value: "always" });
-        const configuration = findNode(controller.snapshot(), working.componentId)?.configuration as Record<string, unknown> | undefined;
+        const configuration = findNode(controller.snapshot(), working.componentId)?.configuration as
+          Record<string, unknown> | undefined;
         const existing = (configuration?.print as Record<string, unknown> | undefined)?.note;
         if (existing === undefined && expression.expression && this.words) {
           const words = sentenceText(this.words.conditionSentence(expression.expression));
-          edits.push({ componentId: working.componentId, propertyPath: "print.note", value: this.text("logic.paper.note", { condition: words }) });
+          edits.push({
+            componentId: working.componentId,
+            propertyPath: "print.note",
+            value: this.text("logic.paper.note", { condition: words })
+          });
         }
       } else if (!working.paper && wasPaper) {
         edits.push({ componentId: working.componentId, propertyPath: "print.show", value: undefined });
@@ -2033,7 +2254,12 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       working.openedRun = working.run;
       working.openedMessage = working.message;
       working.baseline = this.serialize(working);
-      if (working.kind === "show" || working.kind === "hide" || working.kind === "show-step" || working.kind === "hide-step") {
+      if (
+        working.kind === "show" ||
+        working.kind === "hide" ||
+        working.kind === "show-step" ||
+        working.kind === "hide-step"
+      ) {
         this.authoredKinds.set(ruleId, { kind: working.kind, stored });
         this.authoredStamp += 1;
       }
@@ -2063,7 +2289,12 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     }
     const stored = this.storedText(working);
     if (working.ruleId === undefined) {
-      const ref = host.create({ journeyId: route.journeyId, pageId: route.pageId, to: route.to, ...(stored !== "" ? { when: stored } : {}) });
+      const ref = host.create({
+        journeyId: route.journeyId,
+        pageId: route.pageId,
+        to: route.to,
+        ...(stored !== "" ? { when: stored } : {})
+      });
       if (!ref) {
         return refuse(this.text("logic.problem.notWritten"));
       }
@@ -2145,7 +2376,15 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     route.routeIndex = moved.routeIndex;
     working.ruleId = routeRuleId(moved);
     this.changeStamp += 1;
-    this.announce(this.text("logic.announce.moved", { position: this.ordinal(moved.routeIndex + 1), total: this.model?.journeys.find((journey) => journey.id === route.journeyId)?.pages.find((page) => page.id === route.pageId)?.routes ?? 0 }));
+    this.announce(
+      this.text("logic.announce.moved", {
+        position: this.ordinal(moved.routeIndex + 1),
+        total:
+          this.model?.journeys
+            .find((journey) => journey.id === route.journeyId)
+            ?.pages.find((page) => page.id === route.pageId)?.routes ?? 0
+      })
+    );
     this.paint();
     this.root.querySelector<HTMLElement>(`[data-logic-move="${delta}"]:not([disabled])`)?.focus();
   }
@@ -2201,8 +2440,15 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       { componentId, propertyPath: working.ruleKey, value: undefined, target: "rules" }
     ];
     // A check's words go with it, in the same undo step.
-    const messages = this.ctrl ? (findNode(this.ctrl.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)?.messages : undefined;
-    if (working.kind === "validate" && messages && typeof messages === "object" && (messages as Record<string, unknown>).rule !== undefined) {
+    const messages = this.ctrl
+      ? (findNode(this.ctrl.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)?.messages
+      : undefined;
+    if (
+      working.kind === "validate" &&
+      messages &&
+      typeof messages === "object" &&
+      (messages as Record<string, unknown>).rule !== undefined
+    ) {
       edits.push({ componentId, propertyPath: "messages.rule", value: undefined });
     }
     this.ctrl?.setProperties(edits);
@@ -2286,8 +2532,10 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     return node ? defaultHiddenValueBehaviorFor(node.configuration) : DEFAULT_HIDDEN_VALUE_BEHAVIOR;
   }
 
-    private printShowOf(componentId: string): string | undefined {
-    const configuration = this.ctrl ? (findNode(this.ctrl.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined) : undefined;
+  private printShowOf(componentId: string): string | undefined {
+    const configuration = this.ctrl
+      ? (findNode(this.ctrl.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)
+      : undefined;
     const show = (configuration?.print as Record<string, unknown> | undefined)?.show;
     return typeof show === "string" ? show : undefined;
   }
@@ -2301,7 +2549,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     const nodes = this.allNodes().filter(({ node }) => node.id !== controller.rootId());
     // A row-count bound is a grid's alone.
     if (kind === "min-rows" || kind === "max-rows") {
-      return nodes.filter(({ node }) => node.type === DATA_GRID_COMPONENT_TYPE).map(({ node, label }) => ({ id: node.id, label }));
+      return nodes
+        .filter(({ node }) => node.type === DATA_GRID_COMPONENT_TYPE)
+        .map(({ node, label }) => ({ id: node.id, label }));
     }
     if (kind === "show-step" || kind === "hide-step") {
       return nodes.filter(({ node }) => node.type === "step").map(({ node, label }) => ({ id: node.id, label }));
@@ -2312,7 +2562,9 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     // A field inside a repeating section is left out of Validate and Require: the fold never reads
     // those rules there, so a saved check would do nothing on either side.
     const inSection = kind === "validate" || kind === "require" ? this.sectionMembers() : new Set<string>();
-    return nodes.filter(({ node }) => kernelFoldHoldsOwnAnswer(node) && !inSection.has(node.id)).map(({ node, label }) => ({ id: node.id, label }));
+    return nodes
+      .filter(({ node }) => kernelFoldHoldsOwnAnswer(node) && !inSection.has(node.id))
+      .map(({ node, label }) => ({ id: node.id, label }));
   }
 
   /** The ids of every component below a repeating section (an ancestor with a `collection`). */
@@ -2594,7 +2846,12 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
     if (!working) {
       return;
     }
-    if (working.route && type === "change" && (data.logicFrom !== undefined || data.logicTo !== undefined) && this.model) {
+    if (
+      working.route &&
+      type === "change" &&
+      (data.logicFrom !== undefined || data.logicTo !== undefined) &&
+      this.model
+    ) {
       const route = working.route;
       if (data.logicFrom !== undefined) {
         const picked = parseRouteKey(target.value);
@@ -2622,14 +2879,21 @@ export class DatumBuilderLogicElement extends HTMLElementBase {
       }
       working.componentId = componentId;
       if (componentId) {
-        const stored = (findNode(this.ctrl!.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)?.hiddenValueBehavior;
+        const stored = (
+          findNode(this.ctrl!.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined
+        )?.hiddenValueBehavior;
         working.hidden = (stored as HiddenValueBehavior | undefined) ?? this.hiddenDefaultOf(componentId);
         if (working.kind === "validate" && working.message.trim() === working.openedMessage.trim()) {
           // The field's stored words are what a save would replace, so the box starts from them.
           // Words the author already typed are theirs: only an untouched box is seeded.
           const cleanBefore = !this.dirtyBeyondTarget();
-          const messages = (findNode(this.ctrl!.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined)?.messages;
-          const storedWords = messages && typeof messages === "object" && !Array.isArray(messages) ? (messages as Record<string, unknown>).rule : undefined;
+          const messages = (
+            findNode(this.ctrl!.snapshot(), componentId)?.configuration as Record<string, unknown> | undefined
+          )?.messages;
+          const storedWords =
+            messages && typeof messages === "object" && !Array.isArray(messages)
+              ? (messages as Record<string, unknown>).rule
+              : undefined;
           const words = typeof storedWords === "string" ? storedWords : "";
           working.message = words;
           working.openedMessage = words;
@@ -2883,7 +3147,11 @@ function balanced(text: string): boolean {
 
 /** The sentence as one string: the tokens carry their own spaces (logic-model.ts). */
 function sentenceText(tokens: readonly LogicToken[]): string {
-  return tokens.map((token) => token.text).join("").replace(/\s+/g, " ").trim();
+  return tokens
+    .map((token) => token.text)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**

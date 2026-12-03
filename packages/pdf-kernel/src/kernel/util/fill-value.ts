@@ -2,7 +2,14 @@
 import type { PdfFillValue } from "@argusvane/datum-engine/render";
 
 export function truthy(value: PdfFillValue): boolean {
-  return value === true || value === "true" || value === "on" || value === "yes" || (typeof value === "string" && value.trim() !== "" && value !== "false" && value !== "off" && value !== "no") || (Array.isArray(value) && value.length > 0);
+  return (
+    value === true ||
+    value === "true" ||
+    value === "on" ||
+    value === "yes" ||
+    (typeof value === "string" && value.trim() !== "" && value !== "false" && value !== "off" && value !== "no") ||
+    (Array.isArray(value) && value.length > 0)
+  );
 }
 
 export function asText(value: PdfFillValue): string {

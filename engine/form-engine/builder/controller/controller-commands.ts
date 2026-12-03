@@ -24,7 +24,11 @@ export class DraftRulesCommand implements BuilderCommand {
 
   constructor(
     private readonly drafts: ReadonlyMap<string, ComponentDraft>,
-    private readonly changes: ReadonlyArray<{ id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }>
+    private readonly changes: ReadonlyArray<{
+      id: string;
+      before: ComponentRules | undefined;
+      after: ComponentRules | undefined;
+    }>
   ) {}
 
   public execute(): void {
@@ -135,7 +139,11 @@ export function renameNodeCommand(tree: ComponentTree, from: string, to: string)
  * each list back as it was. `undefined` when no section lists one.
  */
 export function rowFieldsCommand(tree: ComponentTree, ids: ReadonlySet<string>): BuilderCommand | undefined {
-  const changes = rowFieldsWithout(tree.getRoot(), ids).map(({ holder, kept }) => ({ id: holder.id, before: [...holder.collection!.itemFields!], after: kept }));
+  const changes = rowFieldsWithout(tree.getRoot(), ids).map(({ holder, kept }) => ({
+    id: holder.id,
+    before: [...holder.collection!.itemFields!],
+    after: kept
+  }));
   if (changes.length === 0) {
     return undefined;
   }

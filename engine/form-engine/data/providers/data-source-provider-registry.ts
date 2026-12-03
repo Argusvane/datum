@@ -15,22 +15,13 @@ export class DataSourceProviderRegistry {
    * `environments` list excludes it is rejected — client and server runtimes pass their
    * own environment so a server-only provider cannot be reached from the browser.
    */
-  public resolve(
-    providerId: string,
-    environment?: DataSourceContext["environment"]
-  ): DataSourceProvider {
+  public resolve(providerId: string, environment?: DataSourceContext["environment"]): DataSourceProvider {
     const provider = this.providers.get(providerId);
     if (!provider) {
       throw new Error(`Data source provider not found: ${providerId}`);
     }
-    if (
-      environment &&
-      provider.environments &&
-      !provider.environments.includes(environment)
-    ) {
-      throw new Error(
-        `No data source provider "${providerId}" is available in the ${environment} environment`
-      );
+    if (environment && provider.environments && !provider.environments.includes(environment)) {
+      throw new Error(`No data source provider "${providerId}" is available in the ${environment} environment`);
     }
     return provider;
   }

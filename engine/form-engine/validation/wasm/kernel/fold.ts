@@ -30,12 +30,22 @@ import {
 } from "../../../core/state/submittable-fold.js";
 import type { JourneyOwnership } from "../../../core/journey/journey-types.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { kernelExprReadPaths, kernelExprReadsClock, kernelEvaluateExpression, type RuleEvaluationContext } from "../../../rules/evaluator/evaluator.js";
+import {
+  kernelExprReadPaths,
+  kernelExprReadsClock,
+  kernelEvaluateExpression,
+  type RuleEvaluationContext
+} from "../../../rules/evaluator/evaluator.js";
 import type { Expression } from "../../../core/expressions/expression.js";
 import type { Journey } from "../../../core/schema/journey.js";
 // The path engine is read here alone among the kernel's readings ({@link kernelFoldSubmission},
 // which hands the browser-free fold its path and placements, and the clock pages of a journey).
-import { journeyOwnership, journeyPath, journeyPlacements, journeyRuleTree } from "../../../core/journey/journey-path.js";
+import {
+  journeyOwnership,
+  journeyPath,
+  journeyPlacements,
+  journeyRuleTree
+} from "../../../core/journey/journey-path.js";
 import { kernelRuleRunsOn, kernelTreeReadsRow, kernelRuleRun } from "../../../core/expressions/compile.js";
 import type { EffectiveNodeState } from "../../../core/state/effective-state.js";
 import {
@@ -193,11 +203,18 @@ export function kernelClientDerived(
         continue;
       }
       let reads = false;
-      for (const read of kernelExprReadPaths(kernelCompiledRule((node.rules as { value: unknown }).value) as Expression)) {
+      for (const read of kernelExprReadPaths(
+        kernelCompiledRule((node.rules as { value: unknown }).value) as Expression
+      )) {
         let name = read;
         if (name.startsWith("ancestor.")) {
           name = name.slice("ancestor.".length);
-        } else if (name === "component" || name.startsWith("component.") || name.startsWith("row.") || name.startsWith("host.")) {
+        } else if (
+          name === "component" ||
+          name.startsWith("component.") ||
+          name.startsWith("row.") ||
+          name.startsWith("host.")
+        ) {
           continue;
         }
         // The whole path as a key first, else its leading segment, as the evaluator reads it.
@@ -343,7 +360,17 @@ export function kernelFoldSubmission(
   function calculate(withheld: Record<string, true> | undefined, offPath: Record<string, true> | undefined) {
     const live = withheld === undefined ? answers : without(answers, withheld);
     const liveDefined = withheld === undefined ? defined : without(defined, withheld);
-    const worked = kernelRecomputeCalculations(root, keptUnread ? liveDefined : live, index, pathOf, idsByPath, evaluation, journey !== undefined, prepared, offPath);
+    const worked = kernelRecomputeCalculations(
+      root,
+      keptUnread ? liveDefined : live,
+      index,
+      pathOf,
+      idsByPath,
+      evaluation,
+      journey !== undefined,
+      prepared,
+      offPath
+    );
     let folded = worked.values;
     if (keptUnread) {
       folded = kernelRecord() as Record<string, unknown>;
@@ -359,7 +386,12 @@ export function kernelFoldSubmission(
     if (withheld !== undefined && Object.keys(withheld).length > 0) {
       const back = kernelRecord() as Record<string, unknown>;
       for (const key of Object.keys(answers)) {
-        if (kernelOwn(withheld, key) === true && answers[key] !== undefined && !Object.prototype.hasOwnProperty.call(folded, key) && kernelOwn(worked.workedOut ?? {}, key) !== true) {
+        if (
+          kernelOwn(withheld, key) === true &&
+          answers[key] !== undefined &&
+          !Object.prototype.hasOwnProperty.call(folded, key) &&
+          kernelOwn(worked.workedOut ?? {}, key) !== true
+        ) {
           back[key] = answers[key];
         } else if (Object.prototype.hasOwnProperty.call(folded, key)) {
           back[key] = folded[key];
@@ -462,7 +494,11 @@ export function kernelFoldSubmission(
       let read = false;
       const submittable = fold.submittable;
       for (const key of Object.keys(answers)) {
-        if (answers[key] !== undefined && submittable[key] === undefined && kernelDefinesKey(knownShapes, key, definedMemo, shapesMemo)) {
+        if (
+          answers[key] !== undefined &&
+          submittable[key] === undefined &&
+          kernelDefinesKey(knownShapes, key, definedMemo, shapesMemo)
+        ) {
           nextWithheld[key] = true;
           const owners = kernelOwn(idsByPath, key);
           // An entry's answer is read by a calculation that names its section.
@@ -512,7 +548,14 @@ export function kernelFoldSubmission(
   }
   // A visibility this side cannot replay may be hiding the field in the browser: the server never
   // demands an answer the browser may have hidden. Edits `fold.required`.
-  const visibilitySkipped = kernelFoldRelaxUnreplayable(index.order, index.nodeById, index.parentOf, fold.required, today, evaluation !== undefined && evaluation.hostContext !== undefined);
+  const visibilitySkipped = kernelFoldRelaxUnreplayable(
+    index.order,
+    index.nodeById,
+    index.parentOf,
+    fold.required,
+    today,
+    evaluation !== undefined && evaluation.hostContext !== undefined
+  );
   const requiredByRule: string[] = [];
   for (const id of Object.keys(fold.required)) {
     const node = kernelOwn(index.nodeById, id);
@@ -534,7 +577,16 @@ export function kernelFoldSubmission(
     const inSection = node.collection !== undefined || kernelFoldInSection(id, index.nodeById, index.parentOf);
     let clock = false;
     let server = false;
-    for (const key of ["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen", "validWhen", "value", "minRows", "maxRows"]) {
+    for (const key of [
+      "visibleWhen",
+      "enabledWhen",
+      "readonlyWhen",
+      "requiredWhen",
+      "validWhen",
+      "value",
+      "minRows",
+      "maxRows"
+    ]) {
       const source = kernelOwn(node.rules as Record<string, unknown>, key);
       const expression = source ? kernelCompiledRule(source) : undefined;
       if (expression === undefined || !kernelRuleRunsOn(source, key, "server")) {
@@ -554,7 +606,17 @@ export function kernelFoldSubmission(
         clock = true;
       }
       const run = kernelRuleRun(source);
-      if ((run === "server" || run === "server-secret") && !kernelRuleSkipped(source, expression, key, "server", today, evaluation !== undefined && evaluation.hostContext !== undefined)) {
+      if (
+        (run === "server" || run === "server-secret") &&
+        !kernelRuleSkipped(
+          source,
+          expression,
+          key,
+          "server",
+          today,
+          evaluation !== undefined && evaluation.hostContext !== undefined
+        )
+      ) {
         server = true;
       }
     }
@@ -618,7 +680,12 @@ export function kernelIsPresentationNode(entry: unknown): boolean {
     }
     const configuration = node.configuration;
     if (node.type === "journey-field") {
-      if (!isRecord(configuration) || typeof configuration.componentId !== "string" || configuration.componentId === "" || node.children !== undefined) {
+      if (
+        !isRecord(configuration) ||
+        typeof configuration.componentId !== "string" ||
+        configuration.componentId === "" ||
+        node.children !== undefined
+      ) {
         return false;
       }
       continue;
@@ -626,10 +693,17 @@ export function kernelIsPresentationNode(entry: unknown): boolean {
     if (typeof node.id !== "string" || node.id === "") {
       return false;
     }
-    if ((configuration !== undefined && !isRecord(configuration)) || (node.rules !== undefined && !isRecord(node.rules))) {
+    if (
+      (configuration !== undefined && !isRecord(configuration)) ||
+      (node.rules !== undefined && !isRecord(node.rules))
+    ) {
       return false;
     }
-    if (isRecord(configuration) && configuration.fills !== undefined && (typeof configuration.fills !== "string" || configuration.fills === "")) {
+    if (
+      isRecord(configuration) &&
+      configuration.fills !== undefined &&
+      (typeof configuration.fills !== "string" || configuration.fills === "")
+    ) {
       return false;
     }
     if (node.type === "journey-value") {
@@ -695,7 +769,11 @@ export function kernelIsJourney(value: unknown): value is Journey {
     if (!isRecord(entry)) {
       return false;
     }
-    return typeof entry.kind === "string" || typeof entry.formula === "string" || (isRecord(entry.expression) && typeof entry.expression.kind === "string");
+    return (
+      typeof entry.kind === "string" ||
+      typeof entry.formula === "string" ||
+      (isRecord(entry.expression) && typeof entry.expression.kind === "string")
+    );
   }
   function validationHolds(entry: unknown, allowEnd: boolean): boolean {
     if (entry === undefined) {
@@ -841,9 +919,19 @@ export function kernelErrorPassesFold(
   if (!state.runValidation) {
     return (
       error.stage === "field-constraints" &&
-      ["minLength", "maxLength", "pattern", "maxFileSize", "fileType", "number", "date", "text", "file", "fileSize", "file.sizeMismatch"].indexOf(
-        code
-      ) >= 0 &&
+      [
+        "minLength",
+        "maxLength",
+        "pattern",
+        "maxFileSize",
+        "fileType",
+        "number",
+        "date",
+        "text",
+        "file",
+        "fileSize",
+        "file.sizeMismatch"
+      ].indexOf(code) >= 0 &&
       state.submitValue &&
       !state.clearValue
     );

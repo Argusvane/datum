@@ -74,10 +74,6 @@ describe("component editor context", () => {
     ctx.remove("placeholder");
 
     expect(editor.canUndo()).toBe(true);
-    expect(events).toEqual([
-      "execute:SET_PROPERTY",
-      "execute:REPLACE_CONFIGURATION",
-      "execute:REMOVE_PROPERTY"
-    ]);
+    expect(events).toEqual(["execute:SET_PROPERTY", "execute:REPLACE_CONFIGURATION", "execute:REMOVE_PROPERTY"]);
   });
 });

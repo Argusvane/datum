@@ -89,7 +89,10 @@ export class ProgramSession {
   /** The WASM module this session started over; a heap recycle replaces it (RES-04 reads {@link moduleSwapped}). */
   private readonly moduleAtOpen: unknown = loadQuickJs();
 
-  private constructor(private readonly instance: HostInstance, public readonly abi: JsonWasmAbi) {}
+  private constructor(
+    private readonly instance: HostInstance,
+    public readonly abi: JsonWasmAbi
+  ) {}
 
   /** True once the shared QuickJS module was dropped and rebuilt since this session opened (the heap recycler fired). */
   public moduleSwapped(): boolean {
@@ -128,7 +131,10 @@ export class ProgramSession {
   private static async openWorker(options: SessionOptions): Promise<ProgramSession> {
     const module = await loadWorkerModule();
     if (module === undefined) {
-      throw new StartupError("worker_unavailable", "the Node worker host (@argusvane/datum-quickjs-wasm-host/worker) is not available in this build");
+      throw new StartupError(
+        "worker_unavailable",
+        "the Node worker host (@argusvane/datum-quickjs-wasm-host/worker) is not available in this build"
+      );
     }
     try {
       const host = await module.createQuickJsWorkerHost({
@@ -193,7 +199,10 @@ export class ProgramSession {
       const outcome = await this.instance.run(text);
       const observation = verdictFrom(outcome);
       if (observation.kind === "verdict") {
-        observation.outcome = { length: outcome.length, sha256: createHash("sha256").update(outcome, "utf8").digest("hex") };
+        observation.outcome = {
+          length: outcome.length,
+          sha256: createHash("sha256").update(outcome, "utf8").digest("hex")
+        };
       }
       return { observation, elapsedMs: this.elapsedSince(started), text: outcome };
     } catch (error) {
@@ -206,14 +215,26 @@ export class ProgramSession {
     const started = performance.now();
     try {
       if (this.instance.inspect === undefined) {
-        return { observation: { kind: "refusal", refusal: "other", code: "no_inspect", detail: "the program has no inspect entry point" }, elapsedMs: this.elapsedSince(started) };
+        return {
+          observation: {
+            kind: "refusal",
+            refusal: "other",
+            code: "no_inspect",
+            detail: "the program has no inspect entry point"
+          },
+          elapsedMs: this.elapsedSince(started)
+        };
       }
       const answer = await this.instance.inspect(text);
       let json: Json;
       try {
         json = JSON.parse(answer) as Json;
       } catch {
-        return { observation: { kind: "refusal", refusal: "malformed_response", detail: "the inspect answer is not JSON" }, elapsedMs: this.elapsedSince(started), text: answer };
+        return {
+          observation: { kind: "refusal", refusal: "malformed_response", detail: "the inspect answer is not JSON" },
+          elapsedMs: this.elapsedSince(started),
+          text: answer
+        };
       }
       return { observation: { kind: "answer", json }, elapsedMs: this.elapsedSince(started), text: answer };
     } catch (error) {
@@ -265,11 +286,17 @@ export function verdictFrom(text: string): Observation {
   if (Array.isArray(record["logs"])) {
     for (const entry of record["logs"]) {
       const log = entry as Record<string, unknown>;
-      logs.push({ level: typeof log["level"] === "string" ? log["level"] : "", message: typeof log["message"] === "string" ? log["message"] : String(log["message"]) });
+      logs.push({
+        level: typeof log["level"] === "string" ? log["level"] : "",
+        message: typeof log["message"] === "string" ? log["message"] : String(log["message"])
+      });
     }
   }
   // The host's rule: a run is accepted when nothing found has severity "error" (none means error).
-  const accepted = !errors.some((error) => error.severity === undefined || error.severity === "error" || !["warning", "info"].includes(error.severity));
+  const accepted = !errors.some(
+    (error) =>
+      error.severity === undefined || error.severity === "error" || !["warning", "info"].includes(error.severity)
+  );
   return {
     kind: "verdict",
     accepted,

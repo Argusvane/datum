@@ -29,12 +29,19 @@ describe("a data grid's row-bound formulas", () => {
   it("offers Minimum rows formula and Maximum rows formula on a dataGrid alone, as values", () => {
     const grid = applicableRuleDescriptors("dataGrid", { offersRequired: false });
     expect(grid.slice(-2).map((descriptor) => descriptor.key)).toEqual(["minRows", "maxRows"]);
-    expect(grid.slice(-2).map((descriptor) => descriptor.label)).toEqual(["Minimum rows formula", "Maximum rows formula"]);
+    expect(grid.slice(-2).map((descriptor) => descriptor.label)).toEqual([
+      "Minimum rows formula",
+      "Maximum rows formula"
+    ]);
     expect(grid.slice(-2).every((descriptor) => descriptor.kind === "value")).toBe(true);
     expect(grid.slice(-2)[0]!.description).toContain("never row.");
     expect(grid.some((descriptor) => descriptor.key === "requiredWhen")).toBe(false);
     for (const type of ["text", "panel", "form", "repeatingSection"]) {
-      expect(applicableRuleDescriptors(type).some((descriptor) => descriptor.key === "minRows" || descriptor.key === "maxRows")).toBe(false);
+      expect(
+        applicableRuleDescriptors(type).some(
+          (descriptor) => descriptor.key === "minRows" || descriptor.key === "maxRows"
+        )
+      ).toBe(false);
     }
   });
 });
@@ -56,22 +63,39 @@ describe("applicable rules", () => {
   it("leaves Required when out for a component that cannot be required, and offers everything else as before", () => {
     // A plugin's display component (a link, a notice), a group, a static block: the fold never
     // reads a `requiredWhen` there, so the tab does not promise a check that is not made.
-    const withoutRequired = applicableRuleDescriptors("gcds-link", { offersRequired: false }).map((descriptor) => descriptor.key);
-    expect(withoutRequired).toEqual(RULE_DESCRIPTORS.map((descriptor) => descriptor.key).filter((key) => key !== "requiredWhen"));
+    const withoutRequired = applicableRuleDescriptors("gcds-link", { offersRequired: false }).map(
+      (descriptor) => descriptor.key
+    );
+    expect(withoutRequired).toEqual(
+      RULE_DESCRIPTORS.map((descriptor) => descriptor.key).filter((key) => key !== "requiredWhen")
+    );
     expect(applicableRuleDescriptors("gcds-link", { offersRequired: true })).toBe(RULE_DESCRIPTORS);
     expect(applicableRuleDescriptors("gcds-link", {})).toBe(RULE_DESCRIPTORS);
     // The root's three gates are what they were, whatever the option says.
-    expect(applicableRuleDescriptors("form", { offersRequired: false }).map((descriptor) => descriptor.key)).toEqual(["visibleWhen", "enabledWhen", "readonlyWhen"]);
+    expect(applicableRuleDescriptors("form", { offersRequired: false }).map((descriptor) => descriptor.key)).toEqual([
+      "visibleWhen",
+      "enabledWhen",
+      "readonlyWhen"
+    ]);
   });
 
   it("leaves Calculated value and Default value out for a component that holds no data, alone or with Required when", () => {
-    const keys = (options: Parameters<typeof applicableRuleDescriptors>[1]): string[] => applicableRuleDescriptors("html", options).map((descriptor) => descriptor.key);
+    const keys = (options: Parameters<typeof applicableRuleDescriptors>[1]): string[] =>
+      applicableRuleDescriptors("html", options).map((descriptor) => descriptor.key);
     const all = RULE_DESCRIPTORS.map((descriptor) => descriptor.key);
     expect(keys({ holdsData: false })).toEqual(all.filter((key) => key !== "value" && key !== "defaultValue"));
-    expect(keys({ holdsData: false, offersRequired: false })).toEqual(all.filter((key) => key !== "value" && key !== "defaultValue" && key !== "requiredWhen"));
-    expect(keys({ holdsData: false, offersRequired: true })).toEqual(all.filter((key) => key !== "value" && key !== "defaultValue"));
+    expect(keys({ holdsData: false, offersRequired: false })).toEqual(
+      all.filter((key) => key !== "value" && key !== "defaultValue" && key !== "requiredWhen")
+    );
+    expect(keys({ holdsData: false, offersRequired: true })).toEqual(
+      all.filter((key) => key !== "value" && key !== "defaultValue")
+    );
     expect(applicableRuleDescriptors("text", { holdsData: true })).toBe(RULE_DESCRIPTORS);
-    expect(applicableRuleDescriptors("form", { holdsData: false }).map((descriptor) => descriptor.key)).toEqual(["visibleWhen", "enabledWhen", "readonlyWhen"]);
+    expect(applicableRuleDescriptors("form", { holdsData: false }).map((descriptor) => descriptor.key)).toEqual([
+      "visibleWhen",
+      "enabledWhen",
+      "readonlyWhen"
+    ]);
   });
 
   it("lists Valid when after Required when only where the caller offers it, and never on the root", () => {
@@ -85,7 +109,9 @@ describe("applicable rules", () => {
     // Without Required when, after the visibility rule.
     expect(keys({ offersValid: true, offersRequired: false })).toEqual(["visibleWhen", "validWhen", ...all.slice(2)]);
     expect(keys({ offersValid: true }, "form")).toEqual(["visibleWhen", "enabledWhen", "readonlyWhen"]);
-    const valid = applicableRuleDescriptors("text", { offersValid: true }).find((descriptor) => descriptor.key === "validWhen")!;
+    const valid = applicableRuleDescriptors("text", { offersValid: true }).find(
+      (descriptor) => descriptor.key === "validWhen"
+    )!;
     expect(valid.kind).toBe("condition");
     expect(valid.target).toBeUndefined();
     expect(ruleRunControl(valid)).toBe("choice");
@@ -117,9 +143,7 @@ describe("expression JSON", () => {
         right: { kind: "nope" }
       })
     ).toBe(false);
-    expect(isExpression({ kind: "call", name: "sum", args: [{ kind: "literal", value: 1 }] })).toBe(
-      true
-    );
+    expect(isExpression({ kind: "call", name: "sum", args: [{ kind: "literal", value: 1 }] })).toBe(true);
     expect(isExpression({ kind: "path", path: "" })).toBe(false);
   });
 });
@@ -139,7 +163,12 @@ describe("rule editor state", () => {
   });
 
   it("starts off with no rule, and as a formula over a stored string, read as written", () => {
-    expect(buildRuleEditorState("visibleWhen", undefined)).toMatchObject({ mode: "off", text: "", run: "both", problem: undefined });
+    expect(buildRuleEditorState("visibleWhen", undefined)).toMatchObject({
+      mode: "off",
+      text: "",
+      run: "both",
+      problem: undefined
+    });
     const state = buildRuleEditorState("visibleWhen", 'province = "QC"  or  consent');
     expect(state.mode).toBe("formula");
     expect(state.text).toBe('province = "QC"  or  consent');
@@ -155,7 +184,10 @@ describe("rule editor state", () => {
   });
 
   it("lays the panel's working copy over the draft: the mode chosen, the text typed, the problem said", () => {
-    expect(buildRuleEditorState("visibleWhen", undefined, { mode: "formula" })).toMatchObject({ mode: "formula", text: "" });
+    expect(buildRuleEditorState("visibleWhen", undefined, { mode: "formula" })).toMatchObject({
+      mode: "formula",
+      text: ""
+    });
     expect(buildRuleEditorState("visibleWhen", "a", { mode: "off" }).mode).toBe("off");
     expect(buildRuleEditorState("visibleWhen", "a", { text: "a +", problem: "Expected a value." })).toMatchObject({
       mode: "formula",
@@ -170,7 +202,15 @@ describe("rule editor state", () => {
     for (const key of ["defaultValue", "filter", "navigationGating"]) {
       expect(ruleRunControl(RULE_DESCRIPTORS.find((entry) => entry.key === key)!)).toBe("browser");
     }
-    expect(ruleRunControl({ key: "when", label: "When", description: "", kind: "condition", target: { propertyPath: "when" } })).toBe("none");
+    expect(
+      ruleRunControl({
+        key: "when",
+        label: "When",
+        description: "",
+        kind: "condition",
+        target: { propertyPath: "when" }
+      })
+    ).toBe("none");
   });
 });
 
@@ -213,7 +253,7 @@ describe("a builder mode's own rule", () => {
     expect(state.mode).toBe("formula");
     expect(state.text).toBe("contactMethod");
     expect(buildRuleEditorState(when, undefined).mode).toBe("off");
-    expect(buildRuleEditorState(when, "contactMethod = \"mail\"").text).toBe('contactMethod = "mail"');
+    expect(buildRuleEditorState(when, 'contactMethod = "mail"').text).toBe('contactMethod = "mail"');
   });
 
   it("still refuses a key the engine does not evaluate when only the key is given", () => {

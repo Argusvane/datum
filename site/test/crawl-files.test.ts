@@ -14,7 +14,15 @@ function built(): string {
   const dir = mkdtempSync(join(tmpdir(), "datum-crawl-"));
   made.push(dir);
   mkdirSync(join(dir, "docs"));
-  for (const file of ["index.html", "features.html", "404.html", "docs/index.html", "docs/introduction.html", "docs/404.html"]) writeFileSync(join(dir, file), "<!doctype html>");
+  for (const file of [
+    "index.html",
+    "features.html",
+    "404.html",
+    "docs/index.html",
+    "docs/introduction.html",
+    "docs/404.html"
+  ])
+    writeFileSync(join(dir, file), "<!doctype html>");
   return dir;
 }
 
@@ -25,7 +33,12 @@ afterAll(() => {
 describe("crawl files", () => {
   it("lists the marketing pages by file and the docs pages as clean URLs, never a 404", () => {
     const addresses = pageAddresses(built(), "https://datum.argusvane.com");
-    expect(addresses).toEqual(["https://datum.argusvane.com/features.html", "https://datum.argusvane.com/", "https://datum.argusvane.com/docs/", "https://datum.argusvane.com/docs/introduction"]);
+    expect(addresses).toEqual([
+      "https://datum.argusvane.com/features.html",
+      "https://datum.argusvane.com/",
+      "https://datum.argusvane.com/docs/",
+      "https://datum.argusvane.com/docs/introduction"
+    ]);
   });
 
   it("writes a sitemap and a robots.txt that names it", () => {
@@ -39,7 +52,12 @@ describe("crawl files", () => {
   });
 
   it("takes the site's address the way the pages' canonical links do", () => {
-    for (const env of [{}, { SITE_BASE: "/preview/" }, { SITE_URL: "https://example.org/datum/" }, { SITE_URL: " ", SITE_BASE: "/" }]) {
+    for (const env of [
+      {},
+      { SITE_BASE: "/preview/" },
+      { SITE_URL: "https://example.org/datum/" },
+      { SITE_URL: " ", SITE_BASE: "/" }
+    ]) {
       expect(siteUrlFrom(env), JSON.stringify(env)).toBe(resolveSiteUrl(env).replace(/\/+$/, ""));
     }
   });

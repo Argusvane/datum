@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { movePdfLayout } from "../form-engine/builder/pdf-designer/layout-catalog.js";
 import { PdfModeModel, seededPdfConfiguration } from "../form-engine/builder/pdf-designer/pdf-mode-model.js";
-import { PDF_DOCUMENT_COMPONENT_TYPE, type PdfGeneratedLayout, type PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
+import {
+  PDF_DOCUMENT_COMPONENT_TYPE,
+  type PdfGeneratedLayout,
+  type PdfTemplateLayout
+} from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 const FORM: ComponentNode = {
@@ -17,7 +21,12 @@ function generated(id: string, name?: string, body: ComponentNode[] = []): PdfGe
     id,
     kind: "generated",
     ...(name !== undefined ? { name } : {}),
-    root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body, header: [], footer: [] } }
+    root: {
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: {},
+      children: { body, header: [], footer: [] }
+    }
   };
 }
 
@@ -31,12 +40,18 @@ const PAPER: PdfTemplateLayout = {
 
 describe("seededPdfConfiguration", () => {
   it("keeps the declared layouts, drops unusable ones, and derives none for a form that declares none", () => {
-    const declared = seededPdfConfiguration({ pdf: { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" }, root: FORM });
+    const declared = seededPdfConfiguration({
+      pdf: { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" },
+      root: FORM
+    });
     expect(declared.configuration.layouts?.map((layout) => layout.id)).toEqual(["client", "paper"]);
     expect(declared.configuration.defaultLayoutId).toBe("paper");
     expect(declared.dropped).toBe(0);
 
-    const broken = seededPdfConfiguration({ pdf: { layouts: [generated("client"), { id: "bad", kind: "template" } as unknown as PdfTemplateLayout] }, root: FORM });
+    const broken = seededPdfConfiguration({
+      pdf: { layouts: [generated("client"), { id: "bad", kind: "template" } as unknown as PdfTemplateLayout] },
+      root: FORM
+    });
     expect(broken.configuration.layouts?.map((layout) => layout.id)).toEqual(["client"]);
     expect(broken.dropped).toBe(1);
 
@@ -59,7 +74,10 @@ describe("seededPdfConfiguration", () => {
 
 describe("PdfModeModel", () => {
   it("puts the chosen layout on the page, else the default, else the first", () => {
-    const model = new PdfModeModel({ pdf: { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" }, root: FORM });
+    const model = new PdfModeModel({
+      pdf: { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" },
+      root: FORM
+    });
     expect(model.selected()?.id).toBe("paper");
     model.layoutId = "client";
     expect(model.selected()?.id).toBe("client");
@@ -84,17 +102,29 @@ describe("PdfModeModel", () => {
     // Its tree changes underneath the designer: rebuild.
     const changed = model.apply({
       ...model.configuration,
-      layouts: [generated("client", "Client copy", [{ id: "t", type: "pdf-text", configuration: { text: "Hello" } }]), PAPER]
+      layouts: [
+        generated("client", "Client copy", [{ id: "t", type: "pdf-text", configuration: { text: "Hello" } }]),
+        PAPER
+      ]
     });
     expect(changed).toMatchObject({ rebuild: true, renamed: false });
 
     // The same template layout given a new mapping: its tree is edited on the page,
     // so a mapping changed underneath it rebuilds; a rename alone does not, as for a custom layout.
     model.apply(model.configuration, "paper");
-    const remapped = model.apply({ ...model.configuration, layouts: [model.layouts[0]!, { ...PAPER, fields: [{ pdfField: "Name", source: { kind: "component", componentId: "fullName" } }] }] });
+    const remapped = model.apply({
+      ...model.configuration,
+      layouts: [
+        model.layouts[0]!,
+        { ...PAPER, fields: [{ pdfField: "Name", source: { kind: "component", componentId: "fullName" } }] }
+      ]
+    });
     expect(remapped).toMatchObject({ rebuild: true, renamed: false });
     expect(remapped.after).not.toBe(remapped.before);
-    const paperRenamed = model.apply({ ...model.configuration, layouts: [model.layouts[0]!, { ...model.layouts[1]!, name: "Paper, renamed" }] });
+    const paperRenamed = model.apply({
+      ...model.configuration,
+      layouts: [model.layouts[0]!, { ...model.layouts[1]!, name: "Paper, renamed" }]
+    });
     expect(paperRenamed).toMatchObject({ rebuild: false, renamed: true });
   });
 
@@ -136,7 +166,10 @@ describe("PdfModeModel", () => {
   });
 
   it("pins the shown layout on request, and leaves a chosen one as it is", () => {
-    const model = new PdfModeModel({ pdf: { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" }, root: FORM });
+    const model = new PdfModeModel({
+      pdf: { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" },
+      root: FORM
+    });
     expect(model.pinShown()).toBe("paper");
     model.apply({ ...model.configuration, defaultLayoutId: "client" });
     expect(model.selected()?.id).toBe("paper");
@@ -158,7 +191,10 @@ describe("PdfModeModel", () => {
     expect(result).toMatchObject({ before: { id: "client" }, after: { id: "client" }, rebuild: false, renamed: false });
     // The layout on the page moved elsewhere in the list: still no rebuild.
     model.layoutId = "paper";
-    expect(model.apply(movePdfLayout(model.configuration, "paper", 0))).toMatchObject({ after: { id: "paper" }, rebuild: false });
+    expect(model.apply(movePdfLayout(model.configuration, "paper", 0))).toMatchObject({
+      after: { id: "paper" },
+      rebuild: false
+    });
   });
 
   it("takes the designer's own edit quietly and reseeds on another definition", () => {
@@ -177,7 +213,12 @@ describe("PdfModeModel after structural edits", () => {
     id,
     kind: "generated",
     name: id,
-    root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body: [], header: [], footer: [] } }
+    root: {
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: {},
+      children: { body: [], header: [], footer: [] }
+    }
   });
 
   it("removing the page's layout moves the page to a layout that exists", () => {

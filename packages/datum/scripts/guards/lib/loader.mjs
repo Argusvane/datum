@@ -28,15 +28,25 @@ const PAIRED_ENTRIES = { "datum-form.js": "datum-form", "datum-builder.js": "dat
 export function bundleReaders({ dist, files, read, expect }) {
   const coreOf = (bundle) => files.filter((name) => CORE_CHUNK.test(name) && name.startsWith(`${bundle}-`));
   const parts = (name) => (name in PAIRED_ENTRIES ? [name, ...coreOf(PAIRED_ENTRIES[name])] : [name]);
-  const entryText = (name) => parts(name).map((part) => read(part)).join("\n");
+  const entryText = (name) =>
+    parts(name)
+      .map((part) => read(part))
+      .join("\n");
   const entryKb = (name) => parts(name).reduce((total, part) => total + statSync(join(dist, part)).size / 1024, 0);
   const sourcesOf = (name) =>
     parts(name).flatMap((part) => {
       const present = existsSync(join(dist, `${part}.map`));
       // A default build removes the maps once the checks have run (scripts/strip-source-maps.mjs),
       // so check-bundles on a finished dist needs a build that kept them.
-      expect(present, `${part}.map is missing; the bundle checks read the source maps, which only a build with DATUM_SOURCE_MAPS=1 leaves in dist (a default build removes them after the checks)`);
-      return present ? JSON.parse(readFileSync(join(dist, `${part}.map`), "utf8")).sources.map((source) => source.replace(/^(\.\.\/)+/, "")) : [];
+      expect(
+        present,
+        `${part}.map is missing; the bundle checks read the source maps, which only a build with DATUM_SOURCE_MAPS=1 leaves in dist (a default build removes them after the checks)`
+      );
+      return present
+        ? JSON.parse(readFileSync(join(dist, `${part}.map`), "utf8")).sources.map((source) =>
+            source.replace(/^(\.\.\/)+/, "")
+          )
+        : [];
     });
   return { coreOf, entryText, entryKb, sourcesOf };
 }
@@ -46,11 +56,17 @@ export async function loadGuards(dir) {
   if (!existsSync(dir)) {
     return [];
   }
-  const names = readdirSync(dir).filter((name) => name.endsWith(".mjs")).sort();
+  const names = readdirSync(dir)
+    .filter((name) => name.endsWith(".mjs"))
+    .sort();
   const guards = [];
   for (const name of names) {
     const module = await import(/* @vite-ignore */ pathToFileURL(join(dir, name)).href);
-    guards.push({ name, run: typeof module.default === "function" ? module.default : undefined, budgets: module.budgets ?? {} });
+    guards.push({
+      name,
+      run: typeof module.default === "function" ? module.default : undefined,
+      budgets: module.budgets ?? {}
+    });
   }
   return guards;
 }
@@ -65,7 +81,9 @@ export function effectiveBudgets(base, guards, problems) {
   for (const guard of guards) {
     for (const [name, budget] of Object.entries(guard.budgets)) {
       if (name in base && budget > base[name]) {
-        problems.push(`guards/${guard.name} raises the ${name} budget to ${budget} KB above its base ${base[name]} KB; a guard may only lower a budget`);
+        problems.push(
+          `guards/${guard.name} raises the ${name} budget to ${budget} KB above its base ${base[name]} KB; a guard may only lower a budget`
+        );
         continue;
       }
       result[name] = Math.min(result[name] ?? budget, budget);

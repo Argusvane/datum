@@ -43,7 +43,9 @@ export function submissionEnvelopeOf(document: SubmissionFileDocument): Canonica
  * is the clock the person saving the file is looking at.
  */
 export function submissionFileName(submission: SubmissionFileDocument, at: Date = new Date()): string {
-  const formId = submissionEnvelopeOf(submission).versionContext.form.id.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+  const formId = submissionEnvelopeOf(submission)
+    .versionContext.form.id.replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
   return `${formId || "form"}-submission-${timestampSlug(at)}${SUBMISSION_FILE_EXTENSION}`;
 }
 

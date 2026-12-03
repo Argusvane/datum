@@ -20,12 +20,19 @@ function walkExpectation(expectation: Expectation, visit: (leaf: Expectation) =>
 }
 
 function expectationsOf(vector: Vector): Expectation[] {
-  return [vector.expect, ...(vector.variants ?? []).flatMap((variant) => (variant.expect !== undefined ? [variant.expect] : []))];
+  return [
+    vector.expect,
+    ...(vector.variants ?? []).flatMap((variant) => (variant.expect !== undefined ? [variant.expect] : []))
+  ];
 }
 
 function inputsOf(vector: Vector): VectorInput[] {
-  const flatten = (input: VectorInput): VectorInput[] => (input.kind === "series" ? input.steps.flatMap(flatten) : [input]);
-  return [vector.input, ...(vector.variants ?? []).flatMap((variant) => (variant.input !== undefined ? [variant.input] : []))].flatMap(flatten);
+  const flatten = (input: VectorInput): VectorInput[] =>
+    input.kind === "series" ? input.steps.flatMap(flatten) : [input];
+  return [
+    vector.input,
+    ...(vector.variants ?? []).flatMap((variant) => (variant.input !== undefined ? [variant.input] : []))
+  ].flatMap(flatten);
 }
 
 describe("the vector catalogue", () => {
@@ -39,7 +46,24 @@ describe("the vector catalogue", () => {
   });
 
   it("keeps the id prefix in line with the class", () => {
-    const prefixes: Record<string, string> = { control: "CTL", abi: "ABI", isolation: "ISO", resource: "RES", options: "OPT", files: "FIL", context: "CTX", canonical: "CAN", receiver: "REC", secrecy: "SEC", parity: "PAR", definition: "DEF", builder: "BLD", output: "OUT", journey: "JRN", test: "TST" };
+    const prefixes: Record<string, string> = {
+      control: "CTL",
+      abi: "ABI",
+      isolation: "ISO",
+      resource: "RES",
+      options: "OPT",
+      files: "FIL",
+      context: "CTX",
+      canonical: "CAN",
+      receiver: "REC",
+      secrecy: "SEC",
+      parity: "PAR",
+      definition: "DEF",
+      builder: "BLD",
+      output: "OUT",
+      journey: "JRN",
+      test: "TST"
+    };
     for (const vector of VECTORS) {
       expect(vector.id.slice(0, 3), vector.id).toBe(prefixes[vector.class]);
     }
@@ -70,9 +94,36 @@ describe("the vector catalogue", () => {
     // A vector whose provenance is empty prints `test: none` in the explain output. These are the
     // ones that did so when the list was frozen; to remove an id from it, give that vector a test.
     const FROZEN_WITHOUT_TEST = new Set([
-      "CTL-04", "ABI-02", "ABI-04", "ISO-02", "ISO-08", "FIL-02", "CTX-04", "CAN-05", "CAN-06", "CAN-07", "SEC-04", "SEC-05",
-      "BLD-04", "BLD-05", "BLD-06", "BLD-07", "BLD-08", "BLD-09", "BLD-10", "BLD-11",
-      "REC-01", "REC-02", "REC-03", "REC-04", "REC-09", "REC-10", "REC-11", "REC-14", "REC-16", "PAR-06"
+      "CTL-04",
+      "ABI-02",
+      "ABI-04",
+      "ISO-02",
+      "ISO-08",
+      "FIL-02",
+      "CTX-04",
+      "CAN-05",
+      "CAN-06",
+      "CAN-07",
+      "SEC-04",
+      "SEC-05",
+      "BLD-04",
+      "BLD-05",
+      "BLD-06",
+      "BLD-07",
+      "BLD-08",
+      "BLD-09",
+      "BLD-10",
+      "BLD-11",
+      "REC-01",
+      "REC-02",
+      "REC-03",
+      "REC-04",
+      "REC-09",
+      "REC-10",
+      "REC-11",
+      "REC-14",
+      "REC-16",
+      "PAR-06"
     ]);
     const without = VECTORS.filter((vector) => vector.provenance.tests.length === 0).map((vector) => vector.id);
     expect(
@@ -88,7 +139,9 @@ describe("the vector catalogue", () => {
   it("uses the base fixture for every vector that runs against an endpoint", () => {
     // The builder profile's vectors (DEF, BLD) are the exception: their target is the suite-owned form the run creates, and their
     // definitions are the attack (`fixture.definitionText`), not the base form.
-    const builderOnly = (entry: Vector): boolean => entry.applies.endpoint !== false && entry.applies.endpoint.profiles?.every((profile) => profile === "builder") === true;
+    const builderOnly = (entry: Vector): boolean =>
+      entry.applies.endpoint !== false &&
+      entry.applies.endpoint.profiles?.every((profile) => profile === "builder") === true;
     for (const vector of VECTORS.filter((entry) => entry.applies.endpoint !== false && !builderOnly(entry))) {
       expect(vector.fixture.definition, vector.id).toBe("base");
       expect(vector.fixture.plugins ?? [], vector.id).toEqual([]);
@@ -119,7 +172,12 @@ describe("the vector catalogue", () => {
       expect(vector.applies.program, vector.id).toBe(false);
     }
     for (const vector of VECTORS.filter((entry) => entry.class === "definition")) {
-      expect(vector.fixture.definitionText !== undefined || vector.variants?.some((variant) => variant.fixture?.definitionText !== undefined) === true || vector.id === "DEF-01", vector.id).toBe(true);
+      expect(
+        vector.fixture.definitionText !== undefined ||
+          vector.variants?.some((variant) => variant.fixture?.definitionText !== undefined) === true ||
+          vector.id === "DEF-01",
+        vector.id
+      ).toBe(true);
     }
   });
 
@@ -146,7 +204,10 @@ describe("the vector catalogue", () => {
       const ids = vector.variants.map((variant) => variant.id);
       expect(new Set(ids).size, vector.id).toBe(ids.length);
       for (const variant of vector.variants) {
-        expect(variant.input !== undefined || variant.fixture !== undefined || variant.expect !== undefined, `${vector.id}/${variant.id}`).toBe(true);
+        expect(
+          variant.input !== undefined || variant.fixture !== undefined || variant.expect !== undefined,
+          `${vector.id}/${variant.id}`
+        ).toBe(true);
       }
     }
   });
@@ -176,9 +237,31 @@ describe("the vector catalogue", () => {
   });
 
   it("holds the CTL, ABI and ISO classes", () => {
-    expect(VECTORS.filter((vector) => vector.class === "control").map((vector) => vector.id)).toEqual(["CTL-01", "CTL-02", "CTL-03", "CTL-04", "CTL-05", "CTL-06"]);
-    expect(VECTORS.filter((vector) => vector.class === "abi").map((vector) => vector.id)).toEqual(["ABI-01", "ABI-02", "ABI-03", "ABI-04", "ABI-05"]);
-    expect(VECTORS.filter((vector) => vector.class === "isolation").map((vector) => vector.id)).toEqual(["ISO-01", "ISO-02", "ISO-03", "ISO-04", "ISO-05", "ISO-06", "ISO-07", "ISO-08"]);
+    expect(VECTORS.filter((vector) => vector.class === "control").map((vector) => vector.id)).toEqual([
+      "CTL-01",
+      "CTL-02",
+      "CTL-03",
+      "CTL-04",
+      "CTL-05",
+      "CTL-06"
+    ]);
+    expect(VECTORS.filter((vector) => vector.class === "abi").map((vector) => vector.id)).toEqual([
+      "ABI-01",
+      "ABI-02",
+      "ABI-03",
+      "ABI-04",
+      "ABI-05"
+    ]);
+    expect(VECTORS.filter((vector) => vector.class === "isolation").map((vector) => vector.id)).toEqual([
+      "ISO-01",
+      "ISO-02",
+      "ISO-03",
+      "ISO-04",
+      "ISO-05",
+      "ISO-06",
+      "ISO-07",
+      "ISO-08"
+    ]);
   });
 
   it("selects by id, class name and class prefix, case-insensitively", () => {
@@ -193,7 +276,10 @@ describe("the vector catalogue", () => {
   });
 
   it("has a mutation test for every enforced S1 vector (tests/mutation-programs.test.ts names it)", () => {
-    const mutations = readFileSync(join(REPO_ROOT, "packages", "conformance-suite", "tests", "mutation-programs.test.ts"), "utf8");
+    const mutations = readFileSync(
+      join(REPO_ROOT, "packages", "conformance-suite", "tests", "mutation-programs.test.ts"),
+      "utf8"
+    );
     for (const vector of VECTORS.filter((entry) => entry.severity === "S1" && entry.gate.status === "enforced")) {
       expect(mutations, `${vector.id} has no mutation test`).toContain(`"${vector.id}"`);
     }

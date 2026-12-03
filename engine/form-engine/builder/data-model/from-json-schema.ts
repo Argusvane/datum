@@ -267,7 +267,10 @@ function optionOf(value: unknown, extra: { title?: unknown; description?: unknow
 }
 
 function isNullSchema(value: unknown): boolean {
-  return isRecord(value) && (value.type === "null" || (Array.isArray(value.type) && value.type.length === 1 && value.type[0] === "null"));
+  return (
+    isRecord(value) &&
+    (value.type === "null" || (Array.isArray(value.type) && value.type.length === 1 && value.type[0] === "null"))
+  );
 }
 
 function isConstBranch(value: unknown): value is Record<string, unknown> {
@@ -359,7 +362,11 @@ function shownValue(value: unknown, context: ReadContext): string {
  * part's, with a note. Anything else is laid over in order, so a later title or description
  * stands, as a `$ref`'s sibling title does over its target's.
  */
-function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: ReadContext, notes: DataModelNote[]): Record<string, unknown> {
+function foldSchemas(
+  parts: ReadonlyArray<Record<string, unknown>>,
+  context: ReadContext,
+  notes: DataModelNote[]
+): Record<string, unknown> {
   const merged: Record<string, unknown> = {};
   // Each property's schemas in the order the parts give them; a Map, as a property may be
   // called `__proto__`.
@@ -368,7 +375,10 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
   const allOf: unknown[] = [];
   const required: string[] = [];
   for (const part of parts) {
-    chargeExpansion(context, sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum) + sizeOf(part.allOf));
+    chargeExpansion(
+      context,
+      sizeOf(part) + sizeOf(part.properties) + sizeOf(part.required) + sizeOf(part.enum) + sizeOf(part.allOf)
+    );
     for (const keyword of Object.keys(part)) {
       const value = part[keyword];
       const held = Object.hasOwn(merged, keyword) ? merged[keyword] : undefined;
@@ -405,7 +415,11 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
         notes.push({
           code: "parts-disagree",
           level: "warning",
-          message: context.words.text("dataModel.schema.partsDisagree", { keyword, kept: shownValue(held, context), other: shownValue(value, context) })
+          message: context.words.text("dataModel.schema.partsDisagree", {
+            keyword,
+            kept: shownValue(held, context),
+            other: shownValue(value, context)
+          })
         });
       } else {
         defineOwn(merged, keyword, value);
@@ -433,7 +447,12 @@ function foldSchemas(parts: ReadonlyArray<Record<string, unknown>>, context: Rea
 }
 
 /** Narrows the choices `merged` holds to those `part` allows too (see `foldSchemas`). */
-function foldChoices(merged: Record<string, unknown>, part: Record<string, unknown>, context: ReadContext, notes: DataModelNote[]): void {
+function foldChoices(
+  merged: Record<string, unknown>,
+  part: Record<string, unknown>,
+  context: ReadContext,
+  notes: DataModelNote[]
+): void {
   const theirs = allowedValues(part);
   if (theirs === undefined) {
     return;
@@ -444,7 +463,11 @@ function foldChoices(merged: Record<string, unknown>, part: Record<string, unkno
     const allowed = new Set(theirs.map((value) => valueKey(value, context)));
     common = ours.filter((value) => allowed.has(valueKey(value, context)));
     if (common.length === 0) {
-      notes.push({ code: "no-common-choice", level: "warning", message: context.words.text("dataModel.schema.noCommonChoice") });
+      notes.push({
+        code: "no-common-choice",
+        level: "warning",
+        message: context.words.text("dataModel.schema.noCommonChoice")
+      });
       return;
     }
   }
@@ -475,7 +498,11 @@ function flatten(
   while (typeof current.$ref === "string" && hops < MAX_DEPTH) {
     const ref = current.$ref;
     if (!ref.startsWith("#")) {
-      notes.push({ code: "ref-not-followed", level: "warning", message: context.words.text("dataModel.ref.notFollowed", { ref }) });
+      notes.push({
+        code: "ref-not-followed",
+        level: "warning",
+        message: context.words.text("dataModel.ref.notFollowed", { ref })
+      });
       const { $ref: _ignored, ...rest } = current;
       current = rest;
       break;
@@ -489,7 +516,11 @@ function flatten(
       context.targets.set(ref, target);
     }
     if (!isRecord(target)) {
-      notes.push({ code: "ref-missing", level: "warning", message: context.words.text("dataModel.ref.missing", { ref }) });
+      notes.push({
+        code: "ref-missing",
+        level: "warning",
+        message: context.words.text("dataModel.ref.missing", { ref })
+      });
       const { $ref: _ignored, ...rest } = current;
       current = rest;
       break;
@@ -629,7 +660,11 @@ function read(
   let options: DataModelOption[] | undefined;
   let nullable = schema.nullable === true;
   if (schema.nullable === true) {
-    addNote(node, { code: "openapi-nullable", level: "info", message: context.words.text("dataModel.schema.nullable") });
+    addNote(node, {
+      code: "openapi-nullable",
+      level: "info",
+      message: context.words.text("dataModel.schema.nullable")
+    });
   }
   for (const combinator of ["oneOf", "anyOf"] as const) {
     const branches = schema[combinator];
@@ -668,13 +703,23 @@ function read(
   }
 
   // The type, stated or implied.
-  const types = Array.isArray(schema.type) ? schema.type.filter((type): type is string => typeof type === "string") : typeof schema.type === "string" ? [schema.type] : [];
+  const types = Array.isArray(schema.type)
+    ? schema.type.filter((type): type is string => typeof type === "string")
+    : typeof schema.type === "string"
+      ? [schema.type]
+      : [];
   nullable ||= types.includes("null");
   const nonNull = types.filter((type) => type !== "null");
   let kind: DataModelKind;
   if (nonNull.length > 1) {
     kind = "unknown";
-    addNote(node, { code: "several-kinds", level: "warning", message: context.words.text("dataModel.schema.severalKinds", { kinds: nonNull.join(context.words.text("dataModel.sep")) }) });
+    addNote(node, {
+      code: "several-kinds",
+      level: "warning",
+      message: context.words.text("dataModel.schema.severalKinds", {
+        kinds: nonNull.join(context.words.text("dataModel.sep"))
+      })
+    });
   } else if (nonNull.length === 1) {
     kind = TYPE_KINDS[nonNull[0]!] ?? "unknown";
   } else if (types.length === 1) {
@@ -698,7 +743,11 @@ function read(
     const min = schema[low];
     const max = schema[high];
     if (typeof min === "number" && typeof max === "number" && min > max) {
-      addNote(node, { code: "bounds-disagree", level: "warning", message: context.words.text("dataModel.schema.boundsDisagree", { low, high, min, max }) });
+      addNote(node, {
+        code: "bounds-disagree",
+        level: "warning",
+        message: context.words.text("dataModel.schema.boundsDisagree", { low, high, min, max })
+      });
     }
   }
   if (nullable && kind !== "null") {
@@ -764,9 +813,17 @@ function read(
     if (typeof schema.maximum === "number") {
       node.maximum = schema.maximum;
     }
-    const unchecked = ["exclusiveMinimum", "exclusiveMaximum", "multipleOf"].filter((keyword) => schema[keyword] !== undefined);
+    const unchecked = ["exclusiveMinimum", "exclusiveMaximum", "multipleOf"].filter(
+      (keyword) => schema[keyword] !== undefined
+    );
     if (unchecked.length > 0) {
-      addNote(node, { code: "number-bounds", level: "info", message: context.words.text("dataModel.schema.unchecked", { keywords: unchecked.join(context.words.text("dataModel.sep")) }) });
+      addNote(node, {
+        code: "number-bounds",
+        level: "info",
+        message: context.words.text("dataModel.schema.unchecked", {
+          keywords: unchecked.join(context.words.text("dataModel.sep"))
+        })
+      });
     }
   }
 
@@ -776,7 +833,11 @@ function read(
       return node;
     }
     const properties = isRecord(schema.properties) ? schema.properties : {};
-    const required = new Set(Array.isArray(schema.required) ? schema.required.filter((entry): entry is string => typeof entry === "string") : []);
+    const required = new Set(
+      Array.isArray(schema.required)
+        ? schema.required.filter((entry): entry is string => typeof entry === "string")
+        : []
+    );
     const names = Object.keys(properties);
     // Each property is a place, so an object with more than the cap ends here, before its keys are made.
     if (context.count + names.length > MAX_SCHEMA_NODES) {
@@ -827,7 +888,15 @@ export function dataModelFromJsonSchema(schema: unknown, given?: BuilderWords): 
   if (!isRecord(schema)) {
     throw new Error(words.text("dataModel.schema.notObject"));
   }
-  const context: ReadContext = { count: 0, expanded: 0, root: schema, targets: new Map(), ignored: new Set(), words, keys: { objects: new WeakMap(), strings: new Map() } };
+  const context: ReadContext = {
+    count: 0,
+    expanded: 0,
+    root: schema,
+    targets: new Map(),
+    ignored: new Set(),
+    words,
+    keys: { objects: new WeakMap(), strings: new Map() }
+  };
   const root = read(schema, "", "", context, [], 0);
   if (root.kind !== "object") {
     throw new Error(words.text("dataModel.schema.topObject"));
@@ -843,7 +912,9 @@ export function dataModelFromJsonSchema(schema: unknown, given?: BuilderWords): 
     model.notes.push({
       code: "ignored-keywords",
       level: "info",
-      message: words.text("dataModel.schema.ignored", { keywords: [...context.ignored].sort().join(words.text("dataModel.sep")) })
+      message: words.text("dataModel.schema.ignored", {
+        keywords: [...context.ignored].sort().join(words.text("dataModel.sep"))
+      })
     });
   }
   return model;

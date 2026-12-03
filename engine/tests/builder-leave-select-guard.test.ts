@@ -120,7 +120,9 @@ describe("a selection change with a draft pending", () => {
     ctrl.select("name");
     ctrl.setDraftProperty("name", "label", "Full name");
     const removed: string[][] = [];
-    expect(ctrl.requestRemoveComponents(["name"], { removeReferences: true, onResult: (list) => removed.push(list) })).toBe(true);
+    expect(
+      ctrl.requestRemoveComponents(["name"], { removeReferences: true, onResult: (list) => removed.push(list) })
+    ).toBe(true);
     expect(removed).toEqual([["name"]]);
     expect(ids(ctrl)).toEqual(["email", "box"]);
     // The rule that read the field went in the same step.

@@ -1,5 +1,13 @@
 import type { Probe, ProbeContext, ProbeOutcome } from "./case.js";
-import { checked, envelope, FORM, HOST_CONTEXT_FORM, HOST_CONTEXT_VERSION, SECRET_MARKER, VERSION } from "./fixtures.js";
+import {
+  checked,
+  envelope,
+  FORM,
+  HOST_CONTEXT_FORM,
+  HOST_CONTEXT_VERSION,
+  SECRET_MARKER,
+  VERSION
+} from "./fixtures.js";
 import { TransportError } from "./http.js";
 import { asString, isRecord, path } from "./json.js";
 
@@ -18,7 +26,10 @@ export const REACHABLE: Probe = {
       const reply = await context.probe("GET", `${context.target.baseUrl}/`);
       return { status: "ok", message: `the host answers (GET / -> ${reply.status})` };
     } catch (error) {
-      return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error instanceof Error ? error.message : String(error)}. Check --endpoint and that the host is running.` };
+      return {
+        status: "missing",
+        message: `cannot reach ${context.target.baseUrl}: ${error instanceof Error ? error.message : String(error)}. Check --endpoint and that the host is running.`
+      };
     }
   }
 };
@@ -39,7 +50,8 @@ export const CSRF_TOKEN: Probe = {
     try {
       token = await context.csrfToken("visitor");
     } catch (error) {
-      if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
       throw error;
     }
     return token !== undefined
@@ -79,12 +91,16 @@ function postRouteSwitch(id: string, path: string, what: string, property: strin
       try {
         reply = await context.probe("POST", context.api(path), { contentType: "text/plain", body: "{}" });
       } catch (error) {
-        if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+        if (error instanceof TransportError)
+          return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
         throw error;
       }
       const code = datumCode(reply);
       if (reply.status === 404 && code === "") {
-        return { status: "missing", message: `${what} is off (POST ${reply.path} -> 404): switch it on for this test deployment (Spring Boot: ${property}=true) or leave the capability out of --capabilities` };
+        return {
+          status: "missing",
+          message: `${what} is off (POST ${reply.path} -> 404): switch it on for this test deployment (Spring Boot: ${property}=true) or leave the capability out of --capabilities`
+        };
       }
       if (reply.status === 415) return { status: "ok", message: `${what} is on` };
       return {
@@ -96,13 +112,28 @@ function postRouteSwitch(id: string, path: string, what: string, property: strin
 }
 
 /** The receiving route, `POST /submissions`. */
-export const SUBMIT_ROUTE = postRouteSwitch("submit-route", "/submissions", "the submissions route", "datum.web.api.endpoints.submissions");
+export const SUBMIT_ROUTE = postRouteSwitch(
+  "submit-route",
+  "/submissions",
+  "the submissions route",
+  "datum.web.api.endpoints.submissions"
+);
 
 /** The check route, `POST /submissions/validate`. */
-export const VALIDATE_ROUTE = postRouteSwitch("validate-route", "/submissions/validate", "the validate route", "datum.web.api.endpoints.validate");
+export const VALIDATE_ROUTE = postRouteSwitch(
+  "validate-route",
+  "/submissions/validate",
+  "the validate route",
+  "datum.web.api.endpoints.validate"
+);
 
 /** The dry-run route, `POST /submissions/test` (Spring Boot: datum.web.api.endpoints.test, off unless asked for). */
-export const DRY_RUN_SWITCH = postRouteSwitch("dry-run-switch", "/submissions/test", "the dry-run route", "datum.web.api.endpoints.test");
+export const DRY_RUN_SWITCH = postRouteSwitch(
+  "dry-run-switch",
+  "/submissions/test",
+  "the dry-run route",
+  "datum.web.api.endpoints.test"
+);
 
 /**
  * The definition route answers a form that does not exist with Datum's 404 form.notFound, not a router's
@@ -111,13 +142,15 @@ export const DRY_RUN_SWITCH = postRouteSwitch("dry-run-switch", "/submissions/te
  */
 export const DEFINITION_ROUTE: Probe = {
   id: "definition-route",
-  checks: "GET <api>/forms/datum-tck-no-such-form/definition answers Datum's 404 form.notFound (the definition route is on)",
+  checks:
+    "GET <api>/forms/datum-tck-no-such-form/definition answers Datum's 404 form.notFound (the definition route is on)",
   async run(context: ProbeContext): Promise<ProbeOutcome> {
     let reply;
     try {
       reply = await context.probe("GET", context.api("/forms/datum-tck-no-such-form/definition"));
     } catch (error) {
-      if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
       throw error;
     }
     const code = datumCode(reply);
@@ -127,8 +160,12 @@ export const DEFINITION_ROUTE: Probe = {
         message: `the definition route is off (GET ${reply.path} -> 404 without a Datum error code): switch it on for this test deployment (Spring Boot: datum.web.api.endpoints.definition=true) or leave forms out of --capabilities`
       };
     }
-    if (reply.status === 404 && code === "form.notFound") return { status: "ok", message: "the definition route is on" };
-    return { status: "unknown", message: `GET ${reply.path} -> ${reply.status}${code !== "" ? ` ${code}` : ""}, not 404 form.notFound; the cases will tell` };
+    if (reply.status === 404 && code === "form.notFound")
+      return { status: "ok", message: "the definition route is on" };
+    return {
+      status: "unknown",
+      message: `GET ${reply.path} -> ${reply.status}${code !== "" ? ` ${code}` : ""}, not 404 form.notFound; the cases will tell`
+    };
   }
 };
 
@@ -141,7 +178,8 @@ export const ASSETS_ROUTE: Probe = {
     try {
       reply = await context.probe("GET", `${context.target.assetsPath}/host.json`);
     } catch (error) {
-      if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
       throw error;
     }
     if (reply.status === 404) {
@@ -150,7 +188,9 @@ export const ASSETS_ROUTE: Probe = {
         message: `the asset routes are off or elsewhere (GET ${reply.path} -> 404): switch them on (Spring Boot: datum.web.assets.enabled=true), pass --assets-path, or leave assets out of --capabilities`
       };
     }
-    return reply.status === 200 ? { status: "ok", message: "the asset routes are on" } : { status: "unknown", message: `GET ${reply.path} -> ${reply.status}; the cases will tell` };
+    return reply.status === 200
+      ? { status: "ok", message: "the asset routes are on" }
+      : { status: "unknown", message: `GET ${reply.path} -> ${reply.status}; the cases will tell` };
   }
 };
 
@@ -168,13 +208,17 @@ export const FIXTURE_FORM: Probe = {
     try {
       reply = await context.probe("GET", url);
     } catch (error) {
-      if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
       throw error;
     }
     const install = `install it: \`datum-host-check fixtures --out <dir>\` writes fixture-form.json (Spring Boot: add file:<dir>/fixture-form.json to datum.forms.locations)`;
     const body: unknown = reply.isJson() ? reply.json() : undefined;
     if (reply.status === 404 && asString(path(body, "errors", 0, "code")) === "form.notFound") {
-      return { status: "missing", message: `the fixture form ${FORM} is not installed (GET ${reply.path} -> 404 form.notFound): ${install}` };
+      return {
+        status: "missing",
+        message: `the fixture form ${FORM} is not installed (GET ${reply.path} -> 404 form.notFound): ${install}`
+      };
     }
     if (reply.status === 404) {
       // The definition route is off: ask the validate route instead.
@@ -183,26 +227,52 @@ export const FIXTURE_FORM: Probe = {
         // The check is strict about its request ({document, scope}): a bare or scope-less body is a 400 before the form is looked up.
         const document = envelope("CTL-01");
         (document["submission"] as Record<string, unknown>)["journey"] = { id: "main" };
-        check = await context.probe("POST", context.api("/submissions/validate"), { contentType: "application/json", body: checked(document, "journey") });
+        check = await context.probe("POST", context.api("/submissions/validate"), {
+          contentType: "application/json",
+          body: checked(document, "journey")
+        });
       } catch (error) {
-        if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+        if (error instanceof TransportError)
+          return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
         throw error;
       }
-      if (check.status === 404 && check.isJson() && asString(path(check.json(), "errors", 0, "code")) === "form.notFound") {
-        return { status: "missing", message: `the fixture form ${FORM} is not installed (POST ${check.path} -> 404 form.notFound): ${install}` };
+      if (
+        check.status === 404 &&
+        check.isJson() &&
+        asString(path(check.json(), "errors", 0, "code")) === "form.notFound"
+      ) {
+        return {
+          status: "missing",
+          message: `the fixture form ${FORM} is not installed (POST ${check.path} -> 404 form.notFound): ${install}`
+        };
       }
       if (check.status === 409) {
-        return { status: "missing", message: `the host serves ${FORM} at another version than ${VERSION} (POST ${check.path} -> 409): ${install}` };
+        return {
+          status: "missing",
+          message: `the host serves ${FORM} at another version than ${VERSION} (POST ${check.path} -> 409): ${install}`
+        };
       }
       return check.status === 200
-        ? { status: "ok", message: `the fixture form ${FORM} v${VERSION} answers a check (the definition route is off)` }
-        : { status: "unknown", message: `the fixture form could not be read (GET ${reply.path} -> 404, POST ${check.path} -> ${check.status}); the cases will tell` };
+        ? {
+            status: "ok",
+            message: `the fixture form ${FORM} v${VERSION} answers a check (the definition route is off)`
+          }
+        : {
+            status: "unknown",
+            message: `the fixture form could not be read (GET ${reply.path} -> 404, POST ${check.path} -> ${check.status}); the cases will tell`
+          };
     }
     if (reply.status !== 200 || !isRecord(body)) {
-      return { status: "unknown", message: `the fixture form could not be read (GET ${reply.path} -> ${reply.status}); the cases will tell` };
+      return {
+        status: "unknown",
+        message: `the fixture form could not be read (GET ${reply.path} -> ${reply.status}); the cases will tell`
+      };
     }
     if (asString(body["id"]) !== FORM) {
-      return { status: "unknown", message: `GET ${reply.path} answered a definition whose id is ${JSON.stringify(body["id"])}; the cases will tell` };
+      return {
+        status: "unknown",
+        message: `GET ${reply.path} answered a definition whose id is ${JSON.stringify(body["id"])}; the cases will tell`
+      };
     }
     if (asString(body["version"]) !== VERSION) {
       return {
@@ -211,11 +281,17 @@ export const FIXTURE_FORM: Probe = {
       };
     }
     if (asString(path(body, "root", "configuration", "securitySuiteFixture")) !== "1") {
-      return { status: "missing", message: `the form ${FORM} the host serves is not the kit's fixture (root.configuration.securitySuiteFixture is not "1"): ${install}` };
+      return {
+        status: "missing",
+        message: `the form ${FORM} the host serves is not the kit's fixture (root.configuration.securitySuiteFixture is not "1"): ${install}`
+      };
     }
     if (reply.text().includes(SECRET_MARKER)) {
       // Not a set-up problem: FRM-01 fails on it. The probe only reports that the fixture is there.
-      return { status: "ok", message: `the fixture form ${FORM} v${VERSION} is served (and its public copy leaks the server-secret rule: FRM-01 will fail)` };
+      return {
+        status: "ok",
+        message: `the fixture form ${FORM} v${VERSION} is served (and its public copy leaks the server-secret rule: FRM-01 will fail)`
+      };
     }
     return { status: "ok", message: `the fixture form ${FORM} v${VERSION} is served` };
   }
@@ -235,27 +311,46 @@ export const HOST_CONTEXT_FORM_PROBE: Probe = {
     try {
       reply = await context.probe("GET", url);
     } catch (error) {
-      if (error instanceof TransportError) return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
       throw error;
     }
     const install = `install it: \`datum-host-check fixtures --out <dir>\` writes fixture-host-context-form.json (Spring Boot: add file:<dir>/fixture-host-context-form.json to datum.forms.locations)`;
     const body: unknown = reply.isJson() ? reply.json() : undefined;
     if (reply.status === 404 && asString(path(body, "errors", 0, "code")) === "form.notFound") {
-      return { status: "missing", message: `the host context fixture ${HOST_CONTEXT_FORM} is not installed (GET ${reply.path} -> 404 form.notFound): ${install}` };
+      return {
+        status: "missing",
+        message: `the host context fixture ${HOST_CONTEXT_FORM} is not installed (GET ${reply.path} -> 404 form.notFound): ${install}`
+      };
     }
     if (reply.status === 404) {
       // The definition route is off: a check of a document for the form says whether it is there.
-      return { status: "unknown", message: `the host context fixture could not be read (GET ${reply.path} -> 404, the definition route is off); the cases will tell` };
+      return {
+        status: "unknown",
+        message: `the host context fixture could not be read (GET ${reply.path} -> 404, the definition route is off); the cases will tell`
+      };
     }
     if (reply.status !== 200 || !isRecord(body)) {
-      return { status: "unknown", message: `the host context fixture could not be read (GET ${reply.path} -> ${reply.status}); the cases will tell` };
+      return {
+        status: "unknown",
+        message: `the host context fixture could not be read (GET ${reply.path} -> ${reply.status}); the cases will tell`
+      };
     }
     if (asString(body["id"]) !== HOST_CONTEXT_FORM) {
-      return { status: "unknown", message: `GET ${reply.path} answered a definition whose id is ${JSON.stringify(body["id"])}; the cases will tell` };
+      return {
+        status: "unknown",
+        message: `GET ${reply.path} answered a definition whose id is ${JSON.stringify(body["id"])}; the cases will tell`
+      };
     }
     if (asString(body["version"]) !== HOST_CONTEXT_VERSION) {
-      return { status: "missing", message: `the host serves ${HOST_CONTEXT_FORM} at version ${JSON.stringify(asString(body["version"]))}; the cases post version ${HOST_CONTEXT_VERSION}: ${install}` };
+      return {
+        status: "missing",
+        message: `the host serves ${HOST_CONTEXT_FORM} at version ${JSON.stringify(asString(body["version"]))}; the cases post version ${HOST_CONTEXT_VERSION}: ${install}`
+      };
     }
-    return { status: "ok", message: `the host context fixture ${HOST_CONTEXT_FORM} v${HOST_CONTEXT_VERSION} is served` };
+    return {
+      status: "ok",
+      message: `the host context fixture ${HOST_CONTEXT_FORM} v${HOST_CONTEXT_VERSION} is served`
+    };
   }
 };

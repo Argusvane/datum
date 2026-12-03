@@ -3,8 +3,17 @@ import { describe, expect, it } from "vitest";
 import { kindOfNode } from "../form-engine/agent/answers/kinds.js";
 import { kernelStructureCheck } from "../form-engine/core/expressions/definition-structure.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
-import { kernelAnswerBounds, kernelAnswerKindCode, kernelIsEmptyValue } from "../form-engine/core/schema/answer-kinds.js";
-import { COMPONENT_KIND_FUNCTIONS, kernelContainerBase, kernelIsEngineType, kernelKindBase } from "../form-engine/core/schema/component-kinds.js";
+import {
+  kernelAnswerBounds,
+  kernelAnswerKindCode,
+  kernelIsEmptyValue
+} from "../form-engine/core/schema/answer-kinds.js";
+import {
+  COMPONENT_KIND_FUNCTIONS,
+  kernelContainerBase,
+  kernelIsEngineType,
+  kernelKindBase
+} from "../form-engine/core/schema/component-kinds.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { baseTypeOf, containerBaseOf, drawnBaseOf, kindOf, withBaseTypes } from "../form-engine/registry/kinds.js";
@@ -14,10 +23,17 @@ import { buildRuntimeRenderOutput } from "../form-engine/render/core/runtime-ren
 import { ENGINE_COMPONENT_TYPES } from "../form-engine/registry/engine-component-types.js";
 import { compilePdfDefinition } from "../form-engine/render/pdf/pdf-render-model.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
-import { createFieldConstraintsStage, validationCodesRaisedBy } from "../form-engine/validation/core/field-constraints.js";
+import {
+  createFieldConstraintsStage,
+  validationCodesRaisedBy
+} from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import { InProcessWasmHostAdapter } from "../form-engine/validation/wasm/in-process-host.js";
-import { PORTABLE_KERNEL_FUNCTIONS, kernelCreatePreparedCache, runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
+import {
+  PORTABLE_KERNEL_FUNCTIONS,
+  kernelCreatePreparedCache,
+  runKernel
+} from "../form-engine/validation/wasm/portable-kernel.js";
 import { kernelOptionQuestions } from "../form-engine/validation/wasm/portable-options.js";
 import { JsonWasmAbi, WasmValidationHost } from "../form-engine/validation/wasm/wasm-validation-host.js";
 
@@ -35,18 +51,34 @@ function rootOf(children: ComponentNode[]): ComponentNode {
 }
 
 const ROOT = rootOf([
-  { id: "born", type: "gcds-date", configuration: { label: "Born", required: true, min: "1900-01-01", max: "2026-12-31" } },
+  {
+    id: "born",
+    type: "gcds-date",
+    configuration: { label: "Born", required: true, min: "1900-01-01", max: "2026-12-31" }
+  },
   { id: "amount", type: "acme-amount", configuration: { label: "Amount" } },
   {
     id: "colour",
     type: "gcds-radios",
-    configuration: { label: "Colour", options: [{ value: "red", label: "Red" }, { value: "blue", label: "Blue" }] }
+    configuration: {
+      label: "Colour",
+      options: [
+        { value: "red", label: "Red" },
+        { value: "blue", label: "Blue" }
+      ]
+    }
   },
   // A text box that carries stray options: a choice of a plugin's while its type is unknown, free text once read as `text`.
   { id: "nick", type: "x-text", configuration: { label: "Nickname", options: [{ value: "a", label: "A" }] } }
 ]);
 
-const DEFINITION: FormDefinition = { id: "kinds", version: "1.0.0", schemaVersion: "1.0.0", root: ROOT, kinds: { ...KINDS } };
+const DEFINITION: FormDefinition = {
+  id: "kinds",
+  version: "1.0.0",
+  schemaVersion: "1.0.0",
+  root: ROOT,
+  kinds: { ...KINDS }
+};
 
 function codes(errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] {
   return errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
@@ -154,7 +186,15 @@ describe("a kinds-mapped date in the browser runtime", () => {
     const stage = createFieldConstraintsStage(ROOT, { kinds: KINDS });
     const result = await stage.validate({ formId: "f", values: { born: "2026-13-01" }, locale: "en" });
     expect(codes(result.errors)).toEqual(["born:date"]);
-    expect(validationCodesRaisedBy(ROOT, KINDS)).toEqual(["required", "number", "date", "date.min", "date.max", "dateIncomplete", "date.year"]);
+    expect(validationCodesRaisedBy(ROOT, KINDS)).toEqual([
+      "required",
+      "number",
+      "date",
+      "date.min",
+      "date.max",
+      "dateIncomplete",
+      "date.year"
+    ]);
     expect(validationCodesRaisedBy(ROOT)).toEqual(["required"]);
   });
 });
@@ -162,25 +202,44 @@ describe("a kinds-mapped date in the browser runtime", () => {
 describe("a kinds-mapped date in the portable kernel", () => {
   it("gets date validity and bounds from the run context's map, and nothing without it", () => {
     const values = { born: "2026-02-30", amount: "12 kg" };
-    expect(codes(run({ formId: "f", values, locale: "en", form: ROOT, kinds: KINDS }).errors)).toEqual(["amount:number", "born:date"]);
-    expect(codes(run({ formId: "f", values: { born: "1899-12-31" }, locale: "en", form: ROOT, kinds: KINDS }).errors)).toEqual(["born:date.min"]);
+    expect(codes(run({ formId: "f", values, locale: "en", form: ROOT, kinds: KINDS }).errors)).toEqual([
+      "amount:number",
+      "born:date"
+    ]);
+    expect(
+      codes(run({ formId: "f", values: { born: "1899-12-31" }, locale: "en", form: ROOT, kinds: KINDS }).errors)
+    ).toEqual(["born:date.min"]);
     expect(codes(run({ formId: "f", values, locale: "en", form: ROOT }).errors)).toEqual([]);
   });
 
   it("holds a type mapped to radio to its options, as a choice of one", () => {
-    expect(kernelOptionQuestions(ROOT, (type) => kernelKindBase(type, KINDS)).questions.map((question) => [question.componentId, question.kind])).toEqual([["colour", "one"]]);
+    expect(
+      kernelOptionQuestions(ROOT, (type) => kernelKindBase(type, KINDS)).questions.map((question) => [
+        question.componentId,
+        question.kind
+      ])
+    ).toEqual([["colour", "one"]]);
     expect(kernelOptionQuestions(ROOT).questions.map((question) => [question.componentId, question.kind])).toEqual([
       ["colour", "plugin"],
       ["nick", "plugin"]
     ]);
-    const refused = run({ formId: "f", values: { born: "2024-02-29", colour: "green" }, locale: "en", form: ROOT, kinds: KINDS });
+    const refused = run({
+      formId: "f",
+      values: { born: "2024-02-29", colour: "green" },
+      locale: "en",
+      form: ROOT,
+      kinds: KINDS
+    });
     expect(codes(refused.errors)).toEqual(["colour:option.notAllowed"]);
   });
 
   it("carries the map across the ABI to the in-process host, which judges as the browser's stage", async () => {
     const abi = new JsonWasmAbi();
     const instance = new InProcessWasmHostAdapter().instantiate([], abi);
-    const payload = abi.serializeContext({ formId: "f", values: { born: "2026-02-30" }, locale: "en", form: ROOT, kinds: { ...KINDS } }, WasmValidationHost.STRICT_POLICY);
+    const payload = abi.serializeContext(
+      { formId: "f", values: { born: "2026-02-30" }, locale: "en", form: ROOT, kinds: { ...KINDS } },
+      WasmValidationHost.STRICT_POLICY
+    );
     expect(JSON.parse(payload).kinds).toEqual(KINDS);
     const outcome = abi.deserializeOutcome(await instance.run(payload));
     expect(codes(outcome.errors)).toEqual(["born:date"]);
@@ -189,7 +248,18 @@ describe("a kinds-mapped date in the portable kernel", () => {
   it("keeps prepared indexes apart per map: a cached definition run with and without one answers each alone", () => {
     const cache = kernelCreatePreparedCache(4, 1_000_000);
     const cached = (kinds: Record<string, string> | undefined) =>
-      codes(run({ formId: "f", values: { born: "2024-02-29", nick: "zed" }, locale: "en", form: ROOT, ...(kinds ? { kinds } : {}) }, cache).errors);
+      codes(
+        run(
+          {
+            formId: "f",
+            values: { born: "2024-02-29", nick: "zed" },
+            locale: "en",
+            form: ROOT,
+            ...(kinds ? { kinds } : {})
+          },
+          cache
+        ).errors
+      );
     expect(cached({ ...KINDS })).toEqual([]);
     expect(cached(undefined)).toEqual(["nick:option.notAllowed"]);
     expect(cached({ ...KINDS })).toEqual([]);
@@ -203,7 +273,10 @@ describe("a kinds-mapped date in the portable kernel", () => {
       submissionModes: modes(),
       validationPipeline: new ValidationPipeline([]),
       wasmValidationHost: new WasmValidationHost([], {
-        instance: { abiVersion: inner.abiVersion, run: (payload: string) => (requests.push(payload), inner.run(payload)) }
+        instance: {
+          abiVersion: inner.abiVersion,
+          run: (payload: string) => (requests.push(payload), inner.run(payload))
+        }
       })
     });
     runtime.setValue("born", "2026-02-30");
@@ -218,8 +291,15 @@ describe("a kinds-mapped date in the portable kernel", () => {
 
 describe("the definition's kinds in the structure check", () => {
   const check = (kinds: unknown, types?: string[]) =>
-    kernelStructureCheck({ id: "f", version: "1", schemaVersion: "1", root: ROOT, ...(kinds !== undefined ? { kinds } : {}) } as Record<string, unknown>, types);
-  const refusals = (answer: ReturnType<typeof check>) => answer.structure.map((problem) => `${problem.code}@${problem.where}`);
+    kernelStructureCheck(
+      { id: "f", version: "1", schemaVersion: "1", root: ROOT, ...(kinds !== undefined ? { kinds } : {}) } as Record<
+        string,
+        unknown
+      >,
+      types
+    );
+  const refusals = (answer: ReturnType<typeof check>) =>
+    answer.structure.map((problem) => `${problem.code}@${problem.where}`);
 
   it("accepts a map of non-engine types to engine bases, and counts them as known types", () => {
     const answer = check({ ...KINDS }, ["form", "text"]);
@@ -227,7 +307,9 @@ describe("the definition's kinds in the structure check", () => {
     expect(answer.structureWarnings.map((problem) => problem.code)).not.toContain("definition.key.unknown");
     expect(answer.structureWarnings.map((problem) => problem.code)).not.toContain("component.type.unknown");
     // Without the map the host's list does not know them.
-    expect(check(undefined, ["form", "text"]).structureWarnings.map((problem) => problem.code)).toContain("component.type.unknown");
+    expect(check(undefined, ["form", "text"]).structureWarnings.map((problem) => problem.code)).toContain(
+      "component.type.unknown"
+    );
   });
 
   it("refuses a base that is no engine type, an engine type re-based, a bad type name and a map that is no record", () => {
@@ -245,13 +327,44 @@ describe("the definition's kinds in the structure check", () => {
 
 describe("the definition's kinds: answer bases and plain container bases only", () => {
   const check = (kinds: unknown, root = ROOT) =>
-    kernelStructureCheck({ id: "f", version: "1", schemaVersion: "1", root, kinds } as Record<string, unknown>, ["form", "text"]);
+    kernelStructureCheck({ id: "f", version: "1", schemaVersion: "1", root, kinds } as Record<string, unknown>, [
+      "form",
+      "text"
+    ]);
 
   it("refuses a base that holds no answer or holds data in a tree, and accepts every value base and plain container", () => {
-    for (const base of ["html", "image", "button", "container", "dataGrid", "steps", "step", "grid", "button-group", "form"]) {
-      expect(check({ "x-a": base }).structure.map((problem) => problem.code), base).toEqual(["kinds.base.invalid"]);
+    for (const base of [
+      "html",
+      "image",
+      "button",
+      "container",
+      "dataGrid",
+      "steps",
+      "step",
+      "grid",
+      "button-group",
+      "form"
+    ]) {
+      expect(
+        check({ "x-a": base }).structure.map((problem) => problem.code),
+        base
+      ).toEqual(["kinds.base.invalid"]);
     }
-    for (const base of ["text", "textarea", "number", "date", "checkbox", "select", "radio", "checkboxes", "file", "signature", "fieldset", "panel", "tabs"]) {
+    for (const base of [
+      "text",
+      "textarea",
+      "number",
+      "date",
+      "checkbox",
+      "select",
+      "radio",
+      "checkboxes",
+      "file",
+      "signature",
+      "fieldset",
+      "panel",
+      "tabs"
+    ]) {
       expect(check({ "x-a": base }).structure, base).toEqual([]);
     }
   });
@@ -263,7 +376,8 @@ describe("the definition's kinds: answer bases and plain container bases only", 
   });
 
   it("reports a mapped date whose min is above its max, as it does a date", () => {
-    const rootWith = (type: string) => rootOf([{ id: "d", type, configuration: { label: "D", min: "2026-12-31", max: "2026-01-01" } } as ComponentNode]);
+    const rootWith = (type: string) =>
+      rootOf([{ id: "d", type, configuration: { label: "D", min: "2026-12-31", max: "2026-01-01" } } as ComponentNode]);
     const codes = (answer: ReturnType<typeof check>) => answer.structureWarnings.map((problem) => problem.code);
     expect(codes(check({ "x-a": "date" }, rootWith("x-a")))).toContain("component.limits.inverted");
     expect(codes(check(undefined, rootWith("date")))).toContain("component.limits.inverted");
@@ -272,7 +386,13 @@ describe("the definition's kinds: answer bases and plain container bases only", 
 
 describe("the definition's kinds in the agent and the PDF", () => {
   it("answers a mapped type with its base's field kind", () => {
-    const model = { id: "born", type: "gcds-date", node: ROOT.children!.content![0], optionState: { items: [] }, value: null } as unknown as RenderComponentModel;
+    const model = {
+      id: "born",
+      type: "gcds-date",
+      node: ROOT.children!.content![0],
+      optionState: { items: [] },
+      value: null
+    } as unknown as RenderComponentModel;
     expect(kindOfNode(model)).toBe("text");
     expect(kindOfNode(model, KINDS)).toBe("date");
   });
@@ -292,17 +412,33 @@ describe("a type mapped to a container base (a design system's own tabs or field
     {
       id: "sections",
       type: "gcds-tabs",
-      configuration: { tabs: [{ id: "you", label: "You" }, { id: "when", label: "When" }] },
+      configuration: {
+        tabs: [
+          { id: "you", label: "You" },
+          { id: "when", label: "When" }
+        ]
+      },
       children: {
         you: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }],
         when: [{ id: "born", type: "date", configuration: { label: "Born" } }]
       }
     },
-    { id: "box", type: "gcds-fieldset", configuration: { label: "Box" }, children: { content: [{ id: "note", type: "text", configuration: { label: "Note" } }] } },
+    {
+      id: "box",
+      type: "gcds-fieldset",
+      configuration: { label: "Box" },
+      children: { content: [{ id: "note", type: "text", configuration: { label: "Note" } }] }
+    },
     // The type with no children: a leaf of its own type, never an empty container.
     { id: "stray", type: "gcds-tabs", configuration: {} }
   ]);
-  const TABBED_DEFINITION: FormDefinition = { id: "tabbed", version: "1.0.0", schemaVersion: "1.0.0", root: TABBED, kinds: { ...CONTAINER_KINDS } };
+  const TABBED_DEFINITION: FormDefinition = {
+    id: "tabbed",
+    version: "1.0.0",
+    schemaVersion: "1.0.0",
+    root: TABBED,
+    kinds: { ...CONTAINER_KINDS }
+  };
 
   it("is followed by the drawing alone, and only for a component that holds children", () => {
     // The answer reads read the type as itself.
@@ -324,7 +460,10 @@ describe("a type mapped to a container base (a design system's own tabs or field
 
   it("validates the same with the map as without it, in the browser stage and the kernel", async () => {
     const browserCodes = async (definition: FormDefinition) => {
-      const runtime = new FormRuntime(definition, { submissionModes: modes(), validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+      const runtime = new FormRuntime(definition, {
+        submissionModes: modes(),
+        validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+      });
       runtime.setValue("born", "2026-02-30");
       return codes(await runtime.validate());
     };
@@ -332,18 +471,32 @@ describe("a type mapped to a container base (a design system's own tabs or field
     expect(await browserCodes(TABBED_DEFINITION)).toEqual(["born:date", "name:required"]);
     expect(await browserCodes(TABBED_DEFINITION)).toEqual(await browserCodes(bare));
     const kernelCodes = (kinds?: Record<string, string>) =>
-      codes(run({ formId: "f", values: { born: "2026-02-30", stray: "kept as before" }, locale: "en", form: TABBED, ...(kinds ? { kinds } : {}) }).errors);
+      codes(
+        run({
+          formId: "f",
+          values: { born: "2026-02-30", stray: "kept as before" },
+          locale: "en",
+          form: TABBED,
+          ...(kinds ? { kinds } : {})
+        }).errors
+      );
     expect(kernelCodes({ ...CONTAINER_KINDS })).toEqual(kernelCodes(undefined));
     expect(kernelCodes({ ...CONTAINER_KINDS })).toEqual(["born:date", "name:required"]);
   });
 
   it("folds as its container base in the presentation tree, its declared tabs in order", async () => {
-    const runtime = new FormRuntime(TABBED_DEFINITION, { submissionModes: modes(), validationPipeline: new ValidationPipeline([]) });
+    const runtime = new FormRuntime(TABBED_DEFINITION, {
+      submissionModes: modes(),
+      validationPipeline: new ValidationPipeline([])
+    });
     const output = await buildRuntimeRenderOutput(runtime, "interactive");
     const tree = foldPresentation(output, { locale: "en", kinds: TABBED_DEFINITION.kinds });
     const [tabs, box, stray] = tree.nodes;
     expect(tabs).toMatchObject({ kind: "tabs", id: "sections", type: "gcds-tabs", base: "tabs" });
-    expect(tabs?.kind === "tabs" ? tabs.tabs.map((tab) => [tab.slotId, tab.label]) : []).toEqual([["you", "You"], ["when", "When"]]);
+    expect(tabs?.kind === "tabs" ? tabs.tabs.map((tab) => [tab.slotId, tab.label]) : []).toEqual([
+      ["you", "You"],
+      ["when", "When"]
+    ]);
     expect(box).toMatchObject({ kind: "group", id: "box", type: "gcds-fieldset", base: "fieldset", legend: "Box" });
     expect(stray).toMatchObject({ kind: "field", id: "stray", type: "gcds-tabs", base: "gcds-tabs" });
     expect(tree.unknownContainers).toEqual([]);
@@ -354,7 +507,10 @@ describe("a type mapped to a container base (a design system's own tabs or field
   });
 
   it("prints as its container base in the PDF model when it holds children", () => {
-    const compiled = compilePdfDefinition(TABBED, undefined, undefined, { kinds: { ...CONTAINER_KINDS }, formulaErrors: "warn" });
+    const compiled = compilePdfDefinition(TABBED, undefined, undefined, {
+      kinds: { ...CONTAINER_KINDS },
+      formulaErrors: "warn"
+    });
     expect(compiled.root.children!.content!.map((node) => node.type)).toEqual(["tabs", "fieldset", "gcds-tabs"]);
     expect(TABBED.children!.content![0]!.type).toBe("gcds-tabs");
   });

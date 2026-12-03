@@ -3,7 +3,10 @@ import type { ProgramSession } from "./session.js";
 import { DEFAULT_ABI_FLOOR } from "../../version.js";
 
 /** The smallest valid definition `__datum_inspect` accepts; the request body is otherwise inert. */
-const PROBE_DEFINITION = { id: "abi-probe", root: { id: "root", type: "form", configuration: {}, children: { content: [] } } };
+const PROBE_DEFINITION = {
+  id: "abi-probe",
+  root: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+};
 
 export interface AbiDetection {
   /** `M.m.p` of the program, when it answers. Undefined: the program does not speak `__datum_inspect` of the suite's major (another major, broken, or not a sandbox program). */

@@ -83,7 +83,12 @@ export function syncSettingsSources(shell: ShellInternals): void {
   const simulated = controller.simulatedDataSources();
   const ids = [...new Set([...named, ...provided, ...simulated.keys()])].sort((a, b) => a.localeCompare(b));
   const editing = shell.editingSource && ids.includes(shell.editingSource.id) ? shell.editingSource : undefined;
-  const signature = JSON.stringify([ids, [...provided], [...simulated.entries()], editing ? [editing.id, editing.error ?? null] : null]);
+  const signature = JSON.stringify([
+    ids,
+    [...provided],
+    [...simulated.entries()],
+    editing ? [editing.id, editing.error ?? null] : null
+  ]);
   if (signature === shell.sourcesSignature) {
     return;
   }
@@ -93,21 +98,23 @@ export function syncSettingsSources(shell: ShellInternals): void {
     return;
   }
   host.innerHTML = `<ul class="source-list">${ids
-      .map((id) => {
-        const state = simulated.has(id) ? "simulated" : provided.has(id) ? "host" : "missing";
-        const word = shell.words.text(`settings.sources.state.${state}` as BuilderTextKey);
-        const box =
-          editing?.id === id
-            ? `<textarea data-source-text aria-label="${escapeHtml(shell.words.text("settings.sources.options", { id }))}" aria-describedby="source-format-${escapeHtml(id)}">${escapeHtml(editing.text)}</textarea>
+    .map((id) => {
+      const state = simulated.has(id) ? "simulated" : provided.has(id) ? "host" : "missing";
+      const word = shell.words.text(`settings.sources.state.${state}` as BuilderTextKey);
+      const box =
+        editing?.id === id
+          ? `<textarea data-source-text aria-label="${escapeHtml(shell.words.text("settings.sources.options", { id }))}" aria-describedby="source-format-${escapeHtml(id)}">${escapeHtml(editing.text)}</textarea>
               <p class="view-note" id="source-format-${escapeHtml(id)}">${escapeHtml(shell.words.text("settings.sources.format"))}</p>
               ${editing.error ? `<p class="source-error" role="alert">${escapeHtml(editing.error)}</p>` : ""}
               <div class="source-actions"><button type="button" class="btn primary" data-source-apply>${escapeHtml(shell.words.text("settings.sources.use"))}</button><button type="button" class="btn" data-source-cancel>${escapeHtml(shell.words.text("settings.sources.cancel"))}</button></div>`
-            : `<div class="source-actions"><button type="button" class="btn" data-source-edit>${escapeHtml(shell.words.text(state === "simulated" ? "settings.sources.edit" : "settings.sources.simulate"))}</button>${
-                state === "simulated" ? `<button type="button" class="btn" data-source-clear>${escapeHtml(shell.words.text("settings.sources.clear"))}</button>` : ""
-              }</div>`;
-        return `<li class="source-item" data-source-id="${escapeHtml(id)}"><div class="source-head"><span class="source-id">${escapeHtml(id)}</span><span class="source-state" data-state="${state}">${escapeHtml(word)}</span></div>${box}</li>`;
-      })
-      .join("")}</ul>`;
+          : `<div class="source-actions"><button type="button" class="btn" data-source-edit>${escapeHtml(shell.words.text(state === "simulated" ? "settings.sources.edit" : "settings.sources.simulate"))}</button>${
+              state === "simulated"
+                ? `<button type="button" class="btn" data-source-clear>${escapeHtml(shell.words.text("settings.sources.clear"))}</button>`
+                : ""
+            }</div>`;
+      return `<li class="source-item" data-source-id="${escapeHtml(id)}"><div class="source-head"><span class="source-id">${escapeHtml(id)}</span><span class="source-state" data-state="${state}">${escapeHtml(word)}</span></div>${box}</li>`;
+    })
+    .join("")}</ul>`;
   if (editing) {
     host.querySelector<HTMLTextAreaElement>("[data-source-text]")?.focus();
   }
@@ -189,7 +196,9 @@ export function readHostValues(shell: ShellInternals, box: HTMLTextAreaElement):
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    shell.hostValuesProblem = shell.words.text("settings.host.problem.json", { reason: error instanceof Error ? error.message : String(error) });
+    shell.hostValuesProblem = shell.words.text("settings.host.problem.json", {
+      reason: error instanceof Error ? error.message : String(error)
+    });
     syncHostValues(shell);
     return;
   }
@@ -200,7 +209,10 @@ export function readHostValues(shell: ShellInternals, box: HTMLTextAreaElement):
     return;
   }
   // Parsed JSON holds only what JSON carries, but the depth and size bounds still apply: what they leave out is named.
-  shell.hostValuesProblem = kept.problems.length > 0 ? shell.words.text("settings.host.problem.left", { details: kept.problems.join("; ") }) : undefined;
+  shell.hostValuesProblem =
+    kept.problems.length > 0
+      ? shell.words.text("settings.host.problem.left", { details: kept.problems.join("; ") })
+      : undefined;
   shell.ctrl.setTryHostContext(kept.context);
   syncHostValues(shell);
 }
@@ -220,7 +232,9 @@ export function runSourceAction(shell: ShellInternals, button: HTMLElement): voi
     shell.editingSource = {
       id,
       text: plain
-        ? items.map((entry) => (entry.label === entry.value ? entry.value : `${entry.value} | ${entry.label as string}`)).join("\n")
+        ? items
+            .map((entry) => (entry.label === entry.value ? entry.value : `${entry.value} | ${entry.label as string}`))
+            .join("\n")
         : JSON.stringify(items, null, 2)
     };
   } else if (button.dataset.sourceCancel !== undefined) {
@@ -241,7 +255,9 @@ export function runSourceAction(shell: ShellInternals, button: HTMLElement): voi
   shell.sourcesSignature = undefined;
   syncSettingsSources(shell);
   if (!shell.editingSource) {
-    const row = [...shell.rootNode.querySelectorAll<HTMLElement>("[data-source-id]")].find((entry) => entry.dataset.sourceId === id);
+    const row = [...shell.rootNode.querySelectorAll<HTMLElement>("[data-source-id]")].find(
+      (entry) => entry.dataset.sourceId === id
+    );
     row?.querySelector<HTMLElement>("[data-source-edit]")?.focus();
   }
 }
@@ -306,7 +322,9 @@ export function syncBar(shell: ShellInternals): void {
     widthField.hidden = fixedWidth !== undefined;
     // The picker is an icon button, so the tooltip is where the current choice reads out.
     const label = widthSelect.selectedOptions[0]?.textContent;
-    widthField.title = label ? shell.words.text("view.width.tip", { choice: label }) : shell.words.text("view.width.label");
+    widthField.title = label
+      ? shell.words.text("view.width.tip", { choice: label })
+      : shell.words.text("view.width.label");
   }
   const readout = root.querySelector<HTMLElement>("[data-width-readout]");
   if (readout) {
@@ -335,7 +353,9 @@ export function syncBar(shell: ShellInternals): void {
     // list) none claims it (-1): choosing any one is a change.
     bindingSelect.selectedIndex = choices.findIndex((choice) => choice.selected);
     const label = bindingSelect.selectedOptions[0]?.textContent;
-    bindingField.title = label ? shell.words.text("view.theme.tip", { choice: label }) : shell.words.text("view.theme.name");
+    bindingField.title = label
+      ? shell.words.text("view.theme.tip", { choice: label })
+      : shell.words.text("view.theme.name");
   }
 
   const localeSelect = root.querySelector<DatumLocaleSelectElement>("[data-locale-select]");
@@ -378,7 +398,12 @@ export function settingsLocaleOptions(shell: ShellInternals, controller: Builder
   const fallback = declaredDefaultLocale(controller.localization()) ?? "en";
   const lead = options.some((option) => option.code === fallback)
     ? []
-    : [{ code: fallback, label: shell.words.text("settings.language.default", { language: localeDisplayName(fallback) }) }];
+    : [
+        {
+          code: fallback,
+          label: shell.words.text("settings.language.default", { language: localeDisplayName(fallback) })
+        }
+      ];
   return [...lead, ...options];
 }
 

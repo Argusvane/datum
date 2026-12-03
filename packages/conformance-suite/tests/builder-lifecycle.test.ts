@@ -14,8 +14,15 @@ import { startReferenceBuilderServer } from "./helpers/reference-submissions-bui
 
 const COOKIE = "SESSsuite=1";
 
-const problems = (results: readonly { id: string; status: string; gate: string; notes?: string | undefined }[]): string[] =>
-  results.filter((result) => result.gate === "enforced" && result.status !== "PASS" && result.status !== "SKIP" && result.status !== "XFAIL").map((result) => `${result.id} ${result.status}: ${result.notes ?? ""}`);
+const problems = (
+  results: readonly { id: string; status: string; gate: string; notes?: string | undefined }[]
+): string[] =>
+  results
+    .filter(
+      (result) =>
+        result.gate === "enforced" && result.status !== "PASS" && result.status !== "SKIP" && result.status !== "XFAIL"
+    )
+    .map((result) => `${result.id} ${result.status}: ${result.notes ?? ""}`);
 
 describe("the builder profile against the reference host", () => {
   it("registers a form, saves hostile definitions into it, reads them back, checks, and deletes the form: no enforced row fails", async () => {
@@ -59,7 +66,9 @@ describe("the builder profile against the reference host", () => {
     const limit = 120_000;
     const server = await startReferenceBuilderServer({ maxBody: limit });
     try {
-      const run = await runBuilder(builderConfigFor(server.url, { heavy: true, definitionLimit: limit, only: ["BLD-05"] }));
+      const run = await runBuilder(
+        builderConfigFor(server.url, { heavy: true, definitionLimit: limit, only: ["BLD-05"] })
+      );
       expect(statusOf(run.results, "BLD-05")).toBe("PASS");
       const biggest = Math.max(...server.seen.map((entry) => entry.bytes));
       expect(biggest).toBe(limit + 1);
@@ -77,7 +86,13 @@ describe("every request of a run is on the allowlist", () => {
     const config = builderConfigFor("http://127.0.0.1:9");
     const ctx = { config, formId: "secsuite_aaaaaaaa", formVersion: "1", keys: new Set<string>() } as never;
     const client = new HttpClient({
-      target: { baseUrl: config.baseUrl, profile: "submissions", formId: "secsuite_aaaaaaaa", formVersion: "1", allowWrites: true },
+      target: {
+        baseUrl: config.baseUrl,
+        profile: "submissions",
+        formId: "secsuite_aaaaaaaa",
+        formVersion: "1",
+        allowWrites: true
+      },
       budget: new Budget({ maxRequests: 10, delayMs: 0 }),
       timeoutMs: 100,
       headers: {},
@@ -89,7 +104,9 @@ describe("every request of a run is on the allowlist", () => {
       ["GET", "/admin"],
       ["GET", "/api/other"]
     ] as const) {
-      expect(() => client.assertAllowed(method, `http://127.0.0.1:9${path}`), `${method} ${path}`).toThrow(AllowlistViolation);
+      expect(() => client.assertAllowed(method, `http://127.0.0.1:9${path}`), `${method} ${path}`).toThrow(
+        AllowlistViolation
+      );
     }
     expect(() => client.assertAllowed("GET", "http://evil.example/api/forms")).toThrow(AllowlistViolation);
     expect(() => client.assertAllowed("POST", "http://127.0.0.1:9/api/forms")).not.toThrow();
@@ -102,7 +119,13 @@ describe("the form is cleaned up whatever happens", () => {
     try {
       const controller = new AbortController();
       let results = 0;
-      const config = builderConfigFor(server.url, { signal: controller.signal, onResult: () => { results += 1; if (results === 2) controller.abort(); } });
+      const config = builderConfigFor(server.url, {
+        signal: controller.signal,
+        onResult: () => {
+          results += 1;
+          if (results === 2) controller.abort();
+        }
+      });
       const run = await runBuilder(config);
       expect(run.inconclusive.join(" ")).toMatch(/interrupted/);
       expect(run.results.length).toBeGreaterThanOrEqual(2);
@@ -135,7 +158,9 @@ describe("the form is cleaned up whatever happens", () => {
         fetchImpl: ((input: RequestInfo | URL, init?: RequestInit) => {
           calls += 1;
           if (calls === 20) {
-            return Promise.resolve(new Response("{}", { status: 429, headers: { "retry-after": "120", "content-type": "application/json" } }));
+            return Promise.resolve(
+              new Response("{}", { status: 429, headers: { "retry-after": "120", "content-type": "application/json" } })
+            );
           }
           return fetch(input, init);
         }) as typeof fetch
@@ -175,8 +200,16 @@ describe("the report", () => {
   it("is valid against the report schema and carries the builder section, the request counts and no credential", async () => {
     const server = await startReferenceBuilderServer();
     try {
-      const run = await runBuilder(builderConfigFor(server.url, { only: ["DEF-02", "BLD-06"], headers: { cookie: COOKIE } }));
-      const report = withBuilder(undefined, run, { failOn: "fail", gate: "full", argv: ["--endpoint", server.url, "--builder", "--cookie", COOKIE], startedAt: new Date(), startedMs: performance.now() });
+      const run = await runBuilder(
+        builderConfigFor(server.url, { only: ["DEF-02", "BLD-06"], headers: { cookie: COOKIE } })
+      );
+      const report = withBuilder(undefined, run, {
+        failOn: "fail",
+        gate: "full",
+        argv: ["--endpoint", server.url, "--builder", "--cookie", COOKIE],
+        startedAt: new Date(),
+        startedMs: performance.now()
+      });
       const validate = new Ajv({ strict: false, allErrors: true, validateFormats: false }).compile(REPORT_SCHEMA);
       expect(validate(JSON.parse(renderJson(report))), JSON.stringify(validate.errors)).toBe(true);
       expect(report.run.modes).toEqual(["builder"]);
@@ -191,9 +224,13 @@ describe("the report", () => {
   it("registers a builder row table for every DEF vector that applies and for the BLD vectors", () => {
     for (const vector of VECTORS.filter((entry) => entry.class === "definition")) {
       const applies = vector.applies.endpoint;
-      expect(BUILDER_SPECS[vector.id] !== undefined, `${vector.id} ${applies === false ? "(no builder)" : ""}`).toBe(applies !== false);
+      expect(BUILDER_SPECS[vector.id] !== undefined, `${vector.id} ${applies === false ? "(no builder)" : ""}`).toBe(
+        applies !== false
+      );
     }
-    for (const vector of VECTORS.filter((entry) => entry.class === "builder" && !["BLD-04", "BLD-09", "BLD-10", "BLD-11"].includes(entry.id))) {
+    for (const vector of VECTORS.filter(
+      (entry) => entry.class === "builder" && !["BLD-04", "BLD-09", "BLD-10", "BLD-11"].includes(entry.id)
+    )) {
       expect(BUILDER_SPECS[vector.id], vector.id).toBeDefined();
     }
   });

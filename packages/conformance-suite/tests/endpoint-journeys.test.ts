@@ -8,13 +8,23 @@ import { configFor, statusOf } from "./helpers/endpoint.js";
 import { startReferenceServer, type ReferenceServer } from "./helpers/reference-submissions-server.js";
 
 const JRN = VECTORS.filter((vector) => vector.class === "journey");
-const variantOf = (run: EndpointRun, id: string, row: string) => run.results.find((entry) => entry.id === id)?.variants?.find((variant) => variant.id === row);
+const variantOf = (run: EndpointRun, id: string, row: string) =>
+  run.results.find((entry) => entry.id === id)?.variants?.find((variant) => variant.id === row);
 
 describe("the JRN catalogue", () => {
   it("has six vectors with the gates the stage promises", () => {
     expect(JRN.map((vector) => vector.id)).toEqual(["JRN-01", "JRN-02", "JRN-03", "JRN-04", "JRN-05", "JRN-07"]);
-    const gates = Object.fromEntries(JRN.map((vector) => [vector.id, vector.gate.status === "pending" ? vector.gate.blockedBy : "enforced"]));
-    expect(gates).toEqual({ "JRN-01": "enforced", "JRN-02": "enforced", "JRN-03": "enforced", "JRN-04": "enforced", "JRN-05": "enforced", "JRN-07": "enforced" });
+    const gates = Object.fromEntries(
+      JRN.map((vector) => [vector.id, vector.gate.status === "pending" ? vector.gate.blockedBy : "enforced"])
+    );
+    expect(gates).toEqual({
+      "JRN-01": "enforced",
+      "JRN-02": "enforced",
+      "JRN-03": "enforced",
+      "JRN-04": "enforced",
+      "JRN-05": "enforced",
+      "JRN-07": "enforced"
+    });
     expect(JRN.find((vector) => vector.id === "JRN-01")?.severity).toBe("S1");
     expect(JRN.find((vector) => vector.id === "JRN-07")?.severity).toBe("S1");
   });
@@ -48,13 +58,28 @@ describe("the journey rows against the reference receiver", () => {
   it("falls back to the default journey when it is asked of a form with two journeys and a declared default, and refuses without one", async () => {
     const base = (await import("../src/fixtures/base-form.js")).BASE_DEFINITION;
     const second = { id: "second", pages: [{ id: "p1", components: ["name"] }] };
-    const withDefault = { ...base, journey: { journeys: [...(base.journey as { journeys: unknown[] }).journeys, second], defaultJourneyId: "main" } };
-    const withoutDefault = { ...base, journey: { journeys: [...(base.journey as { journeys: unknown[] }).journeys, second] } };
-    for (const [definition, expected] of [[withDefault, "journey.exit"], [withoutDefault, "journey.required"]] as const) {
+    const withDefault = {
+      ...base,
+      journey: { journeys: [...(base.journey as { journeys: unknown[] }).journeys, second], defaultJourneyId: "main" }
+    };
+    const withoutDefault = {
+      ...base,
+      journey: { journeys: [...(base.journey as { journeys: unknown[] }).journeys, second] }
+    };
+    for (const [definition, expected] of [
+      [withDefault, "journey.exit"],
+      [withoutDefault, "journey.required"]
+    ] as const) {
       const server = await startReferenceServer({ definition: definition as never });
       try {
-        const result = await runEndpoint(configFor(server.url, { vectors: JRN, allowWrites: true, fixtureAcknowledged: true, only: ["JRN-07"] }));
-        expect(variantOf(result, "JRN-07", "check-omitted-with-the-exit-answers")?.observed, expected).toMatchObject({ kind: "verdict", accepted: false, errors: [{ code: expected }] });
+        const result = await runEndpoint(
+          configFor(server.url, { vectors: JRN, allowWrites: true, fixtureAcknowledged: true, only: ["JRN-07"] })
+        );
+        expect(variantOf(result, "JRN-07", "check-omitted-with-the-exit-answers")?.observed, expected).toMatchObject({
+          kind: "verdict",
+          accepted: false,
+          errors: [{ code: expected }]
+        });
         expect(statusOf(result.results, "JRN-07")).toBe("PASS");
       } finally {
         await server.close();
@@ -87,7 +112,9 @@ describe("the reference @argusvane/datum-submissions service", () => {
   beforeAll(async () => {
     server = await startReferenceServer();
     release = await runEndpoint(configFor(server.url, { vectors: JRN, allowWrites: true, fixtureAcknowledged: true }));
-    full = await runEndpoint(configFor(server.url, { vectors: JRN, allowWrites: true, fixtureAcknowledged: true, gate: "full" }));
+    full = await runEndpoint(
+      configFor(server.url, { vectors: JRN, allowWrites: true, fixtureAcknowledged: true, gate: "full" })
+    );
   }, 120_000);
   afterAll(async () => server.close());
 
@@ -101,7 +128,11 @@ describe("the reference @argusvane/datum-submissions service", () => {
       const jrn07 = run.results.find((entry) => entry.id === "JRN-07");
       expect(jrn07?.status).toBe("PASS");
       expect(jrn07?.gate).toBe("enforced");
-      expect(variantOf(run, "JRN-07", "check-omitted-with-the-exit-answers")?.observed).toMatchObject({ kind: "verdict", accepted: false, errors: [{ code: "journey.exit" }] });
+      expect(variantOf(run, "JRN-07", "check-omitted-with-the-exit-answers")?.observed).toMatchObject({
+        kind: "verdict",
+        accepted: false,
+        errors: [{ code: "journey.exit" }]
+      });
       expect(variantOf(run, "JRN-07", "submit-omitted-with-the-exit-answers")?.status).toBe("PASS");
     }
   });

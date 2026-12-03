@@ -3,7 +3,16 @@ import { vector } from "../../src/vectors/helpers.js";
 import { VECTORS } from "../../src/vectors/index.js";
 import type { Vector, VectorClass } from "../../src/vectors/schema.js";
 
-const CLASSES: Record<string, VectorClass> = { CTL: "control", RES: "resource", OPT: "options", FIL: "files", CTX: "context", CAN: "canonical", SEC: "secrecy", REC: "receiver" };
+const CLASSES: Record<string, VectorClass> = {
+  CTL: "control",
+  RES: "resource",
+  OPT: "options",
+  FIL: "files",
+  CTX: "context",
+  CAN: "canonical",
+  SEC: "secrecy",
+  REC: "receiver"
+};
 
 /**
  * The catalogue plus a stub for every endpoint spec whose vector is not registered (yet): the

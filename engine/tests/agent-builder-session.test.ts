@@ -9,7 +9,15 @@ import type { BuilderCallScope } from "../form-engine/agent/builder/context.js";
 import { fakePage } from "./fixtures/agent-builder-adapters.js";
 import type { BuilderSessionUi } from "../form-engine/agent/builder/host.js";
 import type { RegistrarEvent } from "../form-engine/agent/registrar.js";
-import { AGENT_BUILDER_DEFINITIONS, agentBuilder, contactRequestRoot, okOf, refusalOf, uiStub, type AgentBuilder } from "./fixtures/agent-builder.js";
+import {
+  AGENT_BUILDER_DEFINITIONS,
+  agentBuilder,
+  contactRequestRoot,
+  okOf,
+  refusalOf,
+  uiStub,
+  type AgentBuilder
+} from "./fixtures/agent-builder.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 
 /**
@@ -28,14 +36,28 @@ afterEach(() => {
 /** Runs controller calls as the catalogue's own write (the writing guard up), as a write tool would. */
 function agentWrite(builder: AgentBuilder, run: () => void): number {
   const shared = builder.catalogue.shared;
-  const scope = shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+  const scope = shared.scope({
+    host: builder.host,
+    signal: new AbortController().signal,
+    revision: () => builder.registration.revision(),
+    session: undefined,
+    state: new Map()
+  });
   return shared.write(scope, run).steps;
 }
 
 /** Three history steps, each a plain controller call under the writing guard. */
 function threeSteps(builder: AgentBuilder): void {
-  expect(agentWrite(builder, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]))).toBe(1);
-  expect(agentWrite(builder, () => builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }]))).toBe(1);
+  expect(
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    )
+  ).toBe(1);
+  expect(
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }])
+    )
+  ).toBe(1);
   expect(agentWrite(builder, () => builder.controller.add("text"))).toBe(1);
 }
 
@@ -66,8 +88,20 @@ function failSecondUndo(builder: AgentBuilder): void {
 }
 
 /** The summary or paused banner as the stub holds it. */
-function bannerOf(stub: ReturnType<typeof uiStub>): { open: false; summary?: string; undoAvailable: number; onUndoAll?(): void; paused?: true } {
-  return lastSessionUi(stub) as { open: false; summary?: string; undoAvailable: number; onUndoAll?(): void; paused?: true };
+function bannerOf(stub: ReturnType<typeof uiStub>): {
+  open: false;
+  summary?: string;
+  undoAvailable: number;
+  onUndoAll?(): void;
+  paused?: true;
+} {
+  return lastSessionUi(stub) as {
+    open: false;
+    summary?: string;
+    undoAvailable: number;
+    onUndoAll?(): void;
+    paused?: true;
+  };
 }
 
 function contentIds(builder: AgentBuilder): string[] {
@@ -84,7 +118,15 @@ describe("begin_session and end_session on a builder", () => {
     expect(begun.session).not.toHaveProperty("ownSteps");
     threeSteps(builder);
     const ended = okOf(await builder.execute("end_session", { summary: "Reverted.", undo: true }));
-    expect(ended.session).toMatchObject({ undone: 3, undoable: 0, steps: 3, componentsAdded: 1, componentsChanged: 2, componentsRemoved: 0, testsWritten: 0 });
+    expect(ended.session).toMatchObject({
+      undone: 3,
+      undoable: 0,
+      steps: 3,
+      componentsAdded: 1,
+      componentsChanged: 2,
+      componentsRemoved: 0,
+      testsWritten: 0
+    });
     expect(ended.warnings).toBeUndefined();
     expect(builder.controller.snapshot()).toEqual(before);
     expect(builder.controller.canUndo()).toBe(false);
@@ -96,7 +138,9 @@ describe("begin_session and end_session on a builder", () => {
     const begun = okOf(await builder.execute("begin_session", { purpose: "Adding a section" }));
     expect(begun.locked).toBe(true);
     expect(lastSessionUi(stub)).toMatchObject({ open: true, purpose: "Adding a section" });
-    expect(stub.callsOf("announce")).toEqual([["An assistant started working on this form: Adding a section. Press Stop to take over."]]);
+    expect(stub.callsOf("announce")).toEqual([
+      ["An assistant started working on this form: Adding a section. Press Stop to take over."]
+    ]);
   });
 
   it("is refused while the person has a draft or the prompt is up, never for a focused control", async () => {
@@ -167,7 +211,9 @@ describe("begin_session and end_session on a builder", () => {
     okOf(await builder.execute("open", { panel: "outline" }));
     const described = okOf(await builder.execute("describe_builder", {}));
     expect(described.stopped).toBe(true);
-    expect(described.guidance as string[]).toContain("The person stopped you; writes are refused until they allow you again from the banner.");
+    expect(described.guidance as string[]).toContain(
+      "The person stopped you; writes are refused until they allow you again from the banner."
+    );
     (lastSessionUi(stub) as { onAllowAgain(): void }).onAllowAgain();
     expect(okOf(await builder.execute("describe_builder", {})).stopped).toBe(false);
     okOf(await builder.execute("history", { action: "redo", beyondOwn: true }));
@@ -201,10 +247,25 @@ describe("begin_session and end_session on a builder", () => {
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
       type: "action",
-      detail: { tool: "end_session", handle: "contact-request", target: "builder", trigger: "agent", input: { undo: true }, outcome: { ok: true }, undoSteps: 3, changed: true }
+      detail: {
+        tool: "end_session",
+        handle: "contact-request",
+        target: "builder",
+        trigger: "agent",
+        input: { undo: true },
+        outcome: { ok: true },
+        undoSteps: 3,
+        changed: true
+      }
     });
-    expect((actions[0] as { detail: { componentIds: string[] } }).detail.componentIds).toEqual(expect.arrayContaining(["email", "topic"]));
-    expect(builder.host.calls.slice(emitted).filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")).toHaveLength(1);
+    expect((actions[0] as { detail: { componentIds: string[] } }).detail.componentIds).toEqual(
+      expect.arrayContaining(["email", "topic"])
+    );
+    expect(
+      builder.host.calls
+        .slice(emitted)
+        .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
+    ).toHaveLength(1);
     expect(builder.controller.canUndo()).toBe(false);
   });
 
@@ -219,8 +280,21 @@ describe("begin_session and end_session on a builder", () => {
     // A tool write neither clears the notice nor hides the banner; the banner is drawn again
     // with the step it added (its Undo all reaches the session's start through it).
     expect(stub.calls.slice(before).filter((call) => call.method === "clearNotice")).toEqual([]);
-    expect(stub.calls.slice(before).filter((call) => call.method === "setSessionUi").map((call) => call.args)).toEqual([
-      [{ open: false, summary: "Done.", undoAvailable: 4, onUndoAll: expect.any(Function), onDismiss: expect.any(Function) }]
+    expect(
+      stub.calls
+        .slice(before)
+        .filter((call) => call.method === "setSessionUi")
+        .map((call) => call.args)
+    ).toEqual([
+      [
+        {
+          open: false,
+          summary: "Done.",
+          undoAvailable: 4,
+          onUndoAll: expect.any(Function),
+          onDismiss: expect.any(Function)
+        }
+      ]
     ]);
     builder.controller.add("text");
     expect(stub.callsOf("clearNotice").length).toBeGreaterThan(0);
@@ -244,7 +318,9 @@ describe("begin_session and end_session on a builder", () => {
 describe("what an ended session leaves on the page follows the history", () => {
   /** The datum-agent-action details the host emitted, in order. */
   function actions(builder: AgentBuilder): Array<{ tool: string; undoSteps?: number }> {
-    return builder.host.calls.filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action").map((call) => call.args[1] as { tool: string; undoSteps?: number });
+    return builder.host.calls
+      .filter((call) => call.method === "emit" && call.args[0] === "datum-agent-action")
+      .map((call) => call.args[1] as { tool: string; undoSteps?: number });
   }
 
   it("Undo all after the person's own bar Undo stops at the session's start, never in the person's earlier work", async () => {
@@ -253,8 +329,12 @@ describe("what an ended session leaves on the page follows the history", () => {
     builder.controller.add("number");
     const beforeSession = structuredClone(builder.controller.snapshot());
     okOf(await builder.execute("begin_session", { purpose: "Two labels" }));
-    agentWrite(builder, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
-    agentWrite(builder, () => builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }]));
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }])
+    );
     okOf(await builder.execute("end_session", { summary: "Done." }));
     expect(bannerOf(stub)).toMatchObject({ undoAvailable: 2 });
     // The person's bar Undo and Redo move the count the banner reads.
@@ -269,7 +349,13 @@ describe("what an ended session leaves on the page follows the history", () => {
     expect(builder.controller.canUndo()).toBe(true);
     expect(actions(builder).at(-1)).toMatchObject({ tool: "end_session", undoSteps: 1 });
     // Drawn again with nothing left to undo: the line and Dismiss stay.
-    expect(lastSessionUi(stub)).toEqual({ open: false, summary: "Done.", undoAvailable: 0, onUndoAll: expect.any(Function), onDismiss: expect.any(Function) });
+    expect(lastSessionUi(stub)).toEqual({
+      open: false,
+      summary: "Done.",
+      undoAvailable: 0,
+      onUndoAll: expect.any(Function),
+      onDismiss: expect.any(Function)
+    });
   });
 
   it("after Undo all the banner stays at 0 and goes with the person's next own edit, or with a reseed", async () => {
@@ -382,8 +468,12 @@ describe("what an ended session leaves on the page follows the history", () => {
     const stub = uiStub();
     const builder = agentBuilder({ ui: stub });
     okOf(await builder.execute("begin_session", { purpose: "x" }));
-    agentWrite(builder, () => builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }]));
-    agentWrite(builder, () => builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }]));
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "email", propertyPath: "label", value: "E-mail" }])
+    );
+    agentWrite(builder, () =>
+      builder.controller.setProperties([{ componentId: "topic", propertyPath: "label", value: "Subject" }])
+    );
     okOf(await builder.execute("end_session", { summary: "Done." }));
     expect(bannerOf(stub)).toMatchObject({ undoAvailable: 2 });
     // The top command throws when undone, as one over a tree that no longer holds what it recorded
@@ -443,7 +533,13 @@ describe("what an ended session leaves on the page follows the history", () => {
 
 /** A tool call's scope, as a body gets it from `shared.scope`. */
 function scopeOf(builder: AgentBuilder): BuilderCallScope {
-  return builder.catalogue.shared.scope({ host: builder.host, signal: new AbortController().signal, revision: () => builder.registration.revision(), session: undefined, state: new Map() });
+  return builder.catalogue.shared.scope({
+    host: builder.host,
+    signal: new AbortController().signal,
+    revision: () => builder.registration.revision(),
+    session: undefined,
+    state: new Map()
+  });
 }
 
 /** The notice the stub last showed: its text and its button, if any. */
@@ -469,7 +565,12 @@ describe("the notice under a journaled write", () => {
     const before = JSON.parse(JSON.stringify(builder.controller.trySubmission()));
     builder.catalogue.shared.write(other, () => builder.controller.setTrySubmission({ outcome: "fail" }));
     journal.record(other, { kind: "settings", trySubmission: { before } });
-    builder.catalogue.shared.show(scope, { ids: [], announce: AGENT_EN["agent.did.document"], undoSteps: 0, journaled: { call: scope.call } });
+    builder.catalogue.shared.show(scope, {
+      ids: [],
+      announce: AGENT_EN["agent.did.document"],
+      undoSteps: 0,
+      journaled: { call: scope.call }
+    });
     const notice = lastNotice(stub);
     expect(notice.action?.label).toBe(AGENT_EN["agent.undo"]);
     notice.action?.run();
@@ -513,7 +614,12 @@ describe("the notice under a journaled write", () => {
     const capture = journal.captureRemoval("pdf", "cra-t2125");
     builder.catalogue.shared.write(scope, () => page.pdf.actions.remove("cra-t2125"));
     journal.record(scope, { kind: "removed", ...capture! });
-    builder.catalogue.shared.show(scope, { ids: [], announce: AGENT_EN["agent.did.removePart"], undoSteps: 0, journaled: { call: scope.call, restore: true } });
+    builder.catalogue.shared.show(scope, {
+      ids: [],
+      announce: AGENT_EN["agent.did.removePart"],
+      undoSteps: 0,
+      journaled: { call: scope.call, restore: true }
+    });
     const notice = lastNotice(stub);
     expect(notice.action?.label).toBe("Restore");
     notice.action?.run();
@@ -525,14 +631,22 @@ describe("the notice under a journaled write", () => {
     const builder = agentBuilder({ ui: stub });
     const scope = scopeOf(builder);
     builder.catalogue.shared.journal.record(scope, { kind: "save", revision: 1 });
-    builder.catalogue.shared.show(scope, { ids: [], announce: AGENT_EN["agent.did.save"], undoSteps: 0, noButton: true });
+    builder.catalogue.shared.show(scope, {
+      ids: [],
+      announce: AGENT_EN["agent.did.save"],
+      undoSteps: 0,
+      noButton: true
+    });
     expect(lastNotice(stub)).toEqual({ text: "Assistant saved the form" });
   });
 });
 
 /** A layout's controller over the fixture's types (one per layout). */
 function contactLayout(): BuilderController {
-  return new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: AGENT_BUILDER_DEFINITIONS });
+  return new BuilderController({
+    initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+    componentDefinitions: AGENT_BUILDER_DEFINITIONS
+  });
 }
 
 describe("the catalogue's person-facing words", () => {
@@ -541,7 +655,15 @@ describe("the catalogue's person-facing words", () => {
     const keys = new Set(Object.keys(AGENT_EN));
     const spelled = new Set<string>();
     // The walk reads every module of the folder, the body modules among them.
-    expect(readdirSync(folder)).toEqual(expect.arrayContaining(["agentpart-try.ts", "agentpart-languages.ts", "agentpart-documents.ts", "save-tool.ts", "outside-journal.ts"]));
+    expect(readdirSync(folder)).toEqual(
+      expect.arrayContaining([
+        "agentpart-try.ts",
+        "agentpart-languages.ts",
+        "agentpart-documents.ts",
+        "save-tool.ts",
+        "outside-journal.ts"
+      ])
+    );
     for (const file of readdirSync(folder)) {
       if (!file.endsWith(".ts")) {
         continue;

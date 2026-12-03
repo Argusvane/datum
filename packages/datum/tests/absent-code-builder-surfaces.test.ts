@@ -32,12 +32,30 @@ const { gone, gate } = vi.hoisted(() => {
   return { gone: state, gate: gateFor };
 });
 
-vi.mock("../../../engine/form-engine/builder/logic/logic-surface.ts", async (importOriginal) => gate("logic")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/data/data-surface.ts", async (importOriginal) => gate("data")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/languages/languages-surface.ts", async (importOriginal) => gate("languages")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/palette/command-palette.ts", async (importOriginal) => gate("palette")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/overview/overview-surface.ts", async (importOriginal) => gate("overview")(importOriginal as never) as never);
-vi.mock("../../../engine/form-engine/builder/web-component/try-it.ts", async (importOriginal) => gate("tryIt")(importOriginal as never) as never);
+vi.mock(
+  "../../../engine/form-engine/builder/logic/logic-surface.ts",
+  async (importOriginal) => gate("logic")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/data/data-surface.ts",
+  async (importOriginal) => gate("data")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/languages/languages-surface.ts",
+  async (importOriginal) => gate("languages")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/palette/command-palette.ts",
+  async (importOriginal) => gate("palette")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/overview/overview-surface.ts",
+  async (importOriginal) => gate("overview")(importOriginal as never) as never
+);
+vi.mock(
+  "../../../engine/form-engine/builder/web-component/try-it.ts",
+  async (importOriginal) => gate("tryIt")(importOriginal as never) as never
+);
 
 import "../src/builder.js";
 import type { DatumFormBuilderElement } from "../src/builder.js";
@@ -65,12 +83,16 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-async function mount(options: { journeys?: boolean; definition?: FormDefinition } = {}): Promise<{ element: DatumFormBuilderElement; errors: Array<{ message: string; cause: unknown }> }> {
+async function mount(
+  options: { journeys?: boolean; definition?: FormDefinition } = {}
+): Promise<{ element: DatumFormBuilderElement; errors: Array<{ message: string; cause: unknown }> }> {
   const element = document.createElement("datum-form-builder");
   element.setAttribute("features", options.journeys ? "-pdf" : "-pdf -journeys");
   element.definition = options.definition ?? sampleDefinition();
   const errors: Array<{ message: string; cause: unknown }> = [];
-  element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+  element.addEventListener("datum-error", (event) =>
+    errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+  );
   document.body.append(element);
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
   return { element, errors };
@@ -97,9 +119,30 @@ function stillEdits(element: DatumFormBuilderElement): void {
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30));
 
 const surfaces = [
-  { workspace: "logic", key: "logic", host: "[data-logic-host]", retry: "[data-logic-retry]", word: "Logic didn't load.", tag: "datum-builder-logic" },
-  { workspace: "data", key: "data", host: "[data-data-host]", retry: "[data-data-retry]", word: "Data didn't load.", tag: "datum-builder-data" },
-  { workspace: "languages", key: "languages", host: "[data-languages-host]", retry: "[data-languages-retry]", word: "Languages didn't load.", tag: "datum-builder-languages" }
+  {
+    workspace: "logic",
+    key: "logic",
+    host: "[data-logic-host]",
+    retry: "[data-logic-retry]",
+    word: "Logic didn't load.",
+    tag: "datum-builder-logic"
+  },
+  {
+    workspace: "data",
+    key: "data",
+    host: "[data-data-host]",
+    retry: "[data-data-retry]",
+    word: "Data didn't load.",
+    tag: "datum-builder-data"
+  },
+  {
+    workspace: "languages",
+    key: "languages",
+    host: "[data-languages-host]",
+    retry: "[data-languages-retry]",
+    word: "Languages didn't load.",
+    tag: "datum-builder-languages"
+  }
 ] as const;
 
 describe("a missing surface chunk", () => {
@@ -168,7 +211,10 @@ describe("a missing surface chunk", () => {
   });
 
   it("the Journeys overview: datum-error, an alert with Retry, Retry loads it", async () => {
-    const definition = { ...sampleDefinition(), journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] } } as FormDefinition;
+    const definition = {
+      ...sampleDefinition(),
+      journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] }
+    } as FormDefinition;
     const { element, errors } = await mount({ journeys: true, definition });
     await until(() => element.journeyMode !== undefined);
     gone.fail.overview = 1;

@@ -13,7 +13,8 @@ import type { Finding } from "./words.js";
 import type { FormReport, ParityLine, Report, ScenarioReport } from "./model.js";
 
 // Characters XML 1.0 cannot carry at all: replaced, never emitted raw.
-const INVALID_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const INVALID_XML =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 function clean(text: string): string {
   return text.replace(INVALID_XML, "�");
@@ -26,7 +27,11 @@ export function escapeXmlText(text: string): string {
 
 /** Attribute values: the text escapes, the quotes, and the whitespace an attribute would normalise away. */
 export function escapeXmlAttribute(text: string): string {
-  return escapeXmlText(text).replace(/"/g, "&quot;").replace(/'/g, "&apos;").replace(/\n/g, "&#10;").replace(/\t/g, "&#9;");
+  return escapeXmlText(text)
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;")
+    .replace(/\n/g, "&#10;")
+    .replace(/\t/g, "&#9;");
 }
 
 /** Seconds with three decimals, as JUnit consumers expect. */
@@ -93,7 +98,11 @@ export function classNameOf(path: string): string {
 
 /** One scenario's `testcase`, and what it adds to the suite's counts. `name` is the test's name in the suite (see `uniqueNames`). */
 function testCase(form: FormReport, scenario: ScenarioReport, name: string, counts: Counts): string {
-  const head = `    <testcase${attributes([["classname", classNameOf(form.path)], ["name", name], ["time", seconds(scenario.durationMs)]])}`;
+  const head = `    <testcase${attributes([
+    ["classname", classNameOf(form.path)],
+    ["name", name],
+    ["time", seconds(scenario.durationMs)]
+  ])}`;
   counts.tests += 1;
   counts.seconds += scenario.durationMs;
   switch (scenario.status) {
@@ -104,7 +113,10 @@ function testCase(form: FormReport, scenario: ScenarioReport, name: string, coun
       const findings = findingsOf(scenario, "failed");
       const first = findings[0];
       const message = first === undefined ? "The scenario failed." : first.message;
-      return `${head}>\n      <failure${attributes([["message", message], ["type", "failed"]])}>${bodyOf(findings.map((finding) => findingLine(scenario, finding)))}</failure>\n    </testcase>`;
+      return `${head}>\n      <failure${attributes([
+        ["message", message],
+        ["type", "failed"]
+      ])}>${bodyOf(findings.map((finding) => findingLine(scenario, finding)))}</failure>\n    </testcase>`;
     }
     case "parity": {
       counts.failures += 1;
@@ -115,13 +127,17 @@ function testCase(form: FormReport, scenario: ScenarioReport, name: string, coun
         message = `The runtime and the kernel differ on line${lines.length === 1 ? "" : "s"} ${lines.map((line) => line.line).join(", ")}.`;
       } else if (scenario.parity?.scenario !== undefined) {
         const sides = scenario.parity.scenario;
-        const word = (side: { status: string; reason?: string }): string => (side.reason === undefined ? side.status : `${side.status} (${side.reason})`);
+        const word = (side: { status: string; reason?: string }): string =>
+          side.reason === undefined ? side.status : `${side.status} (${side.reason})`;
         message = `The runtime came to ${word(sides.runtime)} and the kernel to ${word(sides.kernel)}.`;
         body.push(`runtime: ${word(sides.runtime)}`, `kernel: ${word(sides.kernel)}`);
       } else {
         message = "The runtime and the kernel differ.";
       }
-      return `${head}>\n      <failure${attributes([["message", message], ["type", "parity"]])}>${bodyOf(body)}</failure>\n    </testcase>`;
+      return `${head}>\n      <failure${attributes([
+        ["message", message],
+        ["type", "parity"]
+      ])}>${bodyOf(body)}</failure>\n    </testcase>`;
     }
     case "error": {
       counts.errors += 1;
@@ -129,7 +145,10 @@ function testCase(form: FormReport, scenario: ScenarioReport, name: string, coun
       const first = findings[0];
       const message = first === undefined ? "The scenario ended in an error." : first.message;
       const type = first?.code ?? "error";
-      return `${head}>\n      <error${attributes([["message", message], ["type", type]])}>${bodyOf(findings.map((finding) => findingLine(scenario, finding)))}</error>\n    </testcase>`;
+      return `${head}>\n      <error${attributes([
+        ["message", message],
+        ["type", type]
+      ])}>${bodyOf(findings.map((finding) => findingLine(scenario, finding)))}</error>\n    </testcase>`;
     }
     default: {
       counts.skipped += 1;
@@ -154,7 +173,14 @@ function problemCases(form: FormReport, counts: Counts): string[] {
     const lines = source.problems.map((problem) => `${problem.line}: ${problemMessage(problem)}`);
     const message = `${source.problems.length} problem${source.problems.length === 1 ? "" : "s"} in ${label}`;
     cases.push(
-      `    <testcase${attributes([["classname", classNameOf(form.path)], ["name", `${label} parses`], ["time", "0.000"]])}>\n      <error${attributes([["message", message], ["type", "parse"]])}>${bodyOf(lines)}</error>\n    </testcase>`
+      `    <testcase${attributes([
+        ["classname", classNameOf(form.path)],
+        ["name", `${label} parses`],
+        ["time", "0.000"]
+      ])}>\n      <error${attributes([
+        ["message", message],
+        ["type", "parse"]
+      ])}>${bodyOf(lines)}</error>\n    </testcase>`
     );
   }
   return cases;
@@ -189,7 +215,14 @@ function coverageCase(form: FormReport, counts: Counts): string[] {
   const message = `${untested.length} rule${untested.length === 1 ? " is" : "s are"} not tested`;
   const lines = untested.map((rule) => (rule.sentence === "" ? `${rule.kind} ${rule.ruleKey}` : rule.sentence));
   return [
-    `    <testcase${attributes([["classname", classNameOf(form.path)], ["name", "every rule is tested"], ["time", "0.000"]])}>\n      <failure${attributes([["message", message], ["type", "coverage"]])}>${bodyOf(lines)}</failure>\n    </testcase>`
+    `    <testcase${attributes([
+      ["classname", classNameOf(form.path)],
+      ["name", "every rule is tested"],
+      ["time", "0.000"]
+    ])}>\n      <failure${attributes([
+      ["message", message],
+      ["type", "coverage"]
+    ])}>${bodyOf(lines)}</failure>\n    </testcase>`
   ];
 }
 

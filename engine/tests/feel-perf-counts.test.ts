@@ -28,14 +28,21 @@ describe("FEEL performance counts", () => {
   }
 
   /** Rules evaluated by one setValue on `path`, after a first write has settled the form. */
-  function evaluatedBySetValue(runtime: FormRuntime, path: string): { evaluated: number; folds: number; parses: number } {
+  function evaluatedBySetValue(
+    runtime: FormRuntime,
+    path: string
+  ): { evaluated: number; folds: number; parses: number } {
     const s = spies();
     runtime.setValue(path, "first");
     s.evaluate.mockClear();
     s.fold.mockClear();
     s.parse.mockClear();
     runtime.setValue(path, "second");
-    return { evaluated: s.evaluate.mock.calls.length, folds: s.fold.mock.calls.length, parses: s.parse.mock.calls.length };
+    return {
+      evaluated: s.evaluate.mock.calls.length,
+      folds: s.fold.mock.calls.length,
+      parses: s.parse.mock.calls.length
+    };
   }
 
   it("evaluates a bounded, reported number of rules per setValue on a field read by 1, 10 and 50 rules", () => {
@@ -66,10 +73,20 @@ describe("FEEL performance counts", () => {
     const ruleCount = JSON.stringify(root).match(/"(visibleWhen|requiredWhen|enabledWhen|readonlyWhen)"/g)?.length ?? 0;
     expect(ruleCount).toBeGreaterThan(0);
     const parse = vi.spyOn(formula, "kernelParseFormula");
-    runKernel({ formId: "ladder", values: ladderValues(100), locale: "en", form: root } as never, [], {}, formulaFunctionSignatures());
+    runKernel(
+      { formId: "ladder", values: ladderValues(100), locale: "en", form: root } as never,
+      [],
+      {},
+      formulaFunctionSignatures()
+    );
     const first = parse.mock.calls.length;
     parse.mockClear();
-    runKernel({ formId: "ladder", values: ladderValues(100), locale: "en", form: root } as never, [], {}, formulaFunctionSignatures());
+    runKernel(
+      { formId: "ladder", values: ladderValues(100), locale: "en", form: root } as never,
+      [],
+      {},
+      formulaFunctionSignatures()
+    );
     // Baseline: every run compiles every formula again, no cache across runs.
     expect(first).toBe(ruleCount);
     expect(parse.mock.calls.length).toBe(ruleCount);
@@ -84,7 +101,10 @@ describe("FEEL performance counts", () => {
     runtime.addRow("rows", { rowText: "a", rowAmount: 1 });
     expect(s.fold.mock.calls.length).toBe(1);
     s.fold.mockClear();
-    runtime.addRows("rows", Array.from({ length: 50 }, (_, i) => ({ rowText: `r${String(i)}`, rowAmount: i })));
+    runtime.addRows(
+      "rows",
+      Array.from({ length: 50 }, (_, i) => ({ rowText: `r${String(i)}`, rowAmount: i }))
+    );
     expect(s.fold.mock.calls.length).toBe(1);
   });
 

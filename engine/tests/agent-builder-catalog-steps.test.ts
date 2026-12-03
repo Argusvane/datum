@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
 import { createPdfBuilderMode, type PdfBuilderMode } from "../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import type { JourneyConfiguration } from "../form-engine/core/schema/journey.js";
 import type { PdfConfiguration, PdfGeneratedLayout } from "../form-engine/core/schema/pdf-layout.js";
@@ -10,7 +13,12 @@ import type { FormState } from "../form-engine/core/state/form-state.js";
 import { sourceHash } from "../form-engine/core/localization/translations.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import type { RenderableRuntime } from "../form-engine/render/core/runtime-render-bridge.js";
-import { documentsBuilder, journeySide, pdfSide, type DocumentsBuilder } from "./fixtures/agent-builder-documents-fakes.js";
+import {
+  documentsBuilder,
+  journeySide,
+  pdfSide,
+  type DocumentsBuilder
+} from "./fixtures/agent-builder-documents-fakes.js";
 import { okOf, type AgentBuilder } from "./fixtures/agent-builder.js";
 
 /**
@@ -44,10 +52,18 @@ const MODE_FORM: ComponentNode = {
 };
 
 function layout(id: string, name: string): PdfGeneratedLayout {
-  return { id, kind: "generated", name, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } };
+  return {
+    id,
+    kind: "generated",
+    name,
+    root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+  };
 }
 
-const LAYOUTS: PdfConfiguration = { layouts: [layout("a", "Summary"), layout("b", "Full"), layout("c", "Third")], defaultLayoutId: "a" };
+const LAYOUTS: PdfConfiguration = {
+  layouts: [layout("a", "Summary"), layout("b", "Full"), layout("c", "Third")],
+  defaultLayoutId: "a"
+};
 
 async function until(check: () => unknown): Promise<void> {
   for (let tries = 0; tries < 400 && !check(); tries += 1) {
@@ -95,14 +111,25 @@ async function layouts(pdf: PdfConfiguration = LAYOUTS): Promise<{ set: Document
     resolveDataSource: async () => undefined,
     pdfConfiguration: () => mode?.pdfConfiguration
   };
-  const made = createPdfBuilderMode({ formRoot: () => structuredClone(MODE_FORM), runtime: () => runtime, locale: () => "en", pdf: JSON_OF(pdf), form: () => set.builder.controller });
+  const made = createPdfBuilderMode({
+    formRoot: () => structuredClone(MODE_FORM),
+    runtime: () => runtime,
+    locale: () => "en",
+    pdf: JSON_OF(pdf),
+    form: () => set.builder.controller
+  });
   mode = made;
   modes.push(made);
   const host = document.createElement("div");
   document.body.append(host);
   const root = host.attachShadow({ mode: "open" });
   root.append(...(made.overlays ?? []));
-  await made.activate!({ host, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) });
+  await made.activate!({
+    host,
+    root,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  });
   await until(() => made.ready);
   set.ui.pdfLayouts = () => pdfSide(made);
   set.ui.selectDocument = () => Promise.resolve({ status: "opened" });
@@ -122,8 +149,10 @@ const JOURNEY_ACTS: Record<string, Act> = {
 };
 
 const LAYOUT_ACTS: Record<string, Act> = {
-  "new from the form": (set) => set.builder.execute("documents", { action: "new", kind: "pdf_layout", name: "Fresh", from: "form" }),
-  "new blank": (set) => set.builder.execute("documents", { action: "new", kind: "pdf_layout", name: "Fresh", from: "blank" }),
+  "new from the form": (set) =>
+    set.builder.execute("documents", { action: "new", kind: "pdf_layout", name: "Fresh", from: "form" }),
+  "new blank": (set) =>
+    set.builder.execute("documents", { action: "new", kind: "pdf_layout", name: "Fresh", from: "blank" }),
   duplicate: (set) => set.builder.execute("documents", { action: "duplicate", kind: "pdf_layout", id: "b" }),
   // "b" has no designer built: the new name is the form's step, not a tree's.
   rename: (set) => set.builder.execute("documents", { action: "rename", kind: "pdf_layout", id: "b", name: "Bee" }),
@@ -178,18 +207,36 @@ describe("an agent's catalog action that is a form step has one record", () => {
   const TRANSLATED = {
     journey: async () => {
       const { set, mode } = journeys();
-      set.builder.controller.setOptions({ translations: { "fr-CA": { journeys: { b: { name: { text: "Bé", source: sourceHash("B") } } } } } });
-      return { set, catalog: () => JSON_OF(mode.journeyConfiguration), wording: () => set.builder.controller.translations()?.["fr-CA"]?.journeys?.b };
+      set.builder.controller.setOptions({
+        translations: { "fr-CA": { journeys: { b: { name: { text: "Bé", source: sourceHash("B") } } } } }
+      });
+      return {
+        set,
+        catalog: () => JSON_OF(mode.journeyConfiguration),
+        wording: () => set.builder.controller.translations()?.["fr-CA"]?.journeys?.b
+      };
     },
     pdf_layout: async () => {
       const { set, mode } = await layouts();
-      set.builder.controller.setOptions({ translations: { "fr-CA": { pdf: { b: { name: { text: "Complet", source: sourceHash("Full") } } } } } });
-      return { set, catalog: () => JSON_OF(mode.pdfConfiguration), wording: () => set.builder.controller.translations()?.["fr-CA"]?.pdf?.b };
+      set.builder.controller.setOptions({
+        translations: { "fr-CA": { pdf: { b: { name: { text: "Complet", source: sourceHash("Full") } } } } }
+      });
+      return {
+        set,
+        catalog: () => JSON_OF(mode.pdfConfiguration),
+        wording: () => set.builder.controller.translations()?.["fr-CA"]?.pdf?.b
+      };
     }
   } as const;
-  const labelOf = (set: DocumentsBuilder): unknown => ((set.builder.controller.snapshot().children?.content ?? []).find((node) => node.id === "full_name")?.configuration as { label?: unknown } | undefined)?.label;
-  const removeB = (set: DocumentsBuilder, kind: "journey" | "pdf_layout") => set.builder.execute("remove_part", { kind, id: "b" });
-  const restoreB = (set: DocumentsBuilder, kind: "journey" | "pdf_layout") => set.builder.execute("documents", { action: "restore_removed", kind, id: "b" });
+  const labelOf = (set: DocumentsBuilder): unknown =>
+    (
+      (set.builder.controller.snapshot().children?.content ?? []).find((node) => node.id === "full_name")
+        ?.configuration as { label?: unknown } | undefined
+    )?.label;
+  const removeB = (set: DocumentsBuilder, kind: "journey" | "pdf_layout") =>
+    set.builder.execute("remove_part", { kind, id: "b" });
+  const restoreB = (set: DocumentsBuilder, kind: "journey" | "pdf_layout") =>
+    set.builder.execute("documents", { action: "restore_removed", kind, id: "b" });
 
   for (const kind of ["journey", "pdf_layout"] as const) {
     it(`a translated ${kind} removed and restored in one session: Undo all brings back what was there, and the person's Redo makes both again, the wording with it`, async () => {
@@ -276,7 +323,9 @@ describe("an agent's PDF layout made is a form step like every catalog action", 
     const { set, mode } = await layouts();
     const form = set.builder.controller;
     okOf(await set.builder.execute("begin_session", { purpose: "Layouts" }));
-    const made = okOf(await set.builder.execute("documents", { action: "new", kind: "pdf_layout", name: "Fresh", from: "blank" }));
+    const made = okOf(
+      await set.builder.execute("documents", { action: "new", kind: "pdf_layout", name: "Fresh", from: "blank" })
+    );
     expect(made.undo).toMatchObject({ steps: 1, canUndo: true });
     expect(made.undo).not.toHaveProperty("journaled");
     expect(mode.layouts).toHaveLength(4);
@@ -301,7 +350,11 @@ describe("an agent's translated catalog action over a person's earlier step", ()
     journey: { "fr-CA": { journeys: { b: { name: { text: "Bé", source: sourceHash("B") } } } } },
     pdf_layout: { "fr-CA": { pdf: { b: { name: { text: "Complet", source: sourceHash("Full") } } } } }
   } as const;
-  const label = (set: DocumentsBuilder): unknown => ((set.builder.controller.snapshot().children?.content ?? []).find((node) => node.id === "full_name")?.configuration as { label?: unknown } | undefined)?.label;
+  const label = (set: DocumentsBuilder): unknown =>
+    (
+      (set.builder.controller.snapshot().children?.content ?? []).find((node) => node.id === "full_name")
+        ?.configuration as { label?: unknown } | undefined
+    )?.label;
 
   for (const kind of ["journey", "pdf_layout"] as const) {
     for (const op of ["remove", "duplicate"] as const) {
@@ -312,7 +365,11 @@ describe("an agent's translated catalog action over a person's earlier step", ()
         form.setProperty("full_name", "label", "Person's label");
         const personMark = form.undoMark();
         okOf(await set.builder.execute("begin_session", { purpose: "Documents" }));
-        const done = okOf(await (op === "remove" ? set.builder.execute("remove_part", { kind, id: "b" }) : set.builder.execute("documents", { action: "duplicate", kind, id: "b" })));
+        const done = okOf(
+          await (op === "remove"
+            ? set.builder.execute("remove_part", { kind, id: "b" })
+            : set.builder.execute("documents", { action: "duplicate", kind, id: "b" }))
+        );
         expect(done.undo).toMatchObject({ steps: 1, ownSteps: 1 });
         const ended = okOf(await set.builder.execute("end_session", { summary: "Done.", undo: true }));
         expect(ended.session).toMatchObject({ undone: 1, undoable: 0 });
@@ -328,7 +385,16 @@ describe("an agent's translated catalog action over a person's earlier step", ()
       kind: "generated",
       name: "Summary",
       when: "email",
-      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "field", type: "pdf-field", configuration: { componentId: "email" } }], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: {
+          body: [{ id: "field", type: "pdf-field", configuration: { componentId: "email" } }],
+          header: [],
+          footer: []
+        }
+      }
     };
     const { set, mode } = await layouts({ layouts: [bound, layout("b", "Full")], defaultLayoutId: "a" });
     const form = set.builder.controller;
@@ -343,7 +409,9 @@ describe("an agent's translated catalog action over a person's earlier step", ()
     // The rename is made on the Form workspace; the layout's designer stays built behind it.
     Object.assign(set.stub.state, { mode: "form", workspace: "form", activeController: undefined });
     okOf(await set.builder.execute("begin_session", { purpose: "Rename" }));
-    const renamed = okOf(await set.builder.execute("rename_component", { componentId: "email", newId: "contact_email" }));
+    const renamed = okOf(
+      await set.builder.execute("rename_component", { componentId: "email", newId: "contact_email" })
+    );
     expect(renamed.undo).toMatchObject({ steps: 1, ownSteps: 1 });
     expect((mode.layouts[0] as PdfGeneratedLayout).when).toBe("contact_email");
     expect(mode.controller.canUndo()).toBe(false);

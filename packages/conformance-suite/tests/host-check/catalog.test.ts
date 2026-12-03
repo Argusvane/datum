@@ -54,24 +54,62 @@ describe("the case catalogue", () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const [capability, { prefix }] of Object.entries(PORTED)) {
       const own = CASES.filter((entry) => entry.capability === capability);
-      expect(own.map((entry) => entry.id)).toEqual(own.map((_, index) => `${prefix}-${String(index + 1).padStart(2, "0")}`));
+      expect(own.map((entry) => entry.id)).toEqual(
+        own.map((_, index) => `${prefix}-${String(index + 1).padStart(2, "0")}`)
+      );
       expect([...own].sort((a, b) => a.order - b.order)).toEqual(own);
     }
     expect(ids.filter((id) => /^(SUB|DRY|FRM|AST|BLD|PDF|FLD)-/.test(id))).toEqual([
-      "SUB-01", "SUB-02", "SUB-03", "SUB-04", "SUB-05", "SUB-06", "SUB-07", "DRY-01", "DRY-02", "DRY-03", "FRM-01", "FRM-02", "FRM-03", "FRM-04", "AST-01", "AST-02", "AST-03", "AST-04", "AST-05",
-      "BLD-01", "BLD-02", "BLD-03", "BLD-04", "PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-06", "FLD-01", "FLD-02"
+      "SUB-01",
+      "SUB-02",
+      "SUB-03",
+      "SUB-04",
+      "SUB-05",
+      "SUB-06",
+      "SUB-07",
+      "DRY-01",
+      "DRY-02",
+      "DRY-03",
+      "FRM-01",
+      "FRM-02",
+      "FRM-03",
+      "FRM-04",
+      "AST-01",
+      "AST-02",
+      "AST-03",
+      "AST-04",
+      "AST-05",
+      "BLD-01",
+      "BLD-02",
+      "BLD-03",
+      "BLD-04",
+      "PDF-01",
+      "PDF-02",
+      "PDF-03",
+      "PDF-04",
+      "PDF-05",
+      "PDF-06",
+      "FLD-01",
+      "FLD-02"
     ]);
   });
 
   for (const [capability, { contract }] of Object.entries(PORTED)) {
-    it.skipIf(!existsSync(join(CONTRACTS, `${contract}.java`)))(`ports ${contract} one for one: every @Test, its @Order, its name`, () => {
-      const java = javaTests(contract);
-      const own = CASES.filter((entry) => entry.capability === capability);
-      expect(java.length).toBeGreaterThan(0);
-      expect(own.map((entry) => entry.oracle)).toEqual(java.map((test) => `${contract}#${test.method}`));
-      expect(own.map((entry) => (entry.order >= 1073741823 ? `Order.DEFAULT + ${entry.order - 1073741823}` : String(entry.order)))).toEqual(java.map((test) => test.order));
-      expect(own.map((entry) => entry.title)).toEqual(java.map((test) => titleOf(test.method)));
-    });
+    it.skipIf(!existsSync(join(CONTRACTS, `${contract}.java`)))(
+      `ports ${contract} one for one: every @Test, its @Order, its name`,
+      () => {
+        const java = javaTests(contract);
+        const own = CASES.filter((entry) => entry.capability === capability);
+        expect(java.length).toBeGreaterThan(0);
+        expect(own.map((entry) => entry.oracle)).toEqual(java.map((test) => `${contract}#${test.method}`));
+        expect(
+          own.map((entry) =>
+            entry.order >= 1073741823 ? `Order.DEFAULT + ${entry.order - 1073741823}` : String(entry.order)
+          )
+        ).toEqual(java.map((test) => test.order));
+        expect(own.map((entry) => entry.title)).toEqual(java.map((test) => titleOf(test.method)));
+      }
+    );
   }
 
   it("holds at least one case for every capability (no stub module is left)", () => {
@@ -82,10 +120,14 @@ describe("the case catalogue", () => {
   });
 
   it("titles a Java method name as words", () => {
-    expect(titleOf("theGoldenValidDocumentIsAcceptedWithADigestAndAReceipt")).toBe("the golden valid document is accepted with a digest and a receipt");
+    expect(titleOf("theGoldenValidDocumentIsAcceptedWithADigestAndAReceipt")).toBe(
+      "the golden valid document is accepted with a digest and a receipt"
+    );
     expect(titleOf("theDefinitionCarriesAnETagThatEarnsA304")).toBe("the definition carries an ETag that earns a 304");
     expect(titleOf("askingTooOftenIs429WithRetryAfter")).toBe("asking too often is 429 with retry after");
-    expect(titleOf("aStaleVersionTheWrongTypeAndAHugeBodyAreRefusedBeforeTheKernelIsAsked")).toBe("a stale version the wrong type and a huge body are refused before the kernel is asked");
+    expect(titleOf("aStaleVersionTheWrongTypeAndAHugeBodyAreRefusedBeforeTheKernelIsAsked")).toBe(
+      "a stale version the wrong type and a huge body are refused before the kernel is asked"
+    );
     expect(titleOf("theCertificatesAreServedInPEMAndDER")).toBe("the certificates are served in PEM and DER");
   });
 

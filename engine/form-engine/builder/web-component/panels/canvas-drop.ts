@@ -47,7 +47,14 @@ export function markZones(canvas: CanvasInternals): void {
   const prompt = canvas.root.querySelector<HTMLElement>("[data-canvas-empty-root]");
   if (canvas.previewingValue || canvas.rendererEl?.canvasHooks === undefined) {
     for (const element of root.querySelectorAll<HTMLElement>("[data-db-zone]")) {
-      for (const name of ["data-dropzone", "data-parent-id", "data-slot-id", "data-axis", "data-db-zone", "data-db-root"]) {
+      for (const name of [
+        "data-dropzone",
+        "data-parent-id",
+        "data-slot-id",
+        "data-axis",
+        "data-db-zone",
+        "data-db-root"
+      ]) {
         element.removeAttribute(name);
       }
     }
@@ -66,9 +73,16 @@ export function markZones(canvas: CanvasInternals): void {
     const primary = view.slots[0]?.slotId;
     const children = view.slots.flatMap((slot) => slot.children);
     const startingOnly = view.type === "form" && children.length === 1 && isStarterSubmitButton(children[0]!.node);
-    const empty = (children.length === 0 || startingOnly) && root.querySelector(`[data-dropzone]:not([data-db-zone])[data-parent-id="${view.id.replace(/["\\]/g, "\\$&")}"]`) === null;
+    const empty =
+      (children.length === 0 || startingOnly) &&
+      root.querySelector(
+        `[data-dropzone]:not([data-db-zone])[data-parent-id="${view.id.replace(/["\\]/g, "\\$&")}"]`
+      ) === null;
     // A blank hint says nothing (a journey's Check answers or exit step, which asks no field): no prompt.
-    const text = empty ? ((primary !== undefined ? slotEmptyHintsByComponent(view).get(view.id)?.get(primary) : undefined) ?? canvas.words.text("canvas.dropRoot")) : "";
+    const text = empty
+      ? ((primary !== undefined ? slotEmptyHintsByComponent(view).get(view.id)?.get(primary) : undefined) ??
+        canvas.words.text("canvas.dropRoot"))
+      : "";
     prompt.hidden = !empty || text === "";
     if (empty && text !== "") {
       writeText(prompt, text);
@@ -102,9 +116,9 @@ function rootDropZone(canvas: CanvasInternals): HTMLElement | undefined {
   if (!rootId) {
     return undefined;
   }
-  const zones = [
-    ...(canvas.rendererEl?.shadowRoot?.querySelectorAll<HTMLElement>("[data-dropzone]") ?? [])
-  ].filter((zone) => zone.dataset.parentId === rootId);
+  const zones = [...(canvas.rendererEl?.shadowRoot?.querySelectorAll<HTMLElement>("[data-dropzone]") ?? [])].filter(
+    (zone) => zone.dataset.parentId === rootId
+  );
   const primary = canvas.ctrl?.canvasTreeView().slots[0]?.slotId;
   return zones.find((zone) => zone.dataset.slotId === primary) ?? zones[0];
 }
@@ -183,7 +197,9 @@ export function bindDragDrop(canvas: CanvasInternals): void {
     // Read off the tree once per zone the drag is over, not on every dragover.
     const view = canvas.dragPlaces === undefined ? canvas.ctrl?.canvasTreeView() : undefined;
     const places = (canvas.dragPlaces ??= view ? slotPlaces(view) : new Map<string, number>());
-    const { index, before, after, axis } = zoneInsertion(zone, { x: dragEvent.clientX, y: dragEvent.clientY }, (id) => places.get(id));
+    const { index, before, after, axis } = zoneInsertion(zone, { x: dragEvent.clientX, y: dragEvent.clientY }, (id) =>
+      places.get(id)
+    );
 
     if (canvas.activeZone && canvas.activeZone !== zone) {
       canvas.activeZone.removeAttribute("data-db-drag-over");
@@ -228,7 +244,5 @@ export function bindDragDrop(canvas: CanvasInternals): void {
 
 function clearDragging(canvas: CanvasInternals): void {
   canvas.dragSourceNode = undefined;
-  canvas.rendererEl?.shadowRoot
-    ?.querySelector(".db-node.db-dragging")
-    ?.classList.remove("db-dragging");
+  canvas.rendererEl?.shadowRoot?.querySelector(".db-node.db-dragging")?.classList.remove("db-dragging");
 }

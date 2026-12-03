@@ -20,4 +20,20 @@ import summaryTargets from "./summary-targets.mjs";
 import tabs from "./tabs.mjs";
 import validateFocus from "./validate-focus.mjs";
 
-export const SCENARIOS = [validateFocus, summaryLinks, readOnly, tabs, summaryTargets, dataGrid, dates, steps, journey, chrome, language, implicitSubmit, ...BEHAVIOUR_SCENARIOS, ...OTHER_SCENARIOS, ...ELEMENT_SCENARIOS];
+export const SCENARIOS = [
+  validateFocus,
+  summaryLinks,
+  readOnly,
+  tabs,
+  summaryTargets,
+  dataGrid,
+  dates,
+  steps,
+  journey,
+  chrome,
+  language,
+  implicitSubmit,
+  ...BEHAVIOUR_SCENARIOS,
+  ...OTHER_SCENARIOS,
+  ...ELEMENT_SCENARIOS
+];

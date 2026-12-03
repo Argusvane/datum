@@ -103,7 +103,15 @@ describe("registerTool", () => {
     expectDomException(await rejection(mc.registerTool(echoTool())), "NotAllowedError", message);
     expectDomException(await rejection(mc.getTools()), "NotAllowedError", message);
     expectDomException(
-      await rejection(mc.executeTool({ name: "echo", title: "", description: "d", origin: "o", annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false } })),
+      await rejection(
+        mc.executeTool({
+          name: "echo",
+          title: "",
+          description: "d",
+          origin: "o",
+          annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false }
+        })
+      ),
       "NotAllowedError",
       message
     );
@@ -205,7 +213,15 @@ describe("getTools", () => {
     const first = await mc.getTools();
     const second = await mc.getTools();
     expect(first.map((tool) => tool.name)).toEqual(["alpha", "zeta"]);
-    expect(Object.keys(first[0] as object).sort()).toEqual(["annotations", "description", "inputSchema", "name", "origin", "title", "window"]);
+    expect(Object.keys(first[0] as object).sort()).toEqual([
+      "annotations",
+      "description",
+      "inputSchema",
+      "name",
+      "origin",
+      "title",
+      "window"
+    ]);
     expect("execute" in (first[0] as object)).toBe(false);
     expect(first[0]).toEqual({
       name: "alpha",
@@ -237,8 +253,12 @@ describe("executeTool", () => {
     expect((notEntry as TypeError).message).toContain("The provided value is not of type 'RegisteredTool'");
     const noDescription = await rejection(mc.executeTool({ name: "echo" } as unknown as RegisteredToolEntry));
     expect(noDescription).toBeInstanceOf(TypeError);
-    expect((noDescription as TypeError).message).toContain("Failed to read the 'description' property from 'RegisteredTool'");
-    const noOrigin = await rejection(mc.executeTool({ name: "echo", description: "d" } as unknown as RegisteredToolEntry));
+    expect((noDescription as TypeError).message).toContain(
+      "Failed to read the 'description' property from 'RegisteredTool'"
+    );
+    const noOrigin = await rejection(
+      mc.executeTool({ name: "echo", description: "d" } as unknown as RegisteredToolEntry)
+    );
     expect((noOrigin as TypeError).message).toContain("Failed to read the 'origin' property from 'RegisteredTool'");
     // The original tool object is not a handle either.
     expect(await rejection(mc.executeTool(echoTool() as unknown as RegisteredToolEntry))).toBeInstanceOf(TypeError);
@@ -276,7 +296,13 @@ describe("executeTool", () => {
     const tool = echoTool("probe", {
       execute: function (this: unknown, ...args: unknown[]) {
         const [input, ctx] = args as [unknown, { signal: AbortSignal }];
-        seen.push({ input, ctxKeys: Object.keys(ctx), signalOk: ctx.signal instanceof AbortSignal, self: this, args: args.length });
+        seen.push({
+          input,
+          ctxKeys: Object.keys(ctx),
+          signalOk: ctx.signal instanceof AbortSignal,
+          self: this,
+          args: args.length
+        });
         return { ok: true };
       }
     });
@@ -330,9 +356,24 @@ describe("executeTool", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
     const failures: Array<[string, () => unknown]> = [
-      ["throws", () => { throw new Error("boom"); }],
-      ["rejects", async () => { throw new TypeError("async boom"); }],
-      ["plain", () => { throw "plain string"; }],
+      [
+        "throws",
+        () => {
+          throw new Error("boom");
+        }
+      ],
+      [
+        "rejects",
+        async () => {
+          throw new TypeError("async boom");
+        }
+      ],
+      [
+        "plain",
+        () => {
+          throw "plain string";
+        }
+      ],
       ["circular", () => circular]
     ];
     for (const [name, execute] of failures) {
@@ -355,7 +396,14 @@ describe("executeTool", () => {
   it("rejects with the caller's reason for a pre-aborted signal without running", async () => {
     const mc = createFakeModelContext();
     let ran = false;
-    await mc.registerTool(echoTool("never", { execute: () => { ran = true; return {}; } }));
+    await mc.registerTool(
+      echoTool("never", {
+        execute: () => {
+          ran = true;
+          return {};
+        }
+      })
+    );
     const controller = new AbortController();
     controller.abort(new DOMException("caller aborted", "AbortError"));
     const error = await rejection(mc.executeTool(await entryOf(mc, "never"), {}, { signal: controller.signal }));
@@ -416,8 +464,12 @@ describe("EventTarget surface", () => {
     const mc = createFakeModelContext();
     expect(mc instanceof EventTarget).toBe(true);
     let fired = 0;
-    mc.addEventListener("toolactivated", () => { fired += 1; });
-    mc.addEventListener("toolcancel", () => { fired += 1; });
+    mc.addEventListener("toolactivated", () => {
+      fired += 1;
+    });
+    mc.addEventListener("toolcancel", () => {
+      fired += 1;
+    });
     await mc.registerTool(echoTool());
     await mc.executeTool(await entryOf(mc, "echo"), {});
     await Promise.resolve();

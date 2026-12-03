@@ -38,7 +38,8 @@ describe("held work in the builder", () => {
   it("compares no hand-rolled run counter after a wait: it holds a ticket on it", () => {
     // The capture is what gives a hand-rolled counter away: `const mine = token;`,
     // `const generation = shell.domGeneration;`, `const run = (refreshRun += 1);`.
-    const counter = /\bconst \w+ = (?:\w+\.)*(?:token|generation|\w*(?:Token|Generation|Request|Turn))\s*;|= \+\+[\w.]+|= \([\w.]+ \+= 1\)/;
+    const counter =
+      /\bconst \w+ = (?:\w+\.)*(?:token|generation|\w*(?:Token|Generation|Request|Turn))\s*;|= \+\+[\w.]+|= \([\w.]+ \+= 1\)/;
     const found: string[] = [];
     for (const file of sources(builder)) {
       readFileSync(file, "utf8")
@@ -49,7 +50,10 @@ describe("held work in the builder", () => {
           }
         });
     }
-    expect(found, "hold the counter with `const ticket = hold(() => counter)` and ask `ticket()` after the wait (builder/held.ts)").toEqual([]);
+    expect(
+      found,
+      "hold the counter with `const ticket = hold(() => counter)` and ask `ticket()` after the wait (builder/held.ts)"
+    ).toEqual([]);
   });
 
   /**
@@ -62,29 +66,43 @@ describe("held work in the builder", () => {
       "Save, New and Download read the host's file actions and the form live when the prompt lets them run; nothing is decided before it.",
     "shell/file-actions.ts: return result.then(":
       "The host's own save settling: the Saving… latch and the languages baseline it puts back belong to this save, whatever happened since.",
-    "shell/inspection.ts: holdInspected(shell,":
+    "shell/inspection.ts: holdInspected(":
       "holdInspected is the shell's own slot over the inspected component's prompt: a newer move replaces one waiting, and the controller's events settle it.",
-    "shell/inspection.ts: holdInspected(shell, () => action.run());": "As above: the inspector's own action through the slot.",
-    "shell/inspection.ts: canvas.selectionGuard = mode.inspection ? (run) => holdInspected(shell, run) : undefined;": "As above: the canvas's selection through the slot.",
+    "shell/inspection.ts: holdInspected(shell, () => action.run());":
+      "As above: the inspector's own action through the slot.",
+    "shell/inspection.ts: canvas.selectionGuard = mode.inspection ? (run) => holdInspected(shell, run) : undefined;":
+      "As above: the canvas's selection through the slot.",
     "shell/modes-and-documents.ts: return shell.activeMode.controller.requestLeave(() => {":
       "The switch runs through activateMode or moveToDocument, which check the mode is still registered and offered when they run.",
-    "shell/modes-and-documents.ts: return mode.controller.requestLeave(() => {": "As above: moveToDocument checks the mode when it runs.",
-    "shell/modes-and-documents.ts: shell.activeMode.controller.requestLeave(() => {": "As above: activateMode checks the mode when it runs.",
-    "shell/modes-and-documents.ts: void activateMode(shell, mode).then(() => {": "Adds only once the switch has landed: it reads the mode on the page then.",
+    "shell/modes-and-documents.ts: return mode.controller.requestLeave(() => {":
+      "As above: moveToDocument checks the mode when it runs.",
+    "shell/modes-and-documents.ts: shell.activeMode.controller.requestLeave(() => {":
+      "As above: activateMode checks the mode when it runs.",
+    "shell/modes-and-documents.ts: void activateMode(shell, mode).then(() => {":
+      "Adds only once the switch has landed: it reads the mode on the page then.",
     "shell/modes-and-documents.ts: await documents.add(anchor, kind, { fromOverview: true, onEnd: end });":
       "The add flow's end, which holds its activation against the mode still registered (`still`).",
-    "shell/modes-and-documents.ts: holdForInspector: (run) => (shell.activeMode === mode ? holdInspected(shell, run) : (run(), true))": "A mode's own move, through holdInspected's slot.",
-    "shell/phone-tier.ts: shell.activeMode.controller.requestLeave(() => foldInspector(shell, true));": "Folds a phone's inspector: reads the layout live; nothing is decided before.",
-    "shell/strip-panel-state.ts: controller.requestPanelLeave(() => setPanel(shell, panel));": "setPanel opens only a panel the features and hidden-panels offer when it runs.",
-    "shell/tests-wiring.ts: await ensureLazyPanel(shell, \"tests\");": "Calls the panel only while the Tests panel is still the one open after the load, read live (the switch may itself be held).",
-    "shell/tests-wiring.ts: loadTestsPanel().then(": "feedTestsPins: `settle` asks the ticket of the newest request (`newest`) before it lands.",
+    "shell/modes-and-documents.ts: holdForInspector: (run) => (shell.activeMode === mode ? holdInspected(shell, run) : (run(), true))":
+      "A mode's own move, through holdInspected's slot.",
+    "shell/phone-tier.ts: shell.activeMode.controller.requestLeave(() => foldInspector(shell, true));":
+      "Folds a phone's inspector: reads the layout live; nothing is decided before.",
+    "shell/strip-panel-state.ts: controller.requestPanelLeave(() => setPanel(shell, panel));":
+      "setPanel opens only a panel the features and hidden-panels offer when it runs.",
+    'shell/tests-wiring.ts: await ensureLazyPanel(shell, "tests");':
+      "Calls the panel only while the Tests panel is still the one open after the load, read live (the switch may itself be held).",
+    "shell/tests-wiring.ts: loadTestsPanel().then(":
+      "feedTestsPins: `settle` asks the ticket of the newest request (`newest`) before it lands.",
     "shell/try-it-wiring.ts: shell.activeMode.controller.requestLeave(() => {":
       "Turns Try it on for the canvas on the page; a newer switch of workspace or mode replaces the held run in the controller's slot.",
-    "shell/try-it-wiring.ts: return shell.activeMode.controller.requestLeave(() => {": "As above, from the host's setTrying."
+    "shell/try-it-wiring.ts: return shell.activeMode.controller.requestLeave(() => {":
+      "As above, from the host's setTrying."
   };
 
   it("holds every wait and every prompt-held run in the shell through a ticket, or says why not", () => {
-    const shellFiles = [...sources(join(builder, "web-component", "shell")), join(builder, "web-component", "default-builder-element.ts")];
+    const shellFiles = [
+      ...sources(join(builder, "web-component", "shell")),
+      join(builder, "web-component", "default-builder-element.ts")
+    ];
     const site = /requestLeave\(|requestPanelLeave\(|holdInspected\(|\bawait |\.then\(/;
     const held = /whileHeld\(|ticket\(\)|\bhold\(/;
     const unlisted: string[] = [];
@@ -107,7 +125,10 @@ describe("held work in the builder", () => {
         }
       });
     }
-    expect(unlisted, "hold the work with a ticket (builder/held.ts), or list it in NEEDS_NO_TICKET with the reason it needs none").toEqual([]);
+    expect(
+      unlisted,
+      "hold the work with a ticket (builder/held.ts), or list it in NEEDS_NO_TICKET with the reason it needs none"
+    ).toEqual([]);
     // An entry whose line is gone is dropped from the list, so the list says only what is true.
     expect(Object.keys(NEEDS_NO_TICKET).filter((key) => !listed.has(key))).toEqual([]);
   });

@@ -15,7 +15,13 @@
  * Each part's text input keeps the typed text across a redraw (`live`) and is named and described
  * on its inner box (shared.ts `describe`), the error describing every part while the date is invalid.
  */
-import type { DateFieldState, DatePartName, DateParts, FieldAdapter, LiveBinding } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  DateFieldState,
+  DatePartName,
+  DateParts,
+  FieldAdapter,
+  LiveBinding
+} from "../../../engine/form-engine/render/live/contract.js";
 import { boxOf, describe, messagesOf, readyOf, setAttr, VISUALLY_HIDDEN, type Lit } from "./shared.js";
 
 const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
@@ -24,12 +30,15 @@ const DEFAULT_ORDER: readonly DatePartName[] = ["day", "month", "year"];
 
 const isoParts = (value: string): DateParts => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? { year: match[1] as string, month: match[2] as string, day: match[3] as string } : { year: "", month: "", day: "" };
+  return match
+    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
+    : { year: "", month: "", day: "" };
 };
 
 /** The three boxes' values as they stand (the host's `value` of each part's text input). */
 const readParts = (group: Element): DateParts => {
-  const read = (part: DatePartName): string => group.querySelector<HTMLElement & { value?: string }>(`[data-value-part="${part}"]`)?.value ?? "";
+  const read = (part: DatePartName): string =>
+    group.querySelector<HTMLElement & { value?: string }>(`[data-value-part="${part}"]`)?.value ?? "";
   return { year: read("year"), month: read("month"), day: read("day") };
 };
 
@@ -44,7 +53,13 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
   const date: FieldAdapter<DateFieldState> = {
     kind: "field",
     name: "fluent-datum-date",
-    capabilities: { notice: "drawn", pending: "degraded", tooltip: "degraded", workedOut: "degraded", hideLabel: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      workedOut: "degraded",
+      hideLabel: "drawn"
+    },
     template(s, on) {
       const parts = s.parts ?? isoParts(s.value);
       const order = datum.dateOrder?.(s.locale) ?? DEFAULT_ORDER;
@@ -61,7 +76,9 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
           on.commit();
         }
       };
-      const box = (part: DatePartName) => html`<fluent-field label-position="above" class=${`datum-fluent-date__part datum-fluent-date__part--${part}`}>
+      const box = (
+        part: DatePartName
+      ) => html`<fluent-field label-position="above" class=${`datum-fluent-date__part datum-fluent-date__part--${part}`}>
         <label slot="label" id=${partLabelId(s, part)} for=${partId(s, part)}>${s.words(TEXT_KEYS[part])}</label>
         <fluent-text-input
           slot="input"
@@ -92,15 +109,21 @@ export function createDate(lit: Lit, datum: LiveBinding): { date: FieldAdapter<D
       for (const part of datumDateOrder(datum, s.locale)) {
         const box = boxOf(field.querySelector(`[data-value-part="${part}"]`));
         setAttr(box, "inputmode", "numeric");
-        describe(box, field, { labelId: partLabelId(s, part), describedBy: s.invalid && s.errorId !== undefined ? [s.errorId] : [], invalid: s.invalid });
+        describe(box, field, {
+          labelId: partLabelId(s, part),
+          describedBy: s.invalid && s.errorId !== undefined ? [s.errorId] : [],
+          invalid: s.invalid
+        });
       }
     },
     ready: readyOf(),
     // The first part the date still lacks, in the order drawn: Datum's own focus on part boxes (what was typed, even before a draw).
-    focusTarget: (wrapper, s) => datumDate?.focusTarget?.(wrapper, s) ?? wrapper.querySelector<HTMLElement>("[data-value-part]")
+    focusTarget: (wrapper, s) =>
+      datumDate?.focusTarget?.(wrapper, s) ?? wrapper.querySelector<HTMLElement>("[data-value-part]")
   };
 
   return { date };
 }
 
-const datumDateOrder = (datum: LiveBinding, locale: string): readonly DatePartName[] => datum.dateOrder?.(locale) ?? DEFAULT_ORDER;
+const datumDateOrder = (datum: LiveBinding, locale: string): readonly DatePartName[] =>
+  datum.dateOrder?.(locale) ?? DEFAULT_ORDER;

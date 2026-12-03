@@ -13,7 +13,11 @@ import { resolveFieldMappings } from "../form-engine/render/pdf/pdf-template.js"
 const hostile = (): unknown => JSON.parse('{"toString":"x"}');
 const items = [{ value: "a", label: "A" }];
 
-function model(type: string, value: unknown, options: Array<{ value: string; label: string }> = []): RenderComponentModel {
+function model(
+  type: string,
+  value: unknown,
+  options: Array<{ value: string; label: string }> = []
+): RenderComponentModel {
   return {
     id: "x",
     type,
@@ -74,7 +78,9 @@ describe("a template mapping with a value that is not a scalar", () => {
   it("a component source holding such an answer fills without throwing", () => {
     for (const value of [hostile(), [hostile()]]) {
       expect(() => resolveFieldMappings(layout({ kind: "component", componentId: "x" }), context(value))).not.toThrow();
-      expect(() => resolveFieldMappings(layout({ kind: "component", componentId: "x" }), context(value, items))).not.toThrow();
+      expect(() =>
+        resolveFieldMappings(layout({ kind: "component", componentId: "x" }), context(value, items))
+      ).not.toThrow();
       expect(() => resolveFieldMappings(layout({ kind: "path", path: "x" }), context(value))).not.toThrow();
     }
   });

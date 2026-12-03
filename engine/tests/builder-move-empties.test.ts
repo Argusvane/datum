@@ -5,7 +5,10 @@ import { BuilderController } from "../form-engine/builder/controller/builder-con
 import { CanvasMove, type CanvasMoveHost } from "../form-engine/builder/drag-drop/move-ui.js";
 import { createJourneyDesigner } from "../form-engine/builder/journey-designer/journey-designer.js";
 import { checkJourneyTree } from "../form-engine/builder/journey-designer/journey-checks.js";
-import { JOURNEY_CONTENT_SLOT, JOURNEY_PAGES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
+import {
+  JOURNEY_CONTENT_SLOT,
+  JOURNEY_PAGES_SLOT
+} from "../form-engine/builder/journey-designer/journey-mode-model.js";
 import { BuilderWords } from "../form-engine/builder/logic/builder-texts.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -17,7 +20,12 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
  */
 
 const field = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
-const form: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [field("name"), field("email"), field("phone")] } };
+const form: ComponentNode = {
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [field("name"), field("email"), field("phone")] }
+};
 const journey: Journey = {
   id: "intake",
   pages: [
@@ -52,7 +60,8 @@ function setup() {
   };
   const mover = new CanvasMove(host);
   const pages = (): ComponentNode[] => controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
-  const member = (page: number, index: number): ComponentNode => pages()[page]!.children![JOURNEY_CONTENT_SLOT]![index]!;
+  const member = (page: number, index: number): ComponentNode =>
+    pages()[page]!.children![JOURNEY_CONTENT_SLOT]![index]!;
   return { controller, mover, root, said, pages, member, designer, pageIds };
 }
 
@@ -119,7 +128,12 @@ describe("Move to... that empties a journey page", () => {
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "box", type: "panel", configuration: { label: "Box" }, children: { content: [field("only")] } }, field("other")] }
+      children: {
+        content: [
+          { id: "box", type: "panel", configuration: { label: "Box" }, children: { content: [field("only")] } },
+          field("other")
+        ]
+      }
     };
     const controller = new BuilderController({ initialRoot: flat, componentDefinitions: [] });
     const root = document.createElement("div");

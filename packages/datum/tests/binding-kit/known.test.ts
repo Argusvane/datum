@@ -6,15 +6,22 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KIT, load } from "./load.js";
 
-const known = (...cases: string[]) => cases.map((id) => ({ case: id, reason: "the design system throws on its own", since: "2026-11-14" }));
-const pkg = (list: unknown[]) => ({ id: "demo", isDatum: false, assets: { known: list }, assetsFile: "bindings/demo/binding-check.json" });
+const known = (...cases: string[]) =>
+  cases.map((id) => ({ case: id, reason: "the design system throws on its own", since: "2026-11-14" }));
+const pkg = (list: unknown[]) => ({
+  id: "demo",
+  isDatum: false,
+  assets: { known: list },
+  assetsFile: "bindings/demo/binding-check.json"
+});
 
 /** A session whose page answers AF-03's questions: `autocomplete` tokens when `drawn`, null (no control) when not. */
 function session(drawn: boolean) {
   const page = {
     evaluate: async (expr: string) => {
       if (expr.startsWith("kit.events")) return [];
-      if (expr.includes("controlAttributes")) return drawn ? { autocomplete: expr.includes('"name"') ? "name" : "email" } : null;
+      if (expr.includes("controlAttributes"))
+        return drawn ? { autocomplete: expr.includes('"name"') ? "name" : "email" } : null;
       return null;
     }
   };
@@ -30,8 +37,16 @@ describe("behaviour: known defects", () => {
   it("reports a listed failing case as known with its reason, counted apart from fail", async () => {
     const { runBehaviour } = await load(join(KIT, "behaviour.mjs"));
     const lines: string[] = [];
-    const result = await runBehaviour(pkg(known("AF-03")), { session: session(false), only: ["AF-03"], log: (line: string) => lines.push(line) });
-    expect(result.cases[0]).toMatchObject({ id: "AF-03", status: "known", known: "the design system throws on its own" });
+    const result = await runBehaviour(pkg(known("AF-03")), {
+      session: session(false),
+      only: ["AF-03"],
+      log: (line: string) => lines.push(line)
+    });
+    expect(result.cases[0]).toMatchObject({
+      id: "AF-03",
+      status: "known",
+      known: "the design system throws on its own"
+    });
     expect(result.summary).toEqual({ pass: 0, fail: 0, skip: 0, known: 1 });
     expect(lines.join("\n")).toContain("known defect AF-03: the design system throws on its own (since 2026-11-14)");
     expect(lines.join("\n")).toContain("still fails: a field drew no control");
@@ -49,7 +64,11 @@ describe("behaviour: known defects", () => {
 
   it("reports a listed case that passes as a problem, exit 1", async () => {
     const { runBehaviour } = await load(join(KIT, "behaviour.mjs"));
-    const result = await runBehaviour(pkg(known("AF-03")), { session: session(true), only: ["AF-03"], log: () => undefined });
+    const result = await runBehaviour(pkg(known("AF-03")), {
+      session: session(true),
+      only: ["AF-03"],
+      log: () => undefined
+    });
     expect(result.cases[0].status).toBe("fail");
     expect(result.cases[0].reason).toContain("listed as known but passes: remove it");
     expect(result.exit).toBe(1);
@@ -57,7 +76,12 @@ describe("behaviour: known defects", () => {
 
   it("refuses an id that matches no case of either suite, and accepts a case of each", async () => {
     const { knownOf } = await load(join(KIT, "behaviour.mjs"));
-    expect(() => knownOf(pkg(known("MV-99")))).toThrow(/known\[0\]: MV-99 matches no case of the behaviour suite or the conformance suite/);
-    expect(knownOf(pkg(known("MV-01", "VAL-01"))).map((entry: { case: string }) => entry.case)).toEqual(["MV-01", "VAL-01"]);
+    expect(() => knownOf(pkg(known("MV-99")))).toThrow(
+      /known\[0\]: MV-99 matches no case of the behaviour suite or the conformance suite/
+    );
+    expect(knownOf(pkg(known("MV-01", "VAL-01"))).map((entry: { case: string }) => entry.case)).toEqual([
+      "MV-01",
+      "VAL-01"
+    ]);
   });
 });

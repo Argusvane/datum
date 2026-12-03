@@ -1,6 +1,13 @@
 import type { Expression } from "../../core/expressions/expression.js";
 import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
-import { kernelTextArg, kernelTextCall, kernelTextHandles, kernelTextHead, kernelTextLength, kernelTextOverCap } from "./functions-text.js";
+import {
+  kernelTextArg,
+  kernelTextCall,
+  kernelTextHandles,
+  kernelTextHead,
+  kernelTextLength,
+  kernelTextOverCap
+} from "./functions-text.js";
 import { kernelNumberCall, kernelNumberHandles } from "./functions-number.js";
 import { kernelListCall, kernelListHandles, kernelMaxFormulaListItems } from "./functions-list.js";
 import { kernelDateCall, kernelDateHandles } from "./functions-date.js";
@@ -513,7 +520,8 @@ export function kernelExprListTooLong(name: string, args: unknown[], context: Ru
   for (let i = 0; i < args.length; i += 1) {
     const item = args[i];
     if (Array.isArray(item) && item.length > kernelMaxFormulaListItems()) {
-      const listFunctions = ",sum,min,max,avg,count,contains,indexOf,first,last,distinct,sort,reverse,append,pluck,any,all,join,split,";
+      const listFunctions =
+        ",sum,min,max,avg,count,contains,indexOf,first,last,distinct,sort,reverse,append,pluck,any,all,join,split,";
       if (listFunctions.indexOf("," + name + ",") < 0) {
         return false;
       }
@@ -545,12 +553,18 @@ export function kernelExprCall(name: string, args: unknown[], context: RuleEvalu
     // separators make 10,001), and an append can hold a list twice over; any result is held to
     // the same item cap as an input list, counted as the tree it expands to.
     if (typeof result === "object" && result !== null && kernelExprExpandedOver(result, kernelMaxFormulaListItems())) {
-      kernelExprWarn(context, name + ": the result is over the " + kernelMaxFormulaListItems() + " item cap; no answer");
+      kernelExprWarn(
+        context,
+        name + ": the result is over the " + kernelMaxFormulaListItems() + " item cap; no answer"
+      );
       return undefined;
     }
     return result;
   } catch (failure) {
-    kernelExprWarn(context, name + ": the call failed (" + (failure instanceof Error ? failure.message : String(failure)) + "); no answer");
+    kernelExprWarn(
+      context,
+      name + ": the call failed (" + (failure instanceof Error ? failure.message : String(failure)) + "); no answer"
+    );
     return undefined;
   }
 }
@@ -617,7 +631,10 @@ export function kernelExprDispatch(name: string, args: unknown[], context: RuleE
         joined += piece;
         if (joined.length > 10000) {
           // The rest cannot show in the first 10,000: stop reading arguments.
-          kernelExprWarn(context, "concat: the text is over the 10,000 character cap; its first 10,000 characters were used (text.truncated)");
+          kernelExprWarn(
+            context,
+            "concat: the text is over the 10,000 character cap; its first 10,000 characters were used (text.truncated)"
+          );
           return kernelTextHead(joined);
         }
       }
@@ -716,10 +733,7 @@ export function kernelExprStep(node: Expression, left: unknown, context: RuleEva
 }
 
 /** The evaluator under its kernel name: what the sandbox program calls. */
-export function kernelEvaluateExpression(
-  expression: Expression,
-  context: RuleEvaluationContext
-): unknown {
+export function kernelEvaluateExpression(expression: Expression, context: RuleEvaluationContext): unknown {
   switch (expression.kind) {
     case "literal":
       return expression.value;
@@ -935,10 +949,7 @@ export function kernelExprReadPaths(expression: Expression): string[] {
 }
 
 /** Evaluates `expression` against `context`: the evaluator's public name. */
-export function evaluateExpression(
-  expression: Expression,
-  context: RuleEvaluationContext
-): unknown {
+export function evaluateExpression(expression: Expression, context: RuleEvaluationContext): unknown {
   return kernelEvaluateExpression(expression, context);
 }
 

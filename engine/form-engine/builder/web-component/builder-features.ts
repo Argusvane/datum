@@ -143,7 +143,9 @@ export function parseBuilderFeatures(value: string | readonly string[] | null | 
   if (value === undefined || value === null) {
     return undefined;
   }
-  const tokens = (typeof value === "string" ? value.split(/[\s,]+/) : value.flatMap((entry) => String(entry).split(/[\s,]+/)))
+  const tokens = (
+    typeof value === "string" ? value.split(/[\s,]+/) : value.flatMap((entry) => String(entry).split(/[\s,]+/))
+  )
     .map((token) => token.trim().toLowerCase())
     .filter((token) => token !== "");
   const listed = new Set<BuilderFeature>();
@@ -162,7 +164,10 @@ export function parseBuilderFeatures(value: string | readonly string[] | null | 
     } else if ((BUILDER_FEATURES as readonly string[]).includes(token)) {
       listed.add(token as BuilderFeature);
     } else if (!KNOWN.has(token)) {
-      warnBuilderFeatureOnce(`unknown:${token}`, `unknown feature "${token}" ignored (known: ${[...BUILDER_FEATURE_PRESETS, ...BUILDER_FEATURES].join(", ")}, and -<feature> to leave one out)`);
+      warnBuilderFeatureOnce(
+        `unknown:${token}`,
+        `unknown feature "${token}" ignored (known: ${[...BUILDER_FEATURE_PRESETS, ...BUILDER_FEATURES].join(", ")}, and -<feature> to leave one out)`
+      );
     }
   }
   if (onlyExclusions) {
@@ -241,7 +246,11 @@ export interface BuilderSides {
   journeys: boolean;
 }
 
-export function builderSides(input: { features: BuilderFeatureSet; pdf: string | undefined; hiddenWorkspaces: readonly string[] }): BuilderSides {
+export function builderSides(input: {
+  features: BuilderFeatureSet;
+  pdf: string | undefined;
+  hiddenWorkspaces: readonly string[];
+}): BuilderSides {
   const sides: BuilderSides = { pdf: false, journeys: false };
   for (const side of ["pdf", "journeys"] as const) {
     if (!featureOn(input.features, side)) {

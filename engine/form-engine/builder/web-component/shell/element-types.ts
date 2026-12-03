@@ -165,7 +165,8 @@ export type DatumBuilderLayout = "page" | "contained";
  * is any other id: it names it on its `slot="strip"` item and on the `slot="panel"` element
  * that goes with it, and the shell opens the one for the other.
  */
-export type DatumBuilderPanel = "form" | "chrome" | "components" | "fields" | "outline" | "variables" | "tests" | "view" | "settings" | (string & {});
+export type DatumBuilderPanel =
+  "form" | "chrome" | "components" | "fields" | "outline" | "variables" | "tests" | "view" | "settings" | (string & {});
 
 /**
  * What a host's {@link DatumBuilderElement.translationsSource} answers: the catalog

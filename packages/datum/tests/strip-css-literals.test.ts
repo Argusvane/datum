@@ -23,15 +23,18 @@ describe("strip-css-literals", () => {
     const code = [
       'const accept = "image/*";',
       "const glob = `src/**/*.ts`;",
-      "const html = `<input type=\"file\" accept=\"image/*\"> /* not css */`;",
+      'const html = `<input type="file" accept="image/*"> /* not css */`;',
       "const re = /a\\/*b/;"
     ].join("\n");
     expect(run(code)).toBe(code);
   });
 
   it("keeps substitutions and the text next to them", () => {
-    const code = "const css = (accent: string) => `\n  /* accent */\n  .a { color: ${accent}; }\n  .b { border: 1px solid ${accent}; }\n`;";
-    expect(run(code)).toBe("const css = (accent: string) => `\n.a { color: ${accent}; }\n.b { border: 1px solid ${accent}; }\n`;");
+    const code =
+      "const css = (accent: string) => `\n  /* accent */\n  .a { color: ${accent}; }\n  .b { border: 1px solid ${accent}; }\n`;";
+    expect(run(code)).toBe(
+      "const css = (accent: string) => `\n.a { color: ${accent}; }\n.b { border: 1px solid ${accent}; }\n`;"
+    );
   });
 
   it("never strips a comment that runs across a substitution", () => {
@@ -42,7 +45,7 @@ describe("strip-css-literals", () => {
   it("leaves markup, script and plain text literals exactly as written", () => {
     const markup = "const m = `\n  <style>\n    /* c */\n    .a { color: red; }\n  </style>\n  <div>x</div>\n`;";
     const script = "const s = `\n  function f() {\n    /* c */\n    return { a: 1; };\n  }\n`;";
-    const python = "const p = `\ndef handler(request):\n    /* c */\n    return {\"ok\": True}\n`;";
+    const python = 'const p = `\ndef handler(request):\n    /* c */\n    return {"ok": True}\n`;';
     const text = "const t = `Line one\n    Line two`;";
     for (const code of [markup, script, python, text]) expect(run(code)).toBe(code);
   });

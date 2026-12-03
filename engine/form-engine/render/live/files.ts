@@ -30,12 +30,13 @@
  * a Remove bound to it removes that file or, once it is gone, nothing.
  */
 import type { PresentationField } from "../core/presentation-tree.js";
+import { DEFAULT_FILE_STORAGE_RESOLVER, decodeBase64, type FileStorageResolver } from "../core/file-storage.js";
 import {
-  DEFAULT_FILE_STORAGE_RESOLVER,
-  decodeBase64,
-  type FileStorageResolver
-} from "../core/file-storage.js";
-import { isBase64FileAttachment, readFileAttachments, type FileAttachment, type FileUploadConfiguration } from "../../core/schema/file-upload.js";
+  isBase64FileAttachment,
+  readFileAttachments,
+  type FileAttachment,
+  type FileUploadConfiguration
+} from "../../core/schema/file-upload.js";
 import { ownValue } from "../../core/state/form-state.js";
 import {
   FILE_ANNOUNCE_ATTRIBUTE,
@@ -140,7 +141,13 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
    * Once the draw that follows has landed, writes `words` into the field's status region. A pick
    * is written only where the field's face asks for it (`data-file-announce`).
    */
-  function announce(live: LiveContext, key: string, fallback: Words, words: (text: Words) => string, pick: boolean): void {
+  function announce(
+    live: LiveContext,
+    key: string,
+    fallback: Words,
+    words: (text: Words) => string,
+    pick: boolean
+  ): void {
     void live.updated().then(
       () => {
         if (!live.mounted()) {
@@ -229,13 +236,21 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
       const path = state.valuePath;
       const key = state.key;
       const row = node.model.row;
-      const configuration: FileUploadConfiguration = { storage: file.storage, multiple: file.multiple, accept: file.accept, maxFileSize: file.maxFileSize };
+      const configuration: FileUploadConfiguration = {
+        storage: file.storage,
+        multiple: file.multiple,
+        accept: file.accept,
+        maxFileSize: file.maxFileSize
+      };
       /**
        * Where the field's answer is now: in a row, the row this field belongs to (found by its
        * stable key) wherever it has moved since the draw; `undefined` once that row is gone.
        */
       const target = (): string | undefined => {
-        const keys = row?.rowKey !== undefined ? (runtime as { entryKeys?(collectionPath: string): readonly string[] }).entryKeys?.(row.collectionPath) : undefined;
+        const keys =
+          row?.rowKey !== undefined
+            ? (runtime as { entryKeys?(collectionPath: string): readonly string[] }).entryKeys?.(row.collectionPath)
+            : undefined;
         if (row === undefined || row.rowKey === undefined || keys === undefined) {
           return path;
         }
@@ -250,7 +265,14 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
       /** The renderer's write guard, asked again when the write lands: live, not submitting, the field neither read-only nor disabled. */
       const writable = (): boolean => {
         const drawn = live.field(key)?.state;
-        return live.mounted() && live.mode === "interactive" && live.busy() !== "submitting" && drawn !== undefined && !drawn.readOnly && !drawn.disabled;
+        return (
+          live.mounted() &&
+          live.mode === "interactive" &&
+          live.busy() !== "submitting" &&
+          drawn !== undefined &&
+          !drawn.readOnly &&
+          !drawn.disabled
+        );
       };
 
       const files = async (picked: readonly File[]): Promise<void> => {
@@ -262,7 +284,11 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         if (!storage) {
           // An authoring or host mismatch, not something the person can fix: storing through some
           // other kind would put the file somewhere the form did not say.
-          live.error({ hook: "files", id: key, message: `No file storage of kind "${configuration.storage}" is registered (component "${state.componentId}"); the file was not stored.` });
+          live.error({
+            hook: "files",
+            id: key,
+            message: `No file storage of kind "${configuration.storage}" is registered (component "${state.componentId}"); the file was not stored.`
+          });
           return;
         }
         const taken = configuration.multiple ? list : list.slice(0, 1);
@@ -271,10 +297,16 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         const latest = configuration.multiple ? () => true : hold(newest(live, `files:${key}`));
         let stored: FileAttachment[];
         try {
-          stored = await Promise.all(taken.map((item) => storage.store(item, { componentId: state.componentId, valuePath: path, configuration })));
+          stored = await Promise.all(
+            taken.map((item) => storage.store(item, { componentId: state.componentId, valuePath: path, configuration }))
+          );
         } catch (thrown) {
           if (latest()) {
-            live.error({ hook: "files", id: key, message: `Storing a file failed; the field is unchanged. ${messageOf(thrown)}` });
+            live.error({
+              hook: "files",
+              id: key,
+              message: `Storing a file failed; the field is unchanged. ${messageOf(thrown)}`
+            });
           }
           return;
         }
@@ -288,12 +320,22 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         // What the field took when the pick was made may not hold now: a submission started, or
         // the field became read-only or disabled while the file was being stored.
         if (!writable()) {
-          live.error({ hook: "files", id: key, message: `The field stopped taking answers while the file was being stored (component "${state.componentId}"); the field is unchanged.` });
+          live.error({
+            hook: "files",
+            id: key,
+            message: `The field stopped taking answers while the file was being stored (component "${state.componentId}"); the field is unchanged.`
+          });
           return;
         }
         runtime.setValue(at, configuration.multiple ? [...current(at), ...stored] : stored[0]);
         const names = stored.map((attachment) => attachment.name);
-        announce(live, key, state.words, (text) => text.plural("fileAnnounced", names.length, { names: names.join(", "), count: names.length }), true);
+        announce(
+          live,
+          key,
+          state.words,
+          (text) => text.plural("fileAnnounced", names.length, { names: names.join(", "), count: names.length }),
+          true
+        );
         // A pick is final as made: the leave-field check runs on it.
         on.commit();
       };
@@ -308,7 +350,8 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         }
         // The Remove button goes with its row: focus that was in the field stays in it.
         const wrapper = live.wrapperOf(key);
-        const hadFocus = wrapper !== undefined && live.root.activeElement !== null && wrapper.contains(live.root.activeElement);
+        const hadFocus =
+          wrapper !== undefined && live.root.activeElement !== null && wrapper.contains(live.root.activeElement);
         const remaining = attachments.filter((_, at) => at !== index);
         runtime.setValue(at, configuration.multiple ? remaining : remaining[0]);
         announce(live, key, state.words, (text) => text("fileRemoved", { name: removed.name }), false);
@@ -362,7 +405,10 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
       };
       /** Whether a drop here would be taken: the form is live, not submitting, and the field neither read-only nor disabled. */
       const takes = (wrapper: HTMLElement): boolean =>
-        live.mode === "interactive" && live.busy() !== "submitting" && !wrapper.hasAttribute("data-readonly") && !wrapper.hasAttribute("data-disabled");
+        live.mode === "interactive" &&
+        live.busy() !== "submitting" &&
+        !wrapper.hasAttribute("data-readonly") &&
+        !wrapper.hasAttribute("data-disabled");
       const carriesFiles = (event: Event): boolean => {
         const types = (event as DragEvent).dataTransfer?.types;
         // A drag of text or a link is no file; an environment that says nothing is let through.

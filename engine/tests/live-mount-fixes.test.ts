@@ -10,7 +10,17 @@ import type { LiveBinding } from "../form-engine/render/live/contract.js";
 import { lit } from "../form-engine/render/live/lit.js";
 import { createDatumBinding, createDatumFeatures, mountLive } from "../form-engine/render/live/renderer.js";
 import { presentationForm } from "./fixtures/presentation-form.js";
-import { bindingOf, cleanUp, definitionOf, mounted, pause, quiet, runtimeOf, settled, wrapper } from "./live-extras-kit.js";
+import {
+  bindingOf,
+  cleanUp,
+  definitionOf,
+  mounted,
+  pause,
+  quiet,
+  runtimeOf,
+  settled,
+  wrapper
+} from "./live-extras-kit.js";
 
 /*
  * The phase-2B fixes to the live renderer's draw loop and the runtime under it:
@@ -25,15 +35,24 @@ import { bindingOf, cleanUp, definitionOf, mounted, pause, quiet, runtimeOf, set
 
 afterEach(cleanUp);
 
-const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type: "text", configuration: { label: id, ...configuration } });
+const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
+  id,
+  type: "text",
+  configuration: { label: id, ...configuration }
+});
 
 // ── Form order of the errors (SUM-02) ──────────────────────────────────────────────────────
 
 describe("errors stay in form order after a field is checked on its own", () => {
-  const order = (errors: readonly { componentId?: string }[]): string[] => errors.map((error) => error.componentId ?? "");
+  const order = (errors: readonly { componentId?: string }[]): string[] =>
+    errors.map((error) => error.componentId ?? "");
 
   it("keeps a re-checked field's error where it stood, in errors() and in the summary", async () => {
-    const definition = definitionOf([text("name", { required: true, minLength: 3 }), text("bio", { required: true }), text("city", { required: true })]);
+    const definition = definitionOf([
+      text("name", { required: true, minLength: 3 }),
+      text("bio", { required: true }),
+      text("city", { required: true })
+    ]);
     const runtime = runtimeOf(definition);
     await runtime.validate();
     expect(order(runtime.errors())).toEqual(["name", "bio", "city"]);
@@ -52,7 +71,9 @@ describe("errors stay in form order after a field is checked on its own", () => 
         id: "box",
         type: "fieldset",
         configuration: { label: "Box" },
-        children: { content: [text("name", { required: true }), text("nick", { minLength: 3 }), text("city", { required: true })] }
+        children: {
+          content: [text("name", { required: true }), text("nick", { minLength: 3 }), text("city", { required: true })]
+        }
       }
     ]);
     const runtime = runtimeOf(definition);
@@ -70,7 +91,12 @@ describe("errors stay in form order after a field is checked on its own", () => 
 
   it("keeps a row's error in its row's place", async () => {
     const definition = definitionOf([
-      { id: "items", type: "dataGrid", configuration: { label: "Items" }, children: { content: [text("sku", { required: true, minLength: 3 })] } },
+      {
+        id: "items",
+        type: "dataGrid",
+        configuration: { label: "Items" },
+        children: { content: [text("sku", { required: true, minLength: 3 })] }
+      },
       text("after", { required: true })
     ]);
     const runtime = runtimeOf(definition);
@@ -81,7 +107,9 @@ describe("errors stay in form order after a field is checked on its own", () => 
     expect(before.at(-1)).toBe("after:required");
     runtime.setValue("items[0].sku", "x");
     await runtime.validatePath("items[0].sku");
-    expect(paths()).toEqual(before.map((entry, index) => (index === 0 && entry.startsWith("sku") ? "sku:minLength" : entry)));
+    expect(paths()).toEqual(
+      before.map((entry, index) => (index === 0 && entry.startsWith("sku") ? "sku:minLength" : entry))
+    );
   });
 });
 
@@ -103,7 +131,15 @@ describe("a validation run that throws", () => {
     const definition = definitionOf([text("email")]);
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const slowThenThrow: ValidationStage = { id: "remote", version: "1", kind: "async", validate: async () => { await gate; throw new Error("service down"); } };
+    const slowThenThrow: ValidationStage = {
+      id: "remote",
+      version: "1",
+      kind: "async",
+      validate: async () => {
+        await gate;
+        throw new Error("service down");
+      }
+    };
     const runtime = runtimeOf(definition, [createFieldConstraintsStage(definition.root), slowThenThrow]);
     const failed: unknown[] = [];
     runtime.events().subscribe(FormEventType.VALIDATION_FAILED, (event) => void failed.push(event.data));
@@ -153,19 +189,33 @@ describe("a validation run that throws", () => {
     box.dispatchEvent(new Event("change", { bubbles: true }));
     await settled(form);
     await pause(0);
-    expect(errors.filter((error) => error.hook === "validatePath").map((error) => error.message)).toEqual(["service down"]);
+    expect(errors.filter((error) => error.hook === "validatePath").map((error) => error.message)).toEqual([
+      "service down"
+    ]);
     expect(root.querySelector("form")?.hasAttribute("aria-busy")).toBe(false);
   });
 
   it("leaves a whole-form check busy when only a field's check ends", async () => {
     let answer!: (result: ValidationResult) => void;
     const definition = definitionOf([text("email")]);
-    const wide: ValidationStage = { id: "wide", version: "1", kind: "async", validate: () => new Promise<ValidationResult>((resolve) => (answer = resolve)) };
+    const wide: ValidationStage = {
+      id: "wide",
+      version: "1",
+      kind: "async",
+      validate: () => new Promise<ValidationResult>((resolve) => (answer = resolve))
+    };
     const runtime = runtimeOf(definition, [wide]);
     const { root, form } = await mounted(definition, { runtime });
     const run = runtime.validate();
     await settled(form);
-    runtime.events().publish({ id: "x", type: FormEventType.VALIDATION_FAILED, timestamp: Date.now(), source: "validation", formId: "f", data: { message: "no", paths: ["email"] } });
+    runtime.events().publish({
+      id: "x",
+      type: FormEventType.VALIDATION_FAILED,
+      timestamp: Date.now(),
+      source: "validation",
+      formId: "f",
+      data: { message: "no", paths: ["email"] }
+    });
     await settled(form);
     expect(root.querySelector("form")?.getAttribute("aria-busy")).toBe("true");
     answer({ errors: [] });
@@ -244,11 +294,19 @@ describe("the ids that describe a control", () => {
     const advice: ValidationStage = {
       id: "advice",
       version: "1",
-      validate: () => ({ errors: [{ code: "short", componentId: "nick", path: "nick", severity: "warning", stage: "advice", source: "client" }] })
+      validate: () => ({
+        errors: [
+          { code: "short", componentId: "nick", path: "nick", severity: "warning", stage: "advice", source: "client" }
+        ]
+      })
     };
     const definition = definitionOf([text("nick", { messages: { short: "That is short." } })]);
     const runtime = runtimeOf(definition, [advice]);
-    const { root, form } = await mounted(definition, { runtime, binding: createDatumBinding(), features: createDatumFeatures() });
+    const { root, form } = await mounted(definition, {
+      runtime,
+      binding: createDatumBinding(),
+      features: createDatumFeatures()
+    });
     await runtime.validate();
     await settled(form);
     const control = wrapper(root, "nick").querySelector("input") as HTMLInputElement;
@@ -261,7 +319,11 @@ describe("the ids that describe a control", () => {
 // ── A slow data source ─────────────────────────────────────────────────────────────────────
 
 describe("the first draw while a data source is out", () => {
-  const definition = () => definitionOf([text("name"), { id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } }]);
+  const definition = () =>
+    definitionOf([
+      text("name"),
+      { id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } }
+    ]);
   function slowSources(): { sources: DataSourceSet; answer: () => void; asked: () => number } {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -283,7 +345,11 @@ describe("the first draw while a data source is out", () => {
 
   it("draws the form at once with the field loading, and again once the source answers", async () => {
     const slow = slowSources();
-    const { root, form } = await mounted(definition(), { dataSources: slow.sources, features: createDatumFeatures(), binding: createDatumBinding() });
+    const { root, form } = await mounted(definition(), {
+      dataSources: slow.sources,
+      features: createDatumFeatures(),
+      binding: createDatumBinding()
+    });
     // Ready without the source: the field is drawn as loading.
     expect(wrapper(root, "name")).not.toBeNull();
     expect(wrapper(root, "city").getAttribute("data-source")).toBe("loading");
@@ -293,7 +359,9 @@ describe("the first draw while a data source is out", () => {
     slow.answer();
     await settled(form);
     expect(wrapper(root, "city").hasAttribute("data-source")).toBe(false);
-    expect(Array.from(wrapper(root, "city").querySelectorAll("option")).map((option) => option.textContent)).toContain("Alpha");
+    expect(Array.from(wrapper(root, "city").querySelectorAll("option")).map((option) => option.textContent)).toContain(
+      "Alpha"
+    );
   });
 
   it("waits for the sources first when the host asks it to (dataSourceWait: all)", async () => {
@@ -302,7 +370,13 @@ describe("the first draw while a data source is out", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
-    const form = mountLive(root, { runtime, binding: bindingOf(lit), datum: createDatumBinding(), dataSources: slow.sources, dataSourceWait: "all" });
+    const form = mountLive(root, {
+      runtime,
+      binding: bindingOf(lit),
+      datum: createDatumBinding(),
+      dataSources: slow.sources,
+      dataSourceWait: "all"
+    });
     let ready = false;
     void form.ready.then(() => (ready = true));
     await pause(20);
@@ -315,8 +389,16 @@ describe("the first draw while a data source is out", () => {
   });
 
   it("draws nothing provisional for a source that answers in time", async () => {
-    const sources: DataSourceSet = { has: (id) => id === "cities", ids: () => ["cities"], load: async () => ({ items: [{ value: "a", label: "Alpha" }] }) };
-    const { root, form } = await mounted(definition(), { dataSources: sources, binding: createDatumBinding(), features: createDatumFeatures() });
+    const sources: DataSourceSet = {
+      has: (id) => id === "cities",
+      ids: () => ["cities"],
+      load: async () => ({ items: [{ value: "a", label: "Alpha" }] })
+    };
+    const { root, form } = await mounted(definition(), {
+      dataSources: sources,
+      binding: createDatumBinding(),
+      features: createDatumFeatures()
+    });
     expect(form.draws()).toBe(1);
     expect(wrapper(root, "city").hasAttribute("data-source")).toBe(false);
   });
@@ -360,7 +442,9 @@ describe("the binding's form-level connect", () => {
       throw new Error("SupportError: GOV.UK Frontend is not supported in this browser");
     });
     const { root, errors } = await mounted(definitionOf([text("name")]), { binding });
-    expect(errors).toEqual([{ hook: "connect", message: "SupportError: GOV.UK Frontend is not supported in this browser" }]);
+    expect(errors).toEqual([
+      { hook: "connect", message: "SupportError: GOV.UK Frontend is not supported in this browser" }
+    ]);
     expect(wrapper(root, "name")).not.toBeNull();
   });
 
@@ -374,7 +458,9 @@ describe("the binding's form-level connect", () => {
     await pause(0);
     started.form.unmount();
     expect(cleaned).toBe(1);
-    const rejecting = await mounted(definitionOf([text("name")]), { binding: startingBinding(async () => Promise.reject(new Error("script did not load"))) });
+    const rejecting = await mounted(definitionOf([text("name")]), {
+      binding: startingBinding(async () => Promise.reject(new Error("script did not load")))
+    });
     await pause(0);
     expect(rejecting.errors).toEqual([{ hook: "connect", message: "script did not load" }]);
   });
@@ -400,7 +486,19 @@ describe("the renderer's entry", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const ids = createDatumFeatures().map((feature) => feature.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(["fields", "tooltips", "announcer", "sources", "buttons", "files", "summary", "tabs", "steps"]));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "fields",
+        "tooltips",
+        "announcer",
+        "sources",
+        "buttons",
+        "files",
+        "summary",
+        "tabs",
+        "steps"
+      ])
+    );
     expect(createDatumBinding().id).toBe("datum");
   });
 });

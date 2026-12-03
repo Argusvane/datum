@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { DuplicateJsonKeyError, InMemorySubmissionStore, createKernelValidator, createSubmissionService, errorResponse, parseStrictJson, parseSubmissionDocument } from "../src/index.js";
+import {
+  DuplicateJsonKeyError,
+  InMemorySubmissionStore,
+  createKernelValidator,
+  createSubmissionService,
+  errorResponse,
+  parseStrictJson,
+  parseSubmissionDocument
+} from "../src/index.js";
 
 /**
  * A body whose object names a key twice is malformed JSON: refused as any other malformed JSON
@@ -8,7 +16,10 @@ import { DuplicateJsonKeyError, InMemorySubmissionStore, createKernelValidator, 
  */
 
 const ENVELOPE = {
-  versionContext: { form: { id: "intake", version: "1.0.0" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" } },
+  versionContext: {
+    form: { id: "intake", version: "1.0.0" },
+    client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" }
+  },
   submission: { locale: "en", values: { name: "Ada" } }
 };
 
@@ -55,7 +66,10 @@ describe("the service's own JSON reads", () => {
   });
 
   it("answers an inspected document with a repeated key as it answers malformed JSON: 400 bad_document", async () => {
-    const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator: createKernelValidator() });
+    const service = createSubmissionService({
+      store: new InMemorySubmissionStore(),
+      validator: createKernelValidator()
+    });
     const refusal = async (text: string) => {
       try {
         await service.inspectDocument({ kind: "json", text });
@@ -66,6 +80,8 @@ describe("the service's own JSON reads", () => {
     };
     const malformed = await refusal("{");
     expect(malformed).toEqual({ status: 400, body: { errors: [{ code: "bad_document" }] } });
-    expect(await refusal(JSON.stringify(ENVELOPE).replace('"locale":"en"', '"locale":"en","locale":"fr"'))).toEqual(malformed);
+    expect(await refusal(JSON.stringify(ENVELOPE).replace('"locale":"en"', '"locale":"en","locale":"fr"'))).toEqual(
+      malformed
+    );
   });
 });

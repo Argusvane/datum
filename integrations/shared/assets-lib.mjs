@@ -28,32 +28,35 @@ export const fail = (message) => {
 export const SKIP_FILES = new Set(["datum-sandbox-program.js", "datum-pdf-program.js"]);
 export const SKIP_DIRS = new Set(["types"]);
 /** True for a dist/ file name no host ships as a browser file (classic-script builds, maps, typings, the server programs). */
-export const isSkippedFileName = (name) => SKIP_FILES.has(name) || name.endsWith(".iife.js") || name.endsWith(".map") || name.endsWith(".d.ts");
+export const isSkippedFileName = (name) =>
+  SKIP_FILES.has(name) || name.endsWith(".iife.js") || name.endsWith(".map") || name.endsWith(".d.ts");
 
 /**
  * The cpSync filter over dist/ for a host's browser files. `splitDirs` and `splitFiles` are the
  * directories and files other modules ship (kept out of this one); `omittedFiles` is what
  * parseOmitFeatures left out.
  */
-export const createKeep = ({ dist = distDir, splitDirs = new Set(), splitFiles = new Set(), omittedFiles = new Set() } = {}) => (source) => {
-  const name = relative(dist, source);
-  if (name === "") {
-    return true;
-  }
-  const top = name.split(/[\\/]/)[0];
-  if (SKIP_DIRS.has(top) || splitDirs.has(top) || splitFiles.has(name)) {
-    return false;
-  }
-  // A file of a feature the site leaves out (--omit-features). A directory such as
-  // fonts/ stays and is filtered file by file; an emptied one is copied empty, which is harmless.
-  if (omittedFiles.has(name.split("\\").join("/"))) {
-    return false;
-  }
-  if (statSync(source).isDirectory()) {
-    return true;
-  }
-  return !isSkippedFileName(name);
-};
+export const createKeep =
+  ({ dist = distDir, splitDirs = new Set(), splitFiles = new Set(), omittedFiles = new Set() } = {}) =>
+  (source) => {
+    const name = relative(dist, source);
+    if (name === "") {
+      return true;
+    }
+    const top = name.split(/[\\/]/)[0];
+    if (SKIP_DIRS.has(top) || splitDirs.has(top) || splitFiles.has(name)) {
+      return false;
+    }
+    // A file of a feature the site leaves out (--omit-features). A directory such as
+    // fonts/ stays and is filtered file by file; an emptied one is copied empty, which is harmless.
+    if (omittedFiles.has(name.split("\\").join("/"))) {
+      return false;
+    }
+    if (statSync(source).isDirectory()) {
+      return true;
+    }
+    return !isSkippedFileName(name);
+  };
 
 // --omit-features=pdf,journeys (or "pdf journeys"): the feature tokens whose files stay out of
 // the browser files. dist/feature-files.json (scripts/feature-files.mjs, written by the same
@@ -66,23 +69,38 @@ export const FEATURE_FILE_ALIASES = { webauthn: "signing", "validate-url": "serv
  * Reads --omit-features=<tokens> from `argv` and returns { omittedFeatures, omittedFiles,
  * omittedBytes }; exits 1 on an unknown token or a feature-files.json from another build.
  */
-export const parseOmitFeatures = (argv = process.argv, dist = distDir, { label = "build-assets", settingsHint = "Datum settings » Features" } = {}) => {
+export const parseOmitFeatures = (
+  argv = process.argv,
+  dist = distDir,
+  { label = "build-assets", settingsHint = "Datum settings » Features" } = {}
+) => {
   const omitArg = argv.find((arg) => arg.startsWith("--omit-features="));
   const omittedFeatures = [];
   const omittedFiles = new Set();
   let omittedBytes = 0;
   if (omitArg !== undefined) {
-    const requested = [...new Set(omitArg.slice("--omit-features=".length).split(/[\s,]+/).filter(Boolean))];
+    const requested = [
+      ...new Set(
+        omitArg
+          .slice("--omit-features=".length)
+          .split(/[\s,]+/)
+          .filter(Boolean)
+      )
+    ];
     const featureFilesPath = join(dist, "feature-files.json");
     if (requested.length > 0 && !existsSync(featureFilesPath)) {
-      console.error(`${label}: --omit-features needs packages/datum/dist/feature-files.json — run \`npm run datum:build\` first.`);
+      console.error(
+        `${label}: --omit-features needs packages/datum/dist/feature-files.json — run \`npm run datum:build\` first.`
+      );
       process.exit(1);
     }
     const featureFiles = requested.length > 0 ? JSON.parse(readFileSync(featureFilesPath, "utf8")) : { features: {} };
     const known = Object.keys(featureFiles.features ?? {});
     const unknown = requested.filter((token) => !known.includes(token));
     if (unknown.length > 0) {
-      console.error(`${label}: --omit-features names ${unknown.join(", ")}, which dist/feature-files.json does not have. Known: ${known.join(", ")}.`);
+      console.error(
+        `${label}: --omit-features names ${unknown.join(", ")}, which dist/feature-files.json does not have. Known: ${known.join(", ")}.`
+      );
       process.exit(1);
     }
     for (const token of requested) {
@@ -92,11 +110,15 @@ export const parseOmitFeatures = (argv = process.argv, dist = distDir, { label =
       const files = featureFiles.features[target]?.files ?? entry.files;
       const absent = files.filter((file) => !existsSync(join(dist, file)));
       if (absent.length > 0) {
-        console.error(`${label}: dist/feature-files.json lists ${absent.slice(0, 3).join(", ")}${absent.length > 3 ? ` and ${absent.length - 3} more` : ""} for ${token}, which dist/ does not have — the manifest is from another build; run \`npm run datum:build\` again.`);
+        console.error(
+          `${label}: dist/feature-files.json lists ${absent.slice(0, 3).join(", ")}${absent.length > 3 ? ` and ${absent.length - 3} more` : ""} for ${token}, which dist/ does not have — the manifest is from another build; run \`npm run datum:build\` again.`
+        );
         process.exit(1);
       }
       if (files.length === 0) {
-        console.warn(`${label}: ${token} has no files of its own (a behaviour gate): nothing is left out for it; leave it out in ${settingsHint}.`);
+        console.warn(
+          `${label}: ${token} has no files of its own (a behaviour gate): nothing is left out for it; leave it out in ${settingsHint}.`
+        );
       }
       for (const file of files) {
         // The fonts are the PDF feature's in the browser, but a server's PDF program embeds the
@@ -119,9 +141,15 @@ export const parseOmitFeatures = (argv = process.argv, dist = distDir, { label =
 };
 
 /** The --dry-run line for parseOmitFeatures' result (printed by the host, which then exits). */
-export const describeOmission = ({ omitArg, omittedFeatures, omittedFiles, omittedBytes }, label = "build-assets") => omitArg === undefined
-  ? `${label} --dry-run: no --omit-features given, so everything would ship.`
-  : `${label} --dry-run: would leave out ${omittedFiles.size} file(s), ${(omittedBytes / 1024).toFixed(1)} KiB, for ${omittedFeatures.length > 0 ? omittedFeatures.join(", ") : "no feature"}:\n${[...omittedFiles].sort().map((file) => `  ${file}`).join("\n")}`;
+export const describeOmission = ({ omitArg, omittedFeatures, omittedFiles, omittedBytes }, label = "build-assets") =>
+  omitArg === undefined
+    ? `${label} --dry-run: no --omit-features given, so everything would ship.`
+    : `${label} --dry-run: would leave out ${omittedFiles.size} file(s), ${(omittedBytes / 1024).toFixed(1)} KiB, for ${omittedFeatures.length > 0 ? omittedFeatures.join(", ") : "no feature"}:\n${[
+        ...omittedFiles
+      ]
+        .sort()
+        .map((file) => `  ${file}`)
+        .join("\n")}`;
 
 /**
  * Staging: each target's assets are built in <dir>/assets.new and swapped in at the end. Returns
@@ -170,7 +198,10 @@ export const createStaging = () => {
 /** The catalog, read from the TypeScript sources the bundles are built from (vite-node). */
 export const readCatalog = (script = catalogScript, repo = repoRoot, label = "build-assets") => {
   const viteNode = join(repo, "packages", "datum", "node_modules", ".bin", "vite-node");
-  const catalogRun = spawnSync(viteNode, ["--root", join(repo, "packages", "datum"), script], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  const catalogRun = spawnSync(viteNode, ["--root", join(repo, "packages", "datum"), script], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024
+  });
   if (catalogRun.status !== 0) {
     console.error(catalogRun.stderr);
     fail(`${label}: the catalog script failed.`);
@@ -202,7 +233,10 @@ const newestUnder = (dir) => {
  * leaves them out even when a caller lists them (touching a glue file must not make a clean root build
  * refuse until the dist is rebuilt for nothing).
  */
-export const copiedInputDirs = [join(repoRoot, "integrations", "shared", "glue"), join(repoRoot, "integrations", "shared", "db")];
+export const copiedInputDirs = [
+  join(repoRoot, "integrations", "shared", "glue"),
+  join(repoRoot, "integrations", "shared", "db")
+];
 
 const isCopiedInput = (dir) => copiedInputDirs.some((input) => dir === input || dir.startsWith(`${input}${sep}`));
 
@@ -213,9 +247,21 @@ const isCopiedInput = (dir) => copiedInputDirs.some((input) => dir === input || 
  * not dist sources). `allowStale` (--allow-stale) downgrades the refusal to a warning (a checkout's
  * mtimes say nothing about age).
  */
-export const assertFreshDist = ({ shippedBundles, sourceDirs, allowStale = false, dist = distDir, repo = repoRoot, label = "build-assets" }) => {
-  const oldestBundle = shippedBundles.map((name) => ({ time: statSync(join(dist, name)).mtimeMs, path: join(dist, name) })).reduce((oldest, bundle) => (bundle.time < oldest.time ? bundle : oldest), { time: Infinity, path: dist });
-  const newestSource = sourceDirs.filter((dir) => !isCopiedInput(dir)).map(newestUnder).reduce((newest, source) => (source.time > newest.time ? source : newest), { time: 0, path: repo });
+export const assertFreshDist = ({
+  shippedBundles,
+  sourceDirs,
+  allowStale = false,
+  dist = distDir,
+  repo = repoRoot,
+  label = "build-assets"
+}) => {
+  const oldestBundle = shippedBundles
+    .map((name) => ({ time: statSync(join(dist, name)).mtimeMs, path: join(dist, name) }))
+    .reduce((oldest, bundle) => (bundle.time < oldest.time ? bundle : oldest), { time: Infinity, path: dist });
+  const newestSource = sourceDirs
+    .filter((dir) => !isCopiedInput(dir))
+    .map(newestUnder)
+    .reduce((newest, source) => (source.time > newest.time ? source : newest), { time: 0, path: repo });
   if (newestSource.time > oldestBundle.time) {
     const message = `${label}: packages/datum/dist is older than the sources (newest source ${relative(repo, newestSource.path)}, ${new Date(newestSource.time).toISOString()}; oldest bundle ${relative(repo, oldestBundle.path)}, ${new Date(oldestBundle.time).toISOString()}): run \`npm run datum:build\`.`;
     if (allowStale) {
@@ -282,7 +328,16 @@ export const gitSource = (repo = repoRoot) => {
  * `omittedFeatures` the features whose files this build left out (--omit-features;
  * empty ships everything).
  */
-export const manifestFor = ({ generatedBy, buildId, source, catalog, sandboxAbi, pdfAbi, omittedFeatures, extensions }) => ({
+export const manifestFor = ({
+  generatedBy,
+  buildId,
+  source,
+  catalog,
+  sandboxAbi,
+  pdfAbi,
+  omittedFeatures,
+  extensions
+}) => ({
   "//": `Generated by ${generatedBy} — do not edit.`,
   buildId,
   source,

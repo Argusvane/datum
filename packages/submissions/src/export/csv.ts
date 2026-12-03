@@ -52,11 +52,24 @@ function valueAt(values: Record<string, unknown>, path: string): unknown {
 }
 
 export function recordsToCsv(records: readonly SubmissionRecord[], fields: readonly FieldDescriptor[]): string {
-  const header = [...RECORD_COLUMNS, ...fields.map((field) => field.valuePath)].map(guardSpreadsheetCell).map(quote).join(",");
+  const header = [...RECORD_COLUMNS, ...fields.map((field) => field.valuePath)]
+    .map(guardSpreadsheetCell)
+    .map(quote)
+    .join(",");
   const rows = records.map((record) => {
     const values = recordValuesOf(record);
-    const own = [record.id, record.receivedAt, record.status, record.locale, record.formVersion, record.source, record.digest];
-    return [...own.map(guardSpreadsheetCell), ...fields.map((field) => cell(valueAt(values, field.valuePath)))].map(quote).join(",");
+    const own = [
+      record.id,
+      record.receivedAt,
+      record.status,
+      record.locale,
+      record.formVersion,
+      record.source,
+      record.digest
+    ];
+    return [...own.map(guardSpreadsheetCell), ...fields.map((field) => cell(valueAt(values, field.valuePath)))]
+      .map(quote)
+      .join(",");
   });
   return `${[header, ...rows].join("\r\n")}\r\n`;
 }
@@ -74,7 +87,9 @@ export function recordsToJson(records: readonly SubmissionRecord[]): string {
       source: record.source,
       digest: record.digest,
       values: recordValuesOf(record),
-      ...(record.pdf ? { pdf: { fileName: record.pdf.fileName, sha256: record.pdf.sha256, signed: record.pdf.signed } } : {})
+      ...(record.pdf
+        ? { pdf: { fileName: record.pdf.fileName, sha256: record.pdf.sha256, signed: record.pdf.signed } }
+        : {})
     })),
     null,
     2

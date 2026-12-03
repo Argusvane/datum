@@ -78,7 +78,14 @@
  * In the designer's lazy chunk; free of work at import.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
-import { JOURNEY_END, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE, validateJourneyShape, type Journey, type JourneyPage } from "../../core/schema/journey.js";
+import {
+  JOURNEY_END,
+  PRESENTATION_REFERENCE_TYPE,
+  PRESENTATION_VALUE_TYPE,
+  validateJourneyShape,
+  type Journey,
+  type JourneyPage
+} from "../../core/schema/journey.js";
 import {
   JOURNEY_CONTENT_SLOT,
   JOURNEY_FIELD_TYPE,
@@ -160,7 +167,10 @@ function without(record: Record<string, unknown>, omit: readonly string[]): Reco
  * `null` leaves it out of its slot, anything else stands in its place. Keys keep their order and
  * are defined, never assigned, so a key such as `__proto__` stays a key of the copy.
  */
-function copyNodes(source: Record<string, unknown>, replace: (child: Record<string, unknown>) => unknown): Record<string, unknown> {
+function copyNodes(
+  source: Record<string, unknown>,
+  replace: (child: Record<string, unknown>) => unknown
+): Record<string, unknown> {
   const top: Record<string, unknown> = {};
   /** What a slot holds in the place of a child left out, until the slot is closed up. */
   const gap: unknown[] = [];
@@ -218,7 +228,11 @@ function copyNodes(source: Record<string, unknown>, replace: (child: Record<stri
   }
   for (const { slots, slot, held } of slotsCopied) {
     if (held.includes(gap)) {
-      define(slots, slot, held.filter((child) => child !== gap));
+      define(
+        slots,
+        slot,
+        held.filter((child) => child !== gap)
+      );
     }
   }
   return top;
@@ -304,7 +318,9 @@ export function treeFromJourney(journey: Journey, options: JourneyTreeOptions = 
 
   // A page written under a node id of the designer's (its page id left blank) is read under it
   // again, while no other page and nothing else has it; every other page is numbered around.
-  const keepsItsId = journey.pages.map((page) => /^journey-page_\d+$/.test(page.id) && pagesWithId.get(page.id) === 1 && !taken.has(page.id));
+  const keepsItsId = journey.pages.map(
+    (page) => /^journey-page_\d+$/.test(page.id) && pagesWithId.get(page.id) === 1 && !taken.has(page.id)
+  );
   journey.pages.forEach((page, index) => {
     if (keepsItsId[index]) {
       taken.add(page.id);
@@ -323,7 +339,11 @@ export function treeFromJourney(journey: Journey, options: JourneyTreeOptions = 
   const referenceNode = (reference: Record<string, unknown>): ComponentNode => {
     const id = fresh(JOURNEY_FIELD_TYPE);
     options.references?.set(id, clone(reference));
-    return { id, type: JOURNEY_FIELD_TYPE, configuration: clone(isRecord(reference.configuration) ? reference.configuration : {}) };
+    return {
+      id,
+      type: JOURNEY_FIELD_TYPE,
+      configuration: clone(isRecord(reference.configuration) ? reference.configuration : {})
+    };
   };
 
   const pages = journey.pages.map((page, index): ComponentNode => {
@@ -339,7 +359,9 @@ export function treeFromJourney(journey: Journey, options: JourneyTreeOptions = 
       if (record.type === PRESENTATION_REFERENCE_TYPE) {
         return referenceNode(record);
       }
-      return copyNodes(record, (child) => (child.type === PRESENTATION_REFERENCE_TYPE ? referenceNode(child) : undefined)) as unknown as ComponentNode;
+      return copyNodes(record, (child) =>
+        child.type === PRESENTATION_REFERENCE_TYPE ? referenceNode(child) : undefined
+      ) as unknown as ComponentNode;
     });
     const routeNodes = (page.routes ?? []).map((route): ComponentNode => {
       const record = route as unknown as Record<string, unknown>;
@@ -354,7 +376,10 @@ export function treeFromJourney(journey: Journey, options: JourneyTreeOptions = 
     return {
       id: nodeId,
       type: JOURNEY_PAGE_TYPE,
-      configuration: { pageId: page.id, ...without(page as unknown as Record<string, unknown>, ["id", "components", "routes"]) },
+      configuration: {
+        pageId: page.id,
+        ...without(page as unknown as Record<string, unknown>, ["id", "components", "routes"])
+      },
       children: { [JOURNEY_CONTENT_SLOT]: content, [JOURNEY_ROUTES_SLOT]: routeNodes }
     };
   });
@@ -483,7 +508,11 @@ function put(target: Record<string, unknown>, key: string, value: unknown): void
 }
 
 /** Copies the keys of `configuration` the builder does not know, in their order. */
-function putUnknown(target: Record<string, unknown>, configuration: Record<string, unknown>, known: readonly string[]): void {
+function putUnknown(
+  target: Record<string, unknown>,
+  configuration: Record<string, unknown>,
+  known: readonly string[]
+): void {
   for (const [key, value] of Object.entries(configuration)) {
     if (!known.includes(key) && value !== undefined) {
       define(target, key, clone(value));
@@ -496,7 +525,11 @@ function text(value: unknown): unknown {
 }
 
 /** The children of `node` that `keep` keeps, from `preferred` first, then every other slot in order. */
-function childrenWhere(node: ComponentNode, preferred: string, keep: (child: ComponentNode) => boolean): ComponentNode[] {
+function childrenWhere(
+  node: ComponentNode,
+  preferred: string,
+  keep: (child: ComponentNode) => boolean
+): ComponentNode[] {
   const children = node.children ?? {};
   const slots = [preferred, ...Object.keys(children).filter((slot) => slot !== preferred)];
   return slots.flatMap((slot) => (children[slot] ?? []).filter(keep));
@@ -512,7 +545,6 @@ function isFrameType(type: string): boolean {
   return type === JOURNEY_ROOT_TYPE || type === JOURNEY_PAGE_TYPE || type === JOURNEY_ROUTE_TYPE;
 }
 
-
 /** A question's component id, when one is chosen. */
 function chosenComponent(node: ComponentNode): string | undefined {
   const componentId = configurationOf(node).componentId;
@@ -524,14 +556,21 @@ function chosenComponent(node: ComponentNode): string | undefined {
  * had (`references`), else `{ type, configuration }`; its configuration as the node holds it.
  * `undefined` for a question with no component chosen, which is left out.
  */
-function writtenReference(node: ComponentNode, references: ReadonlyMap<string, Record<string, unknown>> | undefined): Record<string, unknown> | undefined {
+function writtenReference(
+  node: ComponentNode,
+  references: ReadonlyMap<string, Record<string, unknown>> | undefined
+): Record<string, unknown> | undefined {
   if (chosenComponent(node) === undefined) {
     return undefined;
   }
   const out: Record<string, unknown> = {};
   const read = references?.get(node.id);
   for (const key of read ? Object.keys(read) : ["type", "configuration"]) {
-    define(out, key, key === "type" ? JOURNEY_FIELD_TYPE : key === "configuration" ? clone(node.configuration) : clone(read?.[key]));
+    define(
+      out,
+      key,
+      key === "type" ? JOURNEY_FIELD_TYPE : key === "configuration" ? clone(node.configuration) : clone(read?.[key])
+    );
   }
   if (!("configuration" in out)) {
     define(out, "configuration", clone(node.configuration));
@@ -544,7 +583,10 @@ function finishedWorkedOutValue(value: unknown): boolean {
   if (typeof value === "string") {
     return value.trim() !== "";
   }
-  return isRecord(value) && (typeof value.kind === "string" || typeof value.formula === "string" || isRecord(value.expression));
+  return (
+    isRecord(value) &&
+    (typeof value.kind === "string" || typeof value.formula === "string" || isRecord(value.expression))
+  );
 }
 
 /**
@@ -554,7 +596,10 @@ function finishedWorkedOutValue(value: unknown): boolean {
  */
 function unfinishedWorkedOut(node: Record<string, unknown>): boolean {
   const configuration = isRecord(node.configuration) ? node.configuration : {};
-  return node.type === PRESENTATION_VALUE_TYPE && (typeof configuration.to !== "string" || configuration.to === "" || !finishedWorkedOutValue(configuration.value));
+  return (
+    node.type === PRESENTATION_VALUE_TYPE &&
+    (typeof configuration.to !== "string" || configuration.to === "" || !finishedWorkedOutValue(configuration.value))
+  );
 }
 
 /**
@@ -564,7 +609,9 @@ function unfinishedWorkedOut(node: Record<string, unknown>): boolean {
  * defines every key, `__proto__` included, as written.
  */
 function withoutBlankFills(written: unknown): unknown {
-  return JSON.parse(JSON.stringify(written), (key, value: unknown) => (key === "fills" && value === "" ? undefined : value));
+  return JSON.parse(JSON.stringify(written), (key, value: unknown) =>
+    key === "fills" && value === "" ? undefined : value
+  );
 }
 
 /**
@@ -574,34 +621,56 @@ function withoutBlankFills(written: unknown): unknown {
  * and so is a blank "Fills form field". A page, a route or a journey inside a node of the
  * journey's own — past a slot's check, or hand-written — goes into `misplaced`, never written.
  */
-function writtenEntries(page: ComponentNode, references: ReadonlyMap<string, Record<string, unknown>> | undefined, misplaced: string[]): JourneyPage["components"] {
-  return childrenWhere(page, JOURNEY_CONTENT_SLOT, (child) => !isFrameType(child.type)).flatMap((child): NonNullable<JourneyPage["components"]> => {
-    if (child.type === JOURNEY_FIELD_TYPE) {
-      const componentId = chosenComponent(child);
-      if (componentId === undefined) {
+function writtenEntries(
+  page: ComponentNode,
+  references: ReadonlyMap<string, Record<string, unknown>> | undefined,
+  misplaced: string[]
+): JourneyPage["components"] {
+  return childrenWhere(page, JOURNEY_CONTENT_SLOT, (child) => !isFrameType(child.type)).flatMap(
+    (child): NonNullable<JourneyPage["components"]> => {
+      if (child.type === JOURNEY_FIELD_TYPE) {
+        const componentId = chosenComponent(child);
+        if (componentId === undefined) {
+          return [];
+        }
+        return [
+          references?.has(child.id)
+            ? (writtenReference(child, references) as unknown as NonNullable<JourneyPage["components"]>[number])
+            : componentId
+        ];
+      }
+      if (unfinishedWorkedOut(child as unknown as Record<string, unknown>)) {
         return [];
       }
-      return [references?.has(child.id) ? (writtenReference(child, references) as unknown as NonNullable<JourneyPage["components"]>[number]) : componentId];
+      const written = copyNodes(child as unknown as Record<string, unknown>, (held) =>
+        held.type === JOURNEY_FIELD_TYPE
+          ? (writtenReference(held as unknown as ComponentNode, references) ?? null)
+          : isFrameType(held.type as string)
+            ? (misplaced.push(
+                `${held.id as string} (${held.type as string}) is inside ${child.id}; pages and routes go on the journey`
+              ),
+              null)
+            : unfinishedWorkedOut(held)
+              ? null
+              : undefined
+      );
+      return [withoutBlankFills(written) as NonNullable<JourneyPage["components"]>[number]];
     }
-    if (unfinishedWorkedOut(child as unknown as Record<string, unknown>)) {
-      return [];
-    }
-    const written = copyNodes(child as unknown as Record<string, unknown>, (held) =>
-      held.type === JOURNEY_FIELD_TYPE
-        ? (writtenReference(held as unknown as ComponentNode, references) ?? null)
-        : isFrameType(held.type as string)
-          ? (misplaced.push(`${held.id as string} (${held.type as string}) is inside ${child.id}; pages and routes go on the journey`), null)
-          : unfinishedWorkedOut(held)
-            ? null
-            : undefined
-    );
-    return [withoutBlankFills(written) as NonNullable<JourneyPage["components"]>[number]];
-  });
+  );
 }
 
 // The keys the builder writes itself on each node; any other is the author's, kept as written.
 // Arrays rather than Sets, so nothing is built when the module loads.
-const ROOT_KEYS: readonly string[] = ["id", "pages", "name", "progress", "heading", "offPathValues", "validation", "texts"];
+const ROOT_KEYS: readonly string[] = [
+  "id",
+  "pages",
+  "name",
+  "progress",
+  "heading",
+  "offPathValues",
+  "validation",
+  "texts"
+];
 const PAGE_KEYS: readonly string[] = [
   "id",
   "components",
@@ -622,7 +691,11 @@ const ROUTE_KEYS: readonly string[] = ["to", "when", "missingTo"];
  * not an expression, a value no select offers, a page carrying a `when` (pages have no condition)
  * — after telling `onError` why.
  */
-export function journeyFromTree(root: ComponentNode, journeyId: string, options: JourneyFromTreeOptions = {}): Journey | undefined {
+export function journeyFromTree(
+  root: ComponentNode,
+  journeyId: string,
+  options: JourneyFromTreeOptions = {}
+): Journey | undefined {
   const pageNodes = childrenOfType(root, JOURNEY_PAGE_TYPE, JOURNEY_PAGES_SLOT);
 
   // Page ids first, so a route can name any page, earlier or later.

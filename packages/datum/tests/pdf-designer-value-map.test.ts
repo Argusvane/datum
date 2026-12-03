@@ -21,11 +21,27 @@ const HOSTED = { storage: "url", name: "paper.pdf", type: "application/pdf", siz
 const provider = {
   id: "fake",
   abiVersion: "1.0.0",
-  render: async () => ({ bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" }),
+  render: async () => ({
+    bytes: new TextEncoder().encode("%PDF-fake"),
+    pageCount: 1,
+    pages: [],
+    warnings: [],
+    providerId: "fake"
+  }),
   inspect: async () => ({
     pageCount: 1,
     pages: [{ index: 1, width: 612, height: 792 }],
-    fields: [{ name: "Since", kind: "radio", page: 1, rect: { x: 250, y: 660, width: 14, height: 14 }, options: ["1", "2", "3"], readOnly: false, required: false }],
+    fields: [
+      {
+        name: "Since",
+        kind: "radio",
+        page: 1,
+        rect: { x: 250, y: 660, width: 14, height: 14 },
+        options: ["1", "2", "3"],
+        readOnly: false,
+        required: false
+      }
+    ],
     hasXfa: false,
     encrypted: false
   })
@@ -41,7 +57,18 @@ function mount(values?: Record<string, string>): DatumFormBuilderElement {
       children: {
         content: [
           ...(base.root.children?.content ?? []),
-          { id: "change", type: "radio", configuration: { label: "Change", options: [{ value: "improved", label: "Improved" }, { value: "unchanged", label: "Unchanged" }, { value: "worsened", label: "Worsened" }] } }
+          {
+            id: "change",
+            type: "radio",
+            configuration: {
+              label: "Change",
+              options: [
+                { value: "improved", label: "Improved" },
+                { value: "unchanged", label: "Unchanged" },
+                { value: "worsened", label: "Worsened" }
+              ]
+            }
+          }
         ]
       }
     },
@@ -52,23 +79,33 @@ function mount(values?: Record<string, string>): DatumFormBuilderElement {
           kind: "template",
           name: "Paper form",
           template: HOSTED,
-          fields: [{ pdfField: "Since", source: { kind: "component", componentId: "change" }, ...(values ? { values } : {}) }]
+          fields: [
+            { pdfField: "Since", source: { kind: "component", componentId: "change" }, ...(values ? { values } : {}) }
+          ]
         } satisfies PdfTemplateLayout
       ],
       defaultLayoutId: "paper"
     }
   };
   element.pdfSupport = { provider };
-  element.pdfTemplates = createPdfTemplateResolver({ url: async () => new Uint8Array([1, 2, 3]) }, { templates: [{ id: "paper-host", label: "Paper (host)", source: HOSTED }] });
+  element.pdfTemplates = createPdfTemplateResolver(
+    { url: async () => new Uint8Array([1, 2, 3]) },
+    { templates: [{ id: "paper-host", label: "Paper (host)", source: HOSTED }] }
+  );
   document.body.append(element);
   return element;
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const properties = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
-const paper = (element: DatumFormBuilderElement): PdfTemplateLayout => element.pdfMode!.layouts.find((layout) => layout.id === "paper") as PdfTemplateLayout;
-const rows = (element: DatumFormBuilderElement): HTMLSelectElement[] => [...properties(element).querySelectorAll<HTMLSelectElement>("[data-value-map-row]")];
-const save = (element: DatumFormBuilderElement): void => properties(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
+const properties = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const paper = (element: DatumFormBuilderElement): PdfTemplateLayout =>
+  element.pdfMode!.layouts.find((layout) => layout.id === "paper") as PdfTemplateLayout;
+const rows = (element: DatumFormBuilderElement): HTMLSelectElement[] => [
+  ...properties(element).querySelectorAll<HTMLSelectElement>("[data-value-map-row]")
+];
+const save = (element: DatumFormBuilderElement): void =>
+  properties(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
 
 function choose(select: HTMLSelectElement, value: string): void {
   select.value = value;
@@ -97,8 +134,12 @@ describe("the Values section in the inspector", () => {
     ]);
     expect(rows(element).map((select) => select.value)).toEqual(["", "", ""]);
     // Each select is named by its answer; the notice under the section is described by it.
-    expect(properties(element).querySelector(`label[for="${rows(element)[0]!.id}"]`)!.textContent).toContain("Improved");
-    expect(properties(element).querySelector('[data-value-map] [data-note="values"]')!.textContent).toContain("Not matched to an option");
+    expect(properties(element).querySelector(`label[for="${rows(element)[0]!.id}"]`)!.textContent).toContain(
+      "Improved"
+    );
+    expect(properties(element).querySelector('[data-value-map] [data-note="values"]')!.textContent).toContain(
+      "Not matched to an option"
+    );
   });
 
   it("writes the map on Save as one undo step, Same value removes an entry, Match by order fills every row", async () => {
@@ -139,8 +180,12 @@ describe("the Values section in the inspector", () => {
 
 describe("stale entries in the inspector", () => {
   const stale = { improved: "1", unchanged: "2", worsened: "3", other: "1", retired: "9" };
-  const removeButton = (element: DatumFormBuilderElement): HTMLButtonElement | null => properties(element).querySelector<HTMLButtonElement>("[data-value-map-stale]");
-  const notes = (element: DatumFormBuilderElement): string[] => [...properties(element).querySelectorAll('[data-value-map] [data-note="values"]')].map((note) => note.textContent ?? "");
+  const removeButton = (element: DatumFormBuilderElement): HTMLButtonElement | null =>
+    properties(element).querySelector<HTMLButtonElement>("[data-value-map-stale]");
+  const notes = (element: DatumFormBuilderElement): string[] =>
+    [...properties(element).querySelectorAll('[data-value-map] [data-note="values"]')].map(
+      (note) => note.textContent ?? ""
+    );
 
   it("draws no Remove stale entries button, and no stale note, for a map that matches", async () => {
     const element = await open({ improved: "1", unchanged: "2", worsened: "3" });

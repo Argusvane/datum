@@ -107,7 +107,10 @@ export class JourneyServerChecker implements JourneyChecks {
   constructor(private readonly host: JourneyChecksHost) {
     this.validator = host.validator;
     const timeout = host.timeoutMs;
-    this.timeoutMs = typeof timeout === "number" && Number.isFinite(timeout) && timeout >= 0 ? timeout : DEFAULT_SERVER_CHECK_TIMEOUT_MS;
+    this.timeoutMs =
+      typeof timeout === "number" && Number.isFinite(timeout) && timeout >= 0
+        ? timeout
+        : DEFAULT_SERVER_CHECK_TIMEOUT_MS;
   }
 
   public pending(): { readonly inSubmit: boolean } | undefined {
@@ -175,7 +178,9 @@ export class JourneyServerChecker implements JourneyChecks {
         if (onUnavailable === "continue") {
           return undefined;
         }
-        this.host.showPageUnavailable(this.unavailableError(result, "page", pageId, `journey_page_${pageId}_unavailable`));
+        this.host.showPageUnavailable(
+          this.unavailableError(result, "page", pageId, `journey_page_${pageId}_unavailable`)
+        );
         return "server-unavailable";
       case "invalid":
         this.host.storePageCheck(members, result.errors);
@@ -256,7 +261,10 @@ export class JourneyServerChecker implements JourneyChecks {
           // The envelope over the request's values, as Submit builds it, is what a Datum host takes.
           const asked = (async () => {
             const document = this.host.document?.(request);
-            return validator(request, { signal: check.controller.signal, ...(document !== undefined ? { document } : {}) });
+            return validator(request, {
+              signal: check.controller.signal,
+              ...(document !== undefined ? { document } : {})
+            });
           })();
           reply = await raceAbort(asked, check.controller.signal);
         } catch (error) {
@@ -347,7 +355,10 @@ export class JourneyServerChecker implements JourneyChecks {
     if (reported === undefined) {
       return { outcome: "unavailable", reason: "malformed", errors: [] };
     }
-    const kept = members !== undefined ? kit.scopeToPage(reported, members, (componentId) => this.host.hasComponent(componentId)) : reported;
+    const kept =
+      members !== undefined
+        ? kit.scopeToPage(reported, members, (componentId) => this.host.hasComponent(componentId))
+        : reported;
     const errors = this.host.fromHostErrors(
       kept,
       request.scope === "page" ? `journey_page_${request.pageId ?? ""}_` : "journey_end_",
@@ -382,7 +393,12 @@ export class JourneyServerChecker implements JourneyChecks {
    * server. Worded by the message catalogs alone (`DEFAULT_VALIDATION_MESSAGES`, a theme's, the
    * host's), never here; its parameters say which check and why.
    */
-  private unavailableError(result: ServerCheckResult, scope: "page" | "journey", pageId: string | undefined, id: string): FormError {
+  private unavailableError(
+    result: ServerCheckResult,
+    scope: "page" | "journey",
+    pageId: string | undefined,
+    id: string
+  ): FormError {
     return {
       id,
       code: SERVER_UNAVAILABLE_CODE,

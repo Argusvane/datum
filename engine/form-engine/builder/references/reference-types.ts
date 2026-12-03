@@ -154,7 +154,21 @@ export interface Reference {
  * - `key`: a key of a map that is a component id (a Check answers row, a translation's owner);
  * - `row-key`, `page`, `journey`, `locale`: those names, in their own namespaces.
  */
-export type ReferenceReads = "id" | "bound-id" | "path" | "formula" | "condition" | "own-formula" | "expression" | "template" | "answer-template" | "key" | "row-key" | "page" | "journey" | "locale";
+export type ReferenceReads =
+  | "id"
+  | "bound-id"
+  | "path"
+  | "formula"
+  | "condition"
+  | "own-formula"
+  | "expression"
+  | "template"
+  | "answer-template"
+  | "key"
+  | "row-key"
+  | "page"
+  | "journey"
+  | "locale";
 
 /** One kind of reference in the registry: the document it lives in, and how a reader reads it. */
 export interface ReferenceKind {

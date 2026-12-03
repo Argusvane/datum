@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import type { JourneyPreviewRuntime, JourneyPreviewRuntimeRequest } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
-import { JOURNEY_PREVIEW_LENT as LENT, createJourneyDesigner, indexJourneyForm } from "../form-engine/builder/journey-designer/journey-designer.js";
+import type {
+  JourneyPreviewRuntime,
+  JourneyPreviewRuntimeRequest
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  JOURNEY_PREVIEW_LENT as LENT,
+  createJourneyDesigner,
+  indexJourneyForm
+} from "../form-engine/builder/journey-designer/journey-designer.js";
 // The preview is a chunk of its own: its values come from its module, never through the designer's.
 import {
   JOURNEY_PREVIEW_LINK_TEXT,
@@ -51,7 +58,13 @@ function formRoot(): ComponentNode {
         {
           id: "contactMethod",
           type: "select",
-          configuration: { label: "Contact method", options: [{ value: "mail", label: "Mail" }, { value: "phone", label: "Phone" }] }
+          configuration: {
+            label: "Contact method",
+            options: [
+              { value: "mail", label: "Mail" },
+              { value: "phone", label: "Phone" }
+            ]
+          }
         },
         { id: "notes", type: "text", configuration: { label: "Notes" } },
         { id: "consent", type: "checkbox", configuration: { label: "I agree" } }
@@ -110,7 +123,12 @@ function session(
   runtime?: (request: JourneyPreviewRuntimeRequest) => JourneyPreviewRuntime,
   more: Partial<JourneyPreviewSessionOptions> = {}
 ): JourneyPreviewSession {
-  const preview = createJourneyPreviewSession({ form: value.form, lent: LENT, ...(runtime ? { runtime } : {}), ...more });
+  const preview = createJourneyPreviewSession({
+    form: value.form,
+    lent: LENT,
+    ...(runtime ? { runtime } : {}),
+    ...more
+  });
   value.controller.on("change", (event) => {
     if (event.reason !== "select") {
       preview.refresh(value.subject);
@@ -137,7 +155,11 @@ describe("the journey a preview runs", () => {
       name: "Step by step",
       "x-note": "kept",
       pages: [
-        { id: "about", components: ["fullName"], routes: [{ when: methodIs("phone"), to: "twin" }, { to: "$end", "x-route": 1 } as never] },
+        {
+          id: "about",
+          components: ["fullName"],
+          routes: [{ when: methodIs("phone"), to: "twin" }, { to: "$end", "x-route": 1 } as never]
+        },
         { id: "twin", components: ["contactMethod"] },
         { id: "twin", components: ["notes"] },
         { id: "last", components: ["consent"], routes: [{ to: "nowhere" }] }
@@ -150,12 +172,20 @@ describe("the journey a preview runs", () => {
 
     expect(running.pages.map((page) => page.id)).toEqual(nodes);
     // Two pages sharing an id stay two pages; a route goes to the first, as the path engine's does.
-    expect(running.pages[0]!.routes).toEqual([{ when: methodIs("phone"), to: nodes[1] }, { to: "$end", "x-route": 1 }]);
+    expect(running.pages[0]!.routes).toEqual([
+      { when: methodIs("phone"), to: nodes[1] },
+      { to: "$end", "x-route": 1 }
+    ]);
     // A target no page has stays one.
     expect(running.pages[3]!.routes).toEqual([{ to: "nowhere" }]);
     // Everything else is the journey as written.
     expect((running as unknown as Record<string, unknown>)["x-note"]).toBe("kept");
-    expect(running.pages.map((page) => page.components)).toEqual([["fullName"], ["contactMethod"], ["notes"], ["consent"]]);
+    expect(running.pages.map((page) => page.components)).toEqual([
+      ["fullName"],
+      ["contactMethod"],
+      ["notes"],
+      ["consent"]
+    ]);
     // Nothing of the written journey, nor the entry's memory, is changed by it.
     expect(journeyFromTree(tree, "intake", { pageIds: new Map(pageIds) })).toEqual(value);
     expect([...pageIds.values()]).toEqual(["about", "twin", "twin", "last"]);
@@ -206,18 +236,35 @@ describe("the journey a preview runs", () => {
     const { form, subject, nodes } = setup();
     const index = indexJourneyForm(form.snapshot(), "en");
     const [about, more, finish] = nodes();
-    expect(journeyPreviewPath(LENT, { path: [about!, more!, finish!], index: 0, kind: "questions", number: 1, total: 3 }, subject.tree(), index, "en")).toBe(
-      "1 About you · step 1 of 3"
-    );
+    expect(
+      journeyPreviewPath(
+        LENT,
+        { path: [about!, more!, finish!], index: 0, kind: "questions", number: 1, total: 3 },
+        subject.tree(),
+        index,
+        "en"
+      )
+    ).toBe("1 About you · step 1 of 3");
     // A page with no title is named by its first question.
-    expect(journeyPreviewPath(LENT, { path: [about!, more!, finish!], index: 1, kind: "questions", number: 2, total: 3 }, subject.tree(), index, "en")).toBe(
-      "1 About you › 2 Notes · step 2 of 3"
-    );
-    expect(journeyPreviewPath(LENT, { path: [about!, finish!], index: 1, kind: "exit", number: 1, total: 1 }, subject.tree(), index, "en")).toBe(
-      "1 About you › 3 Finish · an exit step"
-    );
+    expect(
+      journeyPreviewPath(
+        LENT,
+        { path: [about!, more!, finish!], index: 1, kind: "questions", number: 2, total: 3 },
+        subject.tree(),
+        index,
+        "en"
+      )
+    ).toBe("1 About you › 2 Notes · step 2 of 3");
+    expect(
+      journeyPreviewPath(
+        LENT,
+        { path: [about!, finish!], index: 1, kind: "exit", number: 1, total: 1 },
+        subject.tree(),
+        index,
+        "en"
+      )
+    ).toBe("1 About you › 3 Finish · an exit step");
   });
-
 });
 
 describe("the engine's own preview runtime", () => {
@@ -392,12 +439,17 @@ describe("the preview's session", () => {
 describe("the session Try it runs", () => {
   /** The journey with its checks deferred to the end, so Continue leaves the required name unanswered. */
   const deferred = (): Journey => ({ ...journey(), validation: { continue: "defer" } });
-  const withIndex = (value: Setup): Partial<JourneyPreviewSessionOptions> => ({ formIndex: () => indexJourneyForm(value.form.snapshot(), "en") });
+  const withIndex = (value: Setup): Partial<JourneyPreviewSessionOptions> => ({
+    formIndex: () => indexJourneyForm(value.form.snapshot(), "en")
+  });
 
   it("replays only the answers typed into the canvas's store, and carries only typed answers into a rebuild", () => {
     const value = setup();
     // The notes were worked out (a default, a calculation), not typed: they are not an answer tried.
-    const preview = session(value, undefined, { seed: { fullName: "Ada", notes: "Worked out" }, typed: new Set(["fullName"]) });
+    const preview = session(value, undefined, {
+      seed: { fullName: "Ada", notes: "Worked out" },
+      typed: new Set(["fullName"])
+    });
     const runtime = runtimeOf(preview);
     expect(runtime.state().values.fullName).toBe("Ada");
     expect(runtime.state().values.notes).toBeUndefined();
@@ -413,7 +465,9 @@ describe("the session Try it runs", () => {
 
   it("starts from the canvas's answers once, a journey's own only to itself, and hands back the path's answers", () => {
     const value = setup();
-    const preview = session(value, undefined, { seed: { fullName: "Ada", contactMethod: "phone", notes: "Off the path", "@intake.x": 1, "@other.y": 2 } });
+    const preview = session(value, undefined, {
+      seed: { fullName: "Ada", contactMethod: "phone", notes: "Off the path", "@intake.x": 1, "@other.y": 2 }
+    });
     const runtime = runtimeOf(preview);
     const [about, , finish] = value.nodes();
     expect(runtime.state().values).toMatchObject({ fullName: "Ada", contactMethod: "phone", notes: "Off the path" });
@@ -502,7 +556,11 @@ describe("the session Try it runs", () => {
     runtime.setValue("contactMethod", "mail");
     await runtime.nextPage();
     const [problem] = await preview.check();
-    expect(problem).toMatchObject({ componentId: "fullName", label: "Nom (catalogue)", own: { label: "Full name", message: problem!.message } });
+    expect(problem).toMatchObject({
+      componentId: "fullName",
+      label: "Nom (catalogue)",
+      own: { label: "Full name", message: problem!.message }
+    });
   });
 
   it("checks without moving, and a clean path submits with nothing held back", async () => {
@@ -540,13 +598,17 @@ describe("the session Try it runs", () => {
     expect(preview.card()).toContain("Host validators are off");
 
     // The notice line is always there, a polite live region, empty until something is said.
-    expect(preview.card()).toMatch(/<p class="try-note" data-try-journey-notice role="status" aria-live="polite"><\/p>/);
+    expect(preview.card()).toMatch(
+      /<p class="try-note" data-try-journey-notice role="status" aria-live="polite"><\/p>/
+    );
     preview.linkHeld();
     expect(card().text("data-try-journey-notice")).toBe(JOURNEY_PREVIEW_LINK_TEXT);
 
     const route = value.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.children![JOURNEY_ROUTES_SLOT]![0]!.id;
     value.controller.setProperty(route, "when", 42);
-    expect(card().text("data-try-journey-problem")).toMatch(/^This journey cannot run as it stands \(.+\); Try it runs the last version that could\.$/);
+    expect(card().text("data-try-journey-problem")).toMatch(
+      /^This journey cannot run as it stands \(.+\); Try it runs the last version that could\.$/
+    );
   });
 
   it("says a journey that never could run could not start, rather than running a last version", () => {
@@ -563,8 +625,12 @@ describe("the session Try it runs", () => {
     const { form, subject } = setup();
     const index = indexJourneyForm(form.snapshot(), "en");
     const view = { path: ["node-gone"], index: 0, kind: "questions" as const, number: 1, total: 1 };
-    expect(journeyPreviewPath(LENT, view, subject.tree(), index, "en", undefined, new Map([["node-gone", "old-page"]]))).toBe("old-page · step 1 of 1");
-    expect(journeyPreviewPath(LENT, view, subject.tree(), index, "en")).toBe("a step no longer in the journey · step 1 of 1");
+    expect(
+      journeyPreviewPath(LENT, view, subject.tree(), index, "en", undefined, new Map([["node-gone", "old-page"]]))
+    ).toBe("old-page · step 1 of 1");
+    expect(journeyPreviewPath(LENT, view, subject.tree(), index, "en")).toBe(
+      "a step no longer in the journey · step 1 of 1"
+    );
   });
 
   it("names a problem on a node of the journey's own by its label, never by its node id", async () => {
@@ -575,7 +641,9 @@ describe("the session Try it runs", () => {
       value,
       (request) => {
         const runtime = createEnginePreviewRuntime(request);
-        runtime.validate = async () => [{ id: "e1", code: "required", componentId: about!, stage: "field", source: "client", severity: "error" }];
+        runtime.validate = async () => [
+          { id: "e1", code: "required", componentId: about!, stage: "field", source: "client", severity: "error" }
+        ];
         return runtime as unknown as JourneyPreviewRuntime;
       },
       withIndex(value)

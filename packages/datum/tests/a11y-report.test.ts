@@ -13,7 +13,10 @@ import { REPORT_PATH, renderReport } from "../scripts/a11y-report.mjs";
 describe("the form accessibility tracking document", () => {
   it("is what the committed baselines render", () => {
     const committed = readFileSync(REPORT_PATH, "utf8");
-    expect(committed, "docs/generated/theme-accessibility.md is stale: run `npm run a11y:report` in packages/datum").toBe(renderReport());
+    expect(
+      committed,
+      "docs/generated/theme-accessibility.md is stale: run `npm run a11y:report` in packages/datum"
+    ).toBe(renderReport());
   });
 
   it("names every variant the browser audit covered, and the parts of the fixture", () => {

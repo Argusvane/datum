@@ -20,7 +20,18 @@
 import { isBareFormulaName } from "../formula/feel-functions.js";
 
 /** The words that, opening an `expect` line, start a statement of their own rather than a field's. */
-const EXPECT_LEAD_WORDS: ReadonlySet<string> = new Set(["accepted", "refused", "no", "error", "message", "page", "path", "submitted", "rows", "layout"]);
+const EXPECT_LEAD_WORDS: ReadonlySet<string> = new Set([
+  "accepted",
+  "refused",
+  "no",
+  "error",
+  "message",
+  "page",
+  "path",
+  "submitted",
+  "rows",
+  "layout"
+]);
 
 /** The words that, followed by `=`, make `expect <word> = …` another statement than a field's value check. */
 const EXPECT_EQUALS_WORDS: ReadonlySet<string> = new Set(["page", "layout", "path"]);
@@ -35,7 +46,13 @@ function backticked(id: string): string {
  */
 export function testsFormulaName(id: string, opensLine = false): string {
   const lower = id.toLowerCase();
-  if (!isBareFormulaName(id) || lower === "true" || lower === "false" || lower === "null" || (opensLine && EXPECT_LEAD_WORDS.has(lower))) {
+  if (
+    !isBareFormulaName(id) ||
+    lower === "true" ||
+    lower === "false" ||
+    lower === "null" ||
+    (opensLine && EXPECT_LEAD_WORDS.has(lower))
+  ) {
     return backticked(id);
   }
   return id;

@@ -14,7 +14,10 @@ import { ASSETS_ROUTE, REACHABLE } from "../preflight.js";
 async function host(context: CaseContext): Promise<unknown> {
   const reply = await context.http.get(`${context.target.assetsPath}/host.json`);
   expectStatus(reply, 200, "host.json");
-  check(reply.mediaType().endsWith("json"), () => `host.json: the media type ${JSON.stringify(reply.mediaType())} does not end with json`);
+  check(
+    reply.mediaType().endsWith("json"),
+    () => `host.json: the media type ${JSON.stringify(reply.mediaType())} does not end with json`
+  );
   return reply.json();
 }
 
@@ -31,12 +34,16 @@ export const ASSETS: CapabilityModule = {
       capability: "assets",
       order: 1301,
       oracle: "AssetsContract#hostJsonNamesTheBuildTheAssetsAndTheApi",
-      expects: "GET <assets>/host.json -> 200 JSON: a buildId, an assetsBase ending in /<buildId>, an apiBase member, csrf.headerName",
+      expects:
+        "GET <assets>/host.json -> 200 JSON: a buildId, an assetsBase ending in /<buildId>, an apiBase member, csrf.headerName",
       async run(context) {
         const json = await host(context);
         const buildId = textAt(json, "buildId");
         check(buildId.trim() !== "", "host.json: the buildId is blank");
-        check(textAt(json, "assetsBase").endsWith(`/${buildId}`), () => `host.json: assetsBase ${JSON.stringify(textAt(json, "assetsBase"))} does not end with /${buildId}`);
+        check(
+          textAt(json, "assetsBase").endsWith(`/${buildId}`),
+          () => `host.json: assetsBase ${JSON.stringify(textAt(json, "assetsBase"))} does not end with /${buildId}`
+        );
         check(has(json, "apiBase"), () => `host.json has no apiBase: ${JSON.stringify(json)}`);
         check(has(path(json, "csrf"), "headerName"), () => `host.json has no csrf.headerName: ${JSON.stringify(json)}`);
       }
@@ -46,7 +53,8 @@ export const ASSETS: CapabilityModule = {
       capability: "assets",
       order: 1302,
       oracle: "AssetsContract#theFormsBundlesAreServedImmutableUnderTheBuildId",
-      expects: "GET <assetsBase>/datum-form.js -> 200 text/javascript, Cache-Control immutable, a body; <assetsBase>/datum-wasm.js -> 200",
+      expects:
+        "GET <assetsBase>/datum-form.js -> 200 text/javascript, Cache-Control immutable, a body; <assetsBase>/datum-wasm.js -> 200",
       async run(context) {
         const base = await assetsBase(context);
         const form = await context.http.get(`${base}/datum-form.js`);
@@ -76,13 +84,22 @@ export const ASSETS: CapabilityModule = {
       capability: "assets",
       order: 1304,
       oracle: "AssetsContract#theBuildersFilesFollowTheSwitch",
-      expects: "GET <assetsBase>/datum-builder.js -> 200 with --builder-enabled, else 404; with the builder off, DATUM-BUILDER.JS, datum-builder-not-in-the-list.js and builder-fonts/geist-variable.woff2 -> 404, sub/../datum-builder.js and datum-builder.js%2e -> 400 or 404",
+      expects:
+        "GET <assetsBase>/datum-builder.js -> 200 with --builder-enabled, else 404; with the builder off, DATUM-BUILDER.JS, datum-builder-not-in-the-list.js and builder-fonts/geist-variable.woff2 -> 404, sub/../datum-builder.js and datum-builder.js%2e -> 400 or 404",
       async run(context) {
         const base = await assetsBase(context);
         const builderOn = context.target.builderEnabled;
-        expectStatus(await context.http.get(`${base}/datum-builder.js`), builderOn ? 200 : 404, `datum-builder.js with the builder ${builderOn ? "on" : "off"}`);
+        expectStatus(
+          await context.http.get(`${base}/datum-builder.js`),
+          builderOn ? 200 : 404,
+          `datum-builder.js with the builder ${builderOn ? "on" : "off"}`
+        );
         if (!builderOn) {
-          for (const spelling of ["DATUM-BUILDER.JS", "datum-builder-not-in-the-list.js", "builder-fonts/geist-variable.woff2"]) {
+          for (const spelling of [
+            "DATUM-BUILDER.JS",
+            "datum-builder-not-in-the-list.js",
+            "builder-fonts/geist-variable.woff2"
+          ]) {
             expectStatus(await context.http.get(`${base}/${spelling}`), 404, spelling);
           }
           for (const spelling of ["sub/../datum-builder.js", "datum-builder.js%2e"]) {
@@ -96,9 +113,14 @@ export const ASSETS: CapabilityModule = {
       capability: "assets",
       order: 1305,
       oracle: "AssetsContract#aWrongBuildIdAndAPathOutOfTheAssetsAreNotFound",
-      expects: "GET <assets>/nope/datum-form.js -> 404; <assetsBase>/../manifest.json, /%2e%2e/manifest.json, /sub/../../manifest.json -> 400 or 404",
+      expects:
+        "GET <assets>/nope/datum-form.js -> 404; <assetsBase>/../manifest.json, /%2e%2e/manifest.json, /sub/../../manifest.json -> 400 or 404",
       async run(context) {
-        expectStatus(await context.http.get(`${context.target.assetsPath}/nope/datum-form.js`), 404, "a wrong build id");
+        expectStatus(
+          await context.http.get(`${context.target.assetsPath}/nope/datum-form.js`),
+          404,
+          "a wrong build id"
+        );
         const base = await assetsBase(context);
         // Over the wire a server may refuse a dot segment itself (400) before Datum sees it; either way nothing is served.
         for (const segment of ["/../manifest.json", "/%2e%2e/manifest.json", "/sub/../../manifest.json"]) {

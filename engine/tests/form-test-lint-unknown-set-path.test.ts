@@ -21,14 +21,35 @@ const ROOT = {
   children: {
     content: [
       { id: "name", type: "text", configuration: {} },
-      { id: "applicant", type: "container", configuration: { scopeData: true }, children: { content: [{ id: "email", type: "text", configuration: { dataKey: "mail" } }] } },
-      { id: "box", type: "fieldset", configuration: {}, children: { content: [{ id: "age", type: "number", configuration: {} }] } },
+      {
+        id: "applicant",
+        type: "container",
+        configuration: { scopeData: true },
+        children: { content: [{ id: "email", type: "text", configuration: { dataKey: "mail" } }] }
+      },
+      {
+        id: "box",
+        type: "fieldset",
+        configuration: {},
+        children: { content: [{ id: "age", type: "number", configuration: {} }] }
+      },
       {
         id: "lines",
         type: "dataGrid",
         configuration: {},
         collection: { collectionPath: "items" },
-        children: { content: [{ id: "sku", type: "text", configuration: {} }, { id: "inner", type: "dataGrid", configuration: {}, collection: {}, children: { content: [{ id: "qty", type: "number", configuration: {} }] } }] }
+        children: {
+          content: [
+            { id: "sku", type: "text", configuration: {} },
+            {
+              id: "inner",
+              type: "dataGrid",
+              configuration: {},
+              collection: {},
+              children: { content: [{ id: "qty", type: "number", configuration: {} }] }
+            }
+          ]
+        }
       },
       { id: "go", type: "button", configuration: {} }
     ]
@@ -43,11 +64,30 @@ function lints(source: string) {
 
 describe("tests.set.unknownPath", () => {
   it("says nothing for a set on a field, a scoped field, a row field or a nested grid's row field", () => {
-    expect(lints(['test "known"', "  set name = \"a\"", "  set applicant.mail = \"a@b.c\"", "  set age = 3", "  set items[0].sku = \"x\"", "  set inner[2].qty = 1"].join("\n"))).toEqual([]);
+    expect(
+      lints(
+        [
+          'test "known"',
+          '  set name = "a"',
+          '  set applicant.mail = "a@b.c"',
+          "  set age = 3",
+          '  set items[0].sku = "x"',
+          "  set inner[2].qty = 1"
+        ].join("\n")
+      )
+    ).toEqual([]);
   });
 
   it("names each set on a path the form does not have, with its line and span, once per step", () => {
-    const source = ['test "typos"', "  set nmae = \"a\"", "  set applicant.email = \"a\"", "  set items[0].sk = 1", "  set box = 1", "  set go = 1", "  set nmae = \"b\""].join("\n");
+    const source = [
+      'test "typos"',
+      '  set nmae = "a"',
+      '  set applicant.email = "a"',
+      "  set items[0].sk = 1",
+      "  set box = 1",
+      "  set go = 1",
+      '  set nmae = "b"'
+    ].join("\n");
     const found = lints(source);
     expect(found.map((lint) => [lint.code, lint.line, lint.params.path])).toEqual([
       ["tests.set.unknownPath", 2, "nmae"],
@@ -63,19 +103,32 @@ describe("tests.set.unknownPath", () => {
   });
 
   it("reads prototype names as unknown, never as a member every object has", () => {
-    expect(lints(['test "proto"', "  set constructor = 1", "  set __proto__ = 1", "  set toString = 1"].join("\n")).map((lint) => lint.params.path)).toEqual(["constructor", "__proto__", "toString"]);
+    expect(
+      lints(['test "proto"', "  set constructor = 1", "  set __proto__ = 1", "  set toString = 1"].join("\n")).map(
+        (lint) => lint.params.path
+      )
+    ).toEqual(["constructor", "__proto__", "toString"]);
   });
 
   it("lints a set only: an expectation on an unknown path is the run's to fail", () => {
-    expect(lints(['test "reads"', "  clear nmae", "  expect nmae = \"a\""].join("\n"))).toEqual([]);
+    expect(lints(['test "reads"', "  clear nmae", '  expect nmae = "a"'].join("\n"))).toEqual([]);
   });
 
   it("leaves the scenario to run: the linted step runs and the scenario passes", async () => {
-    const source = ['test "runs"', "  given journey = none", "  set nmae = \"a\"", "  set name = \"b\"", "  expect name = \"b\""].join("\n");
+    const source = [
+      'test "runs"',
+      "  given journey = none",
+      '  set nmae = "a"',
+      '  set name = "b"',
+      '  expect name = "b"'
+    ].join("\n");
     expect(lints(source).length).toBe(1);
     const definition = { id: "f", version: "1.0.0", schemaVersion: "1.0.0", root: ROOT } as unknown as FormDefinition;
     const [scenario] = kernelParseFormTests(source, formulaFunctionSignatures()).scenarios;
-    const result = await runFormTestScenario(scenario!, createFormTestKernelDriver(definition, { host: createInProcessWasmValidationHost([]) }));
+    const result = await runFormTestScenario(
+      scenario!,
+      createFormTestKernelDriver(definition, { host: createInProcessWasmValidationHost([]) })
+    );
     expect(result.status).toBe("passed");
     expect(result.steps[0]).toMatchObject({ line: 3, status: "ran" });
   });

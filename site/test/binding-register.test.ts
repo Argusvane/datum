@@ -3,8 +3,18 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { FormPlugin } from "../../engine/form-engine/core/schema/contracts";
-import type { BindingFactory, LiveAssets, LiveBinding, ScriptSource } from "../../engine/form-engine/render/live/contract";
-import { bindingAssetsById, bindingById, registerBinding, registeredBindings } from "../../engine/form-engine/render/live/binding-registry";
+import type {
+  BindingFactory,
+  LiveAssets,
+  LiveBinding,
+  ScriptSource
+} from "../../engine/form-engine/render/live/contract";
+import {
+  bindingAssetsById,
+  bindingById,
+  registerBinding,
+  registeredBindings
+} from "../../engine/form-engine/render/live/binding-registry";
 import { createDatumBinding } from "../../engine/form-engine/render/live/datum/options";
 import { lit } from "../../engine/form-engine/render/live/lit";
 import { PluginRegistry } from "../../engine/form-engine/registry/plugins/plugin-registry";
@@ -22,7 +32,12 @@ const root = join(fileURLToPath(new URL("..", import.meta.url)), "..");
 const ids: string[] = REFERENCE_BINDINGS;
 
 /** The packages that ship a FormPlugin beside the binding, and the export it is under. */
-const PLUGIN_EXPORTS: Readonly<Record<string, string>> = { gcds: "gcdsPlugin", alberta: "albertaPlugin", ontario: "ontarioPlugin", quebec: "quebecPlugin" };
+const PLUGIN_EXPORTS: Readonly<Record<string, string>> = {
+  gcds: "gcdsPlugin",
+  alberta: "albertaPlugin",
+  ontario: "ontarioPlugin",
+  quebec: "quebecPlugin"
+};
 
 interface CheckFile {
   stylesheets: string[];
@@ -33,14 +48,21 @@ interface CheckFile {
 function assetsOf(id: string): LiveAssets {
   const check = JSON.parse(readFileSync(join(root, "bindings", id, "binding-check.json"), "utf8")) as CheckFile;
   const scripts: ScriptSource[] = (check.scripts ?? []).map((script) =>
-    typeof script === "string" ? { url: `/ds${script}` } : { url: `/ds${script.url}`, ...(script.classic === true ? { classic: true } : {}) }
+    typeof script === "string"
+      ? { url: `/ds${script}` }
+      : { url: `/ds${script.url}`, ...(script.classic === true ? { classic: true } : {}) }
   );
-  return { stylesheets: check.stylesheets.map((url) => ({ url: `/ds${url}` })), ...(scripts.length > 0 ? { scripts } : {}) };
+  return {
+    stylesheets: check.stylesheets.map((url) => ({ url: `/ds${url}` })),
+    ...(scripts.length > 0 ? { scripts } : {})
+  };
 }
 
 /** A package's module, from the entry its package.json exports. */
 async function moduleOf(id: string): Promise<Record<string, unknown>> {
-  const pack = JSON.parse(readFileSync(join(root, "bindings", id, "package.json"), "utf8")) as { exports: { ".": { import: string } } };
+  const pack = JSON.parse(readFileSync(join(root, "bindings", id, "package.json"), "utf8")) as {
+    exports: { ".": { import: string } };
+  };
   const entry = join(root, "bindings", id, pack.exports["."].import);
   expect(existsSync(entry), `${id}: ${entry}`).toBe(true);
   return (await import(/* @vite-ignore */ pathToFileURL(entry).href)) as Record<string, unknown>;
@@ -50,7 +72,9 @@ describe("the reference binding packages", () => {
   it("are the nine under bindings/<id>, each with a package that says so", () => {
     expect(ids).toHaveLength(9);
     for (const id of ids) {
-      const pack = JSON.parse(readFileSync(join(root, "bindings", id, "package.json"), "utf8")) as { datumBinding: { id: string } };
+      const pack = JSON.parse(readFileSync(join(root, "bindings", id, "package.json"), "utf8")) as {
+        datumBinding: { id: string };
+      };
       expect(pack.datumBinding.id, id).toBe(id);
     }
   });

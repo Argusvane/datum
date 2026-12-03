@@ -33,7 +33,10 @@ export function normalizeJourneyMapLayout(value: unknown): JourneyMapLayout {
  * direction is not one the map draws counts as none — a stale or hand-edited entry is never
  * read as one. A record written while the map had an arrangement too keeps its direction.
  */
-export function readJourneyMapLayout(key: string, store: PanelMemoryStore = panelMemoryStore()): JourneyMapLayout | undefined {
+export function readJourneyMapLayout(
+  key: string,
+  store: PanelMemoryStore = panelMemoryStore()
+): JourneyMapLayout | undefined {
   let raw: string | null;
   try {
     raw = store.getItem(`${JOURNEY_MAP_PREFERENCES_PREFIX}${key}`);
@@ -60,10 +63,17 @@ export function readJourneyMapLayout(key: string, store: PanelMemoryStore = pane
 }
 
 /** Remembers `layout` under `key`; a store that refuses (full, blocked) keeps nothing, silently. */
-export function writeJourneyMapLayout(key: string, layout: JourneyMapLayout, store: PanelMemoryStore = panelMemoryStore()): void {
+export function writeJourneyMapLayout(
+  key: string,
+  layout: JourneyMapLayout,
+  store: PanelMemoryStore = panelMemoryStore()
+): void {
   const { direction } = normalizeJourneyMapLayout(layout);
   try {
-    store.setItem(`${JOURNEY_MAP_PREFERENCES_PREFIX}${key}`, JSON.stringify({ version: JOURNEY_MAP_PREFERENCES_VERSION, direction }));
+    store.setItem(
+      `${JOURNEY_MAP_PREFERENCES_PREFIX}${key}`,
+      JSON.stringify({ version: JOURNEY_MAP_PREFERENCES_VERSION, direction })
+    );
   } catch {
     // Nothing to remember into: the layout lives on the mode for this page load.
   }

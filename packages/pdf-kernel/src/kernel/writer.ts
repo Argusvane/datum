@@ -67,7 +67,11 @@ interface WidgetPlacement {
 }
 
 /** A top-down layout rectangle in PDF space: the page's own coordinates, y from the bottom. */
-export function pdfRect(page: PDFPage, rect: Rect, height = page.getHeight()): { x: number; y: number; width: number; height: number } {
+export function pdfRect(
+  page: PDFPage,
+  rect: Rect,
+  height = page.getHeight()
+): { x: number; y: number; width: number; height: number } {
   return { x: rect.x, y: height - rect.y - rect.height, width: rect.width, height: rect.height };
 }
 
@@ -154,7 +158,9 @@ function drawOne(drawable: Exclude<Drawable, { kind: "widget" }>, page: PDFPage,
       page.drawRectangle({
         ...rect,
         ...(drawable.fill ? { color: parseColor(drawable.fill, ctx.colors.surface) } : {}),
-        ...(drawable.stroke ? { borderWidth: drawable.stroke.width, borderColor: parseColor(drawable.stroke.color, ctx.colors.border) } : { borderWidth: 0 }),
+        ...(drawable.stroke
+          ? { borderWidth: drawable.stroke.width, borderColor: parseColor(drawable.stroke.color, ctx.colors.border) }
+          : { borderWidth: 0 }),
         // Rounded corners (a theme's control radius); with none the operators are the plain rectangle's.
         ...(drawable.radius ? { rx: drawable.radius, ry: drawable.radius } : {})
       });
@@ -180,18 +186,37 @@ function drawOne(drawable: Exclude<Drawable, { kind: "widget" }>, page: PDFPage,
         }
         if (drawable.checked) {
           const dot = drawable.dotSize ?? rect.width * 0.45;
-          page.drawCircle({ ...centre, size: dot / 2, color: parseColor(drawable.markColor ?? drawable.color, ctx.colors.text) });
+          page.drawCircle({
+            ...centre,
+            size: dot / 2,
+            color: parseColor(drawable.markColor ?? drawable.color, ctx.colors.text)
+          });
         }
         return;
       }
       if (drawable.border !== false) {
-        page.drawRectangle({ ...rect, borderWidth, borderColor: color, ...(drawable.radius ? { rx: drawable.radius, ry: drawable.radius } : {}) });
+        page.drawRectangle({
+          ...rect,
+          borderWidth,
+          borderColor: color,
+          ...(drawable.radius ? { rx: drawable.radius, ry: drawable.radius } : {})
+        });
       }
       if (drawable.checked) {
         const thickness = drawable.markStroke ?? 1.2;
         const { x, y, width, height } = rect;
-        page.drawLine({ start: { x: x + width * 0.2, y: y + height * 0.5 }, end: { x: x + width * 0.42, y: y + height * 0.22 }, thickness, color });
-        page.drawLine({ start: { x: x + width * 0.42, y: y + height * 0.22 }, end: { x: x + width * 0.82, y: y + height * 0.8 }, thickness, color });
+        page.drawLine({
+          start: { x: x + width * 0.2, y: y + height * 0.5 },
+          end: { x: x + width * 0.42, y: y + height * 0.22 },
+          thickness,
+          color
+        });
+        page.drawLine({
+          start: { x: x + width * 0.42, y: y + height * 0.22 },
+          end: { x: x + width * 0.82, y: y + height * 0.8 },
+          thickness,
+          color
+        });
       }
       return;
     }
@@ -225,7 +250,12 @@ function choiceOptions(rect: { x: number; y: number; width: number; height: numb
  * fit the widget at that size — then the viewer's automatic size, which shrinks to fit. A
  * theme that names none leaves the automatic size, as every document did before.
  */
-function sizeAppearance(field: PDFTextField | PDFDropdown | PDFOptionList, spec: PdfFormFieldSpec, rect: { width: number }, ctx: WriteContext): void {
+function sizeAppearance(
+  field: PDFTextField | PDFDropdown | PDFOptionList,
+  spec: PdfFormFieldSpec,
+  rect: { width: number },
+  ctx: WriteContext
+): void {
   const size = ctx.settings.controls.fontSize;
   if (size === undefined) {
     return;
@@ -251,7 +281,10 @@ function setTooltip(field: { acroField: { dict: PDFDict } }, spec: PdfFormFieldS
 }
 
 /** The widget a field most recently gained, for the structure tree. */
-function lastWidget(field: { acroField: { getWidgets(): Array<{ dict: PDFDict }> } }, ctx: WriteContext): WidgetPlacement | undefined {
+function lastWidget(
+  field: { acroField: { getWidgets(): Array<{ dict: PDFDict }> } },
+  ctx: WriteContext
+): WidgetPlacement | undefined {
   const widgets = field.acroField.getWidgets();
   const widget = widgets[widgets.length - 1];
   const ref = widget ? ctx.document.context.getObjectRef(widget.dict) : undefined;
@@ -299,7 +332,10 @@ function drawWidget(
           if (spec.kind === "multiline") {
             field.enableMultiline();
           }
-          const text = typeof spec.value === "string" && spec.value.length > 0 ? ctx.fonts.encodable(spec.value, ctx.widgetFont) : undefined;
+          const text =
+            typeof spec.value === "string" && spec.value.length > 0
+              ? ctx.fonts.encodable(spec.value, ctx.widgetFont)
+              : undefined;
           if (spec.maxLength !== undefined) {
             // The limit counts UTF-16 units here: a value longer than it widens it, so the value is
             // written whole rather than the field refused.
@@ -343,7 +379,9 @@ function drawWidget(
           // The widget's on state carries the export value in place of the default `/Yes`.
           const widgets = field.acroField.getWidgets();
           const widget = widgets[widgets.length - 1]!;
-          (field as unknown as { updateWidgetAppearance(widget: unknown, onValue: PDFName): void }).updateWidgetAppearance(widget, onState);
+          (
+            field as unknown as { updateWidgetAppearance(widget: unknown, onValue: PDFName): void }
+          ).updateWidgetAppearance(widget, onState);
         }
         if (checked) {
           field.check();
@@ -398,7 +436,8 @@ function drawWidget(
             field = form.createDropdown(spec.name);
             fields.set(spec.name, field);
             field.addOptions(labels);
-            const selected = typeof spec.value === "string" ? labelFor(spec.value) ?? unlisted(field, spec.value) : undefined;
+            const selected =
+              typeof spec.value === "string" ? (labelFor(spec.value) ?? unlisted(field, spec.value)) : undefined;
             if (selected !== undefined) {
               field.select(selected);
             }
@@ -423,7 +462,9 @@ function drawWidget(
           field.addOptions(labels);
           field.enableMultiselect();
           const values = Array.isArray(spec.value) ? spec.value : typeof spec.value === "string" ? [spec.value] : [];
-          const selected = values.map((value) => labelFor(value) ?? unlisted(field, value)).filter((label): label is string => label !== undefined);
+          const selected = values
+            .map((value) => labelFor(value) ?? unlisted(field, value))
+            .filter((label): label is string => label !== undefined);
           if (selected.length > 0) {
             field.select(selected);
           }
@@ -441,7 +482,10 @@ function drawWidget(
       }
       case "signature": {
         if (existing === "signature") {
-          ctx.warnings.push({ code: "widget.duplicateSignature", message: `Signature field "${spec.name}" appears more than once; only the first is a field.` });
+          ctx.warnings.push({
+            code: "widget.duplicateSignature",
+            message: `Signature field "${spec.name}" appears more than once; only the first is a field.`
+          });
           page.drawRectangle({ ...rect, borderWidth: 0.5, borderColor: parseColor(ctx.colors.border, "#999999") });
           return undefined;
         }

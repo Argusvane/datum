@@ -1,10 +1,19 @@
 import type { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import type { LiveBinding } from "../form-engine/render/live/contract.js";
-import { createDatumDateAdapter, createDatumDateStateBuilder, datumDateAdapter, type DatumDateOptions } from "../form-engine/render/live/datum/date.js";
+import {
+  createDatumDateAdapter,
+  createDatumDateStateBuilder,
+  datumDateAdapter,
+  type DatumDateOptions
+} from "../form-engine/render/live/datum/date.js";
 import { datumContainerComponents, type DatumContainerOptions } from "../form-engine/render/live/datum/containers.js";
 import { datumButton } from "../form-engine/render/live/datum/buttons.js";
-import { createNumberAdapter, createTextAdapter, datumTextComponents } from "../form-engine/render/live/datum/text-fields.js";
+import {
+  createNumberAdapter,
+  createTextAdapter,
+  datumTextComponents
+} from "../form-engine/render/live/datum/text-fields.js";
 import { resolveFieldOptions, type DatumFieldOptionsInput } from "../form-engine/render/live/datum/field-scaffold.js";
 import { createFieldsFeature } from "../form-engine/render/live/fields.js";
 import { createDataGridFeature } from "../form-engine/render/live/data-grid.js";
@@ -42,13 +51,31 @@ export function datumBinding(options: DatumBindingOptions = {}): LiveBinding {
 
 /** The renderer modules the adapters under test need, listed as a host lists them. */
 export function datumFeatures(options: DatumBindingOptions = {}): LiveFeature[] {
-  return [createFieldsFeature({ date: createDatumDateStateBuilder(options.date) }), createTabsFeature(), createDataGridFeature(), stepsFeature()];
+  return [
+    createFieldsFeature({ date: createDatumDateStateBuilder(options.date) }),
+    createTabsFeature(),
+    createDataGridFeature(),
+    stepsFeature()
+  ];
 }
 
-export async function mountDatum(definition: FormDefinition, options: DatumBindingOptions & Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}): Promise<Mounted> {
+export async function mountDatum(
+  definition: FormDefinition,
+  options: DatumBindingOptions & Partial<LiveMountOptions> & { runtime?: FormRuntime } = {}
+): Promise<Mounted> {
   const { date, fields, containers, features, ...rest } = options;
-  const binding = datumBinding({ ...(date ? { date } : {}), ...(fields ? { fields } : {}), ...(containers ? { containers } : {}) });
-  return mounted(definition, { binding, datum: binding, ...rest, features: [...datumFeatures({ ...(date ? { date } : {}) }), ...(features ?? [])], runtime: options.runtime ?? runtimeOf(definition) });
+  const binding = datumBinding({
+    ...(date ? { date } : {}),
+    ...(fields ? { fields } : {}),
+    ...(containers ? { containers } : {})
+  });
+  return mounted(definition, {
+    binding,
+    datum: binding,
+    ...rest,
+    features: [...datumFeatures({ ...(date ? { date } : {}) }), ...(features ?? [])],
+    runtime: options.runtime ?? runtimeOf(definition)
+  });
 }
 
 export { createNumberAdapter, createTextAdapter, datumDateAdapter };
@@ -89,7 +116,9 @@ export interface ControlFacts {
 }
 
 export function controlFacts(scope: ParentNode): ControlFacts[] {
-  return Array.from(scope.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input, select, textarea")).map((element) => {
+  return Array.from(
+    scope.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input, select, textarea")
+  ).map((element) => {
     const describedBy = idsOf(element.getAttribute("aria-describedby"));
     return {
       tag: element.tagName.toLowerCase(),
@@ -120,7 +149,8 @@ export interface GroupFacts {
 }
 
 /** The legend of a fieldset: its direct child (`:scope` does not reach into a shadow tree under jsdom). */
-const legendOf = (fieldset: Element): Element | undefined => Array.from(fieldset.children).find((child) => child.tagName === "LEGEND");
+const legendOf = (fieldset: Element): Element | undefined =>
+  Array.from(fieldset.children).find((child) => child.tagName === "LEGEND");
 
 /** Every fieldset that is a labelled group (has a legend). */
 export function groupFacts(scope: ParentNode): GroupFacts[] {
@@ -139,5 +169,6 @@ export function groupFacts(scope: ParentNode): GroupFacts[] {
 }
 
 /** The text of the elements an error is drawn in (an alert region). */
-export const alertsOf = (scope: ParentNode): string[] => Array.from(scope.querySelectorAll('[role="alert"]')).map((element) => text(element));
+export const alertsOf = (scope: ParentNode): string[] =>
+  Array.from(scope.querySelectorAll('[role="alert"]')).map((element) => text(element));
 export { text as textOf };

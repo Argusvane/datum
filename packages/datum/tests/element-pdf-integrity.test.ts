@@ -72,7 +72,16 @@ describe("<datum-form>'s PDF integrity attributes", () => {
     el.definition = sampleDefinition();
     document.body.append(el);
     await el.renderPdf().catch(() => undefined);
-    expect(loads.pdf).toEqual([{ url: defaultPdfModuleUrl(), pin: { integrity: PDF, manifest: new URL("./vendor/integrity.json", document.baseURI).href, manifestIntegrity: MANIFEST } }]);
+    expect(loads.pdf).toEqual([
+      {
+        url: defaultPdfModuleUrl(),
+        pin: {
+          integrity: PDF,
+          manifest: new URL("./vendor/integrity.json", document.baseURI).href,
+          manifestIntegrity: MANIFEST
+        }
+      }
+    ]);
     el.removeAttribute("pdf-integrity");
     el.pdfManifestIntegrity = "  ";
     expect(el.pdfIntegrity).toBeUndefined();
@@ -88,24 +97,39 @@ describe("<datum-form-builder>'s integrity attributes", () => {
     }
     return el;
   }
-  const executor = (el: DatumFormBuilderElement): Promise<{ pages?: unknown }> => (el as unknown as { executorLoader(): () => Promise<{ pages?: unknown }> }).executorLoader()();
+  const executor = (el: DatumFormBuilderElement): Promise<{ pages?: unknown }> =>
+    (el as unknown as { executorLoader(): () => Promise<{ pages?: unknown }> }).executorLoader()();
 
   it("load datum-pdf.js and datum-pdf-pages.js by URL, held to their hashes, in place of the bundle's own chunks", async () => {
     const el = builder({ "pdf-integrity": PDF, "pdf-pages-integrity": PAGES, "pdf-manifest-integrity": MANIFEST });
-    expect([el.pdfIntegrity, el.pdfPagesIntegrity, el.pdfManifestIntegrity, el.pdfManifest]).toEqual([PDF, PAGES, MANIFEST, undefined]);
+    expect([el.pdfIntegrity, el.pdfPagesIntegrity, el.pdfManifestIntegrity, el.pdfManifest]).toEqual([
+      PDF,
+      PAGES,
+      MANIFEST,
+      undefined
+    ]);
     const support = await executor(el);
     expect(support.pages).toBeDefined();
     const pin = { manifest: undefined, manifestIntegrity: MANIFEST };
     expect(loads.pdf).toEqual([{ url: defaultPdfModuleUrl(), pin: { integrity: PDF, ...pin } }]);
-    expect(loads.pages).toEqual([{ url: new URL("./datum-pdf-pages.js", defaultPdfModuleUrl()).href, pin: { integrity: PAGES, ...pin } }]);
+    expect(loads.pages).toEqual([
+      { url: new URL("./datum-pdf-pages.js", defaultPdfModuleUrl()).href, pin: { integrity: PAGES, ...pin } }
+    ]);
   });
 
   it("hold the page imagery module beside a named PDF module to its own hash", async () => {
     const el = builder({ pdf: "./modules/datum-pdf.js", "pdf-pages-integrity": PAGES });
     await executor(el);
     const pdfUrl = new URL("./modules/datum-pdf.js", document.baseURI).href;
-    expect(loads.pdf).toEqual([{ url: pdfUrl, pin: { integrity: undefined, manifest: undefined, manifestIntegrity: undefined } }]);
-    expect(loads.pages).toEqual([{ url: new URL("./datum-pdf-pages.js", pdfUrl).href, pin: { integrity: PAGES, manifest: undefined, manifestIntegrity: undefined } }]);
+    expect(loads.pdf).toEqual([
+      { url: pdfUrl, pin: { integrity: undefined, manifest: undefined, manifestIntegrity: undefined } }
+    ]);
+    expect(loads.pages).toEqual([
+      {
+        url: new URL("./datum-pdf-pages.js", pdfUrl).href,
+        pin: { integrity: PAGES, manifest: undefined, manifestIntegrity: undefined }
+      }
+    ]);
   });
 
   it("hand the sandbox loader the wasm-integrity Try it's module is held to", async () => {

@@ -1,4 +1,17 @@
-const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const EN_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+];
 
 /**
  * Localized month names via `Intl`, of the Gregorian calendar the stored `YYYY-MM-DD` answer is in

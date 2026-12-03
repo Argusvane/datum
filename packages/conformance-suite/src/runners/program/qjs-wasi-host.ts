@@ -4,9 +4,26 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { FREEZE_INTRINSICS_SNIPPET, QuickJsExecutionError, VALIDATION_PROFILE, assertRequestWithinLimits } from "@argusvane/datum-quickjs-wasm-host";
+import {
+  FREEZE_INTRINSICS_SNIPPET,
+  QuickJsExecutionError,
+  VALIDATION_PROFILE,
+  assertRequestWithinLimits
+} from "@argusvane/datum-quickjs-wasm-host";
 
-import { APP_PROGRAM, APP_RUN_SCRIPT, framed, guestArgv, hasStrayOutput, marker, newNonce, runScript, type QjsWasiEntry, type QjsWasiModule, type RuleModuleSource } from "./qjs-wasi.js";
+import {
+  APP_PROGRAM,
+  APP_RUN_SCRIPT,
+  framed,
+  guestArgv,
+  hasStrayOutput,
+  marker,
+  newNonce,
+  runScript,
+  type QjsWasiEntry,
+  type QjsWasiModule,
+  type RuleModuleSource
+} from "./qjs-wasi.js";
 import { guardStack, STACK_LOW_EXPORT } from "./stack-guard.js";
 
 /** What a run may write before it is ended as capped: the server hosts' caps (32 MiB of stdout, 64 KiB of stderr). */
@@ -153,17 +170,31 @@ export class QjsWasiHost {
    */
   public static async create(options: QjsWasiHostOptions): Promise<QjsWasiHost> {
     const host = new QjsWasiHost(options);
-    const key = createHash("sha256").update(JSON.stringify([options.module.sha256, options.program, host.freeze ?? null, host.plugins, host.memoryPages])).digest("hex");
+    const key = createHash("sha256")
+      .update(
+        JSON.stringify([options.module.sha256, options.program, host.freeze ?? null, host.plugins, host.memoryPages])
+      )
+      .digest("hex");
     if (!proven.has(key)) {
       const nonce = newNonce();
-      const outcome = await host.guest(runScript(host.freeze, host.plugins, "startup"), `${nonce}\n`, host.maxStartupMs);
+      const outcome = await host.guest(
+        runScript(host.freeze, host.plugins, "startup"),
+        `${nonce}\n`,
+        host.maxStartupMs
+      );
       if (outcome.end !== "exit" || outcome.exitCode !== 0 || framed(outcome.stdout, nonce) === undefined) {
         const detail = stderrText(outcome.stderr);
         const syntax = /^SyntaxError\b/.test(detail);
         if (!outcome.started) {
-          throw new QuickJsExecutionError(syntax ? "compile_error" : "runtime_error", `The sandbox program did not start: ${detail || describeEnd(outcome, host.maxStartupMs)}`);
+          throw new QuickJsExecutionError(
+            syntax ? "compile_error" : "runtime_error",
+            `The sandbox program did not start: ${detail || describeEnd(outcome, host.maxStartupMs)}`
+          );
         }
-        throw new QuickJsExecutionError(syntax ? "compile_error" : "not_a_module", `A rule module did not register: ${detail || describeEnd(outcome, host.maxStartupMs)}`);
+        throw new QuickJsExecutionError(
+          syntax ? "compile_error" : "not_a_module",
+          `A rule module did not register: ${detail || describeEnd(outcome, host.maxStartupMs)}`
+        );
       }
       proven.add(key);
     }
@@ -200,10 +231,16 @@ export class QjsWasiHost {
     const detail = stderrText(outcome.stderr);
     if (outcome.stackFloor) {
       // The servers' guard traps here: a 503 with no verdict, whatever the guest printed before it.
-      throw new QuickJsExecutionError("runtime_error", "The guest's C stack reached its floor: the server hosts end such a run as a trap, with no verdict");
+      throw new QuickJsExecutionError(
+        "runtime_error",
+        "The guest's C stack reached its floor: the server hosts end such a run as a trap, with no verdict"
+      );
     }
     if (outcome.end === "cap") {
-      throw new QuickJsExecutionError("outcome_too_large", `The sandbox run wrote more than its output limit (${STDOUT_CAP} bytes to stdout, ${STDERR_CAP} to stderr)`);
+      throw new QuickJsExecutionError(
+        "outcome_too_large",
+        `The sandbox run wrote more than its output limit (${STDOUT_CAP} bytes to stdout, ${STDERR_CAP} to stderr)`
+      );
     }
     if (outcome.end === "budget") {
       throw new QuickJsExecutionError("interrupted", `The sandbox run passed its ${budget} ms budget`);
@@ -214,7 +251,12 @@ export class QjsWasiHost {
     if (outcome.exitCode === 0) {
       const answer = framed(outcome.stdout, nonce);
       if (answer === undefined) {
-        throw new QuickJsExecutionError("runtime_error", hasStrayOutput(outcome.stdout, nonce) ? "The sandbox wrote outside its answer frame" : "The sandbox printed no outcome");
+        throw new QuickJsExecutionError(
+          "runtime_error",
+          hasStrayOutput(outcome.stdout, nonce)
+            ? "The sandbox wrote outside its answer frame"
+            : "The sandbox printed no outcome"
+        );
       }
       let text: string;
       try {
@@ -223,7 +265,10 @@ export class QjsWasiHost {
         throw new QuickJsExecutionError("runtime_error", "The sandbox printed something that is not UTF-8");
       }
       if (entry === "run" && text.length > MAX_OUTCOME_UNITS) {
-        throw new QuickJsExecutionError("outcome_too_large", `The outcome is ${text.length} characters long; a run may answer at most ${MAX_OUTCOME_UNITS}`);
+        throw new QuickJsExecutionError(
+          "outcome_too_large",
+          `The outcome is ${text.length} characters long; a run may answer at most ${MAX_OUTCOME_UNITS}`
+        );
       }
       return text;
     }
@@ -248,7 +293,21 @@ export class QjsWasiHost {
     return new Promise<GuestOutcome>((resolve) => {
       const child = spawn(
         process.execPath,
-        [`--wasm-max-mem-pages=${this.memoryPages}`, "--disable-warning=ExperimentalWarning", "--input-type=module", "-e", GUEST, "--", this.options.module.path, this.options.module.sha256, guard.path, guard.sha256, stackFile, app, ...guestArgv()],
+        [
+          `--wasm-max-mem-pages=${this.memoryPages}`,
+          "--disable-warning=ExperimentalWarning",
+          "--input-type=module",
+          "-e",
+          GUEST,
+          "--",
+          this.options.module.path,
+          this.options.module.sha256,
+          guard.path,
+          guard.sha256,
+          stackFile,
+          app,
+          ...guestArgv()
+        ],
         { stdio: ["pipe", "pipe", "pipe"], env: {} }
       );
       const out: Buffer[] = [];
@@ -301,7 +360,16 @@ export class QjsWasiHost {
         rmSync(work, { recursive: true, force: true });
         const stackFloor = low === 0;
         const stackBytes = low === undefined || !Number.isFinite(low) || low === 0 ? undefined : guard.top - low;
-        resolve({ end, exitCode: code, stdout: Buffer.concat(out), stderr: Buffer.concat(err), started, evalMs: started ? performance.now() - startedAt : 0, stackBytes, stackFloor });
+        resolve({
+          end,
+          exitCode: code,
+          stdout: Buffer.concat(out),
+          stderr: Buffer.concat(err),
+          started,
+          evalMs: started ? performance.now() - startedAt : 0,
+          stackBytes,
+          stackFloor
+        });
       });
     });
   }

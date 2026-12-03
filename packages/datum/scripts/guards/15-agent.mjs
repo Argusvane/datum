@@ -108,93 +108,155 @@ export const CHUNK_BUDGETS_KB = [
 ];
 
 export default function guard({ entryText, files, read, chunksOf, expect, sizeKb }) {
-  const staticImports = (name) => [...read(name).matchAll(/(?:\bfrom\s*|\bimport\s*)["']\.\/([^"']+)["']/g)].map((match) => match[1]);
+  const staticImports = (name) =>
+    [...read(name).matchAll(/(?:\bfrom\s*|\bimport\s*)["']\.\/([^"']+)["']/g)].map((match) => match[1]);
   const entries = ["datum-form.js", "datum-builder.js"];
   for (const entry of entries) {
     for (const sentinel of Object.values(SENTINELS)) {
-      expect(!entryText(entry).includes(sentinel), `${entry} (with its core chunk) carries the agent tools (${JSON.stringify(sentinel)}); they belong in a lazy chunk`);
+      expect(
+        !entryText(entry).includes(sentinel),
+        `${entry} (with its core chunk) carries the agent tools (${JSON.stringify(sentinel)}); they belong in a lazy chunk`
+      );
     }
   }
   // The author and host switches: the gate and its refusal live in the lazy chunk (the registrar), so
   // the entries hold only the agent-access attribute and its parse and never the agent-off refusal code.
   for (const entry of entries) {
-    expect(!entryText(entry).includes("agent-off"), `${entry} (with its core chunk) carries the agent-off refusal code; the access gate and its messages belong in the lazy agent chunk`);
+    expect(
+      !entryText(entry).includes("agent-off"),
+      `${entry} (with its core chunk) carries the agent-off refusal code; the access gate and its messages belong in the lazy agent chunk`
+    );
   }
   // Nor does an entry spell its own bundle's catalogue (the source-map rule only catches a name that comes from an agent/ source).
-  expect(!entryText("datum-builder.js").includes(BUILDER_CATALOGUE), `datum-builder.js (with its core chunk) carries the builder's agent catalogue (${JSON.stringify(BUILDER_CATALOGUE)}); it belongs in the lazy agent chunk`);
-  expect(!entryText("datum-form.js").includes(RENDERER_CATALOGUE), `datum-form.js (with its core chunk) carries the renderer's agent catalogue (${JSON.stringify(RENDERER_CATALOGUE)}); it belongs in the lazy agent chunk`);
+  expect(
+    !entryText("datum-builder.js").includes(BUILDER_CATALOGUE),
+    `datum-builder.js (with its core chunk) carries the builder's agent catalogue (${JSON.stringify(BUILDER_CATALOGUE)}); it belongs in the lazy agent chunk`
+  );
+  expect(
+    !entryText("datum-form.js").includes(RENDERER_CATALOGUE),
+    `datum-form.js (with its core chunk) carries the renderer's agent catalogue (${JSON.stringify(RENDERER_CATALOGUE)}); it belongs in the lazy agent chunk`
+  );
   for (const [bundle, sentinel] of Object.entries(SENTINELS)) {
-    const carriers = chunksOf(bundle).filter((name) => name.endsWith(".js") && sizeKb(name) > 0 && read(name).includes(sentinel));
+    const carriers = chunksOf(bundle).filter(
+      (name) => name.endsWith(".js") && sizeKb(name) > 0 && read(name).includes(sentinel)
+    );
     expect(
       carriers.length === 1,
       `exactly one ${bundle}-*.js chunk should carry the agent tools (${JSON.stringify(sentinel)}); found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`
     );
     // The classic script cannot split: it carries the chunk inline.
-    expect(read(`${bundle}.iife.js`).includes(sentinel), `${bundle}.iife.js should carry the agent tools (${JSON.stringify(sentinel)}) inline`);
+    expect(
+      read(`${bundle}.iife.js`).includes(sentinel),
+      `${bundle}.iife.js should carry the agent tools (${JSON.stringify(sentinel)}) inline`
+    );
   }
   // Each bundle's chunk carries its own catalogue (the sentinels above cannot tell it from the
   // registrar's hints) ...
   for (const [bundle, tool] of Object.entries(CATALOGUES)) {
-    const carriers = chunksOf(bundle).filter((name) => name.endsWith(".js") && sizeKb(name) > 0 && read(name).includes(tool));
+    const carriers = chunksOf(bundle).filter(
+      (name) => name.endsWith(".js") && sizeKb(name) > 0 && read(name).includes(tool)
+    );
     expect(
       carriers.length === 1,
       `exactly one ${bundle}-*.js chunk should carry the ${bundle === "datum-form" ? "renderer's" : "builder's"} agent catalogue (${JSON.stringify(tool)}); found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`
     );
-    expect(read(`${bundle}.iife.js`).includes(tool), `${bundle}.iife.js should carry its agent catalogue (${JSON.stringify(tool)}) inline`);
+    expect(
+      read(`${bundle}.iife.js`).includes(tool),
+      `${bundle}.iife.js should carry its agent catalogue (${JSON.stringify(tool)}) inline`
+    );
   }
   // ... and only its own.
   for (const name of files.filter((file) => file.startsWith("datum-builder") && file.endsWith(".js"))) {
-    expect(!read(name).includes(RENDERER_CATALOGUE), `${name} carries the renderer's agent catalogue (${JSON.stringify(RENDERER_CATALOGUE)}); the builder bundle's agent chunk carries the builder's only`);
+    expect(
+      !read(name).includes(RENDERER_CATALOGUE),
+      `${name} carries the renderer's agent catalogue (${JSON.stringify(RENDERER_CATALOGUE)}); the builder bundle's agent chunk carries the builder's only`
+    );
   }
   for (const name of files.filter((file) => file.startsWith("datum-form") && file.endsWith(".js"))) {
-    expect(!read(name).includes(BUILDER_CATALOGUE), `${name} carries the builder's agent catalogue (${JSON.stringify(BUILDER_CATALOGUE)}); the form bundle's agent chunk carries the renderer's only`);
+    expect(
+      !read(name).includes(BUILDER_CATALOGUE),
+      `${name} carries the builder's agent catalogue (${JSON.stringify(BUILDER_CATALOGUE)}); the form bundle's agent chunk carries the renderer's only`
+    );
   }
   // The catalogue tools live in the builder's main agent chunk, never in a body chunk.
   for (const tool of [SENTINELS["datum-builder"], BUILDER_CATALOGUE]) {
     for (const name of chunksOf("datum-builder").filter((file) => file.endsWith(".js") && read(file).includes(tool))) {
-      expect(/^datum-builder-agent-[^/]+\.js$/.test(name), `${name} carries ${JSON.stringify(tool)}; only the builder's main agent chunk (datum-builder-agent-*.js) does, never a body chunk`);
+      expect(
+        /^datum-builder-agent-[^/]+\.js$/.test(name),
+        `${name} carries ${JSON.stringify(tool)}; only the builder's main agent chunk (datum-builder-agent-*.js) does, never a body chunk`
+      );
     }
   }
   // The body chunks: each sentinel in exactly one datum-builder-* file, its own body, inline in the classic script, and nowhere else.
   for (const [body, sentinel] of Object.entries(BODY_SENTINELS)) {
-    const carriers = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && sizeKb(name) > 0 && read(name).includes(sentinel));
+    const carriers = chunksOf("datum-builder").filter(
+      (name) => name.endsWith(".js") && sizeKb(name) > 0 && read(name).includes(sentinel)
+    );
     expect(
       carriers.length === 1 && carriers[0].startsWith(`${body}-`),
       `exactly one datum-builder-*.js chunk, ${body}-*.js, should carry ${JSON.stringify(sentinel)}; found ${carriers.length}${carriers.length ? ` (${carriers.join(", ")})` : ""}`
     );
-    expect(read("datum-builder.iife.js").includes(sentinel), `datum-builder.iife.js should carry the ${body} body (${JSON.stringify(sentinel)}) inline`);
+    expect(
+      read("datum-builder.iife.js").includes(sentinel),
+      `datum-builder.iife.js should carry the ${body} body (${JSON.stringify(sentinel)}) inline`
+    );
     for (const entry of entries) {
-      expect(!entryText(entry).includes(sentinel), `${entry} (with its core chunk) carries the ${body} body (${JSON.stringify(sentinel)}); it belongs in its lazy chunk`);
+      expect(
+        !entryText(entry).includes(sentinel),
+        `${entry} (with its core chunk) carries the ${body} body (${JSON.stringify(sentinel)}); it belongs in its lazy chunk`
+      );
     }
     for (const name of files.filter((file) => file.startsWith("datum-form") && file.endsWith(".js"))) {
-      expect(!read(name).includes(sentinel), `${name} carries the builder's ${body} body (${JSON.stringify(sentinel)}); the form bundle never does`);
+      expect(
+        !read(name).includes(sentinel),
+        `${name} carries the builder's ${body} body (${JSON.stringify(sentinel)}); the form bundle never does`
+      );
     }
   }
-  const bodies = chunksOf("datum-builder").filter((name) => name.startsWith("datum-builder-agentpart-") && name.endsWith(".js"));
-  const mains = chunksOf("datum-builder").filter((name) => name.startsWith("datum-builder-agent-") && name.endsWith(".js"));
+  const bodies = chunksOf("datum-builder").filter(
+    (name) => name.startsWith("datum-builder-agentpart-") && name.endsWith(".js")
+  );
+  const mains = chunksOf("datum-builder").filter(
+    (name) => name.startsWith("datum-builder-agent-") && name.endsWith(".js")
+  );
   // Guard 14's sentinels stay out of every agent chunk.
   for (const name of [...mains, ...bodies]) {
     for (const sentinel of TESTS_SENTINELS) {
-      expect(!read(name).includes(sentinel), `${name} carries ${JSON.stringify(sentinel)}, guard 14's sentinel: the Tests panel and its editor stay behind their own loaders`);
+      expect(
+        !read(name).includes(sentinel),
+        `${name} carries ${JSON.stringify(sentinel)}, guard 14's sentinel: the Tests panel and its editor stay behind their own loaders`
+      );
     }
   }
   // The main chunk imports no surface, mode, editor or Try it chunk statically; a body imports no other body.
   for (const name of mains) {
     for (const target of staticImports(name)) {
-      expect(!MAIN_CHUNK_FORBIDDEN_IMPORTS.some((part) => target.includes(`-${part}-`)), `${name} imports ${target} statically; a surface, mode, editor or Try it chunk is reached through its loader, never from the agent chunk`);
-      expect(!target.startsWith("datum-builder-agentpart-"), `${name} imports the body chunk ${target} statically; the bodies are loaded on first use`);
+      expect(
+        !MAIN_CHUNK_FORBIDDEN_IMPORTS.some((part) => target.includes(`-${part}-`)),
+        `${name} imports ${target} statically; a surface, mode, editor or Try it chunk is reached through its loader, never from the agent chunk`
+      );
+      expect(
+        !target.startsWith("datum-builder-agentpart-"),
+        `${name} imports the body chunk ${target} statically; the bodies are loaded on first use`
+      );
     }
   }
   for (const name of bodies) {
     for (const target of staticImports(name)) {
-      expect(!target.startsWith("datum-builder-agentpart-"), `${name} imports the body chunk ${target}; the three bodies stand apart`);
+      expect(
+        !target.startsWith("datum-builder-agentpart-"),
+        `${name} imports the body chunk ${target}; the three bodies stand apart`
+      );
     }
   }
   for (const [pattern, limit] of CHUNK_BUDGETS_KB) {
     const named = files.filter((name) => pattern.test(name) && sizeKb(name) > 0);
     expect(named.length === 1, `expected one chunk matching ${pattern}; found ${named.length}`);
     for (const name of named) {
-      expect(sizeKb(name) <= limit, `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${limit} KB budget; the agent chunk has grown`);
+      expect(
+        sizeKb(name) <= limit,
+        `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${limit} KB budget; the agent chunk has grown`
+      );
     }
   }
 }

@@ -1,5 +1,14 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -45,17 +54,30 @@ describe("npm pack, install, run", () => {
     // the consumer typecheck below would have nothing to read.
     const scripts = join(PACKAGE_ROOT, "..", "..", "scripts", "npm");
     await run(process.execPath, [join(scripts, "build-types.mjs")], { cwd: PACKAGE_ROOT, maxBuffer: 16 * 1024 * 1024 });
-    await run(process.execPath, [join(scripts, "bundle-licence.mjs"), "datum-form-test", "dist/index.mjs", "dist/vitest.mjs"], { cwd: PACKAGE_ROOT });
+    await run(
+      process.execPath,
+      [join(scripts, "bundle-licence.mjs"), "datum-form-test", "dist/index.mjs", "dist/vitest.mjs"],
+      { cwd: PACKAGE_ROOT }
+    );
     await run(process.execPath, [join(scripts, "prepack.mjs")], { cwd: PACKAGE_ROOT });
     mkdirSync(join(work, "pack"), { recursive: true });
     mkdirSync(app, { recursive: true });
-    const packed = await run(npm, ["pack", "--json", "--ignore-scripts", "--pack-destination", join(work, "pack")], { cwd: PACKAGE_ROOT, maxBuffer: 16 * 1024 * 1024 });
+    const packed = await run(npm, ["pack", "--json", "--ignore-scripts", "--pack-destination", join(work, "pack")], {
+      cwd: PACKAGE_ROOT,
+      maxBuffer: 16 * 1024 * 1024
+    });
     const info = JSON.parse(packed.stdout) as Array<{ filename: string; files: Array<{ path: string; size: number }> }>;
     const tarball = join(work, "pack", info[0]!.filename);
     listing = info[0]!.files.map((file) => file.path);
     problems = packProblems(PACKAGE_ROOT, info[0]!.files) as string[];
-    writeFileSync(join(app, "package.json"), JSON.stringify({ name: "form-test-consumer", version: "1.0.0", private: true, type: "module" }));
-    await run(npm, ["install", tarball, "--no-audit", "--no-fund", "--ignore-scripts", "--prefer-offline"], { cwd: app, maxBuffer: 16 * 1024 * 1024 });
+    writeFileSync(
+      join(app, "package.json"),
+      JSON.stringify({ name: "form-test-consumer", version: "1.0.0", private: true, type: "module" })
+    );
+    await run(npm, ["install", tarball, "--no-audit", "--no-fund", "--ignore-scripts", "--prefer-offline"], {
+      cwd: app,
+      maxBuffer: 16 * 1024 * 1024
+    });
     bin = join(app, "node_modules", ".bin", "datum-form-test");
   }, 240_000);
 
@@ -90,7 +112,10 @@ describe("npm pack, install, run", () => {
   });
 
   it("installs with no dependencies of its own to fetch", () => {
-    const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as { dependencies?: object; bin: Record<string, string> };
+    const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as {
+      dependencies?: object;
+      bin: Record<string, string>;
+    };
     expect(manifest.dependencies ?? {}).toEqual({});
     expect(manifest.bin["datum-form-test"]).toBe("./bin/datum-form-test.mjs");
     expect(existsSync(join(app, "node_modules", "@argusvane", "datum-engine"))).toBe(false);
@@ -100,14 +125,24 @@ describe("npm pack, install, run", () => {
   it("runs the installed command on the fixtures: exit 0 and a passed report, exit 1 with the failing file", async () => {
     const fixtures = join(installed, "fixtures");
     // Not the repository as the working directory: the command may rely on nothing but its own files.
-    const result = await run(bin, [join(fixtures, "main.json"), join(fixtures, "clock.json"), "--report", "json"], { cwd: work, maxBuffer: 64 * 1024 * 1024 });
+    const result = await run(bin, [join(fixtures, "main.json"), join(fixtures, "clock.json"), "--report", "json"], {
+      cwd: work,
+      maxBuffer: 64 * 1024 * 1024
+    });
     expect(result.stderr).toBe("");
     const report = JSON.parse(result.stdout) as Report;
     expect(report.verdict).toBe("passed");
     expect(report.summary.failed).toBe(0);
     expect(report.summary.passed).toBeGreaterThan(10);
 
-    expect(await exitOf(run(bin, [join(fixtures, "main.json"), "--tests", join(fixtures, "failing.datum-test")], { cwd: work, maxBuffer: 64 * 1024 * 1024 }))).toBe(1);
+    expect(
+      await exitOf(
+        run(bin, [join(fixtures, "main.json"), "--tests", join(fixtures, "failing.datum-test")], {
+          cwd: work,
+          maxBuffer: 64 * 1024 * 1024
+        })
+      )
+    ).toBe(1);
     expect((await run(bin, ["--version"], { cwd: work })).stdout).toMatch(/\d+\.\d+\.\d+/);
     expect(await exitOf(run(bin, ["--runner"], { cwd: work }))).toBe(2);
   }, 120_000);
@@ -117,15 +152,18 @@ describe("npm pack, install, run", () => {
   // skipLibCheck, get types quietly turned into any). This typechecks a
   // consumer file against the installed tarball with skipLibCheck off, as such a project would.
   it("typechecks a consumer of @argusvane/datum-form-test/vitest with no engine installed", async () => {
-    const declaration = readFileSync(join(installed, "dist", "types", "packages", "form-test", "src", "vitest.d.ts"), "utf8");
+    const declaration = readFileSync(
+      join(installed, "dist", "types", "packages", "form-test", "src", "vitest.d.ts"),
+      "utf8"
+    );
     expect(declaration).not.toMatch(/from\s+["']/);
     writeFileSync(
       join(app, "consumer.ts"),
       [
         'import { formTests, type FormTestsOptions } from "@argusvane/datum-form-test/vitest";',
-        "const options: FormTestsOptions = { runner: \"kernel\", coverage: \"warn\", signatures: [{ name: \"double\", min: 1, max: 1 }], functions: { double: (args) => Number(args[0]) * 2 } };",
+        'const options: FormTestsOptions = { runner: "kernel", coverage: "warn", signatures: [{ name: "double", min: 1, max: 1 }], functions: { double: (args) => Number(args[0]) * 2 } };',
         'formTests("forms/registration.json", options);',
-        "formTests({ id: \"inline\", root: { id: \"form\", type: \"form\" } });",
+        'formTests({ id: "inline", root: { id: "form", type: "form" } });',
         "interface Stored { id: string; version: string; root: { id: string } }",
         "declare const stored: Stored;",
         "formTests(stored);",
@@ -137,14 +175,25 @@ describe("npm pack, install, run", () => {
     writeFileSync(
       join(app, "tsconfig.json"),
       JSON.stringify({
-        compilerOptions: { target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, skipLibCheck: false, noEmit: true, types: [] },
+        compilerOptions: {
+          target: "ES2022",
+          module: "NodeNext",
+          moduleResolution: "NodeNext",
+          strict: true,
+          skipLibCheck: false,
+          noEmit: true,
+          types: []
+        },
         include: ["consumer.ts"]
       })
     );
     // tsc prints its errors on stdout; a failure shows them instead of a bare exit code.
     let printed = "";
     try {
-      await run(process.execPath, [join(PACKAGE_ROOT, "node_modules", "typescript", "bin", "tsc"), "-p", app], { cwd: app, maxBuffer: 16 * 1024 * 1024 });
+      await run(process.execPath, [join(PACKAGE_ROOT, "node_modules", "typescript", "bin", "tsc"), "-p", app], {
+        cwd: app,
+        maxBuffer: 16 * 1024 * 1024
+      });
     } catch (failure) {
       printed = (failure as { stdout?: string }).stdout ?? String(failure);
     }
@@ -159,21 +208,46 @@ describe("npm pack, install, run", () => {
     const mainPath = join(installed, "fixtures", "main.json");
     writeFileSync(
       join(app, "form.test.mjs"),
-      ['import { formTests } from "@argusvane/datum-form-test/vitest";', `formTests(${JSON.stringify(mainPath)});`, ""].join("\n")
+      [
+        'import { formTests } from "@argusvane/datum-form-test/vitest";',
+        `formTests(${JSON.stringify(mainPath)});`,
+        ""
+      ].join("\n")
     );
-    const expected = (JSON.parse((await run(bin, [mainPath, "--report", "json"], { cwd: work, maxBuffer: 64 * 1024 * 1024 })).stdout) as Report).summary;
+    const expected = (
+      JSON.parse(
+        (await run(bin, [mainPath, "--report", "json"], { cwd: work, maxBuffer: 64 * 1024 * 1024 })).stdout
+      ) as Report
+    ).summary;
 
     const outputFile = join(work, "vitest-report.json");
     // The parent is a vitest worker; its VITEST* variables would tell the child it is nested.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST") && key !== "TEST"));
-    const code = await exitOf(
-      run(process.execPath, [join(app, "node_modules", "vitest", "vitest.mjs"), "run", "--root", app, "--reporter=json", `--outputFile=${outputFile}`], {
-        cwd: app,
-        env,
-        maxBuffer: 32 * 1024 * 1024
-      })
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST") && key !== "TEST")
     );
-    const results = (JSON.parse(readFileSync(outputFile, "utf8")) as { testResults: Array<{ assertionResults: Array<{ status: string }> }> }).testResults;
+    const code = await exitOf(
+      run(
+        process.execPath,
+        [
+          join(app, "node_modules", "vitest", "vitest.mjs"),
+          "run",
+          "--root",
+          app,
+          "--reporter=json",
+          `--outputFile=${outputFile}`
+        ],
+        {
+          cwd: app,
+          env,
+          maxBuffer: 32 * 1024 * 1024
+        }
+      )
+    );
+    const results = (
+      JSON.parse(readFileSync(outputFile, "utf8")) as {
+        testResults: Array<{ assertionResults: Array<{ status: string }> }>;
+      }
+    ).testResults;
     expect(code).toBe(0);
     expect(results).toHaveLength(1);
     const statuses = results[0]!.assertionResults.map((assertion) => assertion.status);

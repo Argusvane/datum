@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createJourneyBuilderMode, type JourneyBuilderMode } from "../form-engine/builder/journey-designer/journey-builder-mode.js";
+import {
+  createJourneyBuilderMode,
+  type JourneyBuilderMode
+} from "../form-engine/builder/journey-designer/journey-builder-mode.js";
 import { JOURNEY_PAGES_SLOT, JOURNEY_ROUTES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
-import { logicJourneyHostOf, registerLogicJourneyHost, watchLogicJourneyHost, type LogicJourneyHost, type LogicOpenRequest } from "../form-engine/builder/logic/logic-journey-host.js";
+import {
+  logicJourneyHostOf,
+  registerLogicJourneyHost,
+  watchLogicJourneyHost,
+  type LogicJourneyHost,
+  type LogicOpenRequest
+} from "../form-engine/builder/logic/logic-journey-host.js";
 import type { BuilderModeContext } from "../form-engine/builder/web-component/builder-modes.js";
 import type { Expression } from "../form-engine/core/expressions/expression.js";
 import type { JourneyConfiguration } from "../form-engine/core/schema/journey.js";
@@ -31,7 +40,12 @@ function formRoot(): ComponentNode {
   };
 }
 
-const phone: Expression = { kind: "binary", operator: "eq", left: { kind: "path", path: "contactMethod" }, right: { kind: "literal", value: "phone" } };
+const phone: Expression = {
+  kind: "binary",
+  operator: "eq",
+  left: { kind: "path", path: "contactMethod" },
+  right: { kind: "literal", value: "phone" }
+};
 
 function seed(): JourneyConfiguration {
   return {
@@ -39,7 +53,11 @@ function seed(): JourneyConfiguration {
       {
         id: "intake",
         pages: [
-          { id: "about", components: ["fullName", "contactMethod"], routes: [{ when: phone, to: "finish" }, { to: "more" }] },
+          {
+            id: "about",
+            components: ["fullName", "contactMethod"],
+            routes: [{ when: phone, to: "finish" }, { to: "more" }]
+          },
           { id: "more", components: ["consent"] },
           { id: "finish" }
         ]
@@ -66,7 +84,12 @@ async function setup(): Promise<Setup> {
       return true;
     }
   } as unknown as ShadowRoot;
-  const context: BuilderModeContext = { host: {} as HTMLElement, root, showCanvasSurface: () => undefined, holdForInspector: (run: () => void) => (run(), true) };
+  const context: BuilderModeContext = {
+    host: {} as HTMLElement,
+    root,
+    showCanvasSurface: () => undefined,
+    holdForInspector: (run: () => void) => (run(), true)
+  };
   const host = logicJourneyHostOf(form)!;
   expect(await host.prepare()).toBe(true);
   await mode.activate?.(context);
@@ -74,9 +97,13 @@ async function setup(): Promise<Setup> {
 }
 
 const routes = (mode: JourneyBuilderMode, journeyId = "intake", page = 0): Array<{ to: string; when?: unknown }> =>
-  (mode.journeys.find((journey) => journey.id === journeyId)!.pages[page]!.routes ?? []) as Array<{ to: string; when?: unknown }>;
+  (mode.journeys.find((journey) => journey.id === journeyId)!.pages[page]!.routes ?? []) as Array<{
+    to: string;
+    when?: unknown;
+  }>;
 
-const routeNodes = (mode: JourneyBuilderMode): ComponentNode[] => mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.children![JOURNEY_ROUTES_SLOT]!;
+const routeNodes = (mode: JourneyBuilderMode): ComponentNode[] =>
+  mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.children![JOURNEY_ROUTES_SLOT]!;
 
 /** One undo and then a second: the journey is as it was after the first, so the write was one step. */
 function oneUndo(mode: JourneyBuilderMode): { first: string; second: string } {
@@ -150,7 +177,11 @@ describe("the host's reads", () => {
     expect(host.journeys()).toBe(host.journeys());
     // A write moves the version and tells the listener.
     heard.length = 0;
-    expect(host.create({ journeyId: "intake", pageId: "more", to: "finish" })).toEqual({ journeyId: "intake", pageId: "more", routeIndex: 0 });
+    expect(host.create({ journeyId: "intake", pageId: "more", to: "finish" })).toEqual({
+      journeyId: "intake",
+      pageId: "more",
+      routeIndex: 0
+    });
     expect(heard.length).toBeGreaterThan(0);
     off();
     mode.dispose?.();
@@ -162,7 +193,12 @@ describe("writes through the host", () => {
     const { form, mode, host } = await setup();
     const formBefore = JSON.stringify(form.snapshot());
     const before = JSON.stringify(mode.journeys);
-    expect(host.update({ journeyId: "intake", pageId: "about", routeIndex: 0 }, { to: "more", when: "contactMethod = \"post\"" })).toBe(true);
+    expect(
+      host.update(
+        { journeyId: "intake", pageId: "about", routeIndex: 0 },
+        { to: "more", when: 'contactMethod = "post"' }
+      )
+    ).toBe(true);
     expect(routes(mode)[0]).toEqual({ when: 'contactMethod = "post"', to: "more" });
     expect(JSON.stringify(form.snapshot())).toBe(formBefore);
     const undone = oneUndo(mode);
@@ -190,7 +226,11 @@ describe("writes through the host", () => {
     const before = JSON.stringify(mode.journeys);
     const ref = host.create({ journeyId: "intake", pageId: "about", to: "$end", when: "consent" });
     expect(ref).toEqual({ journeyId: "intake", pageId: "about", routeIndex: 1 });
-    expect(routes(mode).map((route) => [route.to, route.when])).toEqual([["finish", phone], ["$end", "consent"], ["more", undefined]]);
+    expect(routes(mode).map((route) => [route.to, route.when])).toEqual([
+      ["finish", phone],
+      ["$end", "consent"],
+      ["more", undefined]
+    ]);
     expect(mode.controller.selectedComponentId()).toBe(routeNodes(mode)[1]!.id);
     const undone = oneUndo(mode);
     expect(JSON.stringify(mode.journeys)).toBe(before);
@@ -200,18 +240,30 @@ describe("writes through the host", () => {
   it("adds a rule last when the step has none without a condition, and as the step's only rule when it has none", async () => {
     const { mode, host } = await setup();
     // A step with no routes: the new rule is its first.
-    expect(host.create({ journeyId: "intake", pageId: "more", to: "finish" })).toEqual({ journeyId: "intake", pageId: "more", routeIndex: 0 });
+    expect(host.create({ journeyId: "intake", pageId: "more", to: "finish" })).toEqual({
+      journeyId: "intake",
+      pageId: "more",
+      routeIndex: 0
+    });
     expect(routes(mode, "intake", 1)).toEqual([{ to: "finish" }]);
     // Take the step's unconditional rule away; then a new one goes last.
     expect(host.remove({ journeyId: "intake", pageId: "about", routeIndex: 1 })).toBe(true);
-    expect(host.create({ journeyId: "intake", pageId: "about", to: "$end", when: "consent" })).toEqual({ journeyId: "intake", pageId: "about", routeIndex: 1 });
+    expect(host.create({ journeyId: "intake", pageId: "about", to: "$end", when: "consent" })).toEqual({
+      journeyId: "intake",
+      pageId: "about",
+      routeIndex: 1
+    });
     expect(routes(mode).map((route) => route.to)).toEqual(["finish", "$end"]);
   });
 
   it("works on a journey that is not the one on the page, building its designer for the write", async () => {
     const { mode, host } = await setup();
     expect(mode.journeyId).toBe("intake");
-    expect(host.create({ journeyId: "quick", pageId: "all", to: "$end", when: "consent" })).toEqual({ journeyId: "quick", pageId: "all", routeIndex: 0 });
+    expect(host.create({ journeyId: "quick", pageId: "all", to: "$end", when: "consent" })).toEqual({
+      journeyId: "quick",
+      pageId: "all",
+      routeIndex: 0
+    });
     expect(routes(mode, "quick", 0)).toEqual([{ when: "consent", to: "$end" }]);
     expect(routes(mode, "intake", 0)).toHaveLength(2);
   });
@@ -230,9 +282,17 @@ describe("writes through the host", () => {
     const before = JSON.stringify(mode.journeys);
     expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 0 }, -1)).toBeUndefined();
     expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 1 }, 1)).toBeUndefined();
-    expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 0 }, 1)).toEqual({ journeyId: "intake", pageId: "about", routeIndex: 1 });
+    expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 0 }, 1)).toEqual({
+      journeyId: "intake",
+      pageId: "about",
+      routeIndex: 1
+    });
     expect(routes(mode).map((route) => route.to)).toEqual(["more", "finish"]);
-    expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 1 }, -1)).toEqual({ journeyId: "intake", pageId: "about", routeIndex: 0 });
+    expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 1 }, -1)).toEqual({
+      journeyId: "intake",
+      pageId: "about",
+      routeIndex: 0
+    });
     expect(routes(mode).map((route) => route.to)).toEqual(["finish", "more"]);
     mode.controller.undo();
     mode.controller.undo();
@@ -242,10 +302,19 @@ describe("writes through the host", () => {
   it("moves past a route that has no target yet, which is not written and so not in the order", async () => {
     const { mode, host } = await setup();
     // A route with no target, between the two written ones (a blank route the designer's own Route adds).
-    mode.controller.add("journey-route", mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.id, JOURNEY_ROUTES_SLOT);
-    const slot = (): string[] => routeNodes(mode).map((node) => String((node.configuration as { to?: string }).to ?? ""));
+    mode.controller.add(
+      "journey-route",
+      mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.id,
+      JOURNEY_ROUTES_SLOT
+    );
+    const slot = (): string[] =>
+      routeNodes(mode).map((node) => String((node.configuration as { to?: string }).to ?? ""));
     expect(slot()).toHaveLength(3);
-    expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 0 }, 1)).toEqual({ journeyId: "intake", pageId: "about", routeIndex: 1 });
+    expect(host.move({ journeyId: "intake", pageId: "about", routeIndex: 0 }, 1)).toEqual({
+      journeyId: "intake",
+      pageId: "about",
+      routeIndex: 1
+    });
     expect(routes(mode).map((route) => route.to)).toEqual(["more", "finish"]);
   });
 
@@ -265,7 +334,9 @@ describe("writes through the host", () => {
     host.select({ journeyId: "intake", pageId: "about", routeIndex: 1 });
     expect(mode.controller.selectedComponentId()).toBe(routeNodes(mode)[1]!.id);
     host.select({ journeyId: "intake", pageId: "about", routeIndex: 9 });
-    expect(mode.controller.selectedComponentId()).toBe(mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.id);
+    expect(mode.controller.selectedComponentId()).toBe(
+      mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!.id
+    );
   });
 
   it("writes nothing before the designer is loaded", async () => {
@@ -285,7 +356,9 @@ describe("the form's history (the bar's Undo while Logic is on the page)", () =>
     const { form, mode, host } = await setup();
     const before = JSON.stringify(routes(mode));
     form.setProperties([{ componentId: "fullName", propertyPath: "label", value: "Name X" }]);
-    expect(host.update({ journeyId: "intake", pageId: "about", routeIndex: 0 }, { to: "more", when: "not(consent)" })).toBe(true);
+    expect(
+      host.update({ journeyId: "intake", pageId: "about", routeIndex: 0 }, { to: "more", when: "not(consent)" })
+    ).toBe(true);
     const written = JSON.stringify(routes(mode));
     expect(written).not.toBe(before);
     // The form's Undo takes the rule back first, not the label.
@@ -315,7 +388,9 @@ describe("the form's history (the bar's Undo while Logic is on the page)", () =>
     journey.setProperty(pageNodes()[1]!.id, "title", "Second");
     expect(journey.canUndo()).toBe(true);
     const titled = JSON.stringify(mode.journeys);
-    expect(host.update({ journeyId: "intake", pageId: "about", routeIndex: 0 }, { when: 'contactMethod = "email"' })).toBe(true);
+    expect(
+      host.update({ journeyId: "intake", pageId: "about", routeIndex: 0 }, { when: 'contactMethod = "email"' })
+    ).toBe(true);
     const written = JSON.stringify(mode.journeys);
 
     form.undo();
@@ -394,7 +469,10 @@ describe("requests from the map", () => {
       { kind: "rule", ref: { journeyId: "intake", pageId: "about", routeIndex: 1 } },
       { kind: "new", journeyId: "intake", pageId: "about", to: "more" }
     ]);
-    expect(events.filter((event) => event.type === "builder-open-workspace").map((event) => event.detail)).toEqual([{ workspace: "logic" }, { workspace: "logic" }]);
+    expect(events.filter((event) => event.type === "builder-open-workspace").map((event) => event.detail)).toEqual([
+      { workspace: "logic" },
+      { workspace: "logic" }
+    ]);
     expect(host.takePending()).toBeUndefined();
   });
 

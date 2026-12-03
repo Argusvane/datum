@@ -63,7 +63,14 @@ export interface PdfSignatureSettings {
 
 export type PdfSignatureCommitmentType = "origin" | "receipt" | "delivery" | "sender" | "approval" | "creation";
 
-export const PDF_SIGNATURE_COMMITMENT_TYPES: readonly PdfSignatureCommitmentType[] = ["approval", "origin", "receipt", "delivery", "sender", "creation"];
+export const PDF_SIGNATURE_COMMITMENT_TYPES: readonly PdfSignatureCommitmentType[] = [
+  "approval",
+  "origin",
+  "receipt",
+  "delivery",
+  "sender",
+  "creation"
+];
 
 export interface PdfSignatureCommitment {
   type: PdfSignatureCommitmentType;
@@ -214,7 +221,16 @@ export interface PdfSignatureReport {
  * - `dss`: `/DSS` and what it references (PAdES long-term validation material).
  * - `other`: anything else (page content, the catalog beyond AcroForm and DSS, fonts). Never permitted.
  */
-export type PdfLaterChangeKind = "signature-dictionary" | "signature-field" | "field-value" | "annotation" | "acroform" | "page-annots" | "info" | "dss" | "other";
+export type PdfLaterChangeKind =
+  | "signature-dictionary"
+  | "signature-field"
+  | "field-value"
+  | "annotation"
+  | "acroform"
+  | "page-annots"
+  | "info"
+  | "dss"
+  | "other";
 
 /** One object a later update added, changed or freed. */
 export interface PdfLaterChange {

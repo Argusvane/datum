@@ -73,11 +73,7 @@ import {
   isPlainObjectOfAnyRealm
 } from "@argusvane/datum-engine";
 
-import {
-  createFormRuntime,
-  versionContextFor,
-  EMBED_SUBMISSION_MODE
-} from "./runtime-factory.js";
+import { createFormRuntime, versionContextFor, EMBED_SUBMISSION_MODE } from "./runtime-factory.js";
 import {
   ElementBase,
   canDefineCustomElements,
@@ -355,7 +351,9 @@ function toRiskyPatterns(value: string): "refuse" | "allow" {
 
 function toPdfUnknownComponents(value: string): PdfUnknownComponentPolicy {
   if (!(PDF_UNKNOWN_COMPONENT_POLICIES as readonly string[]).includes(value)) {
-    throw new Error(`pdf-unknown-components must be one of ${PDF_UNKNOWN_COMPONENT_POLICIES.join(", ")}, not "${value}"`);
+    throw new Error(
+      `pdf-unknown-components must be one of ${PDF_UNKNOWN_COMPONENT_POLICIES.join(", ")}, not "${value}"`
+    );
   }
   return value as PdfUnknownComponentPolicy;
 }
@@ -415,7 +413,9 @@ function toValidateTimeout(value: string): number {
 
 /** Whether a list of chrome parts holds a language switcher, at the top or inside a group. */
 function hasLanguageSwitcherPart(parts: FormChromeConfiguration["header"]): boolean {
-  return (parts ?? []).some((part) => part.type === "language-switcher" || (part.type === "group" && hasLanguageSwitcherPart(part.parts)));
+  return (parts ?? []).some(
+    (part) => part.type === "language-switcher" || (part.type === "group" && hasLanguageSwitcherPart(part.parts))
+  );
 }
 
 /**
@@ -425,7 +425,10 @@ function hasLanguageSwitcherPart(parts: FormChromeConfiguration["header"]): bool
  * footer, wherever the page placed it, means the attribute adds none. Otherwise the shorthand
  * fills in: a frame, or a switcher at the end of the header. Nothing in either: `undefined`.
  */
-function mergeChromeShorthand(chrome: FormChromeConfiguration | undefined, shorthand: FormChromeConfiguration): FormChromeConfiguration | undefined {
+function mergeChromeShorthand(
+  chrome: FormChromeConfiguration | undefined,
+  shorthand: FormChromeConfiguration
+): FormChromeConfiguration | undefined {
   if (Object.keys(shorthand).length === 0) {
     return chrome;
   }
@@ -433,11 +436,14 @@ function mergeChromeShorthand(chrome: FormChromeConfiguration | undefined, short
     return shorthand;
   }
   const switcher = shorthand.header;
-  const addSwitcher = switcher !== undefined && !hasLanguageSwitcherPart(chrome.header) && !hasLanguageSwitcherPart(chrome.footer);
+  const addSwitcher =
+    switcher !== undefined && !hasLanguageSwitcherPart(chrome.header) && !hasLanguageSwitcherPart(chrome.footer);
   return {
     ...chrome,
     ...(addSwitcher ? { header: [...(chrome.header ?? []), ...switcher] } : {}),
-    ...(shorthand.frame !== undefined && (chrome.frame === undefined || chrome.frame === null) ? { frame: shorthand.frame } : {})
+    ...(shorthand.frame !== undefined && (chrome.frame === undefined || chrome.frame === null)
+      ? { frame: shorthand.frame }
+      : {})
   };
 }
 
@@ -449,8 +455,12 @@ function isChunkLoadError(error: unknown): error is Error {
 /**
  * Whether two `features` lists name the same capabilities apart from the opt-in `agent` token: an absent list is every capability but the opt-in ones, the same as `all`.
  */
-function differsOnlyInAgent(previous: ReadonlySet<FormFeature> | undefined, next: ReadonlySet<FormFeature> | undefined): boolean {
-  const words = (set: ReadonlySet<FormFeature> | undefined): FormFeature[] => [...(set ?? FORM_FEATURE_PRESETS.all)].filter((feature) => feature !== "agent").sort();
+function differsOnlyInAgent(
+  previous: ReadonlySet<FormFeature> | undefined,
+  next: ReadonlySet<FormFeature> | undefined
+): boolean {
+  const words = (set: ReadonlySet<FormFeature> | undefined): FormFeature[] =>
+    [...(set ?? FORM_FEATURE_PRESETS.all)].filter((feature) => feature !== "agent").sort();
   const before = words(previous);
   const after = words(next);
   return before.length === after.length && before.every((feature, index) => feature === after[index]);
@@ -558,7 +568,8 @@ function receiptReference(replies: readonly unknown[]): string | undefined {
       continue;
     }
     const outer = reply as Record<string, unknown>;
-    const holder = outer.receipt && typeof outer.receipt === "object" ? (outer.receipt as Record<string, unknown>) : outer;
+    const holder =
+      outer.receipt && typeof outer.receipt === "object" ? (outer.receipt as Record<string, unknown>) : outer;
     for (const key of ["reference", "confirmationNumber"]) {
       const value = holder[key];
       if ((typeof value === "string" && value.trim() !== "") || typeof value === "number") {
@@ -703,12 +714,21 @@ function noticeWords(value: unknown): boolean {
     return false;
   }
   const text = value as { default?: unknown; locales?: unknown };
-  return (typeof text.default === "string" && text.default !== "") || (!!text.locales && typeof text.locales === "object" && Object.values(text.locales).some((entry) => typeof entry === "string" && entry !== ""));
+  return (
+    (typeof text.default === "string" && text.default !== "") ||
+    (!!text.locales &&
+      typeof text.locales === "object" &&
+      Object.values(text.locales).some((entry) => typeof entry === "string" && entry !== ""))
+  );
 }
 
 /** Whether a notice draws anything: a title, a message or a detail. One that carries only its `data` draws nothing and takes no focus. */
 function noticeDraws(notice: FormNotice): boolean {
-  return noticeWords(notice.title) || noticeWords(notice.message) || (Array.isArray(notice.details) && notice.details.some((detail) => detail !== null && typeof detail === "object"));
+  return (
+    noticeWords(notice.title) ||
+    noticeWords(notice.message) ||
+    (Array.isArray(notice.details) && notice.details.some((detail) => detail !== null && typeof detail === "object"))
+  );
 }
 
 /** `notice` with its `data` reduced to plain JSON ({@link plainNoticeData}); the notice itself when it carries no `data` key. */
@@ -732,7 +752,10 @@ const DRAFT_STORE_PREFIX = "datum-form:";
 
 /** Whether two answers are the same: the same value, or the same JSON (an object rebuilt by a recompute). */
 function sameAnswer(before: unknown, after: unknown): boolean {
-  return Object.is(before, after) || (typeof before === "object" && typeof after === "object" && JSON.stringify(before) === JSON.stringify(after));
+  return (
+    Object.is(before, after) ||
+    (typeof before === "object" && typeof after === "object" && JSON.stringify(before) === JSON.stringify(after))
+  );
 }
 
 /** The value path a change event is about, as `datum-change` reports it; `""` when the event names none. */
@@ -790,7 +813,10 @@ function sameModules(a: readonly WasmPluginModule[], b: readonly WasmPluginModul
 }
 
 /** The pair a form with no journeys is built with: nothing to load, so nothing is fetched. */
-const NOOP_JOURNEY_BUNDLE: Pick<JourneyEngineBundle, "engine" | "renderKit"> = { engine: NoopJourneyEngine, renderKit: NoopJourneyRenderKit };
+const NOOP_JOURNEY_BUNDLE: Pick<JourneyEngineBundle, "engine" | "renderKit"> = {
+  engine: NoopJourneyEngine,
+  renderKit: NoopJourneyRenderKit
+};
 
 /**
  * The journeys runtime for a form that runs one: the journeys chunk's engine and the kit
@@ -799,8 +825,12 @@ const NOOP_JOURNEY_BUNDLE: Pick<JourneyEngineBundle, "engine" | "renderKit"> = {
  * build as a journeys chunk failure.
  */
 function journeysBundle(definition: FormDefinition): Promise<Pick<JourneyEngineBundle, "engine" | "renderKit">> {
-  const review = readJourneys(definition).some((journey) => journey.pages.some((page) => page.kind === "review")) ? loadJourneyReview() : undefined;
-  return Promise.all([loadedJourneyEngine() ?? loadJourneyEngine(), review]).then(([journeys, check]) => journeys.forDefinition(definition, check));
+  const review = readJourneys(definition).some((journey) => journey.pages.some((page) => page.kind === "review"))
+    ? loadJourneyReview()
+    : undefined;
+  return Promise.all([loadedJourneyEngine() ?? loadJourneyEngine(), review]).then(([journeys, check]) =>
+    journeys.forDefinition(definition, check)
+  );
 }
 
 /**
@@ -1067,7 +1097,8 @@ export class DatumFormElement extends ElementBase {
    * build ends and kept until a new runtime request replaces a settled one. A superseded build
    * settles nothing; a failed one rejects it.
    */
-  private readyState: { promise: Promise<void>; resolve(): void; reject(error: unknown): void; settled: boolean } | undefined;
+  private readyState:
+    { promise: Promise<void>; resolve(): void; reject(error: unknown): void; settled: boolean } | undefined;
   private bindingValue: LiveBinding | string | undefined = undefined;
   private assetsValue: LiveAssets | undefined = undefined;
   private colorSchemeValue: "light" | "dark" | undefined = undefined;
@@ -1190,7 +1221,8 @@ export class DatumFormElement extends ElementBase {
       this.srcValue !== undefined &&
       this.definitionValue === undefined &&
       this.allows("journeys") &&
-      ((this.journeyValue !== undefined && this.journeyValue !== "form") || this.featuresValue?.has("journeys") === true)
+      ((this.journeyValue !== undefined && this.journeyValue !== "form") ||
+        this.featuresValue?.has("journeys") === true)
     ) {
       this.prefetchJourneys();
     }
@@ -1361,7 +1393,13 @@ export class DatumFormElement extends ElementBase {
           break;
         case "debug":
           this.debugValue = value !== null;
-          if (this.debugValue && this.runtimeValue && this.definitionValue && this.allows("journeys") && readJourneys(this.definitionValue).length > 0) {
+          if (
+            this.debugValue &&
+            this.runtimeValue &&
+            this.definitionValue &&
+            this.allows("journeys") &&
+            readJourneys(this.definitionValue).length > 0
+          ) {
             reportJourneyDiagnostics(this, this.definitionValue);
           }
           break;
@@ -1441,12 +1479,22 @@ export class DatumFormElement extends ElementBase {
           break;
         case "signing-scope": {
           const { scope: _scope, ...rest } = this.signingValue ?? {};
-          this.signing = value === null ? (Object.keys(rest).length > 0 ? rest : undefined) : { ...rest, scope: toSigningScope(value) };
+          this.signing =
+            value === null
+              ? Object.keys(rest).length > 0
+                ? rest
+                : undefined
+              : { ...rest, scope: toSigningScope(value) };
           break;
         }
         case "signing-placement": {
           const { placement: _placement, ...rest } = this.signingValue ?? {};
-          this.signing = value === null ? (Object.keys(rest).length > 0 ? rest : undefined) : { ...rest, placement: toSigningPlacement(value) };
+          this.signing =
+            value === null
+              ? Object.keys(rest).length > 0
+                ? rest
+                : undefined
+              : { ...rest, placement: toSigningPlacement(value) };
           break;
         }
         case "sign-with":
@@ -1476,7 +1524,12 @@ export class DatumFormElement extends ElementBase {
     } catch (error) {
       // A parser that knows its cause (bad JSON, a bad byte cap, a bad mode) says so; any other
       // refused value is `attribute.invalid`, and a definition that does not hold up `definition.invalid`.
-      reportError(this, codeOf(error, name === "definition" ? "definition.invalid" : "attribute.invalid"), error instanceof Error ? error.message : String(error), error);
+      reportError(
+        this,
+        codeOf(error, name === "definition" ? "definition.invalid" : "attribute.invalid"),
+        error instanceof Error ? error.message : String(error),
+        error
+      );
       // A definition attribute that does not hold up would otherwise leave the placeholder for ever.
       if (name === "definition") {
         this.showDefinitionUnavailable();
@@ -1526,7 +1579,8 @@ export class DatumFormElement extends ElementBase {
     } catch {
       return undefined;
     }
-    const problem = url === undefined ? undefined : attributeOriginProblem(this, name, ORIGIN_BOUND_ATTRIBUTES[name]!, url);
+    const problem =
+      url === undefined ? undefined : attributeOriginProblem(this, name, ORIGIN_BOUND_ATTRIBUTES[name]!, url);
     if (problem !== undefined) {
       reportError(this, "attribute.origin-refused", problem);
     }
@@ -1541,7 +1595,11 @@ export class DatumFormElement extends ElementBase {
     }
     for (const name of Object.keys(ORIGIN_BOUND_ATTRIBUTES)) {
       const current = this.getAttribute(name);
-      if (current === null || !this.seenUrlAttributes.has(name) || this.refusedUrlAttributes.has(name) === (this.originProblem(name, current) !== undefined)) {
+      if (
+        current === null ||
+        !this.seenUrlAttributes.has(name) ||
+        this.refusedUrlAttributes.has(name) === (this.originProblem(name, current) !== undefined)
+      ) {
         continue;
       }
       this.attributeChangedCallback(name, current, current);
@@ -1580,7 +1638,11 @@ export class DatumFormElement extends ElementBase {
       this.featuresValue = new Set(parsed.features);
       if (parsed.unknown.length > 0) {
         // Left out rather than read as "everything": a typo can only narrow what exists.
-        reportError(this, "features.unknown", `features names no such feature or preset: ${parsed.unknown.map((word) => `"${word}"`).join(", ")}`);
+        reportError(
+          this,
+          "features.unknown",
+          `features names no such feature or preset: ${parsed.unknown.map((word) => `"${word}"`).join(", ")}`
+        );
       }
     }
     this.warnedFeatures.clear();
@@ -1655,7 +1717,9 @@ export class DatumFormElement extends ElementBase {
 
   /** The error a method of a left-out feature fails with. */
   private leftOut(feature: FormFeature, what: string): Error {
-    return new Error(`${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "${feature}"`);
+    return new Error(
+      `${what} is not available: the features list of this <${this.tagName.toLowerCase()}> does not include "${feature}"`
+    );
   }
 
   /**
@@ -1673,7 +1737,10 @@ export class DatumFormElement extends ElementBase {
   }
 
   private setPdfPin(key: keyof PdfModuleIntegrity, value: string | undefined): void {
-    this.pdfPin = { ...this.pdfPin, [key]: typeof value === "string" && value.trim() !== "" ? value.trim() : undefined };
+    this.pdfPin = {
+      ...this.pdfPin,
+      [key]: typeof value === "string" && value.trim() !== "" ? value.trim() : undefined
+    };
     this.pdfLoad = undefined;
   }
 
@@ -1872,7 +1939,12 @@ export class DatumFormElement extends ElementBase {
         },
         (error: unknown) => {
           if (this.wasmHostValue === value) {
-            reportError(this, "sandbox.build-failed", "The validation sandbox the page assigned could not be built", error);
+            reportError(
+              this,
+              "sandbox.build-failed",
+              "The validation sandbox the page assigned could not be built",
+              error
+            );
           }
         }
       );
@@ -2022,7 +2094,11 @@ export class DatumFormElement extends ElementBase {
 
   public set maxDefinitionBytes(value: number | undefined) {
     if (value !== undefined && !isDefinitionByteLimit(value)) {
-      reportError(this, "max-definition-bytes.invalid", `maxDefinitionBytes must be a whole number of bytes above 0, not ${String(value)}`);
+      reportError(
+        this,
+        "max-definition-bytes.invalid",
+        `maxDefinitionBytes must be a whole number of bytes above 0, not ${String(value)}`
+      );
       return;
     }
     this.maxDefinitionBytesValue = value ?? MAX_DEFINITION_BYTES;
@@ -2044,7 +2120,11 @@ export class DatumFormElement extends ElementBase {
     // Which of two sources wins cannot depend on which response is slower: the page says which
     // one it means by clearing the other.
     if (value !== undefined && this.srcLoading) {
-      reportError(this, "definition.source-conflict", `The form was not loaded: the form from src (${this.srcValue ?? ""}) is still loading; set src to nothing first to assign a definition in its place.`);
+      reportError(
+        this,
+        "definition.source-conflict",
+        `The form was not loaded: the form from src (${this.srcValue ?? ""}) is still loading; set src to nothing first to assign a definition in its place.`
+      );
       return;
     }
     if (this.takeDefinition(value)) {
@@ -2085,7 +2165,11 @@ export class DatumFormElement extends ElementBase {
 
   public set src(value: string | undefined) {
     if (value !== undefined && this.definitionAssigned) {
-      reportError(this, "definition.source-conflict", `The form was not loaded from src (${value}): a definition is assigned to this form; set definition to nothing first to load one from src.`);
+      reportError(
+        this,
+        "definition.source-conflict",
+        `The form was not loaded from src (${value}): a definition is assigned to this form; set definition to nothing first to load one from src.`
+      );
       return;
     }
     this.srcValue = value;
@@ -2342,7 +2426,8 @@ export class DatumFormElement extends ElementBase {
   }
 
   public set dataSources(value: DatumFormDataSources | undefined) {
-    this.dataSourcesValue = value === undefined || value === null ? undefined : isDataSourceSet(value) ? value : defineDataSources(value);
+    this.dataSourcesValue =
+      value === undefined || value === null ? undefined : isDataSourceSet(value) ? value : defineDataSources(value);
     this.request("runtime");
   }
 
@@ -2695,7 +2780,9 @@ export class DatumFormElement extends ElementBase {
         if (this.agentAccessPolicy === "never") {
           throw new Error(`${what} is not available: agent-access is "never" on this <datum-form>`);
         }
-        throw new Error(`${what}: the <${this.tagName.toLowerCase()}> left the page while the agent tools were loading`);
+        throw new Error(
+          `${what}: the <${this.tagName.toLowerCase()}> left the page while the agent tools were loading`
+        );
       }
       return attachment;
     });
@@ -2748,7 +2835,12 @@ export class DatumFormElement extends ElementBase {
           }
           // Whatever an attach that threw half-way registered goes with its signal.
           controller.abort();
-          reportError(this, isChunkLoadError(error) ? "file.unavailable" : "agent.attach-failed", error instanceof Error ? error.message : String(error), error);
+          reportError(
+            this,
+            isChunkLoadError(error) ? "file.unavailable" : "agent.attach-failed",
+            error instanceof Error ? error.message : String(error),
+            error
+          );
           throw error;
         });
       // Reported above; whoever asked through agentTools() / executeAgentTool() gets the rejection too.
@@ -2945,7 +3037,9 @@ export class DatumFormElement extends ElementBase {
    * (`serverValidator`, `validate-url`) before the envelope is made; the form stays locked
    * while it is.
    */
-  public submit(options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> & { agent?: true } = {}): Promise<DatumFormSubmitDetail> {
+  public submit(
+    options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> & { agent?: true } = {}
+  ): Promise<DatumFormSubmitDetail> {
     return this.startSubmit(options);
   }
 
@@ -2963,7 +3057,9 @@ export class DatumFormElement extends ElementBase {
         ask.runtime?.submitWaitsOnHost?.() !== true &&
         sameSubmitAsk(ask, this.submitAsk(options))
         ? this.inFlight
-        : Promise.reject(new SubmitBusyError(ask?.definition?.id ?? this.definitionValue?.id ?? "", EMBED_SUBMISSION_MODE));
+        : Promise.reject(
+            new SubmitBusyError(ask?.definition?.id ?? this.definitionValue?.id ?? "", EMBED_SUBMISSION_MODE)
+          );
     }
     const later = this.afterBuild(() => this.startSubmit(options));
     if (later) {
@@ -2995,7 +3091,13 @@ export class DatumFormElement extends ElementBase {
     return {
       definition: this.definitionValue,
       runtime: this.runtimeValue,
-      route: JSON.stringify([options.localCopy === true, options.journeyEndCheck ?? null, options.signWith ?? null, options.signing ?? null, options.agent === true])
+      route: JSON.stringify([
+        options.localCopy === true,
+        options.journeyEndCheck ?? null,
+        options.signWith ?? null,
+        options.signing ?? null,
+        options.agent === true
+      ])
     };
   }
 
@@ -3004,7 +3106,9 @@ export class DatumFormElement extends ElementBase {
     this.setNotice(undefined);
     const definition = this.definitionValue!;
     // The call's provider (a button's `signature`, `submit({ signWith })`), else the one every submit requires.
-    const signWith = this.allowsSigning("the signWith option and attribute", options.signWith !== undefined) ? (options.signWith ?? this.signWithValue ?? undefined) : undefined;
+    const signWith = this.allowsSigning("the signWith option and attribute", options.signWith !== undefined)
+      ? (options.signWith ?? this.signWithValue ?? undefined)
+      : undefined;
     // `agent` is the element's own key, like `localCopy`: it reaches the
     // detail as `trigger: "agent"` and never the runtime, whose `trigger` is a button's identity.
     const { localCopy, agent, ...submitOptions } = options;
@@ -3046,7 +3150,9 @@ export class DatumFormElement extends ElementBase {
       ...(provenance !== undefined ? { agent: provenance } : {}),
       waitUntil: (promise) => {
         if (!open) {
-          throw new Error("waitUntil() must be called while datum-submit is being dispatched, or while an earlier extension is still pending");
+          throw new Error(
+            "waitUntil() must be called while datum-submit is being dispatched, or while an earlier extension is still pending"
+          );
         }
         // This very submit, however a listener came by it (a join after the dispatch, while an
         // earlier extension is pending): waiting on it here would wait on itself, for good.
@@ -3104,8 +3210,13 @@ export class DatumFormElement extends ElementBase {
    * `data` is the receipt as plain JSON (the reply's, else the page's), which a printed header or
    * footer reads as `{{receipt.<path>}}`.
    */
-  private showConfirmation(reference: string | undefined, data: Record<string, unknown> | undefined, focus: boolean): void {
-    const word = (key: "confirmationTitle" | "confirmationMessage" | "confirmationReference"): LocalizedText => this.confirmationWord(key);
+  private showConfirmation(
+    reference: string | undefined,
+    data: Record<string, unknown> | undefined,
+    focus: boolean
+  ): void {
+    const word = (key: "confirmationTitle" | "confirmationMessage" | "confirmationReference"): LocalizedText =>
+      this.confirmationWord(key);
     const notice: FormNotice = {
       kind: "success",
       title: word("confirmationTitle"),
@@ -3130,7 +3241,10 @@ export class DatumFormElement extends ElementBase {
    */
   private confirmationWord(key: "confirmationTitle" | "confirmationMessage" | "confirmationReference"): LocalizedText {
     const runtime = this.runtimeValue;
-    const words = runtime !== undefined ? { translations: runtime.translations(), catalog: runtime.translationCatalog() } : undefined;
+    const words =
+      runtime !== undefined
+        ? { translations: runtime.translations(), catalog: runtime.translationCatalog() }
+        : undefined;
     const at = (locale: string): string => resolveFormText(this.textsValue, key, locale, undefined, undefined, words);
     const tags = new Set<string>([...Object.keys(words?.translations ?? {}), ...Object.keys(words?.catalog ?? {})]);
     const page = this.textsValue?.[key];
@@ -3167,7 +3281,9 @@ export class DatumFormElement extends ElementBase {
    * the service at its end is not run: the person keeps a copy of the answers
    * offline, and the service judges them when they are sent.
    */
-  public async submitAndDownload(options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> = {}): Promise<DatumFormSubmitDetail> {
+  public async submitAndDownload(
+    options: Pick<SubmitOptions, "signWith" | "signing" | "trigger"> = {}
+  ): Promise<DatumFormSubmitDetail> {
     const detail = await this.startSubmit({ ...options, journeyEndCheck: "skip", localCopy: true });
     if (detail.accepted && detail.submission) {
       // Under the wrapper placement the signed document is what leaves the page.
@@ -3236,7 +3352,10 @@ export class DatumFormElement extends ElementBase {
     // definition's map or the host's catalog at the journey's own address.
     const sources = { translations: runtime.translations(), catalog: runtime.translationCatalog() };
     return runtime.journeys().map((journey) => {
-      const name = journey.name === undefined ? undefined : resolveText(journey.name, addressOf.journey(journey.id, "name"), locale, sources).trim();
+      const name =
+        journey.name === undefined
+          ? undefined
+          : resolveText(journey.name, addressOf.journey(journey.id, "name"), locale, sources).trim();
       return { id: journey.id, label: name ? name : journey.id };
     });
   }
@@ -3324,7 +3443,11 @@ export class DatumFormElement extends ElementBase {
     const { agent, ...rest } = options;
     const provenance = this.agentProvenance(agent ? "agent" : "page");
     const result = await this.rendererEl
-      ?.downloadPdf({ ...rest, ...(agent ? { trigger: "agent" as const } : {}), ...(provenance !== undefined ? { agent: provenance } : {}) })
+      ?.downloadPdf({
+        ...rest,
+        ...(agent ? { trigger: "agent" as const } : {}),
+        ...(provenance !== undefined ? { agent: provenance } : {})
+      })
       .catch((error: unknown) => this.failPdf(error));
     if (!result) {
       throw new Error("No form to render as a PDF");
@@ -3495,7 +3618,9 @@ export class DatumFormElement extends ElementBase {
       const detail = (event as CustomEvent<DatumFormActionDetail>).detail;
       // A button's `signature` option names the signing provider its submit uses.
       const signing = {
-        ...(detail.signature && this.allowsSigning("a button's signature option", true) ? { signWith: detail.signature } : {}),
+        ...(detail.signature && this.allowsSigning("a button's signature option", true)
+          ? { signWith: detail.signature }
+          : {}),
         ...(detail.journey ? {} : { trigger: { componentId: detail.componentId } })
       };
       switch (detail.action) {
@@ -3520,7 +3645,11 @@ export class DatumFormElement extends ElementBase {
             // shows the same summary and focus, and no PDF of blanks is made. Warnings and notes
             // do not stop it, as they do not stop a submit.
             void this.validate()
-              .then((errors) => (errors.some((error) => error.severity !== "warning" && error.severity !== "info") ? undefined : this.downloadPdf()))
+              .then((errors) =>
+                errors.some((error) => error.severity !== "warning" && error.severity !== "info")
+                  ? undefined
+                  : this.downloadPdf()
+              )
               .catch((error: unknown) => {
                 // A missing module was told to the page when it failed to load (once is enough),
                 // and the filler is told too, in the form's own alert: the button would
@@ -3673,7 +3802,9 @@ export class DatumFormElement extends ElementBase {
 
   /** The alert the form's PDF button leaves when the PDF module is missing: `data-form-error` with `data-pdf-error`, worded by the form's `pdfUnavailable` text. */
   private showPdfUnavailable(): void {
-    const message = resolveFormText(this.textsValue, "pdfUnavailable", this.localeValue ?? "en", undefined, undefined, { catalog: this.runtimeValue?.translationCatalog() });
+    const message = resolveFormText(this.textsValue, "pdfUnavailable", this.localeValue ?? "en", undefined, undefined, {
+      catalog: this.runtimeValue?.translationCatalog()
+    });
     this.showFormError(new Error(message)).setAttribute("data-pdf-error", "");
   }
 
@@ -3699,7 +3830,9 @@ export class DatumFormElement extends ElementBase {
     // A new build replaces a failed one: the card goes, and the form shows it is loading again.
     this.clearJourneysFailure();
     this.buildGate ??= openBuildGate();
-    const bundle: Promise<Pick<JourneyEngineBundle, "engine" | "renderKit">> = this.needsJourneysRuntime(this.definitionValue)
+    const bundle: Promise<Pick<JourneyEngineBundle, "engine" | "renderKit">> = this.needsJourneysRuntime(
+      this.definitionValue
+    )
       ? journeysBundle(this.definitionValue!)
       : Promise.resolve(NOOP_JOURNEY_BUNDLE);
     bundle.then(
@@ -3745,7 +3878,9 @@ export class DatumFormElement extends ElementBase {
     const fresh = this.freshDefinition;
     this.freshDefinition = false;
     const carried =
-      !fresh && this.runtimeValue && this.builtFor === this.definitionValue ? this.runtimeValue.formValues() : undefined;
+      !fresh && this.runtimeValue && this.builtFor === this.definitionValue
+        ? this.runtimeValue.formValues()
+        : undefined;
     // `values` the page assigned since they were last applied are its word on the answers, over
     // the ones carried across; otherwise they are the seed the carried answers were typed over.
     const valuesWin = this.valuesAssigned;
@@ -3770,7 +3905,12 @@ export class DatumFormElement extends ElementBase {
     try {
       this.activeDraftStore = this.chosenDraftStore();
       const signing = this.allowsSigning("signingProvider, signingProviders and signing");
-      if (signing && (this.signingProviderValue !== undefined || this.signingProvidersValue !== undefined || this.signingValue !== undefined)) {
+      if (
+        signing &&
+        (this.signingProviderValue !== undefined ||
+          this.signingProvidersValue !== undefined ||
+          this.signingValue !== undefined)
+      ) {
         // Signing is configured and allowed: fetch the WebAuthn chunk now so sign() does not
         // spend Safari's user gesture on it. Never when signing is left out, even if the
         // host built a provider. A failure surfaces, retried, through sign().
@@ -3785,7 +3925,9 @@ export class DatumFormElement extends ElementBase {
         pluginRegistry: this.pluginRegistryValue,
         draftStore: this.activeDraftStore,
         signingProvider: signing ? this.reportingProvider(this.signingProviderValue) : undefined,
-        signingProviders: signing ? this.signingProvidersValue?.map((provider) => this.reportingProvider(provider)!) : undefined,
+        signingProviders: signing
+          ? this.signingProvidersValue?.map((provider) => this.reportingProvider(provider)!)
+          : undefined,
         signing: signing ? this.signingValue : undefined,
         // Built as the whole form: the journey the page asks for starts below, once
         // the prefill is in. Its first page, and whether `page` may be opened, are decided over
@@ -3808,7 +3950,8 @@ export class DatumFormElement extends ElementBase {
         ...(this.hasSandbox()
           ? {
               wasmValidationHost: new DeferredWasmValidationHost(() => this.ensureWasmHost()),
-              wasmExternalDataProvider: (context: DatumFormWasmExternalDataContext) => this.resolveWasmExternalData(context)
+              wasmExternalDataProvider: (context: DatumFormWasmExternalDataContext) =>
+                this.resolveWasmExternalData(context)
             }
           : {})
       });
@@ -3950,7 +4093,9 @@ export class DatumFormElement extends ElementBase {
 
   /** A text the element words itself when the form has no runtime: the page's `texts` in the page's locale, else the engine's English (`DEFAULT_FORM_TEXTS`). */
   private ownText(key: "definitionUnavailable" | "journeysUnavailable" | "retry"): string {
-    return resolveFormText(this.textsValue, key, this.localeValue ?? "en", undefined, undefined, { catalog: this.allows("translations") ? this.translationsValue : undefined });
+    return resolveFormText(this.textsValue, key, this.localeValue ?? "en", undefined, undefined, {
+      catalog: this.allows("translations") ? this.translationsValue : undefined
+    });
   }
 
   /**
@@ -4017,7 +4162,9 @@ export class DatumFormElement extends ElementBase {
     }
     const spec = this.wasmSpec;
     if (spec === undefined) {
-      return Promise.reject(new Error('No validation sandbox: set the "wasm" attribute (e.g. wasm="auto") or assign wasmValidationHost'));
+      return Promise.reject(
+        new Error('No validation sandbox: set the "wasm" attribute (e.g. wasm="auto") or assign wasmValidationHost')
+      );
     }
     const refused = this.moduleOriginProblem("wasm", spec);
     if (refused !== undefined) {
@@ -4032,7 +4179,10 @@ export class DatumFormElement extends ElementBase {
         spec,
         integrity,
         plugins,
-        host: loadWasmValidationHost(spec, plugins, { timeoutMs: this.wasmTimeoutValue ?? DEFAULT_WASM_TIMEOUT_MS, integrity }),
+        host: loadWasmValidationHost(spec, plugins, {
+          timeoutMs: this.wasmTimeoutValue ?? DEFAULT_WASM_TIMEOUT_MS,
+          integrity
+        }),
         ready: undefined
       };
       load = current;
@@ -4053,9 +4203,19 @@ export class DatumFormElement extends ElementBase {
             // A module that is not there arrives as a ChunkLoadError: its message names the file,
             // and the browser's own error is the cause, as for the PDF module.
             if (isChunkLoadError(error)) {
-              reportError(this, "sandbox.unavailable", `The validation sandbox could not be loaded (wasm="${spec}"): ${error.message}`, (error as { cause?: unknown }).cause);
+              reportError(
+                this,
+                "sandbox.unavailable",
+                `The validation sandbox could not be loaded (wasm="${spec}"): ${error.message}`,
+                (error as { cause?: unknown }).cause
+              );
             } else {
-              reportError(this, "sandbox.unavailable", `The validation sandbox could not be loaded (wasm="${spec}")`, error);
+              reportError(
+                this,
+                "sandbox.unavailable",
+                `The validation sandbox could not be loaded (wasm="${spec}")`,
+                error
+              );
             }
           }
         }
@@ -4118,7 +4278,9 @@ export class DatumFormElement extends ElementBase {
     }
     const shorthand: FormChromeConfiguration = {
       ...(this.languageSwitcherValue && translations ? { header: [{ type: "language-switcher" as const }] } : {}),
-      ...(this.frameValue ? { frame: this.frameFixedValue ? { id: this.frameValue, fixed: true } : this.frameValue } : {})
+      ...(this.frameValue
+        ? { frame: this.frameFixedValue ? { id: this.frameValue, fixed: true } : this.frameValue }
+        : {})
     };
     const chrome = mergeChromeShorthand(this.chromeValue, shorthand);
     // No translations, no language switcher: the host's is dropped, and the form author's with
@@ -4136,13 +4298,20 @@ export class DatumFormElement extends ElementBase {
     // page set for it is ignored with one warning. formulaErrors and riskyPatterns are the
     // runtime's, not the PDF's, and stay.
     const pdf = this.allows("pdf");
-    if (!pdf && (this.pdfSpec !== undefined || this.pdfSupportValue !== undefined || this.pdfThemeValue !== undefined)) {
+    if (
+      !pdf &&
+      (this.pdfSpec !== undefined || this.pdfSupportValue !== undefined || this.pdfThemeValue !== undefined)
+    ) {
       this.ignoreLeftOut("pdf", "the pdf, pdfSupport and pdf-theme settings");
     }
     // The support and the element's settings map onto the PDF pipeline as `renderPdf(runtime)`
     // in datum-pdf.js maps them (pdf-render.ts), so the element and the function draw one document.
     const drawing = pdf
-      ? pdfServiceDependencies(this.pdfSupportValue, { theme: this.resolvedPdfTheme(), themes: this.themesValue.pdfLookup, templates: this.pdfTemplatesValue })
+      ? pdfServiceDependencies(this.pdfSupportValue, {
+          theme: this.resolvedPdfTheme(),
+          themes: this.themesValue.pdfLookup,
+          templates: this.pdfTemplatesValue
+        })
       : undefined;
     renderer.pdfProvider = drawing?.provider;
     renderer.pdfFonts = drawing?.fonts;
@@ -4252,7 +4421,9 @@ export class DatumFormElement extends ElementBase {
     }
     // The attribute path says what it negotiated to, as the switcher does (the renderer's own
     // event is not re-used: its listener would overwrite the requested value with the result).
-    this.dispatchEvent(new CustomEvent("datum-locale-applied", { detail: { locale: target }, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent("datum-locale-applied", { detail: { locale: target }, bubbles: true, composed: true })
+    );
   }
 
   /**
@@ -4391,7 +4562,11 @@ export class DatumFormElement extends ElementBase {
     // definition that has journeys, or a `journey` or `page` the page set, is ignored with one warning.
     if (!this.allows("journeys")) {
       // Asked of the definition itself: the runtime here is built with the Noop engine and lists no journeys.
-      if ((this.definition !== undefined && readJourneys(this.definition).length > 0) || (this.journeyValue !== undefined && this.journeyValue !== "form") || this.pageValue !== undefined) {
+      if (
+        (this.definition !== undefined && readJourneys(this.definition).length > 0) ||
+        (this.journeyValue !== undefined && this.journeyValue !== "form") ||
+        this.pageValue !== undefined
+      ) {
         this.ignoreLeftOut("journeys", "the definition's journeys and the journey and page settings");
       }
       this.journeyAwaitingAnswers = false;
@@ -4402,7 +4577,9 @@ export class DatumFormElement extends ElementBase {
       this.warnedJourneyId = opening.unknownJourneyId;
       console.warn(
         `[${this.tagName.toLowerCase()}] The form has no journey "${opening.unknownJourneyId}": ${
-          opening.selection.kind === "journey" ? `opening its journey "${opening.selection.journeyId}" instead` : "opening the whole form instead"
+          opening.selection.kind === "journey"
+            ? `opening its journey "${opening.selection.journeyId}" instead`
+            : "opening the whole form instead"
         }.`
       );
     }
@@ -4419,7 +4596,10 @@ export class DatumFormElement extends ElementBase {
       this.journeyAwaitingAnswers = false;
       return false;
     }
-    const started = runtime.startJourney(opening.selection.journeyId, this.pageValue !== undefined ? { pageId: this.pageValue } : {});
+    const started = runtime.startJourney(
+      opening.selection.journeyId,
+      this.pageValue !== undefined ? { pageId: this.pageValue } : {}
+    );
     this.journeyAwaitingAnswers = !started.ok && started.reason === "unreachable";
     this.redirectedFromStart = started.ok && this.pageValue !== undefined && started.pageId !== this.pageValue;
     return started.ok;
@@ -4468,7 +4648,10 @@ export class DatumFormElement extends ElementBase {
   }
 
   /** `datum-page-change` for a move the runtime made, worded as the page it opened is drawn. */
-  private emitPageChange(runtime: FormRuntime, data: Omit<PageChangedEventData, "direction"> & { direction: PageChangeDirection | "redirect" }): void {
+  private emitPageChange(
+    runtime: FormRuntime,
+    data: Omit<PageChangedEventData, "direction"> & { direction: PageChangeDirection | "redirect" }
+  ): void {
     const view = runtime.journeyView();
     const state = runtime.state();
     // Through the kit the runtime was built with: only a journey form moves, and its kit is the loaded one.
@@ -4537,7 +4720,12 @@ export class DatumFormElement extends ElementBase {
         const values = runtime.state().values;
         this.lastWrite = {
           interim,
-          before: new Map((runtime.presentationIndex()?.workedOut ?? []).map(({ targetPath }) => [targetPath, ownValue(values, targetPath)]))
+          before: new Map(
+            (runtime.presentationIndex()?.workedOut ?? []).map(({ targetPath }) => [
+              targetPath,
+              ownValue(values, targetPath)
+            ])
+          )
         };
         // A presentation's own answer is not reported.
         if (!this.isOwnKey(runtime, path)) {
@@ -4650,7 +4838,9 @@ export class DatumFormElement extends ElementBase {
     }
     const presentation = runtime.presentationIndex();
     // With none running, an own answer of one no longer running (a draft's): never the form's.
-    return presentation ? presentation.isPresentationKey(path) : !Object.prototype.hasOwnProperty.call(runtime.formValues(), path);
+    return presentation
+      ? presentation.isPresentationKey(path)
+      : !Object.prototype.hasOwnProperty.call(runtime.formValues(), path);
   }
 
   private emitChange(runtime: FormRuntime, path: string, value: unknown): void {
@@ -4841,7 +5031,12 @@ export class DatumFormElement extends ElementBase {
       (error: unknown) => {
         if (token === this.srcToken) {
           this.srcLoading = false;
-          reportError(this, codeOf(error, "definition.load"), `Could not load the form definition from ${url}: ${error instanceof Error ? error.message : String(error)}`, error);
+          reportError(
+            this,
+            codeOf(error, "definition.load"),
+            `Could not load the form definition from ${url}: ${error instanceof Error ? error.message : String(error)}`,
+            error
+          );
           this.showDefinitionUnavailable();
           this.settleReady({ error });
         }
@@ -4866,7 +5061,9 @@ export class DatumFormElement extends ElementBase {
    */
   private requireBuiltRuntime(): FormRuntime {
     if (this.buildGate) {
-      throw new Error("<datum-form> has no form yet: the form is still building; call this after datum-ready (or await `ready`)");
+      throw new Error(
+        "<datum-form> has no form yet: the form is still building; call this after datum-ready (or await `ready`)"
+      );
     }
     return this.requireRuntime();
   }

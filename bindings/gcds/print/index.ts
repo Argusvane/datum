@@ -23,7 +23,12 @@
  * uses its secondary text token).
  */
 import type { FormTextCatalog } from "../../../engine/form-engine/core/localization/form-texts.js";
-import type { PrintContext, PrintField, PrintHtmlValue, PrintTheme } from "../../../engine/form-engine/render/print/index.js";
+import type {
+  PrintContext,
+  PrintField,
+  PrintHtmlValue,
+  PrintTheme
+} from "../../../engine/form-engine/render/print/index.js";
 import contract from "../tokens.json" with { type: "json" };
 
 /** GC Design System sizes a group's legend by heading level (the live binding: legend-size h{level+1}). */
@@ -36,7 +41,10 @@ function answerText(field: PrintField): string {
     return answer.text;
   }
   if (answer.shape === "choices") {
-    return answer.options.filter((option) => option.chosen).map((option) => option.label).join(", ");
+    return answer.options
+      .filter((option) => option.chosen)
+      .map((option) => option.label)
+      .join(", ");
   }
   if (answer.shape === "files") {
     return answer.names.join(", ");
@@ -98,9 +106,19 @@ function answerHtml(field: PrintField, context: PrintContext) {
   }
   if (filled) {
     if (answer.shape === "files") {
-      return filledBox(context, 1, answer.names.length > 0 ? html`<ul class="gp-files">${answer.names.map((name) => html`<li>${name}</li>`)}</ul>` : undefined);
+      return filledBox(
+        context,
+        1,
+        answer.names.length > 0
+          ? html`<ul class="gp-files">${answer.names.map((name) => html`<li>${name}</li>`)}</ul>`
+          : undefined
+      );
     }
-    const box = filledBox(context, answer.shape === "text" ? answer.lines : 1, answer.shape === "text" ? answer.text : undefined);
+    const box = filledBox(
+      context,
+      answer.shape === "text" ? answer.lines : 1,
+      answer.shape === "text" ? answer.text : undefined
+    );
     // A sign or a unit beside the box, as the blank form draws it; a long value never squeezes it.
     return answer.shape === "text" && (answer.prefix || answer.suffix)
       ? html`<div class="gp-affixed">${answer.prefix && html`<span class="gp-affix">${answer.prefix}</span>`}${box}${answer.suffix && html`<span class="gp-affix">${answer.suffix}</span>`}</div>`
@@ -239,7 +257,10 @@ body { animation: none !important; opacity: 1 !important; }
     title: (title, { html }) => html`<h1 class="gp-title">${title}</h1>`,
     field: (field, context) => {
       const { html, model } = context;
-      const required = field.required && model.rendition === "blank" ? html`<span class="gp-req">${model.words.required}</span>` : undefined;
+      const required =
+        field.required && model.rendition === "blank"
+          ? html`<span class="gp-req">${model.words.required}</span>`
+          : undefined;
       const choices = field.answer.shape === "choices" || field.answer.shape === "date-parts";
       // A lone checkbox is its own label: the mark and the words beside it.
       const lone = field.answer.shape === "choices" && field.answer.single;
@@ -265,7 +286,14 @@ body { animation: none !important; opacity: 1 !important; }
           html`<tr>${grid.showRowNumbers && html`<th scope="row" class="gp-rownum" title="${row.label}">${index + 1}</th>`}${row.cells.map((cell) => (blank ? html`<td class="gp-cell--blank"></td>` : html`<td class="datum-print__answer">${cellHtml(cell, context, filled)}</td>`))}</tr>`
       );
       // No rows given: words on an answers print, an empty box on a filled one.
-      const none = grid.rows.length > 0 ? undefined : filled ? filledBox(context, 1, undefined) : !blank ? html`<p class="gp-empty">${model.words.notAnswered}</p>` : undefined;
+      const none =
+        grid.rows.length > 0
+          ? undefined
+          : filled
+            ? filledBox(context, 1, undefined)
+            : !blank
+              ? html`<p class="gp-empty">${model.words.notAnswered}</p>`
+              : undefined;
       return html`<section class="gp-group">${grid.legend !== undefined && heading(grid.level, `gp-legend gp-legend--${n} datum-print__keep`, grid.legend)}${grid.hint !== undefined && html`<p class="gp-hint datum-print__keep">${grid.hint}</p>`}${grid.note !== undefined && html`<p class="gp-hint gp-note datum-print__keep">${grid.note}</p>`}${grid.rows.length > 0 && html`<table class="gp-table"><thead>${head}</thead><tbody>${rows}</tbody></table>`}${none}</section>`;
     },
     content: (node, { html }) => html`<div class="gp-content">${node.html}</div>`
@@ -273,10 +301,14 @@ body { animation: none !important; opacity: 1 !important; }
   selfCheck(doc) {
     const style = doc.defaultView?.getComputedStyle(doc.documentElement);
     // The token contract: every token tokens.json lists must be defined where the document is drawn.
-    const missing = style ? contract.tokens.filter((entry) => style.getPropertyValue(entry.name).trim() === "").map((entry) => entry.name) : contract.tokens.map((entry) => entry.name);
+    const missing = style
+      ? contract.tokens.filter((entry) => style.getPropertyValue(entry.name).trim() === "").map((entry) => entry.name)
+      : contract.tokens.map((entry) => entry.name);
     const problems: string[] = [];
     if (missing.length > 0) {
-      problems.push(`GC Design System's tokens are not in the document (${missing.slice(0, 3).join(", ")}${missing.length > 3 ? `, and ${missing.length - 3} more` : ""}): give the print theme the stylesheet the binding has (gcds.css)`);
+      problems.push(
+        `GC Design System's tokens are not in the document (${missing.slice(0, 3).join(", ")}${missing.length > 3 ? `, and ${missing.length - 3} more` : ""}): give the print theme the stylesheet the binding has (gcds.css)`
+      );
     }
     // Fonts are a warning, not a fallback: the look holds in the fallback faces, only the type changes.
     for (const face of ['600 15px "Noto Sans"', '700 15px "Lato"']) {

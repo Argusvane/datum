@@ -77,4 +77,5 @@ export const TRY_EN = {
   "try.recording.stop": "Stop recording"
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(TRY_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(TRY_EN);

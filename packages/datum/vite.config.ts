@@ -48,7 +48,11 @@ export function retryableChunkImports(): Plugin {
       const text = new MagicString(code);
       let rewritten = false;
       for (let match = chunkImport.exec(code); match !== null; match = chunkImport.exec(code)) {
-        text.overwrite(match.index, match.index + match[0].length, `${RETRY_IMPORT}(${match[1]}${match[2]}${match[1]})`);
+        text.overwrite(
+          match.index,
+          match.index + match[0].length,
+          `${RETRY_IMPORT}(${match[1]}${match[2]}${match[1]})`
+        );
         rewritten = true;
       }
       if (!rewritten) {
@@ -83,7 +87,13 @@ const ENTRIES = {
   // loaded on demand by the builder's `pdf` / `pdf-pages` attributes, never by the renderer.
   // pdf.js is written for current browsers (class fields, static blocks), so this one is
   // left at es2022 rather than lowered.
-  "pdf-pages": { entry: "src/pdf-pages.ts", name: "DatumPdfPages", base: "datum-pdf-pages", formats: ["es"], target: "es2022" },
+  "pdf-pages": {
+    entry: "src/pdf-pages.ts",
+    name: "DatumPdfPages",
+    base: "datum-pdf-pages",
+    formats: ["es"],
+    target: "es2022"
+  },
   // The QuickJS/WASM validation sandbox: a module only, loaded on demand by the
   // form's `wasm` attribute; the binary is embedded, so it is one file.
   wasm: { entry: "src/wasm.ts", name: "DatumWasm", base: "datum-wasm", formats: ["es"] },
@@ -94,7 +104,10 @@ const ENTRIES = {
   // chunks, for a host's own code in a page, a worker or Node. The page-side lazy chunks
   // (`datum-form-webauthn-*.js`) are the form and builder bundles' own and are not this file.
   webauthn: { entry: "src/webauthn.ts", name: "DatumWebAuthn", base: "datum-webauthn", formats: ["es"] }
-} satisfies Record<string, { entry: string; name: string; base: string; formats: readonly ("es" | "iife")[]; target?: string }>;
+} satisfies Record<
+  string,
+  { entry: string; name: string; base: string; formats: readonly ("es" | "iife")[]; target?: string }
+>;
 
 type EntryMode = keyof typeof ENTRIES;
 
@@ -166,6 +179,10 @@ export default defineConfig(({ command, mode }) => {
     // the two PDF modules, so `pdf-integrity` and `pdf-pages-integrity` can import them from a
     // `blob:` URL of the bytes checked, where a relative import of a chunk has nothing to resolve
     // against (src/integrity.ts); their dynamic imports (the integrity check, a Node stub) are inlined.
-    ...(mode === "wasm" || mode === "engine" || mode === "webauthn" || mode === "pdf" || mode === "pdf-pages" ? { codeSplitting: false as const } : moduleBuild ? { codeSplitting: coreChunk(core) } : {})
+    ...(mode === "wasm" || mode === "engine" || mode === "webauthn" || mode === "pdf" || mode === "pdf-pages"
+      ? { codeSplitting: false as const }
+      : moduleBuild
+        ? { codeSplitting: coreChunk(core) }
+        : {})
   });
 });

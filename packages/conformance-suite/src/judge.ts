@@ -10,7 +10,12 @@ export interface Judgement {
 }
 
 /** One expectation against one observation, plus the wall-clock bound (a hang is a FAIL). */
-export function judge(expect: Expectation, observation: Observation, env: PredicateEnv, limitMs: number | null): Judgement {
+export function judge(
+  expect: Expectation,
+  observation: Observation,
+  env: PredicateEnv,
+  limitMs: number | null
+): Judgement {
   const result = evaluate(expect, observation, env);
   if (!result.pass) {
     return { pass: false, warn: false, reason: result.reason };

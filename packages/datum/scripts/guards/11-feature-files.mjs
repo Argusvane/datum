@@ -16,15 +16,34 @@ const ENTRY = /^datum-(form|builder)(\.iife)?\.js$/;
  * split (a renamed chunk turns "core" because core code imports it, and the feature then reads as
  * having nothing removable, which no other check notices).
  */
-export const LAZY_TOKENS = ["pdf", "pdf-pages", "journeys", "webauthn", "validate-url", "try-it", "wasm", "logic", "data", "languages", "print", "agent"];
+export const LAZY_TOKENS = [
+  "pdf",
+  "pdf-pages",
+  "journeys",
+  "webauthn",
+  "validate-url",
+  "try-it",
+  "wasm",
+  "logic",
+  "data",
+  "languages",
+  "print",
+  "agent"
+];
 
 export default function guard({ dist, expect }) {
   const manifest = computeFeatureFiles(dist);
-  expect(manifest.unattributed.length === 0, `feature-files: lazy files no feature or core rule explains: ${manifest.unattributed.join(", ")}; add them to scripts/feature-files.mjs`);
+  expect(
+    manifest.unattributed.length === 0,
+    `feature-files: lazy files no feature or core rule explains: ${manifest.unattributed.join(", ")}; add them to scripts/feature-files.mjs`
+  );
   const seen = new Map();
   for (const [token, feature] of Object.entries(manifest.features)) {
     for (const file of feature.files) {
-      expect(!seen.has(file), `feature-files: ${file} is listed under both ${seen.get(file)} and ${token}; a shared file is core`);
+      expect(
+        !seen.has(file),
+        `feature-files: ${file} is listed under both ${seen.get(file)} and ${token}; a shared file is core`
+      );
       seen.set(file, token);
       expect(existsSync(join(dist, file)), `feature-files: ${token} lists ${file}, which is not in dist/`);
       expect(!ENTRY.test(file), `feature-files: ${token} lists the entry bundle ${file} as removable`);
@@ -39,6 +58,9 @@ export default function guard({ dist, expect }) {
   }
   for (const token of LAZY_TOKENS) {
     const files = manifest.features[token]?.files ?? [];
-    expect(files.length > 0, `feature-files: lazy token ${token} lists no file; its chunk was renamed, merged into the entry or made core (a static importer), so a host could no longer delete it`);
+    expect(
+      files.length > 0,
+      `feature-files: lazy token ${token} lists no file; its chunk was renamed, merged into the entry or made core (a static importer), so a host could no longer delete it`
+    );
   }
 }

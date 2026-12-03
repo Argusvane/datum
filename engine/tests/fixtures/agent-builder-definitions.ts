@@ -21,11 +21,20 @@ import type { LocalizationConfiguration } from "../../form-engine/core/schema/ty
 import type { PdfConfiguration, PdfTemplateSource } from "../../form-engine/core/schema/pdf-layout.js";
 import { createDataSourceCapability } from "../../form-engine/core/schema/data-source-capability.js";
 import { createInlineOptionsCapability } from "../../form-engine/core/schema/inline-options.js";
-import { descriptionCapability, labelCapability, standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
+import {
+  descriptionCapability,
+  labelCapability,
+  standardFieldCapabilities
+} from "../../form-engine/registry/capabilities/field-capabilities.js";
 
 type Capabilities = ComponentDefinition["capabilities"];
 
-const leaf = (type: string, label: string, capabilities: Capabilities, configuration: Record<string, unknown> = { label }): ComponentDefinition => ({
+const leaf = (
+  type: string,
+  label: string,
+  capabilities: Capabilities,
+  configuration: Record<string, unknown> = { label }
+): ComponentDefinition => ({
   type,
   version: "1.0.0",
   createDefault: () => ({ id: type, type, configuration: structuredClone(configuration) }),
@@ -41,7 +50,12 @@ const container = (
 ): ComponentDefinition => ({
   type,
   version: "1.0.0",
-  createDefault: () => ({ id: type, type, configuration: structuredClone(configuration), children: structuredClone(children) }),
+  createDefault: () => ({
+    id: type,
+    type,
+    configuration: structuredClone(configuration),
+    children: structuredClone(children)
+  }),
   capabilities,
   children: { slots }
 });
@@ -76,17 +90,30 @@ export const AGENT_BUILDER_DEFINITIONS: ComponentDefinition[] = [
     createDefault: () => ({
       id: "tabs",
       type: "tabs",
-      configuration: { label: "Tabs", tabs: [{ id: "tab_1", label: "Tab 1" }, { id: "tab_2", label: "Tab 2" }] },
+      configuration: {
+        label: "Tabs",
+        tabs: [
+          { id: "tab_1", label: "Tab 1" },
+          { id: "tab_2", label: "Tab 2" }
+        ]
+      },
       children: { tab_1: [], tab_2: [] }
     })
   },
   // Columns from configuration.columns: column_1..column_N (gridColumnSlotIds).
   {
     ...container("grid", [], { columns: 2 }),
-    createDefault: () => ({ id: "grid", type: "grid", configuration: { columns: 2 }, children: { column_1: [], column_2: [] } })
+    createDefault: () => ({
+      id: "grid",
+      type: "grid",
+      configuration: { columns: 2 },
+      children: { column_1: [], column_2: [] }
+    })
   },
   {
-    ...container(DATA_GRID_COMPONENT_TYPE, [{ id: "content", multiple: true, allowedTypes: DATA_GRID_COLUMNS }], { label: "Table" }),
+    ...container(DATA_GRID_COMPONENT_TYPE, [{ id: "content", multiple: true, allowedTypes: DATA_GRID_COLUMNS }], {
+      label: "Table"
+    }),
     createDefault: () => ({
       id: DATA_GRID_COMPONENT_TYPE,
       type: DATA_GRID_COMPONENT_TYPE,
@@ -104,7 +131,10 @@ export const AGENT_BUILDER_DEFINITIONS: ComponentDefinition[] = [
   choice("checkboxes", "Checkboxes"),
   leaf("textarea", "Long answer", standardFieldCapabilities({ rows: true })),
   leaf("date", "Date", standardFieldCapabilities()),
-  leaf("button", "Button", standardFieldCapabilities({ required: false, placeholder: false }), { label: "Button", action: "button" })
+  leaf("button", "Button", standardFieldCapabilities({ required: false, placeholder: false }), {
+    label: "Button",
+    action: "button"
+  })
 ];
 
 /** The palette the person sees, grouped (step and form are not on it). */
@@ -156,12 +186,22 @@ export const AGENT_BUILDER_JOURNEYS: JourneyConfiguration = {
 };
 
 /** A fillable PDF as a template layout's source (no bytes: the fakes never read it). */
-export const CRA_T2125_SOURCE: PdfTemplateSource = { storage: "host", name: "t2125-fill-25e.pdf", type: "application/pdf", size: 412_000 };
+export const CRA_T2125_SOURCE: PdfTemplateSource = {
+  storage: "host",
+  name: "t2125-fill-25e.pdf",
+  type: "application/pdf",
+  size: 412_000
+};
 
 /** Two layouts: the generated `summary` (the default) and the template `cra-t2125`. */
 export const AGENT_BUILDER_PDF: PdfConfiguration = {
   layouts: [
-    { id: "summary", kind: "generated", name: "Summary", root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } },
+    {
+      id: "summary",
+      kind: "generated",
+      name: "Summary",
+      root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+    },
     { id: "cra-t2125", kind: "template", name: "CRA T2125", template: CRA_T2125_SOURCE, fields: [] }
   ],
   defaultLayoutId: "summary"

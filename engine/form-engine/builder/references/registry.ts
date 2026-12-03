@@ -86,7 +86,9 @@ export const REFERENCE_KINDS: readonly ReferenceKind[] = [
   { id: "translation-pdf-text", document: "translations", reads: "template" }
 ];
 
-const BY_ID: ReadonlyMap<ReferenceKindId, ReferenceKind> = new Map([...REFERENCE_KINDS, ...TEST_REFERENCE_KINDS].map((kind) => [kind.id, kind]));
+const BY_ID: ReadonlyMap<ReferenceKindId, ReferenceKind> = new Map(
+  [...REFERENCE_KINDS, ...TEST_REFERENCE_KINDS].map((kind) => [kind.id, kind])
+);
 
 /** The registry entry of `id`, a test scenario's kinds (`registry-tests.ts`) included. */
 export function referenceKind(id: ReferenceKindId): ReferenceKind {

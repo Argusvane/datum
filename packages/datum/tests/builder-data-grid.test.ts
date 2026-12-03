@@ -44,10 +44,32 @@ describe("the standard data grid definition", () => {
     const fields = gridDefinition().propertyEditor!.fields!;
     const paths = fields.map((field) => field.propertyPath);
     expect(paths).toEqual(
-      expect.arrayContaining(["label", "hideLabel", "layout", "showHeader", "showRowNumbers", "rowLabel", "canAdd", "addLabel", "canRemove", "removeLabel", "canReorder", "minRows", "maxRows", "initialRows", "emptyText", "disabled", "cssClass"])
+      expect.arrayContaining([
+        "label",
+        "hideLabel",
+        "layout",
+        "showHeader",
+        "showRowNumbers",
+        "rowLabel",
+        "canAdd",
+        "addLabel",
+        "canRemove",
+        "removeLabel",
+        "canReorder",
+        "minRows",
+        "maxRows",
+        "initialRows",
+        "emptyText",
+        "disabled",
+        "cssClass"
+      ])
     );
     expect(paths).not.toContain("required");
-    expect(fields.find((field) => field.propertyPath === "layout")!.choices!.map((choice) => choice.value)).toEqual(["auto", "table", "stacked"]);
+    expect(fields.find((field) => field.propertyPath === "layout")!.choices!.map((choice) => choice.value)).toEqual([
+      "auto",
+      "table",
+      "stacked"
+    ]);
     for (const path of ["addLabel", "removeLabel", "emptyText"]) {
       expect(fields.find((field) => field.propertyPath === path)!.type, path).toBe("localized-text");
     }
@@ -84,11 +106,17 @@ async function mount(definition: FormDefinition = withGrid()): Promise<DatumForm
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 const controller = (element: DatumFormBuilderElement) => element.builder!.controller;
 const nodeOf = (element: DatumFormBuilderElement, id: string): ComponentNode | undefined => {
   const find = (node: ComponentNode): ComponentNode | undefined =>
-    node.id === id ? node : Object.values(node.children ?? {}).flat().map(find).find(Boolean);
+    node.id === id
+      ? node
+      : Object.values(node.children ?? {})
+          .flat()
+          .map(find)
+          .find(Boolean);
   return find(controller(element).snapshot());
 };
 
@@ -143,7 +171,9 @@ describe("<datum-form-builder> and a data grid", () => {
     });
     // It asks for the fields of one row where it is empty.
     const view = ctrl.treeView().slots[0]!.children.find((child) => child.id === added)!;
-    expect(view.slots.map((slot) => [slot.slotId, slot.definition?.emptyHint])).toEqual([["content", "Drop the fields of one row here"]]);
+    expect(view.slots.map((slot) => [slot.slotId, slot.definition?.emptyHint])).toEqual([
+      ["content", "Drop the fields of one row here"]
+    ]);
 
     // A second grid files its rows under its own id, not the first one's.
     ctrl.add("dataGrid");
@@ -155,11 +185,22 @@ describe("<datum-form-builder> and a data grid", () => {
     ctrl.add("number", added, "content");
     expect(ctrl.dropError).toBeUndefined();
     expect(nodeOf(element, added)!.children!.content!.map((child) => child.type)).toEqual(["text", "number"]);
-    expect(ctrl.dataPathOf(nodeOf(element, added)!.children!.content![0]!.id)).toBe(`${added}[].${nodeOf(element, added)!.children!.content![0]!.id}`);
+    expect(ctrl.dataPathOf(nodeOf(element, added)!.children!.content![0]!.id)).toBe(
+      `${added}[].${nodeOf(element, added)!.children!.content![0]!.id}`
+    );
 
     // Any type sits in a row: a button, a file, another grid, tabs, steps, a button group.
     const offered = standardComponentTypes().map((entry) => entry.type);
-    const more = ["button", "file", "dataGrid", "tabs", "steps", "button-group", "repeatingSection", "signature"].filter((type) => offered.includes(type));
+    const more = [
+      "button",
+      "file",
+      "dataGrid",
+      "tabs",
+      "steps",
+      "button-group",
+      "repeatingSection",
+      "signature"
+    ].filter((type) => offered.includes(type));
     expect(more.length).toBeGreaterThanOrEqual(6);
     for (const type of more) {
       ctrl.add(type, added, "content");
@@ -178,7 +219,19 @@ describe("<datum-form-builder> and a data grid", () => {
     expect(rows).not.toBeNull();
     expect(rows.querySelector("summary")!.textContent).toContain("Rows");
     expect([...rows.querySelectorAll<HTMLElement>("[data-prop]")].map((box) => box.dataset.prop)).toEqual([
-      "layout", "showHeader", "showRowNumbers", "rowLabel", "canAdd", "addLabel", "canRemove", "removeLabel", "canReorder", "minRows", "maxRows", "initialRows", "emptyText"
+      "layout",
+      "showHeader",
+      "showRowNumbers",
+      "rowLabel",
+      "canAdd",
+      "addLabel",
+      "canRemove",
+      "removeLabel",
+      "canReorder",
+      "minRows",
+      "maxRows",
+      "initialRows",
+      "emptyText"
     ]);
     // Column headings are on unless the grid says otherwise.
     expect(rows.querySelector<HTMLInputElement>('[data-prop="showHeader"]')!.checked).toBe(true);
@@ -235,7 +288,9 @@ describe("<datum-form-builder> and a data grid", () => {
     root.querySelector<HTMLButtonElement>("[data-inspector-more]")!.click();
     root.querySelector<HTMLButtonElement>('[data-inspector-menu] [data-inspector-tab="json"]')!.click();
     await until(() => root.querySelector("textarea[data-json-edit]"));
-    const json = JSON.parse(root.querySelector<HTMLTextAreaElement>("textarea[data-json-edit]")!.value) as ComponentNode;
+    const json = JSON.parse(
+      root.querySelector<HTMLTextAreaElement>("textarea[data-json-edit]")!.value
+    ) as ComponentNode;
     expect(json.type).toBe("dataGrid");
     // The JSON view is the component's id, type, configuration and rules; the binding is the "Saved as" line's.
     expect(json.id).toBe("dependants");
@@ -251,7 +306,9 @@ describe("<datum-form-builder> and a data grid", () => {
     const root = inspector(element);
     root.querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
     await until(() => root.querySelector('[data-rule-section="minRows"]'), 10_000);
-    const offered = [...root.querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection);
+    const offered = [...root.querySelectorAll<HTMLElement>("[data-rule-section]")].map(
+      (section) => section.dataset.ruleSection
+    );
     expect(offered).toContain("minRows");
     expect(offered).toContain("maxRows");
     expect(offered).not.toContain("requiredWhen");
@@ -273,14 +330,25 @@ describe("<datum-form-builder> and a data grid", () => {
     await select(element, "depName");
     root.querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
     await until(() => root.querySelector("[data-rule-section]"), 10_000);
-    expect([...root.querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection)).not.toContain("minRows");
+    expect(
+      [...root.querySelectorAll<HTMLElement>("[data-rule-section]")].map((section) => section.dataset.ruleSection)
+    ).not.toContain("minRows");
   });
 
   it("names the container chip on the canvas Data grid, not the type's stored name", async () => {
     const element = await mount();
     const canvas = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
-    await until(() => deepQuery(canvas, '[data-component-id="dependants"] .db-tag, .db-node[data-component-id="dependants"] > .db-tag'), 10_000);
-    const tags = [...(deepQuery(canvas, '[data-component-id="dependants"]')?.querySelectorAll(".db-tag") ?? [])].map((tag) => tag.textContent);
+    await until(
+      () =>
+        deepQuery(
+          canvas,
+          '[data-component-id="dependants"] .db-tag, .db-node[data-component-id="dependants"] > .db-tag'
+        ),
+      10_000
+    );
+    const tags = [...(deepQuery(canvas, '[data-component-id="dependants"]')?.querySelectorAll(".db-tag") ?? [])].map(
+      (tag) => tag.textContent
+    );
     expect(tags).toContain("Data grid");
     expect(tags).not.toContain("dataGrid");
   });

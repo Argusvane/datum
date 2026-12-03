@@ -27,13 +27,21 @@ export const PDF_BINDING_KEYS: Readonly<Record<string, "componentId" | "collecti
 };
 
 /** The configuration key whose text takes `{{path}}` placeholders, per generated-layout node type. */
-export const PDF_TEMPLATE_TEXT_KEYS: Readonly<Record<string, string>> = { "pdf-text": "text", "pdf-signature": "label" };
+export const PDF_TEMPLATE_TEXT_KEYS: Readonly<Record<string, string>> = {
+  "pdf-text": "text",
+  "pdf-signature": "label"
+};
 
 /** The configuration key holding an expression tree that reads the form, per generated-layout node type. */
 export const PDF_EXPRESSION_KEYS: Readonly<Record<string, string>> = { "pdf-text": "expression" };
 
 /** The place a template mapping's or area's source keeps its reference, per source kind: the kind of reference, and the source's key it is kept under. */
-const PDF_SOURCE_SITES: Readonly<Record<string, { kind: "pdf-source-component" | "pdf-source-path" | "pdf-source-template" | "pdf-source-expression"; key: string }>> = {
+const PDF_SOURCE_SITES: Readonly<
+  Record<
+    string,
+    { kind: "pdf-source-component" | "pdf-source-path" | "pdf-source-template" | "pdf-source-expression"; key: string }
+  >
+> = {
   component: { kind: "pdf-source-component", key: "componentId" },
   path: { kind: "pdf-source-path", key: "path" },
   template: { kind: "pdf-source-template", key: "text" },
@@ -42,7 +50,9 @@ const PDF_SOURCE_SITES: Readonly<Record<string, { kind: "pdf-source-component" |
 
 /** Where a source of `kind` (`component`, `path`, `template`, `expression`) keeps its reference; none for another kind. An open template designer reads its drafts at the same place. */
 export function pdfSourceSite(kind: unknown): (typeof PDF_SOURCE_SITES)[string] | undefined {
-  return typeof kind === "string" && Object.prototype.hasOwnProperty.call(PDF_SOURCE_SITES, kind) ? PDF_SOURCE_SITES[kind] : undefined;
+  return typeof kind === "string" && Object.prototype.hasOwnProperty.call(PDF_SOURCE_SITES, kind)
+    ? PDF_SOURCE_SITES[kind]
+    : undefined;
 }
 
 function sourceTarget(kind: (typeof PDF_SOURCE_SITES)[string]["kind"], value: unknown): Reference["target"] {
@@ -67,12 +77,25 @@ export function collectPdfReferences(configuration: PdfConfiguration | undefined
     }
     const layoutSite = { id: typeof layout.id === "string" ? layout.id : "", index, kind: layout.kind };
     const base: PathSegment[] = ["layouts", index];
-    const site = (path: readonly PathSegment[], extra: Partial<ReferenceSite> = {}): ReferenceSite => ({ document: "pdf", path, layout: layoutSite, ...extra });
+    const site = (path: readonly PathSegment[], extra: Partial<ReferenceSite> = {}): ReferenceSite => ({
+      document: "pdf",
+      path,
+      layout: layoutSite,
+      ...extra
+    });
     if (layout.when !== undefined) {
-      out.push({ kind: "pdf-when", site: site([...base, "when"], { property: "when" }), target: { type: "formula", source: layout.when } });
+      out.push({
+        kind: "pdf-when",
+        site: site([...base, "when"], { property: "when" }),
+        target: { type: "formula", source: layout.when }
+      });
     }
     if (isRecord(layout.accessibility) && typeof layout.accessibility.lang === "string") {
-      out.push({ kind: "pdf-layout-lang", site: site([...base, "accessibility", "lang"], { property: "accessibility.lang" }), target: { type: "locale", code: layout.accessibility.lang } });
+      out.push({
+        kind: "pdf-layout-lang",
+        site: site([...base, "accessibility", "lang"], { property: "accessibility.lang" }),
+        target: { type: "locale", code: layout.accessibility.lang }
+      });
     }
     if (layout.kind === "generated") {
       if (isRecord(layout.root)) {
@@ -89,15 +112,31 @@ export function collectPdfReferences(configuration: PdfConfiguration | undefined
         if (!isRecord(binding) || !isRecord(binding.source)) {
           return;
         }
-        const name = list === "fields" ? (typeof binding.pdfField === "string" ? binding.pdfField : undefined) : typeof binding.label === "string" ? binding.label : typeof binding.id === "string" ? binding.id : undefined;
+        const name =
+          list === "fields"
+            ? typeof binding.pdfField === "string"
+              ? binding.pdfField
+              : undefined
+            : typeof binding.label === "string"
+              ? binding.label
+              : typeof binding.id === "string"
+                ? binding.id
+                : undefined;
         const path = [...base, list, at, "source"];
         const extra = { binding: { list, index: at, name } };
         const source = binding.source;
         const place = pdfSourceSite(source.kind);
         const value = place === undefined ? undefined : source[place.key];
         // A component or a path source names something only as a string; a template's text and a formula as they are.
-        if (place !== undefined && (typeof value === "string" || (place.kind !== "pdf-source-component" && place.kind !== "pdf-source-path"))) {
-          out.push({ kind: place.kind, site: site([...path, place.key], { ...extra, property: `source.${place.key}` }), target: sourceTarget(place.kind, value) });
+        if (
+          place !== undefined &&
+          (typeof value === "string" || (place.kind !== "pdf-source-component" && place.kind !== "pdf-source-path"))
+        ) {
+          out.push({
+            kind: place.kind,
+            site: site([...path, place.key], { ...extra, property: `source.${place.key}` }),
+            target: sourceTarget(place.kind, value)
+          });
         }
       });
     }
@@ -137,7 +176,11 @@ export function pdfNodeSites(type: unknown): PdfNodeSite[] {
  * what it holds, slot by slot. A stored generated layout's tree and an open designer's are walked
  * alike.
  */
-export function eachPdfTreeNode(node: Record<string, unknown>, path: readonly PathSegment[], visit: (node: Record<string, unknown>, path: readonly PathSegment[]) => void): void {
+export function eachPdfTreeNode(
+  node: Record<string, unknown>,
+  path: readonly PathSegment[],
+  visit: (node: Record<string, unknown>, path: readonly PathSegment[]) => void
+): void {
   visit(node, path);
   if (isRecord(node.children)) {
     for (const [slot, group] of Object.entries(node.children)) {
@@ -153,7 +196,12 @@ export function eachPdfTreeNode(node: Record<string, unknown>, path: readonly Pa
 }
 
 /** The references of one node of a generated layout (`path` leads to it). */
-function generatedNode(node: Record<string, unknown>, path: readonly PathSegment[], site: (path: readonly PathSegment[], extra?: Partial<ReferenceSite>) => ReferenceSite, out: Reference[]): void {
+function generatedNode(
+  node: Record<string, unknown>,
+  path: readonly PathSegment[],
+  site: (path: readonly PathSegment[], extra?: Partial<ReferenceSite>) => ReferenceSite,
+  out: Reference[]
+): void {
   const type = typeof node.type === "string" ? node.type : "";
   const configuration = isRecord(node.configuration) ? node.configuration : undefined;
   if (!configuration) {
@@ -161,9 +209,18 @@ function generatedNode(node: Record<string, unknown>, path: readonly PathSegment
   }
   for (const { kind, key } of pdfNodeSites(type)) {
     const value = configuration[key];
-    const own = (): ReferenceSite => site([...path, "configuration", key], { nodeId: typeof node.id === "string" ? node.id : "", nodeType: type, property: key });
+    const own = (): ReferenceSite =>
+      site([...path, "configuration", key], {
+        nodeId: typeof node.id === "string" ? node.id : "",
+        nodeType: type,
+        property: key
+      });
     if (kind === "pdf-binding" && typeof value === "string") {
-      out.push({ kind, site: own(), target: key === "componentId" ? { type: "component", id: value } : { type: "value-path", path: value } });
+      out.push({
+        kind,
+        site: own(),
+        target: key === "componentId" ? { type: "component", id: value } : { type: "value-path", path: value }
+      });
     } else if (kind === "pdf-text" && (typeof value === "string" || isRecord(value))) {
       out.push({ kind, site: own(), target: { type: "template", text: value } });
     } else if (kind === "pdf-expression" && value !== undefined) {

@@ -7,7 +7,11 @@
  */
 import { sha256 } from "../form-engine/core/crypto/sha256.js";
 import { bytesToBase64 } from "../form-engine/core/schema/file-upload.js";
-import { COSE_ALGORITHM, bytesToBase64Url, base64UrlToBytes } from "../form-engine/core/submission/webauthn-assertion.js";
+import {
+  COSE_ALGORITHM,
+  bytesToBase64Url,
+  base64UrlToBytes
+} from "../form-engine/core/submission/webauthn-assertion.js";
 import type { WebAuthnCredentialRecord } from "../form-engine/render/webauthn/registration.js";
 
 export interface SoftwareAuthenticatorOptions {
@@ -100,7 +104,10 @@ export function cbor(value: unknown): Uint8Array {
 }
 
 export class SoftwareAuthenticator {
-  public readonly calls: { create: PublicKeyCredentialCreationOptions[]; get: PublicKeyCredentialRequestOptions[] } = { create: [], get: [] };
+  public readonly calls: { create: PublicKeyCredentialCreationOptions[]; get: PublicKeyCredentialRequestOptions[] } = {
+    create: [],
+    get: []
+  };
   public signCount: number;
   /** The credential public key as COSE (what attested credential data carries). */
   public coseKey: Uint8Array = new Uint8Array(0);
@@ -138,7 +145,11 @@ export class SoftwareAuthenticator {
       algorithm: this.algorithm,
       transports: this.options.transports ?? ["usb"],
       signCount: this.signCount,
-      flags: { userVerified: this.options.userVerified ?? true, backupEligible: this.options.backupEligible ?? false, backedUp: this.options.backedUp ?? false },
+      flags: {
+        userVerified: this.options.userVerified ?? true,
+        backupEligible: this.options.backupEligible ?? false,
+        backedUp: this.options.backedUp ?? false
+      },
       createdAt
     };
   }
@@ -165,7 +176,14 @@ export class SoftwareAuthenticator {
   }
 
   public clientData(challenge: Uint8Array, overrides: AssertOverrides = {}): Uint8Array {
-    return new TextEncoder().encode(JSON.stringify({ type: overrides.type ?? "webauthn.get", challenge: bytesToBase64Url(challenge), origin: overrides.origin ?? this.origin, crossOrigin: false }));
+    return new TextEncoder().encode(
+      JSON.stringify({
+        type: overrides.type ?? "webauthn.get",
+        challenge: bytesToBase64Url(challenge),
+        origin: overrides.origin ?? this.origin,
+        crossOrigin: false
+      })
+    );
   }
 
   /** Signs `authenticatorData || SHA-256(clientDataJSON)` the way the platform does. */
@@ -183,7 +201,21 @@ export class SoftwareAuthenticator {
   }
 
   /** An assertion over `challenge`, ready to archive, without going through a container. */
-  public async assert(challenge: Uint8Array, overrides: AssertOverrides = {}): Promise<{ credentialId: string; authenticatorData: string; clientDataJSON: string; signature: string; userHandle: string | null; publicKey: string; algorithm: number; rpId: string; origin: string; signedAt: string }> {
+  public async assert(
+    challenge: Uint8Array,
+    overrides: AssertOverrides = {}
+  ): Promise<{
+    credentialId: string;
+    authenticatorData: string;
+    clientDataJSON: string;
+    signature: string;
+    userHandle: string | null;
+    publicKey: string;
+    algorithm: number;
+    rpId: string;
+    origin: string;
+    signedAt: string;
+  }> {
     this.signCount += 1;
     const authenticatorData = this.authenticatorData(overrides);
     const clientDataJSON = this.clientData(challenge, overrides);
@@ -203,7 +235,9 @@ export class SoftwareAuthenticator {
   }
 
   /** A `navigator.credentials` stand-in: `create()` registers this key, `get()` asserts over the request's challenge. */
-  public container(behaviour: { createError?: Error; getError?: Error; refuseUnknownAllowList?: boolean } = {}): CredentialsContainer {
+  public container(
+    behaviour: { createError?: Error; getError?: Error; refuseUnknownAllowList?: boolean } = {}
+  ): CredentialsContainer {
     const self = this;
     return {
       async create(options?: CredentialCreationOptions): Promise<Credential | null> {
@@ -217,8 +251,21 @@ export class SoftwareAuthenticator {
         }
         self.userHandle = bytesToBase64Url(new Uint8Array(request.user.id as ArrayBuffer));
         const authenticatorData = self.authenticatorData({}, true);
-        const clientDataJSON = new TextEncoder().encode(JSON.stringify({ type: "webauthn.create", challenge: bytesToBase64Url(new Uint8Array(request.challenge as ArrayBuffer)), origin: self.origin, crossOrigin: false }));
-        const attestationObject = cbor(new Map<string, unknown>([["fmt", "none"], ["attStmt", new Map()], ["authData", authenticatorData]]));
+        const clientDataJSON = new TextEncoder().encode(
+          JSON.stringify({
+            type: "webauthn.create",
+            challenge: bytesToBase64Url(new Uint8Array(request.challenge as ArrayBuffer)),
+            origin: self.origin,
+            crossOrigin: false
+          })
+        );
+        const attestationObject = cbor(
+          new Map<string, unknown>([
+            ["fmt", "none"],
+            ["attStmt", new Map()],
+            ["authData", authenticatorData]
+          ])
+        );
         return {
           id: self.id,
           type: "public-key",
@@ -245,8 +292,14 @@ export class SoftwareAuthenticator {
           throw behaviour.getError;
         }
         const allowed = request.allowCredentials ?? [];
-        if (behaviour.refuseUnknownAllowList !== false && allowed.length > 0 && !allowed.some((entry) => bytesToBase64Url(new Uint8Array(entry.id as ArrayBuffer)) === self.id)) {
-          throw Object.assign(new Error("The operation either timed out or was not allowed."), { name: "NotAllowedError" });
+        if (
+          behaviour.refuseUnknownAllowList !== false &&
+          allowed.length > 0 &&
+          !allowed.some((entry) => bytesToBase64Url(new Uint8Array(entry.id as ArrayBuffer)) === self.id)
+        ) {
+          throw Object.assign(new Error("The operation either timed out or was not allowed."), {
+            name: "NotAllowedError"
+          });
         }
         const assertion = await self.assert(new Uint8Array(request.challenge as ArrayBuffer));
         return {
@@ -274,21 +327,53 @@ function bufferOf(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-export async function createSoftwareAuthenticator(options: SoftwareAuthenticatorOptions = {}): Promise<SoftwareAuthenticator> {
+export async function createSoftwareAuthenticator(
+  options: SoftwareAuthenticatorOptions = {}
+): Promise<SoftwareAuthenticator> {
   const subtle = subtleOf(options);
   const algorithm = options.algorithm === "RS256" ? COSE_ALGORITHM.RS256 : COSE_ALGORITHM.ES256;
-  const params = algorithm === COSE_ALGORITHM.RS256 ? { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" } : { name: "ECDSA", namedCurve: "P-256" };
+  const params =
+    algorithm === COSE_ALGORITHM.RS256
+      ? { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }
+      : { name: "ECDSA", namedCurve: "P-256" };
   const pair = (await subtle.generateKey(params, true, ["sign", "verify"])) as CryptoKeyPair;
   const other = (await subtle.generateKey(params, true, ["sign", "verify"])) as CryptoKeyPair;
   const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
   const credentialId = new Uint8Array(16);
-  (globalThis as { crypto: { getRandomValues: (array: Uint8Array) => Uint8Array } }).crypto.getRandomValues(credentialId);
-  const authenticator = new SoftwareAuthenticator(options.rpId ?? "localhost", options.origin ?? "http://localhost:5173", algorithm, credentialId, spki, pair.privateKey, other.privateKey, options, subtle);
+  (globalThis as { crypto: { getRandomValues: (array: Uint8Array) => Uint8Array } }).crypto.getRandomValues(
+    credentialId
+  );
+  const authenticator = new SoftwareAuthenticator(
+    options.rpId ?? "localhost",
+    options.origin ?? "http://localhost:5173",
+    algorithm,
+    credentialId,
+    spki,
+    pair.privateKey,
+    other.privateKey,
+    options,
+    subtle
+  );
   const jwk = await subtle.exportKey("jwk", pair.publicKey);
   authenticator.coseKey =
     algorithm === COSE_ALGORITHM.RS256
-      ? cbor(new Map<number, unknown>([[1, 3], [3, algorithm], [-1, base64UrlToBytes(jwk.n!)], [-2, base64UrlToBytes(jwk.e!)]]))
-      : cbor(new Map<number, unknown>([[1, 2], [3, algorithm], [-1, 1], [-2, base64UrlToBytes(jwk.x!)], [-3, base64UrlToBytes(jwk.y!)]]));
+      ? cbor(
+          new Map<number, unknown>([
+            [1, 3],
+            [3, algorithm],
+            [-1, base64UrlToBytes(jwk.n!)],
+            [-2, base64UrlToBytes(jwk.e!)]
+          ])
+        )
+      : cbor(
+          new Map<number, unknown>([
+            [1, 2],
+            [3, algorithm],
+            [-1, 1],
+            [-2, base64UrlToBytes(jwk.x!)],
+            [-3, base64UrlToBytes(jwk.y!)]
+          ])
+        );
   return authenticator;
 }
 
@@ -296,7 +381,10 @@ export async function createSoftwareAuthenticator(options: SoftwareAuthenticator
  * Installs what a page has and a test DOM (or Node) lacks: `PublicKeyCredential` (with the
  * Signal statics when asked) and `navigator.credentials`. Returns the undo.
  */
-export function installWebAuthnGlobals(container: CredentialsContainer, options: { signals?: boolean } = {}): { restore: () => void; signals: Array<{ method: string; args: unknown }> } {
+export function installWebAuthnGlobals(
+  container: CredentialsContainer,
+  options: { signals?: boolean } = {}
+): { restore: () => void; signals: Array<{ method: string; args: unknown }> } {
   const signals: Array<{ method: string; args: unknown }> = [];
   const g = globalThis as { PublicKeyCredential?: unknown; navigator?: Navigator };
   const hadPkc = Object.prototype.hasOwnProperty.call(g, "PublicKeyCredential");

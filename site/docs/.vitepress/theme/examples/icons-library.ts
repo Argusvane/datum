@@ -1,5 +1,14 @@
 /** The builder's chrome drawn with an icon set of the page's own. */
-import { BUILDER_HEIGHT, SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript, openTag } from "./page";
+import {
+  BUILDER_HEIGHT,
+  SAMPLE_DATA_SOURCES,
+  SAMPLE_DEFINITION_URL,
+  bundleTags,
+  htmlDocument,
+  jsLiteral,
+  moduleScript,
+  openTag
+} from "./page";
 import type { ExampleSpec } from "./types";
 
 // A handful of glyphs drawn on a 24 by 24 grid, one per name the builder asks the set for.
@@ -28,37 +37,41 @@ export const iconsLibraryExample: ExampleSpec = {
   title: "The builder drawn with an icon set of the page's own",
   options: [],
   page() {
-    const lines = Object.entries(GLYPHS).map(([name, body], index, all) => `  ${/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name)}: glyph(\`${body}\`)${index < all.length - 1 ? "," : ""}`);
-    return htmlDocument(
-      "Form builder",
-      bundleTags("builder"),
-      [
-        openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="${SAMPLE_DEFINITION_URL}"`]) + `\n    </datum-form-builder>`,
-        ``,
-        moduleScript([
-          `// The bundle exports what a set is built from.`,
-          `import { svgIconSet } from "/datum/datum-builder.js";`,
-          ``,
-          `// A glyph is the markup inside an <svg> and the grid it was drawn on.`,
-          `const glyph = (body) => ({ viewBox: "0 0 24 24", body });`,
-          ``,
-          `// A real library plugs in the same way: each of its icons becomes a glyph under the builder's`,
-          `// name for it. Any name left out is drawn with the builder's own icon.`,
-          `const mine = svgIconSet(`,
-          `  "mine",`,
-          `  {`,
-          ...lines.map((line) => `  ${line}`),
-          `  },`,
-          `  // Attributes for every glyph's <svg>: here a thick stroke that takes the control's colour.`,
-          `  { attrs: 'fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"' }`,
-          `);`,
-          ``,
-          `const builder = document.getElementById("builder");`,
-          `builder.icons = mine;`,
-          ``,
-          `builder.dataSources = ${jsLiteral(SAMPLE_DATA_SOURCES)};`
-        ])
-      ]
+    const lines = Object.entries(GLYPHS).map(
+      ([name, body], index, all) =>
+        `  ${/^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name)}: glyph(\`${body}\`)${index < all.length - 1 ? "," : ""}`
     );
+    return htmlDocument("Form builder", bundleTags("builder"), [
+      openTag("datum-form-builder", [
+        `id="builder"`,
+        `layout="contained"`,
+        `style="height: ${BUILDER_HEIGHT}px"`,
+        `src="${SAMPLE_DEFINITION_URL}"`
+      ]) + `\n    </datum-form-builder>`,
+      ``,
+      moduleScript([
+        `// The bundle exports what a set is built from.`,
+        `import { svgIconSet } from "/datum/datum-builder.js";`,
+        ``,
+        `// A glyph is the markup inside an <svg> and the grid it was drawn on.`,
+        `const glyph = (body) => ({ viewBox: "0 0 24 24", body });`,
+        ``,
+        `// A real library plugs in the same way: each of its icons becomes a glyph under the builder's`,
+        `// name for it. Any name left out is drawn with the builder's own icon.`,
+        `const mine = svgIconSet(`,
+        `  "mine",`,
+        `  {`,
+        ...lines.map((line) => `  ${line}`),
+        `  },`,
+        `  // Attributes for every glyph's <svg>: here a thick stroke that takes the control's colour.`,
+        `  { attrs: 'fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"' }`,
+        `);`,
+        ``,
+        `const builder = document.getElementById("builder");`,
+        `builder.icons = mine;`,
+        ``,
+        `builder.dataSources = ${jsLiteral(SAMPLE_DATA_SOURCES)};`
+      ])
+    ]);
   }
 };

@@ -13,7 +13,18 @@ import { createReadonlySizingFeature } from "../form-engine/render/live/readonly
 import type { LiveFeature } from "../form-engine/render/live/mount.js";
 import { createSummaryFeature } from "../form-engine/render/live/summary.js";
 import { createTabsFeature } from "../form-engine/render/live/tabs.js";
-import { createBinding, definitionOf, inputOf, mounted, quiet, runtimeOf, settled, type, unmountAll, wrapper } from "./live-chrome-harness.js";
+import {
+  createBinding,
+  definitionOf,
+  inputOf,
+  mounted,
+  quiet,
+  runtimeOf,
+  settled,
+  type,
+  unmountAll,
+  wrapper
+} from "./live-chrome-harness.js";
 
 /*
  * Review fixes for the renderer's modules: the submission lock, the first error's row,
@@ -29,7 +40,11 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 // ── The submission lock ─────────────────────────────────────────────────────────
 
 describe("the submission lock", () => {
-  const form = () => definitionOf([{ id: "a", type: "text", configuration: { label: "A" } }, { id: "b", type: "text", configuration: { label: "B" } }] as never);
+  const form = () =>
+    definitionOf([
+      { id: "a", type: "text", configuration: { label: "A" } },
+      { id: "b", type: "text", configuration: { label: "B" } }
+    ] as never);
 
   it("makes the body inert while a submission is in flight and refuses a keystroke", async () => {
     quiet();
@@ -107,17 +122,26 @@ describe("the first error in a data grid", () => {
       }
     ] as never);
   const skuInputs = (root: ShadowRoot): HTMLInputElement[] =>
-    Array.from(root.querySelectorAll<HTMLElement>('.datum-live-field[data-kind="text"]')).map((w) => w.querySelector("input") as HTMLInputElement);
+    Array.from(root.querySelectorAll<HTMLElement>('.datum-live-field[data-kind="text"]')).map(
+      (w) => w.querySelector("input") as HTMLInputElement
+    );
 
   it("focuses the row that holds the error, not the first row (errorFocus field)", async () => {
     quiet();
     const definition = gridForm();
     const runtime = runtimeOf(definition);
     runtime.addRows("items", [{ sku: "A" }, { sku: "" }, { sku: "C" }]);
-    const m = await mounted(definition, { runtime, binding: createBinding(lit, { errorFocus: "field" }), features: [createSummaryFeature(), createDataGridFeature()] });
+    const m = await mounted(definition, {
+      runtime,
+      binding: createBinding(lit, { errorFocus: "field" }),
+      features: [createSummaryFeature(), createDataGridFeature()]
+    });
     await runtime.validate();
     await settled(m.form);
-    expect(m.live().output()?.meta.firstErrorFocus).toMatchObject({ targetPath: "items[1].sku", targetComponentId: "sku" });
+    expect(m.live().output()?.meta.firstErrorFocus).toMatchObject({
+      targetPath: "items[1].sku",
+      targetComponentId: "sku"
+    });
     expect(m.live().focusErrors()).toBe(true);
     expect(m.root.activeElement).toBe(skuInputs(m.root)[1]);
   });
@@ -226,8 +250,17 @@ describe("the narrow tabs view", () => {
       {
         id: "t",
         type: "tabs",
-        configuration: { label: "Sections", tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] },
-        children: { one: [{ id: "a", type: "text", configuration: { label: "A" } }], two: [{ id: "b", type: "text", configuration: { label: "B" } }] }
+        configuration: {
+          label: "Sections",
+          tabs: [
+            { id: "one", label: "One" },
+            { id: "two", label: "Two" }
+          ]
+        },
+        children: {
+          one: [{ id: "a", type: "text", configuration: { label: "A" } }],
+          two: [{ id: "b", type: "text", configuration: { label: "B" } }]
+        }
       }
     ] as never);
   const stubWidth = (): void => {
@@ -237,7 +270,17 @@ describe("the narrow tabs view", () => {
       disconnect(): void {}
     }
     vi.stubGlobal("ResizeObserver", FakeObserver);
-    vi.spyOn(HTMLFormElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ width: 400, height: 100, top: 0, left: 0, right: 400, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }));
+    vi.spyOn(HTMLFormElement.prototype, "getBoundingClientRect").mockImplementation(() => ({
+      width: 400,
+      height: 100,
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({})
+    }));
   };
 
   it("takes a contents link to its panel: the heading has focus and the panel scrolls into view", async () => {
@@ -247,7 +290,10 @@ describe("the narrow tabs view", () => {
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this);
     };
-    const m = await mounted(tabsForm(), { binding: createBinding(lit, { tabsNarrowBelow: 641 }), features: [createTabsFeature()] });
+    const m = await mounted(tabsForm(), {
+      binding: createBinding(lit, { tabsNarrowBelow: 641 }),
+      features: [createTabsFeature()]
+    });
     await settled(m.form);
     expect(m.root.querySelector("[data-tabs-view]")?.getAttribute("data-tabs-view")).toBe("contents");
     (m.root.getElementById("t__tab-two") as HTMLElement).click();
@@ -260,7 +306,11 @@ describe("the narrow tabs view", () => {
   it("keeps the strip on the builder canvas at any width", async () => {
     quiet();
     stubWidth();
-    const m = await mounted(tabsForm(), { binding: createBinding(lit, { tabsNarrowBelow: 641 }), canvasHooks: {}, features: [createTabsFeature()] });
+    const m = await mounted(tabsForm(), {
+      binding: createBinding(lit, { tabsNarrowBelow: 641 }),
+      canvasHooks: {},
+      features: [createTabsFeature()]
+    });
     await settled(m.form);
     expect(m.root.querySelector('[role="tablist"]')).not.toBeNull();
     expect(m.root.querySelector("[data-tabs-view]")).toBeNull();
@@ -270,15 +320,19 @@ describe("the narrow tabs view", () => {
 // ── The summary's placement ────────────────────────────────────────────────────────────────
 
 describe("the summary's placement", () => {
-  const required = () => definitionOf([{ id: "a", type: "text", configuration: { label: "A", required: true } }] as never);
-  const drawn = (root: ShadowRoot): HTMLElement[] => Array.from(root.querySelectorAll<HTMLElement>(".datum-live-summary"));
+  const required = () =>
+    definitionOf([{ id: "a", type: "text", configuration: { label: "A", required: true } }] as never);
+  const drawn = (root: ShadowRoot): HTMLElement[] =>
+    Array.from(root.querySelectorAll<HTMLElement>(".datum-live-summary"));
 
   async function failed(placement: Array<"top" | "bottom"> | undefined, author?: "top" | "bottom") {
     const runtime = runtimeOf(required());
     const m = await mounted(required(), {
       runtime,
       features: [createSummaryFeature({ placement: () => placement })],
-      ...(author ? { errorPresentation: { showComponentErrors: true, showErrorSummary: true, errorSummaryPosition: author } } : {})
+      ...(author
+        ? { errorPresentation: { showComponentErrors: true, showErrorSummary: true, errorSummaryPosition: author } }
+        : {})
     });
     await runtime.validate();
     await settled(m.form);
@@ -344,14 +398,28 @@ describe("the count announcer", () => {
     fieldState: (state) => {
       const max = 10;
       const count = [...(state as TextFieldState).value].length;
-      const characterCount: CharacterCount = { max, count, left: max - count, over: count > max, limit: `Up to ${max}`, limitId: `${state.id}__count`, status: `${max - count} left` };
+      const characterCount: CharacterCount = {
+        max,
+        count,
+        left: max - count,
+        over: count > max,
+        limit: `Up to ${max}`,
+        limitId: `${state.id}__count`,
+        status: `${max - count} left`
+      };
       return { ...state, characterCount } as TextFieldState;
     }
   };
   const countingBinding = () => {
     const base = createBinding(lit);
     const text = base.components?.text as FieldAdapter<TextFieldState>;
-    return { ...base, components: { ...base.components, text: { ...text, capabilities: { ...text.capabilities, characterCount: "drawn" as const } } } };
+    return {
+      ...base,
+      components: {
+        ...base.components,
+        text: { ...text, capabilities: { ...text.capabilities, characterCount: "drawn" as const } }
+      }
+    };
   };
 
   it("announces a second field that reaches the words the first one did", async () => {
@@ -360,10 +428,17 @@ describe("the count announcer", () => {
       { id: "bio", type: "text", configuration: { label: "Bio", maxLength: 10, characterCount: true } },
       { id: "other", type: "text", configuration: { label: "Other", maxLength: 10, characterCount: true } }
     ] as never);
-    const m = await mounted(definition, { binding: countingBinding(), features: [counts, createAnnouncerFeature({ delayMs: DELAY })] });
+    const m = await mounted(definition, {
+      binding: countingBinding(),
+      features: [counts, createAnnouncerFeature({ delayMs: DELAY })]
+    });
     const region = () => m.root.querySelector<HTMLElement>("[data-count-announcer]") as HTMLElement;
     const writes: string[] = [];
-    new MutationObserver(() => writes.push(region().textContent ?? "")).observe(region(), { childList: true, characterData: true, subtree: true });
+    new MutationObserver(() => writes.push(region().textContent ?? "")).observe(region(), {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
     const first = inputOf(m.root, "bio");
     first.focus();
     type(first, "abc");
@@ -411,7 +486,14 @@ describe("the redirect line of a journey page", () => {
     const line = m.root.querySelector(".datum-form__journey-redirect");
     expect(line?.getAttribute("role")).toBe("status");
     expect(line?.textContent?.trim()).not.toBe("");
-    await runtime.journeyAction({ journeyId: "apply", pageId: "one", kind: "questions", final: false, hasOwnSubmit: false, pending: undefined } as never);
+    await runtime.journeyAction({
+      journeyId: "apply",
+      pageId: "one",
+      kind: "questions",
+      final: false,
+      hasOwnSubmit: false,
+      pending: undefined
+    } as never);
     await settled(m.form);
     expect(m.live().tree()?.page?.id).toBe("two");
     expect(m.root.querySelector(".datum-form__journey-redirect")).toBeNull();
@@ -425,7 +507,9 @@ describe("the redirect line of a journey page", () => {
 describe("Enter in a form with one text box", () => {
   it("checks the form and takes the person to the first error", async () => {
     quiet();
-    const definition = definitionOf([{ id: "a", type: "text", configuration: { label: "A", required: true } }] as never);
+    const definition = definitionOf([
+      { id: "a", type: "text", configuration: { label: "A", required: true } }
+    ] as never);
     const runtime = runtimeOf(definition);
     const validate = vi.spyOn(runtime, "validate");
     const m = await mounted(definition, { runtime, features: [createSummaryFeature()] });
@@ -441,7 +525,9 @@ describe("Enter in a form with one text box", () => {
 
   it("does nothing while a submission is in flight", async () => {
     quiet();
-    const definition = definitionOf([{ id: "a", type: "text", configuration: { label: "A", required: true } }] as never);
+    const definition = definitionOf([
+      { id: "a", type: "text", configuration: { label: "A", required: true } }
+    ] as never);
     const runtime = runtimeOf(definition);
     const validate = vi.spyOn(runtime, "validate");
     const m = await mounted(definition, { runtime, features: [] });
@@ -475,7 +561,10 @@ describe("labels that follow a media query", () => {
         lit.html`<input id=${s.id} data-label-media="(hover: hover)" data-label-matches="Drag a file" data-label-otherwise="Choose a file" />`
     };
     const definition = definitionOf([{ id: "a", type: "text", configuration: { label: "A" } }] as never);
-    const m = await mounted(definition, { binding: { ...base, components: { ...base.components, text: labelled as never } }, features: [createMediaLabelsFeature()] });
+    const m = await mounted(definition, {
+      binding: { ...base, components: { ...base.components, text: labelled as never } },
+      features: [createMediaLabelsFeature()]
+    });
     await settled(m.form);
     expect(inputOf(m.root, "a").getAttribute("aria-label")).toBe("Drag a file");
     fine = false;
@@ -504,13 +593,20 @@ describe("a read-only textarea", () => {
     quiet();
     const proto = HTMLTextAreaElement.prototype;
     vi.spyOn(proto, "scrollHeight", "get").mockReturnValue(120);
-    const review = await mounted(definition(), { mode: "readonly", binding: textareaBinding(), features: [createReadonlySizingFeature()] });
+    const review = await mounted(definition(), {
+      mode: "readonly",
+      binding: textareaBinding(),
+      features: [createReadonlySizingFeature()]
+    });
     await settled(review.form);
     const box = wrapper(review.root, "t").querySelector("textarea") as HTMLTextAreaElement;
     expect(box.style.height).toBe("120px");
     review.form.unmount();
 
-    const editable = await mounted(definition(), { binding: textareaBinding(), features: [createReadonlySizingFeature()] });
+    const editable = await mounted(definition(), {
+      binding: textareaBinding(),
+      features: [createReadonlySizingFeature()]
+    });
     await settled(editable.form);
     const open = wrapper(editable.root, "t").querySelector("textarea") as HTMLTextAreaElement;
     expect(open.style.height).toBe("");

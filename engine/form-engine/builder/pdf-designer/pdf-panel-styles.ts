@@ -14,7 +14,9 @@ import { studioLightValue } from "../web-component/studio-tokens.js";
  * pin, since a custom property that names another is resolved where it is declared. Forced
  * colours keep the system-colour mapping instead (the pin sits in `not (forced-colors: active)`).
  */
-const PDF_PAGE_PIN = ["db-accent", "db-accent-text", "db-focus", "db-warn-line", "db-surface"].map((name) => `--${name}: ${studioLightValue(name)};`).join(" ");
+const PDF_PAGE_PIN = ["db-accent", "db-accent-text", "db-focus", "db-warn-line", "db-surface"]
+  .map((name) => `--${name}: ${studioLightValue(name)};`)
+  .join(" ");
 
 export const PDF_DESIGNER_PANEL_STYLES = `
   dialog.dpd, .dpd-template-surface {

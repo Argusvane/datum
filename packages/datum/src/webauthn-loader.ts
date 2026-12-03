@@ -78,8 +78,11 @@ export const createWebAuthnSigningProvider: Engine["createWebAuthnSigningProvide
 export const verifyWebAuthnSubmission: Engine["verifyWebAuthnSubmission"] = async (document, options) =>
   (await loadWebAuthn()).verifyWebAuthnSubmission(document, options);
 
-export const requestAssertion: Engine["requestAssertion"] = async (options) => (await loadWebAuthn()).requestAssertion(options);
+export const requestAssertion: Engine["requestAssertion"] = async (options) =>
+  (await loadWebAuthn()).requestAssertion(options);
 
-export const verifyAssertion: Engine["verifyAssertion"] = async (assertion, options) => (await loadWebAuthn()).verifyAssertion(assertion, options);
+export const verifyAssertion: Engine["verifyAssertion"] = async (assertion, options) =>
+  (await loadWebAuthn()).verifyAssertion(assertion, options);
 
-export const registerCredential: Engine["registerCredential"] = async (options) => (await loadWebAuthn()).registerCredential(options);
+export const registerCredential: Engine["registerCredential"] = async (options) =>
+  (await loadWebAuthn()).registerCredential(options);

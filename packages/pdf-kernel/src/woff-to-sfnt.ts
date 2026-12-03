@@ -42,7 +42,11 @@ function checksum(bytes: Uint8Array): number {
   const words = Math.ceil(bytes.length / 4);
   for (let index = 0; index < words; index += 1) {
     const offset = index * 4;
-    const word = ((bytes[offset] ?? 0) << 24) | ((bytes[offset + 1] ?? 0) << 16) | ((bytes[offset + 2] ?? 0) << 8) | (bytes[offset + 3] ?? 0);
+    const word =
+      ((bytes[offset] ?? 0) << 24) |
+      ((bytes[offset + 1] ?? 0) << 16) |
+      ((bytes[offset + 2] ?? 0) << 8) |
+      (bytes[offset + 3] ?? 0);
     sum = (sum + (word >>> 0)) >>> 0;
   }
   return sum >>> 0;
@@ -66,7 +70,9 @@ function searchFields(numTables: number): { searchRange: number; entrySelector: 
  */
 export async function woffToSfnt(bytes: Uint8Array): Promise<Uint8Array> {
   if (!isWoff(bytes)) {
-    throw new Error(isWoff2(bytes) ? "WOFF2 is not supported: convert the face to WOFF 1.0, TTF or OTF" : "Not a WOFF 1.0 file");
+    throw new Error(
+      isWoff2(bytes) ? "WOFF2 is not supported: convert the face to WOFF 1.0, TTF or OTF" : "Not a WOFF 1.0 file"
+    );
   }
   const view = viewOf(bytes);
   const flavor = view.getUint32(4);
@@ -142,7 +148,7 @@ export function isSfnt(bytes: Uint8Array): boolean {
     return false;
   }
   const tag = viewOf(bytes).getUint32(0);
-  return tag === 0x00010000 || tag === 0x4f54544f /* OTTO */ || tag === 0x74727565 /* true */;
+  return tag === 0x00010000 || tag === 0x4f54544f /* OTTO */ || tag === 0x74727565; /* true */
 }
 
 /** Whether the bytes start as a TrueType collection (`.ttc`) does: several fonts the kernel cannot embed. */

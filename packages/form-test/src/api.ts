@@ -8,7 +8,15 @@ import type { WasmValidationHost } from "@argusvane/datum-engine";
 import type { FormDefinition, FormulaFunctionSignature } from "@argusvane/datum-engine/core";
 import type { FormTestScenario, FormTestScenarioResult } from "@argusvane/datum-engine/form-tests";
 
-import type { CoverageReport, ParityReport, Report, RunnerChoice, RunnerId, ScenarioStatus, SourceRef } from "./report/model.js";
+import type {
+  CoverageReport,
+  ParityReport,
+  Report,
+  RunnerChoice,
+  RunnerId,
+  ScenarioStatus,
+  SourceRef
+} from "./report/model.js";
 
 /** A test source beside the definition's own: a `.datum-test` file's text. */
 export interface FormTestSource {
@@ -76,7 +84,10 @@ export type RunScenarioOnSides = (
 export type CompareSides = (runtime: FormTestScenarioResult, kernel: FormTestScenarioResult) => ParityReport;
 
 /** The scenario's status over its sides (see `ScenarioReport.status`). */
-export type ScenarioStatusOf = (sides: Partial<Record<RunnerId, FormTestScenarioResult>>, parity: ParityReport | undefined) => ScenarioStatus;
+export type ScenarioStatusOf = (
+  sides: Partial<Record<RunnerId, FormTestScenarioResult>>,
+  parity: ParityReport | undefined
+) => ScenarioStatus;
 
 /** A scenario with the status it came to, as coverage reads it. */
 export interface CoveredScenario {

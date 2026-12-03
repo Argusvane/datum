@@ -48,7 +48,9 @@ function declarationsOf(sheet: string, selector: string): string[] {
 describe("sizes in rem", () => {
   it("states every font size of both token sets in rem, from the studio's pixel values over 16", () => {
     for (const theme of themes) {
-      const sizes = Object.entries(theme.tokens).filter(([name]) => /^font-size(-|$)/.test(name) || name === "button-font-size");
+      const sizes = Object.entries(theme.tokens).filter(
+        ([name]) => /^font-size(-|$)/.test(name) || name === "button-font-size"
+      );
       expect(sizes.length).toBeGreaterThanOrEqual(8);
       for (const [name, value] of sizes) {
         expect(value, `${theme.id} ${name}`).toMatch(/^\d*\.?\d+rem$/);
@@ -77,14 +79,26 @@ describe("the type and the line", () => {
   });
 
   it("caps hint, error, count and group description text through one token the stylesheet reads, none by default", () => {
-    for (const selector of [".datum-form__description", ".datum-form__error", ".datum-form__count", ".datum-form__group-description"]) {
+    for (const selector of [
+      ".datum-form__description",
+      ".datum-form__error",
+      ".datum-form__count",
+      ".datum-form__group-description"
+    ]) {
       expect(declarationsOf(DATUM_STYLES, selector), selector).toContain("max-width: var(--text-max-width, none)");
     }
-    expect(formTokenSpec("text-max-width")).toMatchObject({ group: "layout", tier: "geometry", fallback: "none", since: "0.2.0" });
+    expect(formTokenSpec("text-max-width")).toMatchObject({
+      group: "layout",
+      tier: "geometry",
+      fallback: "none",
+      since: "0.2.0"
+    });
   });
 
   it("draws a number as a text box with a decimal keypad and no spellcheck", async () => {
-    const drawn = await markupOf(form([{ id: "amount", type: "number", configuration: { label: "Amount" } }]).children!.content!);
+    const drawn = await markupOf(
+      form([{ id: "amount", type: "number", configuration: { label: "Amount" } }]).children!.content!
+    );
     expect(drawn.html).toContain('type="text"');
     expect(drawn.html).toContain('inputmode="decimal"');
     expect(drawn.html).toContain('spellcheck="false"');
@@ -95,9 +109,13 @@ describe("the type and the line", () => {
 describe("the invalid line and the disabled look", () => {
   it("draws an invalid box in the error colour, at one class of specificity", () => {
     for (const kind of ["text", "number", "date", "select", "textarea"]) {
-      expect(declarationsOf(DATUM_STYLES, `.datum-form__control--${kind}:where([aria-invalid="true"])`), kind).toEqual(["border-color: var(--color-error, #c53a3a)"]);
+      expect(declarationsOf(DATUM_STYLES, `.datum-form__control--${kind}:where([aria-invalid="true"])`), kind).toEqual([
+        "border-color: var(--color-error, #c53a3a)"
+      ]);
     }
-    expect(declarationsOf(DATUM_STYLES, ":where([data-invalid]) .datum-form__affix")).toEqual(["border-color: var(--color-error, #c53a3a)"]);
+    expect(declarationsOf(DATUM_STYLES, ":where([data-invalid]) .datum-form__affix")).toEqual([
+      "border-color: var(--color-error, #c53a3a)"
+    ]);
     // A choice keeps its mark; only the boxed kinds change line.
     expect(DATUM_STYLES).not.toContain(".datum-form__control--checkbox:where([aria-invalid");
   });
@@ -110,13 +128,25 @@ describe("the invalid line and the disabled look", () => {
       "color: var(--color-muted, #536b7f)",
       "-webkit-text-fill-color: currentColor"
     ]);
-    expect(declarationsOf(DATUM_STYLES, ':where(.datum-form:not([data-mode="readonly"])) .datum-form__control:where(:disabled)')).toEqual(["cursor: not-allowed"]);
+    expect(
+      declarationsOf(
+        DATUM_STYLES,
+        ':where(.datum-form:not([data-mode="readonly"])) .datum-form__control:where(:disabled)'
+      )
+    ).toEqual(["cursor: not-allowed"]);
     // After the kind rules, whose background it replaces.
-    expect(DATUM_STYLES.indexOf(selector)).toBeGreaterThan(DATUM_STYLES.indexOf(".datum-form__control--textarea { resize"));
+    expect(DATUM_STYLES.indexOf(selector)).toBeGreaterThan(
+      DATUM_STYLES.indexOf(".datum-form__control--textarea { resize")
+    );
   });
 
   it("names color-disabled-bg in the manifest, derived from color-light, and sets it in both sets", () => {
-    expect(formTokenSpec("color-disabled-bg")).toMatchObject({ group: "state", tier: "derived", fallback: "var(--color-light, #eef3f8)", since: "0.2.0" });
+    expect(formTokenSpec("color-disabled-bg")).toMatchObject({
+      group: "state",
+      tier: "derived",
+      fallback: "var(--color-light, #eef3f8)",
+      since: "0.2.0"
+    });
     expect(FORM_TOKENS.filter((spec) => spec.name === "color-disabled-bg")).toHaveLength(1);
     for (const theme of themes) {
       expect(theme.tokens["color-disabled-bg"], theme.id).toMatch(/^#[0-9a-f]{6}$/);
@@ -133,7 +163,9 @@ describe("reflow and focus", () => {
 
   it("draws the focus ring on step labels, the help mark and links in html, and themes the date picker button's ring", () => {
     const ring = declarationsOf(DATUM_STYLES, ".datum-form__step-label:focus-visible");
-    expect(ring).toContain("outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-accent, #2f6feb))");
+    expect(ring).toContain(
+      "outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-accent, #2f6feb))"
+    );
     expect(declarationsOf(DATUM_STYLES, ".datum-form__tooltip-mark:focus-visible")).toEqual(ring);
     // :where keeps the link rule at element-and-pseudo specificity, so a host's own link focus rule outranks it.
     expect(declarationsOf(DATUM_STYLES, ":where(.datum-form__html) a:focus-visible")).toEqual(ring);
@@ -182,7 +214,16 @@ function helpForm(): FormDefinition {
       configuration: {},
       children: {
         content: [
-          { id: "name", type: "text", configuration: { label: "Your name", description: "As on your ID", tooltip: "Use the name on your card", required: true } },
+          {
+            id: "name",
+            type: "text",
+            configuration: {
+              label: "Your name",
+              description: "As on your ID",
+              tooltip: "Use the name on your card",
+              required: true
+            }
+          },
           { id: "city", type: "text", configuration: { label: "City" } }
         ]
       }
@@ -196,7 +237,10 @@ function mount(definition: FormDefinition) {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   const element = document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement;
-  element.runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+  element.runtime = new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+  });
   document.body.append(element);
   return { element, root: element.shadowRoot! };
 }
@@ -213,7 +257,9 @@ describe("the help bubble in a real element", () => {
   it("describes the control by its hint and then the bubble, and puts no title on it", async () => {
     const { root } = mount(helpForm());
     const input = await until(() => controlOf(root, "name"));
-    const described = (input.getAttribute("aria-describedby") ?? "").split(/\s+/).map((id) => root.getElementById(id)?.textContent?.trim());
+    const described = (input.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .map((id) => root.getElementById(id)?.textContent?.trim());
     expect(described).toEqual(["As on your ID", "Use the name on your card"]);
     expect(input.hasAttribute("title")).toBe(false);
     const mark = markOf(root, "name")!;
@@ -250,7 +296,8 @@ describe("the help bubble in a real element", () => {
 });
 
 /** The error summary: the alert that lists the problems and takes focus. */
-const summaryOf = (root: ShadowRoot): HTMLElement | null => root.querySelector<HTMLElement>('[role="alert"][tabindex="-1"]');
+const summaryOf = (root: ShadowRoot): HTMLElement | null =>
+  root.querySelector<HTMLElement>('[role="alert"][tabindex="-1"]');
 
 describe("an invalid submit moves focus to the error summary under the Datum binding", () => {
   it("focuses the summary, not the first invalid field", async () => {
@@ -263,7 +310,6 @@ describe("an invalid submit moves focus to the error summary under the Datum bin
     expect(summary.textContent).toContain("Your name");
   });
 });
-
 
 // --- The help mark stays out of the name; the click and the keys ----------
 
@@ -280,7 +326,11 @@ function labelledNames(html: string): { id: string; referenced: Element[]; name:
     out.push({
       id: element.id || element.getAttribute("data-component-id") || element.tagName,
       referenced,
-      name: referenced.map((found) => found.textContent).join(" ").replace(/\s+/g, " ").trim()
+      name: referenced
+        .map((found) => found.textContent)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim()
     });
   }
   return out;
@@ -292,12 +342,29 @@ async function bodyOf(children: ComponentNode[]): Promise<string> {
 }
 
 describe("the help mark is not part of a field's name", () => {
-  const tip = (node: ComponentNode): ComponentNode => ({ ...node, configuration: { ...(node.configuration as Record<string, unknown>), tooltip: "Some help" } });
+  const tip = (node: ComponentNode): ComponentNode => ({
+    ...node,
+    configuration: { ...(node.configuration as Record<string, unknown>), tooltip: "Some help" }
+  });
   const nodes: ComponentNode[] = [
     tip({ id: "name", type: "text", configuration: { label: "Full name", required: true } }),
     tip({ id: "agree", type: "checkbox", configuration: { label: "I agree" } }),
-    tip({ id: "way", type: "radio", configuration: { label: "Contact", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } }),
-    tip({ id: "likes", type: "checkboxes", configuration: { label: "Interests", options: [{ value: "a", label: "A" }] } }),
+    tip({
+      id: "way",
+      type: "radio",
+      configuration: {
+        label: "Contact",
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" }
+        ]
+      }
+    }),
+    tip({
+      id: "likes",
+      type: "checkboxes",
+      configuration: { label: "Interests", options: [{ value: "a", label: "A" }] }
+    }),
     tip({ id: "doc", type: "file", configuration: { label: "Supporting document" } })
   ];
 
@@ -313,7 +380,9 @@ describe("the help mark is not part of a field's name", () => {
       }
     }
     // The file input is a native <label for> target and says what names it.
-    expect(new DOMParser().parseFromString(html, "text/html").querySelector("#doc")!.getAttribute("aria-labelledby")).toBe("doc__label");
+    expect(
+      new DOMParser().parseFromString(html, "text/html").querySelector("#doc")!.getAttribute("aria-labelledby")
+    ).toBe("doc__label");
     // The mark itself is still drawn, after the named span, inside the label.
     const doc = new DOMParser().parseFromString(html, "text/html");
     const label = doc.getElementById("name__label")!;
@@ -338,7 +407,11 @@ describe("the help mark in a real element: click and keys", () => {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "agree", type: "checkbox", configuration: { label: "I agree", tooltip: "What you agree to" } }] }
+        children: {
+          content: [
+            { id: "agree", type: "checkbox", configuration: { label: "I agree", tooltip: "What you agree to" } }
+          ]
+        }
       }
     } as FormDefinition;
   }
@@ -403,8 +476,20 @@ describe("the error summary and the hidden step", () => {
               configuration: {},
               children: {
                 content: [
-                  { id: "step_1", type: "step", configuration: { label: "One" }, children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] } },
-                  { id: "step_2", type: "step", configuration: { label: "Two" }, children: { content: [{ id: "second", type: "text", configuration: { label: "Second", required: true } }] } }
+                  {
+                    id: "step_1",
+                    type: "step",
+                    configuration: { label: "One" },
+                    children: { content: [{ id: "first", type: "text", configuration: { label: "First" } }] }
+                  },
+                  {
+                    id: "step_2",
+                    type: "step",
+                    configuration: { label: "Two" },
+                    children: {
+                      content: [{ id: "second", type: "text", configuration: { label: "Second", required: true } }]
+                    }
+                  }
                 ]
               }
             }

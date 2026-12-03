@@ -21,7 +21,10 @@ export function isGitWorkTree(root: string): boolean {
     return false;
   }
   try {
-    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] })
+    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: root,
+      stdio: ["ignore", "pipe", "ignore"]
+    })
       .toString("utf8")
       .trim();
     return realpathSync(top) === realpathSync(root);
@@ -58,7 +61,10 @@ function globSource(glob: string): string {
       if (close === -1) {
         source += "\\[";
       } else {
-        source += `[${glob.slice(at + 1, close).replace(/^!/, "^").replace(/\\/g, "\\\\")}]`;
+        source += `[${glob
+          .slice(at + 1, close)
+          .replace(/^!/, "^")
+          .replace(/\\/g, "\\\\")}]`;
         at = close;
       }
     } else {
@@ -97,7 +103,11 @@ function ignored(rules: ScopedRule[], path: string, isDirectory: boolean): boole
   let result = false;
   // Rules apply in order, root first, so a deeper .gitignore overrides a shallower one, as in git.
   for (const rule of rules) {
-    if (path.startsWith(rule.base) && (!rule.directoryOnly || isDirectory) && rule.pattern.test(path.slice(rule.base.length))) {
+    if (
+      path.startsWith(rule.base) &&
+      (!rule.directoryOnly || isDirectory) &&
+      rule.pattern.test(path.slice(rule.base.length))
+    ) {
       result = !rule.negated;
     }
   }
@@ -107,7 +117,9 @@ function ignored(rules: ScopedRule[], path: string, isDirectory: boolean): boole
 function rulesOf(root: string, directory: string): ScopedRule[] {
   const base = directory === "" ? "" : `${directory}/`;
   const ignorePath = join(root, base, ".gitignore");
-  return existsSync(ignorePath) ? parseIgnoreRules(readFileSync(ignorePath, "utf8")).map((rule) => ({ ...rule, base })) : [];
+  return existsSync(ignorePath)
+    ? parseIgnoreRules(readFileSync(ignorePath, "utf8")).map((rule) => ({ ...rule, base }))
+    : [];
 }
 
 /**

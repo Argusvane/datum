@@ -6,7 +6,15 @@ import { defineDataSources } from "../form-engine/data/host/data-source-set.js";
 import { createFormAgentTools } from "../form-engine/agent/form/tools.js";
 import { runtimeAgentHost } from "../form-engine/agent/form/host.js";
 import { createAgentRegistrar } from "../form-engine/agent/registrar.js";
-import { AGENT_JOURNEY_FORM, AGENT_SINGLE_FORM, AGENT_STEPS_FORM, agentRuntime, agentSetup, countEvents, personTypes } from "./fixtures/agent-form.js";
+import {
+  AGENT_JOURNEY_FORM,
+  AGENT_SINGLE_FORM,
+  AGENT_STEPS_FORM,
+  agentRuntime,
+  agentSetup,
+  countEvents,
+  personTypes
+} from "./fixtures/agent-form.js";
 
 /**
  * The renderer catalogue's write tools: set_answers and
@@ -31,7 +39,13 @@ function writtenPaths(result: Record<string, unknown>): string[] {
 /** The single form with its grid's configuration replaced. */
 function gridVariant(configuration: Record<string, unknown>, children?: ComponentNode[]): FormDefinition {
   const content = (AGENT_SINGLE_FORM.root.children as { content: ComponentNode[] }).content.map((node) =>
-    node.id === "grid" ? { ...node, configuration: { label: "Expenses", ...configuration }, ...(children !== undefined ? { children: { content: children } } : {}) } : node
+    node.id === "grid"
+      ? {
+          ...node,
+          configuration: { label: "Expenses", ...configuration },
+          ...(children !== undefined ? { children: { content: children } } : {})
+        }
+      : node
   );
   return { ...AGENT_SINGLE_FORM, root: { ...AGENT_SINGLE_FORM.root, children: { content } } };
 }
@@ -78,7 +92,15 @@ describe("set_answers: coercion and per-path refusals", () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     setup.events.length = 0;
     const result = await setup.ok("set_answers", {
-      answers: { name: "Ada", age: "1,000", start: "2026-02-03", has_other: "yes", colour: "Blue", topics: ["News", "offers"], grid: [{ when: "2026-01-01", amount: "5", category: "Meal" }] }
+      answers: {
+        name: "Ada",
+        age: "1,000",
+        start: "2026-02-03",
+        has_other: "yes",
+        colour: "Blue",
+        topics: ["News", "offers"],
+        grid: [{ when: "2026-01-01", amount: "5", category: "Meal" }]
+      }
     });
     expect(writtenPaths(result)).toEqual(["name", "age", "start", "has_other", "colour", "topics", "grid"]);
     const written = result.written as Row[];
@@ -86,12 +108,26 @@ describe("set_answers: coercion and per-path refusals", () => {
     expect(written[2]).toMatchObject({ value: "2026-02-03", display: "February 3, 2026" });
     expect(written[3]).toMatchObject({ value: true, display: "Yes", coerced: true });
     expect(written[4]).toMatchObject({ value: "blue", display: "Blue", matched: "label" });
-    expect(written[5]).toMatchObject({ value: { news: true, offers: true }, display: "News, Offers", matched: "label" });
-    expect(written[6]).toMatchObject({ value: [{ when: "2026-01-01", amount: 5, category: "meal" }], display: "1 row", rows: { replaced: 1 } });
+    expect(written[5]).toMatchObject({
+      value: { news: true, offers: true },
+      display: "News, Offers",
+      matched: "label"
+    });
+    expect(written[6]).toMatchObject({
+      value: [{ when: "2026-01-01", amount: 5, category: "meal" }],
+      display: "1 row",
+      rows: { replaced: 1 }
+    });
     expect(result.refused).toEqual([]);
     expect(result.undoable).toBe(true);
     expect(result.page).toEqual({ id: "form", title: "Agent single", changed: false });
-    expect(setup.runtime.formValues()).toMatchObject({ name: "Ada", age: 1000, topics: { news: true, offers: true }, "grid[0].amount": 5, "grid[0].category": "meal" });
+    expect(setup.runtime.formValues()).toMatchObject({
+      name: "Ada",
+      age: 1000,
+      topics: { news: true, offers: true },
+      "grid[0].amount": 5,
+      "grid[0].category": "meal"
+    });
     // One recompute for the write, one for the dry run, no more.
     expect(countEvents(setup.events, FormEventType.RECOMPUTE_COMPLETED)).toBe(2);
     // Painted, then reveal of the written components, then the announcement.
@@ -104,11 +140,22 @@ describe("set_answers: coercion and per-path refusals", () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     await setup.ok("set_locale", { locale: "fr" });
     const result = await setup.ok("set_answers", { answers: { age: "1 000,5", name: "Ada" } });
-    expect((result.written as Row[])[0]).toMatchObject({ value: 1000.5, coerced: true, display: new Intl.NumberFormat("fr").format(1000.5) });
+    expect((result.written as Row[])[0]).toMatchObject({
+      value: 1000.5,
+      coerced: true,
+      display: new Intl.NumberFormat("fr").format(1000.5)
+    });
     const low = await setup.ok("set_answers", { answers: { age: 5 } });
     const errors = low.errors as Row[];
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatchObject({ path: "age", id: "age", label: "Age", code: "number.min", severity: "error", source: "client" });
+    expect(errors[0]).toMatchObject({
+      path: "age",
+      id: "age",
+      label: "Age",
+      code: "number.min",
+      severity: "error",
+      source: "client"
+    });
     expect(errors[0]?.message).toMatch(/18/u);
     expect(errors[0]?.message).not.toMatch(/at least/u);
   });
@@ -124,35 +171,61 @@ describe("set_answers: coercion and per-path refusals", () => {
       hint: "Use a `path` from describe_form; did you mean name, age?",
       details: { ref: "nmae", suggestions: ["name", "age"] }
     });
-    expect(refusedOf(result, "bad path!")).toMatchObject({ code: "bad-input", details: { problems: [{ key: "answers.bad path!" }] } });
+    expect(refusedOf(result, "bad path!")).toMatchObject({
+      code: "bad-input",
+      details: { problems: [{ key: "answers.bad path!" }] }
+    });
   });
 
   it("refuses not-writable per reason with the exact hints: hidden, disabled, readonly, calculated, group, file, static, presentation", async () => {
     const single = agentSetup(AGENT_SINGLE_FORM);
-    const result = await single.ok("set_answers", { answers: { other: "x", double: 3, dates: "x", receipt: "a.pdf", blurb: "x", send: "x", name: "ok" } });
+    const result = await single.ok("set_answers", {
+      answers: { other: "x", double: 3, dates: "x", receipt: "a.pdf", blurb: "x", send: "x", name: "ok" }
+    });
     expect(writtenPaths(result)).toEqual(["name"]);
     expect(refusedOf(result, "other")).toMatchObject({
       code: "not-writable",
       details: { path: "other", reason: "hidden" },
       hint: "The form hides this field right now; another answer may reveal it (describe_form scope 'all' shows the hidden ones)."
     });
-    expect(refusedOf(result, "double")).toMatchObject({ code: "not-writable", details: { reason: "calculated" }, hint: "The form works this value out itself; write the fields it depends on." });
-    expect(refusedOf(result, "dates")).toMatchObject({ code: "not-writable", details: { reason: "group" }, hint: "This is a container; write its fields' paths instead." });
+    expect(refusedOf(result, "double")).toMatchObject({
+      code: "not-writable",
+      details: { reason: "calculated" },
+      hint: "The form works this value out itself; write the fields it depends on."
+    });
+    expect(refusedOf(result, "dates")).toMatchObject({
+      code: "not-writable",
+      details: { reason: "group" },
+      hint: "This is a container; write its fields' paths instead."
+    });
     expect(refusedOf(result, "receipt")).toMatchObject({
       code: "not-writable",
       details: { reason: "unfillable", unfillableKind: "file" },
       hint: "Files, signatures, buttons and nested tables must be handled by the person; ask them."
     });
-    expect(refusedOf(result, "blurb")).toMatchObject({ code: "not-writable", details: { reason: "unfillable", unfillableKind: "static" } });
-    expect(refusedOf(result, "send")).toMatchObject({ code: "not-writable", details: { reason: "unfillable", unfillableKind: "button" } });
+    expect(refusedOf(result, "blurb")).toMatchObject({
+      code: "not-writable",
+      details: { reason: "unfillable", unfillableKind: "static" }
+    });
+    expect(refusedOf(result, "send")).toMatchObject({
+      code: "not-writable",
+      details: { reason: "unfillable", unfillableKind: "button" }
+    });
 
     const journey = agentSetup(AGENT_JOURNEY_FORM);
     const disabled = await journey.ok("set_answers", { answers: { nickname: "n", applicant_name: "Locked" } });
-    expect(refusedOf(disabled, "nickname")).toMatchObject({ code: "not-writable", details: { reason: "disabled" }, hint: "The form does not allow changing this field; tell the person." });
+    expect(refusedOf(disabled, "nickname")).toMatchObject({
+      code: "not-writable",
+      details: { reason: "disabled" },
+      hint: "The form does not allow changing this field; tell the person."
+    });
     await journey.ok("set_answers", { answers: { wants_details: true } });
     const readonly = await journey.refused("set_answers", { answers: { nickname: "n" } });
     expect(readonly.code).toBe("nothing-written");
-    expect((readonly.details?.refused as Row[])[0]).toMatchObject({ code: "not-writable", details: { reason: "readonly" } });
+    expect((readonly.details?.refused as Row[])[0]).toMatchObject({
+      code: "not-writable",
+      details: { reason: "readonly" }
+    });
     expect(readonly.hint).toBe("See each refusal's hint.");
   });
 
@@ -164,7 +237,11 @@ describe("set_answers: coercion and per-path refusals", () => {
     expect(result.code).toBe("nothing-written");
     const refused = result.details?.refused as Row[];
     const byPath = Object.fromEntries(refused.map((entry) => [entry.path, entry]));
-    expect(byPath.age).toMatchObject({ code: "invalid-value", hint: "Pass a number for `age`.", details: { path: "age", kind: "number", expected: "a number", got: "abc" } });
+    expect(byPath.age).toMatchObject({
+      code: "invalid-value",
+      hint: "Pass a number for `age`.",
+      details: { path: "age", kind: "number", expected: "a number", got: "abc" }
+    });
     expect(byPath.start).toEqual({
       path: "start",
       code: "invalid-value",
@@ -195,7 +272,14 @@ describe("set_answers: coercion and per-path refusals", () => {
     expect((ambiguous.details?.refused as Row[])[0]).toMatchObject({
       code: "option-ambiguous",
       hint: "Send the option's `value` instead of its label.",
-      details: { path: "colour", got: "Green", candidates: [{ value: "g1", label: "Green" }, { value: "g2", label: "Green" }] }
+      details: {
+        path: "colour",
+        got: "Green",
+        candidates: [
+          { value: "g1", label: "Green" },
+          { value: "g2", label: "Green" }
+        ]
+      }
     });
     const nfc = await setup.ok("set_answers", { answers: { colour: " Blue " } });
     expect((nfc.written as Row[])[0]).toMatchObject({ value: "blue", matched: "label" });
@@ -206,7 +290,9 @@ describe("set_answers: coercion and per-path refusals", () => {
         ...AGENT_JOURNEY_FORM.root,
         children: {
           content: (AGENT_JOURNEY_FORM.root.children as { content: ComponentNode[] }).content.map((node) =>
-            node.id === "province" ? { ...node, configuration: { label: "Province", data: { sourceId: "provinces", answersFree: true } } } : node
+            node.id === "province"
+              ? { ...node, configuration: { label: "Province", data: { sourceId: "provinces", answersFree: true } } }
+              : node
           )
         }
       }
@@ -218,7 +304,9 @@ describe("set_answers: coercion and per-path refusals", () => {
 
   it("refuses options-loading while a source is out and options-failed when it failed, never with the source's text", async () => {
     vi.useFakeTimers();
-    const pending = agentSetup(AGENT_JOURNEY_FORM, { dataSources: defineDataSources({ provinces: () => new Promise(() => undefined) }) });
+    const pending = agentSetup(AGENT_JOURNEY_FORM, {
+      dataSources: defineDataSources({ provinces: () => new Promise(() => undefined) })
+    });
     const call = pending.refused("set_answers", { answers: { province: "ON" } });
     await vi.advanceTimersByTimeAsync(5_100);
     const loading = await call;
@@ -263,7 +351,10 @@ describe("set_answers: coercion and per-path refusals", () => {
 
     const off = agentSetup(AGENT_JOURNEY_FORM, { host: { allows: { "data-sources": false } } });
     const refused = await off.refused("set_answers", { answers: { province: "ON" } });
-    expect((refused.details?.refused as Row[])[0]).toMatchObject({ code: "feature-off", details: { feature: "data-sources" } });
+    expect((refused.details?.refused as Row[])[0]).toMatchObject({
+      code: "feature-off",
+      details: { feature: "data-sources" }
+    });
   });
 
   it("replaces a table whole within its operations and bounds, refusing rows-locked and rows-limit otherwise", async () => {
@@ -277,7 +368,10 @@ describe("set_answers: coercion and per-path refusals", () => {
       details: { collection: "grid", min: 1, max: 3, rows: 1, asked: 4 }
     });
     const ok = await setup.ok("set_answers", { answers: { grid: [{ amount: 1 }, { amount: 2 }] } });
-    expect((ok.written as Row[])[0]).toMatchObject({ rows: { replaced: 2 }, previous: [{ when: null, amount: null, category: null }] });
+    expect((ok.written as Row[])[0]).toMatchObject({
+      rows: { replaced: 2 },
+      previous: [{ when: null, amount: null, category: null }]
+    });
     expect(setup.runtime.rows("grid")).toHaveLength(2);
 
     const locked = agentSetup(gridVariant({ minRows: 0, maxRows: 5, canAdd: false }));
@@ -288,13 +382,28 @@ describe("set_answers: coercion and per-path refusals", () => {
       details: { collection: "grid", operation: "replace" }
     });
     const cell = await setup.refused("set_answers", { answers: { "grid[0].amount": "x".repeat(10_001) } });
-    expect((cell.details?.refused as Row[])[0]).toMatchObject({ code: "too-large", details: { what: "input", limit: 10_000, got: 10_001, key: "grid[0].amount" } });
+    expect((cell.details?.refused as Row[])[0]).toMatchObject({
+      code: "too-large",
+      details: { what: "input", limit: 10_000, got: 10_001, key: "grid[0].amount" }
+    });
   });
 
   it("reports revealed, nowRequired and nowHidden from the fold, and null clears a field", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     const on = await setup.ok("set_answers", { answers: { has_other: true } });
-    expect(on.revealed).toEqual([{ id: "other", path: "other", type: "text", kind: "text", label: "What else", required: false, visible: true, writable: true, hasRules: ["visibleWhen"] }]);
+    expect(on.revealed).toEqual([
+      {
+        id: "other",
+        path: "other",
+        type: "text",
+        kind: "text",
+        label: "What else",
+        required: false,
+        visible: true,
+        writable: true,
+        hasRules: ["visibleWhen"]
+      }
+    ]);
     expect(on.nowRequired).toEqual(["detail"]);
     expect(on.nowHidden).toEqual([]);
     const off = await setup.ok("set_answers", { answers: { has_other: null, other: null } });
@@ -330,7 +439,9 @@ describe("set_answers: coercion and per-path refusals", () => {
     const result = await setup.ok("set_answers", { answers: { city: "ott", name: "Ada" } });
     expect(writtenPaths(result)).toEqual(["city", "name"]);
     expect(result.elsewhere).toEqual([{ path: "city", id: "city", step: "step2" }]);
-    expect(result.note).toEqual(["Some fields are on other pages or steps; they were written in place and their page checks run when you navigate there."]);
+    expect(result.note).toEqual([
+      "Some fields are on other pages or steps; they were written in place and their page checks run when you navigate there."
+    ]);
     expect(result.page).toEqual({ id: "step1", title: "About you", number: 1, total: 2, changed: false });
     expect(setup.runtime.state().navigation.currentStepId).toBe(before);
     expect(countEvents(setup.events, FormEventType.NAVIGATION_COMPLETED)).toBe(0);
@@ -358,7 +469,11 @@ describe("set_answers: coercion and per-path refusals", () => {
     expect(again.alsoChanged).toBeUndefined();
     personTypes(setup.runtime, { name: "Retyped" });
     const stale = await setup.refused("set_answers", { answers: { age: 33 }, expectedRevision: first.revision });
-    expect(stale).toMatchObject({ code: "stale", retryable: false, hint: "Re-read the changed fields with get_answers, then call again with the new revision." });
+    expect(stale).toMatchObject({
+      code: "stale",
+      retryable: false,
+      hint: "Re-read the changed fields with get_answers, then call again with the new revision."
+    });
     expect(((stale.details as Row).changedPaths as Row[]).map((entry) => [entry.path, entry.by])).toEqual([
       ["name", "other"],
       ["age", "agent"],
@@ -388,13 +503,27 @@ describe("edit_rows", () => {
     const setup = agentSetup(gridVariant({ minRows: 0, maxRows: 10, initialRows: 0 }));
     const addRows = vi.spyOn(setup.runtime, "addRows");
     setup.events.length = 0;
-    const result = await setup.ok("edit_rows", { collection: "grid", action: "add", count: 3, values: { amount: "abc", category: "Taxi", bogus: 1 } });
+    const result = await setup.ok("edit_rows", {
+      collection: "grid",
+      action: "add",
+      count: 3,
+      values: { amount: "abc", category: "Taxi", bogus: 1 }
+    });
     expect(addRows).toHaveBeenCalledTimes(1);
     // One recompute for the rows added, one for the dry run.
     expect(countEvents(setup.events, FormEventType.RECOMPUTE_COMPLETED)).toBe(2);
-    expect(result).toMatchObject({ collection: { path: "grid", id: "grid", label: "Expenses" }, action: "add", indexes: [0, 1, 2], undoable: true });
+    expect(result).toMatchObject({
+      collection: { path: "grid", id: "grid", label: "Expenses" },
+      action: "add",
+      indexes: [0, 1, 2],
+      undoable: true
+    });
     expect(result.rows).toEqual({ count: 3, min: 0, max: 10, canAdd: true, canRemove: true });
-    expect((result.rowPaths as Row[])[0]).toEqual({ when: "grid[0].when", amount: "grid[0].amount", category: "grid[0].category" });
+    expect((result.rowPaths as Row[])[0]).toEqual({
+      when: "grid[0].when",
+      amount: "grid[0].amount",
+      category: "grid[0].category"
+    });
     const refused = result.refusedValues as Row[];
     expect(refused.map((entry) => [entry.path, entry.code])).toEqual([
       ["grid[0].amount", "invalid-value"],
@@ -402,17 +531,25 @@ describe("edit_rows", () => {
     ]);
     expect(setup.runtime.rows("grid")[0]).toMatchObject({ category: "taxi" });
     expect(setup.runtime.rows("grid")[0]?.amount).toBeUndefined();
-    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual(["An assistant added 3 rows to Expenses"]);
+    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual([
+      "An assistant added 3 rows to Expenses"
+    ]);
     expect(setup.host.calls.find((call) => call.method === "reveal")?.args).toEqual([["grid"]]);
     const one = await setup.ok("edit_rows", { collection: "grid", action: "add" });
     expect(one.indexes).toEqual([3]);
-    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual(["An assistant added 1 row to Expenses"]);
+    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual([
+      "An assistant added 1 row to Expenses"
+    ]);
   });
 
   it("refuses rows-limit on add past max and on a remove below min (enforced in the layer), each with the exact hint", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     const add = await setup.refused("edit_rows", { collection: "grid", action: "add", count: 3 });
-    expect(add).toMatchObject({ code: "rows-limit", hint: "The table allows between 1 and 3 rows; it has 1.", details: { collection: "grid", min: 1, max: 3, rows: 1, asked: 4 } });
+    expect(add).toMatchObject({
+      code: "rows-limit",
+      hint: "The table allows between 1 and 3 rows; it has 1.",
+      details: { collection: "grid", min: 1, max: 3, rows: 1, asked: 4 }
+    });
     const removeRow = vi.spyOn(setup.runtime, "removeRow");
     const remove = await setup.refused("edit_rows", { collection: "grid", action: "remove", index: 0 });
     expect(remove).toMatchObject({ code: "rows-limit", details: { rows: 1, asked: 0 } });
@@ -423,21 +560,40 @@ describe("edit_rows", () => {
   it("refuses rows-locked when the table forbids the operation, no-such-row without touching the runtime, not-a-table on a field", async () => {
     const locked = agentSetup(gridVariant({ minRows: 0, maxRows: 5, canAdd: false, canRemove: false, initialRows: 1 }));
     const add = await locked.refused("edit_rows", { collection: "grid", action: "add" });
-    expect(add).toMatchObject({ code: "rows-locked", hint: "Rows cannot be added here; tell the person.", details: { collection: "grid", operation: "add" } });
+    expect(add).toMatchObject({
+      code: "rows-locked",
+      hint: "Rows cannot be added here; tell the person.",
+      details: { collection: "grid", operation: "add" }
+    });
     const remove = await locked.refused("edit_rows", { collection: "grid", action: "remove", index: 0 });
-    expect(remove).toMatchObject({ code: "rows-locked", hint: "Rows cannot be removed here; tell the person.", details: { operation: "remove" } });
+    expect(remove).toMatchObject({
+      code: "rows-locked",
+      hint: "Rows cannot be removed here; tell the person.",
+      details: { operation: "remove" }
+    });
 
     const setup = agentSetup(AGENT_SINGLE_FORM);
     const removeRow = vi.spyOn(setup.runtime, "removeRow");
     const missing = await setup.refused("edit_rows", { collection: "grid", action: "remove", index: 5 });
-    expect(missing).toMatchObject({ code: "no-such-row", hint: "The table has 1 rows; add one with edit_rows, or pass the whole table as an array to set_answers.", details: { collection: "grid", index: 5, rows: 1 } });
+    expect(missing).toMatchObject({
+      code: "no-such-row",
+      hint: "The table has 1 rows; add one with edit_rows, or pass the whole table as an array to set_answers.",
+      details: { collection: "grid", index: 5, rows: 1 }
+    });
     expect(removeRow).not.toHaveBeenCalled();
     const notTable = await setup.refused("edit_rows", { collection: "name", action: "add" });
-    expect(notTable).toMatchObject({ code: "not-a-table", hint: "edit_rows takes a field of kind 'collection'; write this field with set_answers.", details: { path: "name", kind: "text" } });
+    expect(notTable).toMatchObject({
+      code: "not-a-table",
+      hint: "edit_rows takes a field of kind 'collection'; write this field with set_answers.",
+      details: { path: "name", kind: "text" }
+    });
     const unknown = await setup.refused("edit_rows", { collection: "gird", action: "add" });
     expect(unknown).toMatchObject({ code: "unknown-field", details: { suggestions: ["grid"] } });
     const badInput = await setup.refused("edit_rows", { collection: "grid", action: "remove" });
-    expect(badInput).toMatchObject({ code: "bad-input", details: { problems: [{ key: "index", expected: "required for action 'remove'" }] } });
+    expect(badInput).toMatchObject({
+      code: "bad-input",
+      details: { problems: [{ key: "index", expected: "required for action 'remove'" }] }
+    });
     const mixed = await setup.refused("edit_rows", { collection: "grid", action: "add", index: 0 });
     expect(mixed).toMatchObject({ code: "bad-input", details: { problems: [{ key: "index" }] } });
   });
@@ -455,8 +611,15 @@ describe("edit_rows", () => {
       })
     );
     const forced = await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0, force: true });
-    expect(forced).toMatchObject({ action: "remove", indexes: [0], removed: { when: null, amount: 12, category: null }, rows: { count: 0 } });
-    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual(["An assistant removed a row from Expenses"]);
+    expect(forced).toMatchObject({
+      action: "remove",
+      indexes: [0],
+      removed: { when: null, amount: 12, category: null },
+      rows: { count: 0 }
+    });
+    expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual([
+      "An assistant removed a row from Expenses"
+    ]);
     // A row the agent itself filled is removed without force.
     await setup.ok("edit_rows", { collection: "grid", action: "add", values: { amount: 3 } });
     const own = await setup.ok("edit_rows", { collection: "grid", action: "remove", index: 0 });
@@ -471,7 +634,10 @@ describe("edit_rows", () => {
     const nested = agentSetup(NESTED_FORM);
     await nested.ok("edit_rows", { collection: "orders", action: "add", values: { ref: "A" } });
     const inner = await nested.refused("edit_rows", { collection: "lines", action: "add" });
-    expect(inner).toMatchObject({ code: "not-writable", details: { reason: "unfillable", unfillableKind: "nested-rows" } });
+    expect(inner).toMatchObject({
+      code: "not-writable",
+      details: { reason: "unfillable", unfillableKind: "nested-rows" }
+    });
     const described = await nested.ok("describe_form");
     const lines = (described.fields as Row[]).find((field) => field.id === "lines");
     expect(lines).toMatchObject({ kind: "collection", writable: false, unfillableKind: "nested-rows" });
@@ -492,11 +658,17 @@ describe("edit_rows", () => {
 
 describe("the person's rows and caret survive the agent's table operations", () => {
   it("refuses a whole-table write with field-in-use while the person types in a cell of that table", async () => {
-    const setup = agentSetup(gridVariant({ minRows: 0, maxRows: 5, initialRows: 1 }), { host: { focusedValuePath: () => "grid[0].amount" } });
+    const setup = agentSetup(gridVariant({ minRows: 0, maxRows: 5, initialRows: 1 }), {
+      host: { focusedValuePath: () => "grid[0].amount" }
+    });
     personTypes(setup.runtime, { "grid[0].amount": 12 });
     const result = await setup.ok("set_answers", { answers: { grid: [{ amount: 99 }], name: "Ada" } });
     expect(writtenPaths(result)).toEqual(["name"]);
-    expect(refusedOf(result, "grid")).toMatchObject({ code: "field-in-use", message: "The person is typing in 'grid[0].amount' right now.", details: { path: "grid[0].amount" } });
+    expect(refusedOf(result, "grid")).toMatchObject({
+      code: "field-in-use",
+      message: "The person is typing in 'grid[0].amount' right now.",
+      details: { path: "grid[0].amount" }
+    });
     expect(setup.runtime.rows("grid").map((row) => row.amount)).toEqual([12]);
     const alone = await setup.refused("set_answers", { answers: { grid: [{ amount: 99 }] } });
     expect(alone.code).toBe("nothing-written");
@@ -511,7 +683,10 @@ describe("the person's rows and caret survive the agent's table operations", () 
     personTypes(reshaped.runtime, { "grid[0].amount": 12 });
     reshaped.runtime.removeRow("grid", 1);
     const afterReshape = await reshaped.refused("edit_rows", { collection: "grid", action: "remove", index: 0 });
-    expect(afterReshape).toMatchObject({ code: "person-data", details: { collection: "grid", index: 0, paths: ["grid[0].amount"] } });
+    expect(afterReshape).toMatchObject({
+      code: "person-data",
+      details: { collection: "grid", index: 0, paths: ["grid[0].amount"] }
+    });
     expect(reshaped.runtime.rows("grid").map((row) => row.amount)).toEqual([12]);
 
     // The agent's forced remove shifts the rows above it down by one: their marks follow.
@@ -557,7 +732,9 @@ describe("the person's rows and caret survive the agent's table operations", () 
       expect(writtenPaths(result)).toEqual(["name"]);
       expect(setup.runtime.formValues().name).toBe("Ada");
       expect(setup.host.calls.some((call) => call.method === "reveal")).toBe(true);
-      expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual(["An assistant filled 1 field"]);
+      expect(setup.host.calls.filter((call) => call.method === "announce").at(-1)?.args).toEqual([
+        "An assistant filled 1 field"
+      ]);
       const rows = await setup.ok("edit_rows", { collection: "grid", action: "add", values: { amount: 3 } });
       expect(rows.indexes).toEqual([1]);
       const undo = await setup.ok("undo_agent_changes");

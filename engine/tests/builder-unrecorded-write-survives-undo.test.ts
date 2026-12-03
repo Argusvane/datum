@@ -48,7 +48,11 @@ describe("an unrecorded write made after a whole-configuration step", () => {
     editor.undo();
     expect(tree.getConfiguration("email")).toEqual({ label: "Email", required: true, hint: "We never share it" });
     editor.redo();
-    expect(tree.getConfiguration("email")).toEqual({ label: "Email address", required: true, hint: "We never share it" });
+    expect(tree.getConfiguration("email")).toEqual({
+      label: "Email address",
+      required: true,
+      hint: "We never share it"
+    });
   });
 
   it("survives the Undo of a Save made over a component with no configuration at all", () => {

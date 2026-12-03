@@ -31,9 +31,14 @@ describe("the journey problem count's diagnostics are missing", { timeout: 20000
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const element = document.createElement("datum-form-builder");
     element.setAttribute("features", "-pdf");
-    element.definition = { ...sampleDefinition(), journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] } } as FormDefinition;
+    element.definition = {
+      ...sampleDefinition(),
+      journey: { journeys: [{ id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }] }] }
+    } as FormDefinition;
     const errors: Array<{ message: string; cause: unknown }> = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<{ message: string; cause: unknown }>).detail)
+    );
     document.body.append(element as DatumFormBuilderElement);
     await until(() => (element as DatumFormBuilderElement).journeyMode !== undefined);
     // Any change schedules the count; the first one finds the chunk gone.

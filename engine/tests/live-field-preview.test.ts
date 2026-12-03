@@ -23,9 +23,23 @@ function form(): ComponentNode {
     configuration: {},
     children: {
       content: [
-        { id: "name", type: "text", configuration: { label: "Full name", description: "As on your passport", required: true } },
+        {
+          id: "name",
+          type: "text",
+          configuration: { label: "Full name", description: "As on your passport", required: true }
+        },
         { id: "agree", type: "checkbox", configuration: { label: "I agree" } },
-        { id: "colour", type: "radio", configuration: { label: "Colour", options: [{ value: "r", label: "Red" }, { value: "g", label: "Green" }] } },
+        {
+          id: "colour",
+          type: "radio",
+          configuration: {
+            label: "Colour",
+            options: [
+              { value: "r", label: "Red" },
+              { value: "g", label: "Green" }
+            ]
+          }
+        },
         { id: "born", type: "date", configuration: { label: "Born" } },
         { id: "stars", type: "x-rating", configuration: { label: "Rating" } }
       ]
@@ -34,13 +48,20 @@ function form(): ComponentNode {
 }
 
 /** The form's fields as the presentation fold has them, by component id: what the PDF designer previews. */
-async function models(values: Record<string, unknown>, kinds?: Record<string, string>): Promise<Map<string, PresentationField>> {
+async function models(
+  values: Record<string, unknown>,
+  kinds?: Record<string, string>
+): Promise<Map<string, PresentationField>> {
   const runtime = new BuilderPreviewRuntime(form(), {});
   for (const [path, value] of Object.entries(values)) {
     runtime.setValue(path, value);
   }
   const output = await buildRuntimeRenderOutput(runtime, "readonly", {});
-  const tree = foldPresentation(output, { locale: "en", includeHidden: true, ...(kinds !== undefined ? { kinds } : {}) });
+  const tree = foldPresentation(output, {
+    locale: "en",
+    includeHidden: true,
+    ...(kinds !== undefined ? { kinds } : {})
+  });
   return new Map(tree.fields.map((field) => [field.model.id, field]));
 }
 
@@ -66,8 +87,12 @@ describe("renderFieldPreview", () => {
 
   it("draws a choice and a lone checkbox as answered, and a date in its parts", async () => {
     const byId = await models({ agree: true, colour: "g", born: "1990-04-02" });
-    expect(renderFieldPreview(byId.get("agree")!, "en").querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
-    const radios = [...renderFieldPreview(byId.get("colour")!, "en").querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(
+      renderFieldPreview(byId.get("agree")!, "en").querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked
+    ).toBe(true);
+    const radios = [
+      ...renderFieldPreview(byId.get("colour")!, "en").querySelectorAll<HTMLInputElement>('input[type="radio"]')
+    ];
     expect(radios.map((radio) => radio.checked)).toEqual([false, true]);
     const date = renderFieldPreview(byId.get("born")!, "en");
     const parts = [...date.querySelectorAll<HTMLInputElement>("input")].map((box) => box.value);
@@ -76,11 +101,19 @@ describe("renderFieldPreview", () => {
 
   it("draws with a binding's own adapter when given one, Datum's behind it", async () => {
     const byId = await models({ name: "Ada" });
-    const own: FieldAdapter = { kind: "field", name: "own-text", template: (state) => html`<output class="own">${state.value}</output>` };
+    const own: FieldAdapter = {
+      kind: "field",
+      name: "own-text",
+      template: (state) => html`<output class="own">${state.value}</output>`
+    };
     const binding = extendBinding(createDatumBinding(), { id: "own", components: { text: own } });
-    expect(renderFieldPreview(byId.get("name")!, "en", { binding }).querySelector("output.own")?.textContent).toBe("Ada");
+    expect(renderFieldPreview(byId.get("name")!, "en", { binding }).querySelector("output.own")?.textContent).toBe(
+      "Ada"
+    );
     // A type the binding leaves to Datum is Datum's.
-    expect(renderFieldPreview(byId.get("agree")!, "en", { binding }).querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(
+      renderFieldPreview(byId.get("agree")!, "en", { binding }).querySelector('input[type="checkbox"]')
+    ).not.toBeNull();
   });
 
   it("previews a type nothing draws as its label and its answer", async () => {
@@ -128,20 +161,37 @@ describe("a design-time canvas's own root (the presentation fold)", () => {
     const drawn = foldPresentation(output, { locale: "en", isKnownContainer: (type) => type === "x-sheet" });
     expect(drawn.nodes).toHaveLength(1);
     expect(drawn.nodes[0]).toMatchObject({ kind: "group", id: "sheet", type: "x-sheet" });
-    expect((drawn.nodes[0] as { slots: Array<{ slotId: string }> }).slots.map((slot) => slot.slotId)).toEqual(["body", "header"]);
+    expect((drawn.nodes[0] as { slots: Array<{ slotId: string }> }).slots.map((slot) => slot.slotId)).toEqual([
+      "body",
+      "header"
+    ]);
     // A form root, or a root of a type nobody draws, folds to its children as ever.
     expect(foldPresentation(output, { locale: "en" }).nodes).toEqual([]);
   });
 
   it("is drawn by its adapter in a mounted form", async () => {
-    const face: GroupAdapter = { kind: "group", name: "sheet", template: (state) => html`<div class="sheet">${state.slots.map((slot) => html`<section data-slot=${slot.slotId}>${slot.content}</section>`)}</div>` };
+    const face: GroupAdapter = {
+      kind: "group",
+      name: "sheet",
+      template: (state) =>
+        html`<div class="sheet">${state.slots.map((slot) => html`<section data-slot=${slot.slotId}>${slot.content}</section>`)}</div>`
+    };
     const binding = extendBinding(createDatumBinding(), { components: { "x-sheet": face } });
     const { mountLive, createDatumFeatures } = await import("../form-engine/render/live/renderer.js");
     const host = document.createElement("div");
     document.body.append(host);
-    const live = mountLive(host.attachShadow({ mode: "open" }), { runtime: new BuilderPreviewRuntime(tree(), {}), binding, mode: "readonly", features: createDatumFeatures() });
+    const live = mountLive(host.attachShadow({ mode: "open" }), {
+      runtime: new BuilderPreviewRuntime(tree(), {}),
+      binding,
+      mode: "readonly",
+      features: createDatumFeatures()
+    });
     await live.ready;
-    expect([...live.root.querySelectorAll("[data-container-id='sheet'] > .sheet > section")].map((section) => section.getAttribute("data-slot"))).toEqual(["body", "header"]);
+    expect(
+      [...live.root.querySelectorAll("[data-container-id='sheet'] > .sheet > section")].map((section) =>
+        section.getAttribute("data-slot")
+      )
+    ).toEqual(["body", "header"]);
     expect(live.adapterOf("sheet")).toMatchObject({ from: "binding", name: "sheet" });
     live.unmount();
     host.remove();

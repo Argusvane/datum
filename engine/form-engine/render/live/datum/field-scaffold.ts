@@ -11,7 +11,14 @@
  */
 import { html, ifDefined, nothing, type TemplateResult } from "../lit.js";
 import { noticesView } from "../notices.js";
-import { tooltipIdOf, type CharacterCount, type FieldEvents, type FieldState, type TextFieldState, type View } from "../contract.js";
+import {
+  tooltipIdOf,
+  type CharacterCount,
+  type FieldEvents,
+  type FieldState,
+  type TextFieldState,
+  type View
+} from "../contract.js";
 import { drawPart, normalizeParts, type DatumParts } from "./parts.js";
 
 // ── Options ────────────────────────────────────────────────────────────────────────────────
@@ -20,7 +27,12 @@ import { drawPart, normalizeParts, type DatumParts } from "./parts.js";
 export type FieldPart = "label" | "description" | "control" | "error";
 
 /** The engine's own order: the one a form with no `fieldOrder` is drawn in. */
-export const DEFAULT_FIELD_ORDER: readonly FieldPart[] = Object.freeze<FieldPart[]>(["label", "description", "control", "error"]);
+export const DEFAULT_FIELD_ORDER: readonly FieldPart[] = Object.freeze<FieldPart[]>([
+  "label",
+  "description",
+  "control",
+  "error"
+]);
 
 /**
  * The native-control choices a design system's markup differs in (design systems tell a
@@ -83,7 +95,10 @@ export interface DatumFieldOptions {
  * order): unknown names and repeats are dropped, and an order that does not name every part once
  * is `defaults` itself. The field's parts and a date's boxes are ordered this way.
  */
-export function normalizePartOrder<P extends string>(order: readonly string[] | undefined, defaults: readonly P[]): readonly P[] {
+export function normalizePartOrder<P extends string>(
+  order: readonly string[] | undefined,
+  defaults: readonly P[]
+): readonly P[] {
   if (!order) {
     return defaults;
   }
@@ -109,7 +124,10 @@ function normalizeControls(controls: Partial<DatumFieldControls> | undefined): R
   const rows = controls.textareaRows;
   return {
     number: controls.number === "number" ? "number" : "text",
-    textareaRows: typeof rows === "number" && Number.isFinite(rows) && rows > 0 ? Math.floor(rows) : DEFAULT_FIELD_CONTROLS.textareaRows,
+    textareaRows:
+      typeof rows === "number" && Number.isFinite(rows) && rows > 0
+        ? Math.floor(rows)
+        : DEFAULT_FIELD_CONTROLS.textareaRows,
     selectPlaceholder: controls.selectPlaceholder === "listed" ? "listed" : "hidden",
     selectChevron: controls.selectChevron === "drawn" ? "drawn" : "native",
     choiceState: controls.choiceState === "each" ? "each" : "group",
@@ -123,7 +141,11 @@ function normalizeControls(controls: Partial<DatumFieldControls> | undefined): R
 
 export function resolveFieldOptions(input: DatumFieldOptionsInput | undefined): DatumFieldOptions {
   const parts = normalizeParts(input?.parts);
-  return { controls: normalizeControls(input?.controls), fieldOrder: normalizeOrder(input?.fieldOrder), ...(parts ? { parts } : {}) };
+  return {
+    controls: normalizeControls(input?.controls),
+    fieldOrder: normalizeOrder(input?.fieldOrder),
+    ...(parts ? { parts } : {})
+  };
 }
 
 /** `order` with the error moved to stand just before the control: a choice group's order under `groupError: "afterLegend"`. */
@@ -165,7 +187,10 @@ export function fieldClassNames(state: FieldState, kind: string, base = "datum-f
 // ── ARIA ───────────────────────────────────────────────────────────────────────────────────
 
 /** The required and invalid states as ARIA states, per `controls.ariaStates`; an attribute left out is `undefined`. */
-export function ariaStates(state: FieldState, options: DatumFieldOptions): { invalid: string | undefined; required: string | undefined } {
+export function ariaStates(
+  state: FieldState,
+  options: DatumFieldOptions
+): { invalid: string | undefined; required: string | undefined } {
   const mode = options.controls.ariaStates;
   return {
     invalid: mode === "marked" ? String(state.invalid) : undefined,
@@ -224,13 +249,20 @@ export function marksView(state: FieldState, announced: boolean, parts?: Readonl
  * and the marker, and the mark follows outside the named span; without a mark the id stays on the
  * label element itself.
  */
-function namedContent(state: FieldState, announced: boolean, parts: Readonly<DatumParts> | undefined): { outerId: string | undefined; content: TemplateResult } {
+function namedContent(
+  state: FieldState,
+  announced: boolean,
+  parts: Readonly<DatumParts> | undefined
+): { outerId: string | undefined; content: TemplateResult } {
   const words = html`${state.label}${marksView(state, announced, parts)}`;
   const tip = tooltipTextOf(state);
   if (tip === undefined) {
     return { outerId: state.labelId, content: words };
   }
-  return { outerId: undefined, content: html`<span id=${state.labelId}>${words}</span>${tooltipMark(state, tip, parts)}` };
+  return {
+    outerId: undefined,
+    content: html`<span id=${state.labelId}>${words}</span>${tooltipMark(state, tip, parts)}`
+  };
 }
 
 function labelClass(state: FieldState): string {
@@ -251,7 +283,10 @@ export function legendView(state: FieldState, options?: Pick<DatumFieldOptions, 
 
 /** The field's hint, with the id the control's description names. */
 export function descriptionView(state: FieldState): View {
-  const hint = state.hint !== undefined && state.hintId !== undefined ? html`<span id=${state.hintId} class="datum-form__description">${state.hint}</span>` : nothing;
+  const hint =
+    state.hint !== undefined && state.hintId !== undefined
+      ? html`<span id=${state.hintId} class="datum-form__description">${state.hint}</span>`
+      : nothing;
   // A journey page's worked-out line, its own element under the id the control is described by.
   const workedOut =
     state.workedOut !== undefined && state.workedOutId !== undefined
@@ -294,17 +329,27 @@ export function countView(state: FieldState, count: CharacterCount | undefined):
  * A single-line box between its prefix and suffix, each affix decorative
  * (`aria-hidden`); the control alone when the field has neither.
  */
-export function affixedControl(prefix: string | undefined, suffix: string | undefined, control: TemplateResult): TemplateResult {
+export function affixedControl(
+  prefix: string | undefined,
+  suffix: string | undefined,
+  control: TemplateResult
+): TemplateResult {
   if (!prefix && !suffix) {
     return control;
   }
   const affix = (kind: "prefix" | "suffix", text: string | undefined): View =>
-    text ? html`<span class=${`datum-form__affix datum-form__affix--${kind}`} aria-hidden="true">${text}</span>` : nothing;
+    text
+      ? html`<span class=${`datum-form__affix datum-form__affix--${kind}`} aria-hidden="true">${text}</span>`
+      : nothing;
   return html`<span class="datum-form__control-group">${affix("prefix", prefix)}${control}${affix("suffix", suffix)}</span>`;
 }
 
 /** The field's four parts in `order`, then its notices (never errors, never in the summary). */
-export function assembleParts(parts: Readonly<Record<FieldPart, View>>, order: readonly FieldPart[], state: FieldState): TemplateResult {
+export function assembleParts(
+  parts: Readonly<Record<FieldPart, View>>,
+  order: readonly FieldPart[],
+  state: FieldState
+): TemplateResult {
   return html`${order.map((part) => parts[part])}${noticesView(state)}`;
 }
 
@@ -322,7 +367,11 @@ const settled = new WeakSet<EventTarget>();
  * the `blur` that follows commits only when no `change` just did, so a field left unedited still
  * runs the leave-field check (the form's `validateOn`) and one left after an edit runs it once.
  */
-export function leaveListeners(on: FieldEvents): { change: (event: Event) => void; blur: (event: Event) => void; focus: (event: Event) => void } {
+export function leaveListeners(on: FieldEvents): {
+  change: (event: Event) => void;
+  blur: (event: Event) => void;
+  focus: (event: Event) => void;
+} {
   return {
     change: (event) => {
       if (event.target) {

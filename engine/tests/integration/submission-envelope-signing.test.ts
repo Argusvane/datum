@@ -134,21 +134,45 @@ describe("signing by name and the signing format", () => {
   const passkey: SigningProvider = {
     id: "webauthn",
     sign: async (request) => [
-      { signature: `passkey(${request.canonical})`, algorithm: "webauthn-es256", signedAt: 7, participantId: request.participants[0]?.id ?? "submitter" }
+      {
+        signature: `passkey(${request.canonical})`,
+        algorithm: "webauthn-es256",
+        signedAt: 7,
+        participantId: request.participants[0]?.id ?? "submitter"
+      }
     ]
   };
 
   it("a plain mode signs when the call names a provider, and the request says which and what it covers", async () => {
     const seen: unknown[] = [];
-    const spy: SigningProvider = { id: "webauthn", sign: async (request) => { seen.push(request); return passkey.sign(request); } };
+    const spy: SigningProvider = {
+      id: "webauthn",
+      sign: async (request) => {
+        seen.push(request);
+        return passkey.sign(request);
+      }
+    };
     const runtime = baseRuntime({ signingProvider: stubSigner, signingProviders: [spy] });
-    const result = await runtime.submit("plain", clientCtx(), { signWith: "webauthn", trigger: { componentId: "send" } });
+    const result = await runtime.submit("plain", clientCtx(), {
+      signWith: "webauthn",
+      trigger: { componentId: "send" }
+    });
     expect(result.accepted).toBe(true);
     expect(result.signatures?.map((s) => s.algorithm)).toEqual(["webauthn-es256"]);
-    expect(result.signatures?.[0]?.format).toEqual({ scope: "envelope", placement: "embedded", digest: "sha-256", canonicalization: "jcs" });
+    expect(result.signatures?.[0]?.format).toEqual({
+      scope: "envelope",
+      placement: "embedded",
+      digest: "sha-256",
+      canonicalization: "jcs"
+    });
     expect(result.canonicalSubmission?.signatures).toHaveLength(1);
     expect(result.signed).toBeUndefined();
-    expect(seen[0]).toMatchObject({ modeId: "plain", signWith: "webauthn", trigger: { componentId: "send" }, format: { scope: "envelope", placement: "embedded" } });
+    expect(seen[0]).toMatchObject({
+      modeId: "plain",
+      signWith: "webauthn",
+      trigger: { componentId: "send" },
+      format: { scope: "envelope", placement: "embedded" }
+    });
     // The canonical the provider saw is the envelope without signatures, sorted.
     const { signatures: _s, ...unsigned } = result.canonicalSubmission!;
     expect((seen[0] as { canonical: string }).canonical).toBe(serializeCanonicalSubmission(unsigned));
@@ -169,7 +193,9 @@ describe("signing by name and the signing format", () => {
     const refusing: SigningProvider = {
       id: "refusing",
       sign: async () => {
-        throw Object.assign(new Error("No passkey or security key is registered to sign with."), { code: "NotAllowedError" });
+        throw Object.assign(new Error("No passkey or security key is registered to sign with."), {
+          code: "NotAllowedError"
+        });
       }
     };
     const runtime = baseRuntime({ signingProviders: [refusing] });
@@ -194,7 +220,9 @@ describe("signing by name and the signing format", () => {
     const missing = await runtime.submit("plain", clientCtx(), { signWith: "webauthn" });
     expect(missing.accepted).toBe(false);
     expect(runtime.errors()).toEqual(missing.errors);
-    expect(runtime.errors()[0]?.message).toBe('The submission could not be signed: no signing provider "webauthn" is registered.');
+    expect(runtime.errors()[0]?.message).toBe(
+      'The submission could not be signed: no signing provider "webauthn" is registered.'
+    );
 
     // The next validation is the pipeline's verdict again: the signing error is gone.
     await runtime.validate();
@@ -213,24 +241,55 @@ describe("signing by name and the signing format", () => {
 
   it("scopes the signed bytes and places the signatures as the format says, per runtime and per call", async () => {
     const seen: string[] = [];
-    const spy: SigningProvider = { id: "webauthn", sign: async (request) => { seen.push(request.canonical); return passkey.sign(request); } };
+    const spy: SigningProvider = {
+      id: "webauthn",
+      sign: async (request) => {
+        seen.push(request.canonical);
+        return passkey.sign(request);
+      }
+    };
     const runtime = baseRuntime({ signingProvider: spy, signing: { scope: "values", placement: "wrapper" } });
     const wrapped = await runtime.submit("signed", clientCtx());
     expect(wrapped.accepted).toBe(true);
     expect(wrapped.canonicalSubmission?.signatures).toBeUndefined();
-    expect(wrapped.signed).toMatchObject({ format: { scope: "values", placement: "wrapper", digest: "sha-256" }, payload: { submission: { locale: "en" } } });
-    expect(wrapped.signed?.signatures[0]?.format).toEqual({ scope: "values", placement: "wrapper", digest: "sha-256", canonicalization: "jcs" });
+    expect(wrapped.signed).toMatchObject({
+      format: { scope: "values", placement: "wrapper", digest: "sha-256" },
+      payload: { submission: { locale: "en" } }
+    });
+    expect(wrapped.signed?.signatures[0]?.format).toEqual({
+      scope: "values",
+      placement: "wrapper",
+      digest: "sha-256",
+      canonicalization: "jcs"
+    });
     expect(seen[0]).toBe(JSON.stringify(wrapped.canonicalSubmission!.submission.values));
     // Per call: the submission block, embedded.
-    const embedded = await runtime.submit("signed", clientCtx(), { signing: { scope: "submission", placement: "embedded" } });
+    const embedded = await runtime.submit("signed", clientCtx(), {
+      signing: { scope: "submission", placement: "embedded" }
+    });
     expect(embedded.signed).toBeUndefined();
-    expect(embedded.canonicalSubmission?.signatures?.[0]?.format).toEqual({ scope: "submission", placement: "embedded", digest: "sha-256", canonicalization: "jcs" });
+    expect(embedded.canonicalSubmission?.signatures?.[0]?.format).toEqual({
+      scope: "submission",
+      placement: "embedded",
+      digest: "sha-256",
+      canonicalization: "jcs"
+    });
     expect(seen[1]).toBe(JSON.stringify({ locale: "en", values: embedded.canonicalSubmission!.submission.values }));
     // Submission handlers see the wrapper document beside the envelope.
     const contexts: unknown[] = [];
     const handlers = new SubmissionHandlerRegistry();
-    handlers.register({ id: "h", version: "1.0.0", handle: (_submission, context) => { contexts.push(context); } });
-    const withHandler = baseRuntime({ signingProvider: spy, signing: { placement: "wrapper" }, submissionHandlerRegistry: handlers });
+    handlers.register({
+      id: "h",
+      version: "1.0.0",
+      handle: (_submission, context) => {
+        contexts.push(context);
+      }
+    });
+    const withHandler = baseRuntime({
+      signingProvider: spy,
+      signing: { placement: "wrapper" },
+      submissionHandlerRegistry: handlers
+    });
     await withHandler.submit("signed", clientCtx());
     expect(contexts[0]).toMatchObject({ modeId: "signed", formId: "f1", signed: { format: { placement: "wrapper" } } });
   });
@@ -252,7 +311,13 @@ describe("signing by name and the signing format", () => {
 
   it("signs the statement with the document and records it on each signature", async () => {
     const seen: Array<{ canonical: string; statement?: string }> = [];
-    const spy: SigningProvider = { id: "webauthn", sign: async (request) => { seen.push(request); return passkey.sign(request); } };
+    const spy: SigningProvider = {
+      id: "webauthn",
+      sign: async (request) => {
+        seen.push(request);
+        return passkey.sign(request);
+      }
+    };
     const statement = "I confirm these answers are true.";
     const runtime = baseRuntime({ signingProvider: spy, signing: { scope: "values", statement } });
     runtime.setValue("name", "Ada");
@@ -261,7 +326,12 @@ describe("signing by name and the signing format", () => {
     expect(seen[0]?.statement).toBe(statement);
     expect(seen[0]?.canonical).toBe(`{"document":{"name":"Ada"},"statement":${JSON.stringify(statement)}}`);
     expect(result.signatures?.[0]?.statement).toBe(statement);
-    expect(result.signatures?.[0]?.format).toEqual({ scope: "values", placement: "embedded", digest: "sha-256", canonicalization: "jcs" });
+    expect(result.signatures?.[0]?.format).toEqual({
+      scope: "values",
+      placement: "embedded",
+      digest: "sha-256",
+      canonicalization: "jcs"
+    });
     // A call's statement replaces the host's; an empty one clears it.
     await runtime.submit("signed", clientCtx(), { signing: { statement: "Other words." } });
     expect(seen[1]?.canonical).toContain('"statement":"Other words."');

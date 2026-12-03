@@ -24,7 +24,13 @@ import {
   type WasmValidationHost
 } from "@argusvane/datum-engine";
 
-import { createPluginPlatform, pluginComponents, plugins as sharedPlugins, withPluginDataSources, type DatumPluginRegistry } from "./plugins.js";
+import {
+  createPluginPlatform,
+  pluginComponents,
+  plugins as sharedPlugins,
+  withPluginDataSources,
+  type DatumPluginRegistry
+} from "./plugins.js";
 import { mergeComponentDefinitions } from "./standard-components.js";
 
 /** The one submission mode the embedded form runs: validate, no signing, no server stage. */
@@ -185,7 +191,8 @@ export function createFormRuntime(definition: FormDefinition, config: FormRuntim
     serverValidation: false
   });
   const plugins = runtimePlugins(config);
-  const dataSources = config.pluginDataSources === false ? config.dataSources : withPluginDataSources(config.dataSources, plugins);
+  const dataSources =
+    config.pluginDataSources === false ? config.dataSources : withPluginDataSources(config.dataSources, plugins);
   // The field-constraints stage reads the tree as the runtime will: a compiled
   // copy, every formula a tree, so a `requiredWhen` that does not parse counts as no rule here
   // as it does in the runtime, with the plugins' declared functions known to the parser. The
@@ -250,4 +257,3 @@ export function versionContextFor(definition: FormDefinition): SubmissionVersion
     }
   };
 }
-

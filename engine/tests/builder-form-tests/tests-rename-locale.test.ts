@@ -19,20 +19,33 @@ function renamed(source: string, from: string, to: string): string | undefined {
 describe("a renamed language in the scenarios", () => {
   it("rewrites the quoted code of a given locale and nothing else", () => {
     const source = block('test "french"', '  given locale = "fr"', '  set name = "fr"', '  expect name = "fr"');
-    expect(renamed(source, "fr", "fr-CA")).toBe(block('test "french"', '  given locale = "fr-CA"', '  set name = "fr"', '  expect name = "fr"'));
+    expect(renamed(source, "fr", "fr-CA")).toBe(
+      block('test "french"', '  given locale = "fr-CA"', '  set name = "fr"', '  expect name = "fr"')
+    );
   });
 
   it("keeps single quotes", () => {
-    expect(renamed(block('test "t"', "  given locale = 'fr'", "  submit"), "fr", "fr-CA")).toBe(block('test "t"', "  given locale = 'fr-CA'", "  submit"));
+    expect(renamed(block('test "t"', "  given locale = 'fr'", "  submit"), "fr", "fr-CA")).toBe(
+      block('test "t"', "  given locale = 'fr-CA'", "  submit")
+    );
   });
 
   it("leaves a scenario that sets another language, and a comment that mentions the code", () => {
-    const source = block('test "t"', "  # given locale = \"fr\"", '  given locale = "de"', "  submit");
+    const source = block('test "t"', '  # given locale = "fr"', '  given locale = "de"', "  submit");
     expect(renamed(source, "fr", "fr-CA")).toBeUndefined();
   });
 
   it("rewrites every scenario that names it and reports no change when none does", () => {
-    const next = renameLocaleInTests(tests(block('test "a"', '  given locale = "fr"', "  submit"), block('test "b"', "  submit"), block('test "c"', '  given locale = "fr"', "  submit")), "fr", "fr-CA", []);
+    const next = renameLocaleInTests(
+      tests(
+        block('test "a"', '  given locale = "fr"', "  submit"),
+        block('test "b"', "  submit"),
+        block('test "c"', '  given locale = "fr"', "  submit")
+      ),
+      "fr",
+      "fr-CA",
+      []
+    );
     expect(next?.scenarios.map((entry) => entry.source.includes("fr-CA"))).toEqual([true, false, true]);
     expect(renameLocaleInTests(tests(block('test "b"', "  submit")), "fr", "fr-CA", [])).toBeUndefined();
   });
@@ -43,7 +56,11 @@ describe("a renamed language in the scenarios", () => {
   });
 
   it("counts the scenarios that set a language", () => {
-    const block1 = tests(block('test "a"', '  given locale = "fr"', "  submit"), block('test "b"', "  submit"), block('test "c"', '  given locale = "fr"', "  submit"));
+    const block1 = tests(
+      block('test "a"', '  given locale = "fr"', "  submit"),
+      block('test "b"', "  submit"),
+      block('test "c"', '  given locale = "fr"', "  submit")
+    );
     expect(testsNamingLocale(block1, "fr")).toBe(2);
     expect(testsNamingLocale(block1, "de")).toBe(0);
     expect(testsNamingLocale(undefined, "fr")).toBe(0);

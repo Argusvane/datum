@@ -68,7 +68,8 @@ export type SimulatedItems = DataSourceResult["items"];
  * The catalog's declared default, as written (a key present only when the configuration
  * declares it): journeys `defaultJourneyId` and `opensAs`, PDF layouts `defaultLayoutId`.
  */
-export type CatalogDefaults = Partial<Pick<JourneyConfiguration, "defaultJourneyId" | "opensAs">> & Partial<Pick<PdfConfiguration, "defaultLayoutId">>;
+export type CatalogDefaults = Partial<Pick<JourneyConfiguration, "defaultJourneyId" | "opensAs">> &
+  Partial<Pick<PdfConfiguration, "defaultLayoutId">>;
 
 /** What {@link OutsideJournal.captureCatalog} reads before a catalog action, for its inverse. */
 export interface CatalogCapture {
@@ -169,7 +170,11 @@ export type OutsideEntryInput =
   | { kind: "catalog"; side: CatalogSide; action: CatalogAction; id: string; before: CatalogCapture; stepped?: number }
   | ({ kind: "removed"; stepped?: number } & RemovalCapture)
   | { kind: "layout-steps"; layoutId: string; steps: number }
-  | { kind: "settings"; trySubmission?: { before: TrySubmissionSettings }; sources?: Array<{ sourceId: string; before: SimulatedItems | undefined }> }
+  | {
+      kind: "settings";
+      trySubmission?: { before: TrySubmissionSettings };
+      sources?: Array<{ sourceId: string; before: SimulatedItems | undefined }>;
+    }
   | { kind: "identity"; before: FormIdentity | undefined }
   | { kind: "save"; revision: number };
 
@@ -274,7 +279,11 @@ function copy<T>(value: T): T {
 function declaredDefaults(side: CatalogSide, configuration: CatalogDefaults | undefined): CatalogDefaults {
   const out: Record<string, unknown> = {};
   for (const key of DEFAULT_KEYS[side]) {
-    if (configuration !== undefined && Object.prototype.hasOwnProperty.call(configuration, key) && configuration[key] !== undefined) {
+    if (
+      configuration !== undefined &&
+      Object.prototype.hasOwnProperty.call(configuration, key) &&
+      configuration[key] !== undefined
+    ) {
       out[key] = configuration[key];
     }
   }
@@ -309,7 +318,9 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
   };
 
   /** The side's documents as the catalog holds them, with the declared default; undefined when the designer is not ready. */
-  const catalogOf = (side: CatalogSide): { docs: Array<Journey | PdfLayoutDocument>; configuration: Record<string, unknown> } | undefined => {
+  const catalogOf = (
+    side: CatalogSide
+  ): { docs: Array<Journey | PdfLayoutDocument>; configuration: Record<string, unknown> } | undefined => {
     if (side === "journeys") {
       const actions = journeyActions();
       if (actions === undefined) {
@@ -336,7 +347,10 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       return declaredDefaults(side, catalog.configuration as CatalogDefaults);
     }
     if (action === "move") {
-      return { order: catalog.docs.map((doc) => doc.id), defaults: declaredDefaults(side, catalog.configuration as CatalogDefaults) };
+      return {
+        order: catalog.docs.map((doc) => doc.id),
+        defaults: declaredDefaults(side, catalog.configuration as CatalogDefaults)
+      };
     }
     const doc = catalog.docs.find((entry) => entry.id === id);
     return doc === undefined ? null : copy(doc);
@@ -479,7 +493,10 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
               kept = true;
               continue;
             }
-            controller.setSimulatedDataSource(source.sourceId, source.before === undefined ? undefined : copy(source.before));
+            controller.setSimulatedDataSource(
+              source.sourceId,
+              source.before === undefined ? undefined : copy(source.before)
+            );
           }
           if (entry.trySubmission !== undefined) {
             if (stableJsonOrEmpty(controller.trySubmission()) !== stableJsonOrEmpty(entry.trySubmission.after)) {
@@ -507,7 +524,10 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           return "unavailable";
         }
         const open = side.openId() === entry.layoutId ? side.controller() : undefined;
-        if (!catalog.docs.some((doc) => doc.id === entry.layoutId) || (open !== undefined && open !== follower.controller)) {
+        if (
+          !catalog.docs.some((doc) => doc.id === entry.layoutId) ||
+          (open !== undefined && open !== follower.controller)
+        ) {
           markLayoutGone(entry.layoutId);
           return "history-gone";
         }
@@ -526,7 +546,10 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         }
         const docs = [...catalog.docs];
         docs.splice(clampIndex(entry.index, docs.length), 0, copy(entry.json));
-        const next: Record<string, unknown> = { ...catalog.configuration, [entry.side === "journeys" ? "journeys" : "layouts"]: docs };
+        const next: Record<string, unknown> = {
+          ...catalog.configuration,
+          [entry.side === "journeys" ? "journeys" : "layouts"]: docs
+        };
         // The default the removal changed comes back only while the catalog still declares what
         // the removal left; a default the person chose since stays theirs, and the entry says so.
         // A removal that left the default as it was puts nothing back over the current one.
@@ -536,7 +559,9 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           putDefaults(entry.side, next, entry.defaults);
         }
         apply(entry.side, next, entry.id);
-        return untouched || stableJsonOrEmpty(entry.defaults) === stableJsonOrEmpty(entry.leftDefaults) ? undefined : "person-edited";
+        return untouched || stableJsonOrEmpty(entry.defaults) === stableJsonOrEmpty(entry.leftDefaults)
+          ? undefined
+          : "person-edited";
       }
       case "catalog": {
         const catalog = catalogOf(entry.side);
@@ -558,7 +583,10 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             // removal is one: see the file comment). A default that names the document goes back to
             // what was declared before the act; any other default is left as it stands.
             const key = entry.side === "journeys" ? "journeys" : "layouts";
-            const next: Record<string, unknown> = { ...catalog.configuration, [key]: catalog.docs.filter((doc) => doc.id !== entry.id) };
+            const next: Record<string, unknown> = {
+              ...catalog.configuration,
+              [key]: catalog.docs.filter((doc) => doc.id !== entry.id)
+            };
             if (DEFAULT_KEYS[entry.side].some((name) => catalog.configuration[name] === entry.id)) {
               putDefaults(entry.side, next, entry.before.defaults);
             }
@@ -651,7 +679,15 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       let entry: OutsideEntry;
       switch (input.kind) {
         case "catalog": {
-          entry = { ...stamps, kind: "catalog", side: input.side, action: input.action, id: input.id, before: copy(input.before), left: probe(input.side, input.action, input.id) };
+          entry = {
+            ...stamps,
+            kind: "catalog",
+            side: input.side,
+            action: input.action,
+            id: input.id,
+            before: copy(input.before),
+            left: probe(input.side, input.action, input.id)
+          };
           break;
         }
         case "removed": {
@@ -664,7 +700,9 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
             json: copy(input.json),
             index: input.index,
             defaults: copy(input.defaults),
-            ...(after !== undefined ? { leftDefaults: declaredDefaults(input.side, after.configuration as CatalogDefaults) } : {})
+            ...(after !== undefined
+              ? { leftDefaults: declaredDefaults(input.side, after.configuration as CatalogDefaults) }
+              : {})
           };
           if (input.side === "pdf") {
             markLayoutGone(input.id);
@@ -678,7 +716,10 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
           const controller = scope.controller;
           const settings: SettingsEntry = { ...stamps, kind: "settings" };
           if (input.trySubmission !== undefined) {
-            settings.trySubmission = { before: copy(input.trySubmission.before), after: copy(controller.trySubmission()) };
+            settings.trySubmission = {
+              before: copy(input.trySubmission.before),
+              after: copy(controller.trySubmission())
+            };
           }
           if (input.sources !== undefined) {
             settings.sources = input.sources.map((source) => ({
@@ -700,7 +741,12 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       memory.outside.push(entry);
       while (memory.outside.length > OUTSIDE_JOURNAL_CAP) {
         const dropped = memory.outside.shift() as OutsideEntry;
-        if (dropped.token !== undefined && memory.session !== undefined && dropped.token === memory.session.token && journalReverses(dropped)) {
+        if (
+          dropped.token !== undefined &&
+          memory.session !== undefined &&
+          dropped.token === memory.session.token &&
+          journalReverses(dropped)
+        ) {
           memory.session.dropped += 1;
         }
       }
@@ -791,7 +837,13 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
       if (index < 0) {
         return undefined;
       }
-      return { side, id, json: copy(catalog.docs[index] as Journey | PdfLayoutDocument), index, defaults: declaredDefaults(side, catalog.configuration as CatalogDefaults) };
+      return {
+        side,
+        id,
+        json: copy(catalog.docs[index] as Journey | PdfLayoutDocument),
+        index,
+        defaults: declaredDefaults(side, catalog.configuration as CatalogDefaults)
+      };
     },
 
     followLayout(layoutId, controller) {
@@ -807,7 +859,13 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         markLayoutGone(layoutId);
       }
       memory.layoutTop.set(layoutId, 0);
-      const follower: LayoutFollower = { controller, ceiling: 0, gone: false, mark: controller.undoMark(), off: () => undefined };
+      const follower: LayoutFollower = {
+        controller,
+        ceiling: 0,
+        gone: false,
+        mark: controller.undoMark(),
+        off: () => undefined
+      };
       const offMutation = controller.on("mutation", (event) => {
         const mark = controller.undoMark();
         // A write with no entry, or a part the entry atop took in, moves nothing.

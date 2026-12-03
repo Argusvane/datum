@@ -39,6 +39,8 @@ export function createHeading(lit: Lit): (level: number, props: HeadingProps, co
           return html`<h6 id=${id} class="datum-fluent-heading" tabindex=${tabindex} data-journey-heading=${journey}>${content}</h6>`;
       }
     })();
-    return props.size === undefined ? html`<fluent-text weight="semibold" block>${inner}</fluent-text>` : html`<fluent-text size=${props.size} weight="semibold" block>${inner}</fluent-text>`;
+    return props.size === undefined
+      ? html`<fluent-text weight="semibold" block>${inner}</fluent-text>`
+      : html`<fluent-text size=${props.size} weight="semibold" block>${inner}</fluent-text>`;
   };
 }

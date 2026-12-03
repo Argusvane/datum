@@ -62,7 +62,11 @@ function simpleTerm(expression: Expression): SimpleTerm | undefined {
     expression.right.kind === "literal"
   ) {
     const literal = expression.right.value;
-    return { path: expression.left.path, comparator: expression.operator, value: literal === null ? "null" : String(literal) };
+    return {
+      path: expression.left.path,
+      comparator: expression.operator,
+      value: literal === null ? "null" : String(literal)
+    };
   }
   return undefined;
 }
@@ -102,7 +106,10 @@ function simpleRows(expression: Expression): { join: "and" | "or"; rows: SimpleT
  * `undefined` for a condition the engine cannot evaluate at all (a formula that does not
  * parse, a misspelt tree), which a caller words itself ("a condition that never holds").
  */
-export function conditionTerms(condition: unknown, labelOf: (path: string) => string | undefined): ConditionTerms | undefined {
+export function conditionTerms(
+  condition: unknown,
+  labelOf: (path: string) => string | undefined
+): ConditionTerms | undefined {
   const expression = ruleExpression(condition);
   if (expression === undefined || !isEvaluableExpression(expression)) {
     return undefined;
@@ -115,7 +122,10 @@ export function conditionTerms(condition: unknown, labelOf: (path: string) => st
     join: simple.join,
     terms: simple.rows.map((row) => ({
       subject: labelOf(row.path) ?? row.path,
-      test: row.comparator === "isTrue" || row.comparator === "isFalse" ? COMPARATOR_WORDS[row.comparator] : `${COMPARATOR_WORDS[row.comparator]} “${row.value}”`
+      test:
+        row.comparator === "isTrue" || row.comparator === "isFalse"
+          ? COMPARATOR_WORDS[row.comparator]
+          : `${COMPARATOR_WORDS[row.comparator]} “${row.value}”`
     }))
   };
 }
@@ -129,7 +139,10 @@ export function conditionTermText(term: { subject: string; test: string }): stri
  * `condition` in words, the terms of {@link conditionTerms} joined; `undefined` for a condition
  * the engine cannot evaluate.
  */
-export function conditionInWords(condition: unknown, labelOf: (path: string) => string | undefined): string | undefined {
+export function conditionInWords(
+  condition: unknown,
+  labelOf: (path: string) => string | undefined
+): string | undefined {
   const said = conditionTerms(condition, labelOf);
   return said?.terms.map(conditionTermText).join(said.join === "and" ? " and " : " or ");
 }

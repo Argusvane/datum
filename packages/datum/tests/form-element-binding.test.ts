@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/form.js";
-import { bindings, composeDatumOptions, createDatumBinding, type DatumFormElement, type LiveBinding } from "../src/form.js";
+import {
+  bindings,
+  composeDatumOptions,
+  createDatumBinding,
+  type DatumFormElement,
+  type LiveBinding
+} from "../src/form.js";
 
 import { sampleDefinition, until } from "./helpers.js";
 
@@ -61,7 +67,9 @@ describe("bindings.register", () => {
     const second = named("wc-registry-a");
     bindings.register([second, named("wc-registry-b")]);
     expect(bindings.get("wc-registry-a")).toBe(second);
-    expect(bindings.list().map((binding) => binding.id)).toEqual(expect.arrayContaining(["wc-registry-a", "wc-registry-b"]));
+    expect(bindings.list().map((binding) => binding.id)).toEqual(
+      expect.arrayContaining(["wc-registry-a", "wc-registry-b"])
+    );
     bindings.register(named("datum"));
     expect(bindings.get("datum")).toBeUndefined();
   });
@@ -127,7 +135,10 @@ describe("<datum-form> binding", () => {
   });
 
   it("draws with a restyled Datum binding made from the bundle's createDatumBinding", async () => {
-    const options = composeDatumOptions({ id: "wc-acme", label: "Acme", tokens: { "color-accent": "#00539b" } }, { formClass: "acme-form" });
+    const options = composeDatumOptions(
+      { id: "wc-acme", label: "Acme", tokens: { "color-accent": "#00539b" } },
+      { formClass: "acme-form" }
+    );
     const acme = createDatumBinding(options);
     expect(acme.id).toBe("wc-acme");
     expect(String(acme.css)).toContain("#00539b");

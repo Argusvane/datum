@@ -75,4 +75,8 @@ export const AGENT_EN = {
 } as const;
 
 /** The builder lookups widened with {@link AGENT_EN}; `agentWords` widens a `BuilderWords` the same way. */
-export const { builderText: agentText, builderPlural: agentPlural, areaWords: agentWords } = /* @__PURE__ */ areaText(AGENT_EN);
+export const {
+  builderText: agentText,
+  builderPlural: agentPlural,
+  areaWords: agentWords
+} = /* @__PURE__ */ areaText(AGENT_EN);

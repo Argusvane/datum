@@ -38,5 +38,9 @@ export interface Profile {
   /** The JSON body of a check (the validate route). */
   checkBody(target: EndpointTarget, parts: CheckParts): string;
   /** The JSON body of a submission (the receive route). */
-  submitBody(target: EndpointTarget, parts: CheckParts, deliver?: (envelope: Record<string, unknown>) => unknown): string;
+  submitBody(
+    target: EndpointTarget,
+    parts: CheckParts,
+    deliver?: (envelope: Record<string, unknown>) => unknown
+  ): string;
 }

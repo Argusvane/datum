@@ -47,9 +47,20 @@ export interface PrintFixture {
   };
 }
 
-const LOCALES = { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] };
+const LOCALES = {
+  defaultLocale: "en",
+  supportedLocales: [
+    { code: "en", label: "English" },
+    { code: "fr", label: "Français" }
+  ]
+};
 
-function form(id: string, title: string, children: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
+function form(
+  id: string,
+  title: string,
+  children: ComponentNode[],
+  extra: Partial<FormDefinition> = {}
+): FormDefinition {
   return {
     id,
     version: "1",
@@ -60,11 +71,22 @@ function form(id: string, title: string, children: ComponentNode[], extra: Parti
   } as FormDefinition;
 }
 
-const text = (id: string, label: string, configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type: "text", configuration: { label, ...configuration } });
+const text = (id: string, label: string, configuration: Record<string, unknown> = {}): ComponentNode => ({
+  id,
+  type: "text",
+  configuration: { label, ...configuration }
+});
 const radios = (id: string, label: string, options: Array<[string, string, string?]>): ComponentNode => ({
   id,
   type: "radio",
-  configuration: { label, options: options.map(([value, optionLabel, description]) => ({ value, label: optionLabel, ...(description ? { description } : {}) })) }
+  configuration: {
+    label,
+    options: options.map(([value, optionLabel, description]) => ({
+      value,
+      label: optionLabel,
+      ...(description ? { description } : {})
+    }))
+  }
 });
 
 // ── overlap ───────────────────────────────────────────────────────────────────────────────────
@@ -73,10 +95,15 @@ function overlap(): PrintFixture {
   const sections: ComponentNode[] = Array.from({ length: 6 }, (_, s) => ({
     id: `section${s + 1}`,
     type: "fieldset",
-    configuration: { label: `Section ${s + 1}: household member details`, description: "Answer for the person named first on the lease." },
+    configuration: {
+      label: `Section ${s + 1}: household member details`,
+      description: "Answer for the person named first on the lease."
+    },
     children: {
       content: [
-        text(`given${s + 1}`, `Given name of member ${s + 1}`, { description: "As it appears on a government-issued identity document" }),
+        text(`given${s + 1}`, `Given name of member ${s + 1}`, {
+          description: "As it appears on a government-issued identity document"
+        }),
         text(`family${s + 1}`, `Family name of member ${s + 1}`),
         radios(`status${s + 1}`, `Residency status of member ${s + 1}`, [
           ["citizen", "Citizen", "Born or naturalized in the country"],
@@ -94,7 +121,12 @@ function overlap(): PrintFixture {
   }));
   const answers: Array<readonly [string, unknown]> = [];
   for (let s = 1; s <= 6; s += 1) {
-    answers.push([`given${s}`, `Givenname${s}`], [`family${s}`, `Familyname${s}`], [`status${s}`, s % 2 === 0 ? "resident" : "citizen"], [`phone${s}`, `613555010${s}`]);
+    answers.push(
+      [`given${s}`, `Givenname${s}`],
+      [`family${s}`, `Familyname${s}`],
+      [`status${s}`, s % 2 === 0 ? "resident" : "citizen"],
+      [`phone${s}`, `613555010${s}`]
+    );
   }
   return {
     id: "overlap",
@@ -103,7 +135,14 @@ function overlap(): PrintFixture {
     answers,
     sizes: ["A4", "letter"],
     expect: {
-      text: ["Household application", "Section 6: household member details", "Givenname1", "Familyname6", "+16135550106", "Permanent resident"],
+      text: [
+        "Household application",
+        "Section 6: household member details",
+        "Givenname1",
+        "Familyname6",
+        "+16135550106",
+        "Permanent resident"
+      ],
       blankText: ["Given name of member 6", "Other status", "Telephone number of member 3"],
       answersOnly: ["Givenname1", "Familyname6"],
       together: Array.from({ length: 6 }, (_, s) => [`Given name of member ${s + 1}`, `Givenname${s + 1}`] as const)
@@ -119,7 +158,11 @@ function dates(): PrintFixture {
     bugClass: "missing or clipped date answers",
     definition: form("dates", "Key dates", [
       { id: "born", type: "date", configuration: { label: "Date of birth" } },
-      { id: "arrived", type: "date", configuration: { label: "Date you arrived", description: "The day you first entered the country" } },
+      {
+        id: "arrived",
+        type: "date",
+        configuration: { label: "Date you arrived", description: "The day you first entered the country" }
+      },
       { id: "ends", type: "date", configuration: { label: "Lease end date" } },
       { id: "unknown", type: "date", configuration: { label: "Date of the last inspection" } },
       {
@@ -140,7 +183,14 @@ function dates(): PrintFixture {
       ["visits[1].why", "Repairs"]
     ],
     expect: {
-      text: ["September 9, 1999", "March 15, 2026", "December 31, 2026", "November 30, 2025", "January 2, 2026", "Not answered"],
+      text: [
+        "September 9, 1999",
+        "March 15, 2026",
+        "December 31, 2026",
+        "November 30, 2025",
+        "January 2, 2026",
+        "Not answered"
+      ],
       blankText: ["Date of birth", "Month", "Day", "Year", "Date of the last inspection"],
       answersOnly: ["September 9, 1999", "December 31, 2026"],
       // The boxes' values (the month as its name, the day and the year apart), and the grid's cells as the one worded line.
@@ -158,8 +208,10 @@ function dates(): PrintFixture {
 const PARAGRAPH =
   "The ceiling in the second bedroom has leaked every time it rained since the spring, and the landlord was told in writing on three occasions. Water now runs down the inside of the north wall and the plaster has started to come away near the window frame.";
 /** 95 characters with no break opportunity: a URL pasted into a box. */
-export const UNBROKEN = "https://example.org/a/very/long/path/that/never/stops/for/a/space/or/a/hyphen/anywhere/at/all1";
-const WIDE = "Unit 4B, 1234 Very Long Street Name Boulevard, Southwest Industrial and Residential District, Municipality of the Greater Example Region";
+export const UNBROKEN =
+  "https://example.org/a/very/long/path/that/never/stops/for/a/space/or/a/hyphen/anywhere/at/all1";
+const WIDE =
+  "Unit 4B, 1234 Very Long Street Name Boulevard, Southwest Industrial and Residential District, Municipality of the Greater Example Region";
 
 function longText(): PrintFixture {
   return {
@@ -200,7 +252,17 @@ function readonly(): PrintFixture {
         ["email", "Email"]
       ]),
       { id: "agree", type: "checkbox", configuration: { label: "I confirm the information is true" } },
-      { id: "city", type: "select", configuration: { label: "City", options: [{ value: "ott", label: "Ottawa" }, { value: "tor", label: "Toronto" }] } }
+      {
+        id: "city",
+        type: "select",
+        configuration: {
+          label: "City",
+          options: [
+            { value: "ott", label: "Ottawa" },
+            { value: "tor", label: "Toronto" }
+          ]
+        }
+      }
     ]),
     mode: "readonly",
     answers: [
@@ -229,7 +291,10 @@ function grid(): PrintFixture {
       [`items[${r}].qty`, r + 1],
       [`items[${r}].price`, (r + 1) * 12.5],
       [`items[${r}].supplier`, `Supplier number ${r + 1} Incorporated`],
-      [`items[${r}].notes`, r === 3 ? "Back-ordered until the end of the month; call before the delivery is booked" : "In stock"]
+      [
+        `items[${r}].notes`,
+        r === 3 ? "Back-ordered until the end of the month; call before the delivery is booked" : "In stock"
+      ]
     );
   }
   return {
@@ -254,7 +319,17 @@ function grid(): PrintFixture {
     ]),
     answers,
     expect: {
-      text: ["Items ordered", "Quantity", "Unit price", "Supplier", "Notes", "Item 8 replacement part", "$100", "Supplier number 8 Incorporated", "call before the delivery is booked"],
+      text: [
+        "Items ordered",
+        "Quantity",
+        "Unit price",
+        "Supplier",
+        "Notes",
+        "Item 8 replacement part",
+        "$100",
+        "Supplier number 8 Incorporated",
+        "call before the delivery is booked"
+      ],
       blankText: ["Items ordered", "Quantity", "Unit price", "Supplier", "Notes"],
       answersOnly: ["Item 1 replacement part", "Supplier number 8 Incorporated"]
     }
@@ -271,7 +346,9 @@ function tabs(): PrintFixture {
       {
         id: "sections",
         type: "tabs",
-        configuration: { tabs: [{ id: "you", label: "About you" }, { id: "home", label: "Your home" }, { id: "work" }] },
+        configuration: {
+          tabs: [{ id: "you", label: "About you" }, { id: "home", label: "Your home" }, { id: "work" }]
+        },
         children: {
           you: [text("name", "Name")],
           home: [text("street", "Street")],
@@ -284,8 +361,18 @@ function tabs(): PrintFixture {
         configuration: {},
         children: {
           content: [
-            { id: "s1", type: "step", configuration: { label: "Eligibility" }, children: { content: [text("age", "Age")] } },
-            { id: "s2", type: "step", configuration: { label: "Declaration" }, children: { content: [text("sign", "Signed by")] } }
+            {
+              id: "s1",
+              type: "step",
+              configuration: { label: "Eligibility" },
+              children: { content: [text("age", "Age")] }
+            },
+            {
+              id: "s2",
+              type: "step",
+              configuration: { label: "Declaration" },
+              children: { content: [text("sign", "Signed by")] }
+            }
           ]
         }
       }
@@ -298,7 +385,17 @@ function tabs(): PrintFixture {
       ["sign", "A. Lovelace"]
     ],
     expect: {
-      text: ["About you", "Your home", "Tab 3", "Eligibility", "Declaration", "Ada", "12 Elm", "Analytical Engines Ltd", "A. Lovelace"],
+      text: [
+        "About you",
+        "Your home",
+        "Tab 3",
+        "Eligibility",
+        "Declaration",
+        "Ada",
+        "12 Elm",
+        "Analytical Engines Ltd",
+        "A. Lovelace"
+      ],
       blankText: ["About you", "Your home", "Tab 3", "Employer", "Declaration"],
       answersOnly: ["Analytical Engines Ltd"],
       order: ["About you", "Your home", "Tab 3", "Eligibility", "Declaration"]
@@ -333,10 +430,19 @@ function journey(): PrintFixture {
               name: "Claim",
               pages: [
                 // A step has no condition of its own: the step before it routes past it.
-                { id: "who", title: "Who is claiming", components: ["name", "kind"], routes: [{ when: 'kind = "new"', to: "detour" }] },
+                {
+                  id: "who",
+                  title: "Who is claiming",
+                  components: ["name", "kind"],
+                  routes: [{ when: 'kind = "new"', to: "detour" }]
+                },
                 { id: "renewal", title: "Your last claim", components: ["previous"], routes: [{ to: "pay" }] },
                 { id: "detour", title: "Off the path", components: ["never"] },
-                { id: "pay", title: "Getting paid", components: [{ id: "ref", type: "journey-field", configuration: { componentId: "bank" } }] }
+                {
+                  id: "pay",
+                  title: "Getting paid",
+                  components: [{ id: "ref", type: "journey-field", configuration: { componentId: "bank" } }]
+                }
               ]
             }
           ]
@@ -368,7 +474,10 @@ function translated(): PrintFixture {
       form: { title: t("Dates clés", "Key dates") },
       components: {
         born: { label: t("Date de naissance", "Date of birth") },
-        arrived: { label: t("Date d’arrivée", "Date you arrived"), description: t("Le jour de votre première entrée au pays", "The day you first entered the country") },
+        arrived: {
+          label: t("Date d’arrivée", "Date you arrived"),
+          description: t("Le jour de votre première entrée au pays", "The day you first entered the country")
+        },
         ends: { label: t("Fin du bail", "Lease end date") },
         unknown: { label: t("Date de la dernière inspection", "Date of the last inspection") },
         visits: { label: t("Visites", "Visits") },
@@ -395,7 +504,16 @@ function translated(): PrintFixture {
     definition: { ...base.definition, translations },
     locale: "fr",
     expect: {
-      text: ["Dates clés", "9 septembre 1999", "31 décembre 2026", "30 novembre 2025", "Aucune réponse", "Page 1 de 1", "Visites", "Motif"],
+      text: [
+        "Dates clés",
+        "9 septembre 1999",
+        "31 décembre 2026",
+        "30 novembre 2025",
+        "Aucune réponse",
+        "Page 1 de 1",
+        "Visites",
+        "Motif"
+      ],
       blankText: ["Date de naissance", "Jour", "Mois", "Année", "Page 1 de 1"],
       answersOnly: ["9 septembre 1999"],
       filledText: ["septembre", "9", "1999", "décembre", "31", "2026", "30 novembre 2025", "2 janvier 2026"],
@@ -411,12 +529,18 @@ function looks(): PrintFixture {
     id: `panel-${look}`,
     type: "panel",
     configuration: { label, cssClass: `panel-${look}` },
-    children: { content: [text(`${look}-first`, `${label} first answer`), text(`${look}-second`, `${label} second answer`)] }
+    children: {
+      content: [text(`${look}-first`, `${label} first answer`), text(`${look}-second`, `${label} second answer`)]
+    }
   });
   return {
     id: "looks",
     bugClass: "a panel's look lost on paper",
-    definition: form("looks", "Looks on paper", [panel("outlined", "Outlined box"), panel("shaded", "Shaded box"), panel("card", "Card box")]),
+    definition: form("looks", "Looks on paper", [
+      panel("outlined", "Outlined box"),
+      panel("shaded", "Shaded box"),
+      panel("card", "Card box")
+    ]),
     answers: [
       ["outlined-first", "Outlinedone"],
       ["shaded-first", "Shadedone"],

@@ -34,7 +34,10 @@ export interface StepsNavigationState {
  * and a current step belonging to another container (two `steps` containers on one form) does
  * not move this one.
  */
-export function activeStepId(container: ComponentNode, navigation: StepsNavigationState | undefined): string | undefined {
+export function activeStepId(
+  container: ComponentNode,
+  navigation: StepsNavigationState | undefined
+): string | undefined {
   const steps = stepNodesOf(container);
   const current = navigation?.currentStepId;
   if (current !== undefined && steps.some((step) => step.id === current)) {
@@ -46,7 +49,11 @@ export function activeStepId(container: ComponentNode, navigation: StepsNavigati
 export type StepStatus = "active" | "completed" | "visited" | "upcoming";
 
 /** A step's status against the navigation state, `active` for the step the container shows. */
-export function stepStatus(stepId: string, active: string | undefined, navigation: StepsNavigationState | undefined): StepStatus {
+export function stepStatus(
+  stepId: string,
+  active: string | undefined,
+  navigation: StepsNavigationState | undefined
+): StepStatus {
   if (stepId === active) {
     return "active";
   }

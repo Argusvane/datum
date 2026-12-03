@@ -18,9 +18,7 @@ import { evaluateExpression, type RuleEvaluationContext } from "../../rules/eval
 import type { PdfTextRun } from "./pdf-document.js";
 import { formatPdfPlainValue } from "./pdf-values.js";
 
-export type TemplateSegment =
-  | { kind: "text"; text: string }
-  | { kind: "token"; token: "pageNumber" | "pageCount" };
+export type TemplateSegment = { kind: "text"; text: string } | { kind: "token"; token: "pageNumber" | "pageCount" };
 
 export interface TemplateTextContext extends RuleEvaluationContext {
   /**
@@ -108,9 +106,7 @@ export function renderTemplateText(template: string, context: TemplateTextContex
 /** Segments as runs, tokens carrying their page-number fallback text. */
 export function templateSegmentsToRuns(segments: readonly TemplateSegment[]): PdfTextRun[] {
   return segments.map((segment) =>
-    segment.kind === "text"
-      ? { text: segment.text }
-      : { text: "#", token: segment.token }
+    segment.kind === "text" ? { text: segment.text } : { text: "#", token: segment.token }
   );
 }
 

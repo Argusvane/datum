@@ -37,18 +37,26 @@ export function loadTokenContract(file) {
 export function contractProblems(doc) {
   const problems = [];
   const from = doc?.generatedFrom;
-  if (!from || typeof from.package !== "string" || !from.package || typeof from.version !== "string" || !from.version) problems.push('"generatedFrom" must be { package, version }');
-  if (!Array.isArray(doc?.tokens) || doc.tokens.length === 0) problems.push('"tokens" must be a list of { name, unit }');
+  if (!from || typeof from.package !== "string" || !from.package || typeof from.version !== "string" || !from.version)
+    problems.push('"generatedFrom" must be { package, version }');
+  if (!Array.isArray(doc?.tokens) || doc.tokens.length === 0)
+    problems.push('"tokens" must be a list of { name, unit }');
   const seen = new Set();
   for (const entry of doc?.tokens ?? []) {
-    if (typeof entry?.name !== "string" || !NAME.test(entry.name)) problems.push(`token name ${JSON.stringify(entry?.name)} is not a custom property (--name)`);
+    if (typeof entry?.name !== "string" || !NAME.test(entry.name))
+      problems.push(`token name ${JSON.stringify(entry?.name)} is not a custom property (--name)`);
     else if (seen.has(entry.name)) problems.push(`token ${entry.name} is listed twice`);
     else seen.add(entry.name);
-    if (!UNITS.includes(entry?.unit)) problems.push(`token ${entry?.name}: unit ${JSON.stringify(entry?.unit)} is not one of ${UNITS.join(", ")}`);
+    if (!UNITS.includes(entry?.unit))
+      problems.push(`token ${entry?.name}: unit ${JSON.stringify(entry?.unit)} is not one of ${UNITS.join(", ")}`);
   }
   for (const entry of doc?.inferred ?? []) {
-    if (typeof entry?.name !== "string" || typeof entry?.reason !== "string" || !/^INFERRED/.test(entry.reason)) problems.push(`inferred entry ${JSON.stringify(entry?.name)} needs a "reason" that starts with INFERRED`);
-    if (entry?.unit !== undefined && !UNITS.includes(entry.unit)) problems.push(`inferred entry ${entry.name}: unit ${JSON.stringify(entry.unit)} is not one of ${UNITS.join(", ")}`);
+    if (typeof entry?.name !== "string" || typeof entry?.reason !== "string" || !/^INFERRED/.test(entry.reason))
+      problems.push(`inferred entry ${JSON.stringify(entry?.name)} needs a "reason" that starts with INFERRED`);
+    if (entry?.unit !== undefined && !UNITS.includes(entry.unit))
+      problems.push(
+        `inferred entry ${entry.name}: unit ${JSON.stringify(entry.unit)} is not one of ${UNITS.join(", ")}`
+      );
   }
   return problems;
 }
@@ -93,18 +101,22 @@ export function checkContract({ contract, sources, releaseCss }) {
   const listed = new Map(contract.tokens.map((entry) => [entry.name, entry]));
   for (const name of used) {
     // A custom property the binding's own CSS defines (the --datum-* family) is not the design system's.
-    if (!listed.has(name) && declared[name] !== undefined) problems.push(`${name} is read by the binding and declared by the release, but tokens.json does not list it`);
+    if (!listed.has(name) && declared[name] !== undefined)
+      problems.push(`${name} is read by the binding and declared by the release, but tokens.json does not list it`);
   }
   for (const entry of contract.tokens) {
     if (!used.has(entry.name)) problems.push(`${entry.name} is listed in tokens.json but nothing reads it`);
     const value = declared[entry.name];
     if (value === undefined) {
-      problems.push(`${entry.name} is not declared by the pinned release (${contract.generatedFrom.package}@${contract.generatedFrom.version})`);
+      problems.push(
+        `${entry.name} is not declared by the pinned release (${contract.generatedFrom.package}@${contract.generatedFrom.version})`
+      );
       continue;
     }
     if (entry.unit !== "any") {
       const actual = unitOf(resolved(value, declared));
-      if (actual !== entry.unit) problems.push(`${entry.name}: tokens.json says ${entry.unit}, the release's value "${value}" is ${actual}`);
+      if (actual !== entry.unit)
+        problems.push(`${entry.name}: tokens.json says ${entry.unit}, the release's value "${value}" is ${actual}`);
     }
   }
   return problems;
@@ -126,12 +138,25 @@ export function checkBindingTokens(pkg) {
   const file = join(pkg.dir, "tokens.json");
   if (!existsSync(file)) return { applicable: false, problems: [] };
   const contract = loadTokenContract(file);
-  const sources = ["src", "print", "pdf"].flatMap((folder) => files(join(pkg.dir, folder), (name) => /\.(ts|mjs|js|css)$/.test(name))).map((path) => readFileSync(path, "utf8"));
-  const packageDir = Object.keys(pkg.manifest?.devDependencies ?? {}).find((alias) => pkg.manifest.devDependencies[alias] === `npm:${contract.generatedFrom.package}@${contract.generatedFrom.version}`);
-  if (!packageDir) return { applicable: true, problems: [`package.json pins no alias for ${contract.generatedFrom.package}@${contract.generatedFrom.version} (the version tokens.json says it was generated from)`], contract };
+  const sources = ["src", "print", "pdf"]
+    .flatMap((folder) => files(join(pkg.dir, folder), (name) => /\.(ts|mjs|js|css)$/.test(name)))
+    .map((path) => readFileSync(path, "utf8"));
+  const packageDir = Object.keys(pkg.manifest?.devDependencies ?? {}).find(
+    (alias) =>
+      pkg.manifest.devDependencies[alias] === `npm:${contract.generatedFrom.package}@${contract.generatedFrom.version}`
+  );
+  if (!packageDir)
+    return {
+      applicable: true,
+      problems: [
+        `package.json pins no alias for ${contract.generatedFrom.package}@${contract.generatedFrom.version} (the version tokens.json says it was generated from)`
+      ],
+      contract
+    };
   const releaseRoot = join(pkg.dir, "node_modules", packageDir);
   const releaseCss = files(releaseRoot, (name) => name.endsWith(".css")).map((path) => readFileSync(path, "utf8"));
-  if (releaseCss.length === 0) return { applicable: true, problems: [`no CSS under ${releaseRoot}: run npm install in the package`], contract };
+  if (releaseCss.length === 0)
+    return { applicable: true, problems: [`no CSS under ${releaseRoot}: run npm install in the package`], contract };
   return { applicable: true, problems: checkContract({ contract, sources, releaseCss }), contract };
 }
 
@@ -144,9 +169,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const pkg = resolveBinding(process.argv[at + 1]);
     const result = checkBindingTokens(pkg);
     if (!result.applicable) {
-      console.log(`tokens ${pkg.id}: no tokens.json (the token contract is a pattern shown on GCDS; other bindings need not have one)`);
+      console.log(
+        `tokens ${pkg.id}: no tokens.json (the token contract is a pattern shown on GCDS; other bindings need not have one)`
+      );
     } else if (result.problems.length === 0) {
-      console.log(`tokens ${pkg.id}: ${result.contract.tokens.length} token(s) checked against ${result.contract.generatedFrom.package}@${result.contract.generatedFrom.version}`);
+      console.log(
+        `tokens ${pkg.id}: ${result.contract.tokens.length} token(s) checked against ${result.contract.generatedFrom.package}@${result.contract.generatedFrom.version}`
+      );
     } else {
       for (const problem of result.problems) console.log(`  FAIL ${problem}`);
       console.log(`tokens ${pkg.id}: ${result.problems.length} problem(s)`);

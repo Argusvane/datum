@@ -4,7 +4,14 @@
  * selection the drop changes.
  */
 import type { ComponentNode } from "../../core/schema/types.js";
-import { applyDropIntent, readDragPayload, toDropIntent, type BuilderDragPayload, type BuilderDropIntent, type DataTransferLike } from "../drag-drop/html5-drag-drop.js";
+import {
+  applyDropIntent,
+  readDragPayload,
+  toDropIntent,
+  type BuilderDragPayload,
+  type BuilderDropIntent,
+  type DataTransferLike
+} from "../drag-drop/html5-drag-drop.js";
 import { dataPathProblemAfter } from "./controller-data-paths.js";
 import { holdUnlessClean, holdMoveUnlessClean } from "./controller-held-actions.js";
 import { beforeSeededSubmit } from "./controller-inserts.js";
@@ -78,7 +85,12 @@ export function applyDrop(
   // somewhere else waits on the unsaved-changes prompt (`holdMoveUnlessClean`).
   const run: HeldRun = (follow) => {
     const target = { ...intent.target, parentId: follow(intent.target.parentId) };
-    performDrop(controller, intent.kind === "move-existing" ? { ...intent, componentId: follow(intent.componentId), target } : { ...intent, target });
+    performDrop(
+      controller,
+      intent.kind === "move-existing"
+        ? { ...intent, componentId: follow(intent.componentId), target }
+        : { ...intent, target }
+    );
   };
   if (intent.kind === "move-existing") {
     holdMoveUnlessClean(controller, intent.componentId, run);
@@ -152,13 +164,13 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
   try {
     applyDropIntent(controller.editor, intent, controller.resolver);
   } catch (error) {
-    controller.dropError = error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed");
+    controller.dropError =
+      error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed");
     controller.emitChange("edit");
     return false;
   }
   controller.dropError = undefined;
-  controller.selectedId =
-    intent.kind === "insert-template" ? intent.component.id : intent.componentId;
+  controller.selectedId = intent.kind === "insert-template" ? intent.component.id : intent.componentId;
   controller.emitChange(intent.kind === "insert-template" ? "add" : "move");
   return true;
 }

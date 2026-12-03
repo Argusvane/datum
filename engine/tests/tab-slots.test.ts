@@ -29,7 +29,12 @@ describe("tab slots", () => {
     const empty: ComponentNode = {
       id: "t",
       type: "tabs",
-      configuration: { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }
+      configuration: {
+        tabs: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" }
+        ]
+      }
     };
     expect(tabSlotIds(empty)).toEqual(["a", "b"]);
   });

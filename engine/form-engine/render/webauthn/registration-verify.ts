@@ -7,7 +7,12 @@
  */
 import { sha256 } from "../../core/crypto/sha256.js";
 import { base64ToBytes } from "../../core/schema/file-upload.js";
-import { bytesToBase64Url, base64UrlToBytes, parseClientData, type WebAuthnClientData } from "../../core/submission/webauthn-assertion.js";
+import {
+  bytesToBase64Url,
+  base64UrlToBytes,
+  parseClientData,
+  type WebAuthnClientData
+} from "../../core/submission/webauthn-assertion.js";
 import { parseAuthenticatorData, type AuthenticatorFlags } from "./authenticator-data.js";
 import { WebAuthnError } from "./errors.js";
 import type { WebAuthnRegistrationResult } from "./registration.js";
@@ -81,7 +86,8 @@ function attestedCredentialId(authenticatorData: Uint8Array): Uint8Array | undef
  * authenticator.
  */
 export function verifyRegistration(
-  result: Pick<WebAuthnRegistrationResult, "id" | "response" | "publicKey"> & Partial<Pick<WebAuthnRegistrationResult, "algorithm">>,
+  result: Pick<WebAuthnRegistrationResult, "id" | "response" | "publicKey"> &
+    Partial<Pick<WebAuthnRegistrationResult, "algorithm">>,
   options: VerifyRegistrationOptions
 ): RegistrationVerdict {
   let clientData: WebAuthnClientData;
@@ -95,7 +101,10 @@ export function verifyRegistration(
     throw new WebAuthnError("protocol", "The registration could not be read.", error);
   }
   if (authenticatorData.length === 0) {
-    throw new WebAuthnError("protocol", "The registration carries no authenticator data (the browser has no getAuthenticatorData).");
+    throw new WebAuthnError(
+      "protocol",
+      "The registration carries no authenticator data (the browser has no getAuthenticatorData)."
+    );
   }
   let parsed: ReturnType<typeof parseAuthenticatorData>;
   try {
@@ -140,14 +149,19 @@ function acceptedKey(publicKey: string | undefined, algorithm: number | undefine
     return false;
   }
   const implied = coseAlgorithmOfSpki(spki);
-  return implied !== undefined && (algorithm === undefined || algorithm === implied) && meetsKeyPolicy(readSpki(spki), implied);
+  return (
+    implied !== undefined &&
+    (algorithm === undefined || algorithm === implied) &&
+    meetsKeyPolicy(readSpki(spki), implied)
+  );
 }
 
 const REGISTRATION_REASONS: Record<keyof RegistrationVerdict["checks"], string> = {
   type: "the client data is not a webauthn.create registration",
   challenge: "the challenge is not the one handed out",
   origin: "the origin is not one the verifier accepts",
-  crossOrigin: "the registration was made in a cross-origin frame (crossOrigin or topOrigin), which the verifier refuses",
+  crossOrigin:
+    "the registration was made in a cross-origin frame (crossOrigin or topOrigin), which the verifier refuses",
   rpId: "the relying party id hash does not match",
   userPresent: "the authenticator reports no user presence",
   userVerified: "user verification was required and not performed",

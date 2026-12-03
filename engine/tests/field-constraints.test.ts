@@ -112,16 +112,32 @@ describe("field constraints — the validation stage", () => {
 
   // The definition's own translations word the message for the context's locale.
   const stage = createFieldConstraintsStage(root, {
-    textSources: { translations: { "fr-CA": { components: { postcode: { patternMessage: { text: "Format A1A 1A1", source: sourceHash("Use the form A1A 1A1") } } } } } }
+    textSources: {
+      translations: {
+        "fr-CA": {
+          components: {
+            postcode: { patternMessage: { text: "Format A1A 1A1", source: sourceHash("Use the form A1A 1A1") } }
+          }
+        }
+      }
+    }
   });
 
   it("words a pattern's message from the context's catalog over its translations", () => {
     const own = createFieldConstraintsStage(root);
     const message = (extra: Record<string, unknown>) => {
-      const result = own.validate({ ...contextFor({ name: "Ada", postcode: "nope", consent: true }), locale: "fr-CA", ...extra });
+      const result = own.validate({
+        ...contextFor({ name: "Ada", postcode: "nope", consent: true }),
+        locale: "fr-CA",
+        ...extra
+      });
       return ("errors" in result ? result.errors : []).find((error) => error.code === "pattern")?.parameters?.message;
     };
-    const map = { "fr-CA": { components: { postcode: { patternMessage: { text: "Carte", source: sourceHash("Use the form A1A 1A1") } } } } };
+    const map = {
+      "fr-CA": {
+        components: { postcode: { patternMessage: { text: "Carte", source: sourceHash("Use the form A1A 1A1") } } }
+      }
+    };
     const catalog = { "fr-CA": { components: { postcode: { patternMessage: "Catalogue" } } } };
     expect(message({ translations: map, catalog })).toBe("Catalogue");
     expect(message({ translations: map })).toBe("Carte");
@@ -157,9 +173,7 @@ describe("field constraints — the validation stage", () => {
   });
 
   it("localizes the author's message", () => {
-    const result = stage.validate(
-      contextFor({ name: "Ada", consent: true, postcode: "nope" }, "fr-CA")
-    );
+    const result = stage.validate(contextFor({ name: "Ada", consent: true, postcode: "nope" }, "fr-CA"));
     const errors = "errors" in result ? result.errors : [];
     expect(errors[0]?.parameters?.message).toBe("Format A1A 1A1");
   });
@@ -185,10 +199,13 @@ describe("field constraints — the validation stage", () => {
     const broken = createFieldConstraintsStage(
       form([{ id: "x", type: "text", configuration: { pattern: "[unclosed" } }])
     ).validate(contextFor({ x: "anything" }));
-    expect(("errors" in broken ? broken.errors : []).map((error) => [error.code, error.parameters?.invalid])).toEqual([["pattern", true]]);
-    const warned = createFieldConstraintsStage(form([{ id: "x", type: "text", configuration: { pattern: "[unclosed" } }]), { formulaErrors: "warn" }).validate(
-      contextFor({ x: "anything" })
-    );
+    expect(("errors" in broken ? broken.errors : []).map((error) => [error.code, error.parameters?.invalid])).toEqual([
+      ["pattern", true]
+    ]);
+    const warned = createFieldConstraintsStage(
+      form([{ id: "x", type: "text", configuration: { pattern: "[unclosed" } }]),
+      { formulaErrors: "warn" }
+    ).validate(contextFor({ x: "anything" }));
     expect("errors" in warned ? warned.errors : []).toEqual([]);
     expect(compilePattern("[unclosed")).toBeUndefined();
     // A stray `)` and `(` pair up inside the anchors, so the source alone must compile.
@@ -202,13 +219,25 @@ describe("field constraints — the validation stage", () => {
     const started = Date.now();
     // Not run: under the default policy the answer cannot be shown to match and is refused, as the server refuses it.
     const refused = createFieldConstraintsStage(risky).validate(contextFor(hostile));
-    expect(("errors" in refused ? refused.errors : []).map((error) => [error.code, error.parameters?.invalid, error.parameters?.risky])).toEqual([["pattern", true, true]]);
+    expect(
+      ("errors" in refused ? refused.errors : []).map((error) => [
+        error.code,
+        error.parameters?.invalid,
+        error.parameters?.risky
+      ])
+    ).toEqual([["pattern", true, true]]);
     expect(Date.now() - started).toBeLessThan(500);
-    const explicit = createFieldConstraintsStage(risky, { riskyPatterns: "refuse", formulaErrors: "warn" }).validate(contextFor(hostile));
+    const explicit = createFieldConstraintsStage(risky, { riskyPatterns: "refuse", formulaErrors: "warn" }).validate(
+      contextFor(hostile)
+    );
     expect("errors" in explicit ? explicit.errors : []).toEqual([]);
     // Allowed, it is the ordinary pattern: a short answer that fits it passes, one that does not fails.
     const allowed = createFieldConstraintsStage(risky, { riskyPatterns: "allow" });
-    expect("errors" in allowed.validate(contextFor({ x: "aaa" })) ? (allowed.validate(contextFor({ x: "aaa" })) as { errors: unknown[] }).errors : []).toEqual([]);
+    expect(
+      "errors" in allowed.validate(contextFor({ x: "aaa" }))
+        ? (allowed.validate(contextFor({ x: "aaa" })) as { errors: unknown[] }).errors
+        : []
+    ).toEqual([]);
     const mismatch = allowed.validate(contextFor({ x: "bbb" }));
     expect(("errors" in mismatch ? mismatch.errors : []).map((error) => error.code)).toEqual(["pattern"]);
   });
@@ -362,7 +391,11 @@ describe("field constraints — file limits", () => {
 
   it("checks every attachment of a multi-file field, and reports the first offender only", () => {
     const errors = errorsOf({
-      photos: [attachment("a.png", "image/png", 10), attachment("b.pdf", "application/pdf", 10), attachment("c.txt", "text/plain", 10)]
+      photos: [
+        attachment("a.png", "image/png", 10),
+        attachment("b.pdf", "application/pdf", 10),
+        attachment("c.txt", "text/plain", 10)
+      ]
     });
     expect(errors.map((error) => [error.code, error.parameters?.file])).toEqual([["fileType", "b.pdf"]]);
   });
@@ -412,10 +445,14 @@ describe("validationCodesRaisedBy", () => {
   });
 
   it("follows the stage's own reading: a min above the max counts for nothing, a limitless file field neither", () => {
-    expect(validationCodesRaisedBy({ id: "t", type: "text", configuration: { minLength: 9, maxLength: 3 } })).toEqual([]);
+    expect(validationCodesRaisedBy({ id: "t", type: "text", configuration: { minLength: 9, maxLength: 3 } })).toEqual(
+      []
+    );
     expect(validationCodesRaisedBy({ id: "t", type: "text", configuration: { minLength: 2 } })).toEqual(["minLength"]);
     expect(validationCodesRaisedBy({ id: "f", type: "file", configuration: {} })).toEqual([]);
-    expect(validationCodesRaisedBy({ id: "f", type: "file", configuration: { maxFileSizeMb: 1 } })).toEqual(["maxFileSize"]);
+    expect(validationCodesRaisedBy({ id: "f", type: "file", configuration: { maxFileSizeMb: 1 } })).toEqual([
+      "maxFileSize"
+    ]);
   });
 });
 
@@ -429,7 +466,10 @@ describe("field constraints — keys named like Object.prototype members", () =>
       ])
     );
     const empty = stage.validate(contextFor({})) as { errors: Array<{ componentId?: string; code: string }> };
-    expect(empty.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["constructor:required", "toString:required"]);
+    expect(empty.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+      "constructor:required",
+      "toString:required"
+    ]);
 
     const answered = stage.validate(contextFor({ constructor: "c", toString: "t", valueOf: "v" })) as {
       errors: Array<{ componentId?: string; code: string }>;
@@ -458,10 +498,18 @@ describe("field constraints — Required when", () => {
   it("collects a field with only the rule, marked requiredWhen, its tick unset", () => {
     const constraints = collectFieldConstraints(root);
     expect(constraints.map((constraint) => constraint.componentId)).toEqual(["phone", "both"]);
-    expect(constraints[0]).toMatchObject({ componentId: "phone", path: "phone", required: false, requiredWhen: true, type: "text" });
+    expect(constraints[0]).toMatchObject({
+      componentId: "phone",
+      path: "phone",
+      required: false,
+      requiredWhen: true,
+      type: "text"
+    });
     expect(constraints[1]).toMatchObject({ required: true, requiredWhen: true });
     // The tick alone carries no requiredWhen key, so existing strict comparisons hold.
-    expect(collectFieldConstraints(form([{ id: "name", type: "text", configuration: { required: true } }]))[0]).not.toHaveProperty("requiredWhen");
+    expect(
+      collectFieldConstraints(form([{ id: "name", type: "text", configuration: { required: true } }]))[0]
+    ).not.toHaveProperty("requiredWhen");
   });
 
   it("holds the field to the rule through requiredComponents: true refuses an empty answer, false or absent does not", () => {
@@ -486,7 +534,9 @@ describe("field constraints — Required when", () => {
   });
 
   it("reads the map's own keys only: a component called constructor is required only when the map says so itself", () => {
-    const named = createFieldConstraintsStage(form([{ id: "constructor", type: "text", configuration: {}, rules: { requiredWhen: byPhone } }]));
+    const named = createFieldConstraintsStage(
+      form([{ id: "constructor", type: "text", configuration: {}, rules: { requiredWhen: byPhone } }])
+    );
     const run = (requiredComponents: Record<string, boolean>): Array<string | undefined> => {
       const context = contextFor({});
       context.requiredComponents = requiredComponents;
@@ -495,7 +545,9 @@ describe("field constraints — Required when", () => {
     };
     expect(run({})).toEqual([]);
     expect(run({ constructor: true })).toEqual(["constructor"]);
-    expect(run(Object.assign(Object.create(null) as Record<string, boolean>, { constructor: true }))).toEqual(["constructor"]);
+    expect(run(Object.assign(Object.create(null) as Record<string, boolean>, { constructor: true }))).toEqual([
+      "constructor"
+    ]);
     // A `true` the map only inherits is not the map's own word: without the own-key guard this
     // would read `true` through the prototype and refuse the empty answer.
     expect(run(Object.create({ constructor: true, phone: true }) as Record<string, boolean>)).toEqual([]);
@@ -512,7 +564,12 @@ describe("field constraints — Required when", () => {
         type: "repeatingSection",
         configuration: {},
         collection: { itemFields: ["sku"], collectionPath: "items" },
-        children: { content: [{ id: "sku", type: "text", configuration: {}, rules: { requiredWhen: byPhone } }, { id: "qty", type: "text", configuration: { required: true } }] }
+        children: {
+          content: [
+            { id: "sku", type: "text", configuration: {}, rules: { requiredWhen: byPhone } },
+            { id: "qty", type: "text", configuration: { required: true } }
+          ]
+        }
       },
       { id: "ticked", type: "fieldset", configuration: { required: true }, rules: { requiredWhen: byPhone } }
     ]);
@@ -533,7 +590,10 @@ describe("field constraints — Required when", () => {
     const result = stage.validate(context) as { errors: Array<{ componentId?: string }> };
     expect(result.errors).toEqual([]);
     // A hand-written null is no rule either.
-    const nulls = form([{ id: "a", type: "text", configuration: {}, rules: null } as unknown as ComponentNode, { id: "b", type: "text", configuration: {}, rules: { requiredWhen: null } } as unknown as ComponentNode]);
+    const nulls = form([
+      { id: "a", type: "text", configuration: {}, rules: null } as unknown as ComponentNode,
+      { id: "b", type: "text", configuration: {}, rules: { requiredWhen: null } } as unknown as ComponentNode
+    ]);
     expect(collectFieldConstraints(nulls)).toEqual([]);
   });
 });
@@ -546,23 +606,42 @@ describe("a data grid's row count", () => {
     collection: { collectionPath },
     children: { content: [{ id: "sku", type: "text", configuration: { required: true } }] }
   });
-  const formOf = (...children: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content: children } });
+  const formOf = (...children: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: children }
+  });
 
   it("is collected after the grid and before its fields, a grid with no bound included (held to the row cap)", () => {
-    expect(collectFieldConstraints(formOf(grid({ minRows: 1, maxRows: 3 }))).map((constraint) => [constraint.componentId, constraint.path, constraint.rows])).toEqual([
+    expect(
+      collectFieldConstraints(formOf(grid({ minRows: 1, maxRows: 3 }))).map((constraint) => [
+        constraint.componentId,
+        constraint.path,
+        constraint.rows
+      ])
+    ).toEqual([
       ["items_grid", "items", { collection: "items", min: 1, max: 3 }],
       ["sku", "sku", undefined]
     ]);
-    expect(collectFieldConstraints(formOf(grid({}))).map((constraint) => [constraint.componentId, constraint.rows])).toEqual([
+    expect(
+      collectFieldConstraints(formOf(grid({}))).map((constraint) => [constraint.componentId, constraint.rows])
+    ).toEqual([
       ["items_grid", { collection: "items", min: 0 }],
       ["sku", undefined]
     ]);
     // A path written with brackets defines no key to count.
-    expect(collectFieldConstraints(formOf(grid({ minRows: 1 }, "rows[0]"))).map((constraint) => constraint.componentId)).toEqual(["sku"]);
+    expect(
+      collectFieldConstraints(formOf(grid({ minRows: 1 }, "rows[0]"))).map((constraint) => constraint.componentId)
+    ).toEqual(["sku"]);
   });
 
   it("lists rows.min and rows.max among the codes the form raises", () => {
-    expect(validationCodesRaisedBy(formOf(grid({ minRows: 1, maxRows: 3 })))).toEqual(["required", "rows.min", "rows.max"]);
+    expect(validationCodesRaisedBy(formOf(grid({ minRows: 1, maxRows: 3 })))).toEqual([
+      "required",
+      "rows.min",
+      "rows.max"
+    ]);
     expect(validationCodesRaisedBy(formOf(grid({ maxRows: 3 })))).toEqual(["required", "rows.max"]);
     expect(validationCodesRaisedBy(formOf(grid({ minRows: 0 })))).toEqual(["required"]);
   });
@@ -570,46 +649,105 @@ describe("a data grid's row count", () => {
   it("raises rows.min and rows.max against the grid at its collection path, with min or max and the count", () => {
     const stage = createFieldConstraintsStage(formOf(grid({ minRows: 2, maxRows: 3 })));
     const rows = (values: Record<string, unknown>) =>
-      (stage.validate({ formId: "f", locale: "en", values }) as { errors: Array<{ code: string }> }).errors.filter((error) => error.code.startsWith("rows."));
-    expect(rows({ "items[0].sku": "a" })).toEqual([{ code: "rows.min", componentId: "items_grid", path: "items", stage: "field-constraints", source: "client", parameters: { min: 2, count: 1 } }]);
-    expect(rows({ items: [{}, {}, {}, {}] })).toEqual([{ code: "rows.max", componentId: "items_grid", path: "items", stage: "field-constraints", source: "client", parameters: { max: 3, count: 4 } }]);
+      (stage.validate({ formId: "f", locale: "en", values }) as { errors: Array<{ code: string }> }).errors.filter(
+        (error) => error.code.startsWith("rows.")
+      );
+    expect(rows({ "items[0].sku": "a" })).toEqual([
+      {
+        code: "rows.min",
+        componentId: "items_grid",
+        path: "items",
+        stage: "field-constraints",
+        source: "client",
+        parameters: { min: 2, count: 1 }
+      }
+    ]);
+    expect(rows({ items: [{}, {}, {}, {}] })).toEqual([
+      {
+        code: "rows.max",
+        componentId: "items_grid",
+        path: "items",
+        stage: "field-constraints",
+        source: "client",
+        parameters: { max: 3, count: 4 }
+      }
+    ]);
     expect(rows({ "items[0].sku": "a", "items[1].sku": "b" })).toEqual([]);
   });
 
   it("holds a grid with no maximum to DATA_GRID_ROWS_CAP rows, as the kernel and adding a row do; the cap is not a code the form names", () => {
     const stage = createFieldConstraintsStage(formOf(grid({})));
     const rows = (values: Record<string, unknown>, dataGridRowBounds?: unknown) =>
-      (stage.validate({ formId: "f", locale: "en", values, ...(dataGridRowBounds === undefined ? {} : { dataGridRowBounds }) } as ValidationContext) as { errors: Array<{ code: string; parameters?: unknown }> }).errors
+      (
+        stage.validate({
+          formId: "f",
+          locale: "en",
+          values,
+          ...(dataGridRowBounds === undefined ? {} : { dataGridRowBounds })
+        } as ValidationContext) as { errors: Array<{ code: string; parameters?: unknown }> }
+      ).errors
         .filter((error) => error.code.startsWith("rows."))
         .map((error) => [error.code, error.parameters]);
     const full = Array.from({ length: DATA_GRID_ROWS_CAP }, () => ({ sku: "a" }));
     expect(rows({ items: full })).toEqual([]);
-    expect(rows({ items: [...full, { sku: "a" }] })).toEqual([["rows.max", { max: DATA_GRID_ROWS_CAP, count: DATA_GRID_ROWS_CAP + 1 }]]);
+    expect(rows({ items: [...full, { sku: "a" }] })).toEqual([
+      ["rows.max", { max: DATA_GRID_ROWS_CAP, count: DATA_GRID_ROWS_CAP + 1 }]
+    ]);
     // A formula that resolved to nothing usable leaves the grid with no maximum of its own: the cap.
-    expect(rows({ items: [...full, { sku: "a" }] }, { items_grid: { minRows: 0, maxRows: undefined } })).toEqual([["rows.max", { max: DATA_GRID_ROWS_CAP, count: DATA_GRID_ROWS_CAP + 1 }]]);
+    expect(rows({ items: [...full, { sku: "a" }] }, { items_grid: { minRows: 0, maxRows: undefined } })).toEqual([
+      ["rows.max", { max: DATA_GRID_ROWS_CAP, count: DATA_GRID_ROWS_CAP + 1 }]
+    ]);
     expect(validationCodesRaisedBy(formOf(grid({})))).toEqual(["required"]);
     // The kernel says the same.
-    const kernel = runKernel({ formId: "f", values: { items: [...full, { sku: "a" }] }, locale: "en", form: formOf(grid({})) }, [], undefined, formulaFunctionSignatures());
-    expect(kernel.errors.map((error) => [error.code, error.parameters])).toEqual([["rows.max", { max: DATA_GRID_ROWS_CAP, count: DATA_GRID_ROWS_CAP + 1 }]]);
+    const kernel = runKernel(
+      { formId: "f", values: { items: [...full, { sku: "a" }] }, locale: "en", form: formOf(grid({})) },
+      [],
+      undefined,
+      formulaFunctionSignatures()
+    );
+    expect(kernel.errors.map((error) => [error.code, error.parameters])).toEqual([
+      ["rows.max", { max: DATA_GRID_ROWS_CAP, count: DATA_GRID_ROWS_CAP + 1 }]
+    ]);
   });
 
   it("collects a grid whose bound is a formula, and names the codes it may raise", () => {
-    const formula = (rules: Record<string, unknown>, configuration: Record<string, unknown> = {}): ComponentNode => ({ ...grid(configuration), rules: rules as NonNullable<ComponentNode["rules"]> });
-    expect(collectFieldConstraints(formOf(formula({ minRows: "people" }))).map((constraint) => constraint.rows)).toEqual([
-      { collection: "items", min: 0, minRule: true },
-      undefined
-    ]);
-    expect(collectFieldConstraints(formOf(formula({ maxRows: "4" }, { minRows: 1 })))[0]?.rows).toEqual({ collection: "items", min: 1, maxRule: true });
+    const formula = (rules: Record<string, unknown>, configuration: Record<string, unknown> = {}): ComponentNode => ({
+      ...grid(configuration),
+      rules: rules as NonNullable<ComponentNode["rules"]>
+    });
+    expect(
+      collectFieldConstraints(formOf(formula({ minRows: "people" }))).map((constraint) => constraint.rows)
+    ).toEqual([{ collection: "items", min: 0, minRule: true }, undefined]);
+    expect(collectFieldConstraints(formOf(formula({ maxRows: "4" }, { minRows: 1 })))[0]?.rows).toEqual({
+      collection: "items",
+      min: 1,
+      maxRule: true
+    });
     expect(validationCodesRaisedBy(formOf(formula({ minRows: "people" })))).toEqual(["required", "rows.min"]);
     expect(validationCodesRaisedBy(formOf(formula({ maxRows: "people" })))).toEqual(["required", "rows.max"]);
     // A cleared rule is no rule.
-    expect(collectFieldConstraints(formOf(formula({ minRows: null })))[0]?.rows).toEqual({ collection: "items", min: 0 });
+    expect(collectFieldConstraints(formOf(formula({ minRows: null })))[0]?.rows).toEqual({
+      collection: "items",
+      min: 0
+    });
   });
 
   it("counts against the bounds the caller resolved, and keeps the fixed bounds for a grid it does not name", () => {
-    const stage = createFieldConstraintsStage(formOf({ ...grid({ minRows: 2, maxRows: 3 }), rules: { minRows: "people" } as NonNullable<ComponentNode["rules"]> }));
+    const stage = createFieldConstraintsStage(
+      formOf({
+        ...grid({ minRows: 2, maxRows: 3 }),
+        rules: { minRows: "people" } as NonNullable<ComponentNode["rules"]>
+      })
+    );
     const rows = (values: Record<string, unknown>, dataGridRowBounds?: unknown) =>
-      (stage.validate({ formId: "f", locale: "en", values, ...(dataGridRowBounds === undefined ? {} : { dataGridRowBounds }) } as ValidationContext) as { errors: Array<{ code: string; parameters?: unknown }> }).errors
+      (
+        stage.validate({
+          formId: "f",
+          locale: "en",
+          values,
+          ...(dataGridRowBounds === undefined ? {} : { dataGridRowBounds })
+        } as ValidationContext) as { errors: Array<{ code: string; parameters?: unknown }> }
+      ).errors
         .filter((error) => error.code.startsWith("rows."))
         .map((error) => [error.code, error.parameters]);
     const values = { items: [{}, {}] };
@@ -618,8 +756,12 @@ describe("a data grid's row count", () => {
     expect(rows(values, { items_grid: { minRows: 0, maxRows: 1 } })).toEqual([["rows.max", { max: 1, count: 2 }]]);
     expect(rows(values, { items_grid: { minRows: 0, maxRows: undefined } })).toEqual([]);
     // Another grid's entry, or an inherited name, leaves the fixed bounds.
-    expect(rows({ items: [{}] }, { other: { minRows: 0, maxRows: undefined } })).toEqual([["rows.min", { min: 2, count: 1 }]]);
-    expect(rows({ items: [{}] }, Object.create({ items_grid: { minRows: 0, maxRows: undefined } }))).toEqual([["rows.min", { min: 2, count: 1 }]]);
+    expect(rows({ items: [{}] }, { other: { minRows: 0, maxRows: undefined } })).toEqual([
+      ["rows.min", { min: 2, count: 1 }]
+    ]);
+    expect(rows({ items: [{}] }, Object.create({ items_grid: { minRows: 0, maxRows: undefined } }))).toEqual([
+      ["rows.min", { min: 2, count: 1 }]
+    ]);
   });
 
   // A stage built over the authored root (a host's own pipeline, the builder's
@@ -639,21 +781,37 @@ describe("a data grid's row count", () => {
       children: { content: [{ id: "sku_field", type: "text", configuration: { required: true, dataKey: "sku" } }] }
     };
     const verdicts = (root: ComponentNode, values: Record<string, unknown>) => ({
-      stage: (createFieldConstraintsStage(root).validate({ formId: "f", locale: "en", values }) as { errors: Array<{ code: string; componentId?: string; path?: string; parameters?: unknown }> }).errors.map(
-        (error) => [error.code, error.componentId, error.path, error.parameters ?? null]
-      ),
-      kernel: runKernel({ formId: "f", locale: "en", form: root, values }, []).errors.map((error) => [error.code, error.componentId, error.path, error.parameters ?? null])
+      stage: (
+        createFieldConstraintsStage(root).validate({ formId: "f", locale: "en", values }) as {
+          errors: Array<{ code: string; componentId?: string; path?: string; parameters?: unknown }>;
+        }
+      ).errors.map((error) => [error.code, error.componentId, error.path, error.parameters ?? null]),
+      kernel: runKernel({ formId: "f", locale: "en", form: root, values }, []).errors.map((error) => [
+        error.code,
+        error.componentId,
+        error.path,
+        error.parameters ?? null
+      ])
     });
     for (const root of [formOf(unbound), formOf(bound)]) {
-      for (const values of [{}, { "lines[0].sku": "" }, { "lines[0].sku": "A", "lines[1].sku": "" }, { "lines[0].sku": "A", "lines[1].sku": "B", "lines[2].sku": "C" }]) {
+      for (const values of [
+        {},
+        { "lines[0].sku": "" },
+        { "lines[0].sku": "A", "lines[1].sku": "" },
+        { "lines[0].sku": "A", "lines[1].sku": "B", "lines[2].sku": "C" }
+      ]) {
         const { stage, kernel } = verdicts(root, values);
         expect(stage, `${root.children!.content![0]!.id} ${JSON.stringify(values)}`).toEqual(kernel);
       }
     }
-    expect(verdicts(formOf(unbound), { "lines[0].sku": "" }).stage).toEqual([["required", "sku", "lines[0].sku", null]]);
+    expect(verdicts(formOf(unbound), { "lines[0].sku": "" }).stage).toEqual([
+      ["required", "sku", "lines[0].sku", null]
+    ]);
     expect(verdicts(formOf(bound), {}).stage).toEqual([["rows.min", "lines_grid", "lines", { min: 2, count: 0 }]]);
     // The constraints read over the normalized tree are the ones read over the authored one.
-    expect(collectFieldConstraints(formOf(unbound))).toEqual(collectFieldConstraints(normalizeDataGrids(formOf(unbound))));
+    expect(collectFieldConstraints(formOf(unbound))).toEqual(
+      collectFieldConstraints(normalizeDataGrids(formOf(unbound)))
+    );
     // A tree with no grid to rewrite is read as handed in, never copied or changed.
     const plain = formOf(grid({ minRows: 1 }));
     expect(normalizeDataGrids(plain)).toBe(plain);

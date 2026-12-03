@@ -21,7 +21,11 @@ function one(scope: ParentNode, selector: string): HTMLElement {
 }
 
 describe("Datum buttons", () => {
-  const button = (id: string, configuration: Record<string, unknown>) => ({ id, type: "button", configuration: { label: id, ...configuration } });
+  const button = (id: string, configuration: Record<string, unknown>) => ({
+    id,
+    type: "button",
+    configuration: { label: id, ...configuration }
+  });
 
   it("draws every emphasis, size and signature", async () => {
     const definition = definitionOf([
@@ -35,8 +39,12 @@ describe("Datum buttons", () => {
     const m = await mounted(definition, { features: [createButtonsFeature()] });
     const classes = (id: string): string[] => Array.from(one(wrapper(m.root, id), "button").classList);
     expect(classes("plain")).toEqual(expect.arrayContaining(["datum-form__button"]));
-    expect(classes("primary")).toEqual(expect.arrayContaining(["datum-form__button--primary", "datum-form__button--lg"]));
-    expect(classes("small")).toEqual(expect.arrayContaining(["datum-form__button--secondary", "datum-form__button--sm"]));
+    expect(classes("primary")).toEqual(
+      expect.arrayContaining(["datum-form__button--primary", "datum-form__button--lg"])
+    );
+    expect(classes("small")).toEqual(
+      expect.arrayContaining(["datum-form__button--secondary", "datum-form__button--sm"])
+    );
     expect(classes("medium")).toEqual(expect.arrayContaining(["datum-form__button--link"]));
     expect(one(wrapper(m.root, "plain"), "button").textContent?.trim()).toBe("plain");
     expect(one(wrapper(m.root, "off"), "button").hasAttribute("disabled")).toBe(true);
@@ -50,9 +58,16 @@ describe("Datum buttons", () => {
   });
 
   it("reports a press as datum-form-action, with the signing provider where there is one", async () => {
-    const m = await mounted(definitionOf([button("go", { action: "submit", signature: "webauthn" }), button("plain", { action: "download" }), button("idle", {})]), {
-      features: [createButtonsFeature()]
-    });
+    const m = await mounted(
+      definitionOf([
+        button("go", { action: "submit", signature: "webauthn" }),
+        button("plain", { action: "download" }),
+        button("idle", {})
+      ]),
+      {
+        features: [createButtonsFeature()]
+      }
+    );
     one(wrapper(m.root, "go"), "button").click();
     one(wrapper(m.root, "plain"), "button").click();
     // A button with no action configured reports nothing.
@@ -98,7 +113,12 @@ describe("Datum buttons", () => {
   });
 
   it("draws a button group as a box, or as a list of items where a form asks", async () => {
-    const group = { id: "bar", type: "button-group", configuration: {}, children: { content: [button("a", { action: "submit" }), button("b", { action: "download" })] } };
+    const group = {
+      id: "bar",
+      type: "button-group",
+      configuration: {},
+      children: { content: [button("a", { action: "submit" }), button("b", { action: "download" })] }
+    };
     const definition = definitionOf([group]);
     const plain = await mounted(definition);
     const box = one(plain.root, ".datum-form__button-group");
@@ -125,7 +145,7 @@ describe("Datum static content", () => {
       html("b", { content: "Plain words", tag: "section" }),
       html("c", { content: "<h3>Title</h3>", tag: "article" }),
       html("d", { content: "Quote", tag: "blockquote" }),
-      html("e", { content: "<a href=\"https://example.com\">link</a>", tag: "nope" })
+      html("e", { content: '<a href="https://example.com">link</a>', tag: "nope" })
     ]);
     const m = await mounted(definition);
     expect(wrapper(m.root, "c").firstElementChild?.localName).toBe("article");
@@ -137,7 +157,12 @@ describe("Datum static content", () => {
 
   it("draws only what the allowlist keeps of the author's markup", async () => {
     const m = await mounted(
-      definitionOf([html("a", { content: '<p onclick="x()">Hi</p><script>alert(1)</script><img src="javascript:alert(1)"><a href="javascript:alert(1)">bad</a>' })])
+      definitionOf([
+        html("a", {
+          content:
+            '<p onclick="x()">Hi</p><script>alert(1)</script><img src="javascript:alert(1)"><a href="javascript:alert(1)">bad</a>'
+        })
+      ])
     );
     const block = one(wrapper(m.root, "a"), ".datum-form__html");
     expect(block.querySelector("script")).toBeNull();
@@ -173,14 +198,27 @@ describe("Datum static content", () => {
 });
 
 /** A file attachment as the field stores it. */
-const attachment = (name: string, size: number, storage = "base64") => ({ storage, name, type: "application/pdf", size, ...(storage === "base64" ? { data: "AAAA" } : {}) });
+const attachment = (name: string, size: number, storage = "base64") => ({
+  storage,
+  name,
+  type: "application/pdf",
+  size,
+  ...(storage === "base64" ? { data: "AAAA" } : {})
+});
 
 describe("Datum file field", () => {
-  const file = (id: string, configuration: Record<string, unknown> = {}) => ({ id, type: "file", configuration: { label: "Report", ...configuration } });
+  const file = (id: string, configuration: Record<string, unknown> = {}) => ({
+    id,
+    type: "file",
+    configuration: { label: "Report", ...configuration }
+  });
   const features = () => [createFilesFeature(), createTooltipsFeature()];
 
   it("draws the picker and the list of what it holds", async () => {
-    const definition = definitionOf([file("doc", { required: true, multiple: true, accept: [".pdf", "image/*"], description: "Up to 4 MB" }), file("empty")]);
+    const definition = definitionOf([
+      file("doc", { required: true, multiple: true, accept: [".pdf", "image/*"], description: "Up to 4 MB" }),
+      file("empty")
+    ]);
     const runtime = runtimeOf(definition);
     runtime.setValue("doc", [attachment("report.pdf", 2048), attachment("other.pdf", 12, "elsewhere")]);
     const m = await mounted(definition, { runtime, features: features() });
@@ -220,11 +258,15 @@ describe("Datum file field", () => {
     const picked = new File(["hello"], "note.txt", { type: "text/plain" });
     Object.defineProperty(input, "files", { configurable: true, value: [picked] });
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(wrapper(m.root, "doc").querySelector(".datum-form__file-name")?.textContent).toBe("note.txt"));
+    await vi.waitFor(() =>
+      expect(wrapper(m.root, "doc").querySelector(".datum-form__file-name")?.textContent).toBe("note.txt")
+    );
     expect(wrapper(m.root, "doc").querySelector(".datum-form__file-size")?.textContent).toBe("5 B");
     expect(input.value).toBe("");
     // The cleared picker no longer names the file: the status region says which was picked.
-    await vi.waitFor(() => expect(one(wrapper(m.root, "doc"), "[data-file-status]").textContent).toBe("You have selected the file: note.txt"));
+    await vi.waitFor(() =>
+      expect(one(wrapper(m.root, "doc"), "[data-file-status]").textContent).toBe("You have selected the file: note.txt")
+    );
   });
 
   it("removes a file and says so in the status region", async () => {
@@ -237,7 +279,9 @@ describe("Datum file field", () => {
     expect(removes[0]?.textContent).toBe("Remove");
     removes[0]?.click();
     await settled(m.form);
-    expect(Array.from(wrapper(m.root, "doc").querySelectorAll(".datum-form__file-name")).map((name) => name.textContent)).toEqual(["b.pdf"]);
+    expect(
+      Array.from(wrapper(m.root, "doc").querySelectorAll(".datum-form__file-name")).map((name) => name.textContent)
+    ).toEqual(["b.pdf"]);
     const status = one(wrapper(m.root, "doc"), "[data-file-status]");
     expect(status.textContent).toBe("File removed: a.pdf");
     expect(status.getAttribute("role")).toBe("status");
@@ -277,28 +321,46 @@ describe("Datum file field", () => {
     const input = one(field, "input[type=file]");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(one(field, ".datum-form__error").getAttribute("role")).toBe("alert");
-    expect((input.getAttribute("aria-describedby") ?? "").split(" ")).toEqual(expect.arrayContaining(["doc__error", "doc__tooltip"]));
+    expect((input.getAttribute("aria-describedby") ?? "").split(" ")).toEqual(
+      expect.arrayContaining(["doc__error", "doc__tooltip"])
+    );
     expect(input.getAttribute("aria-labelledby")).toBe("doc__label");
     expect(one(field, ".datum-form__label").className).toContain("datum-form__visually-hidden");
     expect(one(field, "[data-tooltip] [data-tooltip-mark]").getAttribute("aria-label")).toBe("Help");
   });
 
   it("draws everything a file field uses: nothing is reported as unsupported", async () => {
-    const m = await mounted(definitionOf([file("doc", { hideLabel: true, tooltip: "PDF only", description: "Hint" })]), { features: features() });
+    const m = await mounted(
+      definitionOf([file("doc", { hideLabel: true, tooltip: "PDF only", description: "Hint" })]),
+      { features: features() }
+    );
     expect(m.form.unsupported()).toEqual([]);
     expect(m.form.adapterOf("doc")).toEqual({ from: "binding", via: "file", name: "datum file" });
   });
 
   it("answers its capabilities", () => {
-    expect(capabilityAnswers(datumFile, "file")).toEqual({ notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "drawn", hideLabel: "drawn" });
+    expect(capabilityAnswers(datumFile, "file")).toEqual({
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      hideLabel: "drawn"
+    });
     expect(createDatumFileAdapter().name).toBe("datum file");
   });
 
   it("follows the field options: the order of the parts and the ARIA states", async () => {
     const definition = definitionOf([file("doc", { required: true, description: "Hint" })]);
-    const m = await mounted(definition, { features: features(), parts: { fields: { fieldOrder: ["description", "label", "control", "error"], controls: { ariaStates: "none" } } } });
+    const m = await mounted(definition, {
+      features: features(),
+      parts: { fields: { fieldOrder: ["description", "label", "control", "error"], controls: { ariaStates: "none" } } }
+    });
     const field = one(wrapper(m.root, "doc"), ".datum-form__file");
-    expect(Array.from(field.children).slice(0, 2).map((child) => child.className)).toEqual(["datum-form__description", "datum-form__label"]);
+    expect(
+      Array.from(field.children)
+        .slice(0, 2)
+        .map((child) => child.className)
+    ).toEqual(["datum-form__description", "datum-form__label"]);
     const input = one(field, "input[type=file]");
     expect(input.hasAttribute("aria-required")).toBe(false);
     expect(input.hasAttribute("aria-invalid")).toBe(false);
@@ -306,17 +368,34 @@ describe("Datum file field", () => {
 });
 
 describe("Datum signature component", () => {
-  const signature = (configuration: Record<string, unknown> = {}) => ({ id: "sig", type: "signature", configuration: { label: "Signatures", description: "Both must sign", ...configuration } });
+  const signature = (configuration: Record<string, unknown> = {}) => ({
+    id: "sig",
+    type: "signature",
+    configuration: { label: "Signatures", description: "Both must sign", ...configuration }
+  });
 
   it("names who must sign, in a group the label names", async () => {
-    const m = await mounted(definitionOf([signature({ participants: [{ id: "a", role: "Applicant" }, { id: "w", role: "Witness" }, { id: 3, role: "dropped" }, "nope"] })]));
+    const m = await mounted(
+      definitionOf([
+        signature({
+          participants: [
+            { id: "a", role: "Applicant" },
+            { id: "w", role: "Witness" },
+            { id: 3, role: "dropped" },
+            "nope"
+          ]
+        })
+      ])
+    );
     const field = one(wrapper(m.root, "sig"), ".datum-form__signature");
     expect(wrapper(m.root, "sig").dataset.kind).toBe("signature");
     expect(field.getAttribute("role")).toBe("group");
     expect(field.getAttribute("aria-labelledby")).toBe("sig__label");
     expect(field.getAttribute("aria-describedby")).toBe("sig__description");
     expect(one(field, "#sig__label").textContent).toContain("Signatures");
-    expect(Array.from(field.querySelectorAll("li")).map((item) => [item.getAttribute("data-participant"), item.textContent])).toEqual([
+    expect(
+      Array.from(field.querySelectorAll("li")).map((item) => [item.getAttribute("data-participant"), item.textContent])
+    ).toEqual([
       ["a", "Applicant"],
       ["w", "Witness"]
     ]);
@@ -326,7 +405,11 @@ describe("Datum signature component", () => {
   it("draws no list for a component naming nobody, and its error", async () => {
     const m = await mounted(definitionOf([signature({ required: true })]));
     expect(m.root.querySelector(".datum-form__signature-participants")).toBeNull();
-    expect(participantsOf({ model: { node: { id: "x", type: "signature", configuration: { participants: "no" } } } } as never)).toEqual([]);
+    expect(
+      participantsOf({
+        model: { node: { id: "x", type: "signature", configuration: { participants: "no" } } }
+      } as never)
+    ).toEqual([]);
     await m.runtime.validate();
     await settled(m.form);
     const field = one(wrapper(m.root, "sig"), ".datum-form__signature");
@@ -336,7 +419,12 @@ describe("Datum signature component", () => {
   });
 
   it("answers its capabilities", () => {
-    expect(capabilityAnswers(datumSignature, "signature")).toEqual({ notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "drawn", hideLabel: "drawn" });
+    expect(capabilityAnswers(datumSignature, "signature")).toEqual({
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "drawn",
+      hideLabel: "drawn"
+    });
   });
 });
-

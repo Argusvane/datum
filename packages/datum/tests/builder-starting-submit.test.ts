@@ -30,7 +30,8 @@ async function ready(element: DatumFormBuilderElement): Promise<void> {
   await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
 }
 
-const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => element.builder!.shadowRoot!.querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  element.builder!.shadowRoot!.querySelector<T>(selector)!;
 
 /** Downloads go nowhere in jsdom: the anchor's click is swallowed, the object URL stubbed. */
 function captureDownloads(): void {
@@ -43,7 +44,11 @@ function captureDownloads(): void {
 function downloadWarnings(element: DatumFormBuilderElement): string[] {
   const heard: string[] = [];
   const listen = (event: Event): void => {
-    heard.push(...((event as CustomEvent<{ warnings?: Array<{ message: string }> }>).detail.warnings ?? []).map((warning) => warning.message));
+    heard.push(
+      ...((event as CustomEvent<{ warnings?: Array<{ message: string }> }>).detail.warnings ?? []).map(
+        (warning) => warning.message
+      )
+    );
   };
   element.addEventListener("datum-builder-file-action", listen);
   q<HTMLButtonElement>(element, "[data-file-download]").click();
@@ -57,7 +62,9 @@ describe("the Submit button a new form starts with", () => {
     await ready(element);
     const content = element.definition.root.children?.content ?? [];
     expect(content).toEqual([SUBMIT]);
-    expect(content.filter((child) => (child.configuration as { action?: string } | undefined)?.action === "submit")).toHaveLength(1);
+    expect(
+      content.filter((child) => (child.configuration as { action?: string } | undefined)?.action === "submit")
+    ).toHaveLength(1);
   });
 
   it("gives File > New the same form, under the same button", async () => {
@@ -75,7 +82,10 @@ describe("the Submit button a new form starts with", () => {
   });
 
   it("leaves a definition the page supplies as it is, whether or not it has a button", async () => {
-    const withoutButton = { ...sampleDefinition(), root: { id: "root", type: "form", configuration: {}, children: { content: [] } } };
+    const withoutButton = {
+      ...sampleDefinition(),
+      root: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+    };
     const element = mount((el) => {
       el.definition = withoutButton;
     });
@@ -94,7 +104,9 @@ describe("the Submit button a new form starts with", () => {
     const element = mount();
     await ready(element);
     const changes: boolean[] = [];
-    element.addEventListener("datum-builder-dirty-change", (event) => changes.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty));
+    element.addEventListener("datum-builder-dirty-change", (event) =>
+      changes.push((event as CustomEvent<{ dirty: boolean }>).detail.dirty)
+    );
     const cue = q(element, "[data-save-cue]");
     const asksBeforeLeaving = (): boolean => {
       const event = new Event("beforeunload", { cancelable: true });

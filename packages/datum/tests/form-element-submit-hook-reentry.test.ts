@@ -17,7 +17,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const within = <T,>(promise: Promise<T>, ms: number): Promise<T | "TIMEOUT"> =>
+const within = <T>(promise: Promise<T>, ms: number): Promise<T | "TIMEOUT"> =>
   Promise.race([promise, new Promise<"TIMEOUT">((resolve) => setTimeout(() => resolve("TIMEOUT"), ms))]);
 
 type HookName = "beforeSubmit" | "beforeValidation" | "afterValidation" | "afterSubmit";

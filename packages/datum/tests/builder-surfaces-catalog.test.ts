@@ -36,7 +36,10 @@ describe("builder surfaces take a text catalog", () => {
 
   it("words the overview's empty state in the host's catalog", async () => {
     await import("../../../engine/form-engine/builder/overview/overview-surface.js");
-    const overview = document.createElement(DATUM_BUILDER_OVERVIEW_TAG) as HTMLElement & { textLocale: string; textCatalog: typeof FRENCH };
+    const overview = document.createElement(DATUM_BUILDER_OVERVIEW_TAG) as HTMLElement & {
+      textLocale: string;
+      textCatalog: typeof FRENCH;
+    };
     overview.textLocale = "fr";
     overview.textCatalog = FRENCH;
     document.body.append(overview);

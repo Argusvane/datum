@@ -20,7 +20,12 @@ function isGitWorkTree(root: string): boolean {
     return false;
   }
   try {
-    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString("utf8").trim();
+    const top = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: root,
+      stdio: ["ignore", "pipe", "ignore"]
+    })
+      .toString("utf8")
+      .trim();
     return realpathSync(top) === realpathSync(root);
   } catch {
     return false;
@@ -35,7 +40,9 @@ interface Entry {
 }
 
 function indexEntries(): Entry[] {
-  const out = execFileSync("git", ["ls-files", "-s", "-z"], { cwd: REPO, maxBuffer: 256 * 1024 * 1024 }).toString("utf8");
+  const out = execFileSync("git", ["ls-files", "-s", "-z"], { cwd: REPO, maxBuffer: 256 * 1024 * 1024 }).toString(
+    "utf8"
+  );
   return out
     .split("\0")
     .filter((line) => line !== "")
@@ -67,7 +74,9 @@ describe.skipIf(!inGit)("repository index hygiene", () => {
   const entries = inGit ? indexEntries() : [];
 
   it("stores every tracked file that starts with a shebang line as executable (mode 100755)", () => {
-    const notExecutable = entries.filter((entry) => entry.mode === "100644" && startsWithShebang(entry.path)).map((entry) => entry.path);
+    const notExecutable = entries
+      .filter((entry) => entry.mode === "100644" && startsWithShebang(entry.path))
+      .map((entry) => entry.path);
     expect(notExecutable).toEqual([]);
   });
 

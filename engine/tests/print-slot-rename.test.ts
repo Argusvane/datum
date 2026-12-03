@@ -45,7 +45,12 @@ describe("a print header or footer after a rename", () => {
       fr: {
         form: {
           print: {
-            header: { start: { text: "Réf. {{ref}} pour {{applicant.name}}", source: sourceHash("Ref {{ ref }} for {{applicant.name}}") } },
+            header: {
+              start: {
+                text: "Réf. {{ref}} pour {{applicant.name}}",
+                source: sourceHash("Ref {{ ref }} for {{applicant.name}}")
+              }
+            },
             footer: { end: { text: "{{ref}} (ancien)", source: sourceHash("an older wording") } }
           }
         }
@@ -59,11 +64,16 @@ describe("a print header or footer after a rename", () => {
     // Fresh before, fresh after: the rename is no change of the wording a translator must look at.
     expect(fr.source).toBe(sourceHash("Ref {{ reference }} for {{applicant.name}}"));
     // A stale translation is followed and stays stale.
-    expect(readTranslation(controller.translations(), "fr", FOOTER_END)).toEqual({ text: "{{reference}} (ancien)", source: sourceHash("an older wording") });
+    expect(readTranslation(controller.translations(), "fr", FOOTER_END)).toEqual({
+      text: "{{reference}} (ancien)",
+      source: sourceHash("an older wording")
+    });
 
     controller.undo();
     expect(print(controller).header!.start).toBe("Ref {{ ref }} for {{applicant.name}}");
-    expect(readTranslation(controller.translations(), "fr", HEADER_START)!.text).toBe("Réf. {{ref}} pour {{applicant.name}}");
+    expect(readTranslation(controller.translations(), "fr", HEADER_START)!.text).toBe(
+      "Réf. {{ref}} pour {{applicant.name}}"
+    );
   });
 
   it("follows a field inside a data scope by its value path", () => {
@@ -85,6 +95,8 @@ describe("a print header or footer after a rename", () => {
   it("leaves the names the slot reads for itself as they are", () => {
     const controller = new BuilderController({ initialRoot: form() });
     controller.renameId("date", "lossDate");
-    expect(print(controller).footer!.end).toBe("{{date}} · {{title}} · {{page}}/{{pages}} · {{host.ref}} · {{receipt.ref}}");
+    expect(print(controller).footer!.end).toBe(
+      "{{date}} · {{title}} · {{page}}/{{pages}} · {{host.ref}} · {{receipt.ref}}"
+    );
   });
 });

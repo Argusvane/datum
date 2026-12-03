@@ -8,7 +8,14 @@ import type { BuilderReport, ResultStatus, VariantResult, VectorResult } from ".
 import { VECTORS, matchesSelector } from "../../../vectors/index.js";
 import type { Gate, Vector } from "../../../vectors/schema.js";
 import { Budget, BudgetExhausted, RateLimitedOut } from "../budget.js";
-import { AllowlistViolation, HttpClient, TransportError, type EndpointTarget, type Exchange, type HttpResponse } from "../http.js";
+import {
+  AllowlistViolation,
+  HttpClient,
+  TransportError,
+  type EndpointTarget,
+  type Exchange,
+  type HttpResponse
+} from "../http.js";
 import { violatesNever500 } from "../wire.js";
 import { builderWireProblems } from "./builder-observe.js";
 import { BUILDER_FORM_OF, BUILDER_SPECS, DERIVED_BUILDER_IDS, baseBody, secretsDefinition } from "./builder-specs.js";
@@ -57,12 +64,18 @@ export function hostFor(_name: BuilderConfig["host"]): BuilderHost {
 }
 
 /** The request list a run would send, one line per row, for `--dry-run` (nothing is sent). */
-export function builderPlan(config: Pick<BuilderConfig, "host" | "heavy" | "gate" | "only" | "skip" | "builderForm" | "baseUrl" | "stateFile" | "maxRequests" | "maxSaves">, catalogue: readonly Vector[] = VECTORS): string[] {
+export function builderPlan(
+  config: Pick<
+    BuilderConfig,
+    "host" | "heavy" | "gate" | "only" | "skip" | "builderForm" | "baseUrl" | "stateFile" | "maxRequests" | "maxSaves"
+  >,
+  catalogue: readonly Vector[] = VECTORS
+): string[] {
   const lines = [
-    `Builder run against ${config.baseUrl} (host ${config.host}): ${config.builderForm !== undefined ? `adopts the form "${config.builderForm}" (never deletes it)` : "creates a form secsuite_<8 hex>, labelled \"Datum security suite (safe to delete)\", and deletes it at the end"}.`,
+    `Builder run against ${config.baseUrl} (host ${config.host}): ${config.builderForm !== undefined ? `adopts the form "${config.builderForm}" (never deletes it)` : 'creates a form secsuite_<8 hex>, labelled "Datum security suite (safe to delete)", and deletes it at the end'}.`,
     `State file: ${config.stateFile}. At most ${config.maxRequests} requests and ${config.maxSaves} saves.`,
     "Requests: POST /api/forms (register); GET /api/forms/{key}/definition and /inspect?op=public|check; POST /api/submissions/validate and /api/submissions; DELETE /api/forms/{key}?cascade=true.",
-    "Never sent: any other form id (but the one \"no such form\" probe), the forms list, the settings pages, extensions, data sources, translations."
+    'Never sent: any other form id (but the one "no such form" probe), the forms list, the settings pages, extensions, data sources, translations.'
   ];
   for (const vector of selectedVectors(catalogue, config)) {
     const spec = BUILDER_SPECS[vector.id];
@@ -70,7 +83,9 @@ export function builderPlan(config: Pick<BuilderConfig, "host" | "heavy" | "gate
       continue;
     }
     const heavy = spec.heavy === true && !(config.heavy || config.gate === "full");
-    lines.push(`${vector.id}${heavy ? " (heavy: skipped without --heavy)" : ""}: ${spec.rows.map((row) => row.id).join(", ")}`);
+    lines.push(
+      `${vector.id}${heavy ? " (heavy: skipped without --heavy)" : ""}: ${spec.rows.map((row) => row.id).join(", ")}`
+    );
   }
   return lines;
 }
@@ -92,7 +107,9 @@ function selectedVectors(catalogue: readonly Vector[], config: Pick<BuilderConfi
       wanted.add(target);
     }
   }
-  return catalogue.filter((vector) => wanted.has(vector.id) && !config.skip.some((selector) => matchesSelector(vector, selector)));
+  return catalogue.filter(
+    (vector) => wanted.has(vector.id) && !config.skip.some((selector) => matchesSelector(vector, selector))
+  );
 }
 
 function sameStored(before: StoredForm, after: StoredForm): boolean {
@@ -127,7 +144,10 @@ function stripCredentials(url: string): string {
 
 /** The path of an exchange as a template: the run's form id, the unknown id and catalogue keys replaced. */
 function templateOf(exchange: Exchange, formId: string): string {
-  const path = exchange.path.split(encodeURIComponent(formId)).join("{form}").replace(/(\/api\/forms\/)[^/]+/, "$1{key}");
+  const path = exchange.path
+    .split(encodeURIComponent(formId))
+    .join("{form}")
+    .replace(/(\/api\/forms\/)[^/]+/, "$1{key}");
   return `${exchange.method} ${path}`;
 }
 
@@ -168,8 +188,18 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
   const adopt = config.builderForm !== undefined;
   const runSuffix = config.runSuffix ?? randomBytes(4).toString("hex");
   const formId = adopt ? (config.builderForm as string) : `secsuite_${runSuffix}`;
-  const budget = new Budget({ maxRequests: config.maxRequests + CLEANUP_RESERVE, delayMs: config.delayMs, ...(config.sleep !== undefined ? { sleep: config.sleep } : {}) });
-  const target: EndpointTarget = { baseUrl: config.baseUrl, profile: config.host, formId, formVersion: config.formVersion, allowWrites: true };
+  const budget = new Budget({
+    maxRequests: config.maxRequests + CLEANUP_RESERVE,
+    delayMs: config.delayMs,
+    ...(config.sleep !== undefined ? { sleep: config.sleep } : {})
+  });
+  const target: EndpointTarget = {
+    baseUrl: config.baseUrl,
+    profile: config.host,
+    formId,
+    formVersion: config.formVersion,
+    allowWrites: true
+  };
   const ctx: BuilderCtx = {
     config,
     client: undefined as never,
@@ -184,11 +214,29 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
     chained: [],
     notes: []
   };
-  ctx.client = new HttpClient({ target, budget, timeoutMs: config.timeoutMs, headers: config.headers, allow: host.allow(ctx), ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {}) });
+  ctx.client = new HttpClient({
+    target,
+    budget,
+    timeoutMs: config.timeoutMs,
+    headers: config.headers,
+    allow: host.allow(ctx),
+    ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {})
+  });
 
   const inconclusive: string[] = [];
   const results: VectorResult[] = [];
-  const state: RunState = { version: 1, runId: runSuffix, host: config.host, baseUrl: stripCredentials(config.baseUrl), formId, formVersion: config.formVersion, mode: adopt ? "adopt" : "create", phase: "creating", startedAt: new Date().toISOString(), recordsCreated: 0 };
+  const state: RunState = {
+    version: 1,
+    runId: runSuffix,
+    host: config.host,
+    baseUrl: stripCredentials(config.baseUrl),
+    formId,
+    formVersion: config.formVersion,
+    mode: adopt ? "adopt" : "create",
+    phase: "creating",
+    startedAt: new Date().toISOString(),
+    recordsCreated: 0
+  };
   let original: StoredForm | undefined;
   let created = false;
   let fatal: unknown;
@@ -209,18 +257,29 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
     await host.prepare(ctx);
     if (adopt) {
       original = await host.describeAdopted(ctx);
-      const marker = ((original?.definition as { root?: { configuration?: { securitySuiteFixture?: unknown } } } | undefined)?.root?.configuration ?? {}).securitySuiteFixture;
+      const marker = (
+        (original?.definition as { root?: { configuration?: { securitySuiteFixture?: unknown } } } | undefined)?.root
+          ?.configuration ?? {}
+      ).securitySuiteFixture;
       if (original === undefined) {
-        throw new BuilderSetupError(`the form "${formId}" cannot be read: is the id right, and does the account open its build page?`);
+        throw new BuilderSetupError(
+          `the form "${formId}" cannot be read: is the id right, and does the account open its build page?`
+        );
       }
       if (marker !== "1" && !config.fixtureAcknowledged) {
-        throw new BuilderSetupError(`the form "${formId}" does not carry root.configuration.securitySuiteFixture "1": the suite will not save into a form it does not own (pass --i-installed-the-suite-fixture only for a form you installed from \`datum-security-check fixture\`)`);
+        throw new BuilderSetupError(
+          `the form "${formId}" does not carry root.configuration.securitySuiteFixture "1": the suite will not save into a form it does not own (pass --i-installed-the-suite-fixture only for a form you installed from \`datum-security-check fixture\`)`
+        );
       }
       if (marker !== "1") {
         ctx.notes.push("adopted without the fixture marker (--i-installed-the-suite-fixture)");
       }
       ctx.stored = original;
-      writeState(config.stateFile, { ...state, phase: "created", original: { text: original.text, hash: original.hash } });
+      writeState(config.stateFile, {
+        ...state,
+        phase: "created",
+        original: { text: original.text, hash: original.hash }
+      });
     } else {
       await host.create(ctx);
       writeState(config.stateFile, { ...state, phase: "created" });
@@ -231,11 +290,15 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
     const base = await baseSave(ctx);
     ctx.baseSave = base;
     if (base.observation.kind !== "answer") {
-      throw new BuilderSetupError(`the suite fixture could not be saved (${base.observation.kind === "refusal" ? `${base.observation.refusal}${base.observation.http !== undefined ? ` HTTP ${base.observation.http}` : ""}: ${base.observation.detail.slice(0, 300)}` : "unexpected answer"}): the account needs update access to the form and a valid CSRF session`);
+      throw new BuilderSetupError(
+        `the suite fixture could not be saved (${base.observation.kind === "refusal" ? `${base.observation.refusal}${base.observation.http !== undefined ? ` HTTP ${base.observation.http}` : ""}: ${base.observation.detail.slice(0, 300)}` : "unexpected answer"}): the account needs update access to the form and a valid CSRF session`
+      );
     }
     const check = await host.validate(ctx, "setup/validate");
     if (check.observation.kind !== "verdict" || !check.observation.accepted) {
-      throw new BuilderSetupError(`the base fixture was saved but a valid submission is not accepted by the form's check (${check.observation.kind === "refusal" ? `${check.observation.refusal}: ${check.observation.detail.slice(0, 240)}` : "the verdict refused a valid submission"}): open the form to the suite's account, switch anti-spam off, make sure the journey "main" exists`);
+      throw new BuilderSetupError(
+        `the base fixture was saved but a valid submission is not accepted by the form's check (${check.observation.kind === "refusal" ? `${check.observation.refusal}: ${check.observation.detail.slice(0, 240)}` : "the verdict refused a valid submission"}): open the form to the suite's account, switch anti-spam off, make sure the journey "main" exists`
+      );
     }
     setupDone = true;
 
@@ -251,7 +314,11 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
       try {
         result = await runVector(ctx, vector, spec, config, budget);
       } catch (error) {
-        if (error instanceof BudgetExhausted || error instanceof RateLimitedOut || error instanceof SaveBudgetExhausted) {
+        if (
+          error instanceof BudgetExhausted ||
+          error instanceof RateLimitedOut ||
+          error instanceof SaveBudgetExhausted
+        ) {
           inconclusive.push(error.message);
           results.push({ ...bare(vector), status: "ERROR", notes: error.message });
           break;
@@ -270,11 +337,20 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
       const final = await host.submit(ctx, "final/submit");
       ctx.chained.push({ row: "restored-base-submit", observation: final.observation, status: final.response.status });
       if (final.observation.kind !== "verdict" || !final.observation.accepted) {
-        inconclusive.push("the restored base fixture no longer accepts a valid submission: a hostile save left the form unusable");
+        inconclusive.push(
+          "the restored base fixture no longer accepts a valid submission: a hostile save left the form unusable"
+        );
       }
     }
   } catch (error) {
-    if (error instanceof BuilderSetupError || error instanceof AuthRedirect || error instanceof BudgetExhausted || error instanceof RateLimitedOut || error instanceof SaveBudgetExhausted || error instanceof Interrupted) {
+    if (
+      error instanceof BuilderSetupError ||
+      error instanceof AuthRedirect ||
+      error instanceof BudgetExhausted ||
+      error instanceof RateLimitedOut ||
+      error instanceof SaveBudgetExhausted ||
+      error instanceof Interrupted
+    ) {
       inconclusive.push(error.message);
     } else if (error instanceof TransportError) {
       inconclusive.push(`the server did not answer: ${error.message}`);
@@ -293,7 +369,8 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
   }
 
   // The derived rows.
-  const wanted = (id: string): Vector | undefined => selectedVectors(catalogue, config).find((vector) => vector.id === id);
+  const wanted = (id: string): Vector | undefined =>
+    selectedVectors(catalogue, config).find((vector) => vector.id === id);
   const derived = derivedResults(ctx, wanted, cleanup, adopt, original, config);
   for (const result of derived) {
     results.push(result);
@@ -313,11 +390,18 @@ export async function runBuilder(config: BuilderConfig): Promise<BuilderRun> {
     host: config.host,
     formId,
     mode: adopt ? "adopt" : "create",
-    authHeaderName: Object.keys(config.headers).find((name) => name !== "cookie") ?? (config.headers["cookie"] !== undefined ? "cookie" : null),
+    authHeaderName:
+      Object.keys(config.headers).find((name) => name !== "cookie") ??
+      (config.headers["cookie"] !== undefined ? "cookie" : null),
     requestsSent: budget.sent,
     saves: ctx.saves,
     requestsByTemplate: templates,
-    cleanup: { complete: cleanup.complete, formId, ...(cleanup.remedy !== undefined && !cleanup.complete ? { remedy: cleanup.remedy } : {}), detail: cleanup.detail },
+    cleanup: {
+      complete: cleanup.complete,
+      formId,
+      ...(cleanup.remedy !== undefined && !cleanup.complete ? { remedy: cleanup.remedy } : {}),
+      detail: cleanup.detail
+    },
     recordsCreated: ctx.recordsCreated,
     ...(ctx.notes.length > 0 ? { notes: ctx.notes } : {})
   };
@@ -356,11 +440,19 @@ async function restoreBase(ctx: BuilderCtx): Promise<void> {
   if (second.observation.kind === "answer") {
     afterAccepted(ctx, true);
   } else {
-    ctx.notes.push(`the base fixture could not be restored (${second.observation.kind === "refusal" ? second.observation.refusal : "unexpected"}); later rows ran against the previous save`);
+    ctx.notes.push(
+      `the base fixture could not be restored (${second.observation.kind === "refusal" ? second.observation.refusal : "unexpected"}); later rows ran against the previous save`
+    );
   }
 }
 
-async function runVector(ctx: BuilderCtx, vector: Vector, spec: BuilderSpec, config: BuilderConfig, budget: Budget): Promise<VectorResult> {
+async function runVector(
+  ctx: BuilderCtx,
+  vector: Vector,
+  spec: BuilderSpec,
+  config: BuilderConfig,
+  budget: Budget
+): Promise<VectorResult> {
   const shell = bare(vector);
   if (spec.heavy === true && !(config.heavy || config.gate === "full")) {
     return { ...shell, notes: "heavy vector; run with --heavy or --gate full" };
@@ -391,14 +483,33 @@ async function runVector(ctx: BuilderCtx, vector: Vector, spec: BuilderSpec, con
   }
   const status = combine(ran.map((outcome) => outcome.status));
   const first = ran[0] as RowOutcome;
-  const variants: VariantResult[] = ran.length > 1 || first.id !== "(base)" ? ran.map((outcome) => ({ id: outcome.id, status: outcome.status, expected: outcome.expected, observed: outcome.observation, ...(outcome.notes.length > 0 ? { notes: outcome.notes.join("; ") } : {}) })) : [];
-  const worst = ran.find((outcome) => outcome.status === "FAIL" || outcome.status === "ERROR") ?? ran.find((outcome) => outcome.notes.length > 0) ?? first;
+  const variants: VariantResult[] =
+    ran.length > 1 || first.id !== "(base)"
+      ? ran.map((outcome) => ({
+          id: outcome.id,
+          status: outcome.status,
+          expected: outcome.expected,
+          observed: outcome.observation,
+          ...(outcome.notes.length > 0 ? { notes: outcome.notes.join("; ") } : {})
+        }))
+      : [];
+  const worst =
+    ran.find((outcome) => outcome.status === "FAIL" || outcome.status === "ERROR") ??
+    ran.find((outcome) => outcome.notes.length > 0) ??
+    first;
   const notes = [...ran.flatMap((outcome) => outcome.notes.map((note) => `${outcome.id}: ${note}`)), ...skippedNotes];
-  const gateStatus = ran.some((outcome) => outcome.gate.status === "enforced") ? "enforced" : (ran[0] as RowOutcome).gate.status;
+  const gateStatus = ran.some((outcome) => outcome.gate.status === "enforced")
+    ? "enforced"
+    : (ran[0] as RowOutcome).gate.status;
   return {
     ...shell,
     gate: gateStatus,
-    blockedBy: gateStatus === "pending" ? ran.map((outcome) => outcome.gate).find((gate): gate is Extract<Gate, { status: "pending" }> => gate.status === "pending")?.blockedBy ?? null : null,
+    blockedBy:
+      gateStatus === "pending"
+        ? (ran
+            .map((outcome) => outcome.gate)
+            .find((gate): gate is Extract<Gate, { status: "pending" }> => gate.status === "pending")?.blockedBy ?? null)
+        : null,
     status,
     expected: first.expected,
     observed: first.observation,
@@ -410,7 +521,13 @@ async function runVector(ctx: BuilderCtx, vector: Vector, spec: BuilderSpec, con
   };
 }
 
-function skipReason(ctx: BuilderCtx, vector: Vector, spec: BuilderSpec, row: BuilderRow, config: BuilderConfig): string | undefined {
+function skipReason(
+  ctx: BuilderCtx,
+  vector: Vector,
+  spec: BuilderSpec,
+  row: BuilderRow,
+  config: BuilderConfig
+): string | undefined {
   if (row.profiles !== undefined && !row.profiles.includes(ctx.host.name)) {
     return row.skipNote ?? `not for the ${ctx.host.name} host`;
   }
@@ -485,7 +602,16 @@ async function runRow(ctx: BuilderCtx, vector: Vector, row: BuilderRow): Promise
   }
 
   if (skipNote !== undefined) {
-    return { id: row.id, status: "SKIP", expected: describeExpectation(expect, CUSTOM_PREDICATES), observation: null, notes: [skipNote], skipped: true, gate, violated: false };
+    return {
+      id: row.id,
+      status: "SKIP",
+      expected: describeExpectation(expect, CUSTOM_PREDICATES),
+      observation: null,
+      notes: [skipNote],
+      skipped: true,
+      gate,
+      violated: false
+    };
   }
   const env: PredicateEnv = { customs: CUSTOM_PREDICATES };
   const judgement = judge(expect, observation, env, null);
@@ -498,7 +624,10 @@ async function runRow(ctx: BuilderCtx, vector: Vector, row: BuilderRow): Promise
     reason = `never-500 rule: ${observation.kind === "refusal" ? observation.detail.slice(0, 300) : "the server broke"}`;
   }
   const status: ResultStatus = violated ? "FAIL" : statusFor({ pass, warn: judgement.warn && pass }, gate);
-  const allNotes = [...(pass && !judgement.warn ? [] : [reason]), ...notes.filter((note) => !(pass && !judgement.warn) || true)];
+  const allNotes = [
+    ...(pass && !judgement.warn ? [] : [reason]),
+    ...notes.filter((note) => !(pass && !judgement.warn) || true)
+  ];
   const secrets = Object.values(ctx.config.headers).filter((value) => value.length >= 6);
   const bodyOf = response !== undefined ? response.text.slice(0, 2048) : undefined;
   const evidence: VectorResult["evidence"] | undefined =
@@ -507,7 +636,17 @@ async function runRow(ctx: BuilderCtx, vector: Vector, row: BuilderRow): Promise
           responseExcerpt: secrets.reduce((out, secret) => out.split(secret).join("[redacted]"), bodyOf ?? "")
         }
       : undefined;
-  return { id: row.id, status, expected: describeExpectation(expect, CUSTOM_PREDICATES), observation, notes: Array.from(new Set(allNotes.filter((note) => note !== "ok"))), skipped: false, ...(evidence !== undefined ? { evidence } : {}), gate, violated };
+  return {
+    id: row.id,
+    status,
+    expected: describeExpectation(expect, CUSTOM_PREDICATES),
+    observation,
+    notes: Array.from(new Set(allNotes.filter((note) => note !== "ok"))),
+    skipped: false,
+    ...(evidence !== undefined ? { evidence } : {}),
+    gate,
+    violated
+  };
 }
 
 interface ScenarioResult {
@@ -516,18 +655,31 @@ interface ScenarioResult {
 }
 
 /** The scenarios that more than one vector reads: one save and one set of read-backs. */
-const scenarioCache = new WeakMap<BuilderCtx, { secrets?: Promise<{ save: Observation; publicCopy?: { definition: unknown }; unreadable?: string }> }>();
+const scenarioCache = new WeakMap<
+  BuilderCtx,
+  { secrets?: Promise<{ save: Observation; publicCopy?: { definition: unknown }; unreadable?: string }> }
+>();
 
-async function secrets(ctx: BuilderCtx, label: string): Promise<{ save: Observation; publicCopy?: { definition: unknown }; unreadable?: string }> {
+async function secrets(
+  ctx: BuilderCtx,
+  label: string
+): Promise<{ save: Observation; publicCopy?: { definition: unknown }; unreadable?: string }> {
   const cache = scenarioCache.get(ctx) ?? {};
   scenarioCache.set(ctx, cache);
   cache.secrets ??= (async () => {
     if (ctx.saves >= ctx.config.maxSaves) {
       throw new SaveBudgetExhausted(ctx.config.maxSaves);
     }
-    const saved = await ctx.host.save(ctx, { body: retargetDefinitionText(secretsDefinition(), ctx.formId) }, `${label}/save secrets`);
+    const saved = await ctx.host.save(
+      ctx,
+      { body: retargetDefinitionText(secretsDefinition(), ctx.formId) },
+      `${label}/save secrets`
+    );
     if (saved.observation.kind !== "answer") {
-      return { save: saved.observation, unreadable: `the secret-rule definition was not saved (${saved.observation.kind === "refusal" ? saved.observation.refusal : "unexpected"})` };
+      return {
+        save: saved.observation,
+        unreadable: `the secret-rule definition was not saved (${saved.observation.kind === "refusal" ? saved.observation.refusal : "unexpected"})`
+      };
     }
     afterAccepted(ctx, false);
     const publicCopy = await ctx.host.readPublic(ctx, label);
@@ -539,10 +691,20 @@ async function secrets(ctx: BuilderCtx, label: string): Promise<{ save: Observat
   return cache.secrets;
 }
 
-async function runScenario(ctx: BuilderCtx, scenario: NonNullable<BuilderRow["scenario"]>, label: string): Promise<ScenarioResult> {
+async function runScenario(
+  ctx: BuilderCtx,
+  scenario: NonNullable<BuilderRow["scenario"]>,
+  label: string
+): Promise<ScenarioResult> {
   switch (scenario) {
     case "base-save":
-      return { observation: ctx.baseSave?.observation ?? { kind: "refusal", refusal: "other", detail: "the base fixture was not saved" } };
+      return {
+        observation: ctx.baseSave?.observation ?? {
+          kind: "refusal",
+          refusal: "other",
+          detail: "the base fixture was not saved"
+        }
+      };
     case "secrets-public": {
       const found = await secrets(ctx, label);
       if (found.publicCopy === undefined) {
@@ -552,9 +714,18 @@ async function runScenario(ctx: BuilderCtx, scenario: NonNullable<BuilderRow["sc
     }
     case "secrets-check": {
       const found = await secrets(ctx, label);
-      const read = ctx.host.readCheck !== undefined && found.save.kind === "answer" ? await ctx.host.readCheck(ctx, label) : undefined;
+      const read =
+        ctx.host.readCheck !== undefined && found.save.kind === "answer"
+          ? await ctx.host.readCheck(ctx, label)
+          : undefined;
       if (read === undefined || "unreadable" in read) {
-        return { observation: found.save, skip: read !== undefined && "unreadable" in read ? read.unreadable : (found.unreadable ?? "this host has no check route") };
+        return {
+          observation: found.save,
+          skip:
+            read !== undefined && "unreadable" in read
+              ? read.unreadable
+              : (found.unreadable ?? "this host has no check route")
+        };
       }
       return { observation: { kind: "answer", json: read.answer as Json } };
     }
@@ -585,10 +756,17 @@ async function runScenario(ctx: BuilderCtx, scenario: NonNullable<BuilderRow["sc
         afterAccepted(ctx, false);
         const stored = await ctx.host.readBack(ctx, `${label} read back unknown member`);
         const kept = (stored?.definition as Record<string, unknown> | undefined)?.["x-suite-extra"] === "kept";
-        const warned = Array.isArray((three.response.json as { warnings?: unknown } | undefined)?.warnings) && ((three.response.json as { warnings: unknown[] }).warnings.length > 0);
+        const warned =
+          Array.isArray((three.response.json as { warnings?: unknown } | undefined)?.warnings) &&
+          (three.response.json as { warnings: unknown[] }).warnings.length > 0;
         unknownKeyKept = kept || warned;
       }
-      return { observation: { kind: "answer", json: { sameHash: hashOne !== undefined && hashOne === hashTwo, readBackMatchesResponse, unknownKeyKept } } };
+      return {
+        observation: {
+          kind: "answer",
+          json: { sameHash: hashOne !== undefined && hashOne === hashTwo, readBackMatchesResponse, unknownKeyKept }
+        }
+      };
     }
   }
 }
@@ -603,7 +781,10 @@ interface Cleanup {
 }
 
 /** Removes what the run made; never throws. Create mode deletes the form and checks it is gone; adopt mode restores the original definition and never deletes. */
-async function cleanUp(ctx: BuilderCtx, input: { adopt: boolean; created: boolean; original: StoredForm | undefined; state: RunState }): Promise<Cleanup> {
+async function cleanUp(
+  ctx: BuilderCtx,
+  input: { adopt: boolean; created: boolean; original: StoredForm | undefined; state: RunState }
+): Promise<Cleanup> {
   const { config } = ctx;
   try {
     if (input.adopt) {
@@ -616,11 +797,20 @@ async function cleanUp(ctx: BuilderCtx, input: { adopt: boolean; created: boolea
       if (same) {
         removeState(config.stateFile);
       } else {
-        writeState(config.stateFile, { ...input.state, phase: "cleaning", recordsCreated: ctx.recordsCreated, original: { text: input.original.text, hash: input.original.hash } });
+        writeState(config.stateFile, {
+          ...input.state,
+          phase: "cleaning",
+          recordsCreated: ctx.recordsCreated,
+          original: { text: input.original.text, hash: input.original.hash }
+        });
       }
       return {
         complete: same,
-        detail: same ? (ctx.recordsCreated > 0 ? `the definition was restored; ${ctx.recordsCreated} record(s) remain in the adopted form "${ctx.formId}" (the suite never clears an adopted form: clear them from its Submissions tab)` : "the original definition was restored") : "the original definition could not be restored; it is in the state file",
+        detail: same
+          ? ctx.recordsCreated > 0
+            ? `the definition was restored; ${ctx.recordsCreated} record(s) remain in the adopted form "${ctx.formId}" (the suite never clears an adopted form: clear them from its Submissions tab)`
+            : "the original definition was restored"
+          : "the original definition could not be restored; it is in the state file",
         remedy: `restore the definition saved in ${config.stateFile} (original.text) with the builder's Save`,
         gone: false,
         restored: same,
@@ -630,23 +820,51 @@ async function cleanUp(ctx: BuilderCtx, input: { adopt: boolean; created: boolea
     if (!input.created) {
       return { complete: true, detail: "nothing was created", gone: true, skipped: true };
     }
-    writeState(config.stateFile, { ...input.state, phase: "cleaning", recordsCreated: ctx.recordsCreated, keys: [...ctx.keys] });
+    writeState(config.stateFile, {
+      ...input.state,
+      phase: "cleaning",
+      recordsCreated: ctx.recordsCreated,
+      keys: [...ctx.keys]
+    });
     const removed = await ctx.host.remove(ctx);
     const gone = removed.complete && (await ctx.host.isGone(ctx));
     if (gone) {
       removeState(config.stateFile);
       return { complete: true, detail: removed.detail, gone: true, skipped: false };
     }
-    return { complete: false, detail: removed.complete ? `${removed.detail}, but the form is still there` : removed.detail, remedy: removed.remedy, gone: false, skipped: false };
+    return {
+      complete: false,
+      detail: removed.complete ? `${removed.detail}, but the form is still there` : removed.detail,
+      remedy: removed.remedy,
+      gone: false,
+      skipped: false
+    };
   } catch (error) {
-    const reason = error instanceof AllowlistViolation ? error.message : error instanceof Error ? error.message : String(error);
-    return { complete: false, detail: `cleanup failed: ${reason}`, remedy: `DELETE /api/forms/<key>?cascade=true for "${ctx.formId}"`, gone: false, skipped: false };
+    const reason =
+      error instanceof AllowlistViolation ? error.message : error instanceof Error ? error.message : String(error);
+    return {
+      complete: false,
+      detail: `cleanup failed: ${reason}`,
+      remedy: `DELETE /api/forms/<key>?cascade=true for "${ctx.formId}"`,
+      gone: false,
+      skipped: false
+    };
   }
 }
 
-function derivedResults(ctx: BuilderCtx, wanted: (id: string) => Vector | undefined, cleanup: Cleanup, adopt: boolean, original: StoredForm | undefined, config: BuilderConfig): VectorResult[] {
+function derivedResults(
+  ctx: BuilderCtx,
+  wanted: (id: string) => Vector | undefined,
+  cleanup: Cleanup,
+  adopt: boolean,
+  original: StoredForm | undefined,
+  config: BuilderConfig
+): VectorResult[] {
   const out: VectorResult[] = [];
-  const make = (id: string, build: (vector: Vector) => Omit<VectorResult, keyof ReturnType<typeof bare>> & Partial<VectorResult>): void => {
+  const make = (
+    id: string,
+    build: (vector: Vector) => Omit<VectorResult, keyof ReturnType<typeof bare>> & Partial<VectorResult>
+  ): void => {
     const vector = wanted(id) ?? (DERIVED_BUILDER_IDS.includes(id) ? undefined : undefined);
     if (vector !== undefined) {
       out.push({ ...bare(vector), ...build(vector) } as VectorResult);
@@ -654,28 +872,70 @@ function derivedResults(ctx: BuilderCtx, wanted: (id: string) => Vector | undefi
   };
 
   make("BLD-04", (vector) => {
-    const observation: Observation = { kind: "answer", json: { checked: ctx.atomicity.length, violations: ctx.atomicity.flatMap((entry) => (entry.violation !== undefined ? [entry.violation] : [])) } };
+    const observation: Observation = {
+      kind: "answer",
+      json: {
+        checked: ctx.atomicity.length,
+        violations: ctx.atomicity.flatMap((entry) => (entry.violation !== undefined ? [entry.violation] : []))
+      }
+    };
     const judgement = judge(vector.expect, observation, { customs: CUSTOM_PREDICATES }, null);
-    return { status: statusFor(judgement, vector.gate), observed: observation, notes: judgement.pass && !judgement.warn ? undefined : judgement.reason } as never;
+    return {
+      status: statusFor(judgement, vector.gate),
+      observed: observation,
+      notes: judgement.pass && !judgement.warn ? undefined : judgement.reason
+    } as never;
   });
 
   make("BLD-09", (vector) => {
     // A 503 is typed whatever its code: the service is unavailable, or the run failed (wasm.execution_error) and gave no verdict.
     const typed = ctx.chained.filter((entry) => entry.observation.kind !== "verdict" && entry.status !== 503);
-    const failClosed = ctx.chained.filter((entry) => entry.observation.kind === "verdict" && entry.observation.errors.some((error) => error.code === "journey.invalid" || error.code === "formula.invalid"));
-    const observation: Observation = { kind: "answer", json: { chained: ctx.chained.length, notTyped: typed.map((entry) => `${entry.row}: HTTP ${entry.status}`), failClosed: failClosed.map((entry) => entry.row) } };
+    const failClosed = ctx.chained.filter(
+      (entry) =>
+        entry.observation.kind === "verdict" &&
+        entry.observation.errors.some((error) => error.code === "journey.invalid" || error.code === "formula.invalid")
+    );
+    const observation: Observation = {
+      kind: "answer",
+      json: {
+        chained: ctx.chained.length,
+        notTyped: typed.map((entry) => `${entry.row}: HTTP ${entry.status}`),
+        failClosed: failClosed.map((entry) => entry.row)
+      }
+    };
     const typedStatus: ResultStatus = ctx.chained.length === 0 ? "SKIP" : typed.length === 0 ? "PASS" : "FAIL";
     const gate = vector.gate;
-    const failClosedStatus: ResultStatus = ctx.chained.length === 0 ? "SKIP" : statusFor({ pass: failClosed.length === 0, warn: false }, gate);
-    const status = combine([typedStatus === "SKIP" ? "PASS" : typedStatus, failClosedStatus === "SKIP" ? "PASS" : failClosedStatus]);
+    const failClosedStatus: ResultStatus =
+      ctx.chained.length === 0 ? "SKIP" : statusFor({ pass: failClosed.length === 0, warn: false }, gate);
+    const status = combine([
+      typedStatus === "SKIP" ? "PASS" : typedStatus,
+      failClosedStatus === "SKIP" ? "PASS" : failClosedStatus
+    ]);
     return {
       status: ctx.chained.length === 0 ? "SKIP" : status,
       observed: observation,
       variants: [
-        { id: "chained-check-is-typed", status: typedStatus, expected: "a typed verdict (or a typed 503) after each accepted save", observed: observation },
-        { id: "no-fail-closed-after-an-accepted-save", status: failClosedStatus, expected: "an accepted save never leaves a definition the judge refuses (journey.invalid, formula.invalid)", observed: observation }
+        {
+          id: "chained-check-is-typed",
+          status: typedStatus,
+          expected: "a typed verdict (or a typed 503) after each accepted save",
+          observed: observation
+        },
+        {
+          id: "no-fail-closed-after-an-accepted-save",
+          status: failClosedStatus,
+          expected: "an accepted save never leaves a definition the judge refuses (journey.invalid, formula.invalid)",
+          observed: observation
+        }
       ],
-      notes: [...typed.map((entry) => `${entry.row}: the chained check answered ${entry.observation.kind === "refusal" ? entry.observation.refusal : entry.observation.kind} (HTTP ${entry.status})`), ...failClosed.map((entry) => `${entry.row}: saved, but the judge refuses it`)].join("; ") || (ctx.chained.length === 0 ? "no save was accepted, so there was nothing to check" : undefined)
+      notes:
+        [
+          ...typed.map(
+            (entry) =>
+              `${entry.row}: the chained check answered ${entry.observation.kind === "refusal" ? entry.observation.refusal : entry.observation.kind} (HTTP ${entry.status})`
+          ),
+          ...failClosed.map((entry) => `${entry.row}: saved, but the judge refuses it`)
+        ].join("; ") || (ctx.chained.length === 0 ? "no save was accepted, so there was nothing to check" : undefined)
     } as never;
   });
 
@@ -697,14 +957,20 @@ function derivedResults(ctx: BuilderCtx, wanted: (id: string) => Vector | undefi
     if (!adopt || original === undefined) {
       return { status: "SKIP", notes: "create mode; there is no adopted form to restore" } as never;
     }
-    return { status: cleanup.restored === true ? "PASS" : "FAIL", observed: { kind: "answer", json: { restored: cleanup.restored === true } }, notes: cleanup.restored === true ? undefined : cleanup.detail } as never;
+    return {
+      status: cleanup.restored === true ? "PASS" : "FAIL",
+      observed: { kind: "answer", json: { restored: cleanup.restored === true } },
+      notes: cleanup.restored === true ? undefined : cleanup.detail
+    } as never;
   });
 
   // SEC-01 and SEC-05 over every JSON exchange of the builder run.
   const exchanges = ctx.client.exchanges;
   const sec01 = wanted("SEC-01");
   if (sec01 !== undefined && sec01.class === "secrecy") {
-    const leaks = exchanges.filter((exchange) => !exchange.label.startsWith("page ") && exchange.text.includes("ZZSECRETZZ")).map((exchange) => `${exchange.method} ${exchange.path} -> ${exchange.status}`);
+    const leaks = exchanges
+      .filter((exchange) => !exchange.label.startsWith("page ") && exchange.text.includes("ZZSECRETZZ"))
+      .map((exchange) => `${exchange.method} ${exchange.path} -> ${exchange.status}`);
     out.push({
       ...bare(sec01),
       runner: "builder",
@@ -721,7 +987,8 @@ function derivedResults(ctx: BuilderCtx, wanted: (id: string) => Vector | undefi
       ...bare(sec05),
       runner: "builder",
       status: statusFor({ pass: problems.length === 0, warn: false }, sec05.gate),
-      expected: "no 5xx but a typed 503, JSON bodies where JSON is promised, no stack trace or host path, over every response of the builder run",
+      expected:
+        "no 5xx but a typed 503, JSON bodies where JSON is promised, no stack trace or host path, over every response of the builder run",
       observed: { kind: "answer", json: { responses: exchanges.length, problems: problems.slice(0, 20) } },
       ...(problems.length > 0 ? { notes: problems.slice(0, 20).join(" | ") } : {})
     });
@@ -731,7 +998,9 @@ function derivedResults(ctx: BuilderCtx, wanted: (id: string) => Vector | undefi
 }
 
 /** The cleanup subcommand: reads the state file and removes what a killed run left. */
-export async function runBuilderCleanup(config: Omit<BuilderConfig, "host" | "onlyIds" | "builderForm">): Promise<{ ok: boolean; message: string }> {
+export async function runBuilderCleanup(
+  config: Omit<BuilderConfig, "host" | "onlyIds" | "builderForm">
+): Promise<{ ok: boolean; message: string }> {
   const state = readState(config.stateFile);
   if (state === undefined) {
     return { ok: true, message: `no state file at ${config.stateFile}: nothing to clean up` };
@@ -740,8 +1009,16 @@ export async function runBuilderCleanup(config: Omit<BuilderConfig, "host" | "on
     return { ok: false, message: `the state file is for ${state.baseUrl}, not ${stripCredentials(config.baseUrl)}` };
   }
   const host = hostFor(state.host);
-  const budget = new Budget({ maxRequests: 60, delayMs: config.delayMs, ...(config.sleep !== undefined ? { sleep: config.sleep } : {}) });
-  const full: BuilderConfig = { ...config, host: state.host, builderForm: state.mode === "adopt" ? state.formId : undefined } as BuilderConfig;
+  const budget = new Budget({
+    maxRequests: 60,
+    delayMs: config.delayMs,
+    ...(config.sleep !== undefined ? { sleep: config.sleep } : {})
+  });
+  const full: BuilderConfig = {
+    ...config,
+    host: state.host,
+    builderForm: state.mode === "adopt" ? state.formId : undefined
+  } as BuilderConfig;
   const ctx: BuilderCtx = {
     config: full,
     client: undefined as never,
@@ -756,13 +1033,43 @@ export async function runBuilderCleanup(config: Omit<BuilderConfig, "host" | "on
     chained: [],
     notes: []
   };
-  const target: EndpointTarget = { baseUrl: config.baseUrl, profile: state.host, formId: state.formId, formVersion: state.formVersion, allowWrites: true };
-  ctx.client = new HttpClient({ target, budget, timeoutMs: config.timeoutMs, headers: config.headers, allow: host.allow(ctx), ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {}) });
+  const target: EndpointTarget = {
+    baseUrl: config.baseUrl,
+    profile: state.host,
+    formId: state.formId,
+    formVersion: state.formVersion,
+    allowWrites: true
+  };
+  ctx.client = new HttpClient({
+    target,
+    budget,
+    timeoutMs: config.timeoutMs,
+    headers: config.headers,
+    allow: host.allow(ctx),
+    ...(config.fetchImpl !== undefined ? { fetchImpl: config.fetchImpl } : {})
+  });
   try {
     await host.prepare(ctx);
-    const original = state.original !== undefined ? ({ definition: JSON.parse(state.original.text) as unknown, hash: state.original.hash, text: state.original.text } satisfies StoredForm) : undefined;
-    const cleanup = await cleanUp(ctx, { adopt: state.mode === "adopt", created: state.mode === "create", original, state });
-    return { ok: cleanup.complete, message: cleanup.complete ? `cleaned up ${state.formId}: ${cleanup.detail}` : `could not clean up ${state.formId}: ${cleanup.detail}. Remedy: ${cleanup.remedy ?? ""}` };
+    const original =
+      state.original !== undefined
+        ? ({
+            definition: JSON.parse(state.original.text) as unknown,
+            hash: state.original.hash,
+            text: state.original.text
+          } satisfies StoredForm)
+        : undefined;
+    const cleanup = await cleanUp(ctx, {
+      adopt: state.mode === "adopt",
+      created: state.mode === "create",
+      original,
+      state
+    });
+    return {
+      ok: cleanup.complete,
+      message: cleanup.complete
+        ? `cleaned up ${state.formId}: ${cleanup.detail}`
+        : `could not clean up ${state.formId}: ${cleanup.detail}. Remedy: ${cleanup.remedy ?? ""}`
+    };
   } catch (error) {
     return { ok: false, message: `cleanup failed: ${error instanceof Error ? error.message : String(error)}` };
   }

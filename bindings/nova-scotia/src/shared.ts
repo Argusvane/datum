@@ -6,10 +6,12 @@ import type { View } from "../../../engine/form-engine/render/live/contract.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 
 /** A class list from names, skipping empty ones. */
-export const cls = (...names: ReadonlyArray<string | false | undefined>): string => names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
+export const cls = (...names: ReadonlyArray<string | false | undefined>): string =>
+  names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
 
 /** `aria-describedby` from the ids that exist (the state's own list), else no attribute. */
-export const describedByOf = (ids: readonly string[] | undefined): string | undefined => (ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined);
+export const describedByOf = (ids: readonly string[] | undefined): string | undefined =>
+  ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined;
 
 /** The first control of a field, for a summary link. */
 export function firstControl(field: HTMLElement): HTMLElement | null {
@@ -17,7 +19,8 @@ export function firstControl(field: HTMLElement): HTMLElement | null {
 }
 
 /** `spellcheck` as the attribute's text, or no attribute. */
-export const spellcheckOf = (value: boolean | undefined): string | undefined => (value === undefined ? undefined : String(value));
+export const spellcheckOf = (value: boolean | undefined): string | undefined =>
+  value === undefined ? undefined : String(value);
 
 /** A heading of `level` (clamped to what HTML has), which may take focus (`tabindex="-1"`). */
 export function headingAt(

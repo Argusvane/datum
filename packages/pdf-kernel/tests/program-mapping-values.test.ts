@@ -16,7 +16,14 @@ const PROGRAM_PATH = join(process.cwd(), "dist", "datum-pdf.program.js");
  */
 describe.runIf(existsSync(PROGRAM_PATH))("a mapping's value map through the bundled program", () => {
   it("translates the answer to the PDF's export value, and warns for one nothing maps, as in-process", async () => {
-    const context = vm.createContext({ console, Uint8Array, ArrayBuffer, DataView, Promise, Math: Object.assign(Object.create(Math), { random: () => 0 }) });
+    const context = vm.createContext({
+      console,
+      Uint8Array,
+      ArrayBuffer,
+      DataView,
+      Promise,
+      Math: Object.assign(Object.create(Math), { random: () => 0 })
+    });
     vm.runInContext(readFileSync(PROGRAM_PATH, "utf8"), context, { filename: "datum-pdf.program.js" });
     const call = vm.runInContext("globalThis.__datum_pdf", context) as (json: string) => Promise<string>;
     const request = (change: string) => ({
@@ -26,7 +33,15 @@ describe.runIf(existsSync(PROGRAM_PATH))("a mapping's value map through the bund
         id: "f",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "change", type: "radio", configuration: { options: [{ value: "improved" }, { value: "unchanged" }, { value: "worsened" }] } }] }
+        children: {
+          content: [
+            {
+              id: "change",
+              type: "radio",
+              configuration: { options: [{ value: "improved" }, { value: "unchanged" }, { value: "worsened" }] }
+            }
+          ]
+        }
       },
       pdf: {
         layouts: [
@@ -34,7 +49,13 @@ describe.runIf(existsSync(PROGRAM_PATH))("a mapping's value map through the bund
             id: "gov",
             kind: "template",
             template: { storage: "base64", name: "gov.pdf", type: "application/pdf", size: 4, data: "JVBERg==" },
-            fields: [{ pdfField: "Since", source: { kind: "component", componentId: "change" }, values: { improved: "1", unchanged: "2" } }]
+            fields: [
+              {
+                pdfField: "Since",
+                source: { kind: "component", componentId: "change" },
+                values: { improved: "1", unchanged: "2" }
+              }
+            ]
           }
         ]
       },
@@ -43,13 +64,23 @@ describe.runIf(existsSync(PROGRAM_PATH))("a mapping's value map through the bund
     });
 
     const mapped = JSON.parse(await call(kernelStableStringify(request("unchanged"))));
-    expect(mapped).toMatchObject({ ok: true, op: "build", layoutKind: "template", fill: { values: { Since: "2" } }, warnings: [] });
+    expect(mapped).toMatchObject({
+      ok: true,
+      op: "build",
+      layoutKind: "template",
+      fill: { values: { Since: "2" } },
+      warnings: []
+    });
 
     const unmapped = JSON.parse(await call(kernelStableStringify(request("worsened"))));
     expect(unmapped.fill.values).toEqual({ Since: "worsened" });
-    expect(unmapped.warnings).toEqual([expect.objectContaining({ code: "mapping.unmappedValue", componentId: "change" })]);
+    expect(unmapped.warnings).toEqual([
+      expect.objectContaining({ code: "mapping.unmappedValue", componentId: "change" })
+    ]);
 
     // Byte for byte the in-process modules' reply.
-    expect(JSON.stringify(unmapped)).toBe(JSON.stringify(JSON.parse(kernelStableStringify(await handlePdfRequest(request("worsened") as never)))));
+    expect(JSON.stringify(unmapped)).toBe(
+      JSON.stringify(JSON.parse(kernelStableStringify(await handlePdfRequest(request("worsened") as never))))
+    );
   });
 });

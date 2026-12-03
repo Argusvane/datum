@@ -11,14 +11,26 @@
  * sets the default journey and `opensAs` together, JBM), and nothing else.
  */
 import type { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import type { BuilderSaveOutcome, BuilderAgentLanguageInputs } from "../../form-engine/builder/web-component/default-builder-element.js";
+import type {
+  BuilderSaveOutcome,
+  BuilderAgentLanguageInputs
+} from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { BuilderDocument } from "../../form-engine/builder/web-component/builder-modes.js";
 import type { TryCheckOutcome, TrySubmitOutcome } from "../../form-engine/builder/web-component/try-it-types.js";
-import type { CreateFormFieldsResult, PdfOpenState, PdfPreviewReport } from "../../form-engine/builder/pdf-designer/pdf-builder-mode.js";
+import type {
+  CreateFormFieldsResult,
+  PdfOpenState,
+  PdfPreviewReport
+} from "../../form-engine/builder/pdf-designer/pdf-builder-mode.js";
 import { BuilderPreviewRuntime } from "../../form-engine/builder/preview/builder-preview-runtime.js";
 import type { LocalizedText } from "../../form-engine/core/schema/contracts.js";
 import type { Journey, JourneyConfiguration } from "../../form-engine/core/schema/journey.js";
-import type { PdfConfiguration, PdfLayoutDocument, PdfTemplateLayout, PdfTemplateSource } from "../../form-engine/core/schema/pdf-layout.js";
+import type {
+  PdfConfiguration,
+  PdfLayoutDocument,
+  PdfTemplateLayout,
+  PdfTemplateSource
+} from "../../form-engine/core/schema/pdf-layout.js";
 import type {
   BuilderToolUi,
   DesignerAdapter,
@@ -152,7 +164,9 @@ export function fakeTryIt(controller: BuilderController, initial: Partial<FakeTr
     },
     check: () => {
       record("check");
-      return state.checkOutcome instanceof Error ? Promise.reject(state.checkOutcome) : Promise.resolve(copy(state.checkOutcome));
+      return state.checkOutcome instanceof Error
+        ? Promise.reject(state.checkOutcome)
+        : Promise.resolve(copy(state.checkOutcome));
     },
     submit: () => {
       record("submit");
@@ -233,7 +247,11 @@ export function fakeJourneys(initial: JourneyConfiguration = AGENT_BUILDER_JOURN
   const actions: JourneyActions = {
     list: (): BuilderDocument[] => {
       const fallback = fake.configuration.defaultJourneyId ?? journeys()[0]?.id;
-      return journeys().map((journey) => ({ id: journey.id, label: nameText(journey.name, journey.id), isDefault: journey.id === fallback }));
+      return journeys().map((journey) => ({
+        id: journey.id,
+        label: nameText(journey.name, journey.id),
+        isDefault: journey.id === fallback
+      }));
     },
     opensAs: () => fake.configuration.opensAs ?? "journey",
     journeys: () => copy(journeys()),
@@ -242,7 +260,11 @@ export function fakeJourneys(initial: JourneyConfiguration = AGENT_BUILDER_JOURN
       record("newJourney", [{ ...options, around: options.around !== undefined }]);
       await Promise.resolve();
       made += 1;
-      const journey: Journey = { id: `journey-${made}`, name: options.name ?? `Journey ${made + 1}`, pages: [{ id: "page-1", components: [] }] };
+      const journey: Journey = {
+        id: `journey-${made}`,
+        name: options.name ?? `Journey ${made + 1}`,
+        pages: [{ id: "page-1", components: [] }]
+      };
       const step = (): void => {
         journeys().push(journey);
       };
@@ -294,7 +316,8 @@ export function fakeJourneys(initial: JourneyConfiguration = AGENT_BUILDER_JOURN
     state: "ready",
     workspace: () => fake.designer.workspace,
     openId: () => fake.designer.openId,
-    controller: () => (fake.designer.openId !== undefined ? fake.designer.controllers.get(fake.designer.openId) : undefined),
+    controller: () =>
+      fake.designer.openId !== undefined ? fake.designer.controllers.get(fake.designer.openId) : undefined,
     actions
   };
   fake.actions = actions;
@@ -360,7 +383,11 @@ export function fakePdf(initial: PdfConfiguration = AGENT_BUILDER_PDF): FakePdf 
   const actions: PdfActions = {
     list: (): BuilderDocument[] => {
       const fallback = fake.configuration.defaultLayoutId ?? layouts()[0]?.id;
-      return layouts().map((layout) => ({ id: layout.id, label: nameText(layout.name, layout.id), isDefault: layout.id === fallback }));
+      return layouts().map((layout) => ({
+        id: layout.id,
+        label: nameText(layout.name, layout.id),
+        isDefault: layout.id === fallback
+      }));
     },
     layouts: () => copy(layouts()),
     defaultLayoutId: () => fake.configuration.defaultLayoutId,
@@ -371,7 +398,12 @@ export function fakePdf(initial: PdfConfiguration = AGENT_BUILDER_PDF): FakePdf 
         throw new Error("A layout needs a name");
       }
       made += 1;
-      const layout: PdfLayoutDocument = { id: `layout-${made}`, kind: "generated", name: options.name, root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } } };
+      const layout: PdfLayoutDocument = {
+        id: `layout-${made}`,
+        kind: "generated",
+        name: options.name,
+        root: { id: "root", type: "pdf-document", configuration: {}, children: { content: [] } }
+      };
       layouts().push(layout);
       return copy(layout);
     },
@@ -382,7 +414,13 @@ export function fakePdf(initial: PdfConfiguration = AGENT_BUILDER_PDF): FakePdf 
     addTemplate: (source: PdfTemplateSource, name: string) => {
       record("addTemplate", [source, name]);
       made += 1;
-      const layout: PdfTemplateLayout = { id: `template-${made}`, kind: "template", name: name === "" ? "Paper form" : name, template: copy(source), fields: [] };
+      const layout: PdfTemplateLayout = {
+        id: `template-${made}`,
+        kind: "template",
+        name: name === "" ? "Paper form" : name,
+        template: copy(source),
+        fields: []
+      };
       layouts().push(layout);
       return copy(layout);
     },
@@ -434,7 +472,9 @@ export function fakePdf(initial: PdfConfiguration = AGENT_BUILDER_PDF): FakePdf 
       const controller = fake.state.layoutController;
       const step = (): void => {
         if (controller !== undefined && fake.state.mappings > 0) {
-          controller.setProperties([{ componentId: controller.rootId(), propertyPath: "label", value: `mapped ${fake.state.mappings}` }]);
+          controller.setProperties([
+            { componentId: controller.rootId(), propertyPath: "label", value: `mapped ${fake.state.mappings}` }
+          ]);
         }
       };
       if (options.around !== undefined) {
@@ -459,7 +499,9 @@ export function fakePdf(initial: PdfConfiguration = AGENT_BUILDER_PDF): FakePdf 
     state: "ready",
     workspace: () => fake.designer.workspace,
     openId: () => fake.designer.openId,
-    controller: () => fake.state.layoutController ?? (fake.designer.openId !== undefined ? fake.designer.controllers.get(fake.designer.openId) : undefined),
+    controller: () =>
+      fake.state.layoutController ??
+      (fake.designer.openId !== undefined ? fake.designer.controllers.get(fake.designer.openId) : undefined),
     actions
   };
   fake.actions = actions;
@@ -502,7 +544,10 @@ export interface FakePage {
  * Every page seam at once over `controller`: Try it (when `tryIt` is not false), both
  * designers ready, the document waiter, the templates, the Languages inputs and the Save.
  */
-export function fakePage(controller: BuilderController, options: { tryIt?: Partial<FakeTryItState> | false; journeys?: JourneyConfiguration; pdf?: PdfConfiguration } = {}): FakePage {
+export function fakePage(
+  controller: BuilderController,
+  options: { tryIt?: Partial<FakeTryItState> | false; journeys?: JourneyConfiguration; pdf?: PdfConfiguration } = {}
+): FakePage {
   const calls: FakeCall[] = [];
   const tryIt = options.tryIt === false ? undefined : fakeTryIt(controller, options.tryIt ?? {});
   const journeys = fakeJourneys(options.journeys ?? AGENT_BUILDER_JOURNEYS);

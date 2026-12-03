@@ -45,7 +45,16 @@ export type FormTestGiven =
   | { kind: "given"; key: "options"; path: string; values: FormTestValue[]; line: number };
 
 export type FormTestState =
-  | "visible" | "hidden" | "required" | "optional" | "enabled" | "disabled" | "readonly" | "editable" | "empty" | "notEmpty";
+  | "visible"
+  | "hidden"
+  | "required"
+  | "optional"
+  | "enabled"
+  | "disabled"
+  | "readonly"
+  | "editable"
+  | "empty"
+  | "notEmpty";
 
 export type FormTestAction =
   | { kind: "set"; path: string; value: FormTestValue; line: number }
@@ -252,7 +261,9 @@ export interface FormTestDriver {
    */
   start(
     givens: FormTestGiven[]
-  ): FormTestDriverResult<void | { error: FormTestStartError; params?: Record<string, unknown> } | { skip: FormTestSkipReason }>;
+  ): FormTestDriverResult<
+    void | { error: FormTestStartError; params?: Record<string, unknown> } | { skip: FormTestSkipReason }
+  >;
   set(path: string, value: FormTestValue): FormTestDriverResult<void | FormTestRefusal>;
   clear(path: string): FormTestDriverResult<void>;
   addRow(path: string, values?: Record<string, FormTestValue>): FormTestDriverResult<void | FormTestRefusal>;

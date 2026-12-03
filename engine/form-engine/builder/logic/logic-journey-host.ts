@@ -25,8 +25,7 @@ export interface LogicRouteRef {
 
 /** What opens in the Logic editor when the map asks for it: a rule, or a new rule with its From and Go to set. */
 export type LogicOpenRequest =
-  | { kind: "rule"; ref: LogicRouteRef }
-  | { kind: "new"; journeyId: string; pageId: string; to: string };
+  { kind: "rule"; ref: LogicRouteRef } | { kind: "new"; journeyId: string; pageId: string; to: string };
 
 export interface LogicJourneyHost {
   /** Bumped on every change of the journeys or of what the writes below can do: the model's memo key. */

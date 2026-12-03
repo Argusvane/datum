@@ -17,8 +17,4 @@ export { dataGridSettingsOf } from "../../core/schema/data-grid.js";
 export { readTypedMonth, readTypedNumber } from "../web-component/typed-answers.js";
 export { countCharacters } from "../../core/schema/length-limits.js";
 export * from "../core/presentation-tree.js";
-export type {
-  ErrorSummaryEntry,
-  ErrorSummaryFormEntry,
-  ErrorSummaryWording
-} from "../core/error-summary.js";
+export type { ErrorSummaryEntry, ErrorSummaryFormEntry, ErrorSummaryWording } from "../core/error-summary.js";

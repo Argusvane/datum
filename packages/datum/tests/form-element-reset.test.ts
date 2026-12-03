@@ -7,7 +7,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/form.js";
-import type { DatumFormChangeDetail, DatumFormElement, DatumFormReadyDetail, DatumFormSubmitDetail } from "../src/form.js";
+import type {
+  DatumFormChangeDetail,
+  DatumFormElement,
+  DatumFormReadyDetail,
+  DatumFormSubmitDetail
+} from "../src/form.js";
 import type { FormDefinition, Journey } from "@argusvane/datum-engine";
 
 import { journeyTitleOf, paintedForm, sampleDefinition, until } from "./helpers.js";
@@ -142,13 +147,22 @@ describe("<datum-form> reset()", () => {
     await element.reset();
     // Nothing deleted, nothing written by the reset itself.
     expect(await element.hasDraft()).toBe(true);
-    const stored = Object.entries(localStorage).map(([, value]) => value).join("");
+    const stored = Object.entries(localStorage)
+      .map(([, value]) => value)
+      .join("");
     expect(stored).toContain("Ada Lovelace");
 
     // The next change arms the autosave, which saves the form as it now stands.
     const form = await paintedForm(element);
     type(control(form, "fullName"), "Grace Hopper");
-    await until(() => !Object.entries(localStorage).map(([, value]) => value).join("").includes("Ada Lovelace"), 3000);
+    await until(
+      () =>
+        !Object.entries(localStorage)
+          .map(([, value]) => value)
+          .join("")
+          .includes("Ada Lovelace"),
+      3000
+    );
   });
 
   it("resolves at once for a form with no definition", async () => {
@@ -190,7 +204,8 @@ describe("<datum-form> reset() on a journey", () => {
     const element = document.createElement("datum-form") as DatumFormElement;
     element.definition = definition();
     document.body.append(element);
-    const heading = () => journeyTitleOf(element.renderer?.shadowRoot?.querySelector<HTMLElement>("[data-journey-heading]"));
+    const heading = () =>
+      journeyTitleOf(element.renderer?.shadowRoot?.querySelector<HTMLElement>("[data-journey-heading]"));
     await until(() => heading() === "First page");
     type(control(element.renderer!.shadowRoot!, "name"), "Ada");
     await until(() => element.values.name === "Ada");

@@ -4,7 +4,9 @@
 import { runBindingCheck } from "../binding-check/cli.mjs";
 
 runBindingCheck(process.argv.slice(2)).then(
-  (code) => { process.exitCode = code; },
+  (code) => {
+    process.exitCode = code;
+  },
   (error) => {
     process.stderr.write(`datum-binding-check: ${error && error.stack ? error.stack : error}\n`);
     process.exitCode = 4;

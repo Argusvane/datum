@@ -46,7 +46,21 @@ const CODE = 10;
 const DATA = 11;
 const I32 = 0x7f;
 const VALUE_TYPES = new Set([0x7f, 0x7e, 0x7d, 0x7c, 0x7b, 0x70, 0x6f]);
-const OP = { unreachable: 0x00, if: 0x04, end: 0x0b, localGet: 0x20, localSet: 0x21, localTee: 0x22, globalGet: 0x23, globalSet: 0x24, i32Const: 0x41, i32LtU: 0x49, i32GtU: 0x4b, i32Sub: 0x6b, empty: 0x40 };
+const OP = {
+  unreachable: 0x00,
+  if: 0x04,
+  end: 0x0b,
+  localGet: 0x20,
+  localSet: 0x21,
+  localTee: 0x22,
+  globalGet: 0x23,
+  globalSet: 0x24,
+  i32Const: 0x41,
+  i32LtU: 0x49,
+  i32GtU: 0x4b,
+  i32Sub: 0x6b,
+  empty: 0x40
+};
 
 function uleb(value: number): number[] {
   const out: number[] = [];
@@ -188,7 +202,17 @@ function skipImmediates(reader: Reader, opcode: number): void {
     } else {
       throw new StackGuardError(`an unknown 0xfc instruction ${sub}`);
     }
-  } else if (!(opcode === 0x00 || opcode === 0x01 || opcode === 0x05 || opcode === 0x0b || opcode === 0x0f || opcode === 0x1a || opcode === 0x1b || opcode === 0xd1 || (opcode >= 0x45 && opcode <= 0xc4))) {
+  } else if (!(
+    opcode === 0x00 ||
+    opcode === 0x01 ||
+    opcode === 0x05 ||
+    opcode === 0x0b ||
+    opcode === 0x0f ||
+    opcode === 0x1a ||
+    opcode === 0x1b ||
+    opcode === 0xd1 ||
+    (opcode >= 0x45 && opcode <= 0xc4)
+  )) {
     throw new StackGuardError(`an instruction the rewrite does not know: 0x${opcode.toString(16)}`);
   }
 }
@@ -365,12 +389,27 @@ export function guardStack(module: Uint8Array): StackGuardedModule {
     if (section.id === GLOBAL) {
       const count = new Reader(module, section.contentStart);
       const n = count.uleb();
-      emit(GLOBAL, [...uleb(n + 1), ...module.subarray(count.at, section.end), I32, 1, OP.i32Const, ...sleb(top), OP.end]);
+      emit(GLOBAL, [
+        ...uleb(n + 1),
+        ...module.subarray(count.at, section.end),
+        I32,
+        1,
+        OP.i32Const,
+        ...sleb(top),
+        OP.end
+      ]);
     } else if (section.id === EXPORT) {
       const count = new Reader(module, section.contentStart);
       const n = count.uleb();
       const name = [...new TextEncoder().encode(STACK_LOW_EXPORT)];
-      emit(EXPORT, [...uleb(n + 1), ...module.subarray(count.at, section.end), ...uleb(name.length), ...name, 3, ...uleb(low)]);
+      emit(EXPORT, [
+        ...uleb(n + 1),
+        ...module.subarray(count.at, section.end),
+        ...uleb(name.length),
+        ...name,
+        3,
+        ...uleb(low)
+      ]);
     } else if (section.id === CODE) {
       const bodies = r.uleb();
       if (bodies !== functionTypes.length) {
@@ -408,7 +447,14 @@ function append(target: number[], source: ArrayLike<number>): void {
   }
 }
 
-function checkedBody(body: Uint8Array, params: number, pointer: number, lowest: number, low: number, top: number): { bytes: number[]; sites: number } {
+function checkedBody(
+  body: Uint8Array,
+  params: number,
+  pointer: number,
+  lowest: number,
+  low: number,
+  top: number
+): { bytes: number[]; sites: number } {
   const r = new Reader(body, 0);
   const groups = r.uleb();
   const localsStart = r.at;
@@ -455,12 +501,38 @@ function checkedBody(body: Uint8Array, params: number, pointer: number, lowest: 
   const scratch = params + declared;
   const s = uleb(scratch);
   const replacement = [
-    OP.localTee, ...s,
-    OP.i32Const, ...sleb(low), OP.i32Sub, OP.i32Const, ...sleb(top - low), OP.i32GtU,
-    OP.if, OP.empty, OP.i32Const, 0, OP.globalSet, ...uleb(lowest), OP.unreachable, OP.end,
-    OP.localGet, ...s, OP.globalGet, ...uleb(lowest), OP.i32LtU,
-    OP.if, OP.empty, OP.localGet, ...s, OP.globalSet, ...uleb(lowest), OP.end,
-    OP.localGet, ...s, OP.globalSet, ...uleb(pointer)
+    OP.localTee,
+    ...s,
+    OP.i32Const,
+    ...sleb(low),
+    OP.i32Sub,
+    OP.i32Const,
+    ...sleb(top - low),
+    OP.i32GtU,
+    OP.if,
+    OP.empty,
+    OP.i32Const,
+    0,
+    OP.globalSet,
+    ...uleb(lowest),
+    OP.unreachable,
+    OP.end,
+    OP.localGet,
+    ...s,
+    OP.globalGet,
+    ...uleb(lowest),
+    OP.i32LtU,
+    OP.if,
+    OP.empty,
+    OP.localGet,
+    ...s,
+    OP.globalSet,
+    ...uleb(lowest),
+    OP.end,
+    OP.localGet,
+    ...s,
+    OP.globalSet,
+    ...uleb(pointer)
   ];
   const bytes: number[] = [...uleb(groups + 1)];
   append(bytes, body.subarray(localsStart, codeStart));

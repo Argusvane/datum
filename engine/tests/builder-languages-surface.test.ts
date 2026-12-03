@@ -12,7 +12,11 @@ import {
   type DatumBuilderLanguagesElement
 } from "../form-engine/builder/languages/languages-surface.js";
 import { addressOf, readTranslation } from "../form-engine/core/localization/translations.js";
-import { languageCodeIssue, languageCodeProblem, languageRenameIssue } from "../form-engine/builder/controller/language-edits.js";
+import {
+  languageCodeIssue,
+  languageCodeProblem,
+  languageRenameIssue
+} from "../form-engine/builder/controller/language-edits.js";
 import { defineBuilderLogic, DATUM_BUILDER_LOGIC_TAG } from "../form-engine/builder/logic/logic-surface.js";
 import { languagesController, languagesRoot } from "./fixtures/builder-languages.js";
 
@@ -51,7 +55,8 @@ const q = <T extends Element = HTMLElement>(root: ParentNode, selector: string):
   return found;
 };
 
-const cell = (root: ParentNode, key: string, locale = "fr"): HTMLInputElement => q<HTMLInputElement>(root, `[data-languages-cell="${key}"][data-languages-locale="${locale}"]`);
+const cell = (root: ParentNode, key: string, locale = "fr"): HTMLInputElement =>
+  q<HTMLInputElement>(root, `[data-languages-cell="${key}"][data-languages-locale="${locale}"]`);
 
 function type(box: HTMLInputElement, value: string): void {
   box.value = value;
@@ -63,10 +68,12 @@ function choose(select: HTMLSelectElement, value: string): void {
   select.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
 }
 
-const rowKeys = (root: ParentNode): string[] => [...root.querySelectorAll("[data-languages-row]")].map((row) => row.getAttribute("data-languages-row")!);
+const rowKeys = (root: ParentNode): string[] =>
+  [...root.querySelectorAll("[data-languages-row]")].map((row) => row.getAttribute("data-languages-row")!);
 
 /** The form root's stored chrome. */
-const chromeOf = (controller: BuilderController): unknown => (controller.snapshot().configuration as Record<string, unknown>).chrome;
+const chromeOf = (controller: BuilderController): unknown =>
+  (controller.snapshot().configuration as Record<string, unknown>).chrome;
 
 const NAME = "components/name/label";
 const KIND = "components/kind/label";
@@ -81,7 +88,9 @@ describe("the language cards", () => {
 
   it("draws a card per language with the Default badge, its share translated and what is missing", () => {
     const { root } = mount();
-    const cards = [...root.querySelectorAll("[data-languages-lang]")].map((card) => card.getAttribute("data-languages-lang"));
+    const cards = [...root.querySelectorAll("[data-languages-lang]")].map((card) =>
+      card.getAttribute("data-languages-lang")
+    );
     expect(cards).toEqual(["en", "fr"]);
     expect(q(root, '[data-languages-lang="en"] [data-languages-default-badge]').textContent).toBe("Default");
     expect(root.querySelector('[data-languages-lang="fr"] [data-languages-default-badge]')).toBeNull();
@@ -108,7 +117,9 @@ describe("the language cards", () => {
     const { root, controller } = mount();
     type(q<HTMLInputElement>(root, "[data-languages-add-code]"), "es");
     q(root, "[data-languages-add]").click();
-    expect(controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "fr", "es"]);
+    expect(
+      controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toEqual(["en", "fr", "es"]);
     expect(root.querySelector('[data-languages-lang="es"]')).not.toBeNull();
     controller.undo();
     expect(controller.localization()?.supportedLocales).toHaveLength(2);
@@ -133,7 +144,9 @@ describe("the language cards", () => {
     expect(controller.localization()?.supportedLocales).toHaveLength(1);
     expect(controller.translations()).toBeUndefined();
     controller.undo();
-    expect(readTranslation(controller.translations(), "fr", addressOf.component("name", "label"))?.text).toBe("Nom complet");
+    expect(readTranslation(controller.translations(), "fr", addressOf.component("name", "label"))?.text).toBe(
+      "Nom complet"
+    );
   });
 
   it("asks before making a language the default, then swaps the strings", () => {
@@ -152,7 +165,9 @@ describe("the language cards", () => {
     const box = q<HTMLInputElement>(root, "[data-languages-rename-code]");
     type(box, "fr-CA");
     q(root, "[data-languages-rename-confirm]").click();
-    expect(readTranslation(controller.translations(), "fr-CA", addressOf.component("name", "label"))?.text).toBe("Nom complet");
+    expect(readTranslation(controller.translations(), "fr-CA", addressOf.component("name", "label"))?.text).toBe(
+      "Nom complet"
+    );
     expect(root.querySelector('[data-languages-lang="fr-CA"]')).not.toBeNull();
   });
 
@@ -161,7 +176,9 @@ describe("the language cards", () => {
     const box = q<HTMLInputElement>(root, '[data-languages-label="fr"]');
     box.value = "Français canadien";
     box.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    expect(controller.localization()?.supportedLocales?.find((entry) => typeof entry !== "string" && entry.code === "fr")).toMatchObject({ label: "Français canadien" });
+    expect(
+      controller.localization()?.supportedLocales?.find((entry) => typeof entry !== "string" && entry.code === "fr")
+    ).toMatchObject({ label: "Français canadien" });
   });
 });
 
@@ -183,7 +200,9 @@ describe("the empty state (no second language yet)", () => {
     const { root, controller } = mount(languagesController(null));
     type(q<HTMLInputElement>(root, "[data-languages-add-code]"), "fr");
     q(root, "[data-languages-add]").click();
-    expect(controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))).toEqual(["en", "fr"]);
+    expect(
+      controller.localization()?.supportedLocales?.map((entry) => (typeof entry === "string" ? entry : entry.code))
+    ).toEqual(["en", "fr"]);
     expect(controller.localization()?.defaultLocale).toBe("en");
   });
 });
@@ -198,7 +217,10 @@ describe("the switcher row", () => {
   it("moves the part to the footer, keeping its id, in one undo step", () => {
     const { root, controller } = mount();
     choose(q<HTMLSelectElement>(root, "[data-languages-switcher-place]"), "footer");
-    const chrome = chromeOf(controller) as { header?: Array<{ id: string }>; footer?: Array<{ id: string; type: string }> };
+    const chrome = chromeOf(controller) as {
+      header?: Array<{ id: string }>;
+      footer?: Array<{ id: string; type: string }>;
+    };
     expect(chrome.header?.map((part) => part.id)).toEqual(["welcome"]);
     expect(chrome.footer).toEqual([{ id: "switcher", type: "language-switcher" }]);
     expect(q<HTMLSelectElement>(root, "[data-languages-switcher-place]").value).toBe("footer");
@@ -221,7 +243,9 @@ describe("the switcher row", () => {
     const box = q<HTMLInputElement>(root, "[data-languages-switcher-label]");
     box.value = "Langue";
     box.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    expect(controller.setTranslations([{ locale: "fr", address: addressOf.chrome("switcher", "label"), text: "Langue" }])).toBe(1);
+    expect(
+      controller.setTranslations([{ locale: "fr", address: addressOf.chrome("switcher", "label"), text: "Langue" }])
+    ).toBe(1);
     choose(q<HTMLSelectElement>(root, "[data-languages-switcher-place]"), "none");
     const chrome = chromeOf(controller) as { header: Array<{ id: string }> };
     expect(chrome.header.map((part) => part.id)).toEqual(["welcome"]);
@@ -252,14 +276,39 @@ describe("the switcher row", () => {
 
 describe("the switcher chrome arithmetic", () => {
   it("finds a switcher inside a group, and moves it out as a part of its own", () => {
-    const chrome = { header: [{ id: "row", type: "group", parts: [{ id: "logo", type: "image", src: "/a.png" }, { id: "sw", type: "language-switcher" }] }] };
+    const chrome = {
+      header: [
+        {
+          id: "row",
+          type: "group",
+          parts: [
+            { id: "logo", type: "image", src: "/a.png" },
+            { id: "sw", type: "language-switcher" }
+          ]
+        }
+      ]
+    };
     expect(switcherState(chrome)).toEqual({ place: "header", label: "" });
     const moved = chromeWithSwitcher(chrome, "footer", "Language");
-    expect(moved).toEqual({ header: [{ id: "row", type: "group", parts: [{ id: "logo", type: "image", src: "/a.png" }] }], footer: [{ id: "sw", type: "language-switcher", label: "Language" }] });
+    expect(moved).toEqual({
+      header: [{ id: "row", type: "group", parts: [{ id: "logo", type: "image", src: "/a.png" }] }],
+      footer: [{ id: "sw", type: "language-switcher", label: "Language" }]
+    });
   });
 
   it("leaves a switcher where it is when it is asked to be there", () => {
-    const chrome = { header: [{ id: "row", type: "group", parts: [{ id: "sw", type: "language-switcher" }, { id: "logo", type: "image", src: "/a.png" }] }] };
+    const chrome = {
+      header: [
+        {
+          id: "row",
+          type: "group",
+          parts: [
+            { id: "sw", type: "language-switcher" },
+            { id: "logo", type: "image", src: "/a.png" }
+          ]
+        }
+      ]
+    };
     expect(chromeWithSwitcher(chrome, "header", "")).toEqual(chrome);
   });
 
@@ -267,15 +316,29 @@ describe("the switcher chrome arithmetic", () => {
     expect(chromeWithSwitcher({ header: [{ id: "sw", type: "language-switcher" }] }, "none", "")).toBeUndefined();
     const both = { header: [{ id: "a", type: "language-switcher" }], footer: [{ id: "b", type: "language-switcher" }] };
     expect(switcherState(both).place).toBe("both");
-    expect(chromeWithSwitcherLabel(both, "Pick")).toEqual({ header: [{ id: "a", type: "language-switcher", label: "Pick" }], footer: [{ id: "b", type: "language-switcher", label: "Pick" }] });
+    expect(chromeWithSwitcherLabel(both, "Pick")).toEqual({
+      header: [{ id: "a", type: "language-switcher", label: "Pick" }],
+      footer: [{ id: "b", type: "language-switcher", label: "Pick" }]
+    });
   });
 });
 
 describe("the Texts list", () => {
   it("lists every text under its group with a cell per language and the rail counts", () => {
     const { root } = mount();
-    expect(rowKeys(root)).toEqual(expect.arrayContaining([TITLE, NAME, KIND, "form/messages/required", "components/kind/options/yes/label", "chrome/welcome/text"]));
-    const rail = [...root.querySelectorAll("[data-languages-group]")].map((button) => button.getAttribute("data-languages-group"));
+    expect(rowKeys(root)).toEqual(
+      expect.arrayContaining([
+        TITLE,
+        NAME,
+        KIND,
+        "form/messages/required",
+        "components/kind/options/yes/label",
+        "chrome/welcome/text"
+      ])
+    );
+    const rail = [...root.querySelectorAll("[data-languages-group]")].map((button) =>
+      button.getAttribute("data-languages-group")
+    );
     // The engine's own words follow the form's texts, English as their source.
     expect(rail).toEqual(["all", "fields", "options", "messages", "chrome", "texts"]);
     expect(cell(root, NAME).value).toBe("Nom complet");
@@ -350,7 +413,10 @@ describe("the Texts list", () => {
   });
 
   it("leaves a regional cell editable when the page words only its primary language, and says what the page shows", () => {
-    const regional = languagesController({ supportedLocales: [{ code: "en" }, { code: "fr-CA", label: "Français (Canada)" }], defaultLocale: "en" });
+    const regional = languagesController({
+      supportedLocales: [{ code: "en" }, { code: "fr-CA", label: "Français (Canada)" }],
+      defaultLocale: "en"
+    });
     const surface = document.createElement(DATUM_BUILDER_LANGUAGES_TAG) as DatumBuilderLanguagesElement;
     surface.translationCatalog = { fr: { components: { kind: { label: "Genre (page fr)" } } } };
     surface.controller = regional;
@@ -361,7 +427,9 @@ describe("the Texts list", () => {
     expect(box.readOnly).toBe(false);
     expect(box.value).toBe("");
     expect(td.classList.contains("overridden")).toBe(false);
-    expect(q(td, "[data-languages-page-wording]").textContent).toBe("The page says “Genre (page fr)” until you translate it.");
+    expect(q(td, "[data-languages-page-wording]").textContent).toBe(
+      "The page says “Genre (page fr)” until you translate it."
+    );
     // The author's own text is theirs to write: it is pending, and the note goes.
     type(box, "Genre");
     expect(surface.pendingCount).toBe(1);
@@ -376,7 +444,9 @@ describe("the Texts list", () => {
     q(td, "[data-languages-reconcile]").click();
     expect(cell(root, NAME).closest("td")!.classList.contains("present")).toBe(true);
     expect(cell(root, NAME).value).toBe("Nom complet");
-    expect(readTranslation(controller.translations(), "fr", addressOf.component("name", "label"))?.text).toBe("Nom complet");
+    expect(readTranslation(controller.translations(), "fr", addressOf.component("name", "label"))?.text).toBe(
+      "Nom complet"
+    );
     expect(root.querySelector("[data-languages-reconcile]")).toBeNull();
     controller.undo();
     expect(cell(root, NAME).closest("td")!.classList.contains("stale")).toBe(true);
@@ -385,7 +455,10 @@ describe("the Texts list", () => {
 
 describe("the one-language view", () => {
   it("shows one language beside the default text and moves Enter to the next text that needs the author", () => {
-    const controller = languagesController({ supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "de" }], defaultLocale: "en" });
+    const controller = languagesController({
+      supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "de" }],
+      defaultLocale: "en"
+    });
     const { root } = mount(controller);
     expect(root.querySelectorAll('input[data-languages-locale="de"]').length).toBeGreaterThan(0);
     q(root, '[data-languages-view="one"]').click();
@@ -396,7 +469,9 @@ describe("the one-language view", () => {
     const title = cell(root, TITLE);
     expect(title.value).toBe("Permis");
     const order = [...root.querySelectorAll<HTMLInputElement>("input[data-languages-cell]")];
-    const nextMissing = order.slice(order.indexOf(title) + 1).find((box) => box.closest("td")!.dataset.status === "missing")!;
+    const nextMissing = order
+      .slice(order.indexOf(title) + 1)
+      .find((box) => box.closest("td")!.dataset.status === "missing")!;
     title.focus();
     title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
     expect(root.activeElement).toBe(nextMissing);
@@ -446,7 +521,8 @@ describe("pending cells, Apply and the leave guard", () => {
     type(cell(root, "components/kind/options/no/label"), "Non");
     type(cell(root, NAME), "Nom");
     q(root, "[data-languages-apply]").click();
-    const read = (address: ReturnType<typeof addressOf.component>): string | undefined => readTranslation(controller.translations(), "fr", address)?.text;
+    const read = (address: ReturnType<typeof addressOf.component>): string | undefined =>
+      readTranslation(controller.translations(), "fr", address)?.text;
     expect(read(addressOf.component("kind", "label"))).toBe("Genre");
     expect(read(addressOf.option("kind", "no", "label"))).toBe("Non");
     expect(read(addressOf.component("name", "label"))).toBe("Nom");
@@ -581,7 +657,9 @@ describe("the goto event", () => {
   it("raises its own copy (show it in Form) bubbling, and does not filter on it", () => {
     const { surface, root } = mount();
     const heard: string[] = [];
-    document.body.addEventListener("builder-languages-goto", (event) => heard.push((event as CustomEvent<{ componentId: string }>).detail.componentId));
+    document.body.addEventListener("builder-languages-goto", (event) =>
+      heard.push((event as CustomEvent<{ componentId: string }>).detail.componentId)
+    );
     q(root, `[data-languages-row="${NAME}"] [data-languages-goto]`).click();
     expect(heard).toEqual(["name"]);
     expect(rowKeys(root).length).toBeGreaterThan(1);
@@ -660,7 +738,8 @@ describe("a form with thousands of texts", () => {
     return { surface, controller, root: surface.shadowRoot! };
   }
 
-  const painted = (root: ParentNode, group: string): number => root.querySelectorAll(`[data-languages-group-body="${group}"] [data-languages-row]`).length;
+  const painted = (root: ParentNode, group: string): number =>
+    root.querySelectorAll(`[data-languages-group-body="${group}"] [data-languages-row]`).length;
 
   it("paints at most a window of rows per group and offers Show more for the rest", () => {
     const { root, surface } = mountMany(2000);
@@ -743,7 +822,12 @@ describe("the preview language follows the controller and the pending count is a
 describe("structure for assistive technology", () => {
   function unlabelled(root: ParentNode): string[] {
     return [...root.querySelectorAll<HTMLElement>("input:not([type=hidden]), select, textarea")]
-      .filter((control) => !control.getAttribute("aria-label") && !control.closest("label") && !(control.id && root.querySelector(`label[for="${control.id}"]`)))
+      .filter(
+        (control) =>
+          !control.getAttribute("aria-label") &&
+          !control.closest("label") &&
+          !(control.id && root.querySelector(`label[for="${control.id}"]`))
+      )
       .map((control) => control.outerHTML.slice(0, 80));
   }
 
@@ -752,14 +836,20 @@ describe("structure for assistive technology", () => {
     controller.setProperty("name", "label", "Your name");
     q(root, '[data-languages-menu="fr"]').click();
     expect(unlabelled(root)).toEqual([]);
-    const levels = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((heading) => Number(heading.tagName.slice(1)));
+    const levels = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((heading) =>
+      Number(heading.tagName.slice(1))
+    );
     expect(levels.filter((level) => level === 1)).toEqual([]);
     expect(levels[0]).toBe(2);
     for (let i = 1; i < levels.length; i++) {
       expect(levels[i]! - levels[i - 1]!, `heading ${i}`).toBeLessThanOrEqual(1);
     }
     // Every clickable thing is a button; no div or span carries an action.
-    const actionable = [...root.querySelectorAll<HTMLElement>("[data-languages-add],[data-languages-apply],[data-languages-discard],[data-languages-export],[data-languages-import],[data-languages-group],[data-languages-view],[data-languages-reconcile],[data-languages-menu],[data-languages-goto]")];
+    const actionable = [
+      ...root.querySelectorAll<HTMLElement>(
+        "[data-languages-add],[data-languages-apply],[data-languages-discard],[data-languages-export],[data-languages-import],[data-languages-group],[data-languages-view],[data-languages-reconcile],[data-languages-menu],[data-languages-goto]"
+      )
+    ];
     expect(actionable.length).toBeGreaterThan(8);
     expect(actionable.every((element) => element.tagName === "BUTTON")).toBe(true);
     // Icon-only controls carry a name; the table has a caption and column headers.
@@ -778,7 +868,9 @@ describe("structure for assistive technology", () => {
 
 describe("the leave guard beside the Logic surface's", () => {
   function mountLogic(controller: BuilderController): HTMLElement {
-    const logic = document.createElement(DATUM_BUILDER_LOGIC_TAG) as HTMLElement & { controller: BuilderController | undefined };
+    const logic = document.createElement(DATUM_BUILDER_LOGIC_TAG) as HTMLElement & {
+      controller: BuilderController | undefined;
+    };
     logic.controller = controller;
     document.body.append(logic);
     return logic;
@@ -882,7 +974,16 @@ describe("the shell handing the same inputs again (one visit)", () => {
     feed([]);
     expect(paint).not.toHaveBeenCalled();
     surface.shown = false;
-    feed([{ componentId: "j", componentLabel: "Journey", propertyPath: "title", label: "Title", default: "Start", address: { kind: "components", owner: "j", path: ["title"] } }]);
+    feed([
+      {
+        componentId: "j",
+        componentLabel: "Journey",
+        propertyPath: "title",
+        label: "Title",
+        default: "Start",
+        address: { kind: "components", owner: "j", path: ["title"] }
+      }
+    ]);
     expect(paint).not.toHaveBeenCalled();
     surface.shown = true;
     expect(paint).toHaveBeenCalledTimes(1);
@@ -901,7 +1002,9 @@ describe("names written while focus moves on", () => {
     label.focus();
     label.value = "Français canadien";
     label.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    expect(controller.localization()?.supportedLocales?.find((entry) => typeof entry !== "string" && entry.code === "fr")).toMatchObject({ label: "Français canadien" });
+    expect(
+      controller.localization()?.supportedLocales?.find((entry) => typeof entry !== "string" && entry.code === "fr")
+    ).toMatchObject({ label: "Français canadien" });
     expect(q(root, '[data-languages-menu="fr"]')).toBe(menu);
     expect(menu.getAttribute("aria-label")).toContain("Français canadien");
     expect(q(root, '[data-languages-label="fr"]')).toBe(label);
@@ -967,7 +1070,10 @@ describe("focus after an action that takes its own button away", () => {
 
 describe("the one-language view's last text", () => {
   it("says done when a filter, not a window, hides the rest", () => {
-    const controller = languagesController({ supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "de" }], defaultLocale: "en" });
+    const controller = languagesController({
+      supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "de" }],
+      defaultLocale: "en"
+    });
     const { root } = mount(controller);
     q(root, '[data-languages-view="one"]').click();
     q(root, '[data-languages-group="fields"]').click();
@@ -985,8 +1091,13 @@ describe("why a code is refused, in the builder's words", () => {
     expect(languageCodeIssue("", undefined)).toEqual({ code: "empty" });
     expect(languageCodeIssue(" pas un code ", undefined)).toEqual({ code: "pattern", value: "pas un code" });
     expect(languageCodeIssue("FR", { supportedLocales: [{ code: "fr" }] })).toEqual({ code: "taken", value: "FR" });
-    expect(languageRenameIssue("fr", "en", { supportedLocales: [{ code: "en" }, { code: "fr" }] })).toEqual({ code: "taken", value: "en" });
-    expect(languageCodeProblem("pas un code", undefined)).toBe('"pas un code" is not a language code (e.g. "en" or "fr-CA").');
+    expect(languageRenameIssue("fr", "en", { supportedLocales: [{ code: "en" }, { code: "fr" }] })).toEqual({
+      code: "taken",
+      value: "en"
+    });
+    expect(languageCodeProblem("pas un code", undefined)).toBe(
+      '"pas un code" is not a language code (e.g. "en" or "fr-CA").'
+    );
   });
 
   it("words the Add box's problem through the host's catalog", () => {
@@ -1122,7 +1233,8 @@ describe("focus once Apply or Discard takes the pending bar away", () => {
 });
 
 describe("Import while typed cells wait", () => {
-  const importDialog = (root: ShadowRoot): HTMLDialogElement | null => root.querySelector<HTMLDialogElement>('dialog[data-languages-exchange-dialog="import"]');
+  const importDialog = (root: ShadowRoot): HTMLDialogElement | null =>
+    root.querySelector<HTMLDialogElement>('dialog[data-languages-exchange-dialog="import"]');
 
   it("asks Apply or Discard first, then imports against the applied text", () => {
     const { surface, root, controller } = mount();
@@ -1236,7 +1348,10 @@ describe("discardPending (the host takes the workspace away)", () => {
 
 describe("a regional language its base language serves", () => {
   const regional = (): BuilderController =>
-    languagesController({ supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "fr-CA" }], defaultLocale: "en" });
+    languagesController({
+      supportedLocales: [{ code: "en" }, { code: "fr", label: "Français" }, { code: "fr-CA" }],
+      defaultLocale: "en"
+    });
 
   it("shows the base language's text as what the form shows, editable, and counts it as translated", () => {
     const { root } = mount(regional());
@@ -1244,11 +1359,20 @@ describe("a regional language its base language serves", () => {
     expect(box.value).toBe("");
     expect(box.readOnly).toBe(false);
     expect(box.closest("td")!.getAttribute("data-status")).toBe("present");
-    expect(q(box.closest("td")!, "[data-languages-fallback-wording]").textContent).toBe("Shows the Français text “Nom complet” until you translate it.");
+    expect(q(box.closest("td")!, "[data-languages-fallback-wording]").textContent).toBe(
+      "Shows the Français text “Nom complet” until you translate it."
+    );
     expect(box.closest("td")!.querySelector("[data-languages-page-wording]")).toBeNull();
-    expect(q(root, '[data-languages-lang-coverage="fr-CA"]').textContent).toBe(q(root, '[data-languages-lang-coverage="fr"]').textContent);
+    expect(q(root, '[data-languages-lang-coverage="fr-CA"]').textContent).toBe(
+      q(root, '[data-languages-lang-coverage="fr"]').textContent
+    );
     choose(q<HTMLSelectElement>(root, "[data-languages-status]"), "missing");
-    expect(root.querySelector(`[data-languages-cell="${NAME}"][data-languages-locale="fr-CA"]`)?.closest("td")?.getAttribute("data-status")).not.toBe("missing");
+    expect(
+      root
+        .querySelector(`[data-languages-cell="${NAME}"][data-languages-locale="fr-CA"]`)
+        ?.closest("td")
+        ?.getAttribute("data-status")
+    ).not.toBe("missing");
   });
 
   it("drops the note once the cell has a text of its own, and brings it back when cleared", () => {
@@ -1326,7 +1450,8 @@ describe("Undo and Redo keys in the surface", () => {
 });
 
 describe("the Import dialog when the host loads another form", () => {
-  const importDialog = (root: ShadowRoot): HTMLDialogElement | null => root.querySelector<HTMLDialogElement>('dialog[data-languages-exchange-dialog="import"]');
+  const importDialog = (root: ShadowRoot): HTMLDialogElement | null =>
+    root.querySelector<HTMLDialogElement>('dialog[data-languages-exchange-dialog="import"]');
 
   it("closes: a preview read against the last form is never applied to the new one", () => {
     const { surface, root, controller } = mount();

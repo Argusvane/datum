@@ -15,7 +15,14 @@
  * `dataGrid` and `steps` are not drawn here: Datum's own draw them, tinted with `fallbackTokens`,
  * and `unsupported()` reports them.
  */
-import type { AdapterEntry, GroupAdapter, GroupState, LiveBinding, TabsAdapter, TabsState } from "../../../engine/form-engine/render/live/contract.js";
+import type {
+  AdapterEntry,
+  GroupAdapter,
+  GroupState,
+  LiveBinding,
+  TabsAdapter,
+  TabsState
+} from "../../../engine/form-engine/render/live/contract.js";
 import { createHeading } from "./heading.js";
 import { VISUALLY_HIDDEN, type Lit } from "./shared.js";
 
@@ -23,9 +30,13 @@ export function createContainers(lit: Lit, datum?: LiveBinding): Record<string, 
   const { html, ifDefined, nothing } = lit;
 
   const datumEntry = datum?.components["fieldset"];
-  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find((adapter): adapter is GroupAdapter => adapter.kind === "group");
+  const datumGroup = (Array.isArray(datumEntry) ? datumEntry : datumEntry === undefined ? [] : [datumEntry]).find(
+    (adapter): adapter is GroupAdapter => adapter.kind === "group"
+  );
   const datumTabsEntry = datum?.components["tabs"];
-  const datumTabs = (Array.isArray(datumTabsEntry) ? datumTabsEntry : datumTabsEntry === undefined ? [] : [datumTabsEntry]).find((adapter): adapter is TabsAdapter => adapter.kind === "tabs");
+  const datumTabs = (
+    Array.isArray(datumTabsEntry) ? datumTabsEntry : datumTabsEntry === undefined ? [] : [datumTabsEntry]
+  ).find((adapter): adapter is TabsAdapter => adapter.kind === "tabs");
 
   const headingIn = createHeading(lit);
 
@@ -35,7 +46,9 @@ export function createContainers(lit: Lit, datum?: LiveBinding): Record<string, 
       return nothing;
     }
     const word = s.words(s.legendMark);
-    return word === "" ? nothing : html` <span class=${s.legendMark === "required" ? "datum-fluent-legend-required" : "datum-fluent-legend-optional"}>${word}</span>`;
+    return word === ""
+      ? nothing
+      : html` <span class=${s.legendMark === "required" ? "datum-fluent-legend-required" : "datum-fluent-legend-optional"}>${word}</span>`;
   };
 
   // ── Fieldset ───────────────────────────────────────────────────────────────────────────────
@@ -72,13 +85,17 @@ export function createContainers(lit: Lit, datum?: LiveBinding): Record<string, 
         s.legend !== undefined
           ? html`<div id=${legendId} class=${s.hideLegend ? `datum-fluent-tabs-legend ${VISUALLY_HIDDEN}` : "datum-fluent-tabs-legend"}>${s.legend}</div>`
           : nothing;
-      const hint = s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="datum-fluent-fieldset-hint">${s.hint}</div>` : nothing;
+      const hint =
+        s.hint !== undefined
+          ? html`<div id=${ifDefined(s.hintId)} class="datum-fluent-fieldset-hint">${s.hint}</div>`
+          : nothing;
 
       if (s.flat) {
         // A review or a print: every tab as a headed section.
         return html`<div class=${["datum-fluent-tabs", ...s.classNames].join(" ")}>
           ${legend}${hint}${s.tabs.map(
-            (tab) => html`<section id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${headingIn(s.level + 1, { id: `${tab.panelId}__heading`, size: "500" }, tab.label)}${tab.content}</section>`
+            (tab) =>
+              html`<section id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${headingIn(s.level + 1, { id: `${tab.panelId}__heading`, size: "500" }, tab.label)}${tab.content}</section>`
           )}
         </div>`;
       }
@@ -105,9 +122,11 @@ export function createContainers(lit: Lit, datum?: LiveBinding): Record<string, 
               data-tab-container=${s.id}
               data-has-errors=${ifDefined(tab.errorCount > 0 ? "true" : undefined)}
               @click=${() => tab.select()}
-            >${tab.label}${tab.errorCount > 0
-              ? html`<fluent-badge slot="end" appearance="filled" color="danger" shape="rounded" size="small" data-tab-error>${s.words.plural("tabHasErrors", tab.errorCount, { count: tab.errorCount })}</fluent-badge>`
-              : nothing}</fluent-tab>`
+            >${tab.label}${
+              tab.errorCount > 0
+                ? html`<fluent-badge slot="end" appearance="filled" color="danger" shape="rounded" size="small" data-tab-error>${s.words.plural("tabHasErrors", tab.errorCount, { count: tab.errorCount })}</fluent-badge>`
+                : nothing
+            }</fluent-tab>`
           )}
         </fluent-tablist>
         ${s.tabs.map(

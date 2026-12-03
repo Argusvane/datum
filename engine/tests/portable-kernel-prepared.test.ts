@@ -38,7 +38,11 @@ function richForm(tag: string, extra: ComponentNode[] = []): ComponentNode {
         id: "addr",
         type: "container",
         configuration: { dataKey: "address" },
-        children: { content: [{ id: "city", type: "text", configuration: { required: true }, rules: { requiredWhen: 'f0 = "x"' } }] }
+        children: {
+          content: [
+            { id: "city", type: "text", configuration: { required: true }, rules: { requiredWhen: 'f0 = "x"' } }
+          ]
+        }
       } as ComponentNode,
       ...extra
     ]
@@ -206,7 +210,9 @@ describe("the prepared-definition cache: a hit answers as a miss and as no cache
 
   it("logs and judges what the compile found on every run, a hit included", () => {
     const cache = kernelCreatePreparedCache(16, 4_000_000);
-    const typo = richForm("typo", [{ id: "oops", type: "text", configuration: {}, rules: { value: "roundTo(f1 * 2, 2" } } as ComponentNode]);
+    const typo = richForm("typo", [
+      { id: "oops", type: "text", configuration: {}, rules: { value: "roundTo(f1 * 2, 2" } } as ComponentNode
+    ]);
     for (const formulaErrors of ["fail", "warn"] as const) {
       const run: Run = { form: typo, formulaErrors };
       const bare = judge(run);
@@ -215,7 +221,9 @@ describe("the prepared-definition cache: a hit answers as a miss and as no cache
       }
     }
     // The refusal under `fail` and the logged problem under `warn` are not the same text.
-    expect(judge({ form: typo, formulaErrors: "fail" }, cache)).not.toBe(judge({ form: typo, formulaErrors: "warn" }, cache));
+    expect(judge({ form: typo, formulaErrors: "fail" }, cache)).not.toBe(
+      judge({ form: typo, formulaErrors: "warn" }, cache)
+    );
     // One definition, two policy words: two entries, no cross-talk.
     expect(cache.entries.length).toBe(2);
   });
@@ -234,7 +242,9 @@ describe("the prepared-definition cache: a hit answers as a miss and as no cache
     // Interleaved, so one entry's answer would show in another's if the key blurred them.
     for (let pass = 0; pass < 3; pass += 1) {
       for (const run of runs) {
-        expect(judge(run, cache), `pass ${pass} ${JSON.stringify([run.formulaErrors, run.riskyPatterns])}`).toBe(judge(run));
+        expect(judge(run, cache), `pass ${pass} ${JSON.stringify([run.formulaErrors, run.riskyPatterns])}`).toBe(
+          judge(run)
+        );
       }
     }
     expect(cache.entries.length).toBe(4);
@@ -319,7 +329,14 @@ describe("the prepared-definition cache: a hit answers as a miss and as no cache
       }
       return { errors: [] };
     };
-    const strict = richForm("req", [{ id: "must", type: "text", configuration: { required: true }, rules: { visibleWhen: 'f0 = "x"' } } as ComponentNode]);
+    const strict = richForm("req", [
+      {
+        id: "must",
+        type: "text",
+        configuration: { required: true },
+        rules: { visibleWhen: 'f0 = "x"' }
+      } as ComponentNode
+    ]);
     const run: Run = { form: strict, values: { ...answers(), must: undefined } };
     // Each run gets its own parsed context, so with no cache the vandal reaches nothing a later run reads.
     const plain = judge(run);
@@ -344,7 +361,16 @@ describe("the prepared-definition cache: a hit answers as a miss and as no cache
 describe("the prepared-definition key and store", () => {
   const form = richForm("k");
   const journey = richJourney();
-  const keyOf = (overrides: { form?: unknown; journey?: unknown; pdf?: unknown; policy?: string; risky?: unknown; signatures?: typeof signatures } = {}): string | undefined =>
+  const keyOf = (
+    overrides: {
+      form?: unknown;
+      journey?: unknown;
+      pdf?: unknown;
+      policy?: string;
+      risky?: unknown;
+      signatures?: typeof signatures;
+    } = {}
+  ): string | undefined =>
     kernelPreparedKey(
       kernelCreatePreparedCache(16, 4_000_000),
       overrides.form ?? form,
@@ -382,7 +408,17 @@ describe("the prepared-definition key and store", () => {
     const cache = kernelCreatePreparedCache(16, 100);
     expect(kernelPreparedKey(cache, form, undefined, undefined, "fail", undefined, signatures)).toBeUndefined();
     const small = { id: "form", type: "form", configuration: {}, children: {} };
-    expect(kernelPreparedKey(kernelCreatePreparedCache(16, 100_000), small, undefined, undefined, "fail", undefined, signatures)).toBeDefined();
+    expect(
+      kernelPreparedKey(
+        kernelCreatePreparedCache(16, 100_000),
+        small,
+        undefined,
+        undefined,
+        "fail",
+        undefined,
+        signatures
+      )
+    ).toBeDefined();
   });
 
   it("follows a signature list that grows after the first key", () => {
@@ -402,14 +438,20 @@ describe("the prepared-definition key and store", () => {
     expect(keyOf({ form: () => 1 })).toBeUndefined();
     // And a run over one just prepares its own, cache or not.
     const cache = kernelCreatePreparedCache(16, 4_000_000);
-    const context = { formId: "p", locale: "en", values: {}, form: { id: "form", type: "form", configuration: { big: BigInt(1) }, children: {} } } as never;
+    const context = {
+      formId: "p",
+      locale: "en",
+      values: {},
+      form: { id: "form", type: "form", configuration: { big: BigInt(1) }, children: {} }
+    } as never;
     expect(() => runKernel(context, [], {}, signatures, cache)).not.toThrow();
     expect(cache.entries.length).toBe(0);
   });
 
   it("stores what it is given and returns it, counting hits and misses", () => {
     const cache = kernelCreatePreparedCache(2, 1_000_000);
-    const prepared = (name: string): KernelPrepared => kernelPrepareDefinition(richForm(name), undefined, undefined, "fail", undefined, signatures);
+    const prepared = (name: string): KernelPrepared =>
+      kernelPrepareDefinition(richForm(name), undefined, undefined, "fail", undefined, signatures);
     const a = prepared("a");
     const b = prepared("b");
     const c = prepared("c");
@@ -426,7 +468,9 @@ describe("the prepared-definition key and store", () => {
   });
 
   it("leaves the definition and the journey it prepares as written", () => {
-    const authored = richForm("w", [{ id: "oops", type: "text", configuration: {}, rules: { value: "len(f0" } } as ComponentNode]);
+    const authored = richForm("w", [
+      { id: "oops", type: "text", configuration: {}, rules: { value: "len(f0" } } as ComponentNode
+    ]);
     const before = JSON.stringify([authored, journey]);
     const prepared = kernelPrepareDefinition(authored, journey, undefined, "fail", undefined, signatures);
     expect(JSON.stringify([authored, journey])).toBe(before);
@@ -454,13 +498,42 @@ describe("the prepared-definition key and store", () => {
 
 describe("the option questions are remembered with the prepared definition (OPTIONS-1)", () => {
   const choices = (): ComponentNode[] => [
-    { id: "color", type: "select", configuration: { options: [{ value: "red", label: "Red" }, { value: "blue", label: "Blue" }] } } as ComponentNode,
+    {
+      id: "color",
+      type: "select",
+      configuration: {
+        options: [
+          { value: "red", label: "Red" },
+          { value: "blue", label: "Blue" }
+        ]
+      }
+    } as ComponentNode,
     { id: "town", type: "select", configuration: { options: [], data: { sourceId: "towns" } } } as ComponentNode,
-    { id: "free", type: "select", configuration: { options: [], data: { sourceId: "towns", answersFree: true } } } as ComponentNode,
+    {
+      id: "free",
+      type: "select",
+      configuration: { options: [], data: { sourceId: "towns", answersFree: true } }
+    } as ComponentNode,
     { id: "gone", type: "radio", configuration: { options: [], data: { sourceId: "lost" } } } as ComponentNode,
-    { id: "tags", type: "checkboxes", configuration: { options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } } as ComponentNode
+    {
+      id: "tags",
+      type: "checkboxes",
+      configuration: {
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" }
+        ]
+      }
+    } as ComponentNode
   ];
-  const picks = (): Record<string, unknown> => ({ ...answers(), color: "green", town: "Nowhere", free: "Anywhere", gone: "x", tags: { a: true, z: true } });
+  const picks = (): Record<string, unknown> => ({
+    ...answers(),
+    color: "green",
+    town: "Nowhere",
+    free: "Anywhere",
+    gone: "x",
+    tags: { a: true, z: true }
+  });
 
   it("a hit equals a miss and no cache byte for byte: snapshot present, absent, and answersFree", () => {
     const form = richForm("opt", choices());
@@ -473,7 +546,10 @@ describe("the option questions are remembered with the prepared definition (OPTI
     const cache = kernelCreatePreparedCache(16, 4_000_000);
     let refusals = 0;
     for (const [index, optionSnapshot] of snapshots.entries()) {
-      const context = { ...contextOf({ form, values: picks() }), ...(optionSnapshot !== undefined ? { optionSnapshot } : {}) };
+      const context = {
+        ...contextOf({ form, values: picks() }),
+        ...(optionSnapshot !== undefined ? { optionSnapshot } : {})
+      };
       const run = (kept?: KernelPreparedCache): string =>
         kernelStableStringify(runKernel(JSON.parse(JSON.stringify(context)), [], {}, signatures, kept));
       const bare = run();
@@ -510,10 +586,16 @@ describe("the risky-pattern verdict is remembered with the prepared definition",
       id: "form",
       type: "form",
       configuration: { formulaErrors: "fail" },
-      children: { content: [{ id: "t", type: "text", configuration: { pattern: "^(a+)+$" } }, { id: "u", type: "text", configuration: { pattern: "^[a-z]+$" } }] }
+      children: {
+        content: [
+          { id: "t", type: "text", configuration: { pattern: "^(a+)+$" } },
+          { id: "u", type: "text", configuration: { pattern: "^[a-z]+$" } }
+        ]
+      }
     } as unknown as ComponentNode;
     const cache = kernelCreatePreparedCache(4, 1_000_000);
-    const run = (values: Record<string, unknown>) => runKernel({ formId: "p", locale: "en", values, form } as never, [], {}, signatures, cache);
+    const run = (values: Record<string, unknown>) =>
+      runKernel({ formId: "p", locale: "en", values, form } as never, [], {}, signatures, cache);
     const first = run({ t: "aaa!", u: "abc" });
     const slot = cache.entries[0]?.prepared.derived.riskyPatterns as Record<string, boolean> | undefined;
     expect(slot).toEqual({ "^(a+)+$": true, "^[a-z]+$": false });

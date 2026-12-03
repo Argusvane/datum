@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { collectReleaseGateInputs } from "../../form-engine/verification/gate-inputs.js";
 import { evaluateReleaseGates } from "../../form-engine/verification/release-gates.js";
 
-const reportNames = (report: ReturnType<typeof evaluateReleaseGates>): string[] => report.checks.map((check) => check.name);
+const reportNames = (report: ReturnType<typeof evaluateReleaseGates>): string[] =>
+  report.checks.map((check) => check.name);
 
 describe("release gates (real inputs)", () => {
   it("passes with the collected inputs from real parity / security / perf checks", async () => {
@@ -24,9 +25,7 @@ describe("release gates (real inputs)", () => {
 
   it("fails when a perf budget is exceeded", async () => {
     const input = await collectReleaseGateInputs({ perfIterations: 5 });
-    input.performanceBudgets = [
-      { name: "render-model-build-50-fields", observedMs: 999, budgetMs: 1 }
-    ];
+    input.performanceBudgets = [{ name: "render-model-build-50-fields", observedMs: 999, budgetMs: 1 }];
     const report = evaluateReleaseGates(input);
     expect(report.passed).toBe(false);
     expect(report.checks.find((c) => c.name.startsWith("performance:"))?.passed).toBe(false);
@@ -37,8 +36,8 @@ describe("release gates (real inputs)", () => {
     input.security.pluginFailureIsolation = false;
     const report = evaluateReleaseGates(input);
     expect(report.passed).toBe(false);
-    expect(
-      report.checks.find((c) => c.name === "security:plugin-failure-isolation")?.reason
-    ).toMatch(/plugin failure isolation/i);
+    expect(report.checks.find((c) => c.name === "security:plugin-failure-isolation")?.reason).toMatch(
+      /plugin failure isolation/i
+    );
   });
 });

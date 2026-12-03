@@ -4,11 +4,21 @@ import { DataModelImporter } from "../form-engine/builder/data/data-model-import
 import { MAX_DATA_MODEL_INPUT } from "../form-engine/builder/data-model/read-input.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 
-const form: ComponentDefinition = { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } };
+const form: ComponentDefinition = {
+  type: "form",
+  version: "1.0.0",
+  createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+  capabilities: [],
+  children: { slots: [{ id: "content", multiple: true }] }
+};
 
 /** A file input as the importer reads one: its `data-model-file` mark and a chosen file. */
 const fileInput = (size: number, name = "big.json"): HTMLInputElement =>
-  ({ hasAttribute: (attribute: string) => attribute === "data-model-file", files: [{ name, size }], value: "x" }) as unknown as HTMLInputElement;
+  ({
+    hasAttribute: (attribute: string) => attribute === "data-model-file",
+    files: [{ name, size }],
+    value: "x"
+  }) as unknown as HTMLInputElement;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -17,9 +27,19 @@ afterEach(() => {
 describe("the data model file import checks the size before reading", () => {
   it("says the file is too big and never opens a reader for it", () => {
     const reads: unknown[] = [];
-    vi.stubGlobal("FileReader", class { public readAsText(file: unknown): void { reads.push(file); } });
+    vi.stubGlobal(
+      "FileReader",
+      class {
+        public readAsText(file: unknown): void {
+          reads.push(file);
+        }
+      }
+    );
     const said: string[] = [];
-    const controller = new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: [form] });
+    const controller = new BuilderController({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+      componentDefinitions: [form]
+    });
     const importer = new DataModelImporter({
       controller: () => controller,
       canBuild: () => true,
@@ -64,10 +84,15 @@ describe("two files chosen one after the other", () => {
         }
       }
     );
-    const controller = new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: [form] });
+    const controller = new BuilderController({
+      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
+      componentDefinitions: [form]
+    });
     // The importer's box, as the surface draws it: what a read file puts in it is what it reads.
     const box = { value: "" };
-    const scope = { querySelector: (selector: string) => (selector === "[data-model-input]" ? box : null) } as unknown as ParentNode;
+    const scope = {
+      querySelector: (selector: string) => (selector === "[data-model-input]" ? box : null)
+    } as unknown as ParentNode;
     const importer = new DataModelImporter({
       controller: () => controller,
       canBuild: () => true,
@@ -78,7 +103,11 @@ describe("two files chosen one after the other", () => {
       built: () => undefined
     });
     const chosen = (name: string, text: string): HTMLInputElement =>
-      ({ hasAttribute: (attribute: string) => attribute === "data-model-file", files: [{ name, size: text.length, text }], value: "x" }) as unknown as HTMLInputElement;
+      ({
+        hasAttribute: (attribute: string) => attribute === "data-model-file",
+        files: [{ name, size: text.length, text }],
+        value: "x"
+      }) as unknown as HTMLInputElement;
     importer.change(chosen("older.json", '{"older": 1}'));
     importer.change(chosen("newer.json", '{"newer": 2}'));
     readers[1]!.finish();

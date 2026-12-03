@@ -6,4 +6,12 @@ export { buildLogicModel } from "./logic-model.js";
 export type { LogicModelOptions } from "./logic-model.js";
 export type { LogicModel, LogicRule, LogicRuleKind, LogicToken } from "./logic-types.js";
 export { COVERABLE_KINDS, coverageOf, coversRule, pathReaderOf } from "./coverage.js";
-export type { CoverageOptions, CoverageReach, CoverageReport, CoverageRule, CoverageScenarioStatus, CoveredScenario, PathReader } from "./coverage.js";
+export type {
+  CoverageOptions,
+  CoverageReach,
+  CoverageReport,
+  CoverageRule,
+  CoverageScenarioStatus,
+  CoveredScenario,
+  PathReader
+} from "./coverage.js";

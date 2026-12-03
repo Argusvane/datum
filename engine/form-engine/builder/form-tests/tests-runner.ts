@@ -59,7 +59,10 @@ const NAME_LENGTH = 60;
 const UNTITLED = "";
 
 /** A plugin function as the runtime's registry takes it, from the arity its signature gives. */
-function registryOf(functions: Record<string, (args: unknown[]) => unknown>, signatures: readonly FormulaFunctionSignature[]): FormulaFunctionRegistry {
+function registryOf(
+  functions: Record<string, (args: unknown[]) => unknown>,
+  signatures: readonly FormulaFunctionSignature[]
+): FormulaFunctionRegistry {
   const registry = new FormulaFunctionRegistry();
   for (const name of Object.keys(functions)) {
     const evaluate = functions[name] as (args: unknown[]) => unknown;
@@ -69,7 +72,17 @@ function registryOf(functions: Record<string, (args: unknown[]) => unknown>, sig
     const variadic = !Number.isFinite(max);
     const count = variadic ? Math.max(min, 1) : max;
     const params = Array.from({ length: count }, (_, index) => (index < min ? `arg${index + 1}` : `arg${index + 1}?`));
-    registry.register({ name, params, ...(variadic ? { variadic: true as const, min } : { min }), summary: name, example: `${name}()`, evaluate }, "datum-form-test");
+    registry.register(
+      {
+        name,
+        params,
+        ...(variadic ? { variadic: true as const, min } : { min }),
+        summary: name,
+        example: `${name}()`,
+        evaluate
+      },
+      "datum-form-test"
+    );
   }
   return registry;
 }
@@ -80,13 +93,19 @@ function registryOf(functions: Record<string, (args: unknown[]) => unknown>, sig
  * and another simulated by the builder still has both. A given set that cannot say which ids it
  * holds answers for everything, as a runtime handed it alone would.
  */
-function layeredSources(given: DataSourceRuntime | undefined, builder: DataSourceRuntime | undefined): DataSourceRuntime | undefined {
+function layeredSources(
+  given: DataSourceRuntime | undefined,
+  builder: DataSourceRuntime | undefined
+): DataSourceRuntime | undefined {
   if (given === undefined || builder === undefined) {
     return given ?? builder;
   }
   const has = (given as { has?: (sourceId: string) => boolean }).has;
   return {
-    load: (sourceId, query, context) => (typeof has === "function" && !has.call(given, sourceId) ? builder.load(sourceId, query, context) : given.load(sourceId, query, context))
+    load: (sourceId, query, context) =>
+      typeof has === "function" && !has.call(given, sourceId)
+        ? builder.load(sourceId, query, context)
+        : given.load(sourceId, query, context)
   };
 }
 
@@ -119,7 +138,10 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
   // scenario it is in the middle of (a scenario is never torn down half-way).
   let token = 0;
 
-  const signaturesOf = (): FormulaFunctionSignature[] => [...formulaFunctionSignatures(), ...(options.signatures?.() ?? [])];
+  const signaturesOf = (): FormulaFunctionSignature[] => [
+    ...formulaFunctionSignatures(),
+    ...(options.signatures?.() ?? [])
+  ];
 
   /** The form as it is now, for one run or one replay. */
   const definitionOf = (): FormDefinition => {
@@ -159,7 +181,9 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
           // the judge into the builder's eager entry. The sandbox gets the plugin functions too:
           // it checks every rule at check, submit and Continue, and a rule that calls one it does
           // not know is refused there however well the runtime reads it.
-          wasmValidationHost: createInProcessRunHost(plugged !== undefined ? [{ id: "builder-plugins", version: "1", validators: [], functions: plugged }] : []),
+          wasmValidationHost: createInProcessRunHost(
+            plugged !== undefined ? [{ id: "builder-plugins", version: "1", validators: [], functions: plugged }] : []
+          ),
           ...(plugged !== undefined ? { formulaFunctions: registryOf(plugged, signatures) } : {}),
           ...(sources !== undefined ? { dataSources: sources } : {}),
           ...rest
@@ -226,11 +250,22 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
       // any test of its own.
       const second = parsed.scenarios[1];
       if (second !== undefined) {
-        problems.push({ code: "stepOutsideTest", line: second.line, start: second.span.start, end: second.nameSpan.end });
+        problems.push({
+          code: "stepOutsideTest",
+          line: second.line,
+          start: second.span.start,
+          end: second.nameSpan.end
+        });
       }
       const scenario = parsed.scenarios[0];
       if (scenario === undefined || problems.length > 0) {
-        return { id: stored.id, source: stored.source, problems, name: nameFromSource(stored.source), status: "invalid" };
+        return {
+          id: stored.id,
+          source: stored.source,
+          problems,
+          name: nameFromSource(stored.source),
+          status: "invalid"
+        };
       }
       // Each source is parsed alone, so a name two entries share is found here: the later one is
       // reported and still runs (its scenario is fine; the name is the author's to change).
@@ -272,7 +307,10 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
         cancelled = true;
         break;
       }
-      const result = definition === undefined ? failedResult(entry.scenario.name, definitionFailure) : await runOne(entry.scenario, definition);
+      const result =
+        definition === undefined
+          ? failedResult(entry.scenario.name, definitionFailure)
+          : await runOne(entry.scenario, definition);
       // A cancel that landed while this scenario ran ends the run here: what it found is not reported.
       if (!ticket()) {
         cancelled = true;
@@ -303,7 +341,12 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
     try {
       driver = driverOf(definitionOf(), failure);
     } catch (error) {
-      return { values: {}, steps: [], reached: -1, error: { reason: "scenario.driverFailed", params: { message: messageOf(error) } } };
+      return {
+        values: {},
+        steps: [],
+        reached: -1,
+        error: { reason: "scenario.driverFailed", params: { message: messageOf(error) } }
+      };
     }
     // `runFormTestScenario` disposes its driver, which drops the runtime; the state to show is
     // read between the run and the real disposal, so the run is handed a driver that lets go
@@ -325,7 +368,10 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
         return out;
       }
       if (result.status === "error" && result.steps.length === 0) {
-        out.error = { reason: result.reason ?? "action.failed", ...(result.params !== undefined ? { params: result.params } : {}) };
+        out.error = {
+          reason: result.reason ?? "action.failed",
+          ...(result.params !== undefined ? { params: result.params } : {})
+        };
         return out;
       }
       try {
@@ -346,7 +392,12 @@ export function createTestsRunner(options: TestsRunnerOptions): TestsRunner {
       }
       return out;
     } catch (error) {
-      return { values: {}, steps: [], reached: -1, error: { reason: "scenario.driverFailed", params: { message: messageOf(error) } } };
+      return {
+        values: {},
+        steps: [],
+        reached: -1,
+        error: { reason: "scenario.driverFailed", params: { message: messageOf(error) } }
+      };
     } finally {
       try {
         await driver.dispose?.();

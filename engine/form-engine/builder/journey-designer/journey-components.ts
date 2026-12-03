@@ -22,11 +22,25 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { addressOf, resolveText, type TextAddress, type TextSources } from "../../core/localization/translations.js";
 import { JOURNEY_END, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
 import { collectionPathOf, holdsData } from "../../core/tree/data-scope.js";
-import type { BuilderComponentType, BuilderIdRow, BuilderNote, BuilderProblem } from "../controller/builder-controller.js";
+import type {
+  BuilderComponentType,
+  BuilderIdRow,
+  BuilderNote,
+  BuilderProblem
+} from "../controller/builder-controller.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
-import { conditionInWords as conditionInWordsShared, conditionTerms, type ConditionTerms } from "../property-editor/condition-words.js";
+import {
+  conditionInWords as conditionInWordsShared,
+  conditionTerms,
+  type ConditionTerms
+} from "../property-editor/condition-words.js";
 import { JOURNEY_TEXT_FIELDS, journeyTextAddress } from "./journey-catalog.js";
-import { BUILDER_TEXTS_EN, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import {
+  BUILDER_TEXTS_EN,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../logic/builder-texts.js";
 import { JOURNEY_EN, builderPlural, builderText } from "./journey-texts-en.js";
 import { writtenPageId, type JourneyCheck, type JourneyPageEntry, type JourneyTreeIndex } from "./journey-checks.js";
 import {
@@ -116,7 +130,12 @@ function configurationOf(node: ComponentNode): Record<string, unknown> {
  * A text in the builder's locale: the string given, or its translation at `address`;
  * `undefined` when it is not a string or is blank. No address: the default string as it is.
  */
-function words(value: unknown, locale: string, sources: TextSources | undefined, address: TextAddress | undefined): string | undefined {
+function words(
+  value: unknown,
+  locale: string,
+  sources: TextSources | undefined,
+  address: TextAddress | undefined
+): string | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
@@ -133,7 +152,6 @@ function wordsOf(context: { locale(): string; textCatalog?(): BuilderTextCatalog
   return { locale: context.locale(), catalog: context.textCatalog?.() };
 }
 
-
 // --- the form ------------------------------------------------------------------------------
 
 /** Indexes the form a journey is built over: every component's label, type and what it holds. */
@@ -143,7 +161,10 @@ export function indexJourneyForm(root: ComponentNode, locale: string, sources?: 
   const children = (node: ComponentNode): ComponentNode[] => Object.values(node.children ?? {}).flat();
   // The leaves that hold an answer: a group counts what is in it, not itself.
   const countQuestions = (node: ComponentNode): number =>
-    children(node).reduce((sum, child) => sum + (children(child).length === 0 ? (holdsData(child) ? 1 : 0) : countQuestions(child)), 0);
+    children(node).reduce(
+      (sum, child) => sum + (children(child).length === 0 ? (holdsData(child) ? 1 : 0) : countQuestions(child)),
+      0
+    );
   const visit = (node: ComponentNode, inEntries: boolean, parentId: string | undefined): void => {
     const container = children(node).length > 0;
     const component: JourneyFormComponent = {
@@ -197,7 +218,12 @@ export function conditionTermsInWords(condition: unknown, form: JourneyFormIndex
  * no label lends nothing, nor does a worked-out value labelled blank. `undefined` when nothing
  * on the page names one.
  */
-function borrowedLabel(page: ComponentNode, form: JourneyFormIndex, locale: string, sources?: TextSources): string | undefined {
+function borrowedLabel(
+  page: ComponentNode,
+  form: JourneyFormIndex,
+  locale: string,
+  sources?: TextSources
+): string | undefined {
   // The first member that is not a question still to be chosen and that asks something: a
   // button (Submit, Download, Reset) or a leaf holding no answer lends no title, since a page is
   // named for what it asks, and a Submit that rides first must not head the page.
@@ -217,23 +243,56 @@ function borrowedLabel(page: ComponentNode, form: JourneyFormIndex, locale: stri
   }
   const configuration = configurationOf(first);
   const target =
-    first.type === JOURNEY_FIELD_TYPE ? configuration.componentId : first.type === PRESENTATION_VALUE_TYPE && configuration.label === undefined ? configuration.to : undefined;
-  return target !== undefined ? form.components.get(stringOf(target))?.label : words(configuration.label, locale, sources, addressOf.component(first.id, "label"));
+    first.type === JOURNEY_FIELD_TYPE
+      ? configuration.componentId
+      : first.type === PRESENTATION_VALUE_TYPE && configuration.label === undefined
+        ? configuration.to
+        : undefined;
+  return target !== undefined
+    ? form.components.get(stringOf(target))?.label
+    : words(configuration.label, locale, sources, addressOf.component(first.id, "label"));
 }
 
 /** What a page is called beside its number: its title, else its first member's label, else its id. */
-export function pageName(page: JourneyPageEntry, form: JourneyFormIndex, locale: string, sources?: TextSources, journeyId?: string): string {
+export function pageName(
+  page: JourneyPageEntry,
+  form: JourneyFormIndex,
+  locale: string,
+  sources?: TextSources,
+  journeyId?: string
+): string {
   return pageTitle(page, locale, sources, journeyId) ?? borrowedLabel(page.node, form, locale, sources) ?? page.pageId;
 }
 
 /** A page's own title in `locale` (its translation at `journeys › <journey id> › pages › <page id> › title`); none when blank. */
-function pageTitle(page: JourneyPageEntry, locale: string, sources: TextSources | undefined, journeyId: string | undefined): string | undefined {
-  return words(configurationOf(page.node).title, locale, sources, journeyId !== undefined ? addressOf.journeyPage(journeyId, page.pageId, "title") : undefined);
+function pageTitle(
+  page: JourneyPageEntry,
+  locale: string,
+  sources: TextSources | undefined,
+  journeyId: string | undefined
+): string | undefined {
+  return words(
+    configurationOf(page.node).title,
+    locale,
+    sources,
+    journeyId !== undefined ? addressOf.journeyPage(journeyId, page.pageId, "title") : undefined
+  );
 }
 
 /** "Page 3 · Details". */
-function pageReference(page: JourneyPageEntry, form: JourneyFormIndex, locale: string, sources?: TextSources, text?: BuilderTextOptions, journeyId?: string): string {
-  return builderText("journey.designer.page.ref", { number: page.number, name: pageName(page, form, locale, sources, journeyId) }, text);
+function pageReference(
+  page: JourneyPageEntry,
+  form: JourneyFormIndex,
+  locale: string,
+  sources?: TextSources,
+  text?: BuilderTextOptions,
+  journeyId?: string
+): string {
+  return builderText(
+    "journey.designer.page.ref",
+    { number: page.number, name: pageName(page, form, locale, sources, journeyId) },
+    text
+  );
 }
 
 /**
@@ -271,19 +330,37 @@ function routeTarget(
   if (to === JOURNEY_END) {
     return { text: builderText("journey.designer.route.end", undefined, wordsOf(context)), kind: "end" };
   }
-  const target = (to !== "" ? view.index.pages.find((page) => page.nodeId === to) : undefined) ?? pageByWrittenTarget(route, view);
+  const target =
+    (to !== "" ? view.index.pages.find((page) => page.nodeId === to) : undefined) ?? pageByWrittenTarget(route, view);
   if (target) {
     const own = view.index.pageOf.get(route.id);
-    const reference = pageReference(target, context.form(), context.locale(), context.sources(), wordsOf(context), context.journeyId());
+    const reference = pageReference(
+      target,
+      context.form(),
+      context.locale(),
+      context.sources(),
+      wordsOf(context),
+      context.journeyId()
+    );
     if (own && target.number <= own.number) {
-      const detail = builderText(target.number === own.number ? "journey.designer.route.thisPage" : "journey.designer.route.earlierPage", undefined, wordsOf(context));
-      return { text: builderText("journey.designer.route.ignored", { reference, detail }, wordsOf(context)), kind: "ignored" };
+      const detail = builderText(
+        target.number === own.number ? "journey.designer.route.thisPage" : "journey.designer.route.earlierPage",
+        undefined,
+        wordsOf(context)
+      );
+      return {
+        text: builderText("journey.designer.route.ignored", { reference, detail }, wordsOf(context)),
+        kind: "ignored"
+      };
     }
     return { text: reference, kind: "page" };
   }
   const missing = to !== "" ? (context.pageIds().get(to) ?? to) : stringOf(configuration.missingTo);
   if (missing !== "") {
-    return { text: builderText("journey.designer.route.missing", { page: missing }, wordsOf(context)), kind: "missing" };
+    return {
+      text: builderText("journey.designer.route.missing", { page: missing }, wordsOf(context)),
+      kind: "missing"
+    };
   }
   return { text: builderText("journey.designer.route.none", undefined, wordsOf(context)), kind: "none" };
 }
@@ -312,7 +389,12 @@ function textField(owner: keyof typeof JOURNEY_TEXT_FIELDS, id: string, text: Bu
   if (!field) {
     throw new Error(`No journey text "${id}" on the ${owner}`);
   }
-  return localized(field.id, field.propertyPath, choiceText(field.label, text), field.description === undefined ? undefined : choiceText(field.description, text));
+  return localized(
+    field.id,
+    field.propertyPath,
+    choiceText(field.label, text),
+    field.description === undefined ? undefined : choiceText(field.description, text)
+  );
 }
 
 /** A select whose choices come from {@link journeyFieldChoices}, so a value written out in full ("questions") shows as itself. */
@@ -446,18 +528,81 @@ function rootDefinition(context: JourneyFacesContext): ComponentDefinition {
     version: "1.0.0",
     createDefault: () => emptyJourneyTree(),
     capabilities: [],
-    children: { slots: [{ id: JOURNEY_PAGES_SLOT, multiple: true, allowedTypes: [JOURNEY_PAGE_TYPE], emptyHint: builderText("journey.designer.hint.pages", undefined, wordsOf(context)) }] },
+    children: {
+      slots: [
+        {
+          id: JOURNEY_PAGES_SLOT,
+          multiple: true,
+          allowedTypes: [JOURNEY_PAGE_TYPE],
+          emptyHint: builderText("journey.designer.hint.pages", undefined, wordsOf(context))
+        }
+      ]
+    },
     propertyEditor: {
       mode: "replace",
       fields: [
         textField("journey", "name", wordsOf(context)),
-        select("journey-progress", "progress", builderText("journey.designer.ui.page-count", undefined, wordsOf(context)), builderText("journey.designer.ui.whether-each-questions-page-is-captioned-with-wher", undefined, wordsOf(context))),
-        select("journey-heading", "heading", builderText("journey.designer.ui.page-heading", undefined, wordsOf(context)), builderText("journey.designer.ui.each-page-s-own-heading-with-the-form-s-title-as-a", undefined, wordsOf(context))),
-        select("journey-off-path", "offPathValues", builderText("journey.designer.ui.answers-on-pages-the-path-skips", undefined, wordsOf(context)), builderText("journey.designer.ui.a-component-s-own-setting-for-hidden-answers-wins-", undefined, wordsOf(context))),
-        select("journey-continue", "validation.continue", builderText("journey.designer.ui.checking-on-continue", undefined, wordsOf(context)), builderText("journey.designer.ui.every-page-unless-the-page-says-otherwise", undefined, wordsOf(context))),
-        select("journey-server", "validation.server", builderText("journey.designer.ui.ask-the-host-s-server-on-continue", undefined, wordsOf(context)), builderText("journey.designer.ui.sends-every-answer-so-far-the-host-supplies-the-wa", undefined, wordsOf(context))),
-        select("journey-unavailable", "validation.onUnavailable", builderText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))),
-        select("journey-end", "validation.end", builderText("journey.designer.ui.the-check-when-the-person-submits", undefined, wordsOf(context)), builderText("journey.designer.ui.a-preview-in-this-builder-never-asks-the-server", undefined, wordsOf(context))),
+        select(
+          "journey-progress",
+          "progress",
+          builderText("journey.designer.ui.page-count", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.whether-each-questions-page-is-captioned-with-wher",
+            undefined,
+            wordsOf(context)
+          )
+        ),
+        select(
+          "journey-heading",
+          "heading",
+          builderText("journey.designer.ui.page-heading", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.each-page-s-own-heading-with-the-form-s-title-as-a",
+            undefined,
+            wordsOf(context)
+          )
+        ),
+        select(
+          "journey-off-path",
+          "offPathValues",
+          builderText("journey.designer.ui.answers-on-pages-the-path-skips", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.a-component-s-own-setting-for-hidden-answers-wins-",
+            undefined,
+            wordsOf(context)
+          )
+        ),
+        select(
+          "journey-continue",
+          "validation.continue",
+          builderText("journey.designer.ui.checking-on-continue", undefined, wordsOf(context)),
+          builderText("journey.designer.ui.every-page-unless-the-page-says-otherwise", undefined, wordsOf(context))
+        ),
+        select(
+          "journey-server",
+          "validation.server",
+          builderText("journey.designer.ui.ask-the-host-s-server-on-continue", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.sends-every-answer-so-far-the-host-supplies-the-wa",
+            undefined,
+            wordsOf(context)
+          )
+        ),
+        select(
+          "journey-unavailable",
+          "validation.onUnavailable",
+          builderText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))
+        ),
+        select(
+          "journey-end",
+          "validation.end",
+          builderText("journey.designer.ui.the-check-when-the-person-submits", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.a-preview-in-this-builder-never-asks-the-server",
+            undefined,
+            wordsOf(context)
+          )
+        ),
         textField("journey", "texts-back", wordsOf(context)),
         textField("journey", "texts-continue", wordsOf(context)),
         textField("journey", "texts-submit", wordsOf(context)),
@@ -466,12 +611,27 @@ function rootDefinition(context: JourneyFacesContext): ComponentDefinition {
         textField("journey", "texts-serverUnavailable", wordsOf(context))
       ],
       sections: [
-        { id: "journey", title: builderText("journey.designer.ui.journey", undefined, wordsOf(context)), fieldIds: ["name", "journey-heading", "journey-progress", "journey-off-path"] },
-        { id: "validation", title: builderText("journey.designer.ui.validation", undefined, wordsOf(context)), fieldIds: ["journey-continue", "journey-server", "journey-unavailable", "journey-end"] },
+        {
+          id: "journey",
+          title: builderText("journey.designer.ui.journey", undefined, wordsOf(context)),
+          fieldIds: ["name", "journey-heading", "journey-progress", "journey-off-path"]
+        },
+        {
+          id: "validation",
+          title: builderText("journey.designer.ui.validation", undefined, wordsOf(context)),
+          fieldIds: ["journey-continue", "journey-server", "journey-unavailable", "journey-end"]
+        },
         {
           id: "wording",
           title: builderText("journey.designer.ui.wording", undefined, wordsOf(context)),
-          fieldIds: ["texts-back", "texts-continue", "texts-submit", "texts-pageOf", "texts-checking", "texts-serverUnavailable"]
+          fieldIds: [
+            "texts-back",
+            "texts-continue",
+            "texts-submit",
+            "texts-pageOf",
+            "texts-checking",
+            "texts-serverUnavailable"
+          ]
         }
       ]
     }
@@ -489,8 +649,18 @@ function pageDefinition(context: JourneyFacesContext, contentTypes: readonly str
     capabilities: [],
     children: {
       slots: [
-        { id: JOURNEY_CONTENT_SLOT, multiple: true, allowedTypes: [JOURNEY_FIELD_TYPE, ...contentTypes], emptyHint: builderText("journey.designer.hint.content", undefined, wordsOf(context)) },
-        { id: JOURNEY_ROUTES_SLOT, multiple: true, allowedTypes: [JOURNEY_ROUTE_TYPE], emptyHint: builderText("journey.designer.hint.routes", undefined, wordsOf(context)) }
+        {
+          id: JOURNEY_CONTENT_SLOT,
+          multiple: true,
+          allowedTypes: [JOURNEY_FIELD_TYPE, ...contentTypes],
+          emptyHint: builderText("journey.designer.hint.content", undefined, wordsOf(context))
+        },
+        {
+          id: JOURNEY_ROUTES_SLOT,
+          multiple: true,
+          allowedTypes: [JOURNEY_ROUTE_TYPE],
+          emptyHint: builderText("journey.designer.hint.routes", undefined, wordsOf(context))
+        }
       ]
     },
     propertyEditor: {
@@ -501,8 +671,11 @@ function pageDefinition(context: JourneyFacesContext, contentTypes: readonly str
           type: "text",
           propertyPath: "pageId",
           label: builderText("journey.designer.ui.page-id", undefined, wordsOf(context)),
-          description:
-            builderText("journey.designer.ui.what-routes-and-a-submission-s-record-name-the-pag", undefined, wordsOf(context))
+          description: builderText(
+            "journey.designer.ui.what-routes-and-a-submission-s-record-name-the-pag",
+            undefined,
+            wordsOf(context)
+          )
         },
         textField("page", "title", wordsOf(context)),
         textField("page", "description", wordsOf(context)),
@@ -516,7 +689,14 @@ function pageDefinition(context: JourneyFacesContext, contentTypes: readonly str
           description: builderText("journey.designer.review.listed.description", undefined, wordsOf(context)),
           visibleWhen: REVIEW_ONLY
         },
-        { ...select("review-empty", "review.emptyOptional", builderText("journey.designer.review.empty", undefined, wordsOf(context))), visibleWhen: REVIEW_ONLY },
+        {
+          ...select(
+            "review-empty",
+            "review.emptyOptional",
+            builderText("journey.designer.review.empty", undefined, wordsOf(context))
+          ),
+          visibleWhen: REVIEW_ONLY
+        },
         {
           id: "review-change",
           type: "boolean",
@@ -526,18 +706,47 @@ function pageDefinition(context: JourneyFacesContext, contentTypes: readonly str
           defaultValue: true,
           visibleWhen: REVIEW_ONLY
         },
-        select("page-continue", "validation.continue", builderText("journey.designer.ui.checking-on-continue", undefined, wordsOf(context))),
-        select("page-server", "validation.server", builderText("journey.designer.ui.ask-the-host-s-server-on-continue", undefined, wordsOf(context))),
-        select("page-unavailable", "validation.onUnavailable", builderText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))),
+        select(
+          "page-continue",
+          "validation.continue",
+          builderText("journey.designer.ui.checking-on-continue", undefined, wordsOf(context))
+        ),
+        select(
+          "page-server",
+          "validation.server",
+          builderText("journey.designer.ui.ask-the-host-s-server-on-continue", undefined, wordsOf(context))
+        ),
+        select(
+          "page-unavailable",
+          "validation.onUnavailable",
+          builderText("journey.designer.ui.when-the-server-cannot-be-reached", undefined, wordsOf(context))
+        ),
         textField("page", "texts-continue", wordsOf(context)),
         textField("page", "texts-submit", wordsOf(context)),
         textField("page", "texts-back", wordsOf(context))
       ],
       sections: [
-        { id: "page", title: builderText("journey.designer.ui.page", undefined, wordsOf(context)), fieldIds: ["pageId", "title", "description", "page-kind"] },
-        { id: "review", title: builderText("journey.designer.review.section", undefined, wordsOf(context)), fieldIds: ["review-listed", "review-empty", "review-change"], hideWhenEmpty: true },
-        { id: "validation", title: builderText("journey.designer.ui.validation", undefined, wordsOf(context)), fieldIds: ["page-continue", "page-server", "page-unavailable"] },
-        { id: "wording", title: builderText("journey.designer.ui.wording", undefined, wordsOf(context)), fieldIds: ["texts-continue", "texts-submit", "texts-back"] }
+        {
+          id: "page",
+          title: builderText("journey.designer.ui.page", undefined, wordsOf(context)),
+          fieldIds: ["pageId", "title", "description", "page-kind"]
+        },
+        {
+          id: "review",
+          title: builderText("journey.designer.review.section", undefined, wordsOf(context)),
+          fieldIds: ["review-listed", "review-empty", "review-change"],
+          hideWhenEmpty: true
+        },
+        {
+          id: "validation",
+          title: builderText("journey.designer.ui.validation", undefined, wordsOf(context)),
+          fieldIds: ["page-continue", "page-server", "page-unavailable"]
+        },
+        {
+          id: "wording",
+          title: builderText("journey.designer.ui.wording", undefined, wordsOf(context)),
+          fieldIds: ["texts-continue", "texts-submit", "texts-back"]
+        }
       ]
     }
   };
@@ -552,7 +761,16 @@ function questionDefinition(context: JourneyFacesContext): ComponentDefinition {
     propertyEditor: {
       mode: "replace",
       fields: [
-        select("componentId", "componentId", builderText("journey.designer.ui.form-component", undefined, wordsOf(context)), builderText("journey.designer.ui.which-of-the-form-s-components-the-page-asks-a-gro", undefined, wordsOf(context)))
+        select(
+          "componentId",
+          "componentId",
+          builderText("journey.designer.ui.form-component", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.which-of-the-form-s-components-the-page-asks-a-gro",
+            undefined,
+            wordsOf(context)
+          )
+        )
       ]
     }
   };
@@ -567,7 +785,16 @@ function routeDefinition(context: JourneyFacesContext): ComponentDefinition {
     propertyEditor: {
       mode: "replace",
       fields: [
-        select("to", "to", builderText("journey.designer.ui.goes-to", undefined, wordsOf(context)), builderText("journey.designer.ui.where-the-person-goes-when-this-route-is-taken-rou", undefined, wordsOf(context)))
+        select(
+          "to",
+          "to",
+          builderText("journey.designer.ui.goes-to", undefined, wordsOf(context)),
+          builderText(
+            "journey.designer.ui.where-the-person-goes-when-this-route-is-taken-rou",
+            undefined,
+            wordsOf(context)
+          )
+        )
       ]
     }
   };
@@ -581,9 +808,25 @@ function routeDefinition(context: JourneyFacesContext): ComponentDefinition {
  */
 export function journeyComponentTypes(text?: BuilderTextOptions): BuilderComponentType[] {
   return [
-    { type: JOURNEY_PAGE_TYPE, label: builderText("journey.designer.palette.page", undefined, text), icon: "▭", group: JOURNEY_PALETTE_GROUP, inspectorTab: "step" },
-    { type: JOURNEY_FIELD_TYPE, label: builderText("journey.designer.palette.field", undefined, text), icon: "?", group: JOURNEY_PALETTE_GROUP },
-    { type: JOURNEY_ROUTE_TYPE, label: builderText("journey.designer.palette.route", undefined, text), icon: "↪︎", group: JOURNEY_PALETTE_GROUP }
+    {
+      type: JOURNEY_PAGE_TYPE,
+      label: builderText("journey.designer.palette.page", undefined, text),
+      icon: "▭",
+      group: JOURNEY_PALETTE_GROUP,
+      inspectorTab: "step"
+    },
+    {
+      type: JOURNEY_FIELD_TYPE,
+      label: builderText("journey.designer.palette.field", undefined, text),
+      icon: "?",
+      group: JOURNEY_PALETTE_GROUP
+    },
+    {
+      type: JOURNEY_ROUTE_TYPE,
+      label: builderText("journey.designer.palette.route", undefined, text),
+      icon: "↪︎",
+      group: JOURNEY_PALETTE_GROUP
+    }
   ];
 }
 
@@ -592,8 +835,16 @@ export function journeyComponentTypes(text?: BuilderTextOptions): BuilderCompone
  * content takes `contentTypes` besides the form's fields (a worked-out value and the
  * page-only fields, whose definitions the page-only chunk brings).
  */
-export function journeyComponentDefinitions(context: JourneyFacesContext, contentTypes: readonly string[] = []): ComponentDefinition[] {
-  return [rootDefinition(context), pageDefinition(context, contentTypes), questionDefinition(context), routeDefinition(context)];
+export function journeyComponentDefinitions(
+  context: JourneyFacesContext,
+  contentTypes: readonly string[] = []
+): ComponentDefinition[] {
+  return [
+    rootDefinition(context),
+    pageDefinition(context, contentTypes),
+    questionDefinition(context),
+    routeDefinition(context)
+  ];
 }
 
 /**
@@ -618,7 +869,9 @@ export function journeyIdleDefinitions(): ComponentDefinition[] {
 /** `choices` with the stored value written out as its own entry, when it is one of `stated`. */
 /** A choice's label: a builder key of the catalog (the fixed choices are keyed), in the builder's words. */
 function choiceText(label: string, text: BuilderTextOptions): string {
-  return label in JOURNEY_EN || label in BUILDER_TEXTS_EN ? builderText(label as BuilderTextKey, undefined, text) : label;
+  return label in JOURNEY_EN || label in BUILDER_TEXTS_EN
+    ? builderText(label as BuilderTextKey, undefined, text)
+    : label;
 }
 
 function withStated(entry: SelectChoices, stored: unknown, text: BuilderTextOptions): InspectorChoice[] {
@@ -649,14 +902,25 @@ function readPath(node: ComponentNode, path: string): unknown {
  * to a page since deleted shown as the missing page it names, or as the page now written under
  * that id), and the fixed selects'.
  */
-export function journeyFieldChoices(context: JourneyFacesContext, node: ComponentNode, field: PropertyEditorField): InspectorChoice[] | undefined {
+export function journeyFieldChoices(
+  context: JourneyFacesContext,
+  node: ComponentNode,
+  field: PropertyEditorField
+): InspectorChoice[] | undefined {
   if (node.type === JOURNEY_PAGE_TYPE && field.propertyPath === REVIEW_LISTED_PROPERTY) {
     return reviewListedChoices(context, node);
   }
   if (node.type === JOURNEY_FIELD_TYPE && field.propertyPath === "componentId") {
     return [
       { value: "", label: builderText("journey.designer.choose", undefined, wordsOf(context)) },
-      ...context.form().order.map((component) => ({ value: component.id, label: builderText("journey.designer.component.ref", { label: component.label, id: component.id }, wordsOf(context)) }))
+      ...context.form().order.map((component) => ({
+        value: component.id,
+        label: builderText(
+          "journey.designer.component.ref",
+          { label: component.label, id: component.id },
+          wordsOf(context)
+        )
+      }))
     ];
   }
   if (node.type === JOURNEY_ROUTE_TYPE && field.propertyPath === "to") {
@@ -667,20 +931,62 @@ export function journeyFieldChoices(context: JourneyFacesContext, node: Componen
     const form = context.form();
     const own = view.index.pageOf.get(node.id);
     // A route with no page node of its own that is written to a page all the same (see pageByWrittenTarget).
-    const byId = to === "" || !view.index.pages.some((page) => page.nodeId === to) ? pageByWrittenTarget(node, view) : undefined;
-    const kept = byId ? builderText("journey.designer.route.kept", { page: pageReference(byId, form, context.locale(), context.sources(), wordsOf(context), context.journeyId()) }, wordsOf(context)) : undefined;
+    const byId =
+      to === "" || !view.index.pages.some((page) => page.nodeId === to) ? pageByWrittenTarget(node, view) : undefined;
+    const kept = byId
+      ? builderText(
+          "journey.designer.route.kept",
+          {
+            page: pageReference(byId, form, context.locale(), context.sources(), wordsOf(context), context.journeyId())
+          },
+          wordsOf(context)
+        )
+      : undefined;
     const choices: InspectorChoice[] = [
-      { value: "", label: to === "" && kept !== undefined ? kept : missingTo !== "" ? builderText("journey.designer.route.missingKept", { page: missingTo }, wordsOf(context)) : builderText("journey.designer.choose", undefined, wordsOf(context)) },
+      {
+        value: "",
+        label:
+          to === "" && kept !== undefined
+            ? kept
+            : missingTo !== ""
+              ? builderText("journey.designer.route.missingKept", { page: missingTo }, wordsOf(context))
+              : builderText("journey.designer.choose", undefined, wordsOf(context))
+      },
       ...view.index.pages.map((page) => {
-        const reference = pageReference(page, form, context.locale(), context.sources(), wordsOf(context), context.journeyId());
+        const reference = pageReference(
+          page,
+          form,
+          context.locale(),
+          context.sources(),
+          wordsOf(context),
+          context.journeyId()
+        );
         const behind = own !== undefined && page.number <= own.number;
-        const detail = builderText(page.number === own?.number ? "journey.designer.route.thisPage" : "journey.designer.route.earlierChoice", undefined, wordsOf(context));
-        return { value: page.nodeId, label: behind ? builderText("journey.designer.route.behind", { reference, detail }, wordsOf(context)) : reference };
+        const detail = builderText(
+          page.number === own?.number ? "journey.designer.route.thisPage" : "journey.designer.route.earlierChoice",
+          undefined,
+          wordsOf(context)
+        );
+        return {
+          value: page.nodeId,
+          label: behind
+            ? builderText("journey.designer.route.behind", { reference, detail }, wordsOf(context))
+            : reference
+        };
       }),
       { value: JOURNEY_END, label: builderText("journey.designer.route.end", undefined, wordsOf(context)) }
     ];
     if (to !== "" && to !== JOURNEY_END && !view.index.pages.some((page) => page.nodeId === to)) {
-      choices.splice(1, 0, { value: to, label: kept ?? builderText("journey.designer.route.missingChoice", { page: context.pageIds().get(to) ?? to }, wordsOf(context)) });
+      choices.splice(1, 0, {
+        value: to,
+        label:
+          kept ??
+          builderText(
+            "journey.designer.route.missingChoice",
+            { page: context.pageIds().get(to) ?? to },
+            wordsOf(context)
+          )
+      });
     }
     return choices;
   }
@@ -701,18 +1007,34 @@ function reviewListedChoices(context: JourneyFacesContext, node: ComponentNode):
   }
   const view = context.view();
   const root = context.formRoot?.();
-  const listing = root ? journeyReviewListing(root, view.check.journey, { ownership: view.check.ownership, isValueless: context.isValueless }) : { steps: [], count: 0 };
+  const listing = root
+    ? journeyReviewListing(root, view.check.journey, {
+        ownership: view.check.ownership,
+        isValueless: context.isValueless
+      })
+    : { steps: [], count: 0 };
   if (listing.count === 0) {
     return [{ value: "", label: builderText("journey.designer.review.listed.none", undefined, text) }];
   }
-  const labels = isRecord(configurationOf(node).review) ? (configurationOf(node).review as Record<string, unknown>).labels : undefined;
+  const labels = isRecord(configurationOf(node).review)
+    ? (configurationOf(node).review as Record<string, unknown>).labels
+    : undefined;
   const form = context.form();
-  const choices: InspectorChoice[] = [{ value: "", label: builderPlural("journey.designer.review.listed.count", listing.count, undefined, text) }];
+  const choices: InspectorChoice[] = [
+    { value: "", label: builderPlural("journey.designer.review.listed.count", listing.count, undefined, text) }
+  ];
   for (const step of listing.steps) {
     const entry = view.index.pages.find((candidate) => candidate.pageId === step.pageId);
     const group = entry ? pageName(entry, form, context.locale(), context.sources(), context.journeyId()) : step.pageId;
     for (const componentId of step.answers) {
-      const own = isRecord(labels) ? words(labels[componentId], context.locale(), context.sources(), journeyTextAddress(context.journeyId(), `${REVIEW_LABELS_PROPERTY}.${componentId}`, writtenPageId(node))) : undefined;
+      const own = isRecord(labels)
+        ? words(
+            labels[componentId],
+            context.locale(),
+            context.sources(),
+            journeyTextAddress(context.journeyId(), `${REVIEW_LABELS_PROPERTY}.${componentId}`, writtenPageId(node))
+          )
+        : undefined;
       choices.push({ value: componentId, label: own ?? form.components.get(componentId)?.label ?? componentId, group });
     }
   }
@@ -725,7 +1047,13 @@ function reviewListedChoices(context: JourneyFacesContext, node: ComponentNode):
  * component's id. The controller counts each only while the draft changes `pageId`, so a clash
  * already in the file stays the advisory finding and never blocks an unrelated edit.
  */
-export function journeyPageIdProblems(form: JourneyFormIndex, edited: ComponentNode, tree: ComponentNode, componentId: string, text?: BuilderTextOptions): BuilderProblem[] {
+export function journeyPageIdProblems(
+  form: JourneyFormIndex,
+  edited: ComponentNode,
+  tree: ComponentNode,
+  componentId: string,
+  text?: BuilderTextOptions
+): BuilderProblem[] {
   if (edited.type !== JOURNEY_PAGE_TYPE) {
     return [];
   }
@@ -736,7 +1064,9 @@ export function journeyPageIdProblems(form: JourneyFormIndex, edited: ComponentN
   if (pageId === JOURNEY_END) {
     return [{ target: "pageId", message: builderText("journey.designer.pageId.end", { end: JOURNEY_END }, text) }];
   }
-  const pages = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).filter((page) => page.type === JOURNEY_PAGE_TYPE && page.id !== componentId);
+  const pages = (tree.children?.[JOURNEY_PAGES_SLOT] ?? []).filter(
+    (page) => page.type === JOURNEY_PAGE_TYPE && page.id !== componentId
+  );
   if (pages.some((page) => stringOf(configurationOf(page).pageId).trim() !== "" && writtenPageId(page) === pageId)) {
     return [{ target: "pageId", message: builderText("journey.designer.pageId.taken", { id: pageId }, text) }];
   }
@@ -756,10 +1086,26 @@ export function journeyNodeLabel(context: JourneyFacesContext, node: ComponentNo
   const configuration = configurationOf(node);
   switch (node.type) {
     case JOURNEY_ROOT_TYPE:
-      return words(configuration.name, context.locale(), context.sources(), addressOf.journey(context.journeyId(), "name")) ?? context.journeyId();
+      return (
+        words(
+          configuration.name,
+          context.locale(),
+          context.sources(),
+          addressOf.journey(context.journeyId(), "name")
+        ) ?? context.journeyId()
+      );
     case JOURNEY_PAGE_TYPE: {
       const page = context.view().index.pageOf.get(node.id);
-      return page ? pageReference({ ...page, node }, form, context.locale(), context.sources(), wordsOf(context), context.journeyId()) : undefined;
+      return page
+        ? pageReference(
+            { ...page, node },
+            form,
+            context.locale(),
+            context.sources(),
+            wordsOf(context),
+            context.journeyId()
+          )
+        : undefined;
     }
     case JOURNEY_FIELD_TYPE: {
       const componentId = stringOf(configuration.componentId);
@@ -776,7 +1122,11 @@ export function journeyNodeLabel(context: JourneyFacesContext, node: ComponentNo
 }
 
 /** The ID row (`BuilderControllerOptions.idRow`): the journey's id on the root, read-only; none below, whose ids are the builder's own. */
-export function journeyIdRow(context: JourneyFacesContext, node: ComponentNode, place: { isRoot: boolean }): BuilderIdRow {
+export function journeyIdRow(
+  context: JourneyFacesContext,
+  node: ComponentNode,
+  place: { isRoot: boolean }
+): BuilderIdRow {
   if (place.isRoot || node.type === JOURNEY_ROOT_TYPE) {
     return {
       mode: "static",
@@ -814,7 +1164,10 @@ const ROOT_FINDING_BOXES: ReadonlySet<string> = new Set(["journey.duplicate-id"]
  */
 export function journeyNotes(context: JourneyFacesContext, node: ComponentNode, componentId: string): BuilderNote[] {
   const findings = context.view().check.findings;
-  const found = node.type === JOURNEY_ROOT_TYPE ? findings.root.filter((finding) => ROOT_FINDING_BOXES.has(finding.code)) : (findings.byNode.get(componentId) ?? []);
+  const found =
+    node.type === JOURNEY_ROOT_TYPE
+      ? findings.root.filter((finding) => ROOT_FINDING_BOXES.has(finding.code))
+      : (findings.byNode.get(componentId) ?? []);
   return found.map((finding) => {
     // A route's condition findings name no box: its condition is edited in the Logic workspace,
     // not on a Rules tab, so the note stands above the inspector's sections.
@@ -855,14 +1208,19 @@ export function journeyFieldPlaceholder(node: ComponentNode, field: PropertyEdit
  */
 export function journeyMissingQuestions(form: JourneyFormIndex, tree: ComponentNode): string[] {
   const missing: string[] = [];
-  const gone = (componentId: string): boolean => componentId !== "" && componentId !== form.rootId && !form.components.has(componentId);
+  const gone = (componentId: string): boolean =>
+    componentId !== "" && componentId !== form.rootId && !form.components.has(componentId);
   for (const page of tree.children?.[JOURNEY_PAGES_SLOT] ?? []) {
     // A stack of its own, last first: tree order, however deep the journey's own layouts nest.
     const stack = [...(page.children?.[JOURNEY_CONTENT_SLOT] ?? [])].reverse();
     while (stack.length > 0) {
       const node = stack.pop() as ComponentNode;
       const configuration = configurationOf(node);
-      if (node.type === JOURNEY_FIELD_TYPE ? gone(stringOf(configuration.componentId)) : node.type === PRESENTATION_VALUE_TYPE && gone(stringOf(configuration.to))) {
+      if (
+        node.type === JOURNEY_FIELD_TYPE
+          ? gone(stringOf(configuration.componentId))
+          : node.type === PRESENTATION_VALUE_TYPE && gone(stringOf(configuration.to))
+      ) {
         missing.push(node.id);
         continue;
       }

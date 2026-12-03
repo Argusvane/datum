@@ -9,7 +9,11 @@ describe("move_component and the depth limit", () => {
       let parent = rootId;
       for (let level = 0; level < 20; level += 1) {
         const result = builder.controller.insertComponents([
-          { node: { id: `${tag}${level}`, type: "group", configuration: {}, children: { content: [] } }, parentId: parent, slotId: "content" } as never
+          {
+            node: { id: `${tag}${level}`, type: "group", configuration: {}, children: { content: [] } },
+            parentId: parent,
+            slotId: "content"
+          } as never
         ]);
         expect(result.ok).toBe(true);
         parent = `${tag}${level}`;

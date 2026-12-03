@@ -39,11 +39,14 @@ afterEach(() => {
 const BASE = {
   "datum-form.js": 'export{};const a=()=>import("./datum-form-webauthn-AAAAAAAA.js");',
   "datum-form.iife.js": "(function(){})();",
-  "datum-form-webauthn-AAAAAAAA.js": 'import{X}from"./datum-form.js";export const m="No passkey or security key is registered to sign with.";',
-  "datum-builder.js": 'export{};const l=()=>go("./datum-builder-logic-surface-BBBBBBBB.js");const t=()=>go("./datum-builder-try-it-CCCCCCCC.js");',
+  "datum-form-webauthn-AAAAAAAA.js":
+    'import{X}from"./datum-form.js";export const m="No passkey or security key is registered to sign with.";',
+  "datum-builder.js":
+    'export{};const l=()=>go("./datum-builder-logic-surface-BBBBBBBB.js");const t=()=>go("./datum-builder-try-it-CCCCCCCC.js");',
   "datum-builder.iife.js": "(function(){})();",
   "datum-builder-logic-surface-BBBBBBBB.js": 'import"./datum-builder-surface-sheet-DDDDDDDD.js";export const a=1;',
-  "datum-builder-try-it-CCCCCCCC.js": 'import{s}from"./datum-builder-surface-sheet-DDDDDDDD.js";import"./datum-builder-only-try-FFFFFFFF.js";export const a=2;',
+  "datum-builder-try-it-CCCCCCCC.js":
+    'import{s}from"./datum-builder-surface-sheet-DDDDDDDD.js";import"./datum-builder-only-try-FFFFFFFF.js";export const a=2;',
   "datum-builder-only-try-FFFFFFFF.js": "export const b=3;",
   "datum-builder-surface-sheet-DDDDDDDD.js": "export const s=1;",
   "datum-wasm.js": "export const createWasmValidationHost=1;"
@@ -62,20 +65,35 @@ describe("computeFeatureFiles", () => {
 
   it("gives a chunk only one feature's files import to that feature, and a shared one to core", () => {
     const manifest = computeFeatureFiles(fakeDist(BASE), { tokens });
-    expect(manifest.features["try-it"].files).toEqual(["datum-builder-only-try-FFFFFFFF.js", "datum-builder-try-it-CCCCCCCC.js"]);
-    expect(manifest.core.map((entry: { file: string }) => entry.file)).toContain("datum-builder-surface-sheet-DDDDDDDD.js");
-    expect(manifest.core.find((entry: { file: string }) => entry.file.includes("surface-sheet")).note).toMatch(/shared by logic and try-it/);
+    expect(manifest.features["try-it"].files).toEqual([
+      "datum-builder-only-try-FFFFFFFF.js",
+      "datum-builder-try-it-CCCCCCCC.js"
+    ]);
+    expect(manifest.core.map((entry: { file: string }) => entry.file)).toContain(
+      "datum-builder-surface-sheet-DDDDDDDD.js"
+    );
+    expect(manifest.core.find((entry: { file: string }) => entry.file.includes("surface-sheet")).note).toMatch(
+      /shared by logic and try-it/
+    );
   });
 
   it("demotes a feature's chunk that core code imports statically", () => {
-    const dist = fakeDist({ ...BASE, "datum-builder.js": `${BASE["datum-builder.js"]}import"./datum-builder-logic-surface-BBBBBBBB.js";` });
+    const dist = fakeDist({
+      ...BASE,
+      "datum-builder.js": `${BASE["datum-builder.js"]}import"./datum-builder-logic-surface-BBBBBBBB.js";`
+    });
     const manifest = computeFeatureFiles(dist, { tokens });
     expect(manifest.features.logic.files).toEqual([]);
-    expect(manifest.core.find((entry: { file: string }) => entry.file.includes("logic-surface")).note).toMatch(/statically imported by datum-builder\.js/);
+    expect(manifest.core.find((entry: { file: string }) => entry.file.includes("logic-surface")).note).toMatch(
+      /statically imported by datum-builder\.js/
+    );
   });
 
   it("reports a chunk nothing imports as unattributed, and sums bytes with gzip", () => {
-    const manifest = computeFeatureFiles(fakeDist({ ...BASE, "datum-builder-orphan-EEEEEEEE.js": "export const o=1;" }), { tokens });
+    const manifest = computeFeatureFiles(
+      fakeDist({ ...BASE, "datum-builder-orphan-EEEEEEEE.js": "export const o=1;" }),
+      { tokens }
+    );
     expect(manifest.unattributed).toEqual(["datum-builder-orphan-EEEEEEEE.js"]);
     expect(manifest.features.wasm.bytes).toBe(BASE["datum-wasm.js"].length);
     expect(manifest.features.wasm.gzipBytes).toBeGreaterThan(0);
@@ -115,7 +133,10 @@ describe("computeFeatureFiles", () => {
       "datum-builder-tools-EEEEEEEE.js": 'export const t={name:"describe_builder"};'
     });
     const renamedManifest = computeFeatureFiles(renamed, { tokens: real });
-    expect(renamedManifest.features.agent.files).toEqual(["datum-builder-tools-EEEEEEEE.js", "datum-form-tools-CCCCCCCC.js"]);
+    expect(renamedManifest.features.agent.files).toEqual([
+      "datum-builder-tools-EEEEEEEE.js",
+      "datum-form-tools-CCCCCCCC.js"
+    ]);
     expect(renamedManifest.features.agent.bundle).toBe("both");
   });
 
@@ -129,9 +150,12 @@ describe("computeFeatureFiles", () => {
       "datum-builder-agent-BBBBBBBB.js":
         'export const t={name:"describe_builder"};const a=()=>go("./datum-builder-agentpart-try-GGGGGGGG.js");const b=()=>go("./datum-builder-agentpart-languages-HHHHHHHH.js");const c=()=>go("./datum-builder-agentpart-documents-IIIIIIII.js");',
       // A body carries no catalogue sentinel: the name alone claims it.
-      "datum-builder-agentpart-try-GGGGGGGG.js": 'import"./datum-builder-agent-BBBBBBBB.js";export const a="try-it-busy";',
-      "datum-builder-agentpart-languages-HHHHHHHH.js": 'import"./datum-builder-agent-BBBBBBBB.js";export const a="source-locale-needed";',
-      "datum-builder-agentpart-documents-IIIIIIII.js": 'import"./datum-builder-agent-BBBBBBBB.js";export const a="document-not-open";'
+      "datum-builder-agentpart-try-GGGGGGGG.js":
+        'import"./datum-builder-agent-BBBBBBBB.js";export const a="try-it-busy";',
+      "datum-builder-agentpart-languages-HHHHHHHH.js":
+        'import"./datum-builder-agent-BBBBBBBB.js";export const a="source-locale-needed";',
+      "datum-builder-agentpart-documents-IIIIIIII.js":
+        'import"./datum-builder-agent-BBBBBBBB.js";export const a="document-not-open";'
     });
     const manifest = computeFeatureFiles(dist, { tokens: real });
     expect(manifest.features.agent.files).toEqual([
@@ -150,7 +174,8 @@ describe("computeFeatureFiles", () => {
     const dist = fakeDist({
       ...BASE,
       "datum-builder.js": `${BASE["datum-builder.js"]}import"./datum-builder-core-GGGGGGGG.js";`,
-      "datum-builder-core-GGGGGGGG.js": 'import"./datum-builder-rolldown-runtime-HHHHHHHH.js";const e=()=>go("./datum-builder-theme-elements-IIIIIIII.js");const l=()=>go("./datum-builder-logic-surface-BBBBBBBB.js");export const c=1;',
+      "datum-builder-core-GGGGGGGG.js":
+        'import"./datum-builder-rolldown-runtime-HHHHHHHH.js";const e=()=>go("./datum-builder-theme-elements-IIIIIIII.js");const l=()=>go("./datum-builder-logic-surface-BBBBBBBB.js");export const c=1;',
       "datum-builder-rolldown-runtime-HHHHHHHH.js": "export const r=1;",
       "datum-builder-theme-elements-IIIIIIII.js": "export const t=1;"
     });
@@ -159,7 +184,9 @@ describe("computeFeatureFiles", () => {
     expect(note("datum-builder-core-GGGGGGGG.js")).toMatch(/imports it statically on load/);
     expect(note("datum-builder-rolldown-runtime-HHHHHHHH.js")).toMatch(/runtime helpers/);
     // A lazy chunk only the core chunk imports follows rule 2, from the core file.
-    expect(note("datum-builder-theme-elements-IIIIIIII.js")).toMatch(/imported by core code \(datum-builder-core-GGGGGGGG\.js\)/);
+    expect(note("datum-builder-theme-elements-IIIIIIII.js")).toMatch(
+      /imported by core code \(datum-builder-core-GGGGGGGG\.js\)/
+    );
     // A feature's chunk the core chunk imports by a lazy call stays the feature's (the loader in core is the point of it).
     expect(manifest.features.logic.files).toEqual(["datum-builder-logic-surface-BBBBBBBB.js"]);
     expect(manifest.unattributed).toEqual([]);
@@ -175,7 +202,9 @@ describe("computeFeatureFiles", () => {
     });
     const manifest = computeFeatureFiles(dist, { tokens });
     expect(manifest.features.logic.files).toEqual([]);
-    expect(manifest.core.find((entry: { file: string }) => entry.file.includes("logic-surface")).note).toMatch(/statically imported by datum-builder-core-GGGGGGGG\.js/);
+    expect(manifest.core.find((entry: { file: string }) => entry.file.includes("logic-surface")).note).toMatch(
+      /statically imported by datum-builder-core-GGGGGGGG\.js/
+    );
   });
 
   it("reads the real token lists, which the manifest names one by one", () => {
@@ -214,8 +243,10 @@ describe("the feature-files guard", () => {
   const full = (): Record<string, string> => {
     const refs = LAZY.map(([bundle, name], index) => `go("./datum-${bundle}-${name}-${String(index).repeat(8)}.js");`);
     const files: Record<string, string> = { ...BASE };
-    files["datum-form.js"] = `${BASE["datum-form.js"]}${refs.filter((_ref, index) => LAZY[index]?.[0] === "form").join("")}`;
-    files["datum-builder.js"] = `${BASE["datum-builder.js"]}${refs.filter((_ref, index) => LAZY[index]?.[0] === "builder").join("")}`;
+    files["datum-form.js"] =
+      `${BASE["datum-form.js"]}${refs.filter((_ref, index) => LAZY[index]?.[0] === "form").join("")}`;
+    files["datum-builder.js"] =
+      `${BASE["datum-builder.js"]}${refs.filter((_ref, index) => LAZY[index]?.[0] === "builder").join("")}`;
     LAZY.forEach(([bundle, name], index) => {
       files[`datum-${bundle}-${name}-${String(index).repeat(8)}.js`] = `export const x${index}=1;`;
     });
@@ -237,13 +268,27 @@ describe("the feature-files guard", () => {
 
   it("fails a build with zero lazy chunks", () => {
     const problems = run(fakeDist({ "datum-form.js": "export{};", "datum-builder.js": "export{};" })).join("\n");
-    for (const token of ["pdf", "journeys", "webauthn", "validate-url", "try-it", "wasm", "logic", "data", "languages", "print", "agent"]) {
+    for (const token of [
+      "pdf",
+      "journeys",
+      "webauthn",
+      "validate-url",
+      "try-it",
+      "wasm",
+      "logic",
+      "data",
+      "languages",
+      "print",
+      "agent"
+    ]) {
       expect(problems, token).toMatch(new RegExp(`lazy token ${token} lists no file`));
     }
   });
 
   it("fails a build with a lazy file no rule explains", () => {
-    expect(run(fakeDist({ ...BASE, "datum-builder-orphan-EEEEEEEE.js": "export const o=1;" })).join("\n")).toMatch(/orphan-EEEEEEEE/);
+    expect(run(fakeDist({ ...BASE, "datum-builder-orphan-EEEEEEEE.js": "export const o=1;" })).join("\n")).toMatch(
+      /orphan-EEEEEEEE/
+    );
   });
 });
 
@@ -279,7 +324,8 @@ describe("the agent guard (15)", () => {
     "datum-builder-agent-BBBBBBBB.js": BUILDER_AGENT,
     // The three body chunks, each told by a sentinel only it spells.
     "datum-builder-agentpart-try-GGGGGGGG.js": 'import"./datum-builder.js";export const a="try-it-busy";',
-    "datum-builder-agentpart-languages-HHHHHHHH.js": 'import"./datum-builder.js";export const a="source-locale-needed";',
+    "datum-builder-agentpart-languages-HHHHHHHH.js":
+      'import"./datum-builder.js";export const a="source-locale-needed";',
     "datum-builder-agentpart-documents-IIIIIIII.js": 'import"./datum-builder.js";export const a="document-not-open";',
     "datum-builder.iife.js": `(function(){${BUILDER_AGENT}"try-it-busy","source-locale-needed","document-not-open"})();`
   });
@@ -297,7 +343,9 @@ describe("the agent guard (15)", () => {
     });
     const clean = withCore("builder", "export const c=1;", good()["datum-builder.iife.js"] ?? "");
     expect(run(fakeDist(clean))).toEqual([]);
-    const leaky = run(fakeDist({ ...clean, "datum-builder-core-JJJJJJJJ.js": `export const t={name:"list_component_types"};` })).join("\n");
+    const leaky = run(
+      fakeDist({ ...clean, "datum-builder-core-JJJJJJJJ.js": `export const t={name:"list_component_types"};` })
+    ).join("\n");
     expect(leaky).toMatch(/datum-builder\.js \(with its core chunk\) carries the builder's agent catalogue/);
     // The core chunk is not counted among the lazy chunks that must carry the catalogue exactly once.
     expect(leaky).not.toMatch(/exactly one datum-builder-\*\.js chunk should carry the builder's agent catalogue/);
@@ -305,22 +353,33 @@ describe("the agent guard (15)", () => {
 
   it("fails a builder agent chunk with the registrar but no builder catalogue (the sentinels alone pass it)", () => {
     const problems = run(
-      fakeDist({ ...good(), "datum-builder-agent-BBBBBBBB.js": `import"./datum-builder.js";${HINT}`, "datum-builder.iife.js": `(function(){${HINT}})();` })
+      fakeDist({
+        ...good(),
+        "datum-builder-agent-BBBBBBBB.js": `import"./datum-builder.js";${HINT}`,
+        "datum-builder.iife.js": `(function(){${HINT}})();`
+      })
     ).join("\n");
-    expect(problems).toMatch(/exactly one datum-builder-\*\.js chunk should carry the builder's agent catalogue \("list_component_types"\); found 0/);
+    expect(problems).toMatch(
+      /exactly one datum-builder-\*\.js chunk should carry the builder's agent catalogue \("list_component_types"\); found 0/
+    );
     expect(problems).toMatch(/datum-builder\.iife\.js should carry its agent catalogue \("list_component_types"\)/);
     expect(problems).not.toMatch(/describe_builder/);
   });
 
   it("fails a form agent chunk with the registrar but no renderer catalogue", () => {
-    const problems = run(fakeDist({ ...good(), "datum-form-agent-AAAAAAAA.js": HINT, "datum-form.iife.js": `(function(){${HINT}})();` })).join("\n");
-    expect(problems).toMatch(/exactly one datum-form-\*\.js chunk should carry the renderer's agent catalogue \("set_answers"\); found 0/);
+    const problems = run(
+      fakeDist({ ...good(), "datum-form-agent-AAAAAAAA.js": HINT, "datum-form.iife.js": `(function(){${HINT}})();` })
+    ).join("\n");
+    expect(problems).toMatch(
+      /exactly one datum-form-\*\.js chunk should carry the renderer's agent catalogue \("set_answers"\); found 0/
+    );
     expect(problems).toMatch(/datum-form\.iife\.js should carry its agent catalogue \("set_answers"\)/);
   });
 
   it("holds the body chunks to their budgets (padded from the numbers in force, so a budget change never turns it red)", () => {
     // The agent tools' stop lines are temporary: read each limit from the guard, never spell it here.
-    const limitOf = (name: string): number => (CHUNK_BUDGETS_KB as Array<[RegExp, number]>).find(([pattern]) => pattern.test(name))![1];
+    const limitOf = (name: string): number =>
+      (CHUNK_BUDGETS_KB as Array<[RegExp, number]>).find(([pattern]) => pattern.test(name))![1];
     const over = (name: string, sentinel: string): string => {
       const limit = limitOf(name);
       const pad = `/*${"x".repeat((limit + 1) * 1024)}*/`;
@@ -331,29 +390,55 @@ describe("the agent guard (15)", () => {
       ["datum-builder-agentpart-languages-HHHHHHHH.js", "source-locale-needed"],
       ["datum-builder-agentpart-documents-IIIIIIII.js", "document-not-open"]
     ] as Array<[string, string]>) {
-      expect(over(name, sentinel)).toContain(`${name} is ${limitOf(name) + 1}.0 KB, over its ${limitOf(name)} KB budget`);
+      expect(over(name, sentinel)).toContain(
+        `${name} is ${limitOf(name) + 1}.0 KB, over its ${limitOf(name)} KB budget`
+      );
     }
     expect(run(fakeDist(good()))).toEqual([]);
   });
 
   it("fails a body sentinel missing, doubled, in an entry, in the form bundle or outside the classic script", () => {
-    const missing = run(fakeDist({ ...good(), "datum-builder-agentpart-documents-IIIIIIII.js": "export const a=1;" })).join("\n");
+    const missing = run(
+      fakeDist({ ...good(), "datum-builder-agentpart-documents-IIIIIIII.js": "export const a=1;" })
+    ).join("\n");
     expect(missing).toMatch(/datum-builder-agentpart-documents-\*\.js, should carry "document-not-open"; found 0/);
-    const doubled = run(fakeDist({ ...good(), "datum-builder-misc-JJJJJJJJ.js": 'export const t="source-locale-needed";' })).join("\n");
+    const doubled = run(
+      fakeDist({ ...good(), "datum-builder-misc-JJJJJJJJ.js": 'export const t="source-locale-needed";' })
+    ).join("\n");
     expect(doubled).toMatch(/should carry "source-locale-needed"; found 2/);
-    const inMain = run(fakeDist({ ...good(), "datum-builder-agent-BBBBBBBB.js": `${BUILDER_AGENT}export const r="try-it-busy";` })).join("\n");
+    const inMain = run(
+      fakeDist({ ...good(), "datum-builder-agent-BBBBBBBB.js": `${BUILDER_AGENT}export const r="try-it-busy";` })
+    ).join("\n");
     expect(inMain).toMatch(/should carry "try-it-busy"; found 2/);
-    const entry = run(fakeDist({ ...good(), "datum-builder.js": 'export{};go("./datum-builder-agent-BBBBBBBB.js");const x="document-not-open";' })).join("\n");
-    expect(entry).toMatch(/datum-builder\.js \(with its core chunk\) carries the datum-builder-agentpart-documents body/);
-    const form = run(fakeDist({ ...good(), "datum-form-misc-KKKKKKKK.js": 'export const t="source-locale-needed";' })).join("\n");
+    const entry = run(
+      fakeDist({
+        ...good(),
+        "datum-builder.js": 'export{};go("./datum-builder-agent-BBBBBBBB.js");const x="document-not-open";'
+      })
+    ).join("\n");
+    expect(entry).toMatch(
+      /datum-builder\.js \(with its core chunk\) carries the datum-builder-agentpart-documents body/
+    );
+    const form = run(
+      fakeDist({ ...good(), "datum-form-misc-KKKKKKKK.js": 'export const t="source-locale-needed";' })
+    ).join("\n");
     expect(form).toMatch(/datum-form-misc-KKKKKKKK\.js carries the builder's datum-builder-agentpart-languages body/);
-    const classic = run(fakeDist({ ...good(), "datum-builder.iife.js": `(function(){${BUILDER_AGENT}})();` })).join("\n");
+    const classic = run(fakeDist({ ...good(), "datum-builder.iife.js": `(function(){${BUILDER_AGENT}})();` })).join(
+      "\n"
+    );
     expect(classic).toMatch(/datum-builder\.iife\.js should carry the datum-builder-agentpart-try body/);
   });
 
   it("fails the catalogue's first tool or list_component_types in a body chunk", () => {
-    const problems = run(fakeDist({ ...good(), "datum-builder-agentpart-try-GGGGGGGG.js": 'export const a="try-it-busy";const t="list_component_types";' })).join("\n");
-    expect(problems).toMatch(/datum-builder-agentpart-try-GGGGGGGG\.js carries "list_component_types"; only the builder's main agent chunk/);
+    const problems = run(
+      fakeDist({
+        ...good(),
+        "datum-builder-agentpart-try-GGGGGGGG.js": 'export const a="try-it-busy";const t="list_component_types";'
+      })
+    ).join("\n");
+    expect(problems).toMatch(
+      /datum-builder-agentpart-try-GGGGGGGG\.js carries "list_component_types"; only the builder's main agent chunk/
+    );
   });
 
   it("fails a surface, mode or Try it chunk imported statically by the main agent chunk, and guard 14's sentinels in any agent chunk", () => {
@@ -367,11 +452,28 @@ describe("the agent guard (15)", () => {
     ).join("\n");
     expect(imported).toMatch(/imports datum-builder-try-it-CCCCCCCC\.js statically/);
     expect(imported).toMatch(/imports datum-builder-languages-surface-LLLLLLLL\.js statically/);
-    const lazy = run(fakeDist({ ...good(), "datum-builder-agent-BBBBBBBB.js": `${BUILDER_AGENT}const t=()=>import("./datum-builder-try-it-CCCCCCCC.js");`, "datum-builder-try-it-CCCCCCCC.js": "export const x=1;" })).join("\n");
+    const lazy = run(
+      fakeDist({
+        ...good(),
+        "datum-builder-agent-BBBBBBBB.js": `${BUILDER_AGENT}const t=()=>import("./datum-builder-try-it-CCCCCCCC.js");`,
+        "datum-builder-try-it-CCCCCCCC.js": "export const x=1;"
+      })
+    ).join("\n");
     expect(lazy).not.toMatch(/statically/);
-    const leaked = run(fakeDist({ ...good(), "datum-builder-agentpart-try-GGGGGGGG.js": 'export const a="try-it-busy";const b="cm-lineNumbers";' })).join("\n");
+    const leaked = run(
+      fakeDist({
+        ...good(),
+        "datum-builder-agentpart-try-GGGGGGGG.js": 'export const a="try-it-busy";const b="cm-lineNumbers";'
+      })
+    ).join("\n");
     expect(leaked).toMatch(/datum-builder-agentpart-try-GGGGGGGG\.js carries "cm-lineNumbers", guard 14's sentinel/);
-    const bodyToBody = run(fakeDist({ ...good(), "datum-builder-agentpart-try-GGGGGGGG.js": 'import"./datum-builder-agentpart-documents-IIIIIIII.js";export const a="try-it-busy";' })).join("\n");
+    const bodyToBody = run(
+      fakeDist({
+        ...good(),
+        "datum-builder-agentpart-try-GGGGGGGG.js":
+          'import"./datum-builder-agentpart-documents-IIIIIIII.js";export const a="try-it-busy";'
+      })
+    ).join("\n");
     expect(bodyToBody).toMatch(/the three bodies stand apart/);
   });
 
@@ -389,10 +491,21 @@ describe("the agent guard (15)", () => {
   });
 
   it("fails an entry that spells its own bundle's catalogue tool", () => {
-    const builder = run(fakeDist({ ...good(), "datum-builder.js": 'export{};go("./datum-builder-agent-BBBBBBBB.js");const zz="list_component_types";' })).join("\n");
-    expect(builder).toMatch(/datum-builder\.js \(with its core chunk\) carries the builder's agent catalogue \("list_component_types"\)/);
-    const form = run(fakeDist({ ...good(), "datum-form.js": 'export{};go("./datum-form-agent-AAAAAAAA.js");const zz="set_answers";' })).join("\n");
-    expect(form).toMatch(/datum-form\.js \(with its core chunk\) carries the renderer's agent catalogue \("set_answers"\)/);
+    const builder = run(
+      fakeDist({
+        ...good(),
+        "datum-builder.js": 'export{};go("./datum-builder-agent-BBBBBBBB.js");const zz="list_component_types";'
+      })
+    ).join("\n");
+    expect(builder).toMatch(
+      /datum-builder\.js \(with its core chunk\) carries the builder's agent catalogue \("list_component_types"\)/
+    );
+    const form = run(
+      fakeDist({ ...good(), "datum-form.js": 'export{};go("./datum-form-agent-AAAAAAAA.js");const zz="set_answers";' })
+    ).join("\n");
+    expect(form).toMatch(
+      /datum-form\.js \(with its core chunk\) carries the renderer's agent catalogue \("set_answers"\)/
+    );
   });
 
   it("fails datum-form.js carrying the agent-off refusal code", () => {
@@ -406,13 +519,19 @@ describe("the agent guard (15)", () => {
   });
 
   it("lets the form agent chunk carry agent-off (the refusal belongs there)", () => {
-    expect(run(fakeDist({ ...good(), "datum-form-agent-AAAAAAAA.js": `${FORM_AGENT}export const c="agent-off";` }))).toEqual([]);
+    expect(
+      run(fakeDist({ ...good(), "datum-form-agent-AAAAAAAA.js": `${FORM_AGENT}export const c="agent-off";` }))
+    ).toEqual([]);
   });
 
   it("fails a catalogue in two chunks of one bundle, or in the other bundle", () => {
-    const twice = run(fakeDist({ ...good(), "datum-builder-misc-CCCCCCCC.js": 'export const t="list_component_types";' })).join("\n");
+    const twice = run(
+      fakeDist({ ...good(), "datum-builder-misc-CCCCCCCC.js": 'export const t="list_component_types";' })
+    ).join("\n");
     expect(twice).toMatch(/builder's agent catalogue \("list_component_types"\); found 2/);
-    const crossed = run(fakeDist({ ...good(), "datum-builder-agent-BBBBBBBB.js": `${BUILDER_AGENT}export const r="set_answers";` })).join("\n");
+    const crossed = run(
+      fakeDist({ ...good(), "datum-builder-agent-BBBBBBBB.js": `${BUILDER_AGENT}export const r="set_answers";` })
+    ).join("\n");
     expect(crossed).toMatch(/datum-builder-agent-BBBBBBBB\.js carries the renderer's agent catalogue/);
   });
 });

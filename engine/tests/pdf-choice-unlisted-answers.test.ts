@@ -23,7 +23,11 @@ function form(content: ComponentNode[]): ComponentNode {
 }
 
 function layout(body: ComponentNode[]) {
-  return { id: "l", kind: "generated" as const, root: { id: "d", type: "pdf-document", configuration: {}, children: { body } } };
+  return {
+    id: "l",
+    kind: "generated" as const,
+    root: { id: "d", type: "pdf-document", configuration: {}, children: { body } }
+  };
 }
 
 function blocksOf(document: PdfDocument | undefined): PdfBlock[] {
@@ -40,7 +44,17 @@ const failing: DataSourceResolver = {
 };
 
 const choices: ComponentNode[] = [
-  { id: "pets", type: "checkboxes", configuration: { label: "Pets", options: [{ value: "cat", label: "Cat" }, { value: "dog", label: "Dog" }] } },
+  {
+    id: "pets",
+    type: "checkboxes",
+    configuration: {
+      label: "Pets",
+      options: [
+        { value: "cat", label: "Cat" },
+        { value: "dog", label: "Dog" }
+      ]
+    }
+  },
   { id: "colour", type: "radio", configuration: { label: "Colour", options: [{ value: "red", label: "Red" }] } },
   { id: "size", type: "select", configuration: { label: "Size", options: [{ value: "s", label: "Small" }] } }
 ];
@@ -48,7 +62,9 @@ const choices: ComponentNode[] = [
 describe("a stored choice answer no option lists", () => {
   it("prints in the checklist as a chosen item labelled by its value", async () => {
     const model = await buildPdfRenderModel(form(choices), state({ pets: ["fish", "cat"], colour: "blue" }), none);
-    const checklists = blocksOf(model.document).filter((block): block is Extract<PdfBlock, { kind: "checklist" }> => block.kind === "checklist");
+    const checklists = blocksOf(model.document).filter(
+      (block): block is Extract<PdfBlock, { kind: "checklist" }> => block.kind === "checklist"
+    );
     expect(checklists.find((block) => block.componentId === "pets")?.items).toEqual([
       { label: "Cat", checked: true },
       { label: "Dog", checked: false },
@@ -66,19 +82,42 @@ describe("a stored choice answer no option lists", () => {
       { id: "size", type: "radio", configuration: { label: "Size", data: { sourceId: "sizes" } } }
     ];
     const model = await buildPdfRenderModel(form(remote), state({ pets: ["cat", "dog"], size: "xl" }), failing);
-    const checklists = blocksOf(model.document).filter((block): block is Extract<PdfBlock, { kind: "checklist" }> => block.kind === "checklist");
+    const checklists = blocksOf(model.document).filter(
+      (block): block is Extract<PdfBlock, { kind: "checklist" }> => block.kind === "checklist"
+    );
     expect(checklists.map((block) => [block.componentId, block.items])).toEqual([
-      ["pets", [{ label: "cat", checked: true }, { label: "dog", checked: true }]],
+      [
+        "pets",
+        [
+          { label: "cat", checked: true },
+          { label: "dog", checked: true }
+        ]
+      ],
       ["size", [{ label: "xl", checked: true }]]
     ]);
   });
 
   it("is kept by the field rendition as an option of its own, picked", async () => {
-    const fields = ["pets", "colour", "size"].map((componentId) => ({ id: `f-${componentId}`, type: "pdf-field", configuration: { componentId, rendition: "field" } }));
-    const model = await buildPdfRenderModel(form(choices), state({ pets: ["fish"], colour: "blue", size: "xl" }), none, {}, { layout: layout(fields) });
-    const widgets = blocksOf(model.document).filter((block): block is Extract<PdfBlock, { kind: "widget" }> => block.kind === "widget");
+    const fields = ["pets", "colour", "size"].map((componentId) => ({
+      id: `f-${componentId}`,
+      type: "pdf-field",
+      configuration: { componentId, rendition: "field" }
+    }));
+    const model = await buildPdfRenderModel(
+      form(choices),
+      state({ pets: ["fish"], colour: "blue", size: "xl" }),
+      none,
+      {},
+      { layout: layout(fields) }
+    );
+    const widgets = blocksOf(model.document).filter(
+      (block): block is Extract<PdfBlock, { kind: "widget" }> => block.kind === "widget"
+    );
     const size = widgets.find((block) => block.componentId === "size")!.field;
-    expect(size.options).toEqual([{ value: "s", label: "Small" }, { value: "xl", label: "xl" }]);
+    expect(size.options).toEqual([
+      { value: "s", label: "Small" },
+      { value: "xl", label: "xl" }
+    ]);
     expect(size.value).toBe("xl");
     const colour = widgets.find((block) => block.componentId === "colour")!.field;
     expect(colour.options?.map((option) => option.value)).toEqual(["red", "blue"]);

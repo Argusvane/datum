@@ -19,7 +19,10 @@ const ATTACHMENT_SCHEMA = {
 const EXPORTED_FORMATS: ReadonlySet<string> = new Set(["date", "date-time", "time", "email", "uri", "uuid"]);
 
 function optionsSchema(options: readonly DataModelOption[], numeric: boolean): Record<string, unknown> {
-  const value = (option: DataModelOption): unknown => (numeric && option.value.trim() !== "" && Number.isFinite(Number(option.value)) ? Number(option.value) : option.value);
+  const value = (option: DataModelOption): unknown =>
+    numeric && option.value.trim() !== "" && Number.isFinite(Number(option.value))
+      ? Number(option.value)
+      : option.value;
   if (options.every((option) => option.label === undefined && option.description === undefined)) {
     return { enum: options.map(value) };
   }
@@ -71,7 +74,10 @@ function takesBlank(schema: Record<string, unknown>): boolean {
 /** The sentence that says when a required answer is required, when that depends on something. */
 function requiredSentence(node: DataModelNode): string | undefined {
   if (node.required) {
-    const when = [node.mayBeHidden ? "shown" : undefined, node.mayBeSkipped ? "a step that asks it is on the person's path through a journey" : undefined].filter(Boolean);
+    const when = [
+      node.mayBeHidden ? "shown" : undefined,
+      node.mayBeSkipped ? "a step that asks it is on the person's path through a journey" : undefined
+    ].filter(Boolean);
     return when.length > 0 ? `Required when ${when.join(" and ")}.` : undefined;
   }
   // A ticked field is listed in `required`; the sentence is for one only a rule requires.
@@ -151,7 +157,10 @@ export function dataModelToJsonSchema(model: DataModel): Record<string, unknown>
           break;
         }
         schema.properties = Object.fromEntries(children.map((child) => [child.key, convert(child)]));
-        const required = node.format === "flags" ? children.map((child) => child.key) : children.filter(alwaysRequired).map((child) => child.key);
+        const required =
+          node.format === "flags"
+            ? children.map((child) => child.key)
+            : children.filter(alwaysRequired).map((child) => child.key);
         if (required.length > 0) {
           schema.required = required;
         }
@@ -194,7 +203,10 @@ export function dataModelToJsonSchema(model: DataModel): Record<string, unknown>
         return {
           ...(title !== undefined ? { title } : {}),
           ...(said !== undefined ? { description: said } : {}),
-          anyOf: Array.isArray(value.anyOf) && Object.keys(value).length === 1 ? [...value.anyOf, { const: "" }] : [value, { const: "" }],
+          anyOf:
+            Array.isArray(value.anyOf) && Object.keys(value).length === 1
+              ? [...value.anyOf, { const: "" }]
+              : [value, { const: "" }],
           ...(given !== undefined ? { default: given } : {})
         };
       }

@@ -25,10 +25,16 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
     ["Header & footer panel", CHROME_PANEL],
     ["Variables panel", VARIABLES_PANEL]
   ]) {
-    expect(!builder.includes(sentinel), `datum-builder.js (with its core chunk) carries the ${label}; it belongs in a lazy chunk`);
+    expect(
+      !builder.includes(sentinel),
+      `datum-builder.js (with its core chunk) carries the ${label}; it belongs in a lazy chunk`
+    );
     expect(!form.includes(sentinel), `datum-form.js (with its core chunk) carries the builder's ${label}`);
     const carriers = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && read(name).includes(sentinel));
-    expect(carriers.length === 1, `exactly one datum-builder-*.js chunk should carry the ${label}; found ${carriers.length}`);
+    expect(
+      carriers.length === 1,
+      `exactly one datum-builder-*.js chunk should carry the ${label}; found ${carriers.length}`
+    );
     expect(
       chunksOf("datum-form").filter((name) => name.endsWith(".js") && read(name).includes(sentinel)).length === 0,
       `a datum-form-*.js chunk carries the builder's ${label}`

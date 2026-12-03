@@ -48,11 +48,18 @@ export async function runCli(argv: readonly string[], io: CliIo = processIo, hoo
   try {
     return await dispatch(argv, io, hooks);
   } catch (error) {
-    if (error instanceof UsageError || error instanceof ProgramLoadError || error instanceof QjsWasiLoadError || error instanceof PdfProgramLoadError) {
+    if (
+      error instanceof UsageError ||
+      error instanceof ProgramLoadError ||
+      error instanceof QjsWasiLoadError ||
+      error instanceof PdfProgramLoadError
+    ) {
       io.stderr(`datum-security-check: ${error.message}\n`);
       return EXIT.usage;
     }
-    io.stderr(`datum-security-check: internal error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    io.stderr(
+      `datum-security-check: internal error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
+    );
     return EXIT.internal;
   }
 }
@@ -94,7 +101,12 @@ function list(options: CliOptions, io: CliIo): ExitCode {
             gate: vector.gate,
             expected: describeExpectation(vector.expect, CUSTOM_PREDICATES),
             provenance: vector.provenance,
-            applies: { program: vector.applies.program !== false, endpoint: runsOnEndpoint(vector), builder: runsOnBuilder(vector), parity: vector.applies.parity !== false }
+            applies: {
+              program: vector.applies.program !== false,
+              endpoint: runsOnEndpoint(vector),
+              builder: runsOnBuilder(vector),
+              parity: vector.applies.parity !== false
+            }
           }))
         },
         null,
@@ -106,7 +118,9 @@ function list(options: CliOptions, io: CliIo): ExitCode {
   const lines = ["ID       Sev  Gate      Class      Title"];
   for (const vector of VECTORS) {
     const gate = vector.gate.status === "pending" ? `pending(${vector.gate.blockedBy})` : vector.gate.status;
-    lines.push(`${vector.id.padEnd(8)} ${vector.severity.padEnd(4)} ${gate.padEnd(9)} ${vector.class.padEnd(10)} ${vector.title}`);
+    lines.push(
+      `${vector.id.padEnd(8)} ${vector.severity.padEnd(4)} ${gate.padEnd(9)} ${vector.class.padEnd(10)} ${vector.title}`
+    );
   }
   io.stdout(`${lines.join("\n")}\n`);
   return EXIT.pass;
@@ -127,13 +141,27 @@ function explainText(vector: Vector): string {
     `  class ${vector.class} | severity ${vector.severity} | attacker ${vector.attacker}`,
     `  gate ${vector.gate.status === "pending" ? `pending, blocked by ${vector.gate.blockedBy}` : vector.gate.status}`,
     `  expects: ${vector.predicate ?? describeExpectation(vector.expect, CUSTOM_PREDICATES)}`,
-    `  runs on: ${(["program", "endpoint", "builder", "parity"] as const).filter((runner) => (runner === "endpoint" ? runsOnEndpoint(vector) : runner === "builder" ? runsOnBuilder(vector) : vector.applies[runner] !== false)).map(String).concat(vector.class === "output" ? ["pdf"] : []).join(", ") || "nothing yet"}`
+    `  runs on: ${
+      (["program", "endpoint", "builder", "parity"] as const)
+        .filter((runner) =>
+          runner === "endpoint"
+            ? runsOnEndpoint(vector)
+            : runner === "builder"
+              ? runsOnBuilder(vector)
+              : vector.applies[runner] !== false
+        )
+        .map(String)
+        .concat(vector.class === "output" ? ["pdf"] : [])
+        .join(", ") || "nothing yet"
+    }`
   ];
   if (vector.hostSensitive === true) {
     lines.push("  note: says nothing about a wasmtime host (the emscripten QuickJS has these absent by construction)");
   }
   for (const variant of vector.variants ?? []) {
-    lines.push(`  variant ${variant.id}${variant.expect !== undefined ? `: ${describeExpectation(variant.expect, CUSTOM_PREDICATES)}` : ""}`);
+    lines.push(
+      `  variant ${variant.id}${variant.expect !== undefined ? `: ${describeExpectation(variant.expect, CUSTOM_PREDICATES)}` : ""}`
+    );
   }
   lines.push(...endpointRowLines(vector));
   lines.push(...builderRowLines(vector, (expectation) => describeExpectation(expectation, CUSTOM_PREDICATES)));
@@ -172,7 +200,11 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
     return EXIT.pass;
   }
   // With --builder, the receiving-endpoint run happens only when a form is named (--form): the builder makes its own.
-  const endpointConfig = (options.endpoint !== undefined || options.endpointFlags.length > 0) && !(options.builder && options.form === undefined) ? endpointConfigFrom(options) : undefined;
+  const endpointConfig =
+    (options.endpoint !== undefined || options.endpointFlags.length > 0) &&
+    !(options.builder && options.form === undefined)
+      ? endpointConfigFrom(options)
+      : undefined;
   const remote = endpointConfig !== undefined || builderConfig !== undefined || options.pdf;
   for (const selector of [...options.only, ...options.skip]) {
     if (!knownSelector(selector)) {
@@ -185,40 +217,56 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
   } else if (hooks.builtProgram !== undefined && (!remote || options.parity || options.all)) {
     program = hooks.builtProgram();
   } else if (!remote) {
-    throw new UsageError("give --program <file> (a datum-sandbox-program.js), --endpoint <url>, or run `list`, `explain <id>` or `fixture`");
+    throw new UsageError(
+      "give --program <file> (a datum-sandbox-program.js), --endpoint <url>, or run `list`, `explain <id>` or `fixture`"
+    );
   } else if (options.parity || options.all) {
     throw new UsageError("--parity and --all compare against a program: give --program <file> as well");
   }
   if ((options.qjsWasm === undefined) !== (options.qjsSha256 === undefined)) {
-    throw new UsageError("--qjs-wasm and --qjs-sha256 go together: the server hosts' engine runs only once it matches its pin");
+    throw new UsageError(
+      "--qjs-wasm and --qjs-sha256 go together: the server hosts' engine runs only once it matches its pin"
+    );
   }
   if (options.qjsWasm !== undefined && program === undefined) {
     throw new UsageError("--qjs-wasm runs a program on the server hosts' engine: give --program <file> as well");
   }
-  const engine = options.qjsWasm !== undefined && options.qjsSha256 !== undefined ? loadQjsWasiModule(options.qjsWasm, { sha256: options.qjsSha256 }) : undefined;
+  const engine =
+    options.qjsWasm !== undefined && options.qjsSha256 !== undefined
+      ? loadQjsWasiModule(options.qjsWasm, { sha256: options.qjsSha256 })
+      : undefined;
   const manifestAbi = options.manifest !== undefined ? manifestAbiOf(options.manifest) : undefined;
   const golden = options.golden !== undefined ? goldenFrom(options.golden) : undefined;
   const plugins = options.plugins.map(pluginFrom);
 
-  let report: Report | undefined = program === undefined ? undefined : await runSuite({
-    program,
-    abiFloor: options.abiFloor,
-    budgetProfile: options.budgetProfile,
-    ...(manifestAbi !== undefined ? { manifestAbi } : {}),
-    ...(golden !== undefined ? { golden } : {}),
-    plugins,
-    only: options.only,
-    skip: options.skip,
-    gate: options.gate,
-    failOn: options.failOn,
-    heavy: options.heavy,
-    modes: options.all ? ["program", "parity"] : options.parity ? ["parity"] : ["program"],
-    ...(engine !== undefined ? { engine } : {}),
-    argv: options.argv
-  });
+  let report: Report | undefined =
+    program === undefined
+      ? undefined
+      : await runSuite({
+          program,
+          abiFloor: options.abiFloor,
+          budgetProfile: options.budgetProfile,
+          ...(manifestAbi !== undefined ? { manifestAbi } : {}),
+          ...(golden !== undefined ? { golden } : {}),
+          plugins,
+          only: options.only,
+          skip: options.skip,
+          gate: options.gate,
+          failOn: options.failOn,
+          heavy: options.heavy,
+          modes: options.all ? ["program", "parity"] : options.parity ? ["parity"] : ["program"],
+          ...(engine !== undefined ? { engine } : {}),
+          argv: options.argv
+        });
   if (endpointConfig !== undefined) {
     const endpointRun = await runEndpoint(endpointConfig);
-    report = withEndpoint(report, endpointRun, { failOn: options.failOn, gate: options.gate, argv: options.argv, startedAt: runStartedAt, startedMs: runStarted });
+    report = withEndpoint(report, endpointRun, {
+      failOn: options.failOn,
+      gate: options.gate,
+      argv: options.argv,
+      startedAt: runStartedAt,
+      startedMs: runStarted
+    });
   }
   if (builderConfig !== undefined) {
     // The plan is printed first (to stderr, so a JSON report on stdout stays clean): what will be created, sent and removed.
@@ -232,7 +280,13 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
     process.once("SIGTERM", onSignal);
     try {
       const builderRun = await runBuilder({ ...builderConfig, signal: controller.signal });
-      report = withBuilder(report, builderRun, { failOn: options.failOn, gate: options.gate, argv: options.argv, startedAt: runStartedAt, startedMs: runStarted });
+      report = withBuilder(report, builderRun, {
+        failOn: options.failOn,
+        gate: options.gate,
+        argv: options.argv,
+        startedAt: runStartedAt,
+        startedMs: runStarted
+      });
     } finally {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -241,8 +295,20 @@ async function run(options: CliOptions, io: CliIo, hooks: CliHooks): Promise<Exi
   if (options.pdf) {
     // The PDF output vectors (OUT): the PDF program renders hostile answers and the output bytes are inspected.
     const pdfProgram = loadPdfProgramFile(options.pdfProgram);
-    const pdfRun = await runPdfVectors({ program: pdfProgram, catalogue: VECTORS, gate: options.gate, only: options.only, skip: options.skip });
-    report = withPdf(report, pdfRun, { failOn: options.failOn, gate: options.gate, argv: options.argv, startedAt: runStartedAt, startedMs: runStarted });
+    const pdfRun = await runPdfVectors({
+      program: pdfProgram,
+      catalogue: VECTORS,
+      gate: options.gate,
+      only: options.only,
+      skip: options.skip
+    });
+    report = withPdf(report, pdfRun, {
+      failOn: options.failOn,
+      gate: options.gate,
+      argv: options.argv,
+      startedAt: runStartedAt,
+      startedMs: runStarted
+    });
   }
   if (report === undefined) {
     throw new UsageError("nothing to run");
@@ -292,7 +358,9 @@ function emit(options: CliOptions, report: Awaited<ReturnType<typeof runSuite>>,
   }
   if (!options.quiet) {
     const s = report.summary;
-    io.stdout(`${report.verdict}: ${s.pass} pass, ${s.fail} fail, ${s.warn} warn, ${s.skip} skip, ${s.xfail} xfail, ${s.xpass} xpass, ${s.error} error\n${written.map((path) => `wrote ${path}`).join("\n")}\n`);
+    io.stdout(
+      `${report.verdict}: ${s.pass} pass, ${s.fail} fail, ${s.warn} warn, ${s.skip} skip, ${s.xfail} xfail, ${s.xpass} xpass, ${s.error} error\n${written.map((path) => `wrote ${path}`).join("\n")}\n`
+    );
   }
 }
 
@@ -309,11 +377,21 @@ function goldenFrom(path: string): GoldenFile {
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
-    throw new UsageError(`cannot read the golden file ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new UsageError(
+      `cannot read the golden file ${path}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   const file = parsed as Partial<GoldenFile> | null;
-  if (file === null || typeof file !== "object" || typeof file.abi !== "string" || file.controls === undefined || !Array.isArray(file.documents)) {
-    throw new UsageError(`the golden file ${path} is not a golden file (it needs abi, goldenCase, documents and controls)`);
+  if (
+    file === null ||
+    typeof file !== "object" ||
+    typeof file.abi !== "string" ||
+    file.controls === undefined ||
+    !Array.isArray(file.documents)
+  ) {
+    throw new UsageError(
+      `the golden file ${path} is not a golden file (it needs abi, goldenCase, documents and controls)`
+    );
   }
   return file as GoldenFile;
 }
@@ -324,7 +402,9 @@ function pluginFrom(path: string): PluginSource {
   try {
     source = readFileSync(path, "utf8");
   } catch (error) {
-    throw new UsageError(`cannot read the plugin module ${path}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new UsageError(
+      `cannot read the plugin module ${path}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   return { id: path, version: "0.0.0", source };
 }

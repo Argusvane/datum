@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { RuleSource } from "../form-engine/core/expressions/expression.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { validateJourneyShape, type Journey, type JourneyConfiguration, type JourneyPageEntry } from "../form-engine/core/schema/journey.js";
+import {
+  validateJourneyShape,
+  type Journey,
+  type JourneyConfiguration,
+  type JourneyPageEntry
+} from "../form-engine/core/schema/journey.js";
 import {
   conditionReadsComponent,
   journeyOwnNodeIds,
@@ -32,7 +37,11 @@ const JOURNEY: Journey = {
     {
       id: "about",
       components: ["text_1", "contactMethod"],
-      routes: [{ when: eq("contactMethod", "phone"), to: "details" }, { when: eq("contactMethod", "mail"), to: "address" }, { to: "$end" }]
+      routes: [
+        { when: eq("contactMethod", "phone"), to: "details" },
+        { when: eq("contactMethod", "mail"), to: "address" },
+        { to: "$end" }
+      ]
     },
     {
       id: "address",
@@ -85,7 +94,11 @@ describe("renameConditionPaths", () => {
 describe("renameJourneyReferences", () => {
   it("renames page components and route conditions", () => {
     const renamed = renameJourneyReferences(JOURNEY, "contactMethod", "contact");
-    expect(renamed.pages.map((page) => page.components)).toEqual([["text_1", "contact"], ["mailingAddress"], ["notes", "contact"]]);
+    expect(renamed.pages.map((page) => page.components)).toEqual([
+      ["text_1", "contact"],
+      ["mailingAddress"],
+      ["notes", "contact"]
+    ]);
     expect(renamed.pages[0]?.routes?.[0]?.when).toEqual(eq("contact", "phone"));
     expect(renamed.pages[0]?.routes?.[1]?.when).toEqual(eq("contact", "mail"));
     expect(renamed.pages[0]?.routes?.[2]).toBe(JOURNEY.pages[0]?.routes?.[2]);
@@ -115,7 +128,10 @@ describe("renameReferencesInConfiguration", () => {
   it("renames across every journey, one the reader refuses included, and keeps the rest of the block as it was", () => {
     const unreadable = { id: "broken", pages: [{ id: "p", components: ["contactMethod"], routes: [{}] }] };
     const other: Journey = { id: "short", pages: [{ id: "only", components: ["contactMethod"] }] };
-    const duplicate: Journey = { id: "short", pages: [{ id: "again", components: ["notes"], routes: [{ when: eq("contactMethod", "x"), to: "$end" }] }] };
+    const duplicate: Journey = {
+      id: "short",
+      pages: [{ id: "again", components: ["notes"], routes: [{ when: eq("contactMethod", "x"), to: "$end" }] }]
+    };
     const configuration = {
       journeys: [JOURNEY, unreadable, other, duplicate],
       defaultJourneyId: "short",
@@ -153,7 +169,9 @@ describe("journeyTreeRenames", () => {
     const byId = new Map<string, ComponentNode>();
     const index = (node: ComponentNode): void => {
       byId.set(node.id, node);
-      Object.values(node.children ?? {}).flat().forEach(index);
+      Object.values(node.children ?? {})
+        .flat()
+        .forEach(index);
     };
     index(root);
     for (const edit of edits) {
@@ -183,11 +201,24 @@ describe("a rename followed into a presentation's own nodes", () => {
   }
 
   it("renames what an alias fills, keeping the alias's id, its other keys and their order", () => {
-    const alias = { id: "work_email", type: "text", configuration: { label: "Work email", fills: "email", required: true }, "x-note": "kept" };
+    const alias = {
+      id: "work_email",
+      type: "text",
+      configuration: { label: "Work email", fills: "email", required: true },
+      "x-note": "kept"
+    };
     const journey = journeyWith(alias as unknown as JourneyPageEntry, "name");
     const renamed = renameJourneyReferences(journey, "email", "contact_email");
     expect(JSON.stringify(entriesOf(renamed))).toBe(
-      JSON.stringify([{ id: "work_email", type: "text", configuration: { label: "Work email", fills: "contact_email", required: true }, "x-note": "kept" }, "name"])
+      JSON.stringify([
+        {
+          id: "work_email",
+          type: "text",
+          configuration: { label: "Work email", fills: "contact_email", required: true },
+          "x-note": "kept"
+        },
+        "name"
+      ])
     );
     // The journey given is left alone, and an own node's id is never taken for a form id.
     expect((alias.configuration as { fills: string }).fills).toBe("email");
@@ -200,10 +231,14 @@ describe("a rename followed into a presentation's own nodes", () => {
   it("renames the field a worked-out value sets, and leaves its expression as written", () => {
     const journey = applyJourney();
     const renamed = renameJourneyReferences(journey, "annual_income", "income");
-    const total = renamed.pages[1]?.components?.[3] as unknown as { configuration: { to: string; value: unknown; label: string } };
+    const total = renamed.pages[1]?.components?.[3] as unknown as {
+      configuration: { to: string; value: unknown; label: string };
+    };
     expect(total.configuration.to).toBe("income");
     // The expression reads the page's own fields (m1…m3): the same object, untouched.
-    expect(total.configuration.value).toBe((journey.pages[1]?.components?.[3] as unknown as { configuration: { value: unknown } }).configuration.value);
+    expect(total.configuration.value).toBe(
+      (journey.pages[1]?.components?.[3] as unknown as { configuration: { value: unknown } }).configuration.value
+    );
     expect(Object.keys(total.configuration)).toEqual(["to", "value", "label"]);
     // The own fields beside it are the same objects; the route reading the form field follows.
     expect(renamed.pages[1]?.components?.[0]).toBe(journey.pages[1]?.components?.[0]);
@@ -247,19 +282,41 @@ describe("a rename followed into a presentation's own nodes", () => {
     expect(journeyReferencesComponent(variant, "contact")).toBe(false);
   });
 
-  it.each(["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen"])("renames the form paths an own node's %s reads, nested nodes included", (rule) => {
-    const nested = { id: "detail", type: "text", configuration: { label: "Detail" }, rules: { [rule]: eq("contactMethod", "phone") } };
-    const journey = journeyWith(
-      { id: "extra", type: "text", configuration: { label: "Extra" }, rules: { [rule]: eq("contactMethod", "phone"), "x-rule": eq("contactMethod", "kept") } },
-      { id: "box", type: "fieldset", configuration: { label: "Box" }, children: { content: [nested, { id: "other", type: "text" }] } } as unknown as JourneyPageEntry
-    );
-    const renamed = entriesOf(renameJourneyReferences(journey, "contactMethod", "contact")) as unknown as Array<Record<string, unknown>>;
-    expect(renamed[0]?.rules).toEqual({ [rule]: eq("contact", "phone"), "x-rule": eq("contactMethod", "kept") });
-    const box = renamed[1] as { children: { content: Array<Record<string, unknown>> } };
-    expect(box.children.content[0]?.rules).toEqual({ [rule]: eq("contact", "phone") });
-    expect(box.children.content[1]).toBe(((entriesOf(journey)[1] as unknown) as { children: { content: unknown[] } }).children.content[1]);
-    expect(journeyReferencesComponent(journey, "contactMethod")).toBe(true);
-  });
+  it.each(["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen"])(
+    "renames the form paths an own node's %s reads, nested nodes included",
+    (rule) => {
+      const nested = {
+        id: "detail",
+        type: "text",
+        configuration: { label: "Detail" },
+        rules: { [rule]: eq("contactMethod", "phone") }
+      };
+      const journey = journeyWith(
+        {
+          id: "extra",
+          type: "text",
+          configuration: { label: "Extra" },
+          rules: { [rule]: eq("contactMethod", "phone"), "x-rule": eq("contactMethod", "kept") }
+        },
+        {
+          id: "box",
+          type: "fieldset",
+          configuration: { label: "Box" },
+          children: { content: [nested, { id: "other", type: "text" }] }
+        } as unknown as JourneyPageEntry
+      );
+      const renamed = entriesOf(renameJourneyReferences(journey, "contactMethod", "contact")) as unknown as Array<
+        Record<string, unknown>
+      >;
+      expect(renamed[0]?.rules).toEqual({ [rule]: eq("contact", "phone"), "x-rule": eq("contactMethod", "kept") });
+      const box = renamed[1] as { children: { content: Array<Record<string, unknown>> } };
+      expect(box.children.content[0]?.rules).toEqual({ [rule]: eq("contact", "phone") });
+      expect(box.children.content[1]).toBe(
+        (entriesOf(journey)[1] as unknown as { children: { content: unknown[] } }).children.content[1]
+      );
+      expect(journeyReferencesComponent(journey, "contactMethod")).toBe(true);
+    }
+  );
 
   it("leaves an own rule's scoped paths, and paths that only begin like the old id, alone", () => {
     const journey = journeyWith({
@@ -284,7 +341,11 @@ describe("a rename followed into a presentation's own nodes", () => {
     const renamed = renameReferencesInConfiguration(configuration, "email", "contact_email") as JourneyConfiguration;
     expect(JSON.stringify(configuration)).toBe(before);
     // Exactly the two places that named it changed: the alias's `fills`, and the variant's reference.
-    expect(JSON.stringify(renamed)).toBe(before.replace('"fills":"email"', '"fills":"contact_email"').replace('"componentId":"email"', '"componentId":"contact_email"'));
+    expect(JSON.stringify(renamed)).toBe(
+      before
+        .replace('"fills":"email"', '"fills":"contact_email"')
+        .replace('"componentId":"email"', '"componentId":"contact_email"')
+    );
     expect(JSON.stringify(renamed)).not.toBe(before);
   });
 
@@ -299,13 +360,25 @@ describe("a rename followed into a presentation's own nodes", () => {
     expect(Object.prototype.hasOwnProperty.call(own.rules.visibleWhen, "__proto__")).toBe(true);
     // A condition of a page, the same.
     const when = JSON.parse('{"__proto__":{"x":1},"formula":"name = 1"}');
-    expect(JSON.stringify(renameConditionPaths(when, "name", "full_name"))).toBe(JSON.stringify(when).replace('"formula":"name ', '"formula":"full_name '));
+    expect(JSON.stringify(renameConditionPaths(when, "name", "full_name"))).toBe(
+      JSON.stringify(when).replace('"formula":"name ', '"formula":"full_name ')
+    );
   });
 
   it("lists every id a presentation's own nodes carry, all the way down, in every journey and variant", () => {
     const configuration = presentationForm().journey as JourneyConfiguration;
-    expect([...journeyOwnNodeIds(configuration)].sort()).toEqual(["contact", "income_total", "m1", "m2", "m3", "public_note", "work_email"]);
-    expect(journeyOwnNodeIds({ journeys: [{ id: "plain", pages: [{ id: "one", components: ["email"] }] }] }).size).toBe(0);
+    expect([...journeyOwnNodeIds(configuration)].sort()).toEqual([
+      "contact",
+      "income_total",
+      "m1",
+      "m2",
+      "m3",
+      "public_note",
+      "work_email"
+    ]);
+    expect(journeyOwnNodeIds({ journeys: [{ id: "plain", pages: [{ id: "one", components: ["email"] }] }] }).size).toBe(
+      0
+    );
     expect(journeyOwnNodeIds(undefined).size).toBe(0);
   });
 });
@@ -359,7 +432,9 @@ describe("renames in a designer's tree holding a presentation's own nodes", () =
       const root = treeFromJourney(journey);
       const edits = journeyTreeRenames(root, from, to);
       expect(edits.length).toBeGreaterThan(0);
-      expect(JSON.stringify(journeyFromTree(applied(root, edits), journey.id))).toBe(JSON.stringify(renameJourneyReferences(journey, from, to)));
+      expect(JSON.stringify(journeyFromTree(applied(root, edits), journey.id))).toBe(
+        JSON.stringify(renameJourneyReferences(journey, from, to))
+      );
       expect(journeyTreeRenames(root, from, to)).toEqual([]);
     }
     const root = treeFromJourney(withRules());
@@ -367,7 +442,9 @@ describe("renames in a designer's tree holding a presentation's own nodes", () =
       { nodeId: "work_email", property: "fills", value: "contact_email" },
       { nodeId: "why", property: "visibleWhen", value: eq("contact_email", "x"), rules: true }
     ]);
-    expect(journeyTreeRenames(root, "annual_income", "income").map((edit) => `${edit.nodeId}.${edit.property}`)).toEqual(["income_total.to", "journey-route_1.when"]);
+    expect(
+      journeyTreeRenames(root, "annual_income", "income").map((edit) => `${edit.nodeId}.${edit.property}`)
+    ).toEqual(["income_total.to", "journey-route_1.when"]);
     // The worked-out value's expression reads own fields; a form rename never touches it.
     expect(journeyTreeRenames(root, "m1", "month_1").filter((edit) => !edit.rules)).toEqual([]);
   });
@@ -386,15 +463,29 @@ describe("renames in a designer's tree holding a presentation's own nodes", () =
     const page = renamed.children!.pages![1]!;
     page.children!.content![0]!.id = "month_1";
     const written = JSON.stringify(journeyFromTree(renamed, "apply"));
-    expect(written).toBe(JSON.stringify(journey).replace('"id":"m1"', '"id":"month_1"').replace('"enabledWhen":"m1"', '"enabledWhen":"month_1"').replace("sum(m1, m2, m3)", "sum(month_1, m2, m3)"));
+    expect(written).toBe(
+      JSON.stringify(journey)
+        .replace('"id":"m1"', '"id":"month_1"')
+        .replace('"enabledWhen":"m1"', '"enabledWhen":"month_1"')
+        .replace("sum(m1, m2, m3)", "sum(month_1, m2, m3)")
+    );
     // A page's condition or a route reads form values only: never rewritten by an own rename.
-    const routed = treeFromJourney({ id: "j", pages: [{ id: "p", components: [{ id: "own", type: "text" }], routes: [{ when: "own", to: "$end" }] }] });
+    const routed = treeFromJourney({
+      id: "j",
+      pages: [{ id: "p", components: [{ id: "own", type: "text" }], routes: [{ when: "own", to: "$end" }] }]
+    });
     expect(journeyOwnRenames(routed, "own", "mine")).toEqual([]);
     expect(journeyOwnRenames(root, "m1", "m1")).toEqual([]);
   });
 
   it("lists the ids of the nodes a tree holds of the journey's own, however deep, and none of the designer's", () => {
-    expect(journeyTreeOwnIds(treeFromJourney(applyJourney()))).toEqual(["work_email", "m1", "m2", "m3", "income_total"]);
+    expect(journeyTreeOwnIds(treeFromJourney(applyJourney()))).toEqual([
+      "work_email",
+      "m1",
+      "m2",
+      "m3",
+      "income_total"
+    ]);
     expect(journeyTreeOwnIds(treeFromJourney(publicVariant()))).toEqual(["contact", "public_note"]);
     expect(journeyTreeOwnIds(treeFromJourney({ id: "j", pages: [{ id: "p", components: ["email"] }] }))).toEqual([]);
   });
@@ -412,7 +503,12 @@ describe("journeyRenameEdits", () => {
             components: [
               "email",
               { id: "journey", type: "text", configuration: { label: "J", fills: "name" } },
-              { id: "dup", type: "text", configuration: { label: "D1", fills: "name" }, rules: { visibleWhen: "name" } },
+              {
+                id: "dup",
+                type: "text",
+                configuration: { label: "D1", fills: "name" },
+                rules: { visibleWhen: "name" }
+              },
               { id: "dup", type: "text", configuration: { label: "D2", fills: "name" } }
             ]
           }
@@ -423,7 +519,9 @@ describe("journeyRenameEdits", () => {
 
   it("goes by node id while every id is one node's", () => {
     const root = treeFromJourney(applyJourney());
-    expect(journeyRenameEdits(root, "form", "email", "mail")).toEqual([{ componentId: "work_email", propertyPath: "fills", value: "mail" }]);
+    expect(journeyRenameEdits(root, "form", "email", "mail")).toEqual([
+      { componentId: "work_email", propertyPath: "fills", value: "mail" }
+    ]);
     expect(journeyRenameEdits(root, "own", "m1", "month_1")).toEqual([
       { componentId: "income_total", propertyPath: "value", value: "sum(month_1, m2, m3)" }
     ]);
@@ -435,7 +533,9 @@ describe("journeyRenameEdits", () => {
     expect(edits).toHaveLength(1);
     expect(edits[0]).toMatchObject({ componentId: root.id, propertyPath: "", target: "children" });
     const renamed = { ...root, children: edits[0]!.value as Record<string, ComponentNode[]> };
-    const expected = JSON.stringify(sharing()).replace(/"fills":"name"/g, '"fills":"fullname"').replace('"visibleWhen":"name"', '"visibleWhen":"fullname"');
+    const expected = JSON.stringify(sharing())
+      .replace(/"fills":"name"/g, '"fills":"fullname"')
+      .replace('"visibleWhen":"name"', '"visibleWhen":"fullname"');
     expect(JSON.stringify(journeyFromTree(renamed, "j"))).toBe(expected);
     // The tree it was given is left as it was; nothing to rename, nothing to write.
     expect(JSON.stringify(journeyFromTree(root, "j"))).toBe(JSON.stringify(sharing()));
@@ -471,7 +571,17 @@ describe("journeyOwnNodeIds and references written with an id", () => {
               id: "one",
               components: [
                 { id: "contact_email", type: "journey-field", configuration: { componentId: "email" } },
-                { id: "box", type: "fieldset", configuration: {}, children: { content: [{ id: "inner_ref", type: "journey-field", configuration: { componentId: "name" } }, { id: "own", type: "text", configuration: {} }] } }
+                {
+                  id: "box",
+                  type: "fieldset",
+                  configuration: {},
+                  children: {
+                    content: [
+                      { id: "inner_ref", type: "journey-field", configuration: { componentId: "name" } },
+                      { id: "own", type: "text", configuration: {} }
+                    ]
+                  }
+                }
               ]
             }
           ]
@@ -493,7 +603,7 @@ describe("a journey condition stored as a formula", () => {
   });
 
   it("renames a route's when written as a string, the author's spacing kept", () => {
-    const journey = journeyWithWhen('contactMethod  = "mail"', "contactMethod.kind in (\"phone\", \"sms\")");
+    const journey = journeyWithWhen('contactMethod  = "mail"', 'contactMethod.kind in ("phone", "sms")');
     const renamed = renameJourneyReferences(journey, "contactMethod", "contact");
     expect(renamed.pages[1]?.routes?.[0]?.when).toBe('contact  = "mail"');
     expect(renamed.pages[0]?.routes?.[0]?.when).toBe('contact.kind in ("phone", "sms")');
@@ -504,7 +614,7 @@ describe("a journey condition stored as a formula", () => {
   });
 
   it("renames the object form's formula, and keeps its run scope", () => {
-    const when = { formula: "`contactMethod` = \"mail\"", run: "server" as const };
+    const when = { formula: '`contactMethod` = "mail"', run: "server" as const };
     const renamed = renameConditionPaths(when, "contactMethod", "contact");
     expect(renamed).toEqual({ formula: 'contact = "mail"', run: "server" });
     expect(conditionReadsComponent(when, "contactMethod")).toBe(true);
@@ -546,6 +656,8 @@ describe("a journey condition stored as a formula", () => {
         }
       ]
     });
-    expect(journeyOwnRenames(own, "m1", "month1").map((edit) => [edit.nodeId, edit.property, edit.value])).toEqual([["total", "value", "month1 * 12"]]);
+    expect(journeyOwnRenames(own, "m1", "month1").map((edit) => [edit.nodeId, edit.property, edit.value])).toEqual([
+      ["total", "value", "month1 * 12"]
+    ]);
   });
 });

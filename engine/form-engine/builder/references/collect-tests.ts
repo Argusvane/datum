@@ -29,7 +29,11 @@ import type { Reference, ReferenceSite } from "./reference-types.js";
 const GIVEN_LOCALE = /^(\s*given\s+locale\s*=\s*)(?:"([^"\n]*)"|'([^'\n]*)')/i;
 
 /** The lines of a scenario's steps of one kind. */
-function linesOf(scenario: FormTestScenario, kind: string, also: (step: FormTestScenario["steps"][number]) => boolean = () => true): Set<number> {
+function linesOf(
+  scenario: FormTestScenario,
+  kind: string,
+  also: (step: FormTestScenario["steps"][number]) => boolean = () => true
+): Set<number> {
   const lines = new Set<number>();
   for (const step of scenario.steps) {
     if (step.kind === kind && also(step)) {
@@ -43,7 +47,11 @@ function linesOf(scenario: FormTestScenario, kind: string, also: (step: FormTest
  * Every reference of the `tests` block, appended to `out`. `signatures` are the formula functions
  * the form's plugins add (the built-ins are always known).
  */
-export function collectTestReferences(tests: FormTestConfiguration | undefined, signatures: readonly FormulaFunctionSignature[] = [], out: Reference[] = []): Reference[] {
+export function collectTestReferences(
+  tests: FormTestConfiguration | undefined,
+  signatures: readonly FormulaFunctionSignature[] = [],
+  out: Reference[] = []
+): Reference[] {
   if (tests === undefined) {
     return out;
   }
@@ -56,12 +64,20 @@ export function collectTestReferences(tests: FormTestConfiguration | undefined, 
     }
     for (const scenario of parsed.scenarios) {
       const given = scenario.givens.find((entry) => entry.kind === "given" && entry.key === "journey");
-      const scenarioSite = { index, id: entry.id, ...(given !== undefined && given.kind === "given" && given.key === "journey" ? { journey: given.value } : {}), name: scenario.name };
+      const scenarioSite = {
+        index,
+        id: entry.id,
+        ...(given !== undefined && given.kind === "given" && given.key === "journey" ? { journey: given.value } : {}),
+        name: scenario.name
+      };
       const statements = new Map<number, string>();
       for (const step of scenario.steps) {
         statements.set(step.line, step.kind);
       }
-      const site = (span: { line: number; start: number; end: number }, extra: Partial<ReferenceSite> = {}): ReferenceSite => ({
+      const site = (
+        span: { line: number; start: number; end: number },
+        extra: Partial<ReferenceSite> = {}
+      ): ReferenceSite => ({
         document: "tests",
         path: ["scenarios", index, "source"],
         scenario: scenarioSite,
@@ -70,7 +86,11 @@ export function collectTestReferences(tests: FormTestConfiguration | undefined, 
         ...extra
       });
       const formulas = linesOf(scenario, "expectFormula");
-      const exits = linesOf(scenario, "expectPathEnd", (step) => step.kind === "expectPathEnd" && step.exit !== undefined);
+      const exits = linesOf(
+        scenario,
+        "expectPathEnd",
+        (step) => step.kind === "expectPathEnd" && step.exit !== undefined
+      );
       const collectionOfLine = new Map<number, string>();
       for (const ref of scenario.refs) {
         if (ref.kind === "collection") {
@@ -92,7 +112,11 @@ export function collectTestReferences(tests: FormTestConfiguration | undefined, 
             break;
           case "rowKey": {
             const collection = collectionOfLine.get(ref.span.line);
-            out.push({ kind: "test-row-key", site: site(ref.span), target: { type: "row-key", key: text, ...(collection !== undefined ? { collection } : {}) } });
+            out.push({
+              kind: "test-row-key",
+              site: site(ref.span),
+              target: { type: "row-key", key: text, ...(collection !== undefined ? { collection } : {}) }
+            });
             break;
           }
           case "page":
@@ -116,7 +140,11 @@ export function collectTestReferences(tests: FormTestConfiguration | undefined, 
           continue;
         }
         for (const call of pluckCallsOf(step.formula, known)) {
-          out.push({ kind: "test-pluck", site: site({ line: step.line, start: at + call.start, end: at + call.end }), target: { type: "row-key", key: call.key, collection: call.section } });
+          out.push({
+            kind: "test-pluck",
+            site: site({ line: step.line, start: at + call.start, end: at + call.end }),
+            target: { type: "row-key", key: call.key, collection: call.section }
+          });
         }
       }
       for (const given of scenario.givens) {
@@ -146,7 +174,11 @@ export function formulaOffset(source: string, line: number, formula: string): nu
 }
 
 /** The span of a `given locale` statement's code on its line, inside its quotes; `undefined` when the line does not spell it so. */
-function localeSpan(source: string, line: number, code: string): { line: number; start: number; end: number } | undefined {
+function localeSpan(
+  source: string,
+  line: number,
+  code: string
+): { line: number; start: number; end: number } | undefined {
   const lines = source.split("\n");
   let offset = 0;
   for (let at = 0; at < line - 1; at += 1) {

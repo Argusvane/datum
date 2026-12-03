@@ -18,10 +18,20 @@ declare module "bidi-js" {
   }
   export interface Bidi {
     getEmbeddingLevels(text: string, baseDirection?: "ltr" | "rtl" | "auto"): EmbeddingLevels;
-    getReorderSegments(text: string, embeddingLevels: EmbeddingLevels, start?: number, end?: number): Array<[number, number]>;
+    getReorderSegments(
+      text: string,
+      embeddingLevels: EmbeddingLevels,
+      start?: number,
+      end?: number
+    ): Array<[number, number]>;
     getReorderedIndices(text: string, embeddingLevels: EmbeddingLevels, start?: number, end?: number): number[];
     getReorderedString(text: string, embeddingLevels: EmbeddingLevels, start?: number, end?: number): string;
-    getMirroredCharactersMap(text: string, embeddingLevels: EmbeddingLevels, start?: number, end?: number): Map<number, string>;
+    getMirroredCharactersMap(
+      text: string,
+      embeddingLevels: EmbeddingLevels,
+      start?: number,
+      end?: number
+    ): Map<number, string>;
     getMirroredCharacter(char: string): string | null;
     getBidiCharType(char: string): number;
     getBidiCharTypeName(char: string): string;

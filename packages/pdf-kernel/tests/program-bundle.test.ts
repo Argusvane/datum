@@ -55,7 +55,14 @@ describe("the bundled program", () => {
     expect(meta.portability.base64DecodersGuarded).toBe(3);
     const text = readFileSync(PROGRAM_PATH, "utf8");
     expect(text).not.toMatch(/new Uint8Array\(bufferLength\)/);
-    for (const api of ["Object.hasOwn(", ".findLast(", ".findLastIndex(", "Array.prototype.at", "WeakRef", "FinalizationRegistry"]) {
+    for (const api of [
+      "Object.hasOwn(",
+      ".findLast(",
+      ".findLastIndex(",
+      "Array.prototype.at",
+      "WeakRef",
+      "FinalizationRegistry"
+    ]) {
       expect(text).not.toContain(api);
     }
   });
@@ -83,11 +90,23 @@ describe("the bundled program", () => {
       children: {
         content: [
           { id: "name", type: "text", configuration: { label: "Name" } },
-          { id: "early", type: "text", configuration: { label: "Early bird" }, rules: { visibleWhen: 'today() < "2030-01-01"' } }
+          {
+            id: "early",
+            type: "text",
+            configuration: { label: "Early bird" },
+            rules: { visibleWhen: 'today() < "2030-01-01"' }
+          }
         ]
       }
     };
-    const request = (today?: string) => ({ abi: PDF_ABI_VERSION, op: "build", form, values: { name: "Ada", early: "yes" }, locale: "en", ...(today !== undefined ? { today } : {}) });
+    const request = (today?: string) => ({
+      abi: PDF_ABI_VERSION,
+      op: "build",
+      form,
+      values: { name: "Ada", early: "yes" },
+      locale: "en",
+      ...(today !== undefined ? { today } : {})
+    });
     // With the day, the rule holds and the field prints; without one the clock reads as no answer and the field is hidden.
     const withDay = await call(kernelStableStringify(request("2026-10-07")));
     expect(JSON.parse(withDay)).toMatchObject({ ok: true, op: "build", layoutKind: "derived" });
@@ -99,19 +118,59 @@ describe("the bundled program", () => {
     expect(noDay).toContain("Name");
     // A formula the parser rejects: refused by default (fail, so a rule is never silently dropped),
     // dropped with a word under the warn opt-in; a word that is neither is no word.
-    const broken = { ...request("2026-10-07"), form: { ...form, children: { content: [{ id: "x", type: "text", configuration: { label: "X" }, rules: { visibleWhen: "name = " } }] } } };
-    expect(JSON.parse(await call(kernelStableStringify(broken)))).toMatchObject({ ok: false, error: { code: "formula_invalid" } });
-    expect(JSON.parse(await call(kernelStableStringify({ ...broken, formulaErrors: "warn" })))).toMatchObject({ ok: true, warnings: [{ code: "formula.invalid", componentId: "x" }] });
-    expect(JSON.parse(await call(kernelStableStringify({ ...broken, formulaErrors: "fail" })))).toMatchObject({ ok: false, error: { code: "formula_invalid" } });
-    expect(JSON.parse(await call(kernelStableStringify({ ...broken, formulaErrors: "ignore" })))).toMatchObject({ ok: false, error: { code: "formula_invalid" } });
+    const broken = {
+      ...request("2026-10-07"),
+      form: {
+        ...form,
+        children: {
+          content: [{ id: "x", type: "text", configuration: { label: "X" }, rules: { visibleWhen: "name = " } }]
+        }
+      }
+    };
+    expect(JSON.parse(await call(kernelStableStringify(broken)))).toMatchObject({
+      ok: false,
+      error: { code: "formula_invalid" }
+    });
+    expect(JSON.parse(await call(kernelStableStringify({ ...broken, formulaErrors: "warn" })))).toMatchObject({
+      ok: true,
+      warnings: [{ code: "formula.invalid", componentId: "x" }]
+    });
+    expect(JSON.parse(await call(kernelStableStringify({ ...broken, formulaErrors: "fail" })))).toMatchObject({
+      ok: false,
+      error: { code: "formula_invalid" }
+    });
+    expect(JSON.parse(await call(kernelStableStringify({ ...broken, formulaErrors: "ignore" })))).toMatchObject({
+      ok: false,
+      error: { code: "formula_invalid" }
+    });
     // A literal matches pattern that repeats a repeat: refused like a formula that
     // does not parse, unless the request says riskyPatterns "allow" (no ABI bump). Same bytes in-process.
-    const risky = { ...request("2026-10-07"), form: { ...form, children: { content: [{ id: "x", type: "text", configuration: { label: "X" }, rules: { visibleWhen: 'matches(name, "(a+)+$")' } }] } } };
-    expect(JSON.parse(await call(kernelStableStringify(risky)))).toMatchObject({ ok: false, error: { code: "formula_invalid" } });
-    expect(JSON.parse(await call(kernelStableStringify({ ...risky, formulaErrors: "warn" })))).toMatchObject({ ok: true, warnings: [{ code: "formula.invalid", componentId: "x" }] });
+    const risky = {
+      ...request("2026-10-07"),
+      form: {
+        ...form,
+        children: {
+          content: [
+            { id: "x", type: "text", configuration: { label: "X" }, rules: { visibleWhen: 'matches(name, "(a+)+$")' } }
+          ]
+        }
+      }
+    };
+    expect(JSON.parse(await call(kernelStableStringify(risky)))).toMatchObject({
+      ok: false,
+      error: { code: "formula_invalid" }
+    });
+    expect(JSON.parse(await call(kernelStableStringify({ ...risky, formulaErrors: "warn" })))).toMatchObject({
+      ok: true,
+      warnings: [{ code: "formula.invalid", componentId: "x" }]
+    });
     const allowed = await call(kernelStableStringify({ ...risky, riskyPatterns: "allow", values: { name: "aaa" } }));
     expect(JSON.parse(allowed)).toMatchObject({ ok: true, op: "build" });
-    expect(allowed).toBe(kernelStableStringify(await handlePdfRequest({ ...risky, riskyPatterns: "allow", values: { name: "aaa" } } as never)));
+    expect(allowed).toBe(
+      kernelStableStringify(
+        await handlePdfRequest({ ...risky, riskyPatterns: "allow", values: { name: "aaa" } } as never)
+      )
+    );
     expect(await handlePdfRequest(risky as never)).toMatchObject({ ok: false, error: { code: "formula_invalid" } });
   });
 
@@ -127,22 +186,50 @@ describe("the bundled program", () => {
     const request = {
       abi: PDF_ABI_VERSION,
       op: "build",
-      form: { id: "f", type: "form", configuration: {}, children: { content: [{ id: "province", type: "text", configuration: {} }] } },
+      form: {
+        id: "f",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "province", type: "text", configuration: {} }] }
+      },
       pdf: {
         layouts: [
-          { id: "standard", kind: "generated", root: { id: "d1", type: "pdf-document", configuration: {}, children: { body: [] } } },
-          { id: "quebec", kind: "generated", when: "isQuebec(province)", root: { id: "d2", type: "pdf-document", configuration: {}, children: { body: [] } } }
+          {
+            id: "standard",
+            kind: "generated",
+            root: { id: "d1", type: "pdf-document", configuration: {}, children: { body: [] } }
+          },
+          {
+            id: "quebec",
+            kind: "generated",
+            when: "isQuebec(province)",
+            root: { id: "d2", type: "pdf-document", configuration: {}, children: { body: [] } }
+          }
         ],
         defaultLayoutId: "standard"
       },
       values: { province: "QC" },
       locale: "en"
     };
-    expect(JSON.parse(await call(kernelStableStringify(request)))).toMatchObject({ ok: true, op: "build", layoutId: "quebec", layoutChoice: "condition", warnings: [] });
-    expect(JSON.parse(await call(kernelStableStringify({ ...request, values: { province: "ON" } })))).toMatchObject({ ok: true, layoutId: "standard", layoutChoice: "default" });
+    expect(JSON.parse(await call(kernelStableStringify(request)))).toMatchObject({
+      ok: true,
+      op: "build",
+      layoutId: "quebec",
+      layoutChoice: "condition",
+      warnings: []
+    });
+    expect(JSON.parse(await call(kernelStableStringify({ ...request, values: { province: "ON" } })))).toMatchObject({
+      ok: true,
+      layoutId: "standard",
+      layoutChoice: "default"
+    });
     // The in-process modules know no such function: the condition is a parse problem there, warned, and the default prints.
     // (The default, fail, would refuse; the warn opt-in reads the condition as a parse problem.)
-    expect(await handlePdfRequest({ ...request, formulaErrors: "warn" } as never)).toMatchObject({ ok: true, layoutId: "standard", warnings: [{ code: "formula.invalid" }] });
+    expect(await handlePdfRequest({ ...request, formulaErrors: "warn" } as never)).toMatchObject({
+      ok: true,
+      layoutId: "standard",
+      warnings: [{ code: "formula.invalid" }]
+    });
     expect(await handlePdfRequest(request as never)).toMatchObject({ ok: false, error: { code: "formula_invalid" } });
   });
 
@@ -153,10 +240,19 @@ describe("the bundled program", () => {
     const request = {
       abi: PDF_ABI_VERSION,
       op: "document",
-      form: { id: "f", type: "form", configuration: {}, children: { content: [{ id: "province", type: "text", configuration: {} }] } },
+      form: {
+        id: "f",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "province", type: "text", configuration: {} }] }
+      },
       pdf: {
         layouts: [
-          { id: "standard", kind: "generated", root: { id: "d1", type: "pdf-document", configuration: {}, children: { body: [] } } },
+          {
+            id: "standard",
+            kind: "generated",
+            root: { id: "d1", type: "pdf-document", configuration: {}, children: { body: [] } }
+          },
           {
             id: "quebec",
             kind: "generated",
@@ -172,7 +268,13 @@ describe("the bundled program", () => {
       env: ENV
     };
     const fromProgram = await call(kernelStableStringify(request));
-    expect(JSON.parse(fromProgram)).toMatchObject({ ok: true, op: "document", layoutId: "quebec", layoutKind: "generated", layoutChoice: "condition" });
+    expect(JSON.parse(fromProgram)).toMatchObject({
+      ok: true,
+      op: "document",
+      layoutId: "quebec",
+      layoutKind: "generated",
+      layoutChoice: "condition"
+    });
     expect(fromProgram).toBe(kernelStableStringify(await handlePdfRequest(request)));
   });
 
@@ -204,8 +306,17 @@ describe("the bundled program", () => {
     // No image: PNG decoding reads `Date.now`, which this context lacks altogether (the real
     // sandbox stubs it) — a limit of the fixture, not of the conformance pass under test.
     const doc = archivalDocument({ conformance: { pdfa: "3b", attachments: [SUBMISSION] } });
-    const request = buildPdfRenderRequest({ ...doc, blocks: doc.blocks.filter((block) => block.kind !== "image"), resources: { images: {} } }, await fonts(), ENV);
-    const response = JSON.parse(await call(kernelStableStringify(request))) as { ok: boolean; pdfa?: string; warnings?: unknown[]; error?: unknown };
+    const request = buildPdfRenderRequest(
+      { ...doc, blocks: doc.blocks.filter((block) => block.kind !== "image"), resources: { images: {} } },
+      await fonts(),
+      ENV
+    );
+    const response = JSON.parse(await call(kernelStableStringify(request))) as {
+      ok: boolean;
+      pdfa?: string;
+      warnings?: unknown[];
+      error?: unknown;
+    };
     expect(response.error).toBeUndefined();
     expect(response).toMatchObject({ ok: true, pdfa: "3b", warnings: [] });
     expect(await call(kernelStableStringify(request))).toBe(kernelStableStringify(await handlePdfRequest(request)));
@@ -217,18 +328,38 @@ describe("the bundled program", () => {
     const call = vm.runInContext("globalThis.__datum_pdf", context) as (json: string) => Promise<string>;
     const who = identity("rsa2048");
     const request = buildPdfRenderRequest(document([paragraph("p", "Sealed in a bare context.")]), await fonts(), ENV);
-    const signed = { ...request, signature: { certificates: who.certificates, certify: "noChanges" as const, reason: "Bare" } };
+    const signed = {
+      ...request,
+      signature: { certificates: who.certificates, certify: "noChanges" as const, reason: "Bare" }
+    };
     const fromProgram = await call(kernelStableStringify(signed));
     expect(fromProgram).toBe(kernelStableStringify(await handlePdfRequest(signed)));
-    const prepared = JSON.parse(fromProgram) as { ok: boolean; bytes: string; signing: { toBeSigned: string; toBeSignedDigest: string } };
+    const prepared = JSON.parse(fromProgram) as {
+      ok: boolean;
+      bytes: string;
+      signing: { toBeSigned: string; toBeSignedDigest: string };
+    };
     expect(prepared.ok).toBe(true);
     const value = hostSign(who, prepared.signing.toBeSigned);
-    const completion = { abi: PDF_ABI_VERSION, op: "complete" as const, pdf: { data: prepared.bytes }, signing: { certificates: who.certificates, certify: "noChanges" as const, reason: "Bare", value, toBeSignedDigest: prepared.signing.toBeSignedDigest } };
+    const completion = {
+      abi: PDF_ABI_VERSION,
+      op: "complete" as const,
+      pdf: { data: prepared.bytes },
+      signing: {
+        certificates: who.certificates,
+        certify: "noChanges" as const,
+        reason: "Bare",
+        value,
+        toBeSignedDigest: prepared.signing.toBeSignedDigest
+      }
+    };
     const completedText = await call(kernelStableStringify(completion));
     expect(completedText).toBe(kernelStableStringify(await handlePdfRequest(completion)));
     const completed = JSON.parse(completedText) as { ok: boolean; bytes: string };
     expect(completed.ok).toBe(true);
-    const verified = JSON.parse(await call(kernelStableStringify({ abi: PDF_ABI_VERSION, op: "verify", pdf: { data: completed.bytes } }))) as { ok: boolean; signatures: Array<{ digestMatches: boolean; certification: unknown }> };
+    const verified = JSON.parse(
+      await call(kernelStableStringify({ abi: PDF_ABI_VERSION, op: "verify", pdf: { data: completed.bytes } }))
+    ) as { ok: boolean; signatures: Array<{ digestMatches: boolean; certification: unknown }> };
     expect(verified.signatures[0]).toMatchObject({ digestMatches: true, certification: { permissions: "noChanges" } });
     expect(hostVerify(verified.signatures[0] as never)).toBe(true);
   });

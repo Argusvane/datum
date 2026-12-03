@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import "../src/builder.js";
-import { BuilderController, type BuilderProblem, type ComponentDefinition, type ComponentNode, type DatumBuilderElement, type FormDefinition } from "@argusvane/datum-engine";
+import {
+  BuilderController,
+  type BuilderProblem,
+  type ComponentDefinition,
+  type ComponentNode,
+  type DatumBuilderElement,
+  type FormDefinition
+} from "@argusvane/datum-engine";
 import type { DatumFormBuilderElement } from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
@@ -26,14 +33,17 @@ async function mount(definition: FormDefinition = sampleDefinition()): Promise<D
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const inspector = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
+const inspector = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-properties")!.shadowRoot!;
 
 async function formPanel(element: DatumFormBuilderElement): Promise<ShadowRoot> {
   const item = shell(element).querySelector<HTMLButtonElement>('[data-strip] [data-panel="form"]')!;
   if (element.builder!.panel !== "form") {
     item.click();
   }
-  await until(() => shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!.querySelector("[data-inspector-save]"));
+  await until(() =>
+    shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!.querySelector("[data-inspector-save]")
+  );
   return shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
 }
 
@@ -103,7 +113,9 @@ describe("problems in the inspector", () => {
     await until(() => !inspector(element).querySelector("[data-inspector-problems]"));
     expect(inspector(element).querySelector("#problem-id")).toBeNull();
     inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
-    await until(() => element.builder!.controller.snapshot().children!.content!.some((node) => node.id === "contactEmail"));
+    await until(() =>
+      element.builder!.controller.snapshot().children!.content!.some((node) => node.id === "contactEmail")
+    );
   });
 
   it("lists several problems from the count, and takes the author to each — opening its section and clearing a filter that hides it", async () => {
@@ -121,12 +133,18 @@ describe("problems in the inspector", () => {
 
     // Fold the section the class is in, and filter the rows down to one that is not it.
     element.builder!.controller.select("email");
-    const presentation = inspector(element).querySelector<HTMLDetailsElement>('details[data-inspector-section="presentation"]')!;
+    const presentation = inspector(element).querySelector<HTMLDetailsElement>(
+      'details[data-inspector-section="presentation"]'
+    )!;
     presentation.open = false;
     presentation.dispatchEvent(new Event("toggle"));
     const filter = inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
     type(filter, "label");
-    expect(inspector(element).querySelector<HTMLElement>('input[data-prop="cssClass"]')!.closest<HTMLElement>(".property-row")!.hidden).toBe(true);
+    expect(
+      inspector(element)
+        .querySelector<HTMLElement>('input[data-prop="cssClass"]')!
+        .closest<HTMLElement>(".property-row")!.hidden
+    ).toBe(true);
 
     const count = inspector(element).querySelector<HTMLButtonElement>("[data-inspector-problems]")!;
     expect(count.textContent).toBe("2 problems");
@@ -154,13 +172,20 @@ describe("problems in the inspector", () => {
     inspector(element).querySelector<HTMLButtonElement>("[data-inspector-problems]")!.click();
     await until(() => inspector(element).querySelector('[data-problem-go="id"]'));
     inspector(element).querySelector<HTMLButtonElement>('[data-problem-go="id"]')!.click();
-    expect(inspector(element).querySelector('[data-inspector-tab="properties"]')!.getAttribute("aria-selected")).toBe("true");
+    expect(inspector(element).querySelector('[data-inspector-tab="properties"]')!.getAttribute("aria-selected")).toBe(
+      "true"
+    );
     expect(inspector(element).activeElement).toBe(inspector(element).querySelector('input[data-prop="id"]'));
   });
 
   it("goes to an expression that does not parse too, since Save would quietly keep the last one that did", async () => {
     const definition = sampleDefinition();
-    definition.root.children!.content!.push({ id: "notes", type: "text", configuration: { label: "Notes" }, rules: { visibleWhen: "subscribe" } });
+    definition.root.children!.content!.push({
+      id: "notes",
+      type: "text",
+      configuration: { label: "Notes" },
+      rules: { visibleWhen: "subscribe" }
+    });
     const element = await mount(definition);
     await select(element, "notes");
     type(inspector(element).querySelector<HTMLInputElement>('input[data-prop="label"]')!, "Your notes");
@@ -194,14 +219,23 @@ describe("problems in the inspector", () => {
 
     const title = form.querySelector<HTMLInputElement>('input[data-prop="title"]')!;
     type(title, "Sample form");
-    await until(() => !shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!.querySelector<HTMLButtonElement>("[data-inspector-save]")!.disabled);
+    await until(
+      () =>
+        !shell(element)
+          .querySelector("datum-builder-form-panel")!
+          .shadowRoot!.querySelector<HTMLButtonElement>("[data-inspector-save]")!.disabled
+    );
     const panel = shell(element).querySelector("datum-builder-form-panel")!.shadowRoot!;
     expect(panel.querySelector("[data-inspector-problems]")).toBeNull();
     expect(panel.textContent).not.toContain("already exists");
     panel.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
-    await until(() => (element.builder!.controller.snapshot().configuration as { title?: string }).title === "Sample form");
+    await until(
+      () => (element.builder!.controller.snapshot().configuration as { title?: string }).title === "Sample form"
+    );
     // The field's problem is still the field's.
-    expect(inspector(element).querySelector("[data-inspector-problems]")!.textContent).toBe('1 problem: ID "country" already exists.');
+    expect(inspector(element).querySelector("[data-inspector-problems]")!.textContent).toBe(
+      '1 problem: ID "country" already exists.'
+    );
   });
 
   it("lists the problem in the unsaved-changes prompt, and Keep editing goes to it", async () => {
@@ -224,7 +258,10 @@ describe("problems in the inspector", () => {
   it("sends the Header & footer panel's Save to the Form panel when the form's own draft has a problem", async () => {
     const definition = sampleDefinition();
     // A class the renderer would drop, carried in by an imported definition.
-    definition.root.configuration = { ...(definition.root.configuration as Record<string, unknown>), cssClass: "2cols" };
+    definition.root.configuration = {
+      ...(definition.root.configuration as Record<string, unknown>),
+      cssClass: "2cols"
+    };
     const element = await mount(definition);
     const chromeItem = shell(element).querySelector<HTMLButtonElement>('[data-strip] [data-panel="chrome"]')!;
     chromeItem.click();
@@ -252,7 +289,10 @@ describe("a formula box typed into", () => {
     const range = Range.prototype as unknown as Record<string, unknown>;
     for (const name of ["getClientRects", "getBoundingClientRect"]) {
       if (typeof range[name] !== "function") {
-        range[name] = name === "getClientRects" ? () => [] : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+        range[name] =
+          name === "getClientRects"
+            ? () => []
+            : () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
         restore.push(() => delete range[name]);
       }
     }
@@ -336,7 +376,9 @@ describe("a formula box typed into", () => {
       // Any caller's commit sees it: nothing is stored, the draft stays (the refusal is a plain
       // change, which the canvas draws; the inspector's state is as it drew it).
       expect(controller.commitDraft("email")).toBe(false);
-      expect(controller.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({ visibleWhen: "subscribe" });
+      expect(controller.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({
+        visibleWhen: "subscribe"
+      });
       expect(controller.draftRules("email")?.visibleWhen).toBe("subscribe = true +");
       expect(canvasPaints.count).toBe(1);
       expect(inspectorPaints.count).toBe(0);
@@ -376,12 +418,19 @@ describe("a formula box typed into", () => {
     expect(controller.draftRules("email")?.visibleWhen).toEqual({ formula: "subscribe", run: "server" });
     inspector(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
     await until(() => !controller.hasPendingChanges("email"));
-    expect(controller.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({ visibleWhen: { formula: "subscribe", run: "server" } });
+    expect(controller.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({
+      visibleWhen: { formula: "subscribe", run: "server" }
+    });
   });
 });
 
 describe("a mode's own problems in the inspector", () => {
-  const page = (id: string, pageId: string): ComponentNode => ({ id, type: "page", configuration: { pageId }, children: {} });
+  const page = (id: string, pageId: string): ComponentNode => ({
+    id,
+    type: "page",
+    configuration: { pageId },
+    children: {}
+  });
   const definitions: ComponentDefinition[] = [
     {
       type: "pages",
@@ -407,17 +456,32 @@ describe("a mode's own problems in the inspector", () => {
   ];
   const duplicate = (edited: ComponentNode, tree: ComponentNode, componentId: string): BuilderProblem[] => {
     const pageId = (edited.configuration as { pageId?: string }).pageId;
-    const clash = (tree.children?.pages ?? []).some((other) => other.id !== componentId && (other.configuration as { pageId?: string }).pageId === pageId);
-    return edited.type === "page" && clash ? [{ target: "pageId", message: `Another page is already called "${pageId}".` }] : [];
+    const clash = (tree.children?.pages ?? []).some(
+      (other) => other.id !== componentId && (other.configuration as { pageId?: string }).pageId === pageId
+    );
+    return edited.type === "page" && clash
+      ? [{ target: "pageId", message: `Another page is already called "${pageId}".` }]
+      : [];
   };
 
-  async function mountPages(): Promise<{ element: DatumBuilderElement; controller: BuilderController; inspector: () => ShadowRoot }> {
+  async function mountPages(): Promise<{
+    element: DatumBuilderElement;
+    controller: BuilderController;
+    inspector: () => ShadowRoot;
+  }> {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
-    element.options = { initialRoot: { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [] } } };
+    element.options = {
+      initialRoot: { id: "root", type: "form", configuration: { title: "Sample" }, children: { content: [] } }
+    };
     document.body.append(element);
     await until(() => element.shadowRoot?.querySelector("datum-builder-properties"));
     const controller = new BuilderController({
-      initialRoot: { id: "pages", type: "pages", configuration: {}, children: { pages: [page("p1", "about"), page("p2", "details"), page("p3", "done"), page("p4", "done")] } },
+      initialRoot: {
+        id: "pages",
+        type: "pages",
+        configuration: {},
+        children: { pages: [page("p1", "about"), page("p2", "details"), page("p3", "done"), page("p4", "done")] }
+      },
       componentDefinitions: definitions,
       problems: duplicate,
       // The ids are bookkeeping: no ID row.
@@ -426,7 +490,11 @@ describe("a mode's own problems in the inspector", () => {
     element.addMode({ id: "pages", label: "Pages", controller });
     element.setMode("pages");
     await until(() => element.mode === "pages");
-    return { element, controller, inspector: () => element.shadowRoot!.querySelector("datum-builder-properties")!.shadowRoot! };
+    return {
+      element,
+      controller,
+      inspector: () => element.shadowRoot!.querySelector("datum-builder-properties")!.shadowRoot!
+    };
   }
 
   it("shows it under its box, leads Save there, and saves once it is fixed", async () => {
@@ -439,7 +507,9 @@ describe("a mode's own problems in the inspector", () => {
     const box = inspector().querySelector<HTMLInputElement>('input[data-prop="pageId"]')!;
     expect(inspector().querySelector("#problem-pageId")!.textContent).toBe('Another page is already called "about".');
     expect(box.getAttribute("aria-invalid")).toBe("true");
-    expect(inspector().querySelector("[data-inspector-problems]")!.textContent).toBe('1 problem: Page id Another page is already called "about".');
+    expect(inspector().querySelector("[data-inspector-problems]")!.textContent).toBe(
+      '1 problem: Page id Another page is already called "about".'
+    );
 
     inspector().querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
     expect(controller.getProperty("p2", "pageId")).toBe("details");
@@ -471,4 +541,3 @@ describe("a mode's own problems in the inspector", () => {
     expect(controller.getProperty("p4", "pageId")).toBe("done");
   });
 });
-

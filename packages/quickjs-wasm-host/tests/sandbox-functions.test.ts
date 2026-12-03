@@ -33,7 +33,7 @@ const formulaRoot: ComponentNode = {
   children: {
     content: [
       { id: "n", type: "number", configuration: {} },
-      { id: "extra", type: "text", configuration: {}, rules: { requiredWhen: "double(n) > 10 and len(\"ab\") = 2" } }
+      { id: "extra", type: "text", configuration: {}, rules: { requiredWhen: 'double(n) > 10 and len("ab") = 2' } }
     ]
   }
 };
@@ -47,7 +47,10 @@ const doublePlugin: WasmPlugin = {
 
 async function codesFor(values: Record<string, unknown>): Promise<string[]> {
   const abi = new JsonWasmAbi();
-  const instance = await new QuickJsWasmHostAdapter().instantiate([{ id: "calc", version: "1.0.0", source: module }], abi);
+  const instance = await new QuickJsWasmHostAdapter().instantiate(
+    [{ id: "calc", version: "1.0.0", source: module }],
+    abi
+  );
   const payload = await instance.run(
     abi.serializeContext({ formId: "f", values, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY)
   );
@@ -66,9 +69,15 @@ describe("sandbox plugin functions", () => {
     const inProcess = createInProcessWasmValidationHost([doublePlugin]);
     const policy = WasmValidationHost.STRICT_POLICY;
     for (const host of [sandbox, inProcess]) {
-      const required = await host.run({ context: { formId: "f", values: { n: 6 }, locale: "en", form: formulaRoot }, policy });
+      const required = await host.run({
+        context: { formId: "f", values: { n: 6 }, locale: "en", form: formulaRoot },
+        policy
+      });
       expect(required.errors.map((error) => `${error.code}:${error.componentId}`)).toEqual(["required:extra"]);
-      const clear = await host.run({ context: { formId: "f", values: { n: 4 }, locale: "en", form: formulaRoot }, policy });
+      const clear = await host.run({
+        context: { formId: "f", values: { n: 4 }, locale: "en", form: formulaRoot },
+        policy
+      });
       expect(clear.errors).toEqual([]);
     }
     sandbox.dispose();
@@ -78,7 +87,10 @@ describe("sandbox plugin functions", () => {
   it("refuses a built-in name and a duplicate across modules", async () => {
     const abi = new JsonWasmAbi();
     await expect(
-      new QuickJsWasmHostAdapter().instantiate([{ id: "bad", version: "1", source: `({ functions: { sum: (a) => 1 } })` }], abi)
+      new QuickJsWasmHostAdapter().instantiate(
+        [{ id: "bad", version: "1", source: `({ functions: { sum: (a) => 1 } })` }],
+        abi
+      )
     ).rejects.toThrow(/built-in/);
     await expect(
       new QuickJsWasmHostAdapter().instantiate(

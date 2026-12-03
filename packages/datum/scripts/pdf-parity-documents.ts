@@ -10,7 +10,14 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { DEFAULT_PDF_THEME, PDF_ABI_VERSION, PLAIN_PDF_THEME, type PdfDocument, type PdfKernelEnv, type PdfThemeDefinition } from "../../../engine/form-engine/render/index.js";
+import {
+  DEFAULT_PDF_THEME,
+  PDF_ABI_VERSION,
+  PLAIN_PDF_THEME,
+  type PdfDocument,
+  type PdfKernelEnv,
+  type PdfThemeDefinition
+} from "../../../engine/form-engine/render/index.js";
 import { FIXTURE_FORM } from "../../../engine/form-engine/testing/fixture-form.js";
 import { loadFontPack } from "../../pdf-kernel/src/fonts.js";
 import { renderDocument } from "../../pdf-kernel/src/kernel/render.js";
@@ -20,7 +27,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "..", "pdf-kernel", "tests", "fixtures", "documents");
 
 /** The env every host renders the documents with; the hashes hold for it alone. */
-const ENV: PdfKernelEnv = { createdAt: "2026-09-05T10:11:12.000Z", documentId: "pdf-theme-sheet", producer: "Datum pdf-theme-sheet" };
+const ENV: PdfKernelEnv = {
+  createdAt: "2026-09-05T10:11:12.000Z",
+  documentId: "pdf-theme-sheet",
+  producer: "Datum pdf-theme-sheet"
+};
 
 /** An answer for every field the fixture form prints (the file field left empty, so it prints the empty dash). */
 const VALUES: Record<string, unknown> = {
@@ -74,6 +85,8 @@ for (const { name, theme, locale } of CASES) {
   const rendered = await renderDocument(document, fonts, ENV);
   writeFileSync(join(out, `${name}.json`), `${JSON.stringify(document, null, 2)}\n`);
   hashes[name] = createHash("sha256").update(rendered.bytes).digest("hex");
-  console.log(`${name}: ${hashes[name]}${built.warnings.length > 0 ? ` (warnings: ${built.warnings.map((warning) => warning.code).join(", ")})` : ""}`);
+  console.log(
+    `${name}: ${hashes[name]}${built.warnings.length > 0 ? ` (warnings: ${built.warnings.map((warning) => warning.code).join(", ")})` : ""}`
+  );
 }
 writeFileSync(join(out, "hashes.json"), `${JSON.stringify(hashes, null, 2)}\n`);

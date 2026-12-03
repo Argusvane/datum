@@ -88,7 +88,11 @@ function placeholderOf(lists: TestsCompletionLists, path: string): string {
   }
 }
 
-function listsOf(root: ComponentNode, definition: FormDefinition | undefined, codes: readonly string[]): TestsCompletionLists {
+function listsOf(
+  root: ComponentNode,
+  definition: FormDefinition | undefined,
+  codes: readonly string[]
+): TestsCompletionLists {
   return createTestsCompletions(
     () => root,
     () => definition,
@@ -99,12 +103,22 @@ function listsOf(root: ComponentNode, definition: FormDefinition | undefined, co
 function fieldsOf(lists: TestsCompletionLists): AddStepField[] {
   return lists.fields().map((field) => {
     const collection = lists.isCollection(field.path);
-    return { path: field.path, label: field.label, type: field.type, collection, placeholder: collection ? "" : placeholderOf(lists, field.path) };
+    return {
+      path: field.path,
+      label: field.label,
+      type: field.type,
+      collection,
+      placeholder: collection ? "" : placeholderOf(lists, field.path)
+    };
   });
 }
 
 /** What the picker offers, in document order: every field a test may name, row fields as `items[0].qty`. */
-export function addStepFields(root: ComponentNode, definition?: FormDefinition, codes: readonly string[] = []): AddStepField[] {
+export function addStepFields(
+  root: ComponentNode,
+  definition?: FormDefinition,
+  codes: readonly string[] = []
+): AddStepField[] {
   return fieldsOf(listsOf(root, definition, codes));
 }
 
@@ -113,11 +127,17 @@ export function addStepFields(root: ComponentNode, definition?: FormDefinition, 
  * nothing to offer (no field, no journey, no repeating section, no PDF layout) is left out, so
  * the menu never lists a statement the form could not answer.
  */
-export function addStepChoices(root: ComponentNode, definition: FormDefinition | undefined, codes: readonly string[], options: AddStepOptions = {}): AddStepGroup[] {
+export function addStepChoices(
+  root: ComponentNode,
+  definition: FormDefinition | undefined,
+  codes: readonly string[],
+  options: AddStepOptions = {}
+): AddStepGroup[] {
   const lists = listsOf(root, definition, codes);
   const fields = fieldsOf(lists);
   const text = options.text;
-  const word = (key: Parameters<typeof builderText>[0], params?: Record<string, string | number>): string => builderText(key, params, text);
+  const word = (key: Parameters<typeof builderText>[0], params?: Record<string, string | number>): string =>
+    builderText(key, params, text);
   const picked = fields.find((field) => field.path === options.field) ?? fields.find((field) => !field.collection);
   const groups: AddStepGroup[] = [];
   const push = (id: AddStepGroupId, title: string, statements: AddStepStatement[]): void => {
@@ -140,7 +160,9 @@ export function addStepChoices(root: ComponentNode, definition: FormDefinition |
     );
     // `expect page = …` is a page check: a field stored at such a word is checked with its path in backticks.
     const head = testsValueCheckHead(path);
-    push("value", word("tests.addStep.group.value"), [{ label: word("tests.addStep.value", { field }), text: `${head} ${picked.placeholder}` }]);
+    push("value", word("tests.addStep.group.value"), [
+      { label: word("tests.addStep.value", { field }), text: `${head} ${picked.placeholder}` }
+    ]);
     const errors: AddStepStatement[] = [
       { label: word("tests.addStep.error.required", { field }), text: `expect error on ${path}: required` },
       { label: word("tests.addStep.error.rule", { field }), text: `expect error on ${path}: rule` },
@@ -150,7 +172,10 @@ export function addStepChoices(root: ComponentNode, definition: FormDefinition |
     for (const code of codes) {
       // Only a code the language can spell after the colon (Accept's own guard): any other would insert a line that does not parse.
       if (code !== "required" && code !== "rule" && /^[A-Za-z0-9._-]+$/.test(code)) {
-        errors.push({ label: word("tests.addStep.error.code", { field, code }), text: `expect error on ${path}: ${code}` });
+        errors.push({
+          label: word("tests.addStep.error.code", { field, code }),
+          text: `expect error on ${path}: ${code}`
+        });
       }
     }
     errors.push(
@@ -159,24 +184,37 @@ export function addStepChoices(root: ComponentNode, definition: FormDefinition |
     );
     push("error", word("tests.addStep.group.error"), errors);
   } else {
-    push("error", word("tests.addStep.group.error"), [{ label: word("tests.addStep.error.noErrors"), text: "expect no errors" }]);
+    push("error", word("tests.addStep.group.error"), [
+      { label: word("tests.addStep.error.noErrors"), text: "expect no errors" }
+    ]);
   }
 
   const journey: AddStepStatement[] = [];
   const pages = lists.pages();
   if (pages.length > 0) {
-    journey.push({ label: word("tests.addStep.journey.continue"), text: "continue" }, { label: word("tests.addStep.journey.back"), text: "back" });
+    journey.push(
+      { label: word("tests.addStep.journey.continue"), text: "continue" },
+      { label: word("tests.addStep.journey.back"), text: "back" }
+    );
     for (const page of pages) {
       journey.push({ label: word("tests.addStep.journey.goTo", { page: page.label }), text: `go to ${page.id}` });
     }
     for (const page of pages) {
-      journey.push({ label: word("tests.addStep.journey.page", { page: page.label }), text: `expect page = ${page.id}` });
+      journey.push({
+        label: word("tests.addStep.journey.page", { page: page.label }),
+        text: `expect page = ${page.id}`
+      });
     }
   }
   // A Check answers step's Change link for the picked field, while some journey has such a step.
-  const reviews = (definition?.journey?.journeys ?? []).some((entry) => (entry.pages ?? []).some((page) => page.kind === "review"));
+  const reviews = (definition?.journey?.journeys ?? []).some((entry) =>
+    (entry.pages ?? []).some((page) => page.kind === "review")
+  );
   if (reviews && picked !== undefined && !picked.collection) {
-    journey.push({ label: word("tests.addStep.journey.change", { field: picked.label }), text: `change ${picked.path}` });
+    journey.push({
+      label: word("tests.addStep.journey.change", { field: picked.label }),
+      text: `change ${picked.path}`
+    });
   }
   journey.push(
     { label: word("tests.addStep.journey.check"), text: "check" },
@@ -200,12 +238,18 @@ export function addStepChoices(root: ComponentNode, definition: FormDefinition |
   const output: AddStepStatement[] = [];
   if (picked !== undefined && !picked.collection) {
     output.push(
-      { label: word("tests.addStep.output.submitted", { field: picked.label }), text: `expect submitted ${picked.path} = ${picked.placeholder}` },
+      {
+        label: word("tests.addStep.output.submitted", { field: picked.label }),
+        text: `expect submitted ${picked.path} = ${picked.placeholder}`
+      },
       { label: word("tests.addStep.output.withheld", { field: picked.label }), text: `expect ${picked.path} withheld` }
     );
   }
   for (const layout of lists.layouts()) {
-    output.push({ label: word("tests.addStep.output.layout", { layout: layout.label }), text: `expect layout = ${layout.id}` });
+    output.push({
+      label: word("tests.addStep.output.layout", { layout: layout.label }),
+      text: `expect layout = ${layout.id}`
+    });
   }
   push("output", word("tests.addStep.group.output"), output);
   return groups;

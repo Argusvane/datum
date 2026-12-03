@@ -3,13 +3,30 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { createJourneyDesigner } from "../form-engine/builder/journey-designer/journey-designer.js";
-import { JOURNEY_CONTENT_SLOT, JOURNEY_FIELD_TYPE, JOURNEY_PAGES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
-import { createStepCanvas, type StepCanvas, type StepOwnerWords } from "../form-engine/builder/journey-designer/step-canvas-adapter.js";
+import {
+  JOURNEY_CONTENT_SLOT,
+  JOURNEY_FIELD_TYPE,
+  JOURNEY_PAGES_SLOT
+} from "../form-engine/builder/journey-designer/journey-mode-model.js";
+import {
+  createStepCanvas,
+  type StepCanvas,
+  type StepOwnerWords
+} from "../form-engine/builder/journey-designer/step-canvas-adapter.js";
 import { builderText } from "../form-engine/builder/journey-designer/journey-texts-en.js";
-import { journeyReviewListing, reviewListedIds, reviewPageOf, reviewRowComponent } from "../form-engine/builder/journey-designer/step-review.js";
+import {
+  journeyReviewListing,
+  reviewListedIds,
+  reviewPageOf,
+  reviewRowComponent
+} from "../form-engine/builder/journey-designer/step-review.js";
 import { JOURNEY_AUTHORING_EN } from "../form-engine/builder/journey-designer/journey-authoring-texts-en.js";
 import { journeyReviewListed } from "../form-engine/render/core/journey-review.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -27,7 +44,9 @@ import type { DatumFormRendererElement } from "../form-engine/render/web-compone
 defineBuilderPanels();
 
 const STEP_WORDS = { notSent: JOURNEY_AUTHORING_EN["journey.designer.own.notSent"] };
-const OWNER_WORDS: StepOwnerWords = { step: ({ number, name }) => builderText("journey.designer.page.ref", { number: number ?? "", name }) };
+const OWNER_WORDS: StepOwnerWords = {
+  step: ({ number, name }) => builderText("journey.designer.page.ref", { number: number ?? "", name })
+};
 
 function formDefinitions(): ComponentDefinition[] {
   const leaf = (type: string): ComponentDefinition => ({
@@ -42,9 +61,25 @@ function formDefinitions(): ComponentDefinition[] {
     createDefault: () => ({ id: type, type, configuration, children: { content: [] } }),
     capabilities: [],
     children: { slots: [{ id: "content", multiple: true }] },
-    propertyEditor: { mode: "replace", fields: [{ id: "label", type: "localized-text", propertyPath: "label", label: "Label" }] }
+    propertyEditor: {
+      mode: "replace",
+      fields: [{ id: "label", type: "localized-text", propertyPath: "label", label: "Label" }]
+    }
   });
-  return [group("form", { title: "Form" }), leaf("text"), leaf("number"), leaf("select"), leaf("checkbox"), group("fieldset", { label: "fieldset" }), { type: "button", version: "1.0.0", createDefault: () => ({ id: "button", type: "button", configuration: { label: "Button" } }), capabilities: [] }];
+  return [
+    group("form", { title: "Form" }),
+    leaf("text"),
+    leaf("number"),
+    leaf("select"),
+    leaf("checkbox"),
+    group("fieldset", { label: "fieldset" }),
+    {
+      type: "button",
+      version: "1.0.0",
+      createDefault: () => ({ id: "button", type: "button", configuration: { label: "Button" } }),
+      capabilities: []
+    }
+  ];
 }
 
 const FORM_TYPES = [
@@ -69,10 +104,25 @@ function formRoot(): ComponentNode {
           id: "address",
           type: "fieldset",
           configuration: { label: "Address" },
-          children: { content: [{ id: "street", type: "text", configuration: { label: "Street" } }, { id: "city", type: "text", configuration: { label: "City" } }] }
+          children: {
+            content: [
+              { id: "street", type: "text", configuration: { label: "Street" } },
+              { id: "city", type: "text", configuration: { label: "City" } }
+            ]
+          }
         },
         { id: "score", type: "number", configuration: { label: "Score" } },
-        { id: "tenure", type: "select", configuration: { label: "Own or rent", options: [{ value: "own", label: "Own" }, { value: "rent", label: "Rent" }] } },
+        {
+          id: "tenure",
+          type: "select",
+          configuration: {
+            label: "Own or rent",
+            options: [
+              { value: "own", label: "Own" },
+              { value: "rent", label: "Rent" }
+            ]
+          }
+        },
         { id: "agreed", type: "checkbox", configuration: { label: "I agree" } },
         { id: "notes", type: "text", configuration: { label: "Notes" } }
       ]
@@ -116,14 +166,29 @@ interface Setup {
 }
 
 async function setup(written: Journey = journey()): Promise<Setup> {
-  const form = new BuilderController({ initialRoot: formRoot(), componentTypes: FORM_TYPES, componentDefinitions: formDefinitions() });
-  const designer = createJourneyDesigner({ formRoot: () => form.snapshot(), locale: () => "en", formDefinitions: () => formDefinitions(), formTypes: () => form.componentTypes() });
+  const form = new BuilderController({
+    initialRoot: formRoot(),
+    componentTypes: FORM_TYPES,
+    componentDefinitions: formDefinitions()
+  });
+  const designer = createJourneyDesigner({
+    formRoot: () => form.snapshot(),
+    locale: () => "en",
+    formDefinitions: () => formDefinitions(),
+    formTypes: () => form.componentTypes()
+  });
   await designer.loadAuthoring();
   const pageIds = new Map<string, string>();
   const references = new Map<string, Record<string, unknown>>();
   const tree = designer.treeFromJourney(written, { pageIds, references, formIds: allIds(form.snapshot()) });
   const controller = new BuilderController({ componentTypes: [], initialRoot: tree });
-  const design = designer.entry({ journeyId: () => "intake", tree: () => controller.previewSnapshot(), pageIds, references, root: tree });
+  const design = designer.entry({
+    journeyId: () => "intake",
+    tree: () => controller.previewSnapshot(),
+    pageIds,
+    references,
+    root: tree
+  });
   controller.setOptions({ ...design.builderOptions, initialRoot: tree, locale: "en" });
   controller.on("change", () => design.invalidate());
   const page: { id: string | undefined } = { id: undefined };
@@ -135,7 +200,10 @@ async function setup(written: Journey = journey()): Promise<Setup> {
     journeyRevision: () => controller.changeRevision(),
     answerWord: () => builderText("journey.step.review.answer")
   });
-  const pageNode = (pageId: string): ComponentNode => (controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).find((node) => (node.configuration as { pageId?: string }).pageId === pageId)!;
+  const pageNode = (pageId: string): ComponentNode =>
+    (controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).find(
+      (node) => (node.configuration as { pageId?: string }).pageId === pageId
+    )!;
   return { form, journey: controller, step, page, pageNode };
 }
 
@@ -164,7 +232,10 @@ async function settled(renderer: DatumFormRendererElement): Promise<void> {
   await renderer.painted();
 }
 
-async function mountStep(s: Setup, pageId: string): Promise<{ canvas: DatumBuilderCanvasElement; renderer: DatumFormRendererElement; form: ShadowRoot }> {
+async function mountStep(
+  s: Setup,
+  pageId: string
+): Promise<{ canvas: DatumBuilderCanvasElement; renderer: DatumFormRendererElement; form: ShadowRoot }> {
   enterStepView(s, pageId);
   const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
   canvas.controller = s.journey;
@@ -181,9 +252,18 @@ describe("what a Check answers step lists", () => {
     const designer = createJourneyDesigner({ formRoot: () => s.form.snapshot(), locale: () => "en" });
     const real = designer.journeyFromTree(written, "intake")!;
     const pageOf = reviewPageOf(s.form.snapshot(), real);
-    expect(pageOf).toMatchObject({ fullName: "about", email: "about", address: "home", street: "home", tenure: "home", score: "home" });
+    expect(pageOf).toMatchObject({
+      fullName: "about",
+      email: "about",
+      address: "home",
+      street: "home",
+      tenure: "home",
+      score: "home"
+    });
     const mine = reviewListedIds(real, pageOf);
-    const engine = journeyReviewListed({ path: real.pages.map((page) => page.id), journey: real, pageOf }).map(({ pageId, ids }) => ({ pageId, ids }));
+    const engine = journeyReviewListed({ path: real.pages.map((page) => page.id), journey: real, pageOf }).map(
+      ({ pageId, ids }) => ({ pageId, ids })
+    );
     expect(mine).toEqual(engine);
     expect(mine).toEqual([
       { pageId: "about", ids: ["fullName", "email"] },
@@ -220,9 +300,13 @@ describe("the Check answers step on the Form canvas", () => {
     expect(review).not.toBeNull();
     const headings = [...review!.querySelectorAll("h2")].map((heading) => heading.textContent!.trim());
     expect(headings).toEqual(["About you", "Your home"]);
-    const keys = [...review!.querySelectorAll<HTMLElement>(".datum-form__review-list dt")].map((dt) => dt.textContent!.trim());
+    const keys = [...review!.querySelectorAll<HTMLElement>(".datum-form__review-list dt")].map((dt) =>
+      dt.textContent!.trim()
+    );
     expect(keys).toEqual(["Full name", "Email", "Street", "City", "Own or rent", "Score"]);
-    const values = [...review!.querySelectorAll<HTMLElement>(".datum-form__review-value")].map((dd) => dd.textContent!.trim());
+    const values = [...review!.querySelectorAll<HTMLElement>(".datum-form__review-value")].map((dd) =>
+      dd.textContent!.trim()
+    );
     expect(values).toEqual(["Answer", "Answer", "Answer", "Answer", "Own", "123"]);
     // No field of the form is on the step: only the step's own declaration.
     expect(form.querySelector('.db-node[data-component-id="fullName"]')).toBeNull();
@@ -236,7 +320,9 @@ describe("the Check answers step on the Form canvas", () => {
   it("words a row with the step's own wording and leaves the Change links out when they are off", async () => {
     const s = await setup(journey({ labels: { tenure: "Do you own or rent?" }, change: false }));
     const { form } = await mountStep(s, "check");
-    const keys = [...form.querySelectorAll<HTMLElement>("[data-journey-review] dt")].map((dt) => dt.textContent!.trim());
+    const keys = [...form.querySelectorAll<HTMLElement>("[data-journey-review] dt")].map((dt) =>
+      dt.textContent!.trim()
+    );
     expect(keys).toContain("Do you own or rent?");
     expect(form.querySelectorAll("[data-journey-review] .datum-form__review-actions a").length).toBe(0);
   });
@@ -256,7 +342,7 @@ describe("the Check answers step on the Form canvas", () => {
     const s = await setup();
     const check = s.pageNode("check").id;
     s.journey.add(JOURNEY_FIELD_TYPE, check, JOURNEY_CONTENT_SLOT, { configuration: { componentId: "notes" } });
-    const root = s.step.canvasRoot((s.page.id = check, s.journey.previewSnapshot()));
+    const root = s.step.canvasRoot(((s.page.id = check), s.journey.previewSnapshot()));
     expect(root.children![JOURNEY_CONTENT_SLOT]!.map((child) => child.id)).toEqual(["declaration"]);
     const ids = allIds(root);
     expect(new Set(ids).size).toBe(ids.length);

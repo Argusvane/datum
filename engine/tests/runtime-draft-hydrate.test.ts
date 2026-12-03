@@ -39,7 +39,9 @@ function build(extra: Record<string, unknown> = {}, deps: Partial<FormRuntimeDep
   } as FormRuntimeDependencies);
 }
 
-const bilingual = { localization: { defaultLocale: "en-CA", supportedLocales: [{ code: "en-CA" }, { code: "fr-CA" }] } };
+const bilingual = {
+  localization: { defaultLocale: "en-CA", supportedLocales: [{ code: "en-CA" }, { code: "fr-CA" }] }
+};
 const journeyed = {
   journey: {
     journeys: [
@@ -103,7 +105,9 @@ describe("a draft's bookkeeping", () => {
   it("drops a malformed touched, dirty or current step and a list entry that is no string, and keeps the answers", async () => {
     const runtime = build();
     runtime.setValue("name", "Mine");
-    await runtime.hydrateFromDraft(draft({}, { touched: 5, dirty: "name", visitedSteps: [2], completedSteps: [1, "s"], currentStep: 3 }));
+    await runtime.hydrateFromDraft(
+      draft({}, { touched: 5, dirty: "name", visitedSteps: [2], completedSteps: [1, "s"], currentStep: 3 })
+    );
     const state = runtime.state();
     expect(runtime.formValues().name).toBe("From draft");
     expect([...state.touched]).toEqual([]);
@@ -125,7 +129,9 @@ describe("a draft's bookkeeping", () => {
 
   it("keeps a journey block's good parts", async () => {
     const runtime = build(journeyed, { journey: "main" } as Partial<FormRuntimeDependencies>);
-    await runtime.hydrateFromDraft(draft({ values: { name: "Ada", city: "Paris" } }, { journey: { id: "main", page: "p2", completed: ["p1", 5] } }));
+    await runtime.hydrateFromDraft(
+      draft({ values: { name: "Ada", city: "Paris" } }, { journey: { id: "main", page: "p2", completed: ["p1", 5] } })
+    );
     expect(runtime.journeyView()?.pageId).toBe("p2");
   });
 });
@@ -138,9 +144,18 @@ describe("a draft that is no draft", () => {
     ["no state", { state: undefined }],
     ["state as a string", { state: "x" }],
     ["a state without its mode", { state: { touched: [], dirty: [], visitedSteps: [], completedSteps: [] } }],
-    ["a mode of neither kind", { state: { mode: "sideways", touched: [], dirty: [], visitedSteps: [], completedSteps: [] } }],
-    ["a state without its visited steps", { state: { mode: "wizard", currentStep: "s1", touched: [], dirty: [], completedSteps: [] } }],
-    ["completed steps that are no list", { state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: {} } }]
+    [
+      "a mode of neither kind",
+      { state: { mode: "sideways", touched: [], dirty: [], visitedSteps: [], completedSteps: [] } }
+    ],
+    [
+      "a state without its visited steps",
+      { state: { mode: "wizard", currentStep: "s1", touched: [], dirty: [], completedSteps: [] } }
+    ],
+    [
+      "completed steps that are no list",
+      { state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: {} } }
+    ]
   ] as const) {
     it(`is refused with a DraftError before anything changes (${label})`, async () => {
       const runtime = build(bilingual);

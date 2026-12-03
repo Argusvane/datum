@@ -21,11 +21,20 @@ const FORM: FormDefinition = {
 };
 
 const envelope = (locale: string): CanonicalSubmission => ({
-  versionContext: { form: { id: FORM.id, version: FORM.version }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
+  versionContext: {
+    form: { id: FORM.id, version: FORM.version },
+    client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
+  },
   submission: { locale, values: { city: "ott" } }
 });
 
-const LOCALIZED = [{ value: "ott", label: { default: "Ottawa", locales: { fr: "Ottawa (fr)" } }, description: { default: "Capital", locales: { fr: "Capitale" } } }];
+const LOCALIZED = [
+  {
+    value: "ott",
+    label: { default: "Ottawa", locales: { fr: "Ottawa (fr)" } },
+    description: { default: "Capital", locales: { fr: "Capitale" } }
+  }
+];
 
 async function run(source: "registered" | "provider", locale: string) {
   const sent: WasmSubmissionContext[] = [];
@@ -35,17 +44,25 @@ async function run(source: "registered" | "provider", locale: string) {
     validator: { id: "spy", validate: (context) => (sent.push(context), inner.validate(context)) },
     ...(source === "provider" ? { optionSnapshot: () => ({ cities: LOCALIZED as never }) } : {})
   });
-  await service.register(FORM, source === "registered" ? { validation: { unknownFields: "strip", optionSnapshot: { cities: LOCALIZED as never } } } : undefined);
+  await service.register(
+    FORM,
+    source === "registered"
+      ? { validation: { unknownFields: "strip", optionSnapshot: { cities: LOCALIZED as never } } }
+      : undefined
+  );
   const verdict = await service.validate({ document: envelope(locale) });
   return { verdict, sent: sent[0]?.optionSnapshot };
 }
 
 describe("option snapshot with localized labels", () => {
-  it.each(["registered", "provider"] as const)("a %s snapshot is judged by value and sent with plain labels in the submit locale", async (source) => {
-    const fr = await run(source, "fr");
-    expect(fr.verdict.accepted).toBe(true);
-    expect(fr.sent).toEqual({ cities: [{ value: "ott", label: "Ottawa (fr)", description: "Capitale" }] });
-    const en = await run(source, "en");
-    expect(en.sent).toEqual({ cities: [{ value: "ott", label: "Ottawa", description: "Capital" }] });
-  });
+  it.each(["registered", "provider"] as const)(
+    "a %s snapshot is judged by value and sent with plain labels in the submit locale",
+    async (source) => {
+      const fr = await run(source, "fr");
+      expect(fr.verdict.accepted).toBe(true);
+      expect(fr.sent).toEqual({ cities: [{ value: "ott", label: "Ottawa (fr)", description: "Capitale" }] });
+      const en = await run(source, "en");
+      expect(en.sent).toEqual({ cities: [{ value: "ott", label: "Ottawa", description: "Capital" }] });
+    }
+  );
 });

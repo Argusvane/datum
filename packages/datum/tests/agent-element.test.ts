@@ -14,7 +14,8 @@ vi.mock("../src/agent-loader.js", async (original) => {
   const real = await original<typeof import("../src/agent-loader.js")>();
   // While `attachThrows` > 0 the chunk arrives but its attach throws (a host, registerForm or
   // catalogue failure), which the element must report and forget the way it does a failed load.
-  const failing = <A extends unknown[], R>(attach: (...args: A) => R) =>
+  const failing =
+    <A extends unknown[], R>(attach: (...args: A) => R) =>
     (...args: A): R => {
       if (loads.attachThrows > 0) {
         loads.attachThrows -= 1;
@@ -96,7 +97,9 @@ function mountForm(attributes: Record<string, string>, setup?: (element: DatumFo
   const errors: Mounted["errors"] = [];
   const toolsEvents: DatumAgentToolsDetail[] = [];
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail));
-  element.addEventListener("datum-agent-tools", (event) => toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail));
+  element.addEventListener("datum-agent-tools", (event) =>
+    toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail)
+  );
   // Under the definition default a form with no agentTools is sealed; this helper keeps the live tools that the cases below expect.
   element.setAttribute("agent-access", "always");
   for (const [name, value] of Object.entries(attributes)) {
@@ -108,12 +111,18 @@ function mountForm(attributes: Record<string, string>, setup?: (element: DatumFo
   return { element, errors, toolsEvents };
 }
 
-async function mountBuilder(attributes: Record<string, string>): Promise<{ element: DatumFormBuilderElement; toolsEvents: DatumAgentToolsDetail[]; errors: Array<{ message: string; cause?: unknown }> }> {
+async function mountBuilder(attributes: Record<string, string>): Promise<{
+  element: DatumFormBuilderElement;
+  toolsEvents: DatumAgentToolsDetail[];
+  errors: Array<{ message: string; cause?: unknown }>;
+}> {
   const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
   const toolsEvents: DatumAgentToolsDetail[] = [];
   const errors: Array<{ message: string; cause?: unknown }> = [];
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail));
-  element.addEventListener("datum-agent-tools", (event) => toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail));
+  element.addEventListener("datum-agent-tools", (event) =>
+    toolsEvents.push((event as CustomEvent<DatumAgentToolsDetail>).detail)
+  );
   // The PDF and Journeys sides left out, whatever else the list names.
   element.setAttribute("features", "-pdf -journeys");
   for (const [name, value] of Object.entries(attributes)) {
@@ -142,7 +151,7 @@ function refused(result: AgentToolResult): Row {
 }
 
 describe("the agent token on <datum-form>", () => {
-  it("features=\"all agent\" loads the chunk once per element; the absent default and all alone load nothing and create no controller", async () => {
+  it('features="all agent" loads the chunk once per element; the absent default and all alone load nothing and create no controller', async () => {
     const plain = mountForm({});
     const all = mountForm({ features: "all" });
     await plain.element.ready;
@@ -168,8 +177,12 @@ describe("the agent token on <datum-form>", () => {
     const all = mountForm({ features: "all" });
     await plain.element.ready;
     await all.element.ready;
-    await expect(plain.element.agentTools()).rejects.toThrow(/agentTools\(\) is not available: the features list of this <datum-form> does not include "agent"/);
-    await expect(all.element.executeAgentTool("describe_form", {})).rejects.toThrow(/executeAgentTool\(\) is not available.*"agent"/);
+    await expect(plain.element.agentTools()).rejects.toThrow(
+      /agentTools\(\) is not available: the features list of this <datum-form> does not include "agent"/
+    );
+    await expect(all.element.executeAgentTool("describe_form", {})).rejects.toThrow(
+      /executeAgentTool\(\) is not available.*"agent"/
+    );
     expect(loads.agent).toBe(0);
   });
 
@@ -194,7 +207,22 @@ describe("the agent token on <datum-form>", () => {
     await element.ready;
     const tools = await element.agentTools();
     const names = tools.map((tool) => tool.name).sort();
-    expect(names).toEqual(["begin_session", "check", "describe_form", "download_pdf", "drafts", "edit_rows", "end_session", "get_answers", "get_options", "navigate", "set_answers", "set_locale", "submit", "undo_agent_changes"]);
+    expect(names).toEqual([
+      "begin_session",
+      "check",
+      "describe_form",
+      "download_pdf",
+      "drafts",
+      "edit_rows",
+      "end_session",
+      "get_answers",
+      "get_options",
+      "navigate",
+      "set_answers",
+      "set_locale",
+      "submit",
+      "undo_agent_changes"
+    ]);
     const registrar = agentRegistrarFor(document);
     const through = ok(await element.executeAgentTool("describe_form", {}));
     const direct = ok(await registrar.execute("describe_form", {}));
@@ -205,7 +233,14 @@ describe("the agent token on <datum-form>", () => {
     const bad = refused(await element.executeAgentTool("set_answers", { answers: "nope" }));
     expect(bad.code).toBe("bad-input");
     await until(() => toolsEvents.length > 0);
-    expect(toolsEvents[0]).toEqual({ registered: false, reason: "no-api", tools: [], target: "form", handle: through.form, access: "live" });
+    expect(toolsEvents[0]).toEqual({
+      registered: false,
+      reason: "no-api",
+      tools: [],
+      target: "form",
+      handle: through.form,
+      access: "live"
+    });
   });
 
   it("a fake ModelContext installed before mounting sees the tools, and loses them synchronously when the form leaves the page", async () => {
@@ -227,7 +262,13 @@ describe("the agent token on <datum-form>", () => {
 
       element.remove();
       expect(mc.names()).toEqual([]);
-      expect(toolsEvents.at(-1)).toEqual({ registered: false, tools: [], target: "form", handle: registered.handle, access: "off" });
+      expect(toolsEvents.at(-1)).toEqual({
+        registered: false,
+        tools: [],
+        target: "form",
+        handle: registered.handle,
+        access: "off"
+      });
       await expect(element.agentTools()).rejects.toThrow(/to be on the page/);
     } finally {
       restore();
@@ -273,7 +314,9 @@ describe("the agent token on <datum-form>", () => {
     await second.element.ready;
     const required = refused(await first.element.executeAgentTool("get_answers", {}));
     expect(required.code).toBe("form-required");
-    expect(((required.details as Row).forms as Row[]).map((summary) => summary.form)).toEqual(expect.arrayContaining(["agent-two-a", "agent-two-b"]));
+    expect(((required.details as Row).forms as Row[]).map((summary) => summary.form)).toEqual(
+      expect.arrayContaining(["agent-two-a", "agent-two-b"])
+    );
     const listing = ok(await second.element.executeAgentTool("describe_form", {}));
     expect("revision" in listing).toBe(false);
     expect(listing.forms).toEqual([
@@ -337,7 +380,10 @@ describe("the agent token on <datum-form>", () => {
 
       // Another target changing the page's tools is heard too: with a builder registered, the
       // form leaving drops the renderer's tools, and the builder's listeners are told.
-      const { element: builder, toolsEvents: builderEvents } = await mountBuilder({ features: "all agent", id: "agent-follow-builder" });
+      const { element: builder, toolsEvents: builderEvents } = await mountBuilder({
+        features: "all agent",
+        id: "agent-follow-builder"
+      });
       await builder.agentTools();
       await until(() => builderEvents.some((detail) => detail.registered));
       expect(builderEvents.at(-1)!.tools).toContain("describe_form");
@@ -361,10 +407,17 @@ describe("the agent token on <datum-form-builder>", () => {
     expect(names.filter((name) => name === "begin_session")).toHaveLength(1);
     expect(names.filter((name) => name === "end_session")).toHaveLength(1);
     // The builder's own catalogue, in BUILDER_AGENT_TOOL_NAMES order, beside the pair.
-    expect(names.filter((name) => name !== "begin_session" && name !== "end_session")).toEqual([...BUILDER_AGENT_TOOL_NAMES]);
+    expect(names.filter((name) => name !== "begin_session" && name !== "end_session")).toEqual([
+      ...BUILDER_AGENT_TOOL_NAMES
+    ]);
     expect(BUILDER_AGENT_TOOL_NAMES).toHaveLength(24);
     await until(() => toolsEvents.length > 0);
-    expect(toolsEvents[0]).toMatchObject({ target: "builder", handle: "agent-builder-solo", registered: false, reason: "no-api" });
+    expect(toolsEvents[0]).toMatchObject({
+      target: "builder",
+      handle: "agent-builder-solo",
+      registered: false,
+      reason: "no-api"
+    });
     // The element's host locks the shell (inert + banner), so the session reports locked: true.
     const begun = ok(await element.executeAgentTool("begin_session", { purpose: "Tidy the form" }));
     expect(begun).toMatchObject({ builder: "agent-builder-solo", locked: true });
@@ -415,14 +468,22 @@ describe("the agent token on <datum-form-builder>", () => {
     expect(element.controller).toBe(controller);
     expect(agentAbortOf(element)).toBeUndefined();
     expect(toolsEvents.length).toBeGreaterThan(before);
-    expect(toolsEvents.at(-1)).toEqual({ registered: false, tools: [], target: "builder", handle: "agent-builder-toggle", access: "off" });
+    expect(toolsEvents.at(-1)).toEqual({
+      registered: false,
+      tools: [],
+      target: "builder",
+      handle: "agent-builder-toggle",
+      access: "off"
+    });
     await expect(element.agentTools()).rejects.toThrow(/"agent"/);
     expect(loads.agent).toBe(1);
   });
 
   it("rejects agentTools() without the token and loads nothing", async () => {
     const { element } = await mountBuilder({ features: "all" });
-    await expect(element.agentTools()).rejects.toThrow(/agentTools\(\) is not available: the features list of this <datum-form-builder> does not include "agent"/);
+    await expect(element.agentTools()).rejects.toThrow(
+      /agentTools\(\) is not available: the features list of this <datum-form-builder> does not include "agent"/
+    );
     expect(loads.agent).toBe(0);
     expect(agentAbortOf(element)).toBeUndefined();
   });

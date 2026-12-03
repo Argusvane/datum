@@ -59,7 +59,10 @@ function root(): ComponentNode {
 }
 
 /** about -> residence (resident) | overseas (not resident) -> details. */
-function journeyWith(pages: { overseas?: Partial<JourneyPage>; details?: Partial<JourneyPage> } = {}, overrides: Partial<Journey> = {}): Journey {
+function journeyWith(
+  pages: { overseas?: Partial<JourneyPage>; details?: Partial<JourneyPage> } = {},
+  overrides: Partial<Journey> = {}
+): Journey {
   return {
     id: "apply",
     pages: [
@@ -84,7 +87,8 @@ function definition(journey: Journey): FormDefinition {
   };
 }
 
-const serverPage = (validation: NonNullable<JourneyPage["validation"]> = { server: true }): Journey => journeyWith({ overseas: { validation } });
+const serverPage = (validation: NonNullable<JourneyPage["validation"]> = { server: true }): Journey =>
+  journeyWith({ overseas: { validation } });
 
 function makeRuntime(
   journey: Journey,
@@ -124,7 +128,11 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reje
 }
 
 /** A validator that records what it is asked and answers from `reply`. */
-function recording(reply: (request: JourneyValidationRequest) => JourneyValidationResponse | Promise<JourneyValidationResponse> = () => ({ errors: [] })): {
+function recording(
+  reply: (
+    request: JourneyValidationRequest
+  ) => JourneyValidationResponse | Promise<JourneyValidationResponse> = () => ({ errors: [] })
+): {
   validator: JourneyServerValidator;
   requests: JourneyValidationRequest[];
 } {
@@ -173,13 +181,19 @@ describe("journey server checks: the envelope handed beside the request", () => 
       documents.push(call?.document);
       return { errors: [] };
     };
-    const runtime = makeRuntime(serverPage(), { journeyServerValidator: validator, submissionVersionContext: envelope });
+    const runtime = makeRuntime(serverPage(), {
+      journeyServerValidator: validator,
+      submissionVersionContext: envelope
+    });
     runtime.setLocale("fr");
     await toOverseas(runtime);
     expect((await runtime.nextPage()).ok).toBe(true);
     expect(documents).toEqual([
       {
-        versionContext: { form: { id: "eligibility", version: "4" }, client: { ...envelope.client, components: {}, plugins: {} } },
+        versionContext: {
+          form: { id: "eligibility", version: "4" },
+          client: { ...envelope.client, components: {}, plugins: {} }
+        },
         submission: { locale: "fr", values: { age: "30", "abroad.nation": "FR" }, journey: { id: "apply" } }
       }
     ]);
@@ -196,7 +210,10 @@ describe("journey server checks: the envelope handed beside the request", () => 
       documents.push(call?.document);
       return { errors: [] };
     };
-    const runtime = makeRuntime(journeyWith({}, { validation: { end: "server" } }), { journeyServerValidator: validator, submissionVersionContext: envelope });
+    const runtime = makeRuntime(journeyWith({}, { validation: { end: "server" } }), {
+      journeyServerValidator: validator,
+      submissionVersionContext: envelope
+    });
     await toDetails(runtime);
     const result = await runtime.submit("submit", envelope);
     expect(result.accepted).toBe(true);
@@ -327,7 +344,15 @@ describe("journey server checks: a page's, on Continue", () => {
       validate: (context) => ({
         errors:
           context.values["abroad.nation"] === "FR"
-            ? [{ code: "hint.check-spelling", componentId: "country", stage: "hints", source: "client", severity: "warning" }]
+            ? [
+                {
+                  code: "hint.check-spelling",
+                  componentId: "country",
+                  stage: "hints",
+                  source: "client",
+                  severity: "warning"
+                }
+              ]
             : []
       })
     };
@@ -345,7 +370,9 @@ describe("journey server checks: a page's, on Continue", () => {
     runtime.setErrors([{ code: "host.note", componentId: "notes", severity: "warning" }]);
 
     expect(await runtime.nextPage()).toEqual({ ok: false, pageId: "overseas", reason: "server" });
-    expect(runtime.errors().map((error) => [error.componentId, error.code, error.stage, error.source, error.severity])).toEqual([
+    expect(
+      runtime.errors().map((error) => [error.componentId, error.code, error.stage, error.source, error.severity])
+    ).toEqual([
       ["notes", "host.note", "host", "server", "warning"],
       ["country", "hint.check-spelling", "hints", "client", "warning"],
       ["country", "server.unknown-country", "journey-server", "server", undefined],
@@ -431,7 +458,9 @@ describe("journey server checks: a page's, on Continue", () => {
     answer = () => Promise.reject(httpError(503));
     expect((await runtime.nextPage()).reason).toBe("server-unavailable");
     expect(completed.at(-1)).toMatchObject({ outcome: "unavailable", reason: "server-error", status: 503 });
-    expect(runtime.errors().map((entry) => entry.parameters)).toEqual([{ scope: "page", pageId: "overseas", reason: "server-error", status: 503 }]);
+    expect(runtime.errors().map((entry) => entry.parameters)).toEqual([
+      { scope: "page", pageId: "overseas", reason: "server-error", status: 503 }
+    ]);
 
     // Something that is not a verdict.
     for (const reply of [{}, { errors: "none" }, { errors: [{ message: "no code" }] }, null]) {
@@ -531,12 +560,14 @@ describe("journey server checks: a page's, on Continue", () => {
       expect(moved.ok).toBe(false);
       expect(completed.at(-1)).toMatchObject({ outcome: "unavailable", reason: "server-error", status });
       expect(completed.at(-1)).not.toHaveProperty("proceeded");
-      expect(runtime.errors().map((entry) => [entry.code, entry.parameters?.reason, entry.parameters?.status])).toEqual([
-        ["journey.server-unavailable", "server-error", status]
-      ]);
+      expect(runtime.errors().map((entry) => [entry.code, entry.parameters?.reason, entry.parameters?.status])).toEqual(
+        [["journey.server-unavailable", "server-error", status]]
+      );
     }
 
-    const carryOn = makeRuntime(serverPage({ server: true, onUnavailable: "continue" }), { journeyServerValidator: () => Promise.reject(httpError(403)) });
+    const carryOn = makeRuntime(serverPage({ server: true, onUnavailable: "continue" }), {
+      journeyServerValidator: () => Promise.reject(httpError(403))
+    });
     const completed = recordEvents(carryOn, FormEventType.JOURNEY_CHECK_COMPLETED);
     await toOverseas(carryOn);
     expect(await carryOn.nextPage()).toEqual({ ok: true, pageId: "details" });
@@ -651,7 +682,8 @@ describe("journey server checks: what a server said stays said", () => {
 });
 
 describe("journey server checks: the journey's, at its end", () => {
-  const endJourney = (validation: Journey["validation"] = { end: "server" }): Journey => journeyWith({}, { validation });
+  const endJourney = (validation: Journey["validation"] = { end: "server" }): Journey =>
+    journeyWith({}, { validation });
 
   it("runs after the sandbox, over the values the envelope carries, before the envelope is signed", async () => {
     const order: string[] = [];
@@ -680,7 +712,12 @@ describe("journey server checks: the journey's, at its end", () => {
         }
       ]
     };
-    const runtime = makeRuntime(endJourney(), { journeyServerValidator: validator, wasmValidationHost: wasm, signingProvider: signer, hooks });
+    const runtime = makeRuntime(endJourney(), {
+      journeyServerValidator: validator,
+      wasmValidationHost: wasm,
+      signingProvider: signer,
+      hooks
+    });
     runtime.setValue("abroad.nation", "FR"); // Off the path once resident: never sent.
     await toDetails(runtime);
 
@@ -701,16 +738,26 @@ describe("journey server checks: the journey's, at its end", () => {
   });
 
   it("moves a refusal to the earliest page holding it, and is never answered from memory", async () => {
-    const { validator, requests } = recording(() => ({ errors: [{ code: "server.province-closed", componentId: "province" }] }));
+    const { validator, requests } = recording(() => ({
+      errors: [{ code: "server.province-closed", componentId: "province" }]
+    }));
     const runtime = makeRuntime(endJourney(), { journeyServerValidator: validator });
     const failed = recordEvents(runtime, FormEventType.SUBMISSION_FAILED);
     await toDetails(runtime);
 
     const refused = await runtime.submit("submit", envelope);
     expect(refused.accepted).toBe(false);
-    expect(refused.errors.map((error) => [error.componentId, error.code, error.stage])).toEqual([["province", "server.province-closed", "journey-server"]]);
+    expect(refused.errors.map((error) => [error.componentId, error.code, error.stage])).toEqual([
+      ["province", "server.province-closed", "journey-server"]
+    ]);
     expect(runtime.journeyView()?.pageId).toBe("residence");
-    expect(failed.at(-1)).toEqual({ modeId: "submit", blockingErrorCount: 1, source: "journey-server", scope: "journey", outcome: "invalid" });
+    expect(failed.at(-1)).toEqual({
+      modeId: "submit",
+      blockingErrorCount: 1,
+      source: "journey-server",
+      scope: "journey",
+      outcome: "invalid"
+    });
 
     // Its error stands on the page until the answer changes.
     expect((await runtime.nextPage()).reason).toBe("validation");
@@ -744,7 +791,9 @@ describe("journey server checks: the journey's, at its end", () => {
     expect((await carryOn.submit("submit", envelope)).accepted).toBe(true);
 
     const warned = makeRuntime(endJourney(), {
-      journeyServerValidator: async () => ({ errors: [{ code: "server.note", componentId: "notes", severity: "warning" }] })
+      journeyServerValidator: async () => ({
+        errors: [{ code: "server.note", componentId: "notes", severity: "warning" }]
+      })
     });
     await toDetails(warned);
     expect((await warned.submit("submit", envelope)).accepted).toBe(true);
@@ -764,7 +813,9 @@ describe("journey server checks: the journey's, at its end", () => {
     const unwired = makeRuntime(endJourney());
     await toDetails(unwired);
     const refused = await unwired.submit("submit", envelope);
-    expect(refused.errors.map((entry) => [entry.code, entry.parameters?.reason])).toEqual([["journey.server-unavailable", "missing"]]);
+    expect(refused.errors.map((entry) => [entry.code, entry.parameters?.reason])).toEqual([
+      ["journey.server-unavailable", "missing"]
+    ]);
     expect(error).toHaveBeenCalledTimes(1);
 
     // A download keeps the person's answers offline.
@@ -788,14 +839,20 @@ describe("journey server checks: the journey's, at its end", () => {
   it("checks a final page that asks for the server in its Continue's place, kept to the page", async () => {
     let reply: JourneyValidationResponse = { errors: [{ code: "server.notes", componentId: "notes" }] };
     const { validator, requests } = recording(() => reply);
-    const runtime = makeRuntime(journeyWith({ details: { validation: { server: true } } }), { journeyServerValidator: validator });
+    const runtime = makeRuntime(journeyWith({ details: { validation: { server: true } } }), {
+      journeyServerValidator: validator
+    });
     const started = recordEvents(runtime, FormEventType.JOURNEY_CHECK_STARTED);
     await toDetails(runtime);
 
     const refused = await runtime.submit("submit", envelope);
     expect(refused.accepted).toBe(false);
     expect(refused.errors.map((error) => [error.componentId, error.code])).toEqual([["notes", "server.notes"]]);
-    expect(requests[0]).toMatchObject({ scope: "page", pageId: "details", values: { age: "30", resident: true, province: "ON", notes: "none" } });
+    expect(requests[0]).toMatchObject({
+      scope: "page",
+      pageId: "details",
+      values: { age: "30", resident: true, province: "ON", notes: "none" }
+    });
     expect(started[0]).toMatchObject({ scope: "page", pageId: "details" });
 
     // Another page's error in the reply is not the final page's to judge.
@@ -804,7 +861,9 @@ describe("journey server checks: the journey's, at its end", () => {
     expect((await runtime.submit("submit", envelope)).accepted).toBe(true);
 
     // Deferred, the page asks nothing.
-    const deferredRuntime = makeRuntime(journeyWith({ details: { validation: { server: true, continue: "defer" } } }), { journeyServerValidator: validator });
+    const deferredRuntime = makeRuntime(journeyWith({ details: { validation: { server: true, continue: "defer" } } }), {
+      journeyServerValidator: validator
+    });
     await toDetails(deferredRuntime);
     const before = requests.length;
     expect((await deferredRuntime.submit("submit", envelope)).accepted).toBe(true);
@@ -841,7 +900,9 @@ describe("journey server checks: the journey's, at its end", () => {
 describe("journey server checks: a reply the runtime cannot read", () => {
   it("counts a page's reply whose path the form cannot place as malformed, and never leaves the check pending", async () => {
     let reply: unknown = { errors: [{ code: "bad", path: "/notes" }] };
-    const runtime = makeRuntime(serverPage(), { journeyServerValidator: async () => reply as JourneyValidationResponse });
+    const runtime = makeRuntime(serverPage(), {
+      journeyServerValidator: async () => reply as JourneyValidationResponse
+    });
     const completed = recordEvents(runtime, FormEventType.JOURNEY_CHECK_COMPLETED);
     await toOverseas(runtime);
 
@@ -849,7 +910,12 @@ describe("journey server checks: a reply the runtime cannot read", () => {
     // an unavailable server decides — and the check has ended either way.
     expect(await runtime.nextPage()).toEqual({ ok: false, pageId: "overseas", reason: "server-unavailable" });
     expect(completed).toHaveLength(1);
-    expect(completed.at(-1)).toMatchObject({ scope: "page", pageId: "overseas", outcome: "unavailable", reason: "malformed" });
+    expect(completed.at(-1)).toMatchObject({
+      scope: "page",
+      pageId: "overseas",
+      outcome: "unavailable",
+      reason: "malformed"
+    });
     expect(runtime.journeyView()?.pending).toBeUndefined();
 
     // A reply that throws as it is read: the same, not a page stuck on "Checking…".
@@ -877,7 +943,9 @@ describe("journey server checks: a reply the runtime cannot read", () => {
 
     const refused = await runtime.submit("submit", envelope);
     expect(refused.accepted).toBe(false);
-    expect(refused.errors.map((error) => [error.code, error.parameters?.reason])).toEqual([["journey.server-unavailable", "malformed"]]);
+    expect(refused.errors.map((error) => [error.code, error.parameters?.reason])).toEqual([
+      ["journey.server-unavailable", "malformed"]
+    ]);
     expect(completed.at(-1)).toMatchObject({ scope: "journey", outcome: "unavailable", reason: "malformed" });
     expect(runtime.journeyView()?.pending).toBeUndefined();
     expect(runtime.state().submission.status).toBe("rejected");
@@ -908,7 +976,12 @@ describe("journey server checks: what counts as the server's word", () => {
               id: "contact",
               type: "fieldset",
               configuration: {},
-              children: { content: [{ id: "email", type: "text", configuration: {} }, { id: "phone", type: "text", configuration: {} }] }
+              children: {
+                content: [
+                  { id: "email", type: "text", configuration: {} },
+                  { id: "phone", type: "text", configuration: {} }
+                ]
+              }
             },
             {
               id: "items",
@@ -971,10 +1044,20 @@ describe("journey server checks: what counts as the server's word", () => {
         errors:
           context.values["abroad.nation"] === "XX"
             ? [{ code: "country.taken", componentId: "country", stage: "remote", source: "server" }]
-            : [{ code: "country.similar", componentId: "country", stage: "remote", source: "server", severity: "warning" }]
+            : [
+                {
+                  code: "country.similar",
+                  componentId: "country",
+                  stage: "remote",
+                  source: "server",
+                  severity: "warning"
+                }
+              ]
       })
     };
-    const { validator, requests } = recording(() => ({ errors: [{ code: "server.unusual", componentId: "country", severity: "warning" }] }));
+    const { validator, requests } = recording(() => ({
+      errors: [{ code: "server.unusual", componentId: "country", severity: "warning" }]
+    }));
     const runtime = makeRuntime(serverPage(), { journeyServerValidator: validator, stages: [remote] });
     runtime.setValue("age", "30");
     expect((await runtime.nextPage()).pageId).toBe("overseas");

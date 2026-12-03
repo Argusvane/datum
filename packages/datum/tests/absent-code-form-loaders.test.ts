@@ -49,7 +49,9 @@ afterEach(() => {
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 30));
 
-async function mount(setup: (element: DatumFormElement) => void): Promise<{ element: DatumFormElement; errors: DatumErrorDetail[] }> {
+async function mount(
+  setup: (element: DatumFormElement) => void
+): Promise<{ element: DatumFormElement; errors: DatumErrorDetail[] }> {
   const element = document.createElement("datum-form") as DatumFormElement;
   const errors: DatumErrorDetail[] = [];
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<DatumErrorDetail>).detail));
@@ -119,7 +121,10 @@ describe("a PDF module that is not there", () => {
   it("a form's own PDF button leaves an inline alert for the filler (role=alert, worded by pdfUnavailable), and datum-error", async () => {
     const definition = sampleDefinition();
     definition.root.children = {
-      content: [...(definition.root.children?.content ?? []), { id: "pdfButton", type: "button", configuration: { label: "Get PDF", action: "pdf" } }]
+      content: [
+        ...(definition.root.children?.content ?? []),
+        { id: "pdfButton", type: "button", configuration: { label: "Get PDF", action: "pdf" } }
+      ]
     };
     const element = document.createElement("datum-form") as DatumFormElement;
     const errors: DatumErrorDetail[] = [];
@@ -192,7 +197,9 @@ describe("a sandbox module that is not there", () => {
     expect((errors[0]!.cause as Error).name).not.toBe("ChunkLoadError");
     // The form is still a form: it takes a value.
     element.values = { fullName: "Ada Lovelace" };
-    await until(() => [...element.renderer!.shadowRoot!.querySelectorAll("input")].some((input) => input.value === "Ada Lovelace"));
+    await until(() =>
+      [...element.renderer!.shadowRoot!.querySelectorAll("input")].some((input) => input.value === "Ada Lovelace")
+    );
     await settle();
     expect(unhandled).toEqual([]);
   });

@@ -77,7 +77,11 @@ const STALE_SOURCE = "stale";
  * the form already shows from its base language (a regional language's `fr`) is marked served
  * like the page's, so it is not asked for either.
  */
-export function exchangeTexts(host: Pick<ExchangeHost, "rowLabel" | "whereLabel" | "groupLabel">, rows: readonly LanguagesRow[], codes: readonly string[]): ExchangeText[] {
+export function exchangeTexts(
+  host: Pick<ExchangeHost, "rowLabel" | "whereLabel" | "groupLabel">,
+  rows: readonly LanguagesRow[],
+  codes: readonly string[]
+): ExchangeText[] {
   return rows
     .filter((row) => row.groupId !== "catalog")
     .map((row) => {
@@ -131,7 +135,9 @@ function config(host: ExchangeHost): LocalizationConfiguration | undefined {
 function exchangeEntries(host: ExchangeHost): LanguageEntry[] {
   const source = effectiveDefaultLocale(config(host));
   const rows = host.rows();
-  return languageEntries(config(host)).filter((entry) => entry.code !== source || rows.some((row) => Object.hasOwn(row.cells, entry.code)));
+  return languageEntries(config(host)).filter(
+    (entry) => entry.code !== source || rows.some((row) => Object.hasOwn(row.cells, entry.code))
+  );
 }
 
 // --- the shell of a dialog ------------------------------------------------------------------------
@@ -223,7 +229,10 @@ abstract class ExchangeDialog {
       this.dialog.close();
     }
     this.wrapper.remove();
-    const back = this.opener instanceof HTMLElement && this.opener.isConnected ? this.opener : this.host.root.querySelector<HTMLElement>(this.openerSelector);
+    const back =
+      this.opener instanceof HTMLElement && this.opener.isConnected
+        ? this.opener
+        : this.host.root.querySelector<HTMLElement>(this.openerSelector);
     back?.focus();
   }
 
@@ -233,7 +242,9 @@ abstract class ExchangeDialog {
     const name = active && this.body.contains(active) ? active.getAttribute("data-ex") : null;
     this.body.innerHTML = html;
     if (name) {
-      [...this.body.querySelectorAll<HTMLElement>("[data-ex]")].find((el) => el.getAttribute("data-ex") === name)?.focus();
+      [...this.body.querySelectorAll<HTMLElement>("[data-ex]")]
+        .find((el) => el.getAttribute("data-ex") === name)
+        ?.focus();
     }
   }
 
@@ -278,7 +289,11 @@ class ExportDialog extends ExchangeDialog {
   }
 
   private header(): { form: string; defaultLocale: string; exportedAt: string } {
-    return { form: this.host.formId, defaultLocale: effectiveDefaultLocale(config(this.host)), exportedAt: new Date().toISOString() };
+    return {
+      form: this.host.formId,
+      defaultLocale: effectiveDefaultLocale(config(this.host)),
+      exportedAt: new Date().toISOString()
+    };
   }
 
   /** The languages to take, in the form's order. */
@@ -309,17 +324,30 @@ class ExportDialog extends ExchangeDialog {
     const id = fileSafe(this.host.formId);
     const header = this.header();
     if (this.format === "json") {
-      return [{ name: `${id}-translations.json`, mime: FORMAT_MIME.json, content: exportJson(texts, locales, "all", header) }];
+      return [
+        { name: `${id}-translations.json`, mime: FORMAT_MIME.json, content: exportJson(texts, locales, "all", header) }
+      ];
     }
     if (this.format === "csv") {
       // The file leads with a byte-order mark so Excel opens it as UTF-8; the pasted prompt has none.
-      return [{ name: `${id}-translations.csv`, mime: FORMAT_MIME.csv, content: exportCsv(texts, locales, "all", { bom: true }) }];
+      return [
+        {
+          name: `${id}-translations.csv`,
+          mime: FORMAT_MIME.csv,
+          content: exportCsv(texts, locales, "all", { bom: true })
+        }
+      ];
     }
     // The default language's file holds only the engine's own words, whose source is English.
     return locales.map((locale) => ({
       name: `${id}-${fileSafe(locale)}.xlf`,
       mime: FORMAT_MIME.xliff,
-      content: exportXliff(texts, locale, "all", locale === header.defaultLocale ? { ...header, defaultLocale: "en" } : header)
+      content: exportXliff(
+        texts,
+        locale,
+        "all",
+        locale === header.defaultLocale ? { ...header, defaultLocale: "en" } : header
+      )
     }));
   }
 
@@ -336,23 +364,32 @@ class ExportDialog extends ExchangeDialog {
     const none = codes.length === 0;
     const formats = (["json", "csv", "xliff"] as const)
       .map(
-        (format) => `<label class="ex-choice"><input type="radio" name="format" value="${format}" data-ex="format-${format}" data-exchange-format="${format}"${this.format === format ? " checked" : ""}>
+        (
+          format
+        ) => `<label class="ex-choice"><input type="radio" name="format" value="${format}" data-ex="format-${format}" data-exchange-format="${format}"${this.format === format ? " checked" : ""}>
           <span>${esc(this.w(`languages.exchange.format.${format}` as ExchangeKey))}</span></label>`
       )
       .join("");
     const scopes = [
       `<option value="all">${esc(this.w("languages.exchange.scope.all"))}</option>`,
       `<option value="needs">${esc(this.w("languages.exchange.scope.needs"))}</option>`,
-      ...groups.map((group) => `<option value="group:${group.id}">${esc(this.w("languages.exchange.scope.group", { group: this.host.groupLabel(group.id) }))}</option>`)
+      ...groups.map(
+        (group) =>
+          `<option value="group:${group.id}">${esc(this.w("languages.exchange.scope.group", { group: this.host.groupLabel(group.id) }))}</option>`
+      )
     ]
-      .map((option) => (option.includes(`value="${this.scope}"`) ? option.replace("<option ", "<option selected ") : option))
+      .map((option) =>
+        option.includes(`value="${this.scope}"`) ? option.replace("<option ", "<option selected ") : option
+      )
       .join("");
     const languages = none
       ? `<p class="ex-note" data-exchange-no-languages>${esc(this.w("languages.exchange.languages.none"))}</p>`
       : `<fieldset class="ex-set"><legend>${esc(this.w("languages.exchange.languages.label"))}</legend>
           ${entries
             .map(
-              (entry) => `<label class="ex-choice"><input type="checkbox" data-ex="language-${esc(entry.code)}" data-exchange-language="${esc(entry.code)}"${this.chosen.has(entry.code) ? " checked" : ""}>
+              (
+                entry
+              ) => `<label class="ex-choice"><input type="checkbox" data-ex="language-${esc(entry.code)}" data-exchange-language="${esc(entry.code)}"${this.chosen.has(entry.code) ? " checked" : ""}>
                 <span>${esc(entry.label)} <code>${esc(entry.code)}</code></span></label>`
             )
             .join("")}
@@ -365,7 +402,10 @@ class ExportDialog extends ExchangeDialog {
     const ready = !none && locales.length > 0 && count > 0;
     const links = this.links.length
       ? `<ul class="ex-links" aria-label="${esc(this.w("languages.exchange.links.label"))}" data-exchange-links>${this.links
-          .map((link) => `<li><a href="${esc(link.url)}" download="${esc(link.name)}" data-ex="link-${esc(link.name)}" data-exchange-link>${esc(link.name)}</a></li>`)
+          .map(
+            (link) =>
+              `<li><a href="${esc(link.url)}" download="${esc(link.name)}" data-ex="link-${esc(link.name)}" data-exchange-link>${esc(link.name)}</a></li>`
+          )
           .join("")}</ul>`
       : "";
     this.draw(`<h2 class="card-title" id="${this.titleId}">${esc(this.w("languages.exchange.export.title"))}</h2>
@@ -441,7 +481,10 @@ class ExportDialog extends ExchangeDialog {
     const files = this.files();
     this.revokeLinks();
     if (files.length > 1) {
-      this.links = files.map((file) => ({ name: file.name, url: URL.createObjectURL(new Blob([file.content], { type: file.mime })) }));
+      this.links = files.map((file) => ({
+        name: file.name,
+        url: URL.createObjectURL(new Blob([file.content], { type: file.mime }))
+      }));
       this.paint();
       this.dialog.querySelector<HTMLElement>("[data-exchange-link]")?.focus();
       this.announce(this.w("languages.exchange.say.prepared", { count: files.length }));
@@ -529,7 +572,15 @@ function decodeUtf8(bytes: ArrayBuffer): string | undefined {
 
 /** A preview with no rows and one problem: a file refused before anything of it is read as a table. */
 function refusedPreview(name: string, code: ImportProblem["code"]): ImportPreview {
-  return { name, rows: [], newLocales: [], unknownCount: 0, noTargetCount: 0, counts: { new: 0, changed: 0, unchanged: 0, unknown: 0, skipped: 0, stale: 0 }, problems: [{ code }] };
+  return {
+    name,
+    rows: [],
+    newLocales: [],
+    unknownCount: 0,
+    noTargetCount: 0,
+    counts: { new: 0, changed: 0, unchanged: 0, unknown: 0, skipped: 0, stale: 0 },
+    problems: [{ code }]
+  };
 }
 
 class ImportDialog extends ExchangeDialog {
@@ -563,7 +614,9 @@ class ImportDialog extends ExchangeDialog {
     // A broken XLIFF that knows which unit it broke in says so; one that does not keeps the plain sentence.
     const code = problem.code === "malformedXml" && problem.detail !== undefined ? "malformedXmlUnit" : problem.code;
     const message = this.w(`languages.exchange.problem.${code}` as ExchangeKey, { detail: problem.detail ?? "" });
-    return problem.row === undefined ? message : this.w("languages.exchange.problem.row", { row: problem.row, message });
+    return problem.row === undefined
+      ? message
+      : this.w("languages.exchange.problem.row", { row: problem.row, message });
   }
 
   private rowStatus(row: ImportRow, added: ReadonlySet<string>): string {
@@ -612,11 +665,20 @@ class ImportDialog extends ExchangeDialog {
     // Only what applying would touch is counted: a new language left unticked takes its rows out.
     const figures = countsFor(preview, [...added]);
     const counts = (["new", "changed", "unchanged", "unknown"] as const)
-      .map((name) => `<li data-exchange-count="${name}"><span>${esc(this.w(`languages.exchange.counts.${name}` as ExchangeKey))}</span> <strong>${figures[name]}</strong></li>`)
+      .map(
+        (name) =>
+          `<li data-exchange-count="${name}"><span>${esc(this.w(`languages.exchange.counts.${name}` as ExchangeKey))}</span> <strong>${figures[name]}</strong></li>`
+      )
       .join("");
     const stale = `<li data-exchange-count="stale"><span>${esc(this.w("languages.exchange.counts.stale"))}</span> <strong>${figures.stale}</strong></li>`;
-    const skipped = figures.skipped > 0 ? `<li data-exchange-count="skipped"><span>${esc(this.w("languages.exchange.counts.skipped"))}</span> <strong>${figures.skipped}</strong></li>` : "";
-    const noTarget = preview.noTargetCount > 0 ? `<li data-exchange-count="noTarget"><span>${esc(this.w("languages.exchange.counts.noTarget"))}</span> <strong>${preview.noTargetCount}</strong></li>` : "";
+    const skipped =
+      figures.skipped > 0
+        ? `<li data-exchange-count="skipped"><span>${esc(this.w("languages.exchange.counts.skipped"))}</span> <strong>${figures.skipped}</strong></li>`
+        : "";
+    const noTarget =
+      preview.noTargetCount > 0
+        ? `<li data-exchange-count="noTarget"><span>${esc(this.w("languages.exchange.counts.noTarget"))}</span> <strong>${preview.noTargetCount}</strong></li>`
+        : "";
     const problems = preview.problems.length
       ? `<section class="ex-set" aria-labelledby="${this.titleId}-problems" data-exchange-problems>
           <h3 class="card-heading" id="${this.titleId}-problems">${esc(this.w("languages.exchange.problems.title"))}</h3>
@@ -630,7 +692,9 @@ class ImportDialog extends ExchangeDialog {
       ? `<fieldset class="ex-set" data-exchange-new-locales><legend>${esc(this.w("languages.exchange.newLocales.title"))}</legend>
           ${preview.newLocales
             .map(
-              (code) => `<label class="ex-choice"><input type="checkbox" data-ex="add-${esc(code)}" data-exchange-add="${esc(code)}"${this.ticked.has(code) ? " checked" : ""}>
+              (
+                code
+              ) => `<label class="ex-choice"><input type="checkbox" data-ex="add-${esc(code)}" data-exchange-add="${esc(code)}"${this.ticked.has(code) ? " checked" : ""}>
                 <span>${esc(this.w("languages.exchange.newLocales.add", { code }))}</span></label>`
             )
             .join("")}
@@ -639,11 +703,15 @@ class ImportDialog extends ExchangeDialog {
       : "";
     const modes = (["replace", "fill"] as const)
       .map(
-        (mode) => `<label class="ex-choice"><input type="radio" name="mode" value="${mode}" data-ex="mode-${mode}" data-exchange-mode="${mode}"${this.mode === mode ? " checked" : ""}>
+        (
+          mode
+        ) => `<label class="ex-choice"><input type="radio" name="mode" value="${mode}" data-ex="mode-${mode}" data-exchange-mode="${mode}"${this.mode === mode ? " checked" : ""}>
           <span>${esc(this.w(`languages.exchange.mode.${mode}` as ExchangeKey))}</span></label>`
       )
       .join("");
-    const labels = new Map(this.host.rows().map((row) => [rowKey(row.address), `${this.host.whereLabel(row)} · ${this.host.rowLabel(row)}`]));
+    const labels = new Map(
+      this.host.rows().map((row) => [rowKey(row.address), `${this.host.whereLabel(row)} · ${this.host.rowLabel(row)}`])
+    );
     const shown = preview.rows.slice(0, TABLE_ROWS);
     const table = `<div class="ex-table-wrap"><table data-exchange-table>
         <caption class="sr-only">${esc(this.w("languages.exchange.table.caption"))}</caption>
@@ -712,7 +780,8 @@ class ImportDialog extends ExchangeDialog {
    */
   private wireDrop(): void {
     const zone = (): HTMLElement | null => this.dialog.querySelector("[data-exchange-drop]");
-    const carriesFiles = (event: Event): boolean => Array.from((event as DragEvent).dataTransfer?.types ?? []).includes("Files");
+    const carriesFiles = (event: Event): boolean =>
+      Array.from((event as DragEvent).dataTransfer?.types ?? []).includes("Files");
     this.dialog.addEventListener("dragover", (event) => {
       if (!carriesFiles(event)) {
         return;
@@ -781,7 +850,10 @@ class ImportDialog extends ExchangeDialog {
     } else {
       const config = this.host.controller.localization();
       const texts = exchangeTexts(this.host, this.host.rows(), this.codes());
-      this.preview = previewImport({ name: file.name, text }, texts, this.codes(), { mode: this.mode, defaultLocale: effectiveDefaultLocale(config) });
+      this.preview = previewImport({ name: file.name, text }, texts, this.codes(), {
+        mode: this.mode,
+        defaultLocale: effectiveDefaultLocale(config)
+      });
     }
     this.reading = false;
     this.paint();
@@ -818,7 +890,12 @@ class ImportDialog extends ExchangeDialog {
       }
       probe = withLanguageAdded(probe, code, "");
     }
-    const written = controller.setTranslations(edits, { addLocales: added.map((code, index) => ({ code, ...(index === 0 && sourceLocale !== undefined ? { sourceLocale } : {}) })) });
+    const written = controller.setTranslations(edits, {
+      addLocales: added.map((code, index) => ({
+        code,
+        ...(index === 0 && sourceLocale !== undefined ? { sourceLocale } : {})
+      }))
+    });
     this.close();
     this.host.say(this.w("languages.exchange.say.imported", { count: written }));
   }

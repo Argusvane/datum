@@ -11,7 +11,16 @@ import {
   type DrawingSupport
 } from "../../registry/capabilities/drawing-capabilities.js";
 import { baseTypeOf, containerBaseOf, kindOf, type FieldKind } from "../../registry/kinds.js";
-import type { Adapter, AdapterBase, AdapterBehaviour, AdapterEntry, AdapterKind, FieldAdapter, GridAdapter, GridLayout } from "./contract-adapters.js";
+import type {
+  Adapter,
+  AdapterBase,
+  AdapterBehaviour,
+  AdapterEntry,
+  AdapterKind,
+  FieldAdapter,
+  GridAdapter,
+  GridLayout
+} from "./contract-adapters.js";
 import type { LiveBinding } from "./contract-binding.js";
 import type { FieldState, TextFieldState } from "./contract-state.js";
 
@@ -24,7 +33,10 @@ export const DEFAULT_BEHAVIOUR: Readonly<Required<AdapterBehaviour>> = Object.fr
 });
 
 /** The answer an adapter gives for one capability: what it says, else `none`. */
-export function capabilityOf(adapter: Pick<AdapterBase, "capabilities"> | undefined, capability: DrawingCapabilityId): DrawingSupport {
+export function capabilityOf(
+  adapter: Pick<AdapterBase, "capabilities"> | undefined,
+  capability: DrawingCapabilityId
+): DrawingSupport {
   return adapter?.capabilities?.[capability] ?? "none";
 }
 
@@ -33,7 +45,10 @@ export function capabilityOf(adapter: Pick<AdapterBase, "capabilities"> | undefi
  * registry does not ask of that kind is left out): what the builder's inspector shows, hides
  * (`none`) or notes (`degraded`).
  */
-export function capabilityAnswers(adapter: Pick<AdapterBase, "capabilities"> | undefined, kind: FieldKind): Record<DrawingCapabilityId, DrawingSupport> {
+export function capabilityAnswers(
+  adapter: Pick<AdapterBase, "capabilities"> | undefined,
+  kind: FieldKind
+): Record<DrawingCapabilityId, DrawingSupport> {
   const out = {} as Record<DrawingCapabilityId, DrawingSupport>;
   for (const capability of DRAWING_CAPABILITIES) {
     if (capability.kinds.includes(kind)) {
@@ -64,18 +79,30 @@ export interface ResolvedAdapter<A extends Adapter = Adapter> {
  * Whether an adapter's `when` holds for `state`. The renderer passes one that runs `when` as a hook,
  * so a `when` that throws is reported and counts as not holding.
  */
-export type AdapterTest = (adapter: { readonly name?: string | undefined; when(state: unknown): boolean }, state: unknown) => boolean;
+export type AdapterTest = (
+  adapter: { readonly name?: string | undefined; when(state: unknown): boolean },
+  state: unknown
+) => boolean;
 
 const holds: AdapterTest = (adapter, state) => adapter.when(state) === true;
 
 /** The adapter of `kind` to use from one entry: the first whose `when` holds, else the first without `when`. */
-function pick<A extends Adapter>(entry: AdapterEntry | undefined, kind: AdapterKind, state: unknown, test: AdapterTest): A | undefined {
+function pick<A extends Adapter>(
+  entry: AdapterEntry | undefined,
+  kind: AdapterKind,
+  state: unknown,
+  test: AdapterTest
+): A | undefined {
   if (entry === undefined) {
     return undefined;
   }
-  const list = (Array.isArray(entry) ? entry : [entry]).filter((adapter): adapter is A => adapter !== null && typeof adapter === "object" && adapter.kind === kind);
+  const list = (Array.isArray(entry) ? entry : [entry]).filter(
+    (adapter): adapter is A => adapter !== null && typeof adapter === "object" && adapter.kind === kind
+  );
   if (state !== undefined) {
-    const matched = list.find((adapter) => typeof adapter.when === "function" && test(adapter as A & { when(state: unknown): boolean }, state));
+    const matched = list.find(
+      (adapter) => typeof adapter.when === "function" && test(adapter as A & { when(state: unknown): boolean }, state)
+    );
     if (matched) {
       return matched;
     }
@@ -86,7 +113,9 @@ function pick<A extends Adapter>(entry: AdapterEntry | undefined, kind: AdapterK
 /** Own entries only: a type called `constructor` reads no prototype's. */
 function entryOf(binding: LiveBinding | undefined, type: string): AdapterEntry | undefined {
   const components = binding?.components;
-  return components !== undefined && Object.prototype.hasOwnProperty.call(components, type) ? components[type] : undefined;
+  return components !== undefined && Object.prototype.hasOwnProperty.call(components, type)
+    ? components[type]
+    : undefined;
 }
 
 /**
@@ -184,7 +213,12 @@ export function gridLayoutFor(adapter: Pick<GridAdapter, "layouts"> | undefined,
  */
 export function usedContainerCapabilities(
   kind: "group" | "collection",
-  state: { legend?: string | undefined; hideLegend?: boolean; showRowNumbers?: boolean; steps?: ReadonlyArray<{ hideLabel: boolean }> }
+  state: {
+    legend?: string | undefined;
+    hideLegend?: boolean;
+    showRowNumbers?: boolean;
+    steps?: ReadonlyArray<{ hideLabel: boolean }>;
+  }
 ): DrawingCapabilityId[] {
   const used: DrawingCapabilityId[] = [];
   const hiddenLegend = state.hideLegend === true && state.legend !== undefined && state.legend !== "";
@@ -201,7 +235,11 @@ export function usedContainerCapabilities(
  * The base a node of `kind` and `type` is looked up under: a leaf's answer base, a container's
  * container base (`gcds-tabs`, base `tabs`), each from the definition's `kinds` map.
  */
-export function lookupBaseOf(kind: AdapterKind, type: string, kinds: Readonly<Record<string, string>> | undefined): string {
+export function lookupBaseOf(
+  kind: AdapterKind,
+  type: string,
+  kinds: Readonly<Record<string, string>> | undefined
+): string {
   return kind === "field" ? baseTypeOf(type, kinds) : containerBaseOf(type, kinds);
 }
 
@@ -233,7 +271,9 @@ export function fieldCapabilitiesOf(
 }
 
 /** The drawing capabilities a field's state uses, each one the registry asks of its kind. */
-export function usedCapabilities(state: FieldState & Partial<Pick<TextFieldState, "tooltip" | "prefix" | "suffix" | "characterCount" | "placeholder">>): DrawingCapabilityId[] {
+export function usedCapabilities(
+  state: FieldState & Partial<Pick<TextFieldState, "tooltip" | "prefix" | "suffix" | "characterCount" | "placeholder">>
+): DrawingCapabilityId[] {
   const kind = state.kind;
   if (kind === undefined) {
     return [];
@@ -250,8 +290,14 @@ export function usedCapabilities(state: FieldState & Partial<Pick<TextFieldState
   add("tooltip", (state.tooltip ?? model.tooltip) !== undefined && (state.tooltip ?? model.tooltip) !== "");
   add("prefix", (state.prefix ?? model.prefix) !== undefined && (state.prefix ?? model.prefix) !== "");
   add("suffix", (state.suffix ?? model.suffix) !== undefined && (state.suffix ?? model.suffix) !== "");
-  add("characterCount", state.characterCount !== undefined || (model.characterCount === true && model.maxLength !== undefined));
+  add(
+    "characterCount",
+    state.characterCount !== undefined || (model.characterCount === true && model.maxLength !== undefined)
+  );
   add("hideLabel", state.hideLabel);
-  add("placeholder", (state.placeholder ?? model.placeholder) !== undefined && (state.placeholder ?? model.placeholder) !== "");
+  add(
+    "placeholder",
+    (state.placeholder ?? model.placeholder) !== undefined && (state.placeholder ?? model.placeholder) !== ""
+  );
   return used;
 }

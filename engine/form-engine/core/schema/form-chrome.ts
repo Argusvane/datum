@@ -212,7 +212,12 @@ export type ChromeTextProperty = "label" | "src" | "alt" | "href" | "text" | "ht
  * `chrome › <id> › <property>` through the definition's map and the host's catalog.
  * `undefined` when the part has no such text.
  */
-export function chromePartText(part: ChromePart, property: ChromeTextProperty, locale: string, sources: TextSources): string | undefined {
+export function chromePartText(
+  part: ChromePart,
+  property: ChromeTextProperty,
+  locale: string,
+  sources: TextSources
+): string | undefined {
   const value = (part as unknown as Record<string, LocalizedText | undefined>)[property];
   if (value === undefined) {
     return undefined;
@@ -298,7 +303,10 @@ export function readFrameSetting(value: unknown): FormChromeFrameSetting | undef
  * else the author's, else `seamless`. Independent of `formChrome: "exclude"`, which governs
  * parts; a host that must show a plain form on its own card sets `{ id: "seamless", fixed: true }`.
  */
-export function resolveFrame(host: FormChromeConfiguration | undefined, form: AuthoredChromeConfiguration | undefined): string {
+export function resolveFrame(
+  host: FormChromeConfiguration | undefined,
+  form: AuthoredChromeConfiguration | undefined
+): string {
   const hostFrame = readFrameSetting(host?.frame);
   const formFrame = readFrameSetting(form?.frame);
   if (hostFrame && (hostFrame.fixed || !formFrame)) {
@@ -327,7 +335,9 @@ function readHostText(value: unknown): LocalizedText | undefined {
     return { default: value.default };
   }
   const locales = Object.fromEntries(
-    Object.entries(value.locales).filter((entry): entry is [string, string] => isSafeSegment(entry[0]) && typeof entry[1] === "string")
+    Object.entries(value.locales).filter(
+      (entry): entry is [string, string] => isSafeSegment(entry[0]) && typeof entry[1] === "string"
+    )
   );
   return { default: value.default, locales };
 }
@@ -408,7 +418,11 @@ function readPart(value: unknown, mode: ReadMode, depth: number): ChromePart | u
         ...(label !== undefined ? { label } : {}),
         // A host's `false` is kept: it shows the label of an author's switcher it words
         // (see resolveRegionParts), where absent it would leave the author's `true`.
-        ...(value.hideLabel === true ? { hideLabel: true } : host && value.hideLabel === false ? { hideLabel: false } : {})
+        ...(value.hideLabel === true
+          ? { hideLabel: true }
+          : host && value.hideLabel === false
+            ? { hideLabel: false }
+            : {})
       });
     }
     case "image": {
@@ -454,7 +468,9 @@ function readPart(value: unknown, mode: ReadMode, depth: number): ChromePart | u
     case "group": {
       const parts = readParts(value.parts, mode, depth + 1);
       const justify =
-        typeof value.justify === "string" && JUSTIFIES.has(value.justify) ? (value.justify as ChromeGroupJustify) : undefined;
+        typeof value.justify === "string" && JUSTIFIES.has(value.justify)
+          ? (value.justify as ChromeGroupJustify)
+          : undefined;
       const verticalAlign = readAlign(value.verticalAlign);
       return finish({
         type: "group",
@@ -481,7 +497,9 @@ function readParts(value: unknown, mode: ReadMode, depth: number): ChromePart[] 
 }
 
 /** Every authored part record of `chrome`, groups walked: where it sits and the id as written. */
-function rawChromeParts(chrome: Record<string, unknown>): Array<{ region: FormChromeRegion; position: number[]; id: unknown }> {
+function rawChromeParts(
+  chrome: Record<string, unknown>
+): Array<{ region: FormChromeRegion; position: number[]; id: unknown }> {
   const found: Array<{ region: FormChromeRegion; position: number[]; id: unknown }> = [];
   const walk = (parts: unknown, region: FormChromeRegion, path: number[]): void => {
     if (!Array.isArray(parts) || path.length >= MAX_PART_DEPTH) {
@@ -556,7 +574,12 @@ export function chromePartIdProblems(rootConfiguration: unknown): ChromePartIdPr
     if (entry.id === undefined || entry.id === null) {
       problems.push({ code: "missing", region: entry.region, position: entry.position });
     } else if (!isSafeSegment(entry.id)) {
-      problems.push({ code: "unsafe", region: entry.region, position: entry.position, ...(typeof entry.id === "string" ? { id: entry.id } : {}) });
+      problems.push({
+        code: "unsafe",
+        region: entry.region,
+        position: entry.position,
+        ...(typeof entry.id === "string" ? { id: entry.id } : {})
+      });
     } else if ((counts.get(entry.id) ?? 0) > 1) {
       problems.push({ code: "repeated", region: entry.region, position: entry.position, id: entry.id });
     }

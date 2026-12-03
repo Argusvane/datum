@@ -19,13 +19,62 @@ export interface FontPackEntry {
 
 /** DejaVu Sans, as the package ships it in `node_modules/dejavu-fonts-ttf/ttf/`. */
 export const DEFAULT_FONT_PACK: FontPackEntry[] = [
-  { id: "dejavu-sans", family: "sans-serif", weight: 400, style: "normal", file: "DejaVuSans.ttf", coverage: ["Latn", "Grek", "Cyrl", "Arab", "Hebr"] },
-  { id: "dejavu-sans-bold", family: "sans-serif", weight: 700, style: "normal", file: "DejaVuSans-Bold.ttf", coverage: ["Latn", "Grek", "Cyrl", "Arab", "Hebr"] },
-  { id: "dejavu-sans-oblique", family: "sans-serif", weight: 400, style: "italic", file: "DejaVuSans-Oblique.ttf", coverage: ["Latn", "Grek", "Cyrl"] },
-  { id: "dejavu-serif", family: "serif", weight: 400, style: "normal", file: "DejaVuSerif.ttf", coverage: ["Latn", "Grek", "Cyrl"] },
-  { id: "dejavu-serif-bold", family: "serif", weight: 700, style: "normal", file: "DejaVuSerif-Bold.ttf", coverage: ["Latn", "Grek", "Cyrl"] },
-  { id: "dejavu-mono", family: "monospace", weight: 400, style: "normal", file: "DejaVuSansMono.ttf", coverage: ["Latn", "Grek", "Cyrl"] },
-  { id: "dejavu-mono-bold", family: "monospace", weight: 700, style: "normal", file: "DejaVuSansMono-Bold.ttf", coverage: ["Latn", "Grek", "Cyrl"] }
+  {
+    id: "dejavu-sans",
+    family: "sans-serif",
+    weight: 400,
+    style: "normal",
+    file: "DejaVuSans.ttf",
+    coverage: ["Latn", "Grek", "Cyrl", "Arab", "Hebr"]
+  },
+  {
+    id: "dejavu-sans-bold",
+    family: "sans-serif",
+    weight: 700,
+    style: "normal",
+    file: "DejaVuSans-Bold.ttf",
+    coverage: ["Latn", "Grek", "Cyrl", "Arab", "Hebr"]
+  },
+  {
+    id: "dejavu-sans-oblique",
+    family: "sans-serif",
+    weight: 400,
+    style: "italic",
+    file: "DejaVuSans-Oblique.ttf",
+    coverage: ["Latn", "Grek", "Cyrl"]
+  },
+  {
+    id: "dejavu-serif",
+    family: "serif",
+    weight: 400,
+    style: "normal",
+    file: "DejaVuSerif.ttf",
+    coverage: ["Latn", "Grek", "Cyrl"]
+  },
+  {
+    id: "dejavu-serif-bold",
+    family: "serif",
+    weight: 700,
+    style: "normal",
+    file: "DejaVuSerif-Bold.ttf",
+    coverage: ["Latn", "Grek", "Cyrl"]
+  },
+  {
+    id: "dejavu-mono",
+    family: "monospace",
+    weight: 400,
+    style: "normal",
+    file: "DejaVuSansMono.ttf",
+    coverage: ["Latn", "Grek", "Cyrl"]
+  },
+  {
+    id: "dejavu-mono-bold",
+    family: "monospace",
+    weight: 700,
+    style: "normal",
+    file: "DejaVuSansMono-Bold.ttf",
+    coverage: ["Latn", "Grek", "Cyrl"]
+  }
 ];
 
 export interface LoadFontPackOptions {
@@ -87,7 +136,14 @@ export async function loadFontPack(options: LoadFontPackOptions = {}): Promise<P
   const out: PdfFontResource[] = [];
   for (const entry of options.entries ?? DEFAULT_FONT_PACK) {
     const bytes = await read(joinLocation(base, entry.file));
-    out.push({ id: entry.id, family: entry.family, weight: entry.weight, style: entry.style, data: bytesToBase64(bytes), coverage: [...entry.coverage] });
+    out.push({
+      id: entry.id,
+      family: entry.family,
+      weight: entry.weight,
+      style: entry.style,
+      data: bytesToBase64(bytes),
+      coverage: [...entry.coverage]
+    });
   }
   return out;
 }
@@ -154,7 +210,8 @@ function reasonOf(error: unknown): string {
 export function createFaceFontProvider(options: FaceFontProviderOptions): PdfFontProvider {
   const read = options.read ?? defaultRead;
   const cache = new Map<string, Promise<PdfFontResource>>();
-  const baseFor = (themeId: string | undefined): string | undefined => (typeof options.baseUrl === "function" ? options.baseUrl(themeId) : options.baseUrl);
+  const baseFor = (themeId: string | undefined): string | undefined =>
+    typeof options.baseUrl === "function" ? options.baseUrl(themeId) : options.baseUrl;
   const load = (face: NonNullable<PdfFontNeed["faces"]>[number], location: string): Promise<PdfFontResource> => {
     let pending = cache.get(location);
     if (!pending) {
@@ -185,14 +242,20 @@ export function createFaceFontProvider(options: FaceFontProviderOptions): PdfFon
       const settled = await Promise.all(
         wanted.map(async (face): Promise<PdfFontResource | undefined> => {
           if (base === undefined) {
-            need.warn?.({ code: "font.faceFailed", message: `No font folder is configured for the PDF theme "${need.themeId ?? ""}", so "${face.file}" (${face.family}) was not loaded; the default font was used.` });
+            need.warn?.({
+              code: "font.faceFailed",
+              message: `No font folder is configured for the PDF theme "${need.themeId ?? ""}", so "${face.file}" (${face.family}) was not loaded; the default font was used.`
+            });
             return undefined;
           }
           const location = joinLocation(base, face.file);
           try {
             return await load(face, location);
           } catch (error) {
-            need.warn?.({ code: "font.faceFailed", message: `The font file "${face.file}" for "${face.family}" could not be loaded (${reasonOf(error)}); the default font was used.` });
+            need.warn?.({
+              code: "font.faceFailed",
+              message: `The font file "${face.file}" for "${face.family}" could not be loaded (${reasonOf(error)}); the default font was used.`
+            });
             return undefined;
           }
         })

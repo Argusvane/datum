@@ -106,7 +106,12 @@ export function pendingReason(abi: string | null): string | null {
 export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutput> {
   const gate = options.gate ?? "release";
   const selected = options.catalogue.filter(
-    (vector) => vector.class === "output" && (options.only === undefined || options.only.length === 0 || options.only.some((s) => matchesSelector(vector, s))) && !(options.skip ?? []).some((s) => matchesSelector(vector, s))
+    (vector) =>
+      vector.class === "output" &&
+      (options.only === undefined ||
+        options.only.length === 0 ||
+        options.only.some((s) => matchesSelector(vector, s))) &&
+      !(options.skip ?? []).some((s) => matchesSelector(vector, s))
   );
   const fonts = await loadFonts();
   const tools = {
@@ -188,7 +193,8 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
         });
         continue;
       }
-      const effective: Gate = report.pending !== null ? { status: "pending", blockedBy: `PDF ABI ${OUTPUT_SAFETY_ABI}` } : vector.gate;
+      const effective: Gate =
+        report.pending !== null ? { status: "pending", blockedBy: `PDF ABI ${OUTPUT_SAFETY_ABI}` } : vector.gate;
       const check = CHECKS[vector.id];
       const started = performance.now();
       let outcome: Outcome;
@@ -201,7 +207,10 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
           const missing = error instanceof Error && error.name === "MissingLibrary";
           outcome = missing
             ? { verdict: "skip", detail: (error as Error).message }
-            : { verdict: "fail", detail: `the program refused or crashed on a request the check expected it to answer: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}` };
+            : {
+                verdict: "fail",
+                detail: `the program refused or crashed on a request the check expected it to answer: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`
+              };
         }
       }
       const durationMs = Math.round(performance.now() - started);

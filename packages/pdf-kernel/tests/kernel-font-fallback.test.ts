@@ -16,7 +16,9 @@ function inFamily(family: string, overrides: Partial<PdfDocument> = {}): PdfDocu
 describe("a family no font resource covers", () => {
   it("is drawn in the default pack's embedded face, with one warning, not in Helvetica", async () => {
     const rendered = await renderDocument(inFamily("Noto Sans"), await fonts(), ENV);
-    expect(rendered.warnings).toEqual([{ code: "font.fallback_default", message: expect.stringContaining('"Noto Sans"') }]);
+    expect(rendered.warnings).toEqual([
+      { code: "font.fallback_default", message: expect.stringContaining('"Noto Sans"') }
+    ]);
     const raw = latin1(rendered.bytes);
     expect(raw).not.toContain("/BaseFont /Helvetica");
     expect(raw).toContain("/BaseFont /DatumFont1");

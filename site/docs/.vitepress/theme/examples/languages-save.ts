@@ -5,16 +5,37 @@ import type { ExampleSpec } from "./types";
 
 // The page's own catalog before any save: wording for French and Spanish, by language first.
 const CATALOG = {
-  fr: { form: { title: "Demande de visite" }, components: { fullName: { label: "Nom complet" }, submit: { label: "Envoyer" } } },
-  es: { form: { title: "Solicitud de visita" }, components: { fullName: { label: "Nombre completo" }, submit: { label: "Enviar" } } }
+  fr: {
+    form: { title: "Demande de visite" },
+    components: { fullName: { label: "Nom complet" }, submit: { label: "Envoyer" } }
+  },
+  es: {
+    form: { title: "Solicitud de visita" },
+    components: { fullName: { label: "Nombre completo" }, submit: { label: "Enviar" } }
+  }
 };
 
 export const languagesSaveExample: ExampleSpec = {
   title: "A builder whose Save keeps the page's catalog in step",
-  options: [{ key: "save", label: "Server reply to Save", default: "saved", choices: [{ value: "saved", label: "Saved (204)" }, { value: "refused", label: "Refused (500)" }] }],
+  options: [
+    {
+      key: "save",
+      label: "Server reply to Save",
+      default: "saved",
+      choices: [
+        { value: "saved", label: "Saved (204)" },
+        { value: "refused", label: "Refused (500)" }
+      ]
+    }
+  ],
   page() {
     const element = [
-      openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="/forms/visit-request-save.json"`]),
+      openTag("datum-form-builder", [
+        `id="builder"`,
+        `layout="contained"`,
+        `style="height: ${BUILDER_HEIGHT}px"`,
+        `src="/forms/visit-request-save.json"`
+      ]),
       `    </datum-form-builder>`
     ].join("\n");
     return htmlDocument("Form builder with a translation catalog", bundleTags("builder"), [
@@ -81,6 +102,9 @@ export const languagesSaveExample: ExampleSpec = {
   serve(request, options) {
     if (request.path === "/api/forms/visit-request/catalog" && request.method === "GET") return { body: CATALOG };
     if (request.method !== "PUT" || request.path !== "/api/forms/visit-request") return undefined;
-    return { status: options.save === "refused" ? 500 : 204, log: [`PUT ${request.path} (${request.body.length} bytes)`] };
+    return {
+      status: options.save === "refused" ? 500 : 204,
+      log: [`PUT ${request.path} (${request.body.length} bytes)`]
+    };
   }
 };

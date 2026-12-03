@@ -17,7 +17,12 @@ function withChrome(): FormDefinition {
   const definition = sampleDefinition();
   definition.root.configuration = {
     ...(definition.root.configuration as Record<string, unknown>),
-    chrome: { header: [{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Welcome" }] }
+    chrome: {
+      header: [
+        { id: "title", type: "form-title" },
+        { id: "welcome", type: "text", text: "Welcome" }
+      ]
+    }
   };
   return definition;
 }
@@ -30,12 +35,19 @@ function designedLayout(): PdfGeneratedLayout {
       id: "document",
       type: "pdf-document",
       configuration: {},
-      children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+      children: {
+        body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+        header: [],
+        footer: []
+      }
     }
   };
 }
 
-async function mount(definition: FormDefinition = withChrome(), setup?: (element: DatumFormBuilderElement) => void): Promise<DatumFormBuilderElement> {
+async function mount(
+  definition: FormDefinition = withChrome(),
+  setup?: (element: DatumFormBuilderElement) => void
+): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = definition;
   setup?.(element);
@@ -49,7 +61,8 @@ type ChromePanel = HTMLElement & { focusRegion(region: "header" | "footer"): voi
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
 const stripItem = (element: DatumFormBuilderElement, panel: string): HTMLButtonElement =>
   shell(element).querySelector<HTMLButtonElement>(`[data-strip] [data-panel="${panel}"]`)!;
-const panel = (element: DatumFormBuilderElement): ChromePanel => shell(element).querySelector("datum-builder-chrome-panel") as ChromePanel;
+const panel = (element: DatumFormBuilderElement): ChromePanel =>
+  shell(element).querySelector("datum-builder-chrome-panel") as ChromePanel;
 const panelRoot = (element: DatumFormBuilderElement): ShadowRoot => panel(element).shadowRoot!;
 const region = (element: DatumFormBuilderElement, name: "header" | "footer"): HTMLElement =>
   panelRoot(element).querySelector<HTMLElement>(`[data-chrome-region="${name}"]`)!;
@@ -68,9 +81,13 @@ const deepActive = (): Element | null => {
   }
   return active;
 };
-const draft = (element: DatumFormBuilderElement, path: string): unknown => element.builder!.activeController.draftProperty("root", path);
-const committedChrome = (element: DatumFormBuilderElement): { header?: FormChromePart[]; footer?: FormChromePart[] } | undefined =>
-  (element.definition.root.configuration as { chrome?: unknown } | undefined)?.chrome as { header?: FormChromePart[]; footer?: FormChromePart[] } | undefined;
+const draft = (element: DatumFormBuilderElement, path: string): unknown =>
+  element.builder!.activeController.draftProperty("root", path);
+const committedChrome = (
+  element: DatumFormBuilderElement
+): { header?: FormChromePart[]; footer?: FormChromePart[] } | undefined =>
+  (element.definition.root.configuration as { chrome?: unknown } | undefined)?.chrome as
+    { header?: FormChromePart[]; footer?: FormChromePart[] } | undefined;
 /** A part's text, for the part types that carry one. */
 const partText = (part: FormChromePart | undefined): unknown => (part as { text?: unknown } | undefined)?.text;
 
@@ -103,9 +120,19 @@ describe("the Header & footer panel", () => {
     await until(() => panelRoot(element)?.querySelector(".chrome-head"));
     expect(panelRoot(element).querySelector(".chrome-head")?.textContent).toBe("Header & footer");
     // The header's two parts, keyed within their region; the footer empty.
-    expect([...region(element, "header").querySelectorAll("[data-chrome-part-row]")].map((row) => (row as HTMLElement).dataset.chromePartRow)).toEqual(["0", "1"]);
-    expect(region(element, "header").querySelector<HTMLSelectElement>('[data-chrome-row="0"][data-chrome-field="type"]')?.value).toBe("form-title");
-    expect(region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')?.value).toBe("Welcome");
+    expect(
+      [...region(element, "header").querySelectorAll("[data-chrome-part-row]")].map(
+        (row) => (row as HTMLElement).dataset.chromePartRow
+      )
+    ).toEqual(["0", "1"]);
+    expect(
+      region(element, "header").querySelector<HTMLSelectElement>('[data-chrome-row="0"][data-chrome-field="type"]')
+        ?.value
+    ).toBe("form-title");
+    expect(
+      region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')
+        ?.value
+    ).toBe("Welcome");
     expect(region(element, "footer").querySelectorAll("[data-chrome-part-row]")).toHaveLength(0);
     expect(region(element, "footer").textContent).toContain("Nothing in the footer yet.");
     // Nothing edited: nothing to save.
@@ -132,7 +159,10 @@ describe("the Header & footer panel", () => {
     expect(active.dataset.chromeField).toBe("type");
     expect(active.closest("[data-chrome-region]")).toBe(footer());
     // The header, keyed the same way, was not the region that changed.
-    expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Welcome" }]);
+    expect(draft(element, "chrome.header")).toEqual([
+      { id: "title", type: "form-title" },
+      { id: "welcome", type: "text", text: "Welcome" }
+    ]);
 
     // Typing reaches the draft on every keystroke as a live write: the box is never replaced
     // (so caret and composition stay), the footer is refreshed in place.
@@ -149,23 +179,37 @@ describe("the Header & footer panel", () => {
 
     // Its place on the row.
     choose(footer().querySelector<HTMLSelectElement>('[data-chrome-row="0"][data-chrome-field="align"]')!, "center");
-    expect(draft(element, "chrome.footer")).toEqual([{ id: "part_1", type: "text", text: "Contact us", align: "center" }]);
+    expect(draft(element, "chrome.footer")).toEqual([
+      { id: "part_1", type: "text", text: "Contact us", align: "center" }
+    ]);
 
     // The canvas previews the draft: the footer line is on the page before anything is saved.
-    const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & { previewRoot(): ShadowRoot | undefined };
-    await until(() => [...(canvas.previewRoot()?.querySelectorAll('[data-chrome-part="text"]') ?? [])].some((part) => part.textContent?.includes("Contact us")));
+    const canvas = shell(element).querySelector("datum-builder-canvas") as HTMLElement & {
+      previewRoot(): ShadowRoot | undefined;
+    };
+    await until(() =>
+      [...(canvas.previewRoot()?.querySelectorAll('[data-chrome-part="text"]') ?? [])].some((part) =>
+        part.textContent?.includes("Contact us")
+      )
+    );
 
     // Reorder the header: the second part up, focus following it — onto the arrow that
     // brings it back, since at the top "up" is disabled.
     header().querySelector<HTMLButtonElement>('[data-chrome-move="1:-1"]')!.click();
-    expect((draft(element, "chrome.header") as FormChromePart[]).map((part) => part.type)).toEqual(["text", "form-title"]);
+    expect((draft(element, "chrome.header") as FormChromePart[]).map((part) => part.type)).toEqual([
+      "text",
+      "form-title"
+    ]);
     active = deepActive() as HTMLElement;
     expect(active.dataset.chromeMove).toBe("0:1");
     expect(active.closest("[data-chrome-region]")).toBe(header());
     // And down again: at the bottom of a two-part list "down" is disabled in turn, so focus
     // lands on "up" once more.
     (active as HTMLButtonElement).click();
-    expect((draft(element, "chrome.header") as FormChromePart[]).map((part) => part.type)).toEqual(["form-title", "text"]);
+    expect((draft(element, "chrome.header") as FormChromePart[]).map((part) => part.type)).toEqual([
+      "form-title",
+      "text"
+    ]);
     expect((deepActive() as HTMLElement).dataset.chromeMove).toBe("1:-1");
     header().querySelector<HTMLButtonElement>('[data-chrome-move="1:-1"]')!.click();
 
@@ -193,25 +237,41 @@ describe("the Header & footer panel", () => {
 
     choose(header().querySelector<HTMLSelectElement>('[data-chrome-row="1"][data-chrome-field="align"]')!, "end");
     choose(header().querySelector<HTMLSelectElement>('[data-chrome-row="1"][data-chrome-field="type"]')!, "group");
-    expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "group", parts: [], align: "end" }]);
+    expect(draft(element, "chrome.header")).toEqual([
+      { id: "title", type: "form-title" },
+      { id: "welcome", type: "group", parts: [], align: "end" }
+    ]);
     // The type box kept focus through the repaint that changed its row's shape.
     expect((deepActive() as HTMLElement).dataset.chromeField).toBe("type");
 
     // Into the group: a nested Add with its own picker (no group inside a group), keyed under the group.
     const nested = header().querySelector<HTMLElement>('[data-chrome-list="1"]')!;
-    expect([...nested.querySelectorAll<HTMLOptionElement>('[data-chrome-add-type="1"] option')].map((option) => option.value)).not.toContain("group");
+    expect(
+      [...nested.querySelectorAll<HTMLOptionElement>('[data-chrome-add-type="1"] option')].map((option) => option.value)
+    ).not.toContain("group");
     choose(nested.querySelector<HTMLSelectElement>('[data-chrome-add-type="1"]')!, "image");
     nested.querySelector<HTMLButtonElement>('[data-chrome-add="1"]')!.click();
-    expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "group", parts: [{ id: "part_1", type: "image", src: "" }], align: "end" }]);
+    expect(draft(element, "chrome.header")).toEqual([
+      { id: "title", type: "form-title" },
+      { id: "welcome", type: "group", parts: [{ id: "part_1", type: "image", src: "" }], align: "end" }
+    ]);
     type(header().querySelector<HTMLInputElement>('[data-chrome-row="1.0"][data-chrome-field="src"]')!, "/logo.svg");
     type(header().querySelector<HTMLInputElement>('[data-chrome-row="1.0"][data-chrome-field="width"]')!, "120");
     expect(draft(element, "chrome.header")).toEqual([
       { id: "title", type: "form-title" },
-      { id: "welcome", type: "group", parts: [{ id: "part_1", type: "image", src: "/logo.svg", width: 120 }], align: "end" }
+      {
+        id: "welcome",
+        type: "group",
+        parts: [{ id: "part_1", type: "image", src: "/logo.svg", width: 120 }],
+        align: "end"
+      }
     ]);
     // A cleared optional text is dropped rather than kept empty; a cleared size likewise.
     type(header().querySelector<HTMLInputElement>('[data-chrome-row="1.0"][data-chrome-field="width"]')!, "");
-    expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "group", parts: [{ id: "part_1", type: "image", src: "/logo.svg" }], align: "end" }]);
+    expect(draft(element, "chrome.header")).toEqual([
+      { id: "title", type: "form-title" },
+      { id: "welcome", type: "group", parts: [{ id: "part_1", type: "image", src: "/logo.svg" }], align: "end" }
+    ]);
   });
 
   it("Cancel throws the drafted parts away, and emptying both regions leaves no chrome behind", async () => {
@@ -244,10 +304,14 @@ describe("the Header & footer panel", () => {
   it("Enter in a box saves and Escape discards, as in the inspector", async () => {
     const element = await mount();
     stripItem(element, "chrome").click();
-    const box = (): HTMLInputElement => region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!;
+    const box = (): HTMLInputElement =>
+      region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!;
     type(box(), "Hello");
     box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Welcome" }]);
+    expect(draft(element, "chrome.header")).toEqual([
+      { id: "title", type: "form-title" },
+      { id: "welcome", type: "text", text: "Welcome" }
+    ]);
     type(box(), "Hello again");
     box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await until(() => partText(committedChrome(element)?.header?.[1]) === "Hello again");
@@ -256,8 +320,14 @@ describe("the Header & footer panel", () => {
   it("the Form panel's Header and Footer rows summarise the regions and open the panel on the one clicked", async () => {
     const element = await mount();
     const form = formPanelRoot(element);
-    expect(form.querySelector('[data-chrome-open="header"]')?.parentElement?.querySelector("[data-chrome-count]")?.textContent).toBe("Form title, Text");
-    expect(form.querySelector('[data-chrome-open="footer"]')?.parentElement?.querySelector("[data-chrome-count]")?.textContent).toBe("Nothing yet");
+    expect(
+      form.querySelector('[data-chrome-open="header"]')?.parentElement?.querySelector("[data-chrome-count]")
+        ?.textContent
+    ).toBe("Form title, Text");
+    expect(
+      form.querySelector('[data-chrome-open="footer"]')?.parentElement?.querySelector("[data-chrome-count]")
+        ?.textContent
+    ).toBe("Nothing yet");
     // The dialog is gone: nothing in the Form panel edits the parts.
     expect(form.querySelector("[data-chrome-edit], dialog[data-chrome-dialog]")).toBeNull();
 
@@ -277,10 +347,17 @@ describe("the Header & footer panel", () => {
   it("draws the unsaved-changes prompt for the root when it is the panel on screen, and its Save carries on", async () => {
     const element = await mount();
     stripItem(element, "chrome").click();
-    type(region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!, "Edited");
+    type(
+      region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!,
+      "Edited"
+    );
     const controller = element.builder!.activeController;
     let left = false;
-    expect(controller.requestLeave(() => { left = true; })).toBe(false);
+    expect(
+      controller.requestLeave(() => {
+        left = true;
+      })
+    ).toBe(false);
     const prompt = panelRoot(element).querySelector<HTMLDialogElement>("dialog[data-unsaved-prompt]");
     expect(prompt).toBeTruthy();
     expect(prompt?.hasAttribute("open")).toBe(true);
@@ -294,12 +371,19 @@ describe("the Header & footer panel", () => {
     const element = await mount();
     stripItem(element, "chrome").click();
     // An edit first: the menu opens and closes over a drafted change without a repaint.
-    type(region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!, "Edited");
+    type(
+      region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!,
+      "Edited"
+    );
     const root = panelRoot(element);
     const tablist = root.querySelector<HTMLElement>('.inspector-tabs > [role="tablist"]')!;
-    expect([...tablist.children].map((tab) => [tab.getAttribute("role"), (tab as HTMLElement).dataset.chromeTab, tab.getAttribute("aria-selected")])).toEqual([
-      ["tab", "parts", "true"]
-    ]);
+    expect(
+      [...tablist.children].map((tab) => [
+        tab.getAttribute("role"),
+        (tab as HTMLElement).dataset.chromeTab,
+        tab.getAttribute("aria-selected")
+      ])
+    ).toEqual([["tab", "parts", "true"]]);
     // The ⋯ and its menu sit outside the tablist, which may own tabs only.
     const more = root.querySelector<HTMLButtonElement>(".inspector-tabs > [data-chrome-more]")!;
     expect(tablist.contains(more)).toBe(false);
@@ -346,7 +430,12 @@ describe("the Header & footer panel", () => {
     expect(root.querySelector('[data-chrome-tab="parts"]')?.getAttribute("aria-selected")).toBe("false");
     expect(root.querySelector("[data-chrome-region]")).toBeNull();
     const source = (): HTMLElement => root.querySelector<HTMLElement>("[data-json-view]")!;
-    expect(JSON.parse(source().textContent ?? "")).toEqual({ header: [{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Welcome" }] });
+    expect(JSON.parse(source().textContent ?? "")).toEqual({
+      header: [
+        { id: "title", type: "form-title" },
+        { id: "welcome", type: "text", text: "Welcome" }
+      ]
+    });
     // The <pre> is the source, hidden behind the read-only editor mounted over it once the
     // editor's chunk has loaded (json-viewer-loader.ts).
     await until(() => root.querySelector(".json-editor > .cm-editor"));
@@ -360,10 +449,19 @@ describe("the Header & footer panel", () => {
     root.querySelector<HTMLButtonElement>('[data-chrome-tab="parts"]')!.click();
     expect(root.querySelector("[data-json-view]")).toBeNull();
     expect(root.querySelector(".cm-editor")).toBeNull();
-    type(region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!, "Welcome back");
+    type(
+      region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!,
+      "Welcome back"
+    );
     element.builder!.activeController.setDraftProperty("root", "chrome.frame", "outlined");
     root.querySelector<HTMLButtonElement>('[data-chrome-tab="json"]')!.click();
-    expect(JSON.parse(source().textContent ?? "")).toEqual({ header: [{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Welcome back" }], frame: "outlined" });
+    expect(JSON.parse(source().textContent ?? "")).toEqual({
+      header: [
+        { id: "title", type: "form-title" },
+        { id: "welcome", type: "text", text: "Welcome back" }
+      ],
+      frame: "outlined"
+    });
     // A form with no chrome shows an empty block rather than nothing.
     const bare = await mount(sampleDefinition());
     stripItem(bare, "chrome").click();
@@ -414,14 +512,20 @@ describe("the Header & footer panel paint contract", () => {
       expect(paints).toBe(0);
       expect(panelRoot(element).querySelector('[data-chrome-field="text"]')).toBe(box);
       expect(deepActive()).toBe(box);
-      expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Hi!!" }]);
+      expect(draft(element, "chrome.header")).toEqual([
+        { id: "title", type: "form-title" },
+        { id: "welcome", type: "text", text: "Hi!!" }
+      ]);
       expect(panelRoot(element).querySelector(".dirty-flag")?.textContent).toBe("Not applied");
       expect(panelRoot(element).querySelector("[data-inspector-save]")?.hasAttribute("disabled")).toBe(false);
     } finally {
       proto.render = original;
     }
     box.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
-    expect(draft(element, "chrome.header")).toEqual([{ id: "title", type: "form-title" }, { id: "welcome", type: "text", text: "Hi!!" }]);
+    expect(draft(element, "chrome.header")).toEqual([
+      { id: "title", type: "form-title" },
+      { id: "welcome", type: "text", text: "Hi!!" }
+    ]);
   });
 
   it("the panel's title is a heading", async () => {
@@ -438,7 +542,11 @@ describe("a chrome part with no usable id", () => {
     definition.root.configuration = {
       ...(definition.root.configuration as Record<string, unknown>),
       chrome: {
-        header: [{ id: "title", type: "form-title" }, { type: "text", text: "No id" }, { id: "__proto__", type: "text", text: "Unsafe" }],
+        header: [
+          { id: "title", type: "form-title" },
+          { type: "text", text: "No id" },
+          { id: "__proto__", type: "text", text: "Unsafe" }
+        ],
         footer: [{ id: "title", type: "text", text: "Repeats" }]
       }
     };
@@ -454,7 +562,9 @@ describe("a chrome part with no usable id", () => {
     // Nothing is written until an edit.
     expect(panelRoot(element).querySelector("[data-inspector-save]")?.hasAttribute("disabled")).toBe(true);
 
-    const box = region(element, "header").querySelector<HTMLInputElement>('[data-chrome-row="1"][data-chrome-field="text"]')!;
+    const box = region(element, "header").querySelector<HTMLInputElement>(
+      '[data-chrome-row="1"][data-chrome-field="text"]'
+    )!;
     expect(box.value).toBe("No id");
     type(box, "Now with an id");
     const header = draft(element, "chrome.header") as Array<{ id?: string; text?: string }>;
@@ -463,8 +573,9 @@ describe("a chrome part with no usable id", () => {
     // The other region was given its id in the same draft, so one Save writes both.
     expect(draft(element, "chrome.footer")).toEqual([{ id: "part_3", type: "text", text: "Repeats" }]);
     panelRoot(element).querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
-    const ids = [...(committedChrome(element)?.header ?? []), ...(committedChrome(element)?.footer ?? [])].map((part) => part.id);
+    const ids = [...(committedChrome(element)?.header ?? []), ...(committedChrome(element)?.footer ?? [])].map(
+      (part) => part.id
+    );
     expect(ids).toEqual(["title", "part_1", "part_2", "part_3"]);
   });
 });
-

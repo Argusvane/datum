@@ -37,7 +37,12 @@ export function readState(path: string): RunState | undefined {
   }
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<RunState>;
-    if (parsed.version === 1 && typeof parsed.formId === "string" && parsed.host === "submissions" && typeof parsed.baseUrl === "string") {
+    if (
+      parsed.version === 1 &&
+      typeof parsed.formId === "string" &&
+      parsed.host === "submissions" &&
+      typeof parsed.baseUrl === "string"
+    ) {
       return parsed as RunState;
     }
   } catch {

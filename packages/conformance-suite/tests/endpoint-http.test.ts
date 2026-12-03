@@ -1,16 +1,41 @@
 import { describe, expect, it } from "vitest";
 
 import { Budget, BudgetExhausted, RateLimitedOut, parseRetryAfter } from "../src/runners/endpoint/budget.js";
-import { AllowlistViolation, HttpClient, TransportError, routesFor, type EndpointTarget } from "../src/runners/endpoint/http.js";
+import {
+  AllowlistViolation,
+  HttpClient,
+  TransportError,
+  routesFor,
+  type EndpointTarget
+} from "../src/runners/endpoint/http.js";
 
-const onBase = (overrides: Partial<EndpointTarget> = {}): EndpointTarget => ({ baseUrl: "https://site.example/base", profile: "submissions", formId: "fx", formVersion: "1", allowWrites: false, ...overrides });
-const submissions = (overrides: Partial<EndpointTarget> = {}): EndpointTarget => ({ baseUrl: "https://host.example", profile: "submissions", formId: "fx", formVersion: "1", allowWrites: false, ...overrides });
+const onBase = (overrides: Partial<EndpointTarget> = {}): EndpointTarget => ({
+  baseUrl: "https://site.example/base",
+  profile: "submissions",
+  formId: "fx",
+  formVersion: "1",
+  allowWrites: false,
+  ...overrides
+});
+const submissions = (overrides: Partial<EndpointTarget> = {}): EndpointTarget => ({
+  baseUrl: "https://host.example",
+  profile: "submissions",
+  formId: "fx",
+  formVersion: "1",
+  allowWrites: false,
+  ...overrides
+});
 
-function client(target: EndpointTarget, fetchImpl: typeof fetch, budget = new Budget({ maxRequests: 50, delayMs: 0, sleep: async () => undefined })): HttpClient {
+function client(
+  target: EndpointTarget,
+  fetchImpl: typeof fetch,
+  budget = new Budget({ maxRequests: 50, delayMs: 0, sleep: async () => undefined })
+): HttpClient {
   return new HttpClient({ target, budget, timeoutMs: 1000, headers: {}, fetchImpl });
 }
 
-const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 
 describe("the request allowlist", () => {
   const never: typeof fetch = async () => {
@@ -82,7 +107,9 @@ describe("the request allowlist", () => {
   it("throws before anything is sent: a refused request never reaches the network and costs nothing", async () => {
     const budget = new Budget({ maxRequests: 5, delayMs: 0 });
     const http = client(onBase(), never, budget);
-    await expect(http.send({ method: "POST", url: "https://site.example/base/api/submissions", body: "{}" })).rejects.toBeInstanceOf(AllowlistViolation);
+    await expect(
+      http.send({ method: "POST", url: "https://site.example/base/api/submissions", body: "{}" })
+    ).rejects.toBeInstanceOf(AllowlistViolation);
     expect(budget.sent).toBe(0);
     expect(http.exchanges).toHaveLength(0);
   });
@@ -118,7 +145,9 @@ describe("the request budget and the 429 rule", () => {
       onBase(),
       async () => {
         calls += 1;
-        return calls === 1 ? json(429, { errors: [{ field: null, code: "flood" }] }, { "retry-after": "7" }) : json(200, { accepted: true, errors: [] });
+        return calls === 1
+          ? json(429, { errors: [{ field: null, code: "flood" }] }, { "retry-after": "7" })
+          : json(200, { accepted: true, errors: [] });
       },
       budget
     );
@@ -139,7 +168,11 @@ describe("the request budget and the 429 rule", () => {
         onBase(),
         async () => {
           calls += 1;
-          return json(429, { errors: [{ field: null, code: "flood" }] }, retryAfter !== undefined ? { "retry-after": retryAfter } : {});
+          return json(
+            429,
+            { errors: [{ field: null, code: "flood" }] },
+            retryAfter !== undefined ? { "retry-after": retryAfter } : {}
+          );
         },
         budget
       );
@@ -184,8 +217,18 @@ describe("the transport", () => {
   });
 
   it("reports a refused connection and a timeout as transport errors, the timeout flagged", async () => {
-    await expect(client(onBase(), async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); }).send({ method: "POST", url, body: "{}" })).rejects.toMatchObject({ name: "TransportError", timedOut: false, message: expect.stringContaining("ECONNREFUSED") });
-    const slow = client(onBase(), async () => { throw Object.assign(new Error("timed out"), { name: "TimeoutError" }); });
+    await expect(
+      client(onBase(), async () => {
+        throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+      }).send({ method: "POST", url, body: "{}" })
+    ).rejects.toMatchObject({
+      name: "TransportError",
+      timedOut: false,
+      message: expect.stringContaining("ECONNREFUSED")
+    });
+    const slow = client(onBase(), async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    });
     await expect(slow.send({ method: "POST", url, body: "{}" })).rejects.toBeInstanceOf(TransportError);
     await expect(slow.send({ method: "POST", url, body: "{}" })).rejects.toMatchObject({ timedOut: true });
   });

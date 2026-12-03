@@ -27,9 +27,18 @@ import type { PresentationNode } from "../../form-engine/render/core/presentatio
 import type { LiveMode } from "../../form-engine/render/live/contract.js";
 import { createJourneyPageFeature, type JourneyPageFeature } from "../../form-engine/render/live/journey-page.js";
 import type { LiveContext, LiveFeature, LiveForm } from "../../form-engine/render/live/mount.js";
-import { DATUM_FORM_RENDERER_TAG, defineDatumFormRendererElement, type DatumFormRendererElement } from "../../form-engine/render/web-component/form-renderer-element.js";
+import {
+  DATUM_FORM_RENDERER_TAG,
+  defineDatumFormRendererElement,
+  type DatumFormRendererElement
+} from "../../form-engine/render/web-component/form-renderer-element.js";
 import { registerBinding } from "../../form-engine/render/live/binding-registry.js";
-import { createDatumBinding, createDatumFeatures, mountLive, type DatumBindingOptions } from "../../form-engine/render/live/renderer.js";
+import {
+  createDatumBinding,
+  createDatumFeatures,
+  mountLive,
+  type DatumBindingOptions
+} from "../../form-engine/render/live/renderer.js";
 import { compileFormDefinition, FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
@@ -185,12 +194,20 @@ function serialize(node: Node, depth = 0): string {
     return t ? `${pad}${t}\n` : "";
   }
   if (node instanceof DocumentFragment) {
-    return Array.from(node.childNodes).map((child) => serialize(child, depth)).join("");
+    return Array.from(node.childNodes)
+      .map((child) => serialize(child, depth))
+      .join("");
   }
   if (!(node instanceof Element) || /^(style|script)$/i.test(node.localName)) return "";
-  const attrs = Array.from(node.attributes).map((a) => (a.value === "" ? ` ${a.name}` : ` ${a.name}="${a.value}"`)).join("");
-  const shadow = node.shadowRoot ? `${pad}  <#shadow-root>\n${serialize(node.shadowRoot, depth + 2)}${pad}  </#shadow-root>\n` : "";
-  const children = Array.from(node.childNodes).map((child) => serialize(child, depth + 1)).join("");
+  const attrs = Array.from(node.attributes)
+    .map((a) => (a.value === "" ? ` ${a.name}` : ` ${a.name}="${a.value}"`))
+    .join("");
+  const shadow = node.shadowRoot
+    ? `${pad}  <#shadow-root>\n${serialize(node.shadowRoot, depth + 2)}${pad}  </#shadow-root>\n`
+    : "";
+  const children = Array.from(node.childNodes)
+    .map((child) => serialize(child, depth + 1))
+    .join("");
   return `${pad}<${node.localName}${attrs}>\n${shadow}${children}${pad}</${node.localName}>\n`;
 }
 
@@ -205,7 +222,12 @@ function describe(el: Element | null | undefined): Descriptor | null {
     ...(el.id ? { id: el.id } : {}),
     ...(el.getAttribute("role") ? { role: el.getAttribute("role") as string } : {}),
     ...(el.getAttribute("type") ? { type: el.getAttribute("type") as string } : {}),
-    ...(field ? { componentId: field.getAttribute("data-component-id") as string, valuePath: field.getAttribute("data-value-path") ?? "" } : {}),
+    ...(field
+      ? {
+          componentId: field.getAttribute("data-component-id") as string,
+          valuePath: field.getAttribute("data-value-path") ?? ""
+        }
+      : {}),
     ...(container ? { containerId: container.getAttribute("data-container-id") as string } : {}),
     ...(summary ? { region: "summary" } : {}),
     ...(t ? { text: t } : {})
@@ -222,7 +244,14 @@ const idsOf = (value: string | null): string[] => (value ?? "").split(/\s+/).fil
 
 const LIVE_REGIONS = "[aria-live],[role=status],[role=alert],[role=log]";
 /** The attributes that name other elements by id, each id of which must resolve in the same root. */
-const ID_REFERENCES = ["aria-describedby", "aria-labelledby", "aria-controls", "aria-errormessage", "aria-owns", "aria-activedescendant"];
+const ID_REFERENCES = [
+  "aria-describedby",
+  "aria-labelledby",
+  "aria-controls",
+  "aria-errormessage",
+  "aria-owns",
+  "aria-activedescendant"
+];
 const CONTROLS = "input:not([type=hidden]),select,textarea,button";
 
 // ── The page's state ───────────────────────────────────────────────────────────────────────
@@ -231,12 +260,26 @@ const consoleLog: Array<{ type: string; text: string }> = [];
 for (const type of ["warn", "error"] as const) {
   const original = console[type].bind(console);
   console[type] = (...args: unknown[]) => {
-    consoleLog.push({ type, text: args.map((a) => (a instanceof Error ? a.message : String(a))).join(" ").slice(0, 500) });
+    consoleLog.push({
+      type,
+      text: args
+        .map((a) => (a instanceof Error ? a.message : String(a)))
+        .join(" ")
+        .slice(0, 500)
+    });
     original(...args);
   };
 }
 
-const EVENTS = ["datum-binding-error", "datum-form-action", "datum-error", "datum-change", "datum-locale", "datum-locale-applied", "datum-locale-rejected"];
+const EVENTS = [
+  "datum-binding-error",
+  "datum-form-action",
+  "datum-error",
+  "datum-change",
+  "datum-locale",
+  "datum-locale-applied",
+  "datum-locale-rejected"
+];
 let current: Mounted | undefined;
 
 function need(): Mounted {
@@ -247,24 +290,40 @@ function need(): Mounted {
 /** The binding's options with the load's date order (`LoadOptions.dateOrder`) and named adapters as the binding takes them. */
 function bindingOptionsOf(options: LoadOptions): DatumBindingOptions {
   const renderers = adapterOverrides(options.adapters);
-  const given = renderers ? { ...options.binding, renderers: { ...options.binding?.renderers, ...renderers } } : (options.binding ?? {});
+  const given = renderers
+    ? { ...options.binding, renderers: { ...options.binding?.renderers, ...renderers } }
+    : (options.binding ?? {});
   const order = options.dateOrder;
   if (order === undefined) return given;
-  const date = Array.isArray(order) ? order : (locale: string): readonly string[] => order[locale.split("-")[0] as string] ?? order.default ?? ["day", "month", "year"];
+  const date = Array.isArray(order)
+    ? order
+    : (locale: string): readonly string[] =>
+        order[locale.split("-")[0] as string] ?? order.default ?? ["day", "month", "year"];
   const base = Array.isArray(given.fieldOrder) ? { parts: given.fieldOrder } : (given.fieldOrder ?? {});
   return { ...given, fieldOrder: { ...base, date: date as never } };
 }
 
-function runtimeFor(definition: FormDefinition, fixture: (typeof FIXTURES)[string], behaviours?: Prepared): FormRuntime {
+function runtimeFor(
+  definition: FormDefinition,
+  fixture: (typeof FIXTURES)[string],
+  behaviours?: Prepared
+): FormRuntime {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   const compiled = compileFormDefinition(definition, {}).definition;
   const dataSources = behaviours?.dataSources ?? fixture.dataSources?.();
   return new FormRuntime(definition, {
     submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(compiled.root), ...(behaviours?.stages ?? [])]),
+    validationPipeline: new ValidationPipeline([
+      createFieldConstraintsStage(compiled.root),
+      ...(behaviours?.stages ?? [])
+    ]),
     journeyEngine: EagerJourneyEngine,
-    versionContext: { formVersion: definition.version, schemaVersion: definition.schemaVersion, rendererVersion: "feature-coverage" },
+    versionContext: {
+      formVersion: definition.version,
+      schemaVersion: definition.schemaVersion,
+      rendererVersion: "feature-coverage"
+    },
     ...(dataSources ? { dataSources } : {})
   });
 }
@@ -279,7 +338,8 @@ function runtimeFor(definition: FormDefinition, fixture: (typeof FIXTURES)[strin
 function recordAnnouncements(root: ShadowRoot, into: Announcement[]): MutationObserver {
   const said = new WeakMap<Element, string>();
   const started = performance.now();
-  const regionOf = (node: Node): Element | null => closestDeep(node instanceof Element ? node : node.parentElement, LIVE_REGIONS);
+  const regionOf = (node: Node): Element | null =>
+    closestDeep(node instanceof Element ? node : node.parentElement, LIVE_REGIONS);
   const look = (records: MutationRecord[]): void => {
     const written = new Set<Element>();
     for (const record of records) {
@@ -292,7 +352,11 @@ function recordAnnouncements(root: ShadowRoot, into: Announcement[]): MutationOb
       const changed = now !== (said.get(region) ?? "");
       said.set(region, now);
       if (now && (changed || written.has(region))) {
-        into.push({ text: now, politeness: region.getAttribute("aria-live") ?? region.getAttribute("role") ?? "", at: Math.round(performance.now() - started) });
+        into.push({
+          text: now,
+          politeness: region.getAttribute("aria-live") ?? region.getAttribute("role") ?? "",
+          at: Math.round(performance.now() - started)
+        });
       }
     }
   };
@@ -356,7 +420,12 @@ const fc = {
   host: HOST,
 
   /** Mounts a corpus fixture into a fresh host in #stage; resolves once the first draw is ready. */
-  async load(options: LoadOptions): Promise<{ source: string; draws: number; unsupported: string[]; fields: Array<{ key: string; componentId: string; valuePath: string }> }> {
+  async load(options: LoadOptions): Promise<{
+    source: string;
+    draws: number;
+    unsupported: string[];
+    fields: Array<{ key: string; componentId: string; valuePath: string }>;
+  }> {
     const fixture = FIXTURES[options.fixture];
     if (!fixture) throw new Error(`Unknown fixture "${options.fixture}"; known: ${Object.keys(FIXTURES).join(", ")}`);
     fc.unmount();
@@ -366,7 +435,11 @@ const fc = {
     behaviours.watch(runtime);
     if (options.locale) runtime.setLocale(options.locale);
     for (const [path, value] of Object.entries(options.preset ?? {})) runtime.setValue(path, value);
-    const element = HOST === "element" ? (defineDatumFormRendererElement(), document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement) : undefined;
+    const element =
+      HOST === "element"
+        ? (defineDatumFormRendererElement(),
+          document.createElement(DATUM_FORM_RENDERER_TAG) as DatumFormRendererElement)
+        : undefined;
     const host: HTMLElement = element ?? document.createElement("div");
     host.dataset.fcHost = options.fixture;
     const root = element ? (element.shadowRoot as ShadowRoot) : host.attachShadow({ mode: "open" });
@@ -388,10 +461,23 @@ const fc = {
     const binding = createDatumBinding(bindingOptions);
     const journey = definition.journey !== undefined;
     const dataSources = behaviours.dataSources ?? fixture.dataSources?.();
-    const base = { host, element, journey, expectedUnsupported: fixture.unsupported ?? [], runtime, events, eventsRead: 0, announcements, observer };
+    const base = {
+      host,
+      element,
+      journey,
+      expectedUnsupported: fixture.unsupported ?? [],
+      runtime,
+      events,
+      eventsRead: 0,
+      announcements,
+      observer
+    };
     let mounted: Mounted;
     if (element) {
-      if (options.errorPresentation) throw new Error("The element has no errorPresentation setting: a scenario that sets one runs in the live host only.");
+      if (options.errorPresentation)
+        throw new Error(
+          "The element has no errorPresentation setting: a scenario that sets one runs in the live host only."
+        );
       // The element's own settings; nothing of the renderer is reached around it.
       element.runtime = runtime;
       element.binding = binding;
@@ -410,7 +496,14 @@ const fc = {
         },
         get context(): Probe | undefined {
           const live = element.live;
-          return live ? { fields: () => live.fields(), tree: () => live.tree(), request: () => live.request(), focusErrors: () => live.focusErrors() } : undefined;
+          return live
+            ? {
+                fields: () => live.fields(),
+                tree: () => live.tree(),
+                request: () => live.request(),
+                focusErrors: () => live.focusErrors()
+              }
+            : undefined;
         }
       };
     } else {
@@ -418,7 +511,12 @@ const fc = {
       const journeyPage = journey ? createJourneyPageFeature() : undefined;
       let probed: LiveContext | undefined;
       // A probe module keeps the renderer's context: how a host's validate() takes focus to the errors.
-      const probe: LiveFeature = { id: "feature-coverage-probe", start(live) { probed = live; } };
+      const probe: LiveFeature = {
+        id: "feature-coverage-probe",
+        start(live) {
+          probed = live;
+        }
+      };
       const datumFeatures = createDatumFeatures(bindingOptions, behaviours.featureOptions);
       behaviours.keep(datumFeatures);
       const form = mountLive(root, {
@@ -448,11 +546,21 @@ const fc = {
     }
     await mounted.form.ready;
     await settle(mounted);
-    return { source: fixture.source, draws: mounted.form.draws(), unsupported: mounted.form.unsupported(), fields: fc.fields() };
+    return {
+      source: fixture.source,
+      draws: mounted.form.draws(),
+      unsupported: mounted.form.unsupported(),
+      fields: fc.fields()
+    };
   },
 
   /** The mounted form's objects, for the controls in behaviours.ts. */
-  internals(): { runtime: FormRuntime; form: LiveForm; context: Probe | undefined; element: DatumFormRendererElement | undefined } {
+  internals(): {
+    runtime: FormRuntime;
+    form: LiveForm;
+    context: Probe | undefined;
+    element: DatumFormRendererElement | undefined;
+  } {
     const m = need();
     return { runtime: m.runtime, form: m.form, context: m.context, element: m.element };
   },
@@ -478,7 +586,11 @@ const fc = {
   },
 
   fields(): Array<{ key: string; componentId: string; valuePath: string }> {
-    return (need().context?.fields() ?? []).map((f) => ({ key: f.key, componentId: f.state.componentId, valuePath: f.state.valuePath }));
+    return (need().context?.fields() ?? []).map((f) => ({
+      key: f.key,
+      componentId: f.state.componentId,
+      valuePath: f.state.valuePath
+    }));
   },
 
   /**
@@ -504,13 +616,15 @@ const fc = {
     return JSON.parse(JSON.stringify(need().runtime.state().values));
   },
   errors(): Array<{ code: string; componentId?: string; path?: string; severity?: string; message?: string }> {
-    return need().runtime.errors().map((e) => ({
-      code: e.code,
-      ...(e.componentId !== undefined ? { componentId: e.componentId } : {}),
-      ...(e.path !== undefined ? { path: stringifyComponentPath(e.path) } : {}),
-      ...(e.severity !== undefined ? { severity: e.severity } : {}),
-      ...(e.message !== undefined ? { message: e.message } : {})
-    }));
+    return need()
+      .runtime.errors()
+      .map((e) => ({
+        code: e.code,
+        ...(e.componentId !== undefined ? { componentId: e.componentId } : {}),
+        ...(e.path !== undefined ? { path: stringifyComponentPath(e.path) } : {}),
+        ...(e.severity !== undefined ? { severity: e.severity } : {}),
+        ...(e.message !== undefined ? { message: e.message } : {})
+      }));
   },
   setValue(path: string, value: unknown): void {
     need().runtime.setValue(path, value);
@@ -541,7 +655,9 @@ const fc = {
   async quietPageMove(to: "next" | "back"): Promise<{ quieted: boolean; pageId: string | undefined }> {
     const m = need();
     if (!m.journey) throw new Error("Not a journey form.");
-    const release = m.element ? m.element.quietNextPageFocus() : (m.journeyPage as JourneyPageFeature).quietNextPageFocus();
+    const release = m.element
+      ? m.element.quietNextPageFocus()
+      : (m.journeyPage as JourneyPageFeature).quietNextPageFocus();
     try {
       await (to === "next" ? m.runtime.nextPage() : m.runtime.previousPage());
       await settle(m);
@@ -561,7 +677,10 @@ const fc = {
     const release = m.element?.quietNextPageFocus();
     let accepted = false;
     try {
-      const version = { form: { id: "feature-coverage", version: "1.0.0" }, client: { runtimeVersion: "0.0.0", rendererVersion: "feature-coverage", schemaVersion: "1.0.0" } };
+      const version = {
+        form: { id: "feature-coverage", version: "1.0.0" },
+        client: { runtimeVersion: "0.0.0", rendererVersion: "feature-coverage", schemaVersion: "1.0.0" }
+      };
       accepted = (await m.runtime.submit("submit", version as never)).accepted;
       await settle(m);
     } finally {
@@ -573,7 +692,10 @@ const fc = {
   /** The person's own submit (nothing quieted): whether the runtime accepted it. */
   async pageSubmit(): Promise<boolean> {
     const m = need();
-    const version = { form: { id: "feature-coverage", version: "1.0.0" }, client: { runtimeVersion: "0.0.0", rendererVersion: "feature-coverage", schemaVersion: "1.0.0" } };
+    const version = {
+      form: { id: "feature-coverage", version: "1.0.0" },
+      client: { runtimeVersion: "0.0.0", rendererVersion: "feature-coverage", schemaVersion: "1.0.0" }
+    };
     const accepted = (await m.runtime.submit("submit", version as never)).accepted;
     await settle(m);
     return accepted;
@@ -628,7 +750,10 @@ const fc = {
    */
   async setElement(name: "binding" | "assets" | "extraStyles" | "colorScheme" | "mode", value: unknown): Promise<void> {
     const m = need();
-    if (!m.element) throw new Error("setElement: the live host has no element; a scenario that sets its properties runs in the element host only.");
+    if (!m.element)
+      throw new Error(
+        "setElement: the live host has no element; a scenario that sets its properties runs in the element host only."
+      );
     (m.element as unknown as Record<string, unknown>)[name] = value;
     await new Promise((done) => setTimeout(done, 0));
     await settle(m);
@@ -699,7 +824,9 @@ const fc = {
       disabled: "disabled" in control ? control.disabled : undefined,
       readOnly: "readOnly" in control ? control.readOnly : undefined,
       inert: (el as HTMLElement).inert || closestDeep(el, "[inert]") !== null,
-      describedText: idsOf(el.getAttribute("aria-describedby")).map((id) => text((el.getRootNode() as ShadowRoot).getElementById(id)))
+      describedText: idsOf(el.getAttribute("aria-describedby")).map((id) =>
+        text((el.getRootNode() as ShadowRoot).getElementById(id))
+      )
     };
   },
 
@@ -720,17 +847,34 @@ const fc = {
       }
       const expectedPath = field.node.model.valuePath ?? field.state.valuePath;
       if (wrapper.getAttribute("data-component-id") !== field.node.model.id) {
-        problems.push({ rule: "contract", message: `field ${field.key}: data-component-id is ${JSON.stringify(wrapper.getAttribute("data-component-id"))}, expected "${field.node.model.id}"`, at: describe(wrapper) as Descriptor });
+        problems.push({
+          rule: "contract",
+          message: `field ${field.key}: data-component-id is ${JSON.stringify(wrapper.getAttribute("data-component-id"))}, expected "${field.node.model.id}"`,
+          at: describe(wrapper) as Descriptor
+        });
       }
       if (wrapper.getAttribute("data-value-path") !== expectedPath) {
-        problems.push({ rule: "contract", message: `field ${field.key}: data-value-path is ${JSON.stringify(wrapper.getAttribute("data-value-path"))}, expected "${expectedPath}"`, at: describe(wrapper) as Descriptor });
+        problems.push({
+          rule: "contract",
+          message: `field ${field.key}: data-value-path is ${JSON.stringify(wrapper.getAttribute("data-value-path"))}, expected "${expectedPath}"`,
+          at: describe(wrapper) as Descriptor
+        });
       }
       if (!wrapper.hasAttribute("data-kind")) {
-        problems.push({ rule: "contract", message: `field ${field.key}: no data-kind`, at: describe(wrapper) as Descriptor });
+        problems.push({
+          rule: "contract",
+          message: `field ${field.key}: no data-kind`,
+          at: describe(wrapper) as Descriptor
+        });
       }
     }
     for (const el of deepAll(root, "[data-component-id]")) {
-      if (!el.hasAttribute("data-value-path")) problems.push({ rule: "contract", message: "a data-component-id element without data-value-path", at: describe(el) as Descriptor });
+      if (!el.hasAttribute("data-value-path"))
+        problems.push({
+          rule: "contract",
+          message: "a data-component-id element without data-value-path",
+          at: describe(el) as Descriptor
+        });
     }
     const tree = m.context?.tree();
     if (tree) {
@@ -738,7 +882,11 @@ const fc = {
       containerIdsOf(tree.nodes, new Set(drawn.map((f) => f.key)), expected);
       const present = new Set(deepAll(root, "[data-container-id]").map((el) => el.getAttribute("data-container-id")));
       for (const id of expected) {
-        if (!present.has(id)) problems.push({ rule: "contract", message: `container ${id}: holds a drawn field but no element carries data-container-id="${id}"` });
+        if (!present.has(id))
+          problems.push({
+            rule: "contract",
+            message: `container ${id}: holds a drawn field but no element carries data-container-id="${id}"`
+          });
       }
     }
     return problems;
@@ -753,11 +901,18 @@ const fc = {
       for (const [id, count] of seen) {
         if (count > 1) problems.push({ rule: "ids", message: `id "${id}" appears ${count} times in one root` });
       }
-      for (const el of Array.from(root.querySelectorAll(`${ID_REFERENCES.map((attr) => `[${attr}]`).join(",")},label[for]`))) {
+      for (const el of Array.from(
+        root.querySelectorAll(`${ID_REFERENCES.map((attr) => `[${attr}]`).join(",")},label[for]`)
+      )) {
         for (const attr of [...ID_REFERENCES, "for"]) {
           if (attr === "for" && el.localName !== "label") continue;
           for (const id of idsOf(el.getAttribute(attr))) {
-            if (!root.getElementById(id)) problems.push({ rule: "references", message: `${attr}="${id}" resolves to nothing in its root`, at: describe(el) as Descriptor });
+            if (!root.getElementById(id))
+              problems.push({
+                rule: "references",
+                message: `${attr}="${id}" resolves to nothing in its root`,
+                at: describe(el) as Descriptor
+              });
           }
         }
       }
@@ -783,10 +938,17 @@ const fc = {
    */
   structureProblems(): Problem[] {
     const problems: Problem[] = [];
-    for (const wrapper of deepAll(need().host.shadowRoot as ShadowRoot, '.datum-live-container:is([data-kind="form"],[data-kind="tab"])')) {
+    for (const wrapper of deepAll(
+      need().host.shadowRoot as ShadowRoot,
+      '.datum-live-container:is([data-kind="form"],[data-kind="tab"])'
+    )) {
       for (const child of Array.from(wrapper.children)) {
         if (child.localName === "fieldset" || child.getAttribute("role") === "group") {
-          problems.push({ rule: "structure", message: `the ${wrapper.getAttribute("data-kind")} container ${wrapper.getAttribute("data-container-id")} is drawn as a group`, at: describe(child) as Descriptor });
+          problems.push({
+            rule: "structure",
+            message: `the ${wrapper.getAttribute("data-kind")} container ${wrapper.getAttribute("data-container-id")} is drawn as a group`,
+            at: describe(child) as Descriptor
+          });
         }
       }
     }
@@ -798,7 +960,12 @@ const fc = {
     const problems: Problem[] = [];
     for (const el of deepAll(need().host.shadowRoot as ShadowRoot, "input:not([type=hidden]),select,textarea")) {
       const labels = (el as HTMLInputElement).labels;
-      if (labels && labels.length > 1) problems.push({ rule: "names", message: `${labels.length} labels name one control`, at: describe(el) as Descriptor });
+      if (labels && labels.length > 1)
+        problems.push({
+          rule: "names",
+          message: `${labels.length} labels name one control`,
+          at: describe(el) as Descriptor
+        });
     }
     return problems;
   },
@@ -822,18 +989,36 @@ const fc = {
       const invalid = deepAll(wrapper, "[aria-invalid]").filter((el) => el.getAttribute("aria-invalid") !== "false");
       const at = describe(wrapper) as Descriptor;
       if (has) {
-        if (invalid.length === 0) problems.push({ rule: "invalid", message: `${path}: a blocking error, but no aria-invalid element`, at });
-        if (!wrapper.hasAttribute("data-invalid")) problems.push({ rule: "invalid", message: `${path}: a blocking error, but no data-invalid on the wrapper`, at });
+        if (invalid.length === 0)
+          problems.push({ rule: "invalid", message: `${path}: a blocking error, but no aria-invalid element`, at });
+        if (!wrapper.hasAttribute("data-invalid"))
+          problems.push({
+            rule: "invalid",
+            message: `${path}: a blocking error, but no data-invalid on the wrapper`,
+            at
+          });
         const message = field.state.message;
         for (const el of invalid) {
-          const described = idsOf(el.getAttribute("aria-describedby")).map((id) => text((el.getRootNode() as ShadowRoot).getElementById(id))).join(" ");
+          const described = idsOf(el.getAttribute("aria-describedby"))
+            .map((id) => text((el.getRootNode() as ShadowRoot).getElementById(id)))
+            .join(" ");
           if (!message || !described.includes(message)) {
-            problems.push({ rule: "invalid", message: `${path}: aria-invalid element not described by its error ${JSON.stringify(message ?? "")} (described: ${JSON.stringify(described)})`, at: describe(el) as Descriptor });
+            problems.push({
+              rule: "invalid",
+              message: `${path}: aria-invalid element not described by its error ${JSON.stringify(message ?? "")} (described: ${JSON.stringify(described)})`,
+              at: describe(el) as Descriptor
+            });
           }
         }
       } else {
-        for (const el of invalid) problems.push({ rule: "invalid", message: `${path}: aria-invalid="${el.getAttribute("aria-invalid")}" without a blocking error`, at: describe(el) as Descriptor });
-        if (wrapper.hasAttribute("data-invalid")) problems.push({ rule: "invalid", message: `${path}: data-invalid without a blocking error`, at });
+        for (const el of invalid)
+          problems.push({
+            rule: "invalid",
+            message: `${path}: aria-invalid="${el.getAttribute("aria-invalid")}" without a blocking error`,
+            at: describe(el) as Descriptor
+          });
+        if (wrapper.hasAttribute("data-invalid"))
+          problems.push({ rule: "invalid", message: `${path}: data-invalid without a blocking error`, at });
       }
     }
     return problems;

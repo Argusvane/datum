@@ -14,7 +14,11 @@ afterEach(() => {
 const COUNTRIES = [{ value: "CA", label: "Canada" }];
 const settle = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function readyForm(): Promise<{ element: DatumFormElement; input: () => HTMLInputElement; changes: DatumFormChangeDetail[] }> {
+async function readyForm(): Promise<{
+  element: DatumFormElement;
+  input: () => HTMLInputElement;
+  changes: DatumFormChangeDetail[];
+}> {
   const element = document.createElement("datum-form") as DatumFormElement;
   element.dataSources = { countries: COUNTRIES };
   element.setAttribute("change-debounce", "60");
@@ -22,7 +26,9 @@ async function readyForm(): Promise<{ element: DatumFormElement; input: () => HT
   document.body.append(element);
   await until(() => element.renderer?.shadowRoot?.querySelector("form"));
   const changes: DatumFormChangeDetail[] = [];
-  element.addEventListener("datum-change", (event) => changes.push((event as CustomEvent<DatumFormChangeDetail>).detail));
+  element.addEventListener("datum-change", (event) =>
+    changes.push((event as CustomEvent<DatumFormChangeDetail>).detail)
+  );
   const input = (): HTMLInputElement => control(element.renderer!.shadowRoot!, "fullName");
   return { element, input, changes };
 }
@@ -53,7 +59,9 @@ describe("<datum-form> a typed change still pending", () => {
   it("is reported, not dropped, when a new catalog rebuilds the runtime under it", async () => {
     const { element, input, changes } = await readyForm();
     type(input(), "Ada");
-    element.translations = { fr: { component: { fullName: { label: "Nom" } } } } as unknown as DatumFormElement["translations"];
+    element.translations = {
+      fr: { component: { fullName: { label: "Nom" } } }
+    } as unknown as DatumFormElement["translations"];
     await settle(200);
     expect(element.values.fullName).toBe("Ada");
     expect(changes.filter((change) => change.path === "fullName").map((change) => change.value)).toEqual(["Ada"]);

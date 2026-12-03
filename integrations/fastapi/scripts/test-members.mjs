@@ -30,7 +30,16 @@ export function defaultWorkers(cores = cpus().length) {
  * is every bulk and every small member, phase 2 the marked tests of the parallel members (quiet: nothing else runs beside them).
  */
 export function plan(members, workers) {
-  const uv = (member, ...rest) => ["run", "--frozen", "--no-sync", "--package", member, "pytest", `packages/${member}`, ...rest];
+  const uv = (member, ...rest) => [
+    "run",
+    "--frozen",
+    "--no-sync",
+    "--package",
+    member,
+    "pytest",
+    `packages/${member}`,
+    ...rest
+  ];
   const first = [];
   const second = [];
   for (const member of members) {
@@ -57,7 +66,8 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === "--workers") {
       options.workers = Number.parseInt(argv[++i], 10);
-      if (!Number.isInteger(options.workers) || options.workers < 1) throw new Error("--workers takes a positive integer");
+      if (!Number.isInteger(options.workers) || options.workers < 1)
+        throw new Error("--workers takes a positive integer");
     } else if (arg === "--print") {
       options.print = true;
     } else if (arg.startsWith("--")) {
@@ -75,7 +85,9 @@ function run(step) {
   return new Promise((resolve) => {
     const child = spawn("uv", step.args, { cwd: WORKSPACE, stdio: "inherit" });
     child.on("error", (error) => resolve({ ...step, code: 1, seconds: 0, error: error.message }));
-    child.on("exit", (code, signal) => resolve({ ...step, code: code ?? 1, signal, seconds: (Date.now() - started) / 1000 }));
+    child.on("exit", (code, signal) =>
+      resolve({ ...step, code: code ?? 1, signal, seconds: (Date.now() - started) / 1000 })
+    );
   });
 }
 
@@ -84,7 +96,8 @@ async function main() {
   const phases = plan(options.members, options.workers);
   if (options.print) {
     for (const [index, phase] of phases.entries()) {
-      for (const step of phase) console.log(`phase ${index + 1}  ${step.member} (${step.pass}): uv ${step.args.join(" ")}`);
+      for (const step of phase)
+        console.log(`phase ${index + 1}  ${step.member} (${step.pass}): uv ${step.args.join(" ")}`);
     }
     return 0;
   }
@@ -95,7 +108,9 @@ async function main() {
   console.log("\nmember tests:");
   for (const result of results) {
     const outcome = result.code === 0 ? "ok" : `exit ${result.code}${result.signal ? ` (${result.signal})` : ""}`;
-    console.log(`  ${result.member.padEnd(24)} ${result.pass.padEnd(7)} ${String(Math.round(result.seconds)).padStart(5)}s  ${outcome}${result.error ? `: ${result.error}` : ""}`);
+    console.log(
+      `  ${result.member.padEnd(24)} ${result.pass.padEnd(7)} ${String(Math.round(result.seconds)).padStart(5)}s  ${outcome}${result.error ? `: ${result.error}` : ""}`
+    );
   }
   return results.every((result) => result.code === 0) ? 0 : 1;
 }

@@ -73,8 +73,10 @@ function listen<T>(element: HTMLElement, type: string): T[] {
   return seen;
 }
 
-const card = (element: DatumFormElement): HTMLElement | null => element.shadowRoot!.querySelector<HTMLElement>("[data-journeys-error]");
-const heading = (element: DatumFormElement): string | undefined => journeyTitleOf(element.renderer?.shadowRoot?.querySelector<HTMLElement>("[data-journey-heading]"));
+const card = (element: DatumFormElement): HTMLElement | null =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-journeys-error]");
+const heading = (element: DatumFormElement): string | undefined =>
+  journeyTitleOf(element.renderer?.shadowRoot?.querySelector<HTMLElement>("[data-journey-heading]"));
 
 const unhandled: unknown[] = [];
 const onUnhandled = (reason: unknown): void => {
@@ -114,7 +116,9 @@ describe("<datum-form> when the journeys runtime chunk cannot be imported", () =
     element.definition = journeyForm();
     // The browser's own error, as the loader receives it (vitest wraps a mock factory's throw, so the
     // cause is the wrapper: what is pinned is that it is an Error and that the message carries it).
-    chunk.failure = new TypeError("Failed to fetch dynamically imported module: /datum-form-journey-engine-chunk-abc.js");
+    chunk.failure = new TypeError(
+      "Failed to fetch dynamically imported module: /datum-form-journey-engine-chunk-abc.js"
+    );
     const errors = listen<DatumErrorDetail>(element, "datum-error");
     const ready = listen<DatumFormReadyDetail>(element, "datum-ready");
     document.body.append(element);

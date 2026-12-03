@@ -13,7 +13,12 @@ import {
   type PdfGeneratedLayout,
   type PdfRenderProvider
 } from "@argusvane/datum-engine";
-import { DEFAULT_FONT_PACK, createInProcessPdfProvider, handlePdfRequest, loadFontPack } from "@argusvane/datum-pdf-kernel";
+import {
+  DEFAULT_FONT_PACK,
+  createInProcessPdfProvider,
+  handlePdfRequest,
+  loadFontPack
+} from "@argusvane/datum-pdf-kernel";
 
 import {
   InMemorySubmissionStore,
@@ -45,15 +50,29 @@ function layout(id: string, when?: string): PdfGeneratedLayout {
     id,
     kind: "generated",
     ...(when ? { when } : {}),
-    root: { id: `${id}-doc`, type: "pdf-document", configuration: {}, children: { body: [{ id: `${id}-title`, type: "pdf-text", configuration: { text: id } }] } }
+    root: {
+      id: `${id}-doc`,
+      type: "pdf-document",
+      configuration: {},
+      children: { body: [{ id: `${id}-title`, type: "pdf-text", configuration: { text: id } }] }
+    }
   };
 }
 
-function field(id: string, configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode {
+function field(
+  id: string,
+  configuration: Record<string, unknown> = {},
+  extra: Partial<ComponentNode> = {}
+): ComponentNode {
   return { id, type: "text", configuration, ...extra };
 }
 
-function definitionOf(id: string, children: ComponentNode[], layouts: PdfGeneratedLayout[], journey?: Journey): FormDefinition {
+function definitionOf(
+  id: string,
+  children: ComponentNode[],
+  layouts: PdfGeneratedLayout[],
+  journey?: Journey
+): FormDefinition {
   return {
     id,
     version: "1.0.0",
@@ -70,7 +89,12 @@ function provinces(behaviour: "clear" | "exclude-from-submission" | "retain"): F
     `provinces-${behaviour}`,
     [
       field("name", { required: true }),
-      { id: "address", type: "container", configuration: {}, children: { content: [field("province", {}, { type: "select" })] } },
+      {
+        id: "address",
+        type: "container",
+        configuration: {},
+        children: { content: [field("province", {}, { type: "select" })] }
+      },
       field("detail", { hiddenValueBehavior: behaviour }, { rules: { visibleWhen: eq("province", "QC") } })
     ],
     [layout("detailed", eq("detail", "oui")), layout("quebec", eq("province", "QC"))]
@@ -99,7 +123,11 @@ function household(): FormDefinition {
     {
       id: "household",
       pages: [
-        { id: "money", components: ["income", "members", "ratio", "explain"], routes: [{ when: ratioKnown, to: "reach" }] },
+        {
+          id: "money",
+          components: ["income", "members", "ratio", "explain"],
+          routes: [{ when: ratioKnown, to: "reach" }]
+        },
         { id: "sharing", components: ["shared"] },
         { id: "reach", components: ["contact"], routes: [{ to: "$end" }] }
       ]
@@ -132,7 +160,11 @@ function orders(): FormDefinition {
       ]
     }
   };
-  return definitionOf("orders", [grid, field("rush", { required: true }, { rules: { visibleWhen: bigOrder } })], [layout("bulk", bigOrder)]);
+  return definitionOf(
+    "orders",
+    [grid, field("rush", { required: true }, { rules: { visibleWhen: bigOrder } })],
+    [layout("bulk", bigOrder)]
+  );
 }
 
 /** A required ratio: no answer in the browser when the household is left empty, no key on the wire. */
@@ -194,7 +226,13 @@ const fontsPromise = loadFontPack({ entries: DEFAULT_FONT_PACK.filter((entry) =>
 const bytesless: PdfRenderProvider = {
   id: "fake",
   abiVersion: "1.0.0",
-  render: async () => ({ bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), pageCount: 1, pages: [], warnings: [], providerId: "fake" })
+  render: async () => ({
+    bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+    pageCount: 1,
+    pages: [],
+    warnings: [],
+    providerId: "fake"
+  })
 };
 
 const environment = { now: () => "2026-09-27T12:00:00.000Z", newDocumentId: () => "doc-1" };
@@ -219,10 +257,17 @@ interface SideOptions {
 }
 
 /** The person answers in a FormRuntime and downloads; then submits, and the server receives it. */
-async function bothSides(definition: FormDefinition, steps: Array<[string, unknown]>, options: SideOptions = {}): Promise<Sides> {
+async function bothSides(
+  definition: FormDefinition,
+  steps: Array<[string, unknown]>,
+  options: SideOptions = {}
+): Promise<Sides> {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+  const runtime = new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+  });
   for (const [path, value] of steps) {
     runtime.setValue(path, value);
   }
@@ -230,7 +275,10 @@ async function bothSides(definition: FormDefinition, steps: Array<[string, unkno
   const predicted = selectPdfLayoutForValues(definition, runtime.submittableValues());
   const downloaded = await renderFormPdf(runtime, { provider: bytesless, environment });
   // The public predictor and the download agree: one view, one evaluator.
-  expect({ layoutId: downloaded.layoutId, layoutChoice: downloaded.layoutChoice }).toEqual({ layoutId: predicted.layout?.id, layoutChoice: predicted.choice });
+  expect({ layoutId: downloaded.layoutId, layoutChoice: downloaded.layoutChoice }).toEqual({
+    layoutId: predicted.layout?.id,
+    layoutChoice: predicted.choice
+  });
   const raw = selectPdfLayoutForValues(definition, runtime.state().values).layout?.id;
 
   const submitted = await runtime.submit("submit", {
@@ -243,11 +291,20 @@ async function bothSides(definition: FormDefinition, steps: Array<[string, unkno
   const service = createSubmissionService({
     store: new InMemorySubmissionStore(),
     validator: options.validator ?? createKernelValidator(),
-    pdf: createProviderPdfRenderer({ provider: createInProcessPdfProvider(), fonts: await fontsPromise, build: handlePdfRequest }),
+    pdf: createProviderPdfRenderer({
+      provider: createInProcessPdfProvider(),
+      fonts: await fontsPromise,
+      build: handlePdfRequest
+    }),
     ids: () => "rec-1"
   });
-  await service.register(definition, { ...options.settings, pdf: { enabled: true, sign: false, attachSubmission: false } });
-  const document = options.wire ? (JSON.parse(JSON.stringify(submitted.canonicalSubmission)) as typeof submitted.canonicalSubmission) : submitted.canonicalSubmission;
+  await service.register(definition, {
+    ...options.settings,
+    pdf: { enabled: true, sign: false, attachSubmission: false }
+  });
+  const document = options.wire
+    ? (JSON.parse(JSON.stringify(submitted.canonicalSubmission)) as typeof submitted.canonicalSubmission)
+    : submitted.canonicalSubmission;
   const { record } = await service.receive({ submissionKey: crypto.randomUUID(), document: document! });
   expect(record.status, JSON.stringify(record.errors)).toBe("accepted");
   expect(record.pdf, JSON.stringify(record.logs)).toBeDefined();
@@ -263,17 +320,28 @@ async function bothSides(definition: FormDefinition, steps: Array<[string, unkno
 
 describe("a layout chosen by the answers: the browser's download and the server's PDF agree", () => {
   it("chooses by an answer in a container, and falls back to the declared default", async () => {
-    const quebec = await bothSides(provinces("retain"), [["name", "Ada"], ["address.province", "QC"]]);
+    const quebec = await bothSides(provinces("retain"), [
+      ["name", "Ada"],
+      ["address.province", "QC"]
+    ]);
     expect(quebec.browser).toEqual({ layoutId: "quebec", layoutChoice: "condition" });
     expect(quebec.server).toEqual(quebec.browser);
 
-    const ontario = await bothSides(provinces("retain"), [["name", "Ada"], ["address.province", "ON"]]);
+    const ontario = await bothSides(provinces("retain"), [
+      ["name", "Ada"],
+      ["address.province", "ON"]
+    ]);
     expect(ontario.browser).toEqual({ layoutId: "standard", layoutChoice: "default" });
     expect(ontario.server).toEqual(ontario.browser);
   });
 
   it("lets no hidden answer the submission leaves out choose, excluded or cleared, while a retained one chooses on both sides", async () => {
-    const leftQuebec: Array<[string, unknown]> = [["name", "Ada"], ["address.province", "QC"], ["detail", "oui"], ["address.province", "ON"]];
+    const leftQuebec: Array<[string, unknown]> = [
+      ["name", "Ada"],
+      ["address.province", "QC"],
+      ["detail", "oui"],
+      ["address.province", "ON"]
+    ];
     for (const behaviour of ["clear", "exclude-from-submission"] as const) {
       const sides = await bothSides(provinces(behaviour), leftQuebec);
       expect(sides.browser, behaviour).toEqual({ layoutId: "standard", layoutChoice: "default" });
@@ -286,7 +354,11 @@ describe("a layout chosen by the answers: the browser's download and the server'
     expect(retained.browser).toEqual({ layoutId: "detailed", layoutChoice: "condition" });
     expect(retained.server).toEqual(retained.browser);
     // Shown and answered, it chooses before the province's own layout.
-    const shown = await bothSides(provinces("clear"), [["name", "Ada"], ["address.province", "QC"], ["detail", "oui"]]);
+    const shown = await bothSides(provinces("clear"), [
+      ["name", "Ada"],
+      ["address.province", "QC"],
+      ["detail", "oui"]
+    ]);
     expect(shown.browser).toEqual({ layoutId: "detailed", layoutChoice: "condition" });
     expect(shown.server).toEqual(shown.browser);
   });
@@ -315,7 +387,11 @@ describe("a layout chosen by the answers: the browser's download and the server'
   it("reads a calculation that came to no answer as the missing answer the envelope carries, for the field, the route and the layout alike", async () => {
     // The household left empty, then 0: the ratio is undefined in the browser's state, no key on the wire.
     for (const members of [undefined, 0]) {
-      const steps: Array<[string, unknown]> = [["income", 1200], ...(members !== undefined ? [["members", members] as [string, unknown]] : []), ["shared", "yes"]];
+      const steps: Array<[string, unknown]> = [
+        ["income", 1200],
+        ...(members !== undefined ? [["members", members] as [string, unknown]] : []),
+        ["shared", "yes"]
+      ];
       for (const wire of [false, true]) {
         const sides = await bothSides(household(), steps, { wire });
         const label = `members ${String(members)}, ${wire ? "over the wire" : "in-process"}`;
@@ -327,17 +403,30 @@ describe("a layout chosen by the answers: the browser's download and the server'
         expect("ratio" in recordValuesOf(sides.record), label).toBe(false);
         expect(sides.record.errors, label).toEqual([]);
         // The server had nothing to work out differently: the ratio it judged is the one sent.
-        expect(sides.record.logs?.some((entry) => entry.message === "calculations recomputed") ?? false, label).toBe(false);
+        expect(sides.record.logs?.some((entry) => entry.message === "calculations recomputed") ?? false, label).toBe(
+          false
+        );
       }
     }
-    const known = await bothSides(household(), [["income", 1200], ["members", 3], ["explain", "three of us"]]);
+    const known = await bothSides(household(), [
+      ["income", 1200],
+      ["members", 3],
+      ["explain", "three of us"]
+    ]);
     expect(known.browser).toEqual({ layoutId: "per-person", layoutChoice: "condition" });
     expect(known.server).toEqual(known.browser);
   });
 
   it("lets a key no component owns choose nothing, whether the server strips unknown fields or keeps them", async () => {
     for (const unknownFields of ["strip", "keep"] as const) {
-      const sides = await bothSides(campaign(), [["campaign", "spring"], ["name", "Ada"]], { settings: { validation: { unknownFields, logLevel: "info" } } });
+      const sides = await bothSides(
+        campaign(),
+        [
+          ["campaign", "spring"],
+          ["name", "Ada"]
+        ],
+        { settings: { validation: { unknownFields, logLevel: "info" } } }
+      );
       expect(sides.browser, unknownFields).toEqual({ layoutId: "standard", layoutChoice: "default" });
       expect(sides.server, unknownFields).toEqual(sides.browser);
       // The raw state holds the host's key too, and it still chooses nothing.
@@ -365,7 +454,13 @@ describe("a layout chosen by the answers: the browser's download and the server'
           expect(sides.server, label).toEqual(sides.browser);
           // The rows are what the record stands for, not only what it was delivered with. `rush`
           // is hidden below five and left out by default, so only the big order carries it.
-          expect(recordValuesOf(sides.record), label).toStrictEqual({ "orders[0].qty": qty, "orders[0].sku": "A1", "orders[1].qty": 1, "orders[1].sku": "B2", ...(qty > 5 ? { rush: "today" } : {}) });
+          expect(recordValuesOf(sides.record), label).toStrictEqual({
+            "orders[0].qty": qty,
+            "orders[0].sku": "A1",
+            "orders[1].qty": 1,
+            "orders[1].sku": "B2",
+            ...(qty > 5 ? { rush: "today" } : {})
+          });
         }
       }
     }
@@ -380,22 +475,41 @@ describe("the browser's verdict and the server's agree on a required calculation
     modes.register({ id: "send", validate: false, sign: false, serverValidation: false });
     const client = { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" };
     for (const members of [undefined, 0, 3]) {
-      const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]) });
+      const runtime = new FormRuntime(definition, {
+        submissionModes: modes,
+        validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)])
+      });
       runtime.setValue("income", 1200);
       if (members !== undefined) {
         runtime.setValue("members", members);
       }
       const label = `members ${String(members)}`;
       const answered = members === 3;
-      const browser = await runtime.submit("submit", { form: { id: definition.id, version: definition.version }, client });
-      expect(browser.errors.map((error) => `${error.componentId}:${error.code}`), label).toEqual(answered ? [] : ["ratio:required"]);
+      const browser = await runtime.submit("submit", {
+        form: { id: definition.id, version: definition.version },
+        client
+      });
+      expect(
+        browser.errors.map((error) => `${error.componentId}:${error.code}`),
+        label
+      ).toEqual(answered ? [] : ["ratio:required"]);
       // What the same answers send with no validation: what a server would be handed.
       const sent = await runtime.submit("send", { form: { id: definition.id, version: definition.version }, client });
       for (const [name, validator] of await validators()) {
-        const service = createSubmissionService({ store: new InMemorySubmissionStore(), validator, ids: () => "rec-1" });
+        const service = createSubmissionService({
+          store: new InMemorySubmissionStore(),
+          validator,
+          ids: () => "rec-1"
+        });
         await service.register(definition);
-        const { record, errors } = await service.receive({ submissionKey: crypto.randomUUID(), document: JSON.parse(JSON.stringify(sent.canonicalSubmission)) as NonNullable<typeof sent.canonicalSubmission> });
-        expect(errors.map((error) => `${error.componentId}:${error.code}`), `${label}, ${name}`).toEqual(answered ? [] : ["ratio:required"]);
+        const { record, errors } = await service.receive({
+          submissionKey: crypto.randomUUID(),
+          document: JSON.parse(JSON.stringify(sent.canonicalSubmission)) as NonNullable<typeof sent.canonicalSubmission>
+        });
+        expect(
+          errors.map((error) => `${error.componentId}:${error.code}`),
+          `${label}, ${name}`
+        ).toEqual(answered ? [] : ["ratio:required"]);
         expect(record.status, `${label}, ${name}`).toBe(answered ? "accepted" : "rejected");
       }
     }

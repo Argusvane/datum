@@ -21,7 +21,10 @@ export const all = (...of: Expectation[]): Expectation => ({ op: "all", of });
 export const any = (...of: Expectation[]): Expectation => ({ op: "any", of });
 
 /** A vector's declaration with the defaults a typical program-side vector has. */
-export function vector(v: Omit<Vector, "limits" | "applies" | "fixture" | "gate"> & Partial<Pick<Vector, "limits" | "applies" | "fixture" | "gate">>): Vector {
+export function vector(
+  v: Omit<Vector, "limits" | "applies" | "fixture" | "gate"> &
+    Partial<Pick<Vector, "limits" | "applies" | "fixture" | "gate">>
+): Vector {
   return {
     limits: {},
     applies: { program: RUNS, endpoint: false, parity: false },

@@ -24,7 +24,9 @@ describe("check stays cheap in the sandbox", () => {
     instance.dispose?.();
   });
 
-  const ask = async (definition: unknown): Promise<{ ms: number; answer: { ok: boolean; verdict?: string; structure?: Array<{ code: string }> } }> => {
+  const ask = async (
+    definition: unknown
+  ): Promise<{ ms: number; answer: { ok: boolean; verdict?: string; structure?: Array<{ code: string }> } }> => {
     const text = JSON.stringify({ abi: WASM_ABI_VERSION, op: "check", definition });
     const start = performance.now();
     const raw = await instance.inspect!(text);
@@ -44,13 +46,17 @@ describe("check stays cheap in the sandbox", () => {
   }, 30_000);
 
   // Problems at depth 32 were interrupted (a path built per problem, past the cap).
-  it.each(["duplicate", "invalid"] as const)("a form at depth 32 with a %s id on every field is answered with the capped problem list, not an interruption", async (kind) => {
-    const { ms, answer } = await ask(f9DeepProblems(kind));
-    expect(answer).toMatchObject({ ok: true, verdict: "fail" });
-    expect(answer.structure!.length).toBe(201);
-    expect(answer.structure![200]).toMatchObject({ code: "definition.problemsTruncated" });
-    expect(ms).toBeLessThan(2500 * SLOW_FACTOR);
-  }, 30_000);
+  it.each(["duplicate", "invalid"] as const)(
+    "a form at depth 32 with a %s id on every field is answered with the capped problem list, not an interruption",
+    async (kind) => {
+      const { ms, answer } = await ask(f9DeepProblems(kind));
+      expect(answer).toMatchObject({ ok: true, verdict: "fail" });
+      expect(answer.structure!.length).toBe(201);
+      expect(answer.structure![200]).toMatchObject({ code: "definition.problemsTruncated" });
+      expect(ms).toBeLessThan(2500 * SLOW_FACTOR);
+    },
+    30_000
+  );
 
   it("1,000 sections with 500-character dotted paths hit the paths cap instead of the time budget", async () => {
     const { ms, answer } = await ask(f10LongPaths());

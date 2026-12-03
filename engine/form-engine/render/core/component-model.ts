@@ -197,11 +197,12 @@ export function buildComponentModels(
     // Required OR Required when: the runtime's map already ORs the tick in, and a
     // map that leaves a component out (a test's, a host's) still shows its tick.
     const required =
-      context.requiredByComponent?.get(node.id) === true ||
-      readBooleanConfiguration(node.configuration, "required");
+      context.requiredByComponent?.get(node.id) === true || readBooleanConfiguration(node.configuration, "required");
     // In a row, only the errors raised at that entry's key are the control's.
     const errors = (context.errorsByComponent?.get(node.id) ?? []).filter(
-      (error) => instance === undefined || (error.path !== undefined && stringifyComponentPath(error.path) === instance.valuePath)
+      (error) =>
+        instance === undefined ||
+        (error.path !== undefined && stringifyComponentPath(error.path) === instance.valuePath)
     );
     const locale = context.locale ?? "en";
     // A component's texts are strings in the form's default language; the map and the host's
@@ -209,7 +210,9 @@ export function buildComponentModels(
     const sources = { translations: context.translations, catalog: context.translationCatalog };
     const text = (property: string): string | undefined => {
       const authored = readTextConfiguration(node.configuration, property);
-      return authored === undefined ? undefined : resolveText(authored, addressOf.component(workedOutTextOwner(node, property), property), locale, sources);
+      return authored === undefined
+        ? undefined
+        : resolveText(authored, addressOf.component(workedOutTextOwner(node, property), property), locale, sources);
     };
     const description = text("description");
     const layout = layoutForNode(node);
@@ -235,7 +238,11 @@ export function buildComponentModels(
     });
     if (workedOut) {
       // The line saying the value is worked out describes the control, after its own help.
-      accessibility.ariaDescribedBy.splice(accessibility.descriptionId !== undefined ? 1 : 0, 0, workedOutNoteId(accessibility.fieldId));
+      accessibility.ariaDescribedBy.splice(
+        accessibility.descriptionId !== undefined ? 1 : 0,
+        0,
+        workedOutNoteId(accessibility.fieldId)
+      );
     }
 
     const valuePath = instance?.valuePath ?? context.valuePathOverrides?.get(node.id) ?? valuePathFor(node.id);
@@ -284,18 +291,11 @@ export function buildComponentModels(
       containerPath: [...containerPath],
       layout,
       isLayoutContainer: layout.kind !== "stack",
-      buttonAction:
-        node.type === BUTTON_COMPONENT_TYPE ? readButtonAction(node.configuration) : undefined,
-      buttonVariant:
-        node.type === BUTTON_COMPONENT_TYPE ? readButtonVariant(node.configuration) : undefined,
-      buttonSize:
-        node.type === BUTTON_COMPONENT_TYPE ? readButtonSize(node.configuration) : undefined,
-      buttonSignature:
-        node.type === BUTTON_COMPONENT_TYPE ? readButtonSignature(node.configuration) : undefined,
-      staticHtml:
-        node.type === HTML_COMPONENT_TYPE
-          ? sanitizeStaticHtml(text("content") ?? "")
-          : undefined,
+      buttonAction: node.type === BUTTON_COMPONENT_TYPE ? readButtonAction(node.configuration) : undefined,
+      buttonVariant: node.type === BUTTON_COMPONENT_TYPE ? readButtonVariant(node.configuration) : undefined,
+      buttonSize: node.type === BUTTON_COMPONENT_TYPE ? readButtonSize(node.configuration) : undefined,
+      buttonSignature: node.type === BUTTON_COMPONENT_TYPE ? readButtonSignature(node.configuration) : undefined,
+      staticHtml: node.type === HTML_COMPONENT_TYPE ? sanitizeStaticHtml(text("content") ?? "") : undefined,
       image:
         node.type === IMAGE_COMPONENT_TYPE
           ? {
@@ -329,12 +329,26 @@ export function buildComponentModels(
     const entries: RenderComponentModel[][] = [];
     for (let index = 0; index < count; index += 1) {
       const entryKey = context.entryKeys?.get(collectionPath)?.[index];
-      const row: RenderRowScope = { collectionPath, index, ownerId: owner.id, ...(entryKey !== undefined ? { rowKey: entryKey } : {}) };
+      const row: RenderRowScope = {
+        collectionPath,
+        index,
+        ownerId: owner.id,
+        ...(entryKey !== undefined ? { rowKey: entryKey } : {})
+      };
       const out: RenderComponentModel[] = [];
       const entryPath = `${collectionPath}[${index}]`;
-      const walkRow = (node: ComponentNode, parentId: string, slotId: string, nodeDepth: number, path: string[]): void => {
+      const walkRow = (
+        node: ComponentNode,
+        parentId: string,
+        slotId: string,
+        nodeDepth: number,
+        path: string[]
+      ): void => {
         const rowKey = rowKeys.get(node.id);
-        const valuePath = rowKey !== undefined ? `${entryPath}.${rowKey}` : (context.valuePathOverrides?.get(node.id) ?? valuePathFor(node.id));
+        const valuePath =
+          rowKey !== undefined
+            ? `${entryPath}.${rowKey}`
+            : (context.valuePathOverrides?.get(node.id) ?? valuePathFor(node.id));
         const model = buildOne(node, parentId, slotId, nodeDepth, path, {
           valuePath,
           idPath: rowKey !== undefined ? valuePath : `${entryPath}.${node.id}`,
@@ -378,9 +392,7 @@ export function buildComponentModels(
     if (!node.children) {
       return;
     }
-    const childContainerPath = LAYOUT_CONTAINER_TYPES.has(node.type)
-      ? [...containerPath, node.id]
-      : containerPath;
+    const childContainerPath = LAYOUT_CONTAINER_TYPES.has(node.type) ? [...containerPath, node.id] : containerPath;
     // A collection-bound container below the root: its rows beside its template. One
     // inside another's template is a plain group of the outer row, so it has none.
     const collectionPath = parentId !== undefined && !inCollection ? collectionPathOf(node) : undefined;

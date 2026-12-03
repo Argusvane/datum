@@ -22,7 +22,8 @@ async function builderReady(element: DatumFormBuilderElement): Promise<void> {
 }
 
 const canvasRenderer = (element: DatumFormBuilderElement): ShadowRoot | null | undefined =>
-  element.builder!.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("datum-form-renderer")?.shadowRoot;
+  element.builder!.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!.querySelector("datum-form-renderer")
+    ?.shadowRoot;
 
 describe("<datum-form-builder> when a plugin is removed from a live builder", () => {
   it("drops the plugin's palette entries, and the tree and the canvas stay", async () => {
@@ -31,7 +32,15 @@ describe("<datum-form-builder> when a plugin is removed from a live builder", ()
     const base = sampleDefinition();
     const definition: FormDefinition = {
       ...base,
-      root: { ...base.root, children: { content: [...base.root.children!.content!, { id: "card", type: ACME_LINK_TYPE, configuration: { text: "Welcome", href: "/welcome" } }] } }
+      root: {
+        ...base.root,
+        children: {
+          content: [
+            ...base.root.children!.content!,
+            { id: "card", type: ACME_LINK_TYPE, configuration: { text: "Welcome", href: "/welcome" } }
+          ]
+        }
+      }
     };
     const element = document.createElement("datum-form-builder");
     element.plugins = [acmeComponentsPlugin];
@@ -76,16 +85,22 @@ describe("<datum-form-builder> with the page's data sources", () => {
     document.body.append(element);
     await builderReady(element);
     const options = (): string[] =>
-      Array.from(canvasRenderer(element)?.querySelectorAll<HTMLOptionElement>('[data-component-id="country"] select option') ?? []).map((option) => option.textContent ?? "");
+      Array.from(
+        canvasRenderer(element)?.querySelectorAll<HTMLOptionElement>('[data-component-id="country"] select option') ??
+          []
+      ).map((option) => option.textContent ?? "");
     await until(() => options().includes("Canada"));
     expect(options()).not.toContain("Ontario");
 
     element.controller!.select("country");
     const properties = element.builder!.shadowRoot!.querySelector("datum-builder-properties")!.shadowRoot!;
     await until(() => properties.querySelector('select[data-prop="data.sourceId"]'));
-    const picker = (): HTMLSelectElement => properties.querySelector<HTMLSelectElement>('select[data-prop="data.sourceId"]')!;
+    const picker = (): HTMLSelectElement =>
+      properties.querySelector<HTMLSelectElement>('select[data-prop="data.sourceId"]')!;
     // The wired sources are what the picker offers, the form's current one selected.
-    expect(Array.from(picker().options).map((option) => option.value)).toEqual(expect.arrayContaining(["countries", "provinces"]));
+    expect(Array.from(picker().options).map((option) => option.value)).toEqual(
+      expect.arrayContaining(["countries", "provinces"])
+    );
     expect(picker().value).toBe("countries");
 
     picker().value = "provinces";
@@ -96,6 +111,12 @@ describe("<datum-form-builder> with the page's data sources", () => {
     await until(() => options().includes("Ontario"));
     expect(options()).toEqual(expect.arrayContaining(["Ontario", "Quebec"]));
     expect(options()).not.toContain("Canada");
-    expect((element.definition.root.children!.content!.find((child) => child.id === "country")!.configuration as { data: { sourceId: string } }).data.sourceId).toBe("provinces");
+    expect(
+      (
+        element.definition.root.children!.content!.find((child) => child.id === "country")!.configuration as {
+          data: { sourceId: string };
+        }
+      ).data.sourceId
+    ).toBe("provinces");
   });
 });

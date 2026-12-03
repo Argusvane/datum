@@ -24,18 +24,29 @@ function formRoot(): ComponentNode {
     children: {
       content: [
         { id: "fullName", type: "text", configuration: { label: "Full name" } },
-        { id: "adminNote", type: "text", configuration: { label: "Admin note" }, rules: { visibleWhen: 'host.role = "admin"' } }
+        {
+          id: "adminNote",
+          type: "text",
+          configuration: { label: "Admin note" },
+          rules: { visibleWhen: 'host.role = "admin"' }
+        }
       ]
     }
   };
 }
 
-const canvasEl = (element: DatumBuilderElement) => element.shadowRoot!.querySelector("datum-builder-canvas") as HTMLElement & { previewing: boolean };
-const renderer = (element: DatumBuilderElement) => canvasEl(element).shadowRoot!.querySelector("[data-preview]") as HTMLElement & { shadowRoot: ShadowRoot };
-const section = (element: DatumBuilderElement): HTMLElement => element.shadowRoot!.querySelector<HTMLElement>("[data-settings-panel] [data-settings-host]")!;
-const box = (element: DatumBuilderElement): HTMLTextAreaElement => section(element).querySelector<HTMLTextAreaElement>("[data-host-values]")!;
-const problem = (element: DatumBuilderElement): HTMLElement => section(element).querySelector<HTMLElement>("[data-host-problem]")!;
-const shown = (element: DatumBuilderElement, id: string): boolean => renderer(element).shadowRoot.querySelector(`[data-component-id="${id}"]`) !== null;
+const canvasEl = (element: DatumBuilderElement) =>
+  element.shadowRoot!.querySelector("datum-builder-canvas") as HTMLElement & { previewing: boolean };
+const renderer = (element: DatumBuilderElement) =>
+  canvasEl(element).shadowRoot!.querySelector("[data-preview]") as HTMLElement & { shadowRoot: ShadowRoot };
+const section = (element: DatumBuilderElement): HTMLElement =>
+  element.shadowRoot!.querySelector<HTMLElement>("[data-settings-panel] [data-settings-host]")!;
+const box = (element: DatumBuilderElement): HTMLTextAreaElement =>
+  section(element).querySelector<HTMLTextAreaElement>("[data-host-values]")!;
+const problem = (element: DatumBuilderElement): HTMLElement =>
+  section(element).querySelector<HTMLElement>("[data-host-problem]")!;
+const shown = (element: DatumBuilderElement, id: string): boolean =>
+  renderer(element).shadowRoot.querySelector(`[data-component-id="${id}"]`) !== null;
 
 /** What the author does: types into the box, then leaves it (a `change`). */
 function commit(element: DatumBuilderElement, text: string): void {
@@ -58,7 +69,9 @@ async function mount(): Promise<DatumBuilderElement> {
 describe("Host values in Try it's Settings", () => {
   it("sits between Submitting in Try it and Data sources, with its hint and an example", async () => {
     const element = await mount();
-    const sections = [...element.shadowRoot!.querySelectorAll<HTMLElement>("[data-settings-panel] .settings-section")].map((entry) => entry.querySelector("h3")!.textContent);
+    const sections = [
+      ...element.shadowRoot!.querySelectorAll<HTMLElement>("[data-settings-panel] .settings-section")
+    ].map((entry) => entry.querySelector("h3")!.textContent);
     expect(sections).toEqual(["Language", "Submitting in Try it", "Host values", "Data sources"]);
     expect(box(element).placeholder).toBe('{ "role": "admin" }');
     expect(box(element).value).toBe("");
@@ -70,7 +83,12 @@ describe("Host values in Try it's Settings", () => {
   it("says nothing of host values reads when no rule reads one", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = {
-      initialRoot: { id: "root", type: "form", configuration: { title: "Plain" }, children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] } }
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: { title: "Plain" },
+        children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
+      }
     };
     document.body.append(element);
     await until(() => renderer(element)?.shadowRoot?.querySelector('[data-component-id="fullName"]'));
@@ -96,7 +114,14 @@ describe("Host values in Try it's Settings", () => {
 
   it("keeps the answers typed while the values change", async () => {
     const element = await mount();
-    const preview = (canvasEl(element) as unknown as { previewRuntime(): { setValue(path: string, value: unknown): void; state(): { values: Record<string, unknown> } } }).previewRuntime();
+    const preview = (
+      canvasEl(element) as unknown as {
+        previewRuntime(): {
+          setValue(path: string, value: unknown): void;
+          state(): { values: Record<string, unknown> };
+        };
+      }
+    ).previewRuntime();
     const input = renderer(element).shadowRoot.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
     input.value = "Ada Lovelace";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -142,7 +167,9 @@ describe("Host values in Try it's Settings", () => {
     const element = await mount();
     const before = JSON.stringify(element.controller.snapshot());
     const reasons: string[] = [];
-    element.addEventListener("builder-change", (event) => reasons.push((event as CustomEvent<{ reason: string }>).detail.reason));
+    element.addEventListener("builder-change", (event) =>
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason)
+    );
     const undoable = element.controller.canUndo();
     commit(element, '{ "role": "admin" }');
     await until(() => shown(element, "adminNote"));
@@ -209,7 +236,13 @@ describe("Host values in Try it's Settings", () => {
 describe("Host values in the Journeys preview", () => {
   function journeyDefinition(): FormDefinition {
     const journey = {
-      journeys: [{ id: "intake", name: "Intake", pages: [{ id: "about", title: "About you", components: ["fullName", "adminNote"] }] }],
+      journeys: [
+        {
+          id: "intake",
+          name: "Intake",
+          pages: [{ id: "about", title: "About you", components: ["fullName", "adminNote"] }]
+        }
+      ],
       defaultJourneyId: "intake",
       opensAs: "form"
     } as JourneyConfiguration;
@@ -228,17 +261,27 @@ describe("Host values in the Journeys preview", () => {
     await until(() => element.builder!.mode === "journeys" && element.journeyMode?.ready);
     element.journeyMode!.view = "step";
     const canvas = element.builder!.shadowRoot!.querySelector("datum-builder-canvas")!;
-    await until(() => (canvas as HTMLElement & { previewRoot(): ShadowRoot | undefined }).previewRoot()?.querySelector("[data-journey-heading]"));
+    await until(() =>
+      (canvas as HTMLElement & { previewRoot(): ShadowRoot | undefined })
+        .previewRoot()
+        ?.querySelector("[data-journey-heading]")
+    );
     canvas.shadowRoot!.querySelector<HTMLElement>("[data-try-it]")!.click();
-    const triedRoot = (): ShadowRoot | null | undefined => canvas.shadowRoot!.querySelector<HTMLElement>("datum-form-renderer")?.shadowRoot;
-    await until(() => canvas.shadowRoot!.querySelector("[data-try-panel] .try-card[data-try-journey]") && triedRoot()?.querySelector("[data-journey-heading]"));
+    const triedRoot = (): ShadowRoot | null | undefined =>
+      canvas.shadowRoot!.querySelector<HTMLElement>("datum-form-renderer")?.shadowRoot;
+    await until(
+      () =>
+        canvas.shadowRoot!.querySelector("[data-try-panel] .try-card[data-try-journey]") &&
+        triedRoot()?.querySelector("[data-journey-heading]")
+    );
     expect(triedRoot()!.querySelector('[data-component-id="adminNote"]')).not.toBeNull();
     controller.setTryHostContext(undefined);
     await until(() => triedRoot()?.querySelector('[data-component-id="adminNote"]') === null);
   });
 
   it("starts the engine's own preview runtime with the values it is given", async () => {
-    const { createEnginePreviewRuntime } = await import("../../../engine/form-engine/builder/journey-designer/journey-preview.js");
+    const { createEnginePreviewRuntime } =
+      await import("../../../engine/form-engine/builder/journey-designer/journey-preview.js");
     const definition = journeyDefinition();
     const request = {
       journeyConfiguration: () => definition.journey,
@@ -247,7 +290,9 @@ describe("Host values in the Journeys preview", () => {
       root: definition.root,
       localization: undefined
     };
-    expect(createEnginePreviewRuntime(request, { hostContext: { role: "admin" } }).hostContext()).toEqual({ role: "admin" });
+    expect(createEnginePreviewRuntime(request, { hostContext: { role: "admin" } }).hostContext()).toEqual({
+      role: "admin"
+    });
     expect(createEnginePreviewRuntime(request).hostContext()).toBeUndefined();
   });
 });

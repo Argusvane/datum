@@ -32,7 +32,12 @@ const leaf = (type: string, extra: Partial<ComponentDefinition> = {}): Component
 const group = (type: string, slots: NonNullable<ComponentDefinition["children"]>["slots"]): ComponentDefinition => ({
   type,
   version: "1.0.0",
-  createDefault: () => ({ id: type, type, configuration: {}, children: Object.fromEntries(slots.map((slot) => [slot.id, []])) }),
+  createDefault: () => ({
+    id: type,
+    type,
+    configuration: {},
+    children: Object.fromEntries(slots.map((slot) => [slot.id, []]))
+  }),
   capabilities: [],
   children: { slots }
 });
@@ -51,35 +56,78 @@ const DEFINITIONS: ComponentDefinition[] = [
   group("duo", [{ id: "items", multiple: true, max: 2 }])
 ];
 
-const node = (id: string, type = "text", configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode => ({
+const node = (
+  id: string,
+  type = "text",
+  configuration: Record<string, unknown> = {},
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({
   id,
   type,
   configuration: { label: id, ...configuration },
   ...extra
 });
 
-const rootOf = (content: ComponentNode[]): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content } });
+const rootOf = (content: ComponentNode[]): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content }
+});
 
 function controller(content: ComponentNode[]): BuilderController {
   return new BuilderController({ initialRoot: rootOf(content), componentDefinitions: DEFINITIONS });
 }
 
 const findIn = (root: ComponentNode, id: string): ComponentNode | undefined =>
-  root.id === id ? root : Object.values(root.children ?? {}).flat().map((child) => findIn(child, id)).find(Boolean);
+  root.id === id
+    ? root
+    : Object.values(root.children ?? {})
+        .flat()
+        .map((child) => findIn(child, id))
+        .find(Boolean);
 
 const ids = (ctrl: BuilderController, parentId = "root", slotId = "content"): string[] =>
   (findIn(ctrl.snapshot(), parentId)?.children?.[slotId] ?? []).map((child) => child.id);
 
-const places = (ctrl: BuilderController, id: string): string[] => ctrl.moveTargets(id).map((target) => `${target.parentId}.${target.slotId}`);
+const places = (ctrl: BuilderController, id: string): string[] =>
+  ctrl.moveTargets(id).map((target) => `${target.parentId}.${target.slotId}`);
 
 /** A form with a bit of everything: groups, a steps container, a tab set, a one-text slot, a full slot. */
 function sample(): ComponentNode[] {
   return [
     node("a"),
     node("n", "number"),
-    node("box", "panel", {}, { children: { content: [node("inner", "panel", {}, { children: { content: [node("deep")] } })] } }),
-    node("wizard", "steps", {}, { children: { content: [node("s1", "step", {}, { children: { content: [node("q1")] } }), node("s2", "step", {}, { children: { content: [] } })] } }),
-    node("tabbed", "tabs", { tabs: [{ id: "first", label: "First tab" }, { id: "second", label: "Second tab" }] }, { children: { first: [], second: [] } }),
+    node(
+      "box",
+      "panel",
+      {},
+      { children: { content: [node("inner", "panel", {}, { children: { content: [node("deep")] } })] } }
+    ),
+    node(
+      "wizard",
+      "steps",
+      {},
+      {
+        children: {
+          content: [
+            node("s1", "step", {}, { children: { content: [node("q1")] } }),
+            node("s2", "step", {}, { children: { content: [] } })
+          ]
+        }
+      }
+    ),
+    node(
+      "tabbed",
+      "tabs",
+      {
+        tabs: [
+          { id: "first", label: "First tab" },
+          { id: "second", label: "Second tab" }
+        ]
+      },
+      { children: { first: [], second: [] } }
+    ),
     node("p", "pair", {}, { children: { body: [] } }),
     node("d", "duo", {}, { children: { items: [node("x"), node("y")] } }),
     node("f", "pdf-field")
@@ -89,7 +137,16 @@ function sample(): ComponentNode[] {
 describe("BuilderController.moveTargets (legality)", () => {
   it("lists every slot that takes the component, its own first in reading order, with what is there", () => {
     const ctrl = controller(sample());
-    expect(places(ctrl, "a")).toEqual(["root.content", "box.content", "inner.content", "s1.content", "s2.content", "tabbed.first", "tabbed.second", "p.body"]);
+    expect(places(ctrl, "a")).toEqual([
+      "root.content",
+      "box.content",
+      "inner.content",
+      "s1.content",
+      "s2.content",
+      "tabbed.first",
+      "tabbed.second",
+      "p.body"
+    ]);
     const own = ctrl.moveTargets("a")[0]!;
     expect(own).toMatchObject({ parentId: "root", slotId: "content", depth: 0, current: 0 });
     expect(own.siblings.map((sibling) => sibling.id)).toEqual(["n", "box", "wizard", "tabbed", "p", "d", "f"]);
@@ -97,7 +154,12 @@ describe("BuilderController.moveTargets (legality)", () => {
     expect(step).toMatchObject({ label: "s1", depth: 2, siblings: [{ id: "q1", label: "q1" }] });
     expect(step.current).toBeUndefined();
     // A container with more than one slot names the slot: a tab by its label.
-    expect(ctrl.moveTargets("a").filter((target) => target.parentId === "tabbed").map((target) => target.slotLabel)).toEqual(["First tab", "Second tab"]);
+    expect(
+      ctrl
+        .moveTargets("a")
+        .filter((target) => target.parentId === "tabbed")
+        .map((target) => target.slotLabel)
+    ).toEqual(["First tab", "Second tab"]);
     expect(own.slotLabel).toBeUndefined();
   });
 
@@ -132,7 +194,11 @@ describe("BuilderController.moveTargets (legality)", () => {
   });
 
   it("leaves out a slot where the answer would share a place with another", () => {
-    const ctrl = controller([node("email"), node("box", "container", {}, { children: { content: [node("other", "text", { dataKey: "email" })] } }), node("group", "panel", {}, { children: { content: [] } })]);
+    const ctrl = controller([
+      node("email"),
+      node("box", "container", {}, { children: { content: [node("other", "text", { dataKey: "email" })] } }),
+      node("group", "panel", {}, { children: { content: [] } })
+    ]);
     // In `box`, `other` stores at box.email; at the top or in a visual group, at email.
     expect(places(ctrl, "other")).toEqual(["box.content"]);
   });
@@ -178,10 +244,22 @@ describe("BuilderController.moveTargets (legality)", () => {
 
 describe("BuilderController.moveTo", () => {
   it("moves into another container by final position, keeping id, configuration, rules and data key, as one undo entry", () => {
-    const rules = { visibleWhen: { kind: "binary", operator: "eq", left: { kind: "path", path: "a" }, right: { kind: "literal", value: "yes" } } };
+    const rules = {
+      visibleWhen: {
+        kind: "binary",
+        operator: "eq",
+        left: { kind: "path", path: "a" },
+        right: { kind: "literal", value: "yes" }
+      }
+    };
     const ctrl = controller([
       node("a"),
-      node("moving", "text", { label: "Moving", dataKey: "keyed", hint: "kept" }, { rules: rules as NonNullable<ComponentNode["rules"]> }),
+      node(
+        "moving",
+        "text",
+        { label: "Moving", dataKey: "keyed", hint: "kept" },
+        { rules: rules as NonNullable<ComponentNode["rules"]> }
+      ),
       node("box", "panel", {}, { children: { content: [node("b"), node("c")] } })
     ]);
     const before = structuredClone(findIn(ctrl.snapshot(), "moving"));
@@ -288,7 +366,8 @@ describe("moving questions between journey pages", () => {
   }
 
   const pages = (ctrl: BuilderController): ComponentNode[] => ctrl.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? [];
-  const questionNode = (ctrl: BuilderController, pageIndex: number, index: number): ComponentNode => pages(ctrl)[pageIndex]!.children![JOURNEY_CONTENT_SLOT]![index]!;
+  const questionNode = (ctrl: BuilderController, pageIndex: number, index: number): ComponentNode =>
+    pages(ctrl)[pageIndex]!.children![JOURNEY_CONTENT_SLOT]![index]!;
 
   it("offers a question every page's questions, by the outline's page name and page id, and no route or pages slot", () => {
     const { controller: ctrl } = journeyController();
@@ -302,8 +381,14 @@ describe("moving questions between journey pages", () => {
     expect(targets[0]!.current).toBe(1);
     // A route goes between pages' routes, a page within the journey's pages.
     const route = pages(ctrl)[0]!.children![JOURNEY_ROUTES_SLOT]![0]!;
-    expect(ctrl.moveTargets(route.id).map((target) => target.slotId)).toEqual([JOURNEY_ROUTES_SLOT, JOURNEY_ROUTES_SLOT, JOURNEY_ROUTES_SLOT]);
-    expect(ctrl.moveTargets(pages(ctrl)[1]!.id).map((target) => `${target.parentId}.${target.slotId}`)).toEqual([`${JOURNEY_ROOT_ID}.${JOURNEY_PAGES_SLOT}`]);
+    expect(ctrl.moveTargets(route.id).map((target) => target.slotId)).toEqual([
+      JOURNEY_ROUTES_SLOT,
+      JOURNEY_ROUTES_SLOT,
+      JOURNEY_ROUTES_SLOT
+    ]);
+    expect(ctrl.moveTargets(pages(ctrl)[1]!.id).map((target) => `${target.parentId}.${target.slotId}`)).toEqual([
+      `${JOURNEY_ROOT_ID}.${JOURNEY_PAGES_SLOT}`
+    ]);
   });
 
   it("moves a question to another page named by its page id: node ids stable, only the parent changes, one undo", () => {
@@ -339,7 +424,11 @@ describe("moving questions between journey pages", () => {
 
 describe("what a move leaves empty (moveToResult, requestMoveTo)", () => {
   it("names a container the move emptied, and only that", () => {
-    const ctrl = controller([node("a"), node("box", "panel", {}, { children: { content: [node("only")] } }), node("pair2", "panel", {}, { children: { content: [node("p"), node("q")] } })]);
+    const ctrl = controller([
+      node("a"),
+      node("box", "panel", {}, { children: { content: [node("only")] } }),
+      node("pair2", "panel", {}, { children: { content: [node("p"), node("q")] } })
+    ]);
     expect(ctrl.moveToResult("p", "root", 0)).toEqual({ moved: true, leftEmpty: [] });
     expect(ctrl.moveToResult("only", "root", 0)).toEqual({ moved: true, leftEmpty: ["box"] });
     // Out of the root, or within one container: nothing named.
@@ -354,7 +443,9 @@ describe("what a move leaves empty (moveToResult, requestMoveTo)", () => {
     ctrl.select("a");
     ctrl.setDraftProperty("a", "label", "Edited");
     const heard: unknown[] = [];
-    expect(ctrl.requestMoveTo("only", "root", 2, undefined, (moved, result) => heard.push([moved, result]))).toBe(false);
+    expect(ctrl.requestMoveTo("only", "root", 2, undefined, (moved, result) => heard.push([moved, result]))).toBe(
+      false
+    );
     ctrl.answerUnsavedChangesPrompt("save");
     expect(heard).toEqual([[true, { moved: true, leftEmpty: ["box"] }]]);
   });

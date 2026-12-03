@@ -49,7 +49,10 @@ export function journeyPagePrintMembers(entries: readonly unknown[] | undefined)
       return;
     }
     const node = entry as { type?: unknown; configuration?: unknown; children?: unknown };
-    const configuration = node.configuration && typeof node.configuration === "object" ? (node.configuration as Record<string, unknown>) : {};
+    const configuration =
+      node.configuration && typeof node.configuration === "object"
+        ? (node.configuration as Record<string, unknown>)
+        : {};
     const named =
       node.type === PRESENTATION_REFERENCE_TYPE
         ? configuration["componentId"]
@@ -76,7 +79,10 @@ export function journeyPagePrintMembers(entries: readonly unknown[] | undefined)
  * journey's current page: a review, a printed copy and a PDF show every answer), the
  * title, the page set-up and, for a journey, the pages on the person's path.
  */
-export async function readPrintSource(runtime: PrintableRuntime, options: PrintSourceOptions = {}): Promise<PrintSource> {
+export async function readPrintSource(
+  runtime: PrintableRuntime,
+  options: PrintSourceOptions = {}
+): Promise<PrintSource> {
   const state = runtime.state();
   const locale = options.locale ?? state.locale;
   const output = await buildRuntimeRenderOutput(runtime, "readonly", { ...(options.render ?? {}), locale });
@@ -84,7 +90,8 @@ export async function readPrintSource(runtime: PrintableRuntime, options: PrintS
   const root = runtime.formRoot();
   const configuration = configurationOf(root);
   const rawTitle = configuration["title"];
-  const title = typeof rawTitle === "string" ? resolveText(rawTitle, addressOf.form("title"), locale, sources) : undefined;
+  const title =
+    typeof rawTitle === "string" ? resolveText(rawTitle, addressOf.form("title"), locale, sources) : undefined;
   const print = readPrintConfiguration(root.configuration);
   const journeyKit = options.render?.journeyKit ?? defaultJourneyRenderKit();
   const view = runtime.journeyView?.();
@@ -96,13 +103,23 @@ export async function readPrintSource(runtime: PrintableRuntime, options: PrintS
     const entryOf = (page: JourneyPage, members: string[]): PrintSourcePage => {
       const worded = (property: "title" | "description"): string | undefined => {
         const authored = page[property];
-        const text = typeof authored === "string" ? resolveText(authored, addressOf.journeyPage(view.journeyId, page.id, property), locale, sources) : undefined;
+        const text =
+          typeof authored === "string"
+            ? resolveText(authored, addressOf.journeyPage(view.journeyId, page.id, property), locale, sources)
+            : undefined;
         return text !== undefined && text.trim() !== "" ? text : undefined;
       };
       // Untitled, a page is headed by its first labelled component, as on screen; never by its id.
-      const labelled = members.map((id) => byId.get(id)).find((model) => model !== undefined && hasConfiguredLabel(model.node));
+      const labelled = members
+        .map((id) => byId.get(id))
+        .find((model) => model !== undefined && hasConfiguredLabel(model.node));
       const description = worded("description");
-      return { pageId: page.id, title: worded("title") ?? labelled?.label ?? "", ...(description !== undefined ? { description } : {}), members };
+      return {
+        pageId: page.id,
+        title: worded("title") ?? labelled?.label ?? "",
+        ...(description !== undefined ? { description } : {}),
+        members
+      };
     };
     const onPath = new Set(view.path);
     pages = view.path.flatMap((pageId) => {
@@ -171,7 +188,10 @@ export async function readPrintSource(runtime: PrintableRuntime, options: PrintS
     },
     slots: {
       header: { start: slot("header", "start", print.header.start), end: slot("header", "end", print.header.end) },
-      footer: { start: slot("footer", "start", print.footer.start), end: footerEnd === undefined ? undefined : slot("footer", "end", footerEnd) }
+      footer: {
+        start: slot("footer", "start", print.footer.start),
+        end: footerEnd === undefined ? undefined : slot("footer", "end", footerEnd)
+      }
     },
     slotScope: {
       ...(resolvedTitle !== undefined ? { title: resolvedTitle } : {}),

@@ -22,7 +22,9 @@ const ITEMS = [
   { value: "MX", label: "Mexico", description: "" }
 ];
 
-const resolverOf = (items: unknown[]): DataSourceResolver => ({ resolveDataSource: async () => ({ items: items as never }) });
+const resolverOf = (items: unknown[]): DataSourceResolver => ({
+  resolveDataSource: async () => ({ items: items as never })
+});
 
 describe("data-source option items with localized text", () => {
   it("resolves label and description in the filler's locale, plain strings as given, an empty description dropped", async () => {
@@ -43,7 +45,9 @@ describe("data-source option items with localized text", () => {
   it("reads a label from its own languages only: neither the form's map nor the host's catalog has an address for it", async () => {
     const state = await resolveComponentOptionState(resolverOf(ITEMS), select, undefined, undefined, {
       locale: "fr-CA",
-      translations: { "fr-CA": { components: { country: { options: { US: { label: { text: "Nope", source: "x" } } } } } } },
+      translations: {
+        "fr-CA": { components: { country: { options: { US: { label: { text: "Nope", source: "x" } } } } } }
+      },
       translationCatalog: { "fr-CA": { components: { country: { options: { US: { label: "Nope" } } } } } }
     });
     expect(state.items[1]?.label).toBe("États-Unis");
@@ -56,7 +60,10 @@ describe("data-source option items with localized text", () => {
   });
 
   it("the static provider hands localized items over untouched, the remote provider too", async () => {
-    const staticAnswer = await new StaticDataSourceProvider("s", ITEMS as never).load({ sourceId: "s" }, { environment: "client", locale: "fr" } as never);
+    const staticAnswer = await new StaticDataSourceProvider("s", ITEMS as never).load({ sourceId: "s" }, {
+      environment: "client",
+      locale: "fr"
+    } as never);
     expect(staticAnswer.items[0]?.label).toEqual(ITEMS[0]?.label);
     let url = "";
     const remote = new RemoteDataSourceProvider("r", "https://example.test/o", async (input) => {
@@ -98,7 +105,8 @@ describe("the provisional answer memo is kept per locale", () => {
   }
 
   const labelsOf = (output: Awaited<ReturnType<typeof buildRuntimeRenderOutput>>): Array<string | undefined> =>
-    output.components.find((component) => component.id === "country")?.optionState?.items.map((item) => item.label) ?? [];
+    output.components.find((component) => component.id === "country")?.optionState?.items.map((item) => item.label) ??
+    [];
 
   it("a provisional build for another locale is pending, never the previous language's labels", async () => {
     const { runtime } = runtimeIn("en");

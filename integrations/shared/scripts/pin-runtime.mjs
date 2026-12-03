@@ -22,7 +22,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const FASTAPI_PIN = join(here, "..", "..", "fastapi", "packages", "argusvane-datum-qjs-wasm", "src", "datum_qjs_wasm", "runtime.json");
+export const FASTAPI_PIN = join(
+  here,
+  "..",
+  "..",
+  "fastapi",
+  "packages",
+  "argusvane-datum-qjs-wasm",
+  "src",
+  "datum_qjs_wasm",
+  "runtime.json"
+);
 export const JVM_POM = join(here, "..", "..", "jvm", "libs", "datum-sandbox-endive", "pom.xml");
 
 const BEGIN = "<!-- datum:qjs begin";
@@ -69,7 +79,11 @@ export function readJvmPin(path = JVM_POM) {
   const block = pom.slice(from, to);
   const property = (name) => new RegExp(`<qjs\\.${name}>([^<]*)</qjs\\.${name}>`).exec(block)?.[1]?.trim();
   const size = property("size");
-  return { version: property("version"), sha256: property("sha256"), size: size === undefined ? undefined : Number(size) };
+  return {
+    version: property("version"),
+    sha256: property("sha256"),
+    size: size === undefined ? undefined : Number(size)
+  };
 }
 
 /** Both pins, by host. */
@@ -85,7 +99,9 @@ export function pinDifferences(pins) {
     const jvm = pins.jvm[field];
     const missing = (value) => value === undefined || value === null || value === "" || Number.isNaN(value);
     if (missing(fastapi) || missing(jvm)) {
-      problems.push(`${field}: runtime.json has ${JSON.stringify(fastapi ?? null)}, the datum-sandbox-endive pom has ${JSON.stringify(jvm ?? null)}; both must name it`);
+      problems.push(
+        `${field}: runtime.json has ${JSON.stringify(fastapi ?? null)}, the datum-sandbox-endive pom has ${JSON.stringify(jvm ?? null)}; both must name it`
+      );
     } else if (fastapi !== jvm) {
       problems.push(`${field}: runtime.json has ${fastapi}, the datum-sandbox-endive pom has ${jvm}`);
     }

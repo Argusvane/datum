@@ -26,7 +26,9 @@ async function onIncome(): Promise<AgentSetup> {
 describe("own fields on the page shown", () => {
   it("are written by their @ path, and the worked-out target is reported with its display and source", async () => {
     const setup = await onIncome();
-    const result = await setup.ok("set_answers", { answers: { "@apply.m1": 2100, "@apply.m2": 2100, "@apply.m3": 2300 } });
+    const result = await setup.ok("set_answers", {
+      answers: { "@apply.m1": 2100, "@apply.m2": 2100, "@apply.m3": 2300 }
+    });
     expect((result.written as Row[]).map((entry) => [entry.path, entry.value, entry.previous])).toEqual([
       ["@apply.m1", 2100, null],
       ["@apply.m2", 2100, null],
@@ -34,7 +36,12 @@ describe("own fields on the page shown", () => {
     ]);
     expect(result.refused).toEqual([]);
     expect(result.workedOut).toEqual([{ path: "annual_income", display: "6,500", from: "@apply.m3" }]);
-    expect(setup.runtime.state().values).toMatchObject({ "@apply.m1": 2100, "@apply.m2": 2100, "@apply.m3": 2300, annual_income: 6500 });
+    expect(setup.runtime.state().values).toMatchObject({
+      "@apply.m1": 2100,
+      "@apply.m2": 2100,
+      "@apply.m3": 2300,
+      annual_income: 6500
+    });
     // The own answers stay in the browser: never among the submitted values.
     expect(setup.runtime.submittableValues()).not.toHaveProperty("@apply.m1");
   });
@@ -51,10 +58,17 @@ describe("own fields on the page shown", () => {
     const setup = await onIncome();
     await setup.ok("set_answers", { answers: { "@apply.m1": 1000, "@apply.m2": 2000 } });
     const answers = await setup.ok("get_answers", { paths: ["annual_income"] });
-    expect((answers.answers as Row[]).find((answer) => answer.id === "annual_income")).toMatchObject({ value: 3000, lastWriter: "agent" });
+    expect((answers.answers as Row[]).find((answer) => answer.id === "annual_income")).toMatchObject({
+      value: 3000,
+      lastWriter: "agent"
+    });
     expect(setup.registration.provenance("agent")?.paths).toContain("annual_income");
     const undone = await setup.ok("undo_agent_changes");
-    expect((undone.restored as Row[]).map((entry) => entry.path).sort()).toEqual(["@apply.m1", "@apply.m2", "annual_income"]);
+    expect((undone.restored as Row[]).map((entry) => entry.path).sort()).toEqual([
+      "@apply.m1",
+      "@apply.m2",
+      "annual_income"
+    ]);
     expect(undone.kept).toEqual([]);
     const values = setup.runtime.state().values as Row;
     expect(values["@apply.m1"]).toBeUndefined();
@@ -84,7 +98,18 @@ describe("own fields on the page shown", () => {
     ]);
     await setup.ok("set_answers", { answers: { "@apply.m3": 5 } });
     const answers = await setup.ok("get_answers");
-    expect(answers.presentation).toEqual([{ id: "m3", label: "Month 3", value: 5, display: "5", page: "income", path: "@apply.m3", writable: true, lastWriter: "agent" }]);
+    expect(answers.presentation).toEqual([
+      {
+        id: "m3",
+        label: "Month 3",
+        value: 5,
+        display: "5",
+        page: "income",
+        path: "@apply.m3",
+        writable: true,
+        lastWriter: "agent"
+      }
+    ]);
   });
 });
 
@@ -108,14 +133,20 @@ describe("own fields of another page", () => {
     const setup = agentSetup(presentationForm(), { dataSources: false });
     const result = await setup.ok("set_answers", { answers: { email: "ana@example.ca", m2: 3 } });
     expect((result.written as Row[]).map((entry) => entry.path)).toEqual(["email"]);
-    expect((result.refused as Row[]).map((entry) => [entry.path, (entry.details as Row).reason])).toEqual([["@apply.m2", "presentation"]]);
+    expect((result.refused as Row[]).map((entry) => [entry.path, (entry.details as Row).reason])).toEqual([
+      ["@apply.m2", "presentation"]
+    ]);
   });
 
   it("the presentation's container is never written, and keeps its wording", async () => {
     const setup = await onIncome();
     const refused = await setup.refused("set_answers", { answers: { "@apply": 1 } });
     const [item] = (refused.details as { refused: Row[] }).refused;
-    expect(item).toMatchObject({ code: "not-writable", hint: "This field belongs to the page's presentation and cannot be written by an assistant.", details: { reason: "presentation" } });
+    expect(item).toMatchObject({
+      code: "not-writable",
+      hint: "This field belongs to the page's presentation and cannot be written by an assistant.",
+      details: { reason: "presentation" }
+    });
   });
 });
 
@@ -160,7 +191,10 @@ describe("own answers in the counts, and the person's later edit of an own field
     expect(setup.runtime.state().values).toMatchObject({ "@apply.m1": 500, annual_income: 700 });
     expect(setup.registration.provenance("page")?.paths).toEqual([]);
     const answers = await setup.ok("get_answers", { paths: ["annual_income"] });
-    expect((answers.answers as Row[]).find((answer) => answer.id === "annual_income")).toMatchObject({ value: 700, lastWriter: "other" });
+    expect((answers.answers as Row[]).find((answer) => answer.id === "annual_income")).toMatchObject({
+      value: 700,
+      lastWriter: "other"
+    });
   });
 
   it("get_answers lists a filled own field with its stored value, under answers as under presentation, and finds it by its @ path (stored values, not formValues())", async () => {
@@ -179,11 +213,15 @@ describe("own answers in the counts, and the person's later edit of an own field
       ["@apply.m2", 2100]
     ]);
     const byPath = await setup.ok("get_answers", { paths: ["@apply.m1"] });
-    expect((byPath.answers as Row[]).map((answer) => [answer.path, answer.id, answer.value])).toEqual([["@apply.m1", "m1", 2100]]);
+    expect((byPath.answers as Row[]).map((answer) => [answer.path, answer.id, answer.value])).toEqual([
+      ["@apply.m1", "m1", 2100]
+    ]);
     expect(byPath.unknown).toBeUndefined();
     // Without includeEmpty, a filled own field is listed and an empty one is not.
     const filled = await setup.ok("get_answers");
-    expect((filled.answers as Row[]).filter((answer) => String(answer.path).startsWith("@")).map((answer) => answer.path)).toEqual(["@apply.m1", "@apply.m2"]);
+    expect(
+      (filled.answers as Row[]).filter((answer) => String(answer.path).startsWith("@")).map((answer) => answer.path)
+    ).toEqual(["@apply.m1", "@apply.m2"]);
   });
 
   it("the undo of an own field the person rewrote keeps only that field: the worked-out target the overlay recomputed is neither kept nor named in the note", async () => {
@@ -205,7 +243,8 @@ describe("the set_answers description", () => {
     const setup = agentSetup(presentationForm(), { dataSources: false });
     const tool = setup.registrar.tools().find((entry) => entry.name === "set_answers");
     const description = tool?.description ?? "";
-    const inserted = "Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way.";
+    const inserted =
+      "Fields that belong to a journey page's own presentation (paths starting with @, listed by describe_form) are written the same way.";
     expect(description).toContain(`${inserted} Fields that cannot be written are refused one by one`);
   });
 });

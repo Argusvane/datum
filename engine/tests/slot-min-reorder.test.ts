@@ -24,7 +24,12 @@ const leaf = (type: string): ComponentDefinition => ({
 const group = (type: string, slots: NonNullable<ComponentDefinition["children"]>["slots"]): ComponentDefinition => ({
   type,
   version: "1.0.0",
-  createDefault: () => ({ id: type, type, configuration: {}, children: Object.fromEntries(slots.map((slot) => [slot.id, []])) }),
+  createDefault: () => ({
+    id: type,
+    type,
+    configuration: {},
+    children: Object.fromEntries(slots.map((slot) => [slot.id, []]))
+  }),
   capabilities: [],
   children: { slots }
 });
@@ -62,7 +67,12 @@ function controller(): BuilderController {
 
 const childIds = (ctrl: BuilderController, parentId: string, slotId: string): string[] => {
   const find = (node: ComponentNode): ComponentNode | undefined =>
-    node.id === parentId ? node : Object.values(node.children ?? {}).flat().map(find).find(Boolean);
+    node.id === parentId
+      ? node
+      : Object.values(node.children ?? {})
+          .flat()
+          .map(find)
+          .find(Boolean);
   return (find(ctrl.snapshot())?.children?.[slotId] ?? []).map((child) => child.id);
 };
 
@@ -71,7 +81,10 @@ describe("a slot's min", () => {
     const pair = { id: "p", type: "pair", configuration: {} } as ComponentNode;
     const resolve = (type: string) => DEFINITIONS.find((definition) => definition.type === type);
     expect(canLeaveSlot(pair, "items", 3, resolve)).toEqual({ ok: true });
-    expect(canLeaveSlot(pair, "items", 2, resolve)).toEqual({ ok: false, reason: "Slot items needs at least 2 children" });
+    expect(canLeaveSlot(pair, "items", 2, resolve)).toEqual({
+      ok: false,
+      reason: "Slot items needs at least 2 children"
+    });
   });
 
   it("refuses a move out of a slot at its min, with the reason, and offers no other place", () => {
@@ -103,8 +116,12 @@ describe("a slot's min", () => {
 describe("a slot's allowReorder", () => {
   it("is false only where the slot says so", () => {
     const resolve = (type: string) => DEFINITIONS.find((definition) => definition.type === type);
-    expect(canReorderInSlot({ id: "o", type: "ranked", configuration: {} } as ComponentNode, "items", resolve)).toEqual({ ok: false, reason: "Slot items does not allow reordering its children" });
-    expect(canReorderInSlot({ id: "p", type: "panel", configuration: {} } as ComponentNode, "content", resolve)).toEqual({ ok: true });
+    expect(canReorderInSlot({ id: "o", type: "ranked", configuration: {} } as ComponentNode, "items", resolve)).toEqual(
+      { ok: false, reason: "Slot items does not allow reordering its children" }
+    );
+    expect(
+      canReorderInSlot({ id: "p", type: "panel", configuration: {} } as ComponentNode, "content", resolve)
+    ).toEqual({ ok: true });
   });
 
   it("refuses a move to another position in the slot, by drop, Move up or Move to, with the reason", () => {
@@ -125,7 +142,9 @@ describe("an assistant's move and remove meet the same slot rules", () => {
     const builder = agentBuilder({ controller: controller() });
     const out = refusalOf(await builder.execute("move_component", { componentId: "a", parentId: "box" }));
     expect(out.message).toMatch(/slot items needs at least 2 children/i);
-    const reorder = refusalOf(await builder.execute("move_component", { componentId: "x", parentId: "order", index: 2 }));
+    const reorder = refusalOf(
+      await builder.execute("move_component", { componentId: "x", parentId: "order", index: 2 })
+    );
     expect(reorder.message).toMatch(/slot items does not allow reordering its children/i);
     const removed = refusalOf(await builder.execute("remove_components", { componentIds: ["a"] }));
     expect(removed.message).toMatch(/slot items needs at least 2 children/i);

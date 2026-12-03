@@ -27,9 +27,18 @@ export default {
     await goForward(t);
     t.equal((await view(t))?.pageId, "intro", "JNY-03: Continue on a page with an error stays on it");
     await t.expectFocus({ region: "summary" }, "JNY-03: and focuses the error summary");
-    t.equal((await t.errors()).map((e) => e.path), ["applicant_name"], "JNY-03: the error is the page's required name");
+    t.equal(
+      (await t.errors()).map((e) => e.path),
+      ["applicant_name"],
+      "JNY-03: the error is the page's required name"
+    );
     const inline = await t.facts("#applicant_name");
-    t.check("JNY-03: the field draws its error", inline?.attributes?.["aria-invalid"] === "true" && (inline.describedText ?? []).join(" ").includes("This field is required"), inline);
+    t.check(
+      "JNY-03: the field draws its error",
+      inline?.attributes?.["aria-invalid"] === "true" &&
+        (inline.describedText ?? []).join(" ").includes("This field is required"),
+      inline
+    );
     await t.shared("blocked on the first page");
 
     // Enter in a text box is Continue, and is blocked the same way.
@@ -46,7 +55,11 @@ export default {
     await goForward(t);
     t.equal((await view(t))?.pageId, "contact", "JNY-01: Continue went to the next page");
     await t.expectFocus({ tag: "h1", id: "contact__page-heading" }, "JNY-01: focus is on the new page's heading");
-    t.equal(await t.query("[data-journey-heading]"), await t.query("#contact__page-heading"), "JNY-01: that heading is the page's only heading");
+    t.equal(
+      await t.query("[data-journey-heading]"),
+      await t.query("#contact__page-heading"),
+      "JNY-01: that heading is the page's only heading"
+    );
     t.check("JNY-01: the first page's fields are gone", (await t.query("#applicant_name")).length === 0);
     t.equal(await t.query(`${backButton}`).then((l) => l.length), 1, "JNY-02: the second page has Back");
     await t.shared("second page");
@@ -56,7 +69,11 @@ export default {
     await t.drawn();
     await goForward(t);
     t.equal((await view(t))?.pageId, "contact", "JNY-03: an email required by the chosen way blocks Continue");
-    t.equal((await t.errors()).map((e) => e.path), ["email"], "JNY-03: the error is the email");
+    t.equal(
+      (await t.errors()).map((e) => e.path),
+      ["email"],
+      "JNY-03: the error is the email"
+    );
     await t.expectFocus({ region: "summary" }, "JNY-03: the summary takes focus");
     await t.page.locator(backButton).click();
     await t.drawn();
@@ -68,7 +85,11 @@ export default {
     // The path follows the answers: a box on page one brings a page into it.
     t.equal((await view(t))?.path, ["intro", "contact", "review"], "JNY-01: the path to start");
     await t.click("#wants_details");
-    t.equal((await view(t))?.path, ["intro", "contact", "details", "review"], "JNY-01: asking for details brought the details page in");
+    t.equal(
+      (await view(t))?.path,
+      ["intro", "contact", "details", "review"],
+      "JNY-01: asking for details brought the details page in"
+    );
     await t.click("#wants_details");
 
     // A route to an exit page.
@@ -89,14 +110,26 @@ export default {
     await t.page.locator("#stop_code").dispatchEvent("change");
     await t.drawn();
     await goForward(t);
-    t.equal((await view(t))?.pageId, "review", "JNY-01: with the way phone and no stop code, Continue went to the last page");
+    t.equal(
+      (await view(t))?.pageId,
+      "review",
+      "JNY-01: with the way phone and no stop code, Continue went to the last page"
+    );
     const submit = await t.query(nextButton);
-    t.equal(submit.map((b) => b.text), ["Submit"], "JNY-04: the last page's button says Submit");
+    t.equal(
+      submit.map((b) => b.text),
+      ["Submit"],
+      "JNY-04: the last page's button says Submit"
+    );
     t.equal((await actionEvents(t)).length, 0, "JNY-04: nothing was submitted by getting there");
     await t.page.locator(nextButton).click();
     await t.drawn();
     const actions = await actionEvents(t);
-    t.equal(actions.map((e) => e.detail), [{ componentId: "form", action: "submit", journey: { journeyId: "main", pageId: "review" } }], "JNY-04: the last page's button reported the journey's final submit once");
+    t.equal(
+      actions.map((e) => e.detail),
+      [{ componentId: "form", action: "submit", journey: { journeyId: "main", pageId: "review" } }],
+      "JNY-04: the last page's button reported the journey's final submit once"
+    );
     t.equal((await view(t))?.pageId, "review", "JNY-04: and stays on the page for the host to answer");
     await t.shared("last page");
   }

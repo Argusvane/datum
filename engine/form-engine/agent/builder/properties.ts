@@ -36,20 +36,33 @@ export interface InputProblem {
 }
 
 /** The registrar's `bad-input` shape, raised by the catalogue for what the schema subset cannot say. */
-export function badInput(problems: readonly InputProblem[], message = "The arguments do not fit the tool's schema."): ToolRefusal {
-  return new ToolRefusal("bad-input", message, "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", {
-    problems: problems.map((problem) => ({ ...problem }))
-  });
+export function badInput(
+  problems: readonly InputProblem[],
+  message = "The arguments do not fit the tool's schema."
+): ToolRefusal {
+  return new ToolRefusal(
+    "bad-input",
+    message,
+    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+    {
+      problems: problems.map((problem) => ({ ...problem }))
+    }
+  );
 }
 
 /** The `too-large { what: "input" }` refusal for a list over its cap. */
 export function tooLarge(key: string, limit: number, got: number): ToolRefusal {
-  return new ToolRefusal("too-large", `${key} carries ${got} entries, over the ${limit} entry limit.`, `Send fewer items per call (at most ${limit} for ${key}) and call again for the rest.`, {
-    what: "input",
-    limit,
-    got,
-    key
-  });
+  return new ToolRefusal(
+    "too-large",
+    `${key} carries ${got} entries, over the ${limit} entry limit.`,
+    `Send fewer items per call (at most ${limit} for ${key}) and call again for the rest.`,
+    {
+      what: "input",
+      limit,
+      got,
+      key
+    }
+  );
 }
 
 export { isPrototypeName };
@@ -227,7 +240,13 @@ export function parsePropertyPath(raw: string, target: unknown, key: string): Pa
   const warnings: string[] = [];
   let path = raw.trim();
   if (target === "children") {
-    throw badInput([{ key: `${key}.target`, expected: "'configuration' or 'rules' (children are changed with add_components, move_component and remove_components)" }]);
+    throw badInput([
+      {
+        key: `${key}.target`,
+        expected:
+          "'configuration' or 'rules' (children are changed with add_components, move_component and remove_components)"
+      }
+    ]);
   }
   if (path === "") {
     throw badInput([{ key: `${key}.propertyPath`, expected: "a property path such as label or rules.visibleWhen" }]);
@@ -249,7 +268,9 @@ export function parsePropertyPath(raw: string, target: unknown, key: string): Pa
     throw badInput([{ key: `${key}.propertyPath`, expected: `at most ${PROPERTY_PATH_SEGMENTS} segments` }]);
   }
   if (segments.some((segment) => segment === "")) {
-    throw badInput([{ key: `${key}.propertyPath`, expected: "dot-separated names with nothing empty between the dots" }]);
+    throw badInput([
+      { key: `${key}.propertyPath`, expected: "dot-separated names with nothing empty between the dots" }
+    ]);
   }
   const prototype = segments.find(isPrototypeName);
   if (prototype !== undefined) {
@@ -266,7 +287,9 @@ export function parsePropertyPath(raw: string, target: unknown, key: string): Pa
   // Any path under a reserved head (collection.collectionPath, id.x): the owning tool's hint,
   // never a configuration key that shadows the real one.
   if (reserved !== undefined) {
-    throw new ToolRefusal("bad-input", `${head} cannot be set with set_properties.`, reserved, { problems: [{ key: `${key}.propertyPath`, expected: `not ${head}` }] });
+    throw new ToolRefusal("bad-input", `${head} cannot be set with set_properties.`, reserved, {
+      problems: [{ key: `${key}.propertyPath`, expected: `not ${head}` }]
+    });
   }
   return { target: "configuration", path, segments, warnings };
 }
@@ -289,14 +312,25 @@ export interface PathKind {
 }
 
 /** Controls whose property holds one plain value, so nothing is written beneath it. */
-const SCALAR_CONTROLS: ReadonlySet<InspectorControl> = new Set<InspectorControl>(["checkbox", "number", "text", "select", "localized-text"]);
+const SCALAR_CONTROLS: ReadonlySet<InspectorControl> = new Set<InspectorControl>([
+  "checkbox",
+  "number",
+  "text",
+  "select",
+  "localized-text"
+]);
 
 /**
  * Whether the inspector offers `path` on `componentId` and as what (a property is
  * known when `inspectorModel(id)` lists it, or its first segment, in some section's fields, or
  * the type's template configuration has the first segment's key).
  */
-export function pathKind(controller: BuilderController, componentId: string, type: string, segments: readonly string[]): PathKind {
+export function pathKind(
+  controller: BuilderController,
+  componentId: string,
+  type: string,
+  segments: readonly string[]
+): PathKind {
   const path = segments.join(".");
   const head = segments[0] ?? "";
   let kind: InspectorControl | undefined;
@@ -314,7 +348,11 @@ export function pathKind(controller: BuilderController, componentId: string, typ
       if (field.propertyPath === path) {
         kind = field.control;
         known = true;
-      } else if (field.propertyPath === head || field.propertyPath.startsWith(`${path}.`) || path.startsWith(`${field.propertyPath}.`)) {
+      } else if (
+        field.propertyPath === head ||
+        field.propertyPath.startsWith(`${path}.`) ||
+        path.startsWith(`${field.propertyPath}.`)
+      ) {
         // A path under a field is known too (its own path may be dotted: data.answersFree).
         known = true;
         // A dotted path under a checkbox or number would replace the boolean or number with an object.
@@ -350,7 +388,11 @@ export interface KindedValue {
  * an option list (normalised, derived values reported), a translatable text (a string in the
  * form's default language). `null` clears the property and is never coerced.
  */
-export function kindValue(value: unknown, kind: InspectorControl | undefined, where: { componentId: string; path: string; key: string }): KindedValue {
+export function kindValue(
+  value: unknown,
+  kind: InspectorControl | undefined,
+  where: { componentId: string; path: string; key: string }
+): KindedValue {
   const warnings: string[] = [];
   if (value === null || value === undefined) {
     return { value, warnings };
@@ -363,7 +405,9 @@ export function kindValue(value: unknown, kind: InspectorControl | undefined, wh
     // The runtime tests `=== true`, so any other shape would be stored and silently never enforced.
     const word = typeof value === "string" ? value.toLowerCase() : undefined;
     if (word !== "true" && word !== "false") {
-      throw badInput([{ key: where.key, expected: 'true or false (the text "true" or "false" is read as a boolean; null clears it)' }]);
+      throw badInput([
+        { key: where.key, expected: 'true or false (the text "true" or "false" is read as a boolean; null clears it)' }
+      ]);
     }
     warnings.push(`coerced: ${name} "${value as string}" was written as ${word}.`);
     return { value: word === "true", warnings };
@@ -374,7 +418,9 @@ export function kindValue(value: unknown, kind: InspectorControl | undefined, wh
     }
     const numeral = typeof value === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(value) ? Number(value) : undefined;
     if (numeral === undefined || !Number.isFinite(numeral)) {
-      throw badInput([{ key: where.key, expected: "a finite number (a numeral text such as \"3\" is read as a number; null clears it)" }]);
+      throw badInput([
+        { key: where.key, expected: 'a finite number (a numeral text such as "3" is read as a number; null clears it)' }
+      ]);
     }
     warnings.push(`coerced: ${name} "${value as string}" was written as ${numeral}.`);
     return { value: numeral, warnings };
@@ -387,7 +433,12 @@ export function kindValue(value: unknown, kind: InspectorControl | undefined, wh
     return { value: normalised.options, warnings };
   }
   if (kind === "localized-text" && typeof value !== "string") {
-    throw badInput([{ key: where.key, expected: "a string, in the form's default language (translations are written with the languages tool)" }]);
+    throw badInput([
+      {
+        key: where.key,
+        expected: "a string, in the form's default language (translations are written with the languages tool)"
+      }
+    ]);
   }
   return { value, warnings };
 }
@@ -427,7 +478,9 @@ export function writePath(target: Record<string, unknown>, path: string, value: 
     try {
       assertListSegment(container, segment, path);
     } catch (error) {
-      throw badInput([{ key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }]);
+      throw badInput([
+        { key, expected: error instanceof Error ? error.message : "an index of the list the path steps into" }
+      ]);
     }
     return Number(segment);
   };
@@ -442,7 +495,8 @@ export function writePath(target: Record<string, unknown>, path: string, value: 
         (cursor as Record<string, unknown>)[part] = {};
       }
     }
-    cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as Record<string, unknown> | unknown[];
+    cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as
+      Record<string, unknown> | unknown[];
   }
   const index = indexOf(cursor, last);
   if (index !== undefined) {

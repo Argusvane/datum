@@ -21,7 +21,16 @@ import { ComponentTree } from "../../core/tree/component-tree.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { InsertComponentEntry } from "../../builder/controller/builder-controller.js";
 import { ToolRefusal } from "../tool-types.js";
-import { MAX_NODES, MAX_TOP_LEVEL, structureProblem, structureRefusal, subtreeIds, subtreeNodes, type ComponentPlan, type PlannedRow } from "./components.js";
+import {
+  MAX_NODES,
+  MAX_TOP_LEVEL,
+  structureProblem,
+  structureRefusal,
+  subtreeIds,
+  subtreeNodes,
+  type ComponentPlan,
+  type PlannedRow
+} from "./components.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { DataModelKit } from "./host.js";
 import { badInput, isRecord, tooLarge } from "./properties.js";
@@ -65,7 +74,12 @@ export function usesFromData(input: Input): boolean {
 }
 
 function chunkRefusal(): ToolRefusal {
-  return new ToolRefusal("chunk-unavailable", "The data-model reader could not be loaded.", "Try once more; if it fails again the host removed that file: tell the person.", { what: "data-model", state: "failed" });
+  return new ToolRefusal(
+    "chunk-unavailable",
+    "The data-model reader could not be loaded.",
+    "Try once more; if it fails again the host removed that file: tell the person.",
+    { what: "data-model", state: "failed" }
+  );
 }
 
 /** The kit, once per page; any failure to have it is the same retryable answer. */
@@ -120,7 +134,12 @@ function dropRiskyPatterns(nodes: readonly ComponentNode[]): Set<string> {
 }
 
 /** The rows `added` reports for a dry run, where each node would land. */
-function plannedRows(scope: BuilderCallScope, entries: readonly InsertComponentEntry[], rootId: string, fresh: boolean): PlannedRow[] {
+function plannedRows(
+  scope: BuilderCallScope,
+  entries: readonly InsertComponentEntry[],
+  rootId: string,
+  fresh: boolean
+): PlannedRow[] {
   const committed = scope.controller.snapshot();
   const counts = new Map<string, number>();
   const rows: PlannedRow[] = [];
@@ -132,15 +151,26 @@ function plannedRows(scope: BuilderCallScope, entries: readonly InsertComponentE
     // A replace puts its nodes first in the slot; an add lands after what the slot holds.
     const at = entry.index ?? counts.get(key) ?? (fresh ? 0 : (slotChildren(parent, slotId)?.length ?? 0));
     counts.set(key, at + 1);
-    const stack: Array<{ node: ComponentNode; parentId: string; slotId: string; index: number }> = [{ node: entry.node, parentId, slotId, index: at }];
+    const stack: Array<{ node: ComponentNode; parentId: string; slotId: string; index: number }> = [
+      { node: entry.node, parentId, slotId, index: at }
+    ];
     while (stack.length > 0) {
       const next = stack.pop() as (typeof stack)[number];
       const configuration = isRecord(next.node.configuration) ? next.node.configuration : {};
       const label = typeof configuration.label === "string" ? configuration.label : next.node.id;
-      rows.push({ id: next.node.id, type: next.node.type, label, parentId: next.parentId, slotId: next.slotId, index: next.index });
+      rows.push({
+        id: next.node.id,
+        type: next.node.type,
+        label,
+        parentId: next.parentId,
+        slotId: next.slotId,
+        index: next.index
+      });
       const nested: Array<(typeof stack)[number]> = [];
       for (const [nestedSlot, group] of Object.entries(next.node.children ?? {})) {
-        group.forEach((child, index) => nested.push({ node: child, parentId: next.node.id, slotId: nestedSlot, index }));
+        group.forEach((child, index) =>
+          nested.push({ node: child, parentId: next.node.id, slotId: nestedSlot, index })
+        );
       }
       for (let at2 = nested.length - 1; at2 >= 0; at2 -= 1) {
         stack.push(nested[at2] as (typeof stack)[number]);
@@ -155,10 +185,20 @@ function plannedRows(scope: BuilderCallScope, entries: readonly InsertComponentE
  * Throws `feature-off`, `chunk-unavailable`, `data-unreadable`, `too-large` or
  * `structure-limit`; nothing is written. The caller has checked {@link usesFromData}.
  */
-export async function planFromData(shared: BuilderToolsShared, scope: BuilderCallScope, input: Input, mode: "add" | "replace"): Promise<FromDataPlan> {
+export async function planFromData(
+  shared: BuilderToolsShared,
+  scope: BuilderCallScope,
+  input: Input,
+  mode: "add" | "replace"
+): Promise<FromDataPlan> {
   const host = shared.host;
   if (!host.featureOn("data-model")) {
-    throw new ToolRefusal("feature-off", "The data-model feature is off in this host.", "This page does not allow that; tell the person instead of retrying.", { feature: "data-model" });
+    throw new ToolRefusal(
+      "feature-off",
+      "The data-model feature is off in this host.",
+      "This page does not allow that; tell the person instead of retrying.",
+      { feature: "data-model" }
+    );
   }
   const text = textOf(input.fromData);
   const readAs = input.readAs === "sample" || input.readAs === "schema" ? input.readAs : "auto";
@@ -167,12 +207,17 @@ export async function planFromData(shared: BuilderToolsShared, scope: BuilderCal
   const read = kit.readDataModelInput(text, readAs, scope.words);
   if (!read.ok) {
     const error = read.error ?? "The data is empty.";
-    throw new ToolRefusal("data-unreadable", error, "Send a JSON object (a sample of the answers) or a JSON Schema whose top level is an object; fix the JSON at the line and column given.", {
+    throw new ToolRefusal(
+      "data-unreadable",
       error,
-      ...(read.line !== undefined ? { line: read.line } : {}),
-      ...(read.column !== undefined ? { column: read.column } : {}),
-      ...(read.empty === true ? { empty: true } : {})
-    });
+      "Send a JSON object (a sample of the answers) or a JSON Schema whose top level is an object; fix the JSON at the line and column given.",
+      {
+        error,
+        ...(read.line !== undefined ? { line: read.line } : {}),
+        ...(read.column !== undefined ? { column: read.column } : {}),
+        ...(read.empty === true ? { empty: true } : {})
+      }
+    );
   }
   const model = read.model;
   const hasType = (type: string): boolean => controller.hasComponentType(type);
@@ -194,7 +239,11 @@ export async function planFromData(shared: BuilderToolsShared, scope: BuilderCal
     skipped = planned.skipped;
   } else {
     const planned = kit.planDataModelReplace(controller, model, scope.words);
-    comparison = kit.compareDataModels({ source: "form", root: { key: "", path: "", kind: "object", children: [] }, notes: [] } as DataModel, model, { hasType });
+    comparison = kit.compareDataModels(
+      { source: "form", root: { key: "", path: "", kind: "object", children: [] }, notes: [] } as DataModel,
+      model,
+      { hasType }
+    );
     nodes = planned.nodes;
     keep = planned.keep;
     added = planned.added;
@@ -258,21 +307,36 @@ export async function planFromData(shared: BuilderToolsShared, scope: BuilderCal
       const top = placed.find((node) => node.id === row.componentId);
       const fit = comparison.byPath.get(row.path)?.fit === "approximate" ? "approximate" : "exact";
       const messages = row.notes.map((note) => note.message);
-      return { path: row.path, componentId: row.componentId, type: top?.type ?? "", fit, ...(messages.length > 0 ? { notes: messages } : {}) };
+      return {
+        path: row.path,
+        componentId: row.componentId,
+        type: top?.type ?? "",
+        fit,
+        ...(messages.length > 0 ? { notes: messages } : {})
+      };
     }),
     alreadyInForm: mode === "add" ? comparison.counts.present : 0,
     kindDiffers:
       mode === "add"
         ? comparison.entries
-            .filter((entry) => entry.status === "kind-differs" && entry.incoming !== undefined && entry.form !== undefined)
+            .filter(
+              (entry) => entry.status === "kind-differs" && entry.incoming !== undefined && entry.form !== undefined
+            )
             .slice(0, KIND_DIFFERS_CAP)
-            .map((entry) => ({ path: entry.path, form: kindText(entry.form as { kind: string; format?: string }), incoming: kindText(entry.incoming as { kind: string; format?: string }) }))
+            .map((entry) => ({
+              path: entry.path,
+              form: kindText(entry.form as { kind: string; format?: string }),
+              incoming: kindText(entry.incoming as { kind: string; format?: string })
+            }))
         : [],
     skipped: skipped.slice(0, SKIPPED_CAP).map((row) => ({ path: row.path, reason: row.reason })),
     notes: notes.slice(0, NOTES_CAP)
   };
   if (added.length > ADDED_CAP) {
-    report.notes = [...report.notes.slice(0, NOTES_CAP - 1), `added lists the first ${ADDED_CAP} of ${added.length} places`];
+    report.notes = [
+      ...report.notes.slice(0, NOTES_CAP - 1),
+      `added lists the first ${ADDED_CAP} of ${added.length} places`
+    ];
   }
 
   const rows = plannedRows(

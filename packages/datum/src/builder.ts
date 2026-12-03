@@ -101,7 +101,13 @@ export {
 // `setDefaultIconSet`, `BUILTIN_ICONS`) is exported with the renderer's surface above; this
 // bundle carries no icon library.
 
-import { EagerJourneyEngine, EagerJourneyRenderKit, defineDatumBuilderElement, setDefaultJourneyEngine, setDefaultJourneyRenderKit } from "@argusvane/datum-engine";
+import {
+  EagerJourneyEngine,
+  EagerJourneyRenderKit,
+  defineDatumBuilderElement,
+  setDefaultJourneyEngine,
+  setDefaultJourneyRenderKit
+} from "@argusvane/datum-engine";
 import { defineDatumFormBuilderElement } from "./builder-element.js";
 import { defineDatumFormElement } from "./form-element.js";
 

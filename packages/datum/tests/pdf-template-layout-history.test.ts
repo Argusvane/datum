@@ -24,14 +24,43 @@ function provider(): PdfRenderProvider {
       pageCount: 1,
       pages: [{ index: 1, width: 612, height: 792 }],
       fields: [
-        { name: "Full Name", kind: "text", page: 1, rect: { x: 250, y: 660, width: 300, height: 22 }, readOnly: false, required: false },
-        { name: PHONE, kind: "text", page: 1, rect: { x: 250, y: 620, width: 300, height: 22 }, readOnly: false, required: true },
-        { name: "Contact", kind: "radio", page: 1, rect: { x: 250, y: 580, width: 14, height: 14 }, options: ["Phone", "Mail"], readOnly: false, required: false }
+        {
+          name: "Full Name",
+          kind: "text",
+          page: 1,
+          rect: { x: 250, y: 660, width: 300, height: 22 },
+          readOnly: false,
+          required: false
+        },
+        {
+          name: PHONE,
+          kind: "text",
+          page: 1,
+          rect: { x: 250, y: 620, width: 300, height: 22 },
+          readOnly: false,
+          required: true
+        },
+        {
+          name: "Contact",
+          kind: "radio",
+          page: 1,
+          rect: { x: 250, y: 580, width: 14, height: 14 },
+          options: ["Phone", "Mail"],
+          readOnly: false,
+          required: false
+        }
       ],
       hasXfa: false,
       encrypted: false
     }),
-    fill: async () => ({ bytes: bytes("%PDF-filled"), pageCount: 1, pages: [], warnings: [], providerId: "fake", fields: [] })
+    fill: async () => ({
+      bytes: bytes("%PDF-filled"),
+      pageCount: 1,
+      pages: [],
+      warnings: [],
+      providerId: "fake",
+      fields: []
+    })
   } as unknown as PdfRenderProvider;
 }
 
@@ -54,7 +83,11 @@ async function mountDesigner(): Promise<DatumFormBuilderElement> {
     { templates: [{ id: "paper-host", label: "Paper (host)", source: HOSTED }] }
   );
   document.body.append(element);
-  await until(() => shell(element).querySelector("datum-builder-canvas")?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]"));
+  await until(() =>
+    shell(element)
+      .querySelector("datum-builder-canvas")
+      ?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]")
+  );
   return element;
 }
 
@@ -70,11 +103,15 @@ async function openTemplate(): Promise<DatumFormBuilderElement> {
   return element;
 }
 
-const paper = (element: DatumFormBuilderElement) => element.pdfMode!.layouts.find((layout) => layout.id === "paper-host") as PdfTemplateLayout;
+const paper = (element: DatumFormBuilderElement) =>
+  element.pdfMode!.layouts.find((layout) => layout.id === "paper-host") as PdfTemplateLayout;
 
 async function createFields(element: DatumFormBuilderElement): Promise<string> {
   const before = status(element);
-  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLButtonElement>("[data-create-form-fields]")!.click();
+  shell(element)
+    .querySelector("datum-builder-canvas")!
+    .shadowRoot!.querySelector<HTMLButtonElement>("[data-create-form-fields]")!
+    .click();
   await until(() => status(element) !== before);
   return status(element);
 }
@@ -99,10 +136,18 @@ describe("a template layout's history, drafts and pickers across form changes", 
     const phone = element.pdfMode!.templateDesigner!.widgetIdFor(PHONE)!;
     layout.select(phone);
     layout.setDraftProperty(phone, "source", { kind: "component", componentId: "email" });
-    expect(await createFields(element)).toBe(`This layout has unsaved edits to ${phone}: save or discard them, then create the fields.`);
+    expect(await createFields(element)).toBe(
+      `This layout has unsaved edits to ${phone}: save or discard them, then create the fields.`
+    );
     expect(layout.hasPendingChanges(phone)).toBe(true);
     expect(layout.draftProperty(phone, "source")).toEqual({ kind: "component", componentId: "email" });
-    expect(element.definition.root.children!.content!.map((node) => node.id)).toEqual(["fullName", "country", "subscribe", "email", "submit"]);
+    expect(element.definition.root.children!.content!.map((node) => node.id)).toEqual([
+      "fullName",
+      "country",
+      "subscribe",
+      "email",
+      "submit"
+    ]);
   });
 
   it("keeps the layout's history, drafts and selection through an edit on the Form tab", async () => {
@@ -120,32 +165,57 @@ describe("a template layout's history, drafts and pickers across form changes", 
     expect(layout.selectedComponentId()).toBe(phone);
     expect(layout.hasPendingChanges(phone)).toBe(true);
     // The pickers follow the form all the same.
-    expect(element.pdfMode!.templateDesigner!.components.find((component) => component.id === "email")?.label).toBe("E-mail");
+    expect(element.pdfMode!.templateDesigner!.components.find((component) => component.id === "email")?.label).toBe(
+      "E-mail"
+    );
   });
 
   it("suggests a mapping from a form field added after the layout opened", async () => {
     const element = await openTemplate();
     const result = element.builder!.controller.insertComponents(
-      [{ node: { id: "phone", type: "text", configuration: { label: "Phone" } }, parentId: "root", slotId: "content", index: 0 }],
+      [
+        {
+          node: { id: "phone", type: "text", configuration: { label: "Phone" } },
+          parentId: "root",
+          slotId: "content",
+          index: 0
+        }
+      ],
       { select: "none" }
     );
     expect(result.ok).toBe(true);
     await element.pdfMode!.selectLayout("paper-host");
     element.pdfMode!.suggestMappings();
-    expect(paper(element).fields).toContainEqual({ pdfField: PHONE, source: { kind: "component", componentId: "phone" } });
+    expect(paper(element).fields).toContainEqual({
+      pdfField: PHONE,
+      source: { kind: "component", componentId: "phone" }
+    });
   });
 
   it("builds again for fields whose components an undo on the Form tab took away", async () => {
     const element = await openTemplate();
     expect(await createFields(element)).toMatch(/^Added 2 form fields/);
     element.builder!.controller.undo();
-    expect(element.definition.root.children!.content!.map((node) => node.id)).toEqual(["fullName", "country", "subscribe", "email", "submit"]);
+    expect(element.definition.root.children!.content!.map((node) => node.id)).toEqual([
+      "fullName",
+      "country",
+      "subscribe",
+      "email",
+      "submit"
+    ]);
     const phone = element.pdfMode!.templateDesigner!.widgetIdFor(PHONE)!;
     await element.pdfMode!.selectLayout("paper-host");
-    expect(element.pdfMode!.controller.notesOf(phone)).toEqual([expect.objectContaining({ target: "source.componentId", message: expect.stringContaining('"Phone", which the form no longer has') })]);
+    expect(element.pdfMode!.controller.notesOf(phone)).toEqual([
+      expect.objectContaining({
+        target: "source.componentId",
+        message: expect.stringContaining('"Phone", which the form no longer has')
+      })
+    ]);
     expect(await createFields(element)).toMatch(/^Added 2 form fields/);
     const ids = element.definition.root.children!.content!.map((node) => node.id);
-    const dangling = paper(element).fields.filter((mapping) => mapping.source.kind === "component" && !ids.includes(mapping.source.componentId));
+    const dangling = paper(element).fields.filter(
+      (mapping) => mapping.source.kind === "component" && !ids.includes(mapping.source.componentId)
+    );
     expect(dangling).toEqual([]);
   });
 });
@@ -175,7 +245,14 @@ describe("a template layout added is one step of the form's history", () => {
       name: "Hosted",
       template: HOSTED as PdfTemplateLayout["template"],
       fields: [{ pdfField: "Full Name", source: { kind: "component", componentId: "fullName" } }],
-      areas: [{ id: "a1", page: 1, rect: { x: 40, y: 40, width: 120, height: 20 }, source: { kind: "literal", value: "Stamp" } }]
+      areas: [
+        {
+          id: "a1",
+          page: 1,
+          rect: { x: 40, y: 40, width: 120, height: 20 },
+          source: { kind: "literal", value: "Stamp" }
+        }
+      ]
     };
     element.pdfMode!.addLayout(layout, { select: true });
     await until(() => status(element).includes("3 fields on 1 page"));

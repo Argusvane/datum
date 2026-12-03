@@ -303,7 +303,10 @@ function defaultIsValueless(node: ComponentNode): boolean {
  * others (a fieldset, a panel, the form root) or carrying no answer at all (a button, static
  * HTML, an image). `isValueless` says which leaves carry none; the default knows the engine's.
  */
-export function holdsData(node: ComponentNode, options: { isValueless?: (node: ComponentNode) => boolean } = {}): boolean {
+export function holdsData(
+  node: ComponentNode,
+  options: { isValueless?: (node: ComponentNode) => boolean } = {}
+): boolean {
   return claimsData(node, options.isValueless ?? defaultIsValueless);
 }
 
@@ -578,7 +581,11 @@ export function findDataKeyProblems(
 
   // A slot nested under another: find each slot's nearest claimed ancestor place.
   for (const slot of slots) {
-    const found = nestingClash(slot.path, (path) => byPath.get(path), (path) => duplicated.has(path));
+    const found = nestingClash(
+      slot.path,
+      (path) => byPath.get(path),
+      (path) => duplicated.has(path)
+    );
     if (found) {
       const { parentPath, clash } = found;
       const why =
@@ -674,7 +681,14 @@ export function dataMoveCheck(
         under.set(path, [slot]);
       }
     }
-    if (nestingClash(slot.path, (path) => restAt.get(path), (path) => restShared.has(path)) && !before.has(keyOf("path-conflict", slot.path))) {
+    if (
+      nestingClash(
+        slot.path,
+        (path) => restAt.get(path),
+        (path) => restShared.has(path)
+      ) &&
+      !before.has(keyOf("path-conflict", slot.path))
+    ) {
       exposed.push(slot);
     }
   }
@@ -685,12 +699,19 @@ export function dataMoveCheck(
   const underB: DataSlot[] = [];
   walkDataSlots(moving, "a", { isValueless, slots: underA });
   walkDataSlots(moving, "b", { isValueless, slots: underB });
-  const own = underA.map((slot, index) => ({ ...slot, relative: slot.path !== underB[index]?.path ? slot.path.slice(2) : undefined }));
+  const own = underA.map((slot, index) => ({
+    ...slot,
+    relative: slot.path !== underB[index]?.path ? slot.path.slice(2) : undefined
+  }));
 
   return {
     prefixIn: (parentId) => prefixes.get(parentId),
     addsProblem: (prefix) => {
-      const placed: DataSlot[] = own.map((slot) => ({ path: slot.relative !== undefined ? join(prefix, slot.relative) : slot.path, kind: slot.kind, componentId: slot.componentId }));
+      const placed: DataSlot[] = own.map((slot) => ({
+        path: slot.relative !== undefined ? join(prefix, slot.relative) : slot.path,
+        kind: slot.kind,
+        componentId: slot.componentId
+      }));
       const added = slotsByPath(placed);
       const at = (path: string): DataSlot[] | undefined => {
         const theirs = restAt.get(path);
@@ -698,7 +719,8 @@ export function dataMoveCheck(
         return ours === undefined ? theirs : theirs === undefined ? ours : [...theirs, ...ours];
       };
       const shared = (path: string): boolean => (added.has(path) ? sharedBadly(at(path)) : restShared.has(path));
-      const clashes = (slot: DataSlot): boolean => nestingClash(slot.path, at, shared) !== undefined && !before.has(keyOf("path-conflict", slot.path));
+      const clashes = (slot: DataSlot): boolean =>
+        nestingClash(slot.path, at, shared) !== undefined && !before.has(keyOf("path-conflict", slot.path));
       for (const path of added.keys()) {
         if (shared(path) && !before.has(keyOf("duplicate-path", path))) {
           return true;

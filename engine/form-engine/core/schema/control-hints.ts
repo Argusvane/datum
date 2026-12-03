@@ -1,4 +1,3 @@
-
 /**
  * The hints an author can put on a text control for the browser's benefit: what to
  * autocomplete it with, which virtual keyboard to raise, and whether to spell-check it.

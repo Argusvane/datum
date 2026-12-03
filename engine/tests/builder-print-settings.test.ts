@@ -40,7 +40,18 @@ function controller(root?: Partial<ComponentNode>, localization?: LocalizationCo
       id: "root",
       type: "form",
       configuration: { title: "Intake" },
-      children: { content: [structuredClone(html), structuredClone(name), { id: "about", type: "panel", configuration: { label: "About" }, children: { content: [structuredClone(html)].map((node) => ({ ...node, id: "note" })) } }] },
+      children: {
+        content: [
+          structuredClone(html),
+          structuredClone(name),
+          {
+            id: "about",
+            type: "panel",
+            configuration: { label: "About" },
+            children: { content: [structuredClone(html)].map((node) => ({ ...node, id: "note" })) }
+          }
+        ]
+      },
       ...root
     },
     componentDefinitions: [
@@ -56,7 +67,12 @@ describe("the form root's print settings", () => {
   it("takes a write to every print path without an inspector field naming it, and undoes each", () => {
     const ctrl = controller();
     const root = ctrl.rootId();
-    expect(ctrl.inspectorModel(root)?.sections.flatMap((section) => section.fields).some((field) => field.propertyPath.startsWith("print."))).toBe(false);
+    expect(
+      ctrl
+        .inspectorModel(root)
+        ?.sections.flatMap((section) => section.fields)
+        .some((field) => field.propertyPath.startsWith("print."))
+    ).toBe(false);
     const writes: Array<[string, unknown]> = [
       ["print.renditions", ["answers", "blank"]],
       ["print.defaultRendition", "blank"],
@@ -115,11 +131,19 @@ describe("a component's On paper choices", () => {
 
   it("the controller's inspector model offers Keep together to the panel only, and paper only to the static content only", () => {
     const ctrl = controller();
-    const paths = (id: string): string[] => ctrl.inspectorModel(id)?.sections.find((section) => section.id === "print")?.fields.map((field) => field.propertyPath) ?? [];
+    const paths = (id: string): string[] =>
+      ctrl
+        .inspectorModel(id)
+        ?.sections.find((section) => section.id === "print")
+        ?.fields.map((field) => field.propertyPath) ?? [];
     expect(paths("name")).not.toContain("print.keepTogether");
     expect(paths("intro")).not.toContain("print.keepTogether");
     const paperChoice = (id: string) =>
-      ctrl.inspectorModel(id)?.sections.find((section) => section.id === "print")?.fields.find((field) => field.propertyPath === "print.on")?.choices.find((choice) => choice.value === "paper");
+      ctrl
+        .inspectorModel(id)
+        ?.sections.find((section) => section.id === "print")
+        ?.fields.find((field) => field.propertyPath === "print.on")
+        ?.choices.find((choice) => choice.value === "paper");
     expect(paperChoice("name")?.disabled).toBe(true);
     expect(paperChoice("intro")?.disabled).toBeUndefined();
     expect(paperChoice("about")?.disabled).toBeUndefined();
@@ -134,7 +158,12 @@ describe("the On paper rows outside the inspector", () => {
     const markup = inspectorSectionRowsHtml(section, { problems: ctrl.problemsOf("name") });
     const host = document.createElement("div");
     host.innerHTML = markup;
-    expect([...host.querySelectorAll("[data-prop]")].map((box) => box.getAttribute("data-prop"))).toEqual(["print.on", "print.breakBefore", "print.show", "print.note"]);
+    expect([...host.querySelectorAll("[data-prop]")].map((box) => box.getAttribute("data-prop"))).toEqual([
+      "print.on",
+      "print.breakBefore",
+      "print.show",
+      "print.note"
+    ]);
     const shown = host.querySelector<HTMLSelectElement>('select[data-prop="print.on"]')!;
     expect(shown.value).toBe("paper");
     expect(shown.getAttribute("aria-invalid")).toBe("true");
@@ -181,45 +210,74 @@ describe("the paper-only Problem", () => {
 });
 
 describe("the slot texts in Languages", () => {
-  const localization: LocalizationConfiguration = { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] };
+  const localization: LocalizationConfiguration = {
+    defaultLocale: "en",
+    supportedLocales: [
+      { code: "en", label: "English" },
+      { code: "fr", label: "Français" }
+    ]
+  };
   const withSlots = (): BuilderController =>
     controller(
       {
         configuration: {
           title: "Intake",
-          print: { header: { start: "{{title}} — draft", end: "{{date}}" }, footer: { start: "", end: "Page {{page}}" } }
+          print: {
+            header: { start: "{{title}} — draft", end: "{{date}}" },
+            footer: { start: "", end: "Page {{page}}" }
+          }
         }
       },
       localization
     );
 
   it("lists the slots the author wrote, each as form text under print.<band>.<slot>", () => {
-    const slots = withSlots().translatableTexts().filter((text) => /^print\.(header|footer)\./.test(text.propertyPath));
+    const slots = withSlots()
+      .translatableTexts()
+      .filter((text) => /^print\.(header|footer)\./.test(text.propertyPath));
     expect(slots.map((text) => [text.propertyPath, text.default])).toEqual([
       ["print.header.start", "{{title}} — draft"],
       ["print.header.end", "{{date}}"],
       ["print.footer.end", "Page {{page}}"]
     ]);
-    expect(slots.map((text) => text.address)).toEqual([addressOf.printSlot("header", "start"), addressOf.printSlot("header", "end"), addressOf.printSlot("footer", "end")]);
+    expect(slots.map((text) => text.address)).toEqual([
+      addressOf.printSlot("header", "start"),
+      addressOf.printSlot("header", "end"),
+      addressOf.printSlot("footer", "end")
+    ]);
     expect(slots.every((text) => text.componentId === "root")).toBe(true);
     // A slot left to its default has nothing of the author's to translate.
-    expect(controller().translatableTexts().some((text) => /^print\.(header|footer)\./.test(text.propertyPath))).toBe(false);
+    expect(
+      controller()
+        .translatableTexts()
+        .some((text) => /^print\.(header|footer)\./.test(text.propertyPath))
+    ).toBe(false);
   });
 
   it("groups them under Print in the Languages model", () => {
     const ctrl = withSlots();
     const rows = languagesRows({ texts: ctrl.translatableTexts(), translations: ctrl.translations(), localization });
     const printRows = rows.filter((row) => row.groupId === "print");
-    expect(printRows.map((row) => row.propertyPath)).toEqual(["print.header.start", "print.header.end", "print.footer.end"]);
+    expect(printRows.map((row) => row.propertyPath)).toEqual([
+      "print.header.start",
+      "print.header.end",
+      "print.footer.end"
+    ]);
     expect(printRows.every((row) => row.inForm && Object.keys(row.cells).includes("fr"))).toBe(true);
     expect(languagesGroupsOf(rows).find((group) => group.id === "print")).toMatchObject({ label: "Print", count: 3 });
-    expect(rows.filter((row) => row.groupId === "fields").some((row) => row.propertyPath?.startsWith("print."))).toBe(false);
+    expect(rows.filter((row) => row.groupId === "fields").some((row) => row.propertyPath?.startsWith("print."))).toBe(
+      false
+    );
   });
 
   it("stores a typed translation at the three-segment form address", () => {
     const ctrl = withSlots();
-    ctrl.setTranslations([{ locale: "fr", address: addressOf.printSlot("header", "end"), text: "{{date}} (version française)" }]);
-    const stored = ctrl.translations() as unknown as { fr?: { form?: { print?: { header?: { end?: { text?: string } } } } } };
+    ctrl.setTranslations([
+      { locale: "fr", address: addressOf.printSlot("header", "end"), text: "{{date}} (version française)" }
+    ]);
+    const stored = ctrl.translations() as unknown as {
+      fr?: { form?: { print?: { header?: { end?: { text?: string } } } } };
+    };
     expect(stored.fr?.form?.print?.header?.end?.text).toBe("{{date}} (version française)");
   });
 });
@@ -245,24 +303,40 @@ describe("a translated slot prints in its locale", () => {
       id: "intake",
       version: "1",
       schemaVersion: "1",
-      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] },
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr", label: "Français" }
+        ]
+      },
       translations,
-      root: { id: "root", type: "form", configuration: { title: "Intake", print: { header: { end: source } } }, children: { content: [structuredClone(name)] } }
+      root: {
+        id: "root",
+        type: "form",
+        configuration: { title: "Intake", print: { header: { end: source } } },
+        children: { content: [structuredClone(name)] }
+      }
     } as unknown as FormDefinition;
 
-    const english = buildPrintDocument(await buildPrintModel(runtimeOf(form), { render: { journeyKit: EagerJourneyRenderKit } }));
+    const english = buildPrintDocument(
+      await buildPrintModel(runtimeOf(form), { render: { journeyKit: EagerJourneyRenderKit } })
+    );
     expect(english).toMatch(/@top-right \{ content: "Printed [^"]* for Intake";/);
 
     const runtime = runtimeOf(form);
     runtime.setLocale("fr");
-    const french = buildPrintDocument(await buildPrintModel(runtime, { render: { journeyKit: EagerJourneyRenderKit } }));
+    const french = buildPrintDocument(
+      await buildPrintModel(runtime, { render: { journeyKit: EagerJourneyRenderKit } })
+    );
     expect(french).toMatch(/@top-right \{ content: "Imprimé le [^"]* pour Demande";/);
     expect(french).not.toContain("Printed");
   });
 });
 
 describe("the agent writes the form's print settings", () => {
-  const configOf = (builder: ReturnType<typeof agentBuilder>): Record<string, any> => (builder.controller.snapshot().configuration ?? {}) as Record<string, any>;
+  const configOf = (builder: ReturnType<typeof agentBuilder>): Record<string, any> =>
+    (builder.controller.snapshot().configuration ?? {}) as Record<string, any>;
   const set = (builder: ReturnType<typeof agentBuilder>, propertyPath: string, value: unknown): Promise<any> =>
     builder.execute("set_properties", { edits: [{ componentId: builder.controller.rootId(), propertyPath, value }] });
 
@@ -281,7 +355,10 @@ describe("the agent writes the form's print settings", () => {
     ] as Array<[string, unknown]>) {
       const result = await set(builder, path, value);
       expect(result.ok, `${path}: ${JSON.stringify(result)}`).toBe(true);
-      expect((result.warnings ?? []).filter((warning: string) => warning.startsWith("unknown-property")), path).toEqual([]);
+      expect(
+        (result.warnings ?? []).filter((warning: string) => warning.startsWith("unknown-property")),
+        path
+      ).toEqual([]);
     }
     expect(configOf(builder).print).toMatchObject({
       renditions: ["answers", "filled"],
@@ -333,7 +410,9 @@ describe("the agent writes the form's print settings", () => {
     const read = async (): Promise<Array<Record<string, unknown>>> => {
       const result: any = await builder.execute("get_component", { componentId: builder.controller.rootId() });
       expect(result.ok).toBe(true);
-      return (result.component?.properties ?? result.properties ?? []).filter((property: Record<string, unknown>) => property.section === "print");
+      return (result.component?.properties ?? result.properties ?? []).filter(
+        (property: Record<string, unknown>) => property.section === "print"
+      );
     };
     const unset = await read();
     expect(unset.map((property) => property.propertyPath)).toEqual([
@@ -347,15 +426,27 @@ describe("the agent writes the form's print settings", () => {
       "print.footer.end",
       "print.journeyPageBreaks"
     ]);
-    expect(unset.find((property) => property.propertyPath === "print.titleOnFirstPage")).toMatchObject({ kind: "checkbox", value: true });
-    expect(unset.find((property) => property.propertyPath === "print.header.start")).toMatchObject({ kind: "localized-text", value: "{{title}}" });
+    expect(unset.find((property) => property.propertyPath === "print.titleOnFirstPage")).toMatchObject({
+      kind: "checkbox",
+      value: true
+    });
+    expect(unset.find((property) => property.propertyPath === "print.header.start")).toMatchObject({
+      kind: "localized-text",
+      value: "{{title}}"
+    });
     expect((await set(builder, "print.scale", 0.5)).ok).toBe(true);
     expect((await read()).find((property) => property.propertyPath === "print.scale")).toMatchObject({ value: 0.5 });
   });
 });
 
 describe("a slot emptied or put back to its default", () => {
-  const localization: LocalizationConfiguration = { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] };
+  const localization: LocalizationConfiguration = {
+    defaultLocale: "en",
+    supportedLocales: [
+      { code: "en", label: "English" },
+      { code: "fr", label: "Français" }
+    ]
+  };
   const form = (print: Record<string, unknown>, translations: FormTranslations): FormDefinition =>
     ({
       id: "intake",
@@ -363,7 +454,12 @@ describe("a slot emptied or put back to its default", () => {
       schemaVersion: "1",
       localization,
       translations,
-      root: { id: "root", type: "form", configuration: { title: "Intake", print }, children: { content: [structuredClone(name)] } }
+      root: {
+        id: "root",
+        type: "form",
+        configuration: { title: "Intake", print },
+        children: { content: [structuredClone(name)] }
+      }
     }) as unknown as FormDefinition;
   const stale = (): FormTranslations =>
     ({
@@ -380,14 +476,19 @@ describe("a slot emptied or put back to its default", () => {
   async function frenchCss(definition: FormDefinition): Promise<string> {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-    const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
+    const runtime = new FormRuntime(definition, {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([])
+    });
     runtime.setLocale("fr");
     return buildPrintDocument(await buildPrintModel(runtime, { render: { journeyKit: EagerJourneyRenderKit } }));
   }
 
   it("prints no stored translation: an emptied slot draws nothing, a reset one its default", async () => {
     // Written, the slots print their French.
-    const written = await frenchCss(form({ header: { start: "Draft {{title}}" }, footer: { end: "Sheet {{page}}" } }, stale()));
+    const written = await frenchCss(
+      form({ header: { start: "Draft {{title}}" }, footer: { end: "Sheet {{page}}" } }, stale())
+    );
     expect(written).toMatch(/@top-left \{ content: "Brouillon Demande";/);
     expect(written).toMatch(/@bottom-right \{ content: "Feuille " counter\(page\)/);
     // Emptied: nothing at all, whatever the French says.
@@ -405,13 +506,22 @@ describe("a slot emptied or put back to its default", () => {
   });
 
   it("takes the slot's translations with it in the same undo step, put back by Undo", () => {
-    const ctrl = controller({ configuration: { title: "Intake", print: { header: { start: "Draft {{title}}", end: "Ref {{receipt.reference}}" } } } }, localization);
+    const ctrl = controller(
+      {
+        configuration: {
+          title: "Intake",
+          print: { header: { start: "Draft {{title}}", end: "Ref {{receipt.reference}}" } }
+        }
+      },
+      localization
+    );
     const root = ctrl.rootId();
     ctrl.setTranslations([
       { locale: "fr", address: addressOf.printSlot("header", "start"), text: "Brouillon {{title}}" },
       { locale: "fr", address: addressOf.printSlot("header", "end"), text: "Réf {{receipt.reference}}" }
     ]);
-    type Stored = { fr?: { form?: { print?: { header?: { start?: { text?: string }; end?: { text?: string } } } } } } | undefined;
+    type Stored =
+      { fr?: { form?: { print?: { header?: { start?: { text?: string }; end?: { text?: string } } } } } } | undefined;
     const stored = (): Stored => ctrl.translations() as unknown as Stored;
     expect(stored()?.fr?.form?.print?.header?.start?.text).toBe("Brouillon {{title}}");
     // Reset: the key goes, and so does its French.
@@ -435,7 +545,10 @@ describe("a slot emptied or put back to its default", () => {
 describe("the navigable containers on paper", () => {
   function stepped(): BuilderController {
     return new BuilderController({
-      componentTypes: ["text", "html", "panel", "fieldset", "steps", "step", "tabs"].map((type) => ({ type, label: type })),
+      componentTypes: ["text", "html", "panel", "fieldset", "steps", "step", "tabs"].map((type) => ({
+        type,
+        label: type
+      })),
       initialRoot: {
         id: "root",
         type: "form",
@@ -448,13 +561,33 @@ describe("the navigable containers on paper", () => {
               configuration: {},
               children: {
                 content: [
-                  { id: "one", type: "step", configuration: { label: "One" }, children: { content: [structuredClone(name)] } },
-                  { id: "office", type: "step", configuration: { label: "Office" }, children: { content: [structuredClone(html)] } }
+                  {
+                    id: "one",
+                    type: "step",
+                    configuration: { label: "One" },
+                    children: { content: [structuredClone(name)] }
+                  },
+                  {
+                    id: "office",
+                    type: "step",
+                    configuration: { label: "Office" },
+                    children: { content: [structuredClone(html)] }
+                  }
                 ]
               }
             },
-            { id: "sheets", type: "tabs", configuration: { tabs: [{ id: "a", label: "A" }] }, children: { a: [{ ...structuredClone(html), id: "inA" }] } },
-            { id: "bare", type: "panel", configuration: {}, children: { content: [{ ...structuredClone(html), id: "inBare" }] } }
+            {
+              id: "sheets",
+              type: "tabs",
+              configuration: { tabs: [{ id: "a", label: "A" }] },
+              children: { a: [{ ...structuredClone(html), id: "inA" }] }
+            },
+            {
+              id: "bare",
+              type: "panel",
+              configuration: {},
+              children: { content: [{ ...structuredClone(html), id: "inBare" }] }
+            }
           ]
         }
       },
@@ -469,8 +602,12 @@ describe("the navigable containers on paper", () => {
       ]
     });
   }
-  const printFields = (ctrl: BuilderController, id: string) => ctrl.inspectorModel(id)?.sections.find((section) => section.id === "print")?.fields ?? [];
-  const paperChoice = (ctrl: BuilderController, id: string) => printFields(ctrl, id).find((field) => field.propertyPath === "print.on")?.choices.find((choice) => choice.value === "paper");
+  const printFields = (ctrl: BuilderController, id: string) =>
+    ctrl.inspectorModel(id)?.sections.find((section) => section.id === "print")?.fields ?? [];
+  const paperChoice = (ctrl: BuilderController, id: string) =>
+    printFields(ctrl, id)
+      .find((field) => field.propertyPath === "print.on")
+      ?.choices.find((choice) => choice.value === "paper");
 
   it("never offers paper only to a step, a steps container or a tabs container, and flags one written by hand", () => {
     const ctrl = stepped();
@@ -486,7 +623,8 @@ describe("the navigable containers on paper", () => {
 
   it("offers Keep together where print keeps a component whole: a step and an unnamed panel, never a tabs or steps container", () => {
     const ctrl = stepped();
-    const keeps = (id: string): boolean => printFields(ctrl, id).some((field) => field.propertyPath === "print.keepTogether");
+    const keeps = (id: string): boolean =>
+      printFields(ctrl, id).some((field) => field.propertyPath === "print.keepTogether");
     expect(keeps("office")).toBe(true);
     expect(keeps("bare")).toBe(true);
     expect(keeps("wizard")).toBe(false);

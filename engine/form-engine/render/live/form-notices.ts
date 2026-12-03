@@ -27,7 +27,12 @@
  */
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import type { FormTextKey } from "../../core/localization/form-texts.js";
-import type { FormNotice, FormNoticeDetail, FormNoticeKind, FormNoticePlacement } from "../../core/submission/form-notice.js";
+import type {
+  FormNotice,
+  FormNoticeDetail,
+  FormNoticeKind,
+  FormNoticePlacement
+} from "../../core/submission/form-notice.js";
 import type { LocalizedText } from "../../core/schema/contracts.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { FormNoticeState, FormStatusState, RequiredNoteState, View } from "./contract.js";
@@ -63,12 +68,20 @@ const KIND_WORDS: Readonly<Record<FormNoticeKind, FormTextKey>> = {
 
 /** The ends a placement names: `["top"]` for none, repeats and unknown names dropped. */
 function placesOf(placement: unknown): readonly FormNoticePlacement[] {
-  const list = Array.isArray(placement) ? placement.filter((place): place is FormNoticePlacement => place === "top" || place === "bottom") : [];
+  const list = Array.isArray(placement)
+    ? placement.filter((place): place is FormNoticePlacement => place === "top" || place === "bottom")
+    : [];
   return list.length > 0 ? list : ["top"];
 }
 
 /** The receipt as a state for one end, or nothing when the notice does not go there. */
-function noticeState(notice: FormNotice | undefined, position: FormNoticePlacement, fresh: boolean, draw: DrawContext, headingLevel: number): FormNoticeState | undefined {
+function noticeState(
+  notice: FormNotice | undefined,
+  position: FormNoticePlacement,
+  fresh: boolean,
+  draw: DrawContext,
+  headingLevel: number
+): FormNoticeState | undefined {
   if (!notice || typeof notice !== "object") {
     return undefined;
   }
@@ -83,7 +96,9 @@ function noticeState(notice: FormNotice | undefined, position: FormNoticePlaceme
     const resolved = value === null || value === undefined ? undefined : resolveLocalizedText(value, locale);
     return typeof resolved === "string" ? resolved : undefined;
   };
-  const kind: FormNoticeKind = KINDS.includes(notice.kind as FormNoticeKind) ? (notice.kind as FormNoticeKind) : "success";
+  const kind: FormNoticeKind = KINDS.includes(notice.kind as FormNoticeKind)
+    ? (notice.kind as FormNoticeKind)
+    : "success";
   const title = text(notice.title);
   const message = text(notice.message);
   const details = (Array.isArray(notice.details) ? notice.details : [])
@@ -128,7 +143,12 @@ export function createFormNoticesFeature(options: FormNoticesOptions = {}): Form
     }
     const { binding, datum } = draw.live;
     const custom = binding.notice ?? datum.notice;
-    return ownOrDatum(draw, binding.notice !== undefined, custom ? draw.live.call("notice", undefined, () => custom.call(binding, state)) : undefined, () => datumNotice(state));
+    return ownOrDatum(
+      draw,
+      binding.notice !== undefined,
+      custom ? draw.live.call("notice", undefined, () => custom.call(binding, state)) : undefined,
+      () => datumNotice(state)
+    );
   };
 
   const status = (draw: DrawContext, position: FormNoticePlacement): View => {
@@ -140,21 +160,39 @@ export function createFormNoticesFeature(options: FormNoticesOptions = {}): Form
     if (!places.includes(position)) {
       return nothing;
     }
-    const state: FormStatusState = { message: draw.words("submitting"), echo: position === "bottom" && places.includes("top"), words: draw.words };
+    const state: FormStatusState = {
+      message: draw.words("submitting"),
+      echo: position === "bottom" && places.includes("top"),
+      words: draw.words
+    };
     const { binding, datum } = draw.live;
     const custom = binding.status ?? datum.status;
-    return ownOrDatum(draw, binding.status !== undefined, custom ? draw.live.call("status", undefined, () => custom.call(binding, state)) : undefined, () => datumStatus(state));
+    return ownOrDatum(
+      draw,
+      binding.status !== undefined,
+      custom ? draw.live.call("status", undefined, () => custom.call(binding, state)) : undefined,
+      () => datumStatus(state)
+    );
   };
 
   const requiredNote = (draw: DrawContext): View => {
     const note = draw.words("requiredNote");
-    if (note === "" || note === "requiredNote" || !draw.tree.fields.some((field) => field.model.visible && field.model.accessibility.required)) {
+    if (
+      note === "" ||
+      note === "requiredNote" ||
+      !draw.tree.fields.some((field) => field.model.visible && field.model.accessibility.required)
+    ) {
       return nothing;
     }
     const state: RequiredNoteState = { note, words: draw.words };
     const { binding, datum } = draw.live;
     const custom = binding.requiredNote ?? datum.requiredNote;
-    return ownOrDatum(draw, binding.requiredNote !== undefined, custom ? draw.live.call("requiredNote", undefined, () => custom.call(binding, state)) : undefined, () => datumRequiredNote(state));
+    return ownOrDatum(
+      draw,
+      binding.requiredNote !== undefined,
+      custom ? draw.live.call("requiredNote", undefined, () => custom.call(binding, state)) : undefined,
+      () => datumRequiredNote(state)
+    );
   };
 
   return {

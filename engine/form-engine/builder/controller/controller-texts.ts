@@ -10,7 +10,14 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import { TABS_COMPONENT_TYPE } from "../../render/core/tab-descriptors.js";
 import { isInlineOption } from "../../core/schema/inline-options.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
-import { addressOf, addressOfPropertyPath, isSafeSegment, resolveText, type FormTranslations, type TextAddress } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  addressOfPropertyPath,
+  isSafeSegment,
+  resolveText,
+  type FormTranslations,
+  type TextAddress
+} from "../../core/localization/translations.js";
 import { FORM_ROOT_COMPONENT_TYPE } from "../property-editor/inspector-model.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import type { ControllerInternals } from "./controller-internals.js";
@@ -32,7 +39,15 @@ export function addressOfText(node: ComponentNode, propertyPath: string, formRoo
   }
   const segments = propertyPath.split(".");
   const [head] = segments;
-  if (segments.length < 2 || head === "options" || head === "messages" || head === "chrome" || head === "tabs" || !isSafeSegment(node.id) || !segments.every(isSafeSegment)) {
+  if (
+    segments.length < 2 ||
+    head === "options" ||
+    head === "messages" ||
+    head === "chrome" ||
+    head === "tabs" ||
+    !isSafeSegment(node.id) ||
+    !segments.every(isSafeSegment)
+  ) {
     return undefined;
   }
   return { kind: "components", owner: node.id, path: segments };
@@ -66,8 +81,12 @@ export function defaultsByAddress(controller: ControllerInternals): Map<string, 
  * journeys' and layouts' (`OutsideDocument.texts`). The list Make default swaps and a
  * translation's `source` is read against.
  */
-export function allTexts(controller: ControllerInternals): Array<{ address: TextAddress; default: string; tree?: TranslatableText }> {
-  const texts: Array<{ address: TextAddress; default: string; tree?: TranslatableText }> = controller.translatableTexts().map((text) => ({ address: text.address, default: text.default, tree: text }));
+export function allTexts(
+  controller: ControllerInternals
+): Array<{ address: TextAddress; default: string; tree?: TranslatableText }> {
+  const texts: Array<{ address: TextAddress; default: string; tree?: TranslatableText }> = controller
+    .translatableTexts()
+    .map((text) => ({ address: text.address, default: text.default, tree: text }));
   const seen = new Set(texts.map((text) => addressKey(text.address)));
   for (const document of controller.outsideDocuments?.() ?? []) {
     for (const text of document.texts()) {
@@ -85,7 +104,10 @@ export function textsOf(
   root: ComponentNode,
   isForm: boolean,
   options: { group?: string | undefined; groupLabel?: string | undefined },
-  labelSources: { translations: FormTranslations | undefined; catalog: TranslationCatalog | undefined } = controller.labelSources()
+  labelSources: {
+    translations: FormTranslations | undefined;
+    catalog: TranslationCatalog | undefined;
+  } = controller.labelSources()
 ): TranslatableText[] {
   const words = controller.builderWords();
   const sources = labelSources;
@@ -94,21 +116,50 @@ export function textsOf(
     const config = isPlainObject(node.configuration) ? node.configuration : {};
     const formRoot = isForm && node.id === root.id;
     const ownDefault = config[formRoot ? "title" : "label"];
-    const own = typeof ownDefault === "string" && ownDefault.length > 0 ? resolveText(ownDefault, formRoot ? addressOf.form("title") : addressOf.component(node.id, "label"), controller.locale, sources) : "";
-    const componentLabel = options.groupLabel ?? (own.length > 0 ? own : formRoot ? words.text("controller.formLabel") : node.id);
+    const own =
+      typeof ownDefault === "string" && ownDefault.length > 0
+        ? resolveText(
+            ownDefault,
+            formRoot ? addressOf.form("title") : addressOf.component(node.id, "label"),
+            controller.locale,
+            sources
+          )
+        : "";
+    const componentLabel =
+      options.groupLabel ?? (own.length > 0 ? own : formRoot ? words.text("controller.formLabel") : node.id);
     const componentId = options.group ?? node.id;
     const listed = new Set<string>();
-    const add = (propertyPath: string, label: string, address: TextAddress | undefined, def: string, section?: string, owner = componentId, ownerLabel = componentLabel): void => {
+    const add = (
+      propertyPath: string,
+      label: string,
+      address: TextAddress | undefined,
+      def: string,
+      section?: string,
+      owner = componentId,
+      ownerLabel = componentLabel
+    ): void => {
       if (!address || listed.has(`${owner}\u0000${propertyPath}`)) {
         return;
       }
       listed.add(`${owner}\u0000${propertyPath}`);
-      texts.push({ componentId: owner, componentLabel: ownerLabel, propertyPath, label, default: def, address, ...(section !== undefined ? { section } : {}) });
+      texts.push({
+        componentId: owner,
+        componentLabel: ownerLabel,
+        propertyPath,
+        label,
+        default: def,
+        address,
+        ...(section !== undefined ? { section } : {})
+      });
     };
     // The texts the component's editor declares as translatable strings (`localized-text`),
     // whether or not the author has typed them yet: the composed editor's own fields, else the
     // ones every field (or the form root) has. Listed whether or not a condition shows them now.
-    const composed = composePropertyEditor(controller.capabilitiesFor(node.type), { component: node }, controller.componentEditorFor(node.type));
+    const composed = composePropertyEditor(
+      controller.capabilitiesFor(node.type),
+      { component: node },
+      controller.componentEditorFor(node.type)
+    );
     if (composed) {
       const sectionOf = new Map<string, string | undefined>();
       for (const section of composed.sections) {
@@ -117,13 +168,24 @@ export function textsOf(
           sectionOf.set(id, title);
         }
       }
-      const declared = composed.fields.length > 0 ? composed.fields : node.type === FORM_ROOT_COMPONENT_TYPE ? ROOT_TEXT_FIELDS : FIELD_TEXT_FIELDS;
+      const declared =
+        composed.fields.length > 0
+          ? composed.fields
+          : node.type === FORM_ROOT_COMPONENT_TYPE
+            ? ROOT_TEXT_FIELDS
+            : FIELD_TEXT_FIELDS;
       for (const field of declared) {
         if (field.type !== "localized-text") {
           continue;
         }
         const stored = getNestedValue(config, field.propertyPath);
-        add(field.propertyPath, resolveLocalizedText(field.label, controller.locale) ?? field.propertyPath, addressOfText(node, field.propertyPath, formRoot), typeof stored === "string" ? stored : "", sectionOf.get(field.id));
+        add(
+          field.propertyPath,
+          resolveLocalizedText(field.label, controller.locale) ?? field.propertyPath,
+          addressOfText(node, field.propertyPath, formRoot),
+          typeof stored === "string" ? stored : "",
+          sectionOf.get(field.id)
+        );
       }
     }
     // A tabs container's captions are named by the tab's own id (never its place), and past the
@@ -136,7 +198,12 @@ export function textsOf(
           return;
         }
         const caption = (tab as { label?: unknown }).label;
-        add(`tabs.${index}.label`, words.text("controller.tabLabel", { n: index + 1 }), tabLabelAddress(node.id, id), typeof caption === "string" ? caption : "");
+        add(
+          `tabs.${index}.label`,
+          words.text("controller.tabLabel", { n: index + 1 }),
+          tabLabelAddress(node.id, id),
+          typeof caption === "string" ? caption : ""
+        );
       });
     }
     // The validation messages the form or the component words, by their code.
@@ -146,7 +213,12 @@ export function textsOf(
           continue;
         }
         const propertyPath = `messages.${code}`;
-        add(propertyPath, words.text("controller.messageLabel", { code }), addressOfPropertyPath(node, propertyPath, formRoot), value);
+        add(
+          propertyPath,
+          words.text("controller.messageLabel", { code }),
+          addressOfPropertyPath(node, propertyPath, formRoot),
+          value
+        );
       }
     }
     // Inline options (a label always, a description when the option has one), by their value.
@@ -156,9 +228,19 @@ export function textsOf(
           return;
         }
         const quoted = `“${option.value}”`;
-        add(`options.${index}.label`, quoted, addressOfPropertyPath(node, `options.${index}.label`, false), option.label ?? "");
+        add(
+          `options.${index}.label`,
+          quoted,
+          addressOfPropertyPath(node, `options.${index}.label`, false),
+          option.label ?? ""
+        );
         if (option.description !== undefined) {
-          add(`options.${index}.description`, `${quoted} · description`, addressOfPropertyPath(node, `options.${index}.description`, false), option.description);
+          add(
+            `options.${index}.description`,
+            `${quoted} · description`,
+            addressOfPropertyPath(node, `options.${index}.description`, false),
+            option.description
+          );
         }
       });
     }
@@ -171,7 +253,8 @@ export function textsOf(
         for (const slot of ["start", "end"] as const) {
           const text = isPlainObject(slots) ? (slots as Record<string, unknown>)[slot] : undefined;
           if (typeof text === "string" && text.length > 0) {
-            const key = `controller.print${band === "header" ? "Header" : "Footer"}${slot === "start" ? "Start" : "End"}` as const;
+            const key =
+              `controller.print${band === "header" ? "Header" : "Footer"}${slot === "start" ? "Start" : "End"}` as const;
             add(`print.${band}.${slot}`, words.text(key), addressOf.printSlot(band, slot), text);
           }
         }
@@ -180,7 +263,12 @@ export function textsOf(
     // The form's header and footer parts, by their id; listed under the form.
     if (formRoot) {
       for (const row of chromeTextRows(config)) {
-        add(row.propertyPath, `“${row.partId}” · ${row.property}`, addressOf.chrome(row.partId, row.property), row.text);
+        add(
+          row.propertyPath,
+          `“${row.partId}” · ${row.property}`,
+          addressOf.chrome(row.partId, row.property),
+          row.text
+        );
       }
     }
     for (const group of Object.values(node.children ?? {})) {

@@ -35,9 +35,16 @@ const FORM: FormDefinition = {
   }
 };
 
-function envelopeOf(form: FormDefinition, values: Record<string, unknown>, journey?: { id: string }): CanonicalSubmission {
+function envelopeOf(
+  form: FormDefinition,
+  values: Record<string, unknown>,
+  journey?: { id: string }
+): CanonicalSubmission {
   return {
-    versionContext: { form: { id: form.id, version: form.version }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" } },
+    versionContext: {
+      form: { id: form.id, version: form.version },
+      client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1.0.0" }
+    },
     submission: { locale: "en", values, ...(journey ? { journey } : {}) }
   };
 }
@@ -55,7 +62,11 @@ async function validators(): Promise<Array<[string, SubmissionValidator]>> {
   ];
 }
 
-async function serviceFor(form: FormDefinition, validator: SubmissionValidator, settings?: Parameters<ReturnType<typeof createSubmissionService>["register"]>[1]) {
+async function serviceFor(
+  form: FormDefinition,
+  validator: SubmissionValidator,
+  settings?: Parameters<ReturnType<typeof createSubmissionService>["register"]>[1]
+) {
   const store = new InMemorySubmissionStore();
   let n = 0;
   const service = createSubmissionService({ store, validator, ids: () => `rec-${++n}` });
@@ -86,7 +97,10 @@ describe("SubmissionService: number and date answers", () => {
       const service = await serviceFor(FORM, validator);
       for (const members of ["3", " 4 ", 5]) {
         const document = envelopeOf(FORM, { members, moved_in: "2024-02-29" });
-        expect(await service.validate({ document }), `${label} ${String(members)}`).toEqual({ accepted: true, errors: [] });
+        expect(await service.validate({ document }), `${label} ${String(members)}`).toEqual({
+          accepted: true,
+          errors: []
+        });
         const received = await service.receive({ submissionKey: crypto.randomUUID(), document });
         expect(received.record.status, label).toBe("accepted");
         expect(received.record.values, label).toEqual({ members, moved_in: "2024-02-29" });
@@ -108,10 +122,15 @@ describe("SubmissionService: number and date answers", () => {
       const service = await serviceFor(form, validator);
       const honest = await service.validate({ document: envelopeOf(form, APPLY_BELOW, { id: "apply" }) });
       expect(honest, label).toMatchObject({ accepted: true, errors: [] });
-      const forged = await service.validate({ document: envelopeOf(form, { ...APPLY_BELOW, annual_income: "lots" }, { id: "apply" }) });
+      const forged = await service.validate({
+        document: envelopeOf(form, { ...APPLY_BELOW, annual_income: "lots" }, { id: "apply" })
+      });
       expect(forged.accepted, label).toBe(false);
       expect(codes(forged.errors), label).toEqual(["annual_income:number"]);
-      const received = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(form, { ...APPLY_BELOW, annual_income: "lots" }, { id: "apply" }) });
+      const received = await service.receive({
+        submissionKey: crypto.randomUUID(),
+        document: envelopeOf(form, { ...APPLY_BELOW, annual_income: "lots" }, { id: "apply" })
+      });
       expect(received.record.status, label).toBe("rejected");
     }
   });
@@ -192,15 +211,22 @@ describe("SubmissionService: the gate gaps", () => {
   it("stores a forged entry total as the server worked it out, both ways", async () => {
     for (const [label, validator] of await validators()) {
       const service = await serviceFor(GATE, validator);
-      const received = await service.receive({ submissionKey: crypto.randomUUID(), document: envelopeOf(GATE, { "lines[0].sku": "A", "lines[0].qty": 2, "lines[0].total": 999 }) });
+      const received = await service.receive({
+        submissionKey: crypto.randomUUID(),
+        document: envelopeOf(GATE, { "lines[0].sku": "A", "lines[0].qty": 2, "lines[0].total": 999 })
+      });
       expect(received.record.status, label).toBe("accepted");
       expect(received.record.values, label).toEqual({ "lines[0].sku": "A", "lines[0].qty": 2, "lines[0].total": 4 });
     }
   });
 
   it("passes the kernel the snapshot registered beside the form (the service's seam), and refuses a forged answer against it", async () => {
-    const service = await serviceFor(GATE, createKernelValidator(), { validation: { unknownFields: "strip", optionSnapshot: { cities: [{ value: "ott" }] } } });
+    const service = await serviceFor(GATE, createKernelValidator(), {
+      validation: { unknownFields: "strip", optionSnapshot: { cities: [{ value: "ott" }] } }
+    });
     expect((await service.validate({ document: envelopeOf(GATE, { city: "ott" }) })).accepted).toBe(true);
-    expect(codes((await service.validate({ document: envelopeOf(GATE, { city: "Atlantis" }) })).errors)).toEqual(["city:option.notAllowed"]);
+    expect(codes((await service.validate({ document: envelopeOf(GATE, { city: "Atlantis" }) })).errors)).toEqual([
+      "city:option.notAllowed"
+    ]);
   });
 });

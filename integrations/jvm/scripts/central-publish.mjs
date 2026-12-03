@@ -37,7 +37,8 @@ const GROUP_PATH = "com/argusvane";
 const CHECKSUM = /\.(md5|sha1|sha256|sha512)$/;
 
 /** The entries that need a signature: every file but the checksums (and the signatures, which a staged bundle has none of). */
-export const artifactEntries = (entries) => entries.filter((entry) => !entry.endsWith("/") && !CHECKSUM.test(entry) && !entry.endsWith(".asc"));
+export const artifactEntries = (entries) =>
+  entries.filter((entry) => !entry.endsWith("/") && !CHECKSUM.test(entry) && !entry.endsWith(".asc"));
 
 /** What is wrong with an unsigned bundle of `version`: its layout, a signature already in it, a tests jar or test-support artifact. */
 export const bundleProblems = (entries, version) => {
@@ -82,7 +83,8 @@ export const releaseProblems = (release, version, bundleSha256) => {
 };
 
 /** The portal's bearer token: base64 of "<username>:<password>" of a user token. */
-export const authorization = (username, password) => `Bearer ${Buffer.from(`${username}:${password}`).toString("base64")}`;
+export const authorization = (username, password) =>
+  `Bearer ${Buffer.from(`${username}:${password}`).toString("base64")}`;
 
 export const uploadUrl = ({ name, automatic }) =>
   `${CENTRAL}/api/v1/publisher/upload?${new URLSearchParams({ name, publishingType: automatic ? "AUTOMATIC" : "USER_MANAGED" })}`;
@@ -104,11 +106,20 @@ export const deploymentStep = (state, automatic) => {
 
 /** SHA256SUMS lines (`<sum>  <path>`), sorted by path, for the given files under `root`. */
 export const sumsText = (root, files) =>
-  [...files].sort().map((file) => `${createHash("sha256").update(readFileSync(join(root, file))).digest("hex")}  ${file}\n`).join("");
+  [...files]
+    .sort()
+    .map(
+      (file) =>
+        `${createHash("sha256")
+          .update(readFileSync(join(root, file)))
+          .digest("hex")}  ${file}\n`
+    )
+    .join("");
 
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-const run = (command, args, options = {}) => spawnSync(command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...options });
+const run = (command, args, options = {}) =>
+  spawnSync(command, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...options });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -119,8 +130,16 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * Resolves to { step: "done" | "failed" | "timeout", state, body }. `fetchImpl`, `wait` and `now` are injected for the tests.
  */
 export const waitForDeployment = async ({
-  deploymentId, automatic, auth, timeoutMs = 50 * 60 * 1000, intervalMs = 15000,
-  fetchImpl = fetch, wait = sleep, now = Date.now, log = console.log, warn = console.warn
+  deploymentId,
+  automatic,
+  auth,
+  timeoutMs = 50 * 60 * 1000,
+  intervalMs = 15000,
+  fetchImpl = fetch,
+  wait = sleep,
+  now = Date.now,
+  log = console.log,
+  warn = console.warn
 }) => {
   const deadline = now() + timeoutMs;
   let last;
@@ -128,7 +147,10 @@ export const waitForDeployment = async ({
     let body;
     try {
       // The portal's status endpoint is a POST, though it changes nothing.
-      const response = await fetchImpl(`${CENTRAL}/api/v1/publisher/status?${new URLSearchParams({ id: deploymentId })}`, { method: "POST", headers: { Authorization: auth } });
+      const response = await fetchImpl(
+        `${CENTRAL}/api/v1/publisher/status?${new URLSearchParams({ id: deploymentId })}`,
+        { method: "POST", headers: { Authorization: auth } }
+      );
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -191,7 +213,9 @@ const main = async () => {
   const releaseJson = join(releaseDir, "release.json");
   const bundle = join(releaseDir, "central-bundle.zip");
   if (!existsSync(releaseJson) || !existsSync(bundle)) {
-    fail(`${releaseDir} holds no release.json and central-bundle.zip; it must be the directory release.mjs --stage wrote.`);
+    fail(
+      `${releaseDir} holds no release.json and central-bundle.zip; it must be the directory release.mjs --stage wrote.`
+    );
   }
   const release = JSON.parse(readFileSync(releaseJson, "utf8"));
   const refused = releaseProblems(release, version, sha256(bundle));
@@ -208,19 +232,27 @@ const main = async () => {
   const artifacts = artifactEntries(entries);
   // The layout check above holds every entry to com/argusvane/<artifactId>/<version>/<file>, so segment 2 is the artifactId.
   const artifactIds = [...new Set(artifacts.map((entry) => entry.split("/")[2]))].sort();
-  console.log(`central-publish: ${artifacts.length} artifacts of ${artifactIds.length} components (${artifactIds.join(", ")}).`);
+  console.log(
+    `central-publish: ${artifacts.length} artifacts of ${artifactIds.length} components (${artifactIds.join(", ")}).`
+  );
 
   // 3. Central must not hold the version already: a published component cannot be replaced, and a second upload of one
   // fails validation after the signing. Every component is asked, so a half-published version is caught too.
   for (const name of artifactIds) {
     const query = new URLSearchParams({ namespace: "com.argusvane", name, version });
-    const response = await fetch(`${CENTRAL}/api/v1/publisher/published?${query}`, { headers: { Authorization: auth } });
+    const response = await fetch(`${CENTRAL}/api/v1/publisher/published?${query}`, {
+      headers: { Authorization: auth }
+    });
     if (!response.ok) {
-      fail(`could not ask Central whether com.argusvane:${name}:${version} is published (HTTP ${response.status}: ${(await response.text()).slice(0, 300)}).`);
+      fail(
+        `could not ask Central whether com.argusvane:${name}:${version} is published (HTTP ${response.status}: ${(await response.text()).slice(0, 300)}).`
+      );
     }
     // The portal answers {"published": true|false}; anything but true is taken as not published.
     if ((await response.json()).published === true) {
-      fail(`com.argusvane:${name}:${version} is already on Central; a Central version is permanent, so release a new patch version.`);
+      fail(
+        `com.argusvane:${name}:${version} is already on Central; a Central version is permanent, so release a new patch version.`
+      );
     }
   }
 
@@ -241,7 +273,23 @@ const main = async () => {
       const file = join(tree, entry);
       // Loopback pinentry: a runner has no pinentry program, so gpg takes the passphrase from fd 0 (stdin) instead. The
       // default secret key signs; the publish job's keyring holds only the imported release key.
-      const signed = run("gpg", ["--batch", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", "0", "--armor", "--detach-sign", "--output", `${file}.asc`, file], { input: passphrase });
+      const signed = run(
+        "gpg",
+        [
+          "--batch",
+          "--yes",
+          "--pinentry-mode",
+          "loopback",
+          "--passphrase-fd",
+          "0",
+          "--armor",
+          "--detach-sign",
+          "--output",
+          `${file}.asc`,
+          file
+        ],
+        { input: passphrase }
+      );
       if (signed.status !== 0) {
         fail(`gpg could not sign ${entry}: ${signed.stderr.trim()}`);
       }
@@ -265,15 +313,25 @@ const main = async () => {
     writeFileSync(join(out, "SHA256SUMS-maven"), sumsText(tree, uploaded));
 
     const form = new FormData();
-    form.append("bundle", new Blob([readFileSync(signedBundle)], { type: "application/octet-stream" }), `datum-jvm-${version}.zip`);
-    const response = await fetch(uploadUrl({ name: `datum-jvm-${version}`, automatic }), { method: "POST", headers: { Authorization: auth }, body: form });
+    form.append(
+      "bundle",
+      new Blob([readFileSync(signedBundle)], { type: "application/octet-stream" }),
+      `datum-jvm-${version}.zip`
+    );
+    const response = await fetch(uploadUrl({ name: `datum-jvm-${version}`, automatic }), {
+      method: "POST",
+      headers: { Authorization: auth },
+      body: form
+    });
     const answer = (await response.text()).trim();
     if (!response.ok) {
       fail(`Central refused the upload (HTTP ${response.status}): ${answer.slice(0, 1000)}`);
     }
     // A successful upload answers with the deployment's id as plain text, not JSON.
     const deploymentId = answer;
-    console.log(`central-publish: uploaded as deployment ${deploymentId} (${automatic ? "AUTOMATIC: Central publishes it once validated" : "USER_MANAGED: publish it in the portal once validated"}).`);
+    console.log(
+      `central-publish: uploaded as deployment ${deploymentId} (${automatic ? "AUTOMATIC: Central publishes it once validated" : "USER_MANAGED: publish it in the portal once validated"}).`
+    );
 
     // The wait. Validation takes minutes; an automatic publish can take half an hour more. 50 minutes stays inside the publish
     // job's timeout-minutes (75), so the run ends with the message below rather than being cancelled mid-wait.
@@ -282,11 +340,15 @@ const main = async () => {
       fail(`Central failed the deployment:\n${JSON.stringify(body.errors ?? body, null, 2)}`);
     }
     if (step === "timeout") {
-      fail(`deployment ${deploymentId} was still ${state ?? "unread"} after 50 minutes; look at it in the portal (${CENTRAL}/publishing/deployments).`);
+      fail(
+        `deployment ${deploymentId} was still ${state ?? "unread"} after 50 minutes; look at it in the portal (${CENTRAL}/publishing/deployments).`
+      );
     }
-    console.log(state === "PUBLISHED"
-      ? `central-publish: com.argusvane ${version} is published (it reaches repo1.maven.org within the hour).`
-      : `central-publish: validated; publish deployment ${deploymentId} in the portal (${CENTRAL}/publishing/deployments) after looking at it, or drop it.`);
+    console.log(
+      state === "PUBLISHED"
+        ? `central-publish: com.argusvane ${version} is published (it reaches repo1.maven.org within the hour).`
+        : `central-publish: validated; publish deployment ${deploymentId} in the portal (${CENTRAL}/publishing/deployments) after looking at it, or drop it.`
+    );
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

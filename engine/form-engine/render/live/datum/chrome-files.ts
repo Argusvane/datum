@@ -40,16 +40,28 @@ export interface DatumChromeFilesOptions {
 
 /** The slice of the Datum binding these parts make. */
 export type DatumChromeFilesParts = Required<
-  Pick<LiveBinding, "components" | "chrome" | "languageSwitcher" | "summary" | "notice" | "status" | "requiredNote" | "css">
+  Pick<
+    LiveBinding,
+    "components" | "chrome" | "languageSwitcher" | "summary" | "notice" | "status" | "requiredNote" | "css"
+  >
 > & { formClass: (context: { colorScheme: "light" | "dark"; locale: string }) => string };
 
 /** The component types these parts draw. */
-export const DATUM_CHROME_FILES_TYPES: readonly string[] = ["button", "button-group", "file", "signature", "html", "image"];
+export const DATUM_CHROME_FILES_TYPES: readonly string[] = [
+  "button",
+  "button-group",
+  "file",
+  "signature",
+  "html",
+  "image"
+];
 
 export function createDatumChromeFiles(options: DatumChromeFilesOptions = {}): DatumChromeFilesParts {
   const components: Record<string, AdapterEntry> = {
     button: datumButton,
-    "button-group": createDatumButtonGroup(options.buttonGroup !== undefined ? { buttonGroup: options.buttonGroup } : {}) as Adapter,
+    "button-group": createDatumButtonGroup(
+      options.buttonGroup !== undefined ? { buttonGroup: options.buttonGroup } : {}
+    ) as Adapter,
     file: createDatumFileAdapter(options.fields),
     signature: createDatumSignatureAdapter(options.fields),
     html: datumHtml,
@@ -58,7 +70,8 @@ export function createDatumChromeFiles(options: DatumChromeFilesOptions = {}): D
   return {
     components,
     chrome: datumChrome,
-    languageSwitcher: options.languageLinks !== undefined ? createLanguageLinks(options.languageLinks) : datumLanguageSwitcher,
+    languageSwitcher:
+      options.languageLinks !== undefined ? createLanguageLinks(options.languageLinks) : datumLanguageSwitcher,
     summary: createDatumSummary(options.summary),
     notice: datumNotice,
     status: datumStatus,

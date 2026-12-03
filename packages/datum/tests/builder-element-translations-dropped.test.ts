@@ -24,14 +24,21 @@ const formWith = (translations: unknown) => ({
   schemaVersion: "1",
   localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] },
   translations,
-  root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }
+  root: {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+  }
 });
 
 function listen(el: HTMLElement): { warnings: DatumWarningDetail[]; errors: string[] } {
   const warnings: DatumWarningDetail[] = [];
   const errors: string[] = [];
   el.addEventListener("datum-warning", (event) => warnings.push((event as CustomEvent<DatumWarningDetail>).detail));
-  el.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+  el.addEventListener("datum-error", (event) =>
+    errors.push((event as CustomEvent<{ message: string }>).detail.message)
+  );
   return { warnings, errors };
 }
 
@@ -50,7 +57,11 @@ describe("translation entries left out at load", () => {
     el.definition = formWith({
       fr: {
         components: {
-          name: { label: { text: "Nom", source: "abc" }, description: { text: 5, source: "x" }, placeholder: { text: "Votre nom" } }
+          name: {
+            label: { text: "Nom", source: "abc" },
+            description: { text: 5, source: "x" },
+            placeholder: { text: "Votre nom" }
+          }
         },
         sideways: { name: { label: { text: "x", source: "y" } } }
       }
@@ -61,11 +72,15 @@ describe("translation entries left out at load", () => {
     const warning = warnings[0]!;
     expect(warning.code).toBe("translations.dropped");
     expect(warning.count).toBe(3);
-    expect(warning.addresses).toEqual(expect.arrayContaining(["fr.components.name.description", "fr.components.name.placeholder", "fr.sideways"]));
+    expect(warning.addresses).toEqual(
+      expect.arrayContaining(["fr.components.name.description", "fr.components.name.placeholder", "fr.sideways"])
+    );
     expect(warning.message).toMatch(/3 translation entries/);
     expect(warning.message).toContain("fr.components.name.description");
     await until(() => el.definition.translations !== undefined);
-    expect(el.definition.translations).toEqual({ fr: { components: { name: { label: { text: "Nom", source: "abc" } } } } });
+    expect(el.definition.translations).toEqual({
+      fr: { components: { name: { label: { text: "Nom", source: "abc" } } } }
+    });
     expect(el.controller?.snapshot().children?.content?.map((child) => child.id)).toEqual(["name"]);
   });
 
@@ -73,7 +88,10 @@ describe("translation entries left out at load", () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const el = await builder();
     const { warnings } = listen(el);
-    const apply = el.fileActions.open!({ name: "t.json", text: JSON.stringify(formWith({ fr: { components: { name: { label: { text: 1, source: "a" } } } } })) }) as () => void;
+    const apply = el.fileActions.open!({
+      name: "t.json",
+      text: JSON.stringify(formWith({ fr: { components: { name: { label: { text: 1, source: "a" } } } } }))
+    }) as () => void;
     apply();
     await until(() => warnings.length > 0);
     expect(warnings[0]!.count).toBe(1);
@@ -104,7 +122,9 @@ describe("translation entries left out at load", () => {
       }
     });
     const { warnings, errors } = listen(el);
-    const refused = formWith({ fr: { components: { name: { label: { text: 1, source: "a" } } } } }) as ReturnType<typeof formWith> & { root: { children: { content: Array<{ id: string }> } } };
+    const refused = formWith({ fr: { components: { name: { label: { text: 1, source: "a" } } } } }) as ReturnType<
+      typeof formWith
+    > & { root: { children: { content: Array<{ id: string }> } } };
     refused.root.children.content[0]!.id = "refuse-me";
     el.definition = refused as never;
     await until(() => errors.length > 0);

@@ -19,7 +19,9 @@ export const FORM_TOO_DEEP = `The form would nest more than ${NESTING_MAX} level
 /** Throws, in words, for a form nested past {@link NESTING_MAX}: one the builder cannot open. */
 export function assertOpenable(root: ComponentNode | undefined): void {
   if (nestsPast(root)) {
-    throw new Error(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together), so it cannot be opened.`);
+    throw new Error(
+      `The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together), so it cannot be opened.`
+    );
   }
 }
 
@@ -47,7 +49,10 @@ export function subtreeNodes(node: ComponentNode): ComponentNode[] {
 }
 
 /** Each node of `gone`'s subtree that `arriving` puts back under its id, with the node that takes its place. */
-export function reusedNodes(gone: ComponentNode, arriving: readonly ComponentNode[]): Array<{ before: ComponentNode; after: ComponentNode }> {
+export function reusedNodes(
+  gone: ComponentNode,
+  arriving: readonly ComponentNode[]
+): Array<{ before: ComponentNode; after: ComponentNode }> {
   const incoming = new Map(arriving.flatMap(subtreeNodes).map((node) => [node.id, node] as const));
   return subtreeNodes(gone).flatMap((before) => {
     const after = incoming.get(before.id);
@@ -146,7 +151,12 @@ export function componentLevels(root: ComponentNode): Map<string, number> {
 
 /** Every node in a subtree, in document order. */
 export function collectNodes(node: ComponentNode): ComponentNode[] {
-  return [node, ...Object.values(node.children ?? {}).flat().flatMap(collectNodes)];
+  return [
+    node,
+    ...Object.values(node.children ?? {})
+      .flat()
+      .flatMap(collectNodes)
+  ];
 }
 
 /** A tree's ids, types and slots in order, nothing of their configuration: what a structural step changes. */

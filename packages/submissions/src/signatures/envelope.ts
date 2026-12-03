@@ -104,12 +104,23 @@ function narrowestScope(scopes: readonly SubmissionSigningFormat["scope"][]): "e
   return scopes.includes("values") ? "values" : scopes.includes("submission") ? "submission" : "envelope";
 }
 
-export async function inspectEnvelopeSignatures(document: DeliveredDocument, deps: EnvelopeVerifierDeps): Promise<EnvelopeSignatureReport> {
+export async function inspectEnvelopeSignatures(
+  document: DeliveredDocument,
+  deps: EnvelopeVerifierDeps
+): Promise<EnvelopeSignatureReport> {
   const signatures = signaturesOf(document);
   const first = signatures[0];
   const placement = "payload" in document ? "wrapper" : signatures.length > 0 ? "embedded" : "none";
-  const read = "payload" in document ? signatureFormatOf(document, undefined) : first ? signatureFormatOf(document, first) : undefined;
-  const format: SubmissionSigningFormat = read ?? { ...DEFAULT_SUBMISSION_SIGNING_FORMAT, ...(placement === "wrapper" ? { placement } : {}) };
+  const read =
+    "payload" in document
+      ? signatureFormatOf(document, undefined)
+      : first
+        ? signatureFormatOf(document, first)
+        : undefined;
+  const format: SubmissionSigningFormat = read ?? {
+    ...DEFAULT_SUBMISSION_SIGNING_FORMAT,
+    ...(placement === "wrapper" ? { placement } : {})
+  };
   const covered = signedCanonicalForSignature(document, first ?? {});
   const { signatures: _signatures, ...unsigned } = "payload" in document ? document.payload : document;
   const scopedDigest = bytesToHex(sha256(new TextEncoder().encode(covered ?? canonicalizeJcs(unsigned))));
@@ -129,12 +140,18 @@ export async function inspectEnvelopeSignatures(document: DeliveredDocument, dep
         ...common,
         publicKeyFor: (id) => {
           const known = deps.credentials(id);
-          return known ? { publicKey: known.publicKey, ...(known.algorithm !== undefined ? { algorithm: known.algorithm } : {}) } : undefined;
+          return known
+            ? { publicKey: known.publicKey, ...(known.algorithm !== undefined ? { algorithm: known.algorithm } : {}) }
+            : undefined;
         }
       });
       // A credential not registered here is checked against the key its assertion carries, to
       // itemise the checks; the result is reported unverifiable, never valid.
-      if (signatures.some((signature) => signature.webauthn && deps.credentials(signature.webauthn.credentialId) === undefined)) {
+      if (
+        signatures.some(
+          (signature) => signature.webauthn && deps.credentials(signature.webauthn.credentialId) === undefined
+        )
+      ) {
         archivedVerdicts = await verifyWebAuthnSubmission(document, common);
       }
     } catch (error) {
@@ -165,16 +182,32 @@ export async function inspectEnvelopeSignatures(document: DeliveredDocument, dep
     }
     const credentialId = signature.webauthn.credentialId;
     const known = deps.credentials(credentialId);
-    const credential = { id: credentialId, ...(known?.name ? { name: known.name } : {}), registered: known !== undefined };
+    const credential = {
+      id: credentialId,
+      ...(known?.name ? { name: known.name } : {}),
+      registered: known !== undefined
+    };
     if (verifierError !== undefined) {
       return { ...base, status: "unverifiable", reason: `could not verify: ${verifierError}`, credential };
     }
-    const verdict = (known ? verdicts : archivedVerdicts).find((entry) => entry.credentialId === credentialId && entry.participantId === signature.participantId);
+    const verdict = (known ? verdicts : archivedVerdicts).find(
+      (entry) => entry.credentialId === credentialId && entry.participantId === signature.participantId
+    );
     if (!verdict) {
-      return { ...base, status: "unverifiable", reason: "the verifier returned no verdict for this signature", credential };
+      return {
+        ...base,
+        status: "unverifiable",
+        reason: "the verifier returned no verdict for this signature",
+        credential
+      };
     }
     if (!known && verdict.key === undefined) {
-      return { ...base, status: "unverifiable", reason: "the credential is not registered here, and the assertion carries no key to check it with", credential };
+      return {
+        ...base,
+        status: "unverifiable",
+        reason: "the credential is not registered here, and the assertion carries no key to check it with",
+        credential
+      };
     }
     const detail = { checks: verdict.checks, flags: verdict.flags, signCount: verdict.signCount, credential };
     if (!verdict.valid) {
@@ -183,10 +216,26 @@ export async function inspectEnvelopeSignatures(document: DeliveredDocument, dep
     if (!known) {
       // Every check passed against the key the assertion carries — which the signer chose. A
       // relying party trusts only a key it registered, so this says "consistent", not "valid".
-      return { ...base, status: "unverifiable", reason: "the credential is not registered here; the checks used the key the assertion carries", ...detail };
+      return {
+        ...base,
+        status: "unverifiable",
+        reason: "the credential is not registered here; the checks used the key the assertion carries",
+        ...detail
+      };
     }
     return { ...base, status: "valid", ...detail };
   });
 
-  return { placement, format, scopedDigest, signatures: results, summary: { ...summarize(results.map((entry) => entry.status)), ...(results.length > 0 ? { scope: narrowestScope(results.flatMap((entry) => (entry.format ? [entry.format.scope] : []))) } : {}) } };
+  return {
+    placement,
+    format,
+    scopedDigest,
+    signatures: results,
+    summary: {
+      ...summarize(results.map((entry) => entry.status)),
+      ...(results.length > 0
+        ? { scope: narrowestScope(results.flatMap((entry) => (entry.format ? [entry.format.scope] : []))) }
+        : {})
+    }
+  };
 }

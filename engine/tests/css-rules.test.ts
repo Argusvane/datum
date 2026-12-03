@@ -43,7 +43,10 @@ describe("parseCssRules", () => {
       expect(media.name).toBe("media");
       expect(media.prelude).toBe("(min-width: 40em)");
       expect(media.header).toBe("@media (min-width: 40em) {");
-      expect(media.rules?.map((rule) => (rule.type === "style" ? rule.selectorText : rule.name))).toEqual([".x", "supports"]);
+      expect(media.rules?.map((rule) => (rule.type === "style" ? rule.selectorText : rule.name))).toEqual([
+        ".x",
+        "supports"
+      ]);
     }
     expect(styleRules(rules).map((rule) => rule.selectorText)).toEqual([".x", ".y", ".z"]);
   });

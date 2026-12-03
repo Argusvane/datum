@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { BuilderMode } from "../form-engine/builder/web-component/builder-modes.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
 /**
@@ -47,13 +51,17 @@ describe("a canvas whose controller is cleared and set again", () => {
     // The canvas stops a design-time action: it never reaches the host page.
     const reached = vi.fn();
     document.addEventListener("datum-form-action", reached);
-    renderer.dispatchEvent(new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } }));
+    renderer.dispatchEvent(
+      new CustomEvent("datum-form-action", { bubbles: true, composed: true, detail: { action: "submit" } })
+    );
     document.removeEventListener("datum-form-action", reached);
     expect(reached).not.toHaveBeenCalled();
 
     // A pick in the form's own language switcher is the toolbar's locale choice.
     const setOptions = vi.spyOn(second, "setOptions");
-    renderer.dispatchEvent(new CustomEvent("datum-locale-applied", { bubbles: true, composed: true, detail: { locale: "fr" } }));
+    renderer.dispatchEvent(
+      new CustomEvent("datum-locale-applied", { bubbles: true, composed: true, detail: { locale: "fr" } })
+    );
     expect(setOptions).toHaveBeenCalledWith({ locale: "fr" });
   });
 });

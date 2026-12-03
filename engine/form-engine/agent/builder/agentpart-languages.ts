@@ -25,9 +25,23 @@
  * Guard 15's strings: `source-locale-needed` is spelled here only; the builder
  * catalogue's sentinel tool names and the renderer's write tool name never.
  */
-import { effectiveDefaultLocale, languageCodeProblem, languageRenameProblem } from "../../builder/controller/language-edits.js";
-import { localeDisplayName, supportedLocaleEntries, supportedLocaleOptions } from "../../core/localization/supported-locales.js";
-import { isStale, readCatalogText, readTranslation, sourceHash, type TextAddress } from "../../core/localization/translations.js";
+import {
+  effectiveDefaultLocale,
+  languageCodeProblem,
+  languageRenameProblem
+} from "../../builder/controller/language-edits.js";
+import {
+  localeDisplayName,
+  supportedLocaleEntries,
+  supportedLocaleOptions
+} from "../../core/localization/supported-locales.js";
+import {
+  isStale,
+  readCatalogText,
+  readTranslation,
+  sourceHash,
+  type TextAddress
+} from "../../core/localization/translations.js";
 import type { FormDefinition, LocalizationConfiguration } from "../../core/schema/types.js";
 import { ToolRefusal, type ToolContext, type ToolData } from "../tool-types.js";
 import type { ToolBody } from "../lazy-tool.js";
@@ -36,7 +50,14 @@ import { jsonByteLength } from "../result-caps.js";
 import { closestId } from "./outline.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost } from "./host.js";
-import type { ItemRefusal, LanguagesAction, LanguagesGroup, LanguagesResult, LanguagesTextEntry, ToolFields } from "./types.js";
+import type {
+  ItemRefusal,
+  LanguagesAction,
+  LanguagesGroup,
+  LanguagesResult,
+  LanguagesTextEntry,
+  ToolFields
+} from "./types.js";
 
 type Input = Record<string, unknown>;
 type Ctx = ToolContext<BuilderToolHost>;
@@ -81,7 +102,12 @@ const READS: Record<string, readonly string[]> = {
 type ArgumentProblem = { key: string; expected: string };
 
 function badInput(problems: readonly ArgumentProblem[], message: string): ToolRefusal {
-  return new ToolRefusal("bad-input", message, "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.", { problems: problems.slice(0, PROBLEM_CAP).map((problem) => ({ ...problem })) });
+  return new ToolRefusal(
+    "bad-input",
+    message,
+    "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes.",
+    { problems: problems.slice(0, PROBLEM_CAP).map((problem) => ({ ...problem })) }
+  );
 }
 
 function featureOff(feature: string, hidden?: true): ToolRefusal {
@@ -95,32 +121,54 @@ function featureOff(feature: string, hidden?: true): ToolRefusal {
 
 function refused(message: string): ToolRefusal {
   const text = message.length > 300 ? `${message.slice(0, 299)}…` : message;
-  return new ToolRefusal("refused", text, "Read message; it names the component and the reason. Call get_form if unsure.", { message: text });
+  return new ToolRefusal(
+    "refused",
+    text,
+    "Read message; it names the component and the reason. Call get_form if unsure.",
+    { message: text }
+  );
 }
 
 /** `locale-unsupported` as the renderer spells it (same details), for a code the form does not declare. */
 function localeUnsupported(code: string, config: LocalizationConfiguration | undefined): ToolRefusal {
-  return new ToolRefusal("locale-unsupported", `The form has no language "${code}".`, "Use one of the form's language codes; languages { action: 'add' } adds one.", {
-    locale: code,
-    supported: supportedLocaleOptions(config)
-  });
+  return new ToolRefusal(
+    "locale-unsupported",
+    `The form has no language "${code}".`,
+    "Use one of the form's language codes; languages { action: 'add' } adds one.",
+    {
+      locale: code,
+      supported: supportedLocaleOptions(config)
+    }
+  );
 }
 
 function invalidLanguageCode(code: string, problem: string): ToolRefusal {
-  return new ToolRefusal("invalid-language-code", problem, "Use a code such as 'fr' or 'fr-CA' that the form does not have yet; relabel changes a declared language's name.", { code, problem });
+  return new ToolRefusal(
+    "invalid-language-code",
+    problem,
+    "Use a code such as 'fr' or 'fr-CA' that the form does not have yet; relabel changes a declared language's name.",
+    { code, problem }
+  );
 }
 
 function sourceLocaleNeeded(code: string): ToolRefusal {
   return new ToolRefusal(
     "source-locale-needed",
     `The form declares no languages, so adding ${code} would declare its texts as ${code}; nothing was added.`,
-    "Say which language the form's texts are written in now with sourceLocale (ask the person, or read the labels with get_form), so they are not taken for " + code + ".",
+    "Say which language the form's texts are written in now with sourceLocale (ask the person, or read the labels with get_form), so they are not taken for " +
+      code +
+      ".",
     { code }
   );
 }
 
 function noUi(): ToolRefusal {
-  return new ToolRefusal("no-ui", "This builder has no page to show a language on.", "This builder runs without its page; nothing can be shown.", {});
+  return new ToolRefusal(
+    "no-ui",
+    "This builder has no page to show a language on.",
+    "This builder runs without its page; nothing can be shown.",
+    {}
+  );
 }
 
 // ---- small helpers -------------------------------------------------------------------------
@@ -197,7 +245,13 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
 
   /** Rule 4 and 5 of the folded convention; every problem at once. */
   const grammar = (input: Input, action: LanguagesAction): string[] => {
-    const check = shared.folded(input, { key: "action", action, needs: NEEDS, reads: READS, always: ["builder", "expectedRevision"] });
+    const check = shared.folded(input, {
+      key: "action",
+      action,
+      needs: NEEDS,
+      reads: READS,
+      always: ["builder", "expectedRevision"]
+    });
     if (check.problems.length > 0) {
       throw badInput(check.problems, `The arguments do not fit languages for action '${action}'.`);
     }
@@ -252,8 +306,25 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         continue;
       }
       seen.add(id);
-      const what = group === "options" ? `Option ${text.label}` : group === "chrome" ? `Header or footer ${text.label}` : text.label;
-      rows.push({ id, group, componentId: text.componentId, component: text.componentLabel, what, default: text.default, address: text.address, inForm, stored, stale, catalog: filledByCatalog });
+      const what =
+        group === "options"
+          ? `Option ${text.label}`
+          : group === "chrome"
+            ? `Header or footer ${text.label}`
+            : text.label;
+      rows.push({
+        id,
+        group,
+        componentId: text.componentId,
+        component: text.componentLabel,
+        what,
+        default: text.default,
+        address: text.address,
+        inForm,
+        stored,
+        stale,
+        catalog: filledByCatalog
+      });
     }
     // The workspace's rail order (fields, options, messages, header and footer, journeys, PDF), the tree's order within each.
     rows.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
@@ -277,18 +348,28 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
   };
 
   /** How many texts each declared language says (the default language's is its source). */
-  const languagesOf = (config: LocalizationConfiguration | undefined, rows: readonly TextRow[]): LanguagesResult["languages"] => {
+  const languagesOf = (
+    config: LocalizationConfiguration | undefined,
+    rows: readonly TextRow[]
+  ): LanguagesResult["languages"] => {
     const defaultLocale = effectiveDefaultLocale(config);
     const options = supportedLocaleOptions(config);
     return options.map((entry) => {
       const isDefault = entry.code === defaultLocale;
-      const translated = isDefault ? rows.filter((row) => row.default.trim().length > 0).length : rows.filter((row) => translatedIn(row, entry.code)).length;
+      const translated = isDefault
+        ? rows.filter((row) => row.default.trim().length > 0).length
+        : rows.filter((row) => translatedIn(row, entry.code)).length;
       return { code: entry.code, label: entry.label, isDefault, translated, total: rows.length };
     });
   };
 
   /** The fields every result carries: the languages as they are committed now. */
-  const baseOf = (scope: BuilderCallScope, action: LanguagesAction, changed: boolean, known?: ReturnType<typeof rowsOf>): Fields => {
+  const baseOf = (
+    scope: BuilderCallScope,
+    action: LanguagesAction,
+    changed: boolean,
+    known?: ReturnType<typeof rowsOf>
+  ): Fields => {
     const controller = scope.controller;
     const config = controller.localization();
     const { rows, notLoaded } = known ?? rowsOf(scope);
@@ -302,7 +383,14 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
       outside: outsideOf(rows, notLoaded)
     };
     const since = controller.localeChangesSinceSave();
-    if (since.removed.length > 0 || since.renamed.length > 0 || action === "add" || action === "rename" || action === "relabel" || action === "set_default") {
+    if (
+      since.removed.length > 0 ||
+      since.renamed.length > 0 ||
+      action === "add" ||
+      action === "rename" ||
+      action === "relabel" ||
+      action === "set_default"
+    ) {
       result.changedSinceSave = { removed: [...since.removed], renamed: since.renamed.map((entry) => ({ ...entry })) };
     }
     return result;
@@ -330,19 +418,28 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     // is judged per language, because the default language has no translation cell of its own
     // (its text is the row's source, and a row with none is not listed at all).
     const needle = typeof input.search === "string" ? input.search.trim().toLowerCase() : "";
-    const group = typeof input.group === "string" && input.group !== "" && input.group !== "all" ? input.group : undefined;
+    const group =
+      typeof input.group === "string" && input.group !== "" && input.group !== "all" ? input.group : undefined;
     const filtered = known.rows.filter(
       (row) =>
         (group === undefined || row.group === group) &&
-        (needle === "" || [row.component, row.what, row.default, ...Object.values(row.stored)].some((text) => text.toLowerCase().includes(needle)))
+        (needle === "" ||
+          [row.component, row.what, row.default, ...Object.values(row.stored)].some((text) =>
+            text.toLowerCase().includes(needle)
+          ))
     );
     const asked = language !== undefined ? [language] : declared;
     const matching =
       input.missingOnly === true
-        ? filtered.filter((row) => asked.some((code) => (code === defaultLocale ? row.default.trim().length === 0 : !translatedIn(row, code))))
+        ? filtered.filter((row) =>
+            asked.some((code) => (code === defaultLocale ? row.default.trim().length === 0 : !translatedIn(row, code)))
+          )
         : filtered;
     const offset = typeof input.offset === "number" ? Math.max(0, Math.trunc(input.offset)) : 0;
-    const limit = typeof input.limit === "number" ? Math.max(1, Math.min(TEXTS_DEFAULT_LIMIT * 5, Math.trunc(input.limit))) : TEXTS_DEFAULT_LIMIT;
+    const limit =
+      typeof input.limit === "number"
+        ? Math.max(1, Math.min(TEXTS_DEFAULT_LIMIT * 5, Math.trunc(input.limit)))
+        : TEXTS_DEFAULT_LIMIT;
     const page: LanguagesTextEntry[] = [];
     let weight = 0;
     let at = offset;
@@ -356,7 +453,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         component: row.component,
         what: row.what,
         source: row.default,
-        translations: language !== undefined ? (Object.hasOwn(row.stored, language) ? { [language]: row.stored[language] as string } : {}) : { ...row.stored },
+        translations:
+          language !== undefined
+            ? Object.hasOwn(row.stored, language)
+              ? { [language]: row.stored[language] as string }
+              : {}
+            : { ...row.stored },
         ...(stale.length > 0 ? { stale } : {}),
         ...(row.catalog.length > 0 ? { catalog: [...row.catalog] } : {}),
         writable: true
@@ -388,13 +490,20 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
    * the person cannot change the form's languages there, so neither does the assistant, as a
    * hidden journeys or PDF designer is not written either.
    */
-  const languagesHidden = (): boolean => host.ui !== undefined && host.featureOn("languages") && !host.ui.availableWorkspaces().includes("languages");
+  const languagesHidden = (): boolean =>
+    host.ui !== undefined && host.featureOn("languages") && !host.ui.availableWorkspaces().includes("languages");
 
   /** The write guards every changing action shares: the feature (and, for `languages`, its workspace shown), then the person's state. */
-  const guardWrite = (scope: BuilderCallScope, features: readonly ("languages" | "translations")[] = ["languages"]): void => {
-    const open = (feature: "languages" | "translations"): boolean => host.featureOn(feature) && (feature !== "languages" || !languagesHidden());
+  const guardWrite = (
+    scope: BuilderCallScope,
+    features: readonly ("languages" | "translations")[] = ["languages"]
+  ): void => {
+    const open = (feature: "languages" | "translations"): boolean =>
+      host.featureOn(feature) && (feature !== "languages" || !languagesHidden());
     if (!features.some(open)) {
-      throw features[0] === "languages" && languagesHidden() ? featureOff("languages", true) : featureOff(features[0] as string);
+      throw features[0] === "languages" && languagesHidden()
+        ? featureOff("languages", true)
+        : featureOff(features[0] as string);
     }
     shared.yieldToPerson(scope, "languages");
   };
@@ -404,7 +513,11 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
    * languages and the map together (a removal prunes, Make default swaps, a rename moves entries,
    * the designers' strings follow). A refusal leaves nothing behind.
    */
-  const runLanguages = (scope: BuilderCallScope, run: (actions: BuilderController["localizationActions"]) => boolean, failure: string): number => {
+  const runLanguages = (
+    scope: BuilderCallScope,
+    run: (actions: BuilderController["localizationActions"]) => boolean,
+    failure: string
+  ): number => {
     let ran = false;
     let steps = 0;
     try {
@@ -450,7 +563,11 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     // the grammar check (which refuses every declared code).
     const present = entries.find((entry) => entry.code.toLowerCase() === code.toLowerCase());
     if (present !== undefined) {
-      const sameLabel = label === undefined || label === "" || label === (present.label ?? "") || label === (present.label ?? localeDisplayName(present.code));
+      const sameLabel =
+        label === undefined ||
+        label === "" ||
+        label === (present.label ?? "") ||
+        label === (present.label ?? localeDisplayName(present.code));
       if (present.code === code && sameLabel) {
         return unchanged(scope, "add");
       }
@@ -485,7 +602,9 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         sourceLocale = source;
         added.push(source, code);
         const name = localeDisplayName(source);
-        note.push(`The form declared no languages: ${name} (${source}), the language its texts are written in, was declared first.`);
+        note.push(
+          `The form declared no languages: ${name} (${source}), the language its texts are written in, was declared first.`
+        );
       }
     } else {
       added.push(code);
@@ -493,12 +612,19 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         warnings.push("ignored argument for action 'add': sourceLocale (the form already declares its languages)");
       }
     }
-    const steps = runLanguages(scope, (actions) => actions.addLocale(code, label ?? "", sourceLocale !== undefined ? { sourceLocale } : undefined), "The builder did not add the language");
+    const steps = runLanguages(
+      scope,
+      (actions) => actions.addLocale(code, label ?? "", sourceLocale !== undefined ? { sourceLocale } : undefined),
+      "The builder did not add the language"
+    );
     const result = finish(scope, "add", steps, {
       added,
       ...(note.length > 0 ? { note } : {}),
       ...(warnings.length > 0 ? { warnings } : {}),
-      next: [`languages { action: 'texts', language: '${code}', missingOnly: true } lists what to translate.`, "Write them with languages { action: 'translate' }."]
+      next: [
+        `languages { action: 'texts', language: '${code}', missingOnly: true } lists what to translate.`,
+        "Write them with languages { action: 'translate' }."
+      ]
     });
     return result;
   };
@@ -523,14 +649,22 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     // outside documents only from loaded modes), as `set_default` says for the old source wording.
     // The translations of the journeys and the layouts are the map's, so they move with the rest; a
     // layout's own document language is its block's, so an unloaded PDF side keeps the old code.
-    const warnings = rowsOf(scope).notLoaded.filter((side) => side === "pdf").map(() => `outside-not-renamed: the PDF layouts are not loaded, so their document language keeps the code ${code}.`);
-    const steps = runLanguages(scope, (actions) => actions.renameLocale(code, to), "The builder did not rename the language");
-    return finish(
+    const warnings = rowsOf(scope)
+      .notLoaded.filter((side) => side === "pdf")
+      .map(
+        () => `outside-not-renamed: the PDF layouts are not loaded, so their document language keeps the code ${code}.`
+      );
+    const steps = runLanguages(
       scope,
-      "rename",
-      steps,
-      { ...(warnings.length > 0 ? { warnings } : {}), next: [`The texts written in ${code} now belong to ${to}; languages { action: 'texts', language: '${to}' } lists them.`] }
+      (actions) => actions.renameLocale(code, to),
+      "The builder did not rename the language"
     );
+    return finish(scope, "rename", steps, {
+      ...(warnings.length > 0 ? { warnings } : {}),
+      next: [
+        `The texts written in ${code} now belong to ${to}; languages { action: 'texts', language: '${to}' } lists them.`
+      ]
+    });
   };
 
   const relabel = (scope: BuilderCallScope, input: Input): Fields => {
@@ -544,7 +678,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     if (storedLabel(committed, code) === label) {
       return unchanged(scope, "relabel");
     }
-    return finish(scope, "relabel", runLanguages(scope, (actions) => actions.relabelLocale(code, label), "The builder did not relabel the language"), {});
+    return finish(
+      scope,
+      "relabel",
+      runLanguages(scope, (actions) => actions.relabelLocale(code, label), "The builder did not relabel the language"),
+      {}
+    );
   };
 
   const setDefault = (scope: BuilderCallScope, input: Input): Fields => {
@@ -562,18 +701,22 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     // Counted before the write: the texts whose wording becomes the source ones.
     const known = rowsOf(scope);
     const promotedTexts = known.rows.filter((row) => row.stored[code] !== undefined).length;
-    const warnings = known.notLoaded.map((side) => `outside-not-swapped: the ${side === "journeys" ? "journeys" : "PDF layouts"} are not loaded, so their texts keep the old source wording.`);
-    const steps = runLanguages(scope, (actions) => actions.makeDefaultLocale(code), "The builder did not change the default language");
-    return finish(
-      scope,
-      "set_default",
-      steps,
-      {
-        promotedTexts,
-        ...(warnings.length > 0 ? { warnings } : {}),
-        ...(promotedTexts > 0 ? { next: [`Tell the person ${promotedTexts} texts now read in ${code} as their source wording.`] } : {})
-      }
+    const warnings = known.notLoaded.map(
+      (side) =>
+        `outside-not-swapped: the ${side === "journeys" ? "journeys" : "PDF layouts"} are not loaded, so their texts keep the old source wording.`
     );
+    const steps = runLanguages(
+      scope,
+      (actions) => actions.makeDefaultLocale(code),
+      "The builder did not change the default language"
+    );
+    return finish(scope, "set_default", steps, {
+      promotedTexts,
+      ...(warnings.length > 0 ? { warnings } : {}),
+      ...(promotedTexts > 0
+        ? { next: [`Tell the person ${promotedTexts} texts now read in ${code} as their source wording.`] }
+        : {})
+    });
   };
 
   const preview = (scope: BuilderCallScope, input: Input): Fields => {
@@ -618,7 +761,13 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     const defaultLocale = effectiveDefaultLocale(config);
     const known = rowsOf(scope);
     const byId = new Map(known.rows.map((row) => [row.id, row]));
-    const pending: Array<{ locale: string; address: TextAddress; text: string; row: TextRow; /** The wording the translation answers, when it is not the current default: the entry is written stale. */ answers?: string }> = [];
+    const pending: Array<{
+      locale: string;
+      address: TextAddress;
+      text: string;
+      row: TextRow;
+      /** The wording the translation answers, when it is not the current default: the entry is written stale. */ answers?: string;
+    }> = [];
     const writtenKeys = new Set<string>();
     const written: Array<{ textId: string; language: string }> = [];
     const refusals: Array<ItemRefusal & { textId: string; language: string }> = [];
@@ -649,7 +798,14 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         warnings.push(text);
       }
     };
-    const refuse = (textId: string, language: string, code: string, message: string, hint: string, details?: Record<string, unknown>): void => {
+    const refuse = (
+      textId: string,
+      language: string,
+      code: string,
+      message: string,
+      hint: string,
+      details?: Record<string, unknown>
+    ): void => {
       refusals.push({ textId, language, code, message, hint, ...(details !== undefined ? { details } : {}) });
     };
     for (const raw of entries as Array<{ textId: string; language: string; text: string; source?: unknown }>) {
@@ -668,7 +824,9 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
             textId,
             language,
             "chunk-unavailable",
-            never ? `This page does not show the ${noun}, so their texts cannot be written.` : `The ${side === "journeys" ? "journey" : "PDF layout"} designer is not loaded, so its texts cannot be written yet.`,
+            never
+              ? `This page does not show the ${noun}, so their texts cannot be written.`
+              : `The ${side === "journeys" ? "journey" : "PDF layout"} designer is not loaded, so its texts cannot be written yet.`,
             never
               ? `This page does not show the ${noun}; tell the person.`
               : state === "failed"
@@ -678,30 +836,64 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
           );
           continue;
         }
-        refuse(textId, language, "unknown-text", `No text has the id "${textId}".`, "Use a textId from languages { action: 'texts' }; ids change after renames and edits.", { textId, suggestions: suggest(textId) });
+        refuse(
+          textId,
+          language,
+          "unknown-text",
+          `No text has the id "${textId}".`,
+          "Use a textId from languages { action: 'texts' }; ids change after renames and edits.",
+          { textId, suggestions: suggest(textId) }
+        );
         continue;
       }
       if (!declared.includes(language)) {
-        refuse(textId, language, "locale-unsupported", `The form has no language "${language}".`, "Use one of the form's language codes; languages { action: 'add' } adds one.", { locale: language, supported: supportedLocaleOptions(config) });
+        refuse(
+          textId,
+          language,
+          "locale-unsupported",
+          `The form has no language "${language}".`,
+          "Use one of the form's language codes; languages { action: 'add' } adds one.",
+          { locale: language, supported: supportedLocaleOptions(config) }
+        );
         continue;
       }
       if (language === defaultLocale) {
         // The default language's wording is the text itself: it is edited as the property, never as a translation.
-        refuse(textId, language, "default-language", `${language} is the form's default language: its wording is the text itself.`, "Change the source text with set_properties; translations are for the other languages.", { language, source: row.default });
+        refuse(
+          textId,
+          language,
+          "default-language",
+          `${language} is the form's default language: its wording is the text itself.`,
+          "Change the source text with set_properties; translations are for the other languages.",
+          { language, source: row.default }
+        );
         continue;
       }
       const text = raw.text.trim();
       // A `source` that is not the text's current wording says the translation answers an older one (the text changed since `texts`): it is kept, flagged stale.
-      const answers = typeof raw.source === "string" && raw.source !== row.default && text !== "" ? raw.source : undefined;
+      const answers =
+        typeof raw.source === "string" && raw.source !== row.default && text !== "" ? raw.source : undefined;
       // The same wording on a stale entry is a confirmation ("this still reads right"), and is written: it makes the entry current.
-      if (answers === undefined && storedText(row, language, defaultLocale).trim() === text && !row.stale.includes(language)) {
+      if (
+        answers === undefined &&
+        storedText(row, language, defaultLocale).trim() === text &&
+        !row.stale.includes(language)
+      ) {
         unchangedCount += 1;
         continue;
       }
       if (row.catalog.includes(language)) {
-        warn(`${textId}: the site's catalog fills ${language}, so the form shows the catalog's wording instead of what was written`);
+        warn(
+          `${textId}: the site's catalog fills ${language}, so the form shows the catalog's wording instead of what was written`
+        );
       }
-      pending.push({ locale: language, address: row.address, text, row, ...(answers !== undefined ? { answers } : {}) });
+      pending.push({
+        locale: language,
+        address: row.address,
+        text,
+        row,
+        ...(answers !== undefined ? { answers } : {})
+      });
       const key = `${textId}\u0000${language}`;
       if (!writtenKeys.has(key)) {
         writtenKeys.add(key);
@@ -714,7 +906,12 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     }
     if (pending.length === 0) {
       if (refusals.length > 0) {
-        throw new ToolRefusal("nothing-written", "Every translation was refused; nothing was written.", "See each refusal's hint.", { refused: listed });
+        throw new ToolRefusal(
+          "nothing-written",
+          "Every translation was refused; nothing was written.",
+          "See each refusal's hint.",
+          { refused: listed }
+        );
       }
       return unchanged(scope, "translate", {
         written: [],
@@ -728,17 +925,40 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     try {
       // An entry that answers an older wording carries that wording's fingerprint, so it is stored flagged stale.
       steps = shared.write(scope, () =>
-        controller.setTranslations(pending.map(({ locale, address, text, answers }) => ({ locale, address, text, ...(answers !== undefined ? { source: sourceHash(answers) } : {}) })))
+        controller.setTranslations(
+          pending.map(({ locale, address, text, answers }) => ({
+            locale,
+            address,
+            text,
+            ...(answers !== undefined ? { source: sourceHash(answers) } : {})
+          }))
+        )
       ).steps;
     } catch (error) {
       throw refused(error instanceof Error ? error.message : "The builder did not write the translations.");
     }
     if (steps === 0) {
-      return unchanged(scope, "translate", { written: [], ...(listed.length > 0 ? { refused: listed } : {}), ...(warnings.length > 0 ? { warnings } : {}), note: ["The builder found nothing to change; nothing was written."] });
+      return unchanged(scope, "translate", {
+        written: [],
+        ...(listed.length > 0 ? { refused: listed } : {}),
+        ...(warnings.length > 0 ? { warnings } : {}),
+        note: ["The builder found nothing to change; nothing was written."]
+      });
     }
     const rootId = controller.rootId();
-    const ids = [...new Set(written.map(({ textId }) => byId.get(textId)).filter((row): row is TextRow => row !== undefined && row.inForm && row.componentId !== rootId).map((row) => row.componentId))];
-    const shown = shared.show(scope, { ids, announce: scope.words.plural("agent.did.translate", written.length, { count: written.length }), undoSteps: steps });
+    const ids = [
+      ...new Set(
+        written
+          .map(({ textId }) => byId.get(textId))
+          .filter((row): row is TextRow => row !== undefined && row.inForm && row.componentId !== rootId)
+          .map((row) => row.componentId)
+      )
+    ];
+    const shown = shared.show(scope, {
+      ids,
+      announce: scope.words.plural("agent.did.translate", written.length, { count: written.length }),
+      undoSteps: steps
+    });
     const payload = shared.payload(scope, steps, shown);
     return {
       ...baseOf(scope, "translate", true),

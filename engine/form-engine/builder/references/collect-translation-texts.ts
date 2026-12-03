@@ -18,7 +18,11 @@ function entryText(value: unknown): string | undefined {
 }
 
 /** Every translated PDF text of `translations` that takes placeholders in `pdf`, appended to `out`. */
-export function collectTranslationTextReferences(translations: FormTranslations | undefined, pdf: PdfConfiguration | undefined, out: Reference[] = []): Reference[] {
+export function collectTranslationTextReferences(
+  translations: FormTranslations | undefined,
+  pdf: PdfConfiguration | undefined,
+  out: Reference[] = []
+): Reference[] {
   if (!isRecord(translations)) {
     return out;
   }
@@ -39,7 +43,14 @@ export function collectTranslationTextReferences(translations: FormTranslations 
               if (text !== undefined && templated.has(JSON.stringify([layoutId, list, key, property]))) {
                 out.push({
                   kind: "translation-pdf-text",
-                  site: { document: "translations", path: [locale, "pdf", layoutId, list, key, property, "text"], locale, nodeId: key, property, layout: { id: layoutId, index: -1, kind: undefined } },
+                  site: {
+                    document: "translations",
+                    path: [locale, "pdf", layoutId, list, key, property, "text"],
+                    locale,
+                    nodeId: key,
+                    property,
+                    layout: { id: layoutId, index: -1, kind: undefined }
+                  },
                   target: { type: "template", text }
                 });
               }
@@ -83,7 +94,12 @@ function pdfTemplatedTexts(pdf: PdfConfiguration | undefined): Set<string> {
     for (const list of ["fields", "areas"] as const) {
       for (const binding of Array.isArray(layout[list]) ? (layout[list] as unknown[]) : []) {
         const key = isRecord(binding) ? (list === "fields" ? binding.pdfField : binding.id) : undefined;
-        if (typeof key === "string" && isRecord(binding) && isRecord(binding.source) && binding.source.kind === "template") {
+        if (
+          typeof key === "string" &&
+          isRecord(binding) &&
+          isRecord(binding.source) &&
+          binding.source.kind === "template"
+        ) {
           keys.add(JSON.stringify([layoutId, list, key, "text"]));
         }
       }

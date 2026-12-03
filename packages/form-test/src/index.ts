@@ -14,7 +14,14 @@ export { TOOL_NAME, TOOL_VERSION } from "./version.js";
 
 export { exitCodeOf, runFormTests, runScenarioOnSides, sidesOf, summarize, verdictOf } from "./run.js";
 export type { HostedEnvironment } from "./run.js";
-export { createSideHost, disposeSideHost, makeKernelDriver, makeRuntime, makeRuntimeDriver, runtimeFactoryOf } from "./drivers.js";
+export {
+  createSideHost,
+  disposeSideHost,
+  makeKernelDriver,
+  makeRuntime,
+  makeRuntimeDriver,
+  runtimeFactoryOf
+} from "./drivers.js";
 export { compareSides, scenarioStatusOf } from "./parity.js";
 export { coverageOf } from "./coverage.js";
 

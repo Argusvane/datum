@@ -36,7 +36,11 @@ function form(tag: string, extra: ComponentNode[] = []): ComponentNode {
         id: "addr",
         type: "container",
         configuration: { dataKey: "address" },
-        children: { content: [{ id: "city", type: "text", configuration: { required: true }, rules: { requiredWhen: 'f0 = "x"' } }] }
+        children: {
+          content: [
+            { id: "city", type: "text", configuration: { required: true }, rules: { requiredWhen: 'f0 = "x"' } }
+          ]
+        }
       } as ComponentNode,
       ...extra
     ]
@@ -67,15 +71,37 @@ function answers(): Record<string, unknown> {
   };
 }
 
-function payload(root: ComponentNode, extra: { formulaErrors?: FormulaErrorPolicy; riskyPatterns?: "allow" | "refuse"; journey?: Journey; unknownFields?: "strip" | "keep" | "reject" } = {}): string {
+function payload(
+  root: ComponentNode,
+  extra: {
+    formulaErrors?: FormulaErrorPolicy;
+    riskyPatterns?: "allow" | "refuse";
+    journey?: Journey;
+    unknownFields?: "strip" | "keep" | "reject";
+  } = {}
+): string {
   return abi.serializeContext(
-    { formId: "prepared", values: answers(), locale: "en", form: root, logLevel: "debug", today: "2026-10-09", ...extra },
+    {
+      formId: "prepared",
+      values: answers(),
+      locale: "en",
+      form: root,
+      logLevel: "debug",
+      today: "2026-10-09",
+      ...extra
+    },
     WasmValidationHost.STRICT_POLICY
   );
 }
 
 /** The cache's own counters and size, read inside the sandbox. */
-function stats(sandbox: Awaited<ReturnType<QuickJsWasmHostAdapter["instantiateSandbox"]>>): { entries: number; hits: number; misses: number; maxChars: number; chars: number } {
+function stats(sandbox: Awaited<ReturnType<QuickJsWasmHostAdapter["instantiateSandbox"]>>): {
+  entries: number;
+  hits: number;
+  misses: number;
+  maxChars: number;
+  chars: number;
+} {
   const handle = sandbox.host.evaluateHandle(
     "JSON.stringify({ entries: __datum_prepared.entries.length, hits: __datum_prepared.hits, misses: __datum_prepared.misses, maxChars: __datum_prepared.maxChars, chars: __datum_prepared.entries.reduce(function (sum, entry) { return sum + entry.key.length; }, 0) })"
   );
@@ -121,8 +147,12 @@ describe("QuickJS prepared-definition cache", () => {
     const adapter = new QuickJsWasmHostAdapter({ maxEvalMs: 60_000, ...viewed });
     const sandbox = await adapter.instantiateSandbox([]);
     const inProcess = new InProcessWasmHostAdapter().instantiate([], abi);
-    const typo = form("typo", [{ id: "oops", type: "text", configuration: {}, rules: { value: "roundTo(f1 * 2, 2" } } as ComponentNode]);
-    const risky = form("risky", [{ id: "code", type: "text", configuration: {}, rules: { visibleWhen: 'matches(f0, "(a+)+b")' } } as ComponentNode]);
+    const typo = form("typo", [
+      { id: "oops", type: "text", configuration: {}, rules: { value: "roundTo(f1 * 2, 2" } } as ComponentNode
+    ]);
+    const risky = form("risky", [
+      { id: "code", type: "text", configuration: {}, rules: { visibleWhen: 'matches(f0, "(a+)+b")' } } as ComponentNode
+    ]);
     try {
       const runs = [
         payload(typo, { formulaErrors: "fail" }),
@@ -181,7 +211,9 @@ describe("QuickJS prepared-definition cache", () => {
 
   it("bounds the key text it keeps by the memory the sandbox was given", async () => {
     const roomy = await new QuickJsWasmHostAdapter({ ...viewed }).instantiateSandbox([]);
-    const small = await new QuickJsWasmHostAdapter({ memoryLimitBytes: 4 * 1024 * 1024, ...viewed }).instantiateSandbox([]);
+    const small = await new QuickJsWasmHostAdapter({ memoryLimitBytes: 4 * 1024 * 1024, ...viewed }).instantiateSandbox(
+      []
+    );
     try {
       expect(stats(roomy).maxChars).toBe(SANDBOX_PREPARED_CHARS);
       expect(stats(small).maxChars).toBe(Math.floor((4 * 1024 * 1024) / 16));
@@ -232,7 +264,14 @@ describe("QuickJS prepared-definition cache", () => {
     const quick = await adapter.instantiate([vandal], abi);
     const reference = await new QuickJsWasmHostAdapter({ maxEvalMs: 60_000, ...viewed }).instantiate([vandal], abi);
     try {
-      const strict = form("req", [{ id: "must", type: "text", configuration: { required: true }, rules: { visibleWhen: 'f0 = "x"' } } as ComponentNode]);
+      const strict = form("req", [
+        {
+          id: "must",
+          type: "text",
+          configuration: { required: true },
+          rules: { visibleWhen: 'f0 = "x"' }
+        } as ComponentNode
+      ]);
       const sent = payload(strict);
       // The first run of a fresh sandbox is the reference: nothing was remembered before it.
       const first = await reference.run(sent);
@@ -252,14 +291,31 @@ describe("QuickJS prepared-definition cache", () => {
     const choices = form("choices", [
       { id: "color", type: "select", configuration: { options: [{ value: "red", label: "Red" }] } } as ComponentNode,
       { id: "town", type: "select", configuration: { options: [], data: { sourceId: "towns" } } } as ComponentNode,
-      { id: "free", type: "select", configuration: { options: [], data: { sourceId: "towns", answersFree: true } } } as ComponentNode,
+      {
+        id: "free",
+        type: "select",
+        configuration: { options: [], data: { sourceId: "towns", answersFree: true } }
+      } as ComponentNode,
       { id: "gone", type: "radio", configuration: { options: [], data: { sourceId: "lost" } } } as ComponentNode
     ]);
     const picked = { ...answers(), color: "green", town: "Nowhere", free: "Anywhere", gone: "x" };
     try {
-      for (const optionSnapshot of [undefined, {}, { towns: [{ value: "Paris" }] }, { towns: [{ value: "Nowhere" }], lost: [] }]) {
+      for (const optionSnapshot of [
+        undefined,
+        {},
+        { towns: [{ value: "Paris" }] },
+        { towns: [{ value: "Nowhere" }], lost: [] }
+      ]) {
         const sent = abi.serializeContext(
-          { formId: "prepared", values: picked, locale: "en", form: choices, logLevel: "debug", today: "2026-10-09", ...(optionSnapshot !== undefined ? { optionSnapshot } : {}) },
+          {
+            formId: "prepared",
+            values: picked,
+            locale: "en",
+            form: choices,
+            logLevel: "debug",
+            today: "2026-10-09",
+            ...(optionSnapshot !== undefined ? { optionSnapshot } : {})
+          },
           WasmValidationHost.STRICT_POLICY
         );
         const miss = adapter.runSandbox(sandbox, sent);
@@ -268,7 +324,9 @@ describe("QuickJS prepared-definition cache", () => {
         expect(miss).toBe(inProcess.run(sent));
         expect(miss).toContain("option.");
       }
-      const handle = sandbox.host.evaluateHandle("JSON.stringify(__datum_prepared.entries.map(function (entry) { return typeof entry.prepared.derived.optionQuestions; }))");
+      const handle = sandbox.host.evaluateHandle(
+        "JSON.stringify(__datum_prepared.entries.map(function (entry) { return typeof entry.prepared.derived.optionQuestions; }))"
+      );
       try {
         expect(JSON.parse(sandbox.host.vm.dump(handle) as string)).toEqual(["object"]);
       } finally {

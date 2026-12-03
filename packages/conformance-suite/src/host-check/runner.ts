@@ -1,5 +1,12 @@
 import { CAPABILITY_ORDER, type Capability } from "./capabilities.js";
-import { contextFor, type CapabilityModule, type HostCase, type Probe, type ProbeContext, type ProbeOutcome } from "./case.js";
+import {
+  contextFor,
+  type CapabilityModule,
+  type HostCase,
+  type Probe,
+  type ProbeContext,
+  type ProbeOutcome
+} from "./case.js";
 import { MODULES } from "./cases/index.js";
 import { CaseFailure, CaseSkipped } from "./expect.js";
 import { HostHttp, type Exchange, type RawRequest, type RawResponse } from "./http.js";
@@ -78,25 +85,40 @@ export interface Selection {
  * belongs to a capability `--capabilities` does not name, is a usage error; so is a named capability
  * the filters leave with no case while it has some (it could only "assert nothing").
  */
-export function selectCases(capabilities: readonly Capability[], only: readonly string[], skip: readonly string[], modules: readonly CapabilityModule[] = MODULES): Selection {
-  if (capabilities.length === 0) throw new SelectionError("name the host's capabilities with --capabilities (e.g. submissions,forms,assets)");
+export function selectCases(
+  capabilities: readonly Capability[],
+  only: readonly string[],
+  skip: readonly string[],
+  modules: readonly CapabilityModule[] = MODULES
+): Selection {
+  if (capabilities.length === 0)
+    throw new SelectionError("name the host's capabilities with --capabilities (e.g. submissions,forms,assets)");
   const all = modules.flatMap((module) => module.cases);
-  const normalize = (ids: readonly string[]): string[] => ids.flatMap((id) => id.split(",")).map((id) => id.trim().toUpperCase()).filter((id) => id !== "");
+  const normalize = (ids: readonly string[]): string[] =>
+    ids
+      .flatMap((id) => id.split(","))
+      .map((id) => id.trim().toUpperCase())
+      .filter((id) => id !== "");
   const onlyIds = normalize(only);
   const skipIds = normalize(skip);
   for (const id of [...onlyIds, ...skipIds]) {
     const found = all.find((entry) => entry.id === id);
     if (found === undefined) throw new SelectionError(`"${id}" is not a case id; "list" shows them`);
-    if (!capabilities.includes(found.capability)) throw new SelectionError(`${id} belongs to ${found.capability}, which --capabilities does not name`);
+    if (!capabilities.includes(found.capability))
+      throw new SelectionError(`${id} belongs to ${found.capability}, which --capabilities does not name`);
   }
   const ordered = CAPABILITY_ORDER.filter((capability) => capabilities.includes(capability));
   const cases = new Map<Capability, HostCase[]>();
   for (const capability of ordered) {
     const module = modules.find((entry) => entry.capability === capability);
     const own = [...(module?.cases ?? [])].sort((a, b) => a.order - b.order);
-    const chosen = own.filter((entry) => (onlyIds.length === 0 || onlyIds.includes(entry.id)) && !skipIds.includes(entry.id));
+    const chosen = own.filter(
+      (entry) => (onlyIds.length === 0 || onlyIds.includes(entry.id)) && !skipIds.includes(entry.id)
+    );
     if (own.length > 0 && chosen.length === 0) {
-      throw new SelectionError(`--only/--skip leave ${capability} with no case: leave it out of --capabilities instead`);
+      throw new SelectionError(
+        `--only/--skip leave ${capability} with no case: leave it out of --capabilities instead`
+      );
     }
     cases.set(capability, chosen);
   }
@@ -174,7 +196,10 @@ export async function runHostCheck(options: RunOptions): Promise<RunOutcome> {
             } else {
               // An assertion, a transport failure, or anything a case threw on an answer it could not read: a failure, as JUnit has it.
               status = "FAIL";
-              observed = error instanceof CaseFailure ? error.message : `${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
+              observed =
+                error instanceof CaseFailure
+                  ? error.message
+                  : `${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
             }
           }
           const result: CaseResult = {
@@ -197,11 +222,28 @@ export async function runHostCheck(options: RunOptions): Promise<RunOutcome> {
     const capabilities = selection.capabilities.map((capability): CapabilitySummary => {
       const own = results.filter((result) => result.capability === capability);
       const count = (status: CaseStatus): number => own.filter((result) => result.status === status).length;
-      return { capability, pass: count("PASS"), fail: count("FAIL"), skip: count("SKIP"), exercised: count("PASS") > 0 };
+      return {
+        capability,
+        pass: count("PASS"),
+        fail: count("FAIL"),
+        skip: count("SKIP"),
+        exercised: count("PASS") > 0
+      };
     });
     const { verdict, reasons, exitCode } = decide(preflight, results, capabilities);
     const finishedAt = new Date();
-    return { startedAt, finishedAt, durationMs: performance.now() - started, preflight, results, capabilities, requestsSent: http.requestsSent, verdict, reasons, exitCode };
+    return {
+      startedAt,
+      finishedAt,
+      durationMs: performance.now() - started,
+      preflight,
+      results,
+      capabilities,
+      requestsSent: http.requestsSent,
+      verdict,
+      reasons,
+      exitCode
+    };
   } finally {
     http.close();
   }
@@ -214,7 +256,13 @@ export function decide(
   capabilities: readonly CapabilitySummary[]
 ): Pick<RunOutcome, "verdict" | "reasons" | "exitCode"> {
   if (!preflight.ok) {
-    return { verdict: "INCONCLUSIVE", reasons: preflight.probes.filter((probe) => probe.status === "missing").map((probe) => `preflight ${probe.id}: ${probe.message}`), exitCode: 3 };
+    return {
+      verdict: "INCONCLUSIVE",
+      reasons: preflight.probes
+        .filter((probe) => probe.status === "missing")
+        .map((probe) => `preflight ${probe.id}: ${probe.message}`),
+      exitCode: 3
+    };
   }
   const failed = results.filter((result) => result.status === "FAIL");
   if (failed.length > 0) {

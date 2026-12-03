@@ -18,7 +18,13 @@ export function classes(...names: ReadonlyArray<string | false | undefined>): st
  * heading), with the class and, when given, the part marker the chrome finds it by and the id a
  * `aria-labelledby` or a focus move names.
  */
-export function headingOf(level: number, className: string, content: View | string, part?: string, id?: string): TemplateResult {
+export function headingOf(
+  level: number,
+  className: string,
+  content: View | string,
+  part?: string,
+  id?: string
+): TemplateResult {
   return headingElement(level, { className, part, id }, content);
 }
 

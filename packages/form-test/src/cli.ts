@@ -29,7 +29,11 @@ const processIo: CliIo = {
   stderr: (text) => void process.stderr.write(text)
 };
 
-const FILE_NAMES: Record<ReportFormat, string> = { json: "form-tests.json", junit: "form-tests.xml", md: "form-tests.md" };
+const FILE_NAMES: Record<ReportFormat, string> = {
+  json: "form-tests.json",
+  junit: "form-tests.xml",
+  md: "form-tests.md"
+};
 
 function render(format: ReportFormat, report: Report): string {
   return format === "json" ? renderJson(report) : format === "junit" ? renderJunit(report) : renderMarkdown(report);
@@ -48,7 +52,9 @@ export async function runCli(argv: readonly string[], io: CliIo = processIo): Pr
       io.stderr(`${TOOL_NAME}: ${error.message}\n`);
       return EXIT.usage;
     }
-    io.stderr(`${TOOL_NAME}: internal error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    io.stderr(
+      `${TOOL_NAME}: internal error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
+    );
     return EXIT.internal;
   }
 }
@@ -117,7 +123,9 @@ function makeOutFolder(out: string): void {
   try {
     mkdirSync(out, { recursive: true });
   } catch (error) {
-    throw new InputError(`cannot write the reports to ${out}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new InputError(
+      `cannot write the reports to ${out}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 
@@ -131,7 +139,9 @@ function writeReports(out: string, formats: readonly ReportFormat[], report: Rep
       written.push(path);
     }
   } catch (error) {
-    throw new InputError(`cannot write the reports to ${out}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new InputError(
+      `cannot write the reports to ${out}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   return written;
 }
@@ -151,7 +161,9 @@ export function summaryLines(report: Report): string[] {
   for (const form of report.forms) {
     for (const source of form.sources) {
       for (const problem of source.problems) {
-        lines.push(oneLine(`PROBLEM  ${form.path} › ${sourceLabel(source.source)}:${problem.line} ${problemMessage(problem)}`));
+        lines.push(
+          oneLine(`PROBLEM  ${form.path} › ${sourceLabel(source.source)}:${problem.line} ${problemMessage(problem)}`)
+        );
       }
     }
     for (const scenario of form.scenarios) {
@@ -163,7 +175,8 @@ export function summaryLines(report: Report): string[] {
   const counted = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`;
   // An untested rule fails the run under --fail-on untested while every scenario line reads PASS,
   // so the totals say why.
-  const untested = report.failOn === "untested" ? report.forms.reduce((total, form) => total + (form.coverage?.untested ?? 0), 0) : 0;
+  const untested =
+    report.failOn === "untested" ? report.forms.reduce((total, form) => total + (form.coverage?.untested ?? 0), 0) : 0;
   lines.push(
     `${report.verdict.toUpperCase()}: ${counted(summary.scenarios, "scenario")}, ${summary.passed} passed, ${summary.failed} failed, ${summary.parity} parity, ${summary.error} error, ${summary.skipped} skipped; ${counted(summary.problems, "source")} with problems${untested > 0 ? `; ${counted(untested, "untested rule")}` : ""}`
   );

@@ -34,7 +34,10 @@ const form: ComponentNode = {
 
 describe("a layout's document settings in the designer", () => {
   it("prints the page the inspector set on a layout started from the form", async () => {
-    const designer = await createPdfDesigner({ formRoot: form, layout: newGeneratedPdfLayout({ id: "copy", formRoot: form, from: "form" }) });
+    const designer = await createPdfDesigner({
+      formRoot: form,
+      layout: newGeneratedPdfLayout({ id: "copy", formRoot: form, from: "form" })
+    });
     const controller = new BuilderController(designer.builderOptions);
     controller.setProperty("document", "page.size", "A4");
     controller.setProperty("document", "page.orientation", "landscape");
@@ -60,7 +63,12 @@ describe("a layout's document settings in the designer", () => {
       accessibility: { tagged: false },
       theme: "plain",
       renditionDefaults: { "*": "field" },
-      root: { id: "document", type: "pdf-document", configuration: { page: { size: "A4" } }, children: { body: [], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: { page: { size: "A4" } },
+        children: { body: [], header: [], footer: [] }
+      }
     };
     const designer = await createPdfDesigner({ formRoot: form, layout: given });
     const configuration = designer.builderOptions.initialRoot!.configuration as Record<string, unknown>;
@@ -77,6 +85,10 @@ describe("a layout's document settings in the designer", () => {
     expect(saved.accessibility).toBeUndefined();
     expect(saved.theme).toBeUndefined();
     expect(saved.renditionDefaults).toBeUndefined();
-    expect((saved.root.configuration as Record<string, unknown>).page).toEqual({ size: "Legal", footer: { height: 30 }, orientation: "landscape" });
+    expect((saved.root.configuration as Record<string, unknown>).page).toEqual({
+      size: "Legal",
+      footer: { height: 30 },
+      orientation: "landscape"
+    });
   });
 });

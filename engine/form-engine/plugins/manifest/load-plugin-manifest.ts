@@ -68,9 +68,7 @@ export function parsePluginManifest(input: string | Record<string, unknown>): Pl
   if (raw.environments !== undefined) {
     if (
       !Array.isArray(raw.environments) ||
-      !raw.environments.every((env): env is PluginEnvironment =>
-        ENVIRONMENTS.includes(env as PluginEnvironment)
-      )
+      !raw.environments.every((env): env is PluginEnvironment => ENVIRONMENTS.includes(env as PluginEnvironment))
     ) {
       throw new Error(`Plugin manifest: 'environments' must be a subset of ${ENVIRONMENTS.join(", ")}`);
     }

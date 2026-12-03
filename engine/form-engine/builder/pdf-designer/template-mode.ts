@@ -147,12 +147,19 @@ export function clampAreaRect(rect: PdfAreaRect, page: { width: number; height: 
 const EMPTY_SOURCE: PdfFieldMappingSource = { kind: "literal", value: null };
 
 function cloneArea(area: PdfTemplateArea): PdfTemplateArea {
-  return { ...area, rect: { ...area.rect }, ...(area.draw ? { draw: { ...area.draw } } : {}), ...(area.field ? { field: { ...area.field } } : {}) };
+  return {
+    ...area,
+    rect: { ...area.rect },
+    ...(area.draw ? { draw: { ...area.draw } } : {}),
+    ...(area.field ? { field: { ...area.field } } : {})
+  };
 }
 
 /** `topmostSubform[0].Page1[0].Name[0]` → `name`; `Full Name` → `fullname`; `Text1.0` → `text10` (see {@link pdfFieldOwnName}). */
 export function normalizeFieldName(name: string): string {
-  return pdfFieldOwnName(name).toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return pdfFieldOwnName(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
 }
 
 /**
@@ -278,7 +285,10 @@ export function pdfFieldOwnName(name: string): string {
   while (start > 0 && /^\d+$/.test(segments[start]!)) {
     start -= 1;
   }
-  const own = segments.slice(start).filter((segment) => segment !== "").join(".");
+  const own = segments
+    .slice(start)
+    .filter((segment) => segment !== "")
+    .join(".");
   return own === "" ? name : own;
 }
 
@@ -286,7 +296,8 @@ export function pdfFieldOwnName(name: string): string {
 const REPEAT_TOLERANCE = 2;
 
 /** A name a form tool gives a field nobody named (`Text1`, `TextField3`, `Check Box2`): no evidence two fields ask one thing. */
-const DEFAULT_FIELD_NAME = /^(text|textfield|text field|check ?box|checkbox|radio ?button|radio|dropdown|drop-?down list|list ?box|combo ?box|field|button)\s*\d*$/i;
+const DEFAULT_FIELD_NAME =
+  /^(text|textfield|text field|check ?box|checkbox|radio ?button|radio|dropdown|drop-?down list|list ?box|combo ?box|field|button)\s*\d*$/i;
 
 /**
  * Whether `b` is the question `a` asks, asked again on another page — a name in every page's
@@ -354,7 +365,9 @@ function placeFor(field: PdfTemplateFieldInfo, key: string): DataModelNode {
     path: key,
     sourceKey: field.name,
     kind: field.kind === "checkbox" ? "boolean" : "string",
-    label: (tooltip !== undefined ? (long ? labelFromLongTooltip(tooltip) : tooltip) : undefined) ?? humanizeKey(pdfFieldOwnName(field.name)),
+    label:
+      (tooltip !== undefined ? (long ? labelFromLongTooltip(tooltip) : tooltip) : undefined) ??
+      humanizeKey(pdfFieldOwnName(field.name)),
     ...(long ? { description: tooltip } : {}),
     ...(field.required ? { required: true } : {})
   };
@@ -410,10 +423,16 @@ export function planTemplateFormFields(
       continue;
     }
     // Only across pages: two such fields on one page are two answers (see sameQuestion).
-    const again = field.page !== undefined ? asked.find((entry) => !entry.pages.has(field.page!) && sameQuestion(entry.field, field)) : undefined;
+    const again =
+      field.page !== undefined
+        ? asked.find((entry) => !entry.pages.has(field.page!) && sameQuestion(entry.field, field))
+        : undefined;
     if (again) {
       again.pages.add(field.page!);
-      const mapping: PdfFieldMapping = { pdfField: field.name, source: { kind: "component", componentId: again.componentId } };
+      const mapping: PdfFieldMapping = {
+        pdfField: field.name,
+        source: { kind: "component", componentId: again.componentId }
+      };
       const checked = field.exportValues?.[0];
       if (field.kind === "checkbox" && checked !== undefined) {
         mapping.checkedValue = checked;
@@ -422,25 +441,49 @@ export function planTemplateFormFields(
       continue;
     }
     // Unique against every key and every id, so the component can take its key as its id.
-    const key = uniqueKey(dataKeyFromName(pdfFieldOwnName(field.name)), (candidate) => keys.has(candidate) || ids.has(candidate));
+    const key = uniqueKey(
+      dataKeyFromName(pdfFieldOwnName(field.name)),
+      (candidate) => keys.has(candidate) || ids.has(candidate)
+    );
     keys.add(key);
     const node = placeFor(field, key);
-    const radioMax = field.kind === "radio" ? Number.POSITIVE_INFINITY : field.kind === "dropdown" || field.kind === "listbox" ? 0 : undefined;
-    const built = generateComponents([node], { ...options, takenIds: ids, text, ...(radioMax !== undefined ? { radioMax } : {}) });
+    const radioMax =
+      field.kind === "radio"
+        ? Number.POSITIVE_INFINITY
+        : field.kind === "dropdown" || field.kind === "listbox"
+          ? 0
+          : undefined;
+    const built = generateComponents([node], {
+      ...options,
+      takenIds: ids,
+      text,
+      ...(radioMax !== undefined ? { radioMax } : {})
+    });
     const component = built.components[0];
     if (!component) {
-      plan.skipped.push({ pdfField: field.name, reason: built.skipped[0]?.reason ?? builderText("pdf.skip.none", undefined, text) });
+      plan.skipped.push({
+        pdfField: field.name,
+        reason: built.skipped[0]?.reason ?? builderText("pdf.skip.none", undefined, text)
+      });
       continue;
     }
     ids.add(component.node.id);
     if (field.page !== undefined) {
       asked.push({ field, componentId: component.node.id, pages: new Set([field.page]) });
     }
-    plan.entries.push({ node: component.node, parentId: target.parentId, slotId: target.slotId, ...(index !== undefined ? { index } : {}) });
+    plan.entries.push({
+      node: component.node,
+      parentId: target.parentId,
+      slotId: target.slotId,
+      ...(index !== undefined ? { index } : {})
+    });
     if (index !== undefined) {
       index += 1;
     }
-    const mapping: PdfFieldMapping = { pdfField: field.name, source: { kind: "component", componentId: component.node.id } };
+    const mapping: PdfFieldMapping = {
+      pdfField: field.name,
+      source: { kind: "component", componentId: component.node.id }
+    };
     const checked = field.exportValues?.[0];
     if (field.kind === "checkbox" && checked !== undefined) {
       mapping.checkedValue = checked;
@@ -474,7 +517,8 @@ export function createTemplateMappingEditor(options: TemplateMappingEditorOption
     mappings.set(pdfField, created);
     return created;
   };
-  const pageOf = (page: number): { width: number; height: number } | undefined => options.inspection.pages.find((entry) => entry.index === page);
+  const pageOf = (page: number): { width: number; height: number } | undefined =>
+    options.inspection.pages.find((entry) => entry.index === page);
 
   return {
     rows: () => fields.map((field) => ({ field, mapping: mappings.get(field.name) })),
@@ -578,7 +622,9 @@ export function createTemplateMappingEditor(options: TemplateMappingEditorOption
       if (patch.draw !== undefined) {
         const merged: TemplateAreaDrawPatch = { ...(area.draw ?? {}), ...patch.draw };
         // A choice put back to its default is dropped, so the layout only carries what differs.
-        const draw = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined)) as PdfTemplateAreaDraw;
+        const draw = Object.fromEntries(
+          Object.entries(merged).filter(([, value]) => value !== undefined)
+        ) as PdfTemplateAreaDraw;
         if (Object.keys(draw).length === 0) {
           delete area.draw;
         } else {
@@ -590,7 +636,9 @@ export function createTemplateMappingEditor(options: TemplateMappingEditorOption
       } else if (patch.field !== undefined) {
         const merged: TemplateAreaFieldPatch = { ...(area.field ?? {}), ...patch.field };
         // Defaults (an empty name, an unticked flag) leave the layout; presence alone makes the area a field.
-        area.field = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined && value !== "" && value !== false)) as PdfTemplateAreaField;
+        area.field = Object.fromEntries(
+          Object.entries(merged).filter(([, value]) => value !== undefined && value !== "" && value !== false)
+        ) as PdfTemplateAreaField;
       }
       if ("format" in patch) {
         if (patch.format === undefined) {
@@ -670,7 +718,11 @@ export function templateSchematicHtml(inspection: PdfTemplateInfo, options: Temp
  * the kernel reports rectangles from the page's bottom edge, flipped here). The schematic
  * and the designer's page viewer both draw them.
  */
-export function templateFieldBoxesHtml(inspection: PdfTemplateInfo, pageIndex: number, options: Pick<TemplateSchematicOptions, "mapped" | "unresolved" | "escape" | "text">): string {
+export function templateFieldBoxesHtml(
+  inspection: PdfTemplateInfo,
+  pageIndex: number,
+  options: Pick<TemplateSchematicOptions, "mapped" | "unresolved" | "escape" | "text">
+): string {
   const escape = options.escape;
   const page = inspection.pages.find((entry) => entry.index === pageIndex);
   if (!page) {
@@ -681,8 +733,16 @@ export function templateFieldBoxesHtml(inspection: PdfTemplateInfo, pageIndex: n
     .map((field) => {
       const rect = field.rect!;
       const missing = options.unresolved?.get(field.name);
-      const mapped = missing !== undefined ? " datum-pdf-schematic__field--unresolved" : options.mapped?.has(field.name) ? " datum-pdf-schematic__field--mapped" : "";
-      const title = missing !== undefined ? builderText("pdf.field.unresolved", { name: field.name, kind: field.kind, source: missing }, options.text) : `${field.name} (${field.kind})`;
+      const mapped =
+        missing !== undefined
+          ? " datum-pdf-schematic__field--unresolved"
+          : options.mapped?.has(field.name)
+            ? " datum-pdf-schematic__field--mapped"
+            : "";
+      const title =
+        missing !== undefined
+          ? builderText("pdf.field.unresolved", { name: field.name, kind: field.kind, source: missing }, options.text)
+          : `${field.name} (${field.kind})`;
       return `<rect class="datum-pdf-schematic__field${mapped}" data-field="${escape(field.name)}" x="${rect.x.toFixed(2)}" y="${(page.height - rect.y - rect.height).toFixed(2)}" width="${rect.width.toFixed(2)}" height="${rect.height.toFixed(2)}"><title>${escape(title)}</title></rect>`;
     })
     .join("");

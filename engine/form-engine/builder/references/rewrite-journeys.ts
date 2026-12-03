@@ -104,7 +104,12 @@ function valueAt(document: unknown, path: readonly PathSegment[]): unknown {
  * The edit one journey reference takes when `from` is renamed `to`, at its site under `document`
  * (the journeys' block, or a node of a journey designer's tree); none when it does not name `from`.
  */
-export function renameJourneyEdit(document: unknown, reference: Reference, from: string, to: string): Extract<DocumentEdit, { op: "set" }> | undefined {
+export function renameJourneyEdit(
+  document: unknown,
+  reference: Reference,
+  from: string,
+  to: string
+): Extract<DocumentEdit, { op: "set" }> | undefined {
   const { target, site } = reference;
   switch (reference.kind) {
     case "journey-question":
@@ -122,7 +127,11 @@ export function renameJourneyEdit(document: unknown, reference: Reference, from:
         return undefined;
       }
       const path = site.path.slice(0, -1);
-      return { path, op: "set", value: renameReviewLabels(valueAt(document, path) as Record<string, unknown>, from, to) };
+      return {
+        path,
+        op: "set",
+        value: renameReviewLabels(valueAt(document, path) as Record<string, unknown>, from, to)
+      };
     }
     default:
       // A worked-out value's formula reads the page's own fields; a route's page and the default journey are no component.
@@ -138,7 +147,11 @@ export function renameJourneyEdit(document: unknown, reference: Reference, from:
  * their own places, so nothing else in a refused journey is touched. Every other key is kept as
  * it is. The block itself when nothing in it names `from`.
  */
-export function renameJourneyReferencesIn(configuration: JourneyConfiguration | undefined, from: string, to: string): JourneyConfiguration | undefined {
+export function renameJourneyReferencesIn(
+  configuration: JourneyConfiguration | undefined,
+  from: string,
+  to: string
+): JourneyConfiguration | undefined {
   if (!Array.isArray(configuration?.journeys as unknown) || from === "" || from === to) {
     return configuration;
   }

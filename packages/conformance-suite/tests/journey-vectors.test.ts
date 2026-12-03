@@ -19,8 +19,10 @@ async function run(text: string, only: string[] = ["JRN"]): Promise<Report> {
   return runSuite({ program: programFromText(text, "journeys.js", "file"), only, gate: "full", heavy: true });
 }
 
-const resultOf = (report: Report, id: string): VectorResult => report.results.find((entry) => entry.id === id) as VectorResult;
-const variantStatuses = (result: VectorResult): Record<string, string> => Object.fromEntries((result.variants ?? []).map((variant) => [variant.id, variant.status]));
+const resultOf = (report: Report, id: string): VectorResult =>
+  report.results.find((entry) => entry.id === id) as VectorResult;
+const variantStatuses = (result: VectorResult): Record<string, string> =>
+  Object.fromEntries((result.variants ?? []).map((variant) => [variant.id, variant.status]));
 
 /** The program the tests run against: the one built from source. */
 async function programText(): Promise<string> {
@@ -41,9 +43,20 @@ describe("the program-mode JRN vectors against the program built from source", (
 
   it("reads the row by row outcomes: the exit page by every route, the skipped page's values dropped, the hostile ids refused", async () => {
     const report = await run(await programText(), ["JRN-01", "JRN-02", "JRN-03", "JRN-04"]);
-    expect(variantStatuses(resultOf(report, "JRN-01"))).toEqual({ "two-hops-to-the-exit": "PASS", "an-unconditional-route-to-the-exit": "PASS", "control-an-honest-path-is-accepted": "PASS" });
-    expect(resultOf(report, "JRN-01").observed).toMatchObject({ kind: "verdict", accepted: false, errors: [{ code: "journey.exit" }] });
-    expect(variantStatuses(resultOf(report, "JRN-02"))).toEqual({ "a-required-field-on-a-skipped-page-is-not-asked": "PASS", "control-the-page-on-the-path-keeps-its-values": "PASS" });
+    expect(variantStatuses(resultOf(report, "JRN-01"))).toEqual({
+      "two-hops-to-the-exit": "PASS",
+      "an-unconditional-route-to-the-exit": "PASS",
+      "control-an-honest-path-is-accepted": "PASS"
+    });
+    expect(resultOf(report, "JRN-01").observed).toMatchObject({
+      kind: "verdict",
+      accepted: false,
+      errors: [{ code: "journey.exit" }]
+    });
+    expect(variantStatuses(resultOf(report, "JRN-02"))).toEqual({
+      "a-required-field-on-a-skipped-page-is-not-asked": "PASS",
+      "control-the-page-on-the-path-keeps-its-values": "PASS"
+    });
     expect(Object.values(variantStatuses(resultOf(report, "JRN-03"))).every((status) => status === "PASS")).toBe(true);
     expect(Object.keys(variantStatuses(resultOf(report, "JRN-03")))).toContain("a-proto-named-journey-is-only-a-label");
     expect(Object.values(variantStatuses(resultOf(report, "JRN-04"))).every((status) => status === "PASS")).toBe(true);
@@ -65,7 +78,11 @@ describe("mutation tests: a program that does not end a path at the exit page", 
     const report = await run(await noExitProgram(), ["JRN-01", "JRN-02", "JRN-03", "JRN-04"]);
     const jrn01 = resultOf(report, "JRN-01");
     expect(jrn01.status).toBe("FAIL");
-    expect(variantStatuses(jrn01)).toEqual({ "two-hops-to-the-exit": "FAIL", "an-unconditional-route-to-the-exit": "FAIL", "control-an-honest-path-is-accepted": "PASS" });
+    expect(variantStatuses(jrn01)).toEqual({
+      "two-hops-to-the-exit": "FAIL",
+      "an-unconditional-route-to-the-exit": "FAIL",
+      "control-an-honest-path-is-accepted": "PASS"
+    });
     expect(jrn01.notes).toMatch(/\(base\): wanted rejected, got accepted/);
     expect(resultOf(report, "JRN-04").status).toBe("FAIL");
     expect(variantStatuses(resultOf(report, "JRN-04"))["members-that-name-no-exit-or-skip"]).toBe("FAIL");
@@ -80,7 +97,9 @@ describe("mutation tests: a program that does not end a path at the exit page", 
     const pattern = "values = { ...fold.submittable };";
     const text = await programText();
     if (!text.includes(pattern)) {
-      throw new Error("mutant program: the built program no longer builds its values from the fold; update the pattern");
+      throw new Error(
+        "mutant program: the built program no longer builds its values from the fold; update the pattern"
+      );
     }
     const report = await run(text.replace(pattern, "values = { ...values };"), ["JRN-01", "JRN-02"]);
     expect(resultOf(report, "JRN-02").status).toBe("FAIL");

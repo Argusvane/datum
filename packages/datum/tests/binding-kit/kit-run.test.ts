@@ -11,7 +11,9 @@ import { KIT, REPO, load } from "./load.js";
 
 const chromium = ((): string | undefined => {
   try {
-    const path = (createRequire(import.meta.url)("playwright") as { chromium: { executablePath(): string } }).chromium.executablePath();
+    const path = (
+      createRequire(import.meta.url)("playwright") as { chromium: { executablePath(): string } }
+    ).chromium.executablePath();
     return existsSync(path) ? path : undefined;
   } catch {
     return undefined;
@@ -20,7 +22,12 @@ const chromium = ((): string | undefined => {
 
 const quiet = (): { lines: string[]; log: (line: string) => void } => {
   const lines: string[] = [];
-  return { lines, log: (line) => { lines.push(line); } };
+  return {
+    lines,
+    log: (line) => {
+      lines.push(line);
+    }
+  };
 };
 
 describe.skipIf(chromium === undefined)("kit run (Chromium)", () => {
@@ -56,10 +63,31 @@ describe.skipIf(chromium === undefined)("kit run (Chromium)", () => {
     const root = mkdtempSync(join(tmpdir(), "kit-lint-"));
     try {
       const dir = join(root, "lint-ds");
-      const made = spawnSync(process.execPath, [join(REPO, "scripts", "new-binding.mjs"), "lint-ds", "--design-system", "Lint", "--release", "1.0.0", "--dir", dir], { encoding: "utf8" });
+      const made = spawnSync(
+        process.execPath,
+        [
+          join(REPO, "scripts", "new-binding.mjs"),
+          "lint-ds",
+          "--design-system",
+          "Lint",
+          "--release",
+          "1.0.0",
+          "--dir",
+          dir
+        ],
+        { encoding: "utf8" }
+      );
       expect(made.status, made.stderr).toBe(0);
       const index = join(dir, "src", "index.ts");
-      writeFileSync(index, readFileSync(index, "utf8").replace("fallbackTokens: {},", `fallbackTokens: { "color-text": "red", "--no-such-token": "blue", "--color-muted": "gray" }, components: { text: { kind: "field" } as never },`).replace("  components: {},\n", ""));
+      writeFileSync(
+        index,
+        readFileSync(index, "utf8")
+          .replace(
+            "fallbackTokens: {},",
+            `fallbackTokens: { "color-text": "red", "--no-such-token": "blue", "--color-muted": "gray" }, components: { text: { kind: "field" } as never },`
+          )
+          .replace("  components: {},\n", "")
+      );
       const { openSession } = await load(join(KIT, "lib", "session.mjs"));
       const { resolveBinding } = await load(join(KIT, "lib", "binding-package.mjs"));
       const session = await openSession(resolveBinding(dir));

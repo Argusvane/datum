@@ -17,7 +17,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const tree: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } };
+const tree: ComponentNode = {
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+};
 
 describe("Try it's Preview PDF while the host takes the PDF support away", () => {
   it("renders nothing and leaves the renderer without a provider", async () => {
@@ -28,7 +33,13 @@ describe("Try it's Preview PDF while the host takes the PDF support away", () =>
     const controller = new BuilderController({ initialRoot: tree });
     const preview = new BuilderPreviewRuntime(tree, { locale: "en" });
     const renderPdf = vi.fn(async () => ({ bytes: new Uint8Array([1]), fileName: "form.pdf" }));
-    const renderer: Record<string, unknown> = { notice: undefined, focusFirstError: () => undefined, revealComponent: () => undefined, setNotice: () => undefined, renderPdf };
+    const renderer: Record<string, unknown> = {
+      notice: undefined,
+      focusFirstError: () => undefined,
+      revealComponent: () => undefined,
+      setNotice: () => undefined,
+      renderPdf
+    };
     let arrive!: () => void;
     const provider = { id: "fake" };
     let lent: unknown = () => new Promise((resolve) => (arrive = () => resolve({ provider })));

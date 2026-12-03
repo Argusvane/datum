@@ -17,7 +17,9 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const BINDING = createDatumBinding({ controls: { stepProgress: "beforeList", actionOrder: "nextFirst", errorFocus: "summary" } });
+const BINDING = createDatumBinding({
+  controls: { stepProgress: "beforeList", actionOrder: "nextFirst", errorFocus: "summary" }
+});
 
 function definition(): FormDefinition {
   return {
@@ -37,9 +39,28 @@ function definition(): FormDefinition {
             configuration: {},
             children: {
               content: [
-                { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }] } },
-                { id: "where", type: "step", configuration: { label: "Where you live" }, children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] } },
-                { id: "review", type: "step", configuration: { label: "Review" }, children: { content: [{ id: "send", type: "button", configuration: { label: "Send", action: "submit" } }] } }
+                {
+                  id: "about",
+                  type: "step",
+                  configuration: { label: "About you" },
+                  children: {
+                    content: [{ id: "name", type: "text", configuration: { label: "Name", required: true } }]
+                  }
+                },
+                {
+                  id: "where",
+                  type: "step",
+                  configuration: { label: "Where you live" },
+                  children: { content: [{ id: "city", type: "text", configuration: { label: "City" } }] }
+                },
+                {
+                  id: "review",
+                  type: "step",
+                  configuration: { label: "Review" },
+                  children: {
+                    content: [{ id: "send", type: "button", configuration: { label: "Send", action: "submit" } }]
+                  }
+                }
               ]
             }
           }
@@ -49,7 +70,8 @@ function definition(): FormDefinition {
   };
 }
 
-const before = (first: Element, second: Element): boolean => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+const before = (first: Element, second: Element): boolean =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe("<datum-form> with the step-order controls", () => {
   it("draws the progress line first and Continue before Back, and every step change still works", async () => {
@@ -59,7 +81,10 @@ describe("<datum-form> with the step-order controls", () => {
     document.body.append(element);
     await until(() => element.renderer?.shadowRoot?.querySelector("[data-step-container]"));
     const form = element.renderer!.shadowRoot!;
-    const progress = (): Element => [...form.querySelectorAll('[aria-live="polite"]')].find((region) => /Step \d+ of 3/.test(region.textContent ?? ""))!;
+    const progress = (): Element =>
+      [...form.querySelectorAll('[aria-live="polite"]')].find((region) =>
+        /Step \d+ of 3/.test(region.textContent ?? "")
+      )!;
     const list = (): Element => form.querySelector("[data-step-status]")!;
     expect(before(progress(), list())).toBe(true);
 

@@ -97,7 +97,6 @@ const FRAME_STYLE: ReadonlyArray<readonly [string, string]> = [
   ["pointer-events", "none"]
 ];
 
-
 interface TrustedHtmlPolicy {
   createHTML(input: string): unknown;
 }
@@ -109,7 +108,11 @@ function printPolicy(win: Window): TrustedHtmlPolicy | null {
   if (policies.has(win)) {
     return policies.get(win) ?? null;
   }
-  const factory = (win as { trustedTypes?: { createPolicy(name: string, rules: { createHTML(input: string): string }): TrustedHtmlPolicy } }).trustedTypes;
+  const factory = (
+    win as {
+      trustedTypes?: { createPolicy(name: string, rules: { createHTML(input: string): string }): TrustedHtmlPolicy };
+    }
+  ).trustedTypes;
   if (!factory || typeof factory.createPolicy !== "function") {
     // No Trusted Types in this browser: nothing enforces them either.
     return null;
@@ -236,7 +239,13 @@ function copyAttributes(from: Element, to: Element): void {
  * builder's Print workspace preview), written the same way. `prepare` runs on the parsed document
  * before any of it is brought in ({@link PrintDocumentPrepare}).
  */
-export function writePrintDocument(doc: Document, win: Window, html: string, hostDocument: Document, prepare?: PrintDocumentPrepare): void {
+export function writePrintDocument(
+  doc: Document,
+  win: Window,
+  html: string,
+  hostDocument: Document,
+  prepare?: PrintDocumentPrepare
+): void {
   const parsed = parsePrintDocument(html, hostDocument);
   prepare?.(parsed);
   // A fresh, empty document in the same frame (the Document and its window stay): no write needed.
@@ -251,7 +260,9 @@ export function writePrintDocument(doc: Document, win: Window, html: string, hos
   body.replaceChildren();
   const from = Array.from(parsed.head.childNodes);
   const elements = from.filter((node): node is Element => node.nodeType === 1);
-  const metas: Node[] = elements.filter((element) => element.localName === "meta" && element.hasAttribute("http-equiv"));
+  const metas: Node[] = elements.filter(
+    (element) => element.localName === "meta" && element.hasAttribute("http-equiv")
+  );
   const styles: Node[] = elements.filter((element) => element.localName === "style");
   for (const node of [...metas, ...from.filter((node) => !metas.includes(node) && !styles.includes(node))]) {
     head.append(doc.importNode(node, true));
@@ -315,7 +326,11 @@ export async function presentPrintDocument(
         console.warn(
           `[datum-form-renderer] the "${options.theme ?? "chosen"}" print theme cannot print as it should (${problems.join("; ")}); printed with the "${fallback.theme}" print theme instead.`
         );
-        presented = { html: fallback.html, theme: fallback.theme, fellBack: [...(options.fellBack ?? []), ...problems] };
+        presented = {
+          html: fallback.html,
+          theme: fallback.theme,
+          fellBack: [...(options.fellBack ?? []), ...problems]
+        };
         writePrintDocument(doc, win, fallback.html, hostDocument, options.prepare);
         await waitForPrintAssets(doc, timeoutMs);
       }

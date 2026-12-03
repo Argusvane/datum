@@ -47,9 +47,20 @@ export const FORM_TESTS_FIXTURE: FormDefinition = {
         {
           id: "contact_method",
           type: "select",
-          configuration: { label: "How to reach you", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] }
+          configuration: {
+            label: "How to reach you",
+            options: [
+              { value: "email", label: "Email" },
+              { value: "phone", label: "Phone" }
+            ]
+          }
         },
-        { id: "email", type: "text", configuration: { label: "Email" }, rules: { requiredWhen: 'contact_method = "email"' } },
+        {
+          id: "email",
+          type: "text",
+          configuration: { label: "Email" },
+          rules: { requiredWhen: 'contact_method = "email"' }
+        },
         {
           id: "phone",
           type: "text",
@@ -72,11 +83,20 @@ export const FORM_TESTS_FIXTURE: FormDefinition = {
           type: "checkboxes",
           configuration: {
             label: "Topics",
-            options: [{ value: "news", label: "News" }, { value: "offers", label: "Offers" }, { value: "events", label: "Events" }]
+            options: [
+              { value: "news", label: "News" },
+              { value: "offers", label: "Offers" },
+              { value: "events", label: "Events" }
+            ]
           }
         },
         { id: "has_pet", type: "checkbox", configuration: { label: "I have a pet" } },
-        { id: "pet_name", type: "text", configuration: { label: "Pet name", hiddenValueBehavior: "retain" }, rules: { visibleWhen: "has_pet = true" } },
+        {
+          id: "pet_name",
+          type: "text",
+          configuration: { label: "Pet name", hiddenValueBehavior: "retain" },
+          rules: { visibleWhen: "has_pet = true" }
+        },
         {
           id: "items",
           type: "repeatingSection",
@@ -84,7 +104,12 @@ export const FORM_TESTS_FIXTURE: FormDefinition = {
           collection: { itemFields: ["qty"] },
           children: { content: [{ id: "qty", type: "number", configuration: { label: "Quantity" } }] }
         },
-        { id: "role_note", type: "text", configuration: { label: "Admin note" }, rules: { visibleWhen: 'host.role = "admin"' } },
+        {
+          id: "role_note",
+          type: "text",
+          configuration: { label: "Admin note" },
+          rules: { visibleWhen: 'host.role = "admin"' }
+        },
         {
           id: "ref_number",
           type: "text",
@@ -121,13 +146,23 @@ export const FORM_TESTS_FIXTURE: FormDefinition = {
       {
         id: "standard",
         kind: "generated",
-        root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: { body: [], header: [], footer: [] }
+        }
       },
       {
         id: "pets",
         kind: "generated",
         when: "has_pet = true",
-        root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
+        root: {
+          id: "document",
+          type: "pdf-document",
+          configuration: {},
+          children: { body: [], header: [], footer: [] }
+        }
       }
     ],
     defaultLayoutId: "standard"
@@ -218,7 +253,7 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
     "expect page = intro",
     "expect error on applicant_name",
     "expect error on applicant_name: required",
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 30",
     "expect applicant_name not empty",
     "continue",
@@ -226,7 +261,7 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
     "expect no error on applicant_name"
   ]),
   scenario("the age bounds and the calculation", [
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 15",
     "expect age = 15",
     "expect age != 16",
@@ -244,18 +279,18 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
     "expect nickname disabled",
     "set wants_details = true",
     "expect nickname enabled",
-    "set applicant_name = \"Locked\"",
+    'set applicant_name = "Locked"',
     "expect nickname readonly",
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "expect nickname editable"
   ]),
   scenario("email is required when it is the way to reach you", [
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 30",
     "continue",
     "expect page = contact",
     "expect email optional",
-    "set contact_method = \"email\"",
+    'set contact_method = "email"',
     "expect email required",
     "continue",
     "expect page = contact",
@@ -263,50 +298,50 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
   ]),
   scenario("the confirmation must match the email", [
     "given journey = none",
-    "set email = \"a@example.com\"",
-    "set confirm_email = \"b@example.com\"",
+    'set email = "a@example.com"',
+    'set confirm_email = "b@example.com"',
     "check",
     "expect refused",
     "expect error on confirm_email: rule",
-    "expect message on confirm_email = \"The two emails must match.\"",
-    "set confirm_email = \"a@example.com\"",
+    'expect message on confirm_email = "The two emails must match."',
+    'set confirm_email = "a@example.com"',
     "check",
     "expect no error on confirm_email"
   ]),
   scenario("the confirmation message in French", [
     "given journey = none",
-    "given locale = \"fr\"",
-    "set email = \"a@example.com\"",
-    "set confirm_email = \"b@example.com\"",
+    'given locale = "fr"',
+    'set email = "a@example.com"',
+    'set confirm_email = "b@example.com"',
     "check",
     "expect error on confirm_email: rule",
-    "expect message on confirm_email = \"Les deux courriels doivent correspondre.\""
+    'expect message on confirm_email = "Les deux courriels doivent correspondre."'
   ]),
   scenario("a hidden phone is withheld, a hidden pet name is kept", [
     "given journey = none",
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 30",
-    "set contact_method = \"phone\"",
-    "set phone = \"555-0100\"",
+    'set contact_method = "phone"',
+    'set phone = "555-0100"',
     "expect phone visible",
-    "set contact_method = \"email\"",
-    "set email = \"a@example.com\"",
-    "set confirm_email = \"a@example.com\"",
+    'set contact_method = "email"',
+    'set email = "a@example.com"',
+    'set confirm_email = "a@example.com"',
     "expect phone hidden",
     "set has_pet = false",
-    "set pet_name = \"Rex\"",
+    'set pet_name = "Rex"',
     "expect pet_name hidden",
     "submit",
     "expect accepted",
     "expect phone withheld",
-    "expect submitted pet_name = \"Rex\"",
-    "expect submitted applicant_name = \"Ada\""
+    'expect submitted pet_name = "Rex"',
+    'expect submitted applicant_name = "Ada"'
   ]),
   scenario("STOP routes to the exit page", [
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 30",
     "continue",
-    "set stop_code = \"STOP\"",
+    'set stop_code = "STOP"',
     "continue",
     "expect page = stop",
     "expect path = (intro, contact, stop)",
@@ -322,7 +357,7 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
     "expect path = (intro, contact, details, review)"
   ]),
   scenario("an answer on a skipped page is withheld", [
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 30",
     "set wants_details = true",
     "set has_pet = true",
@@ -332,7 +367,7 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
     "expect has_pet withheld"
   ]),
   scenario("Back and a jump move between pages", [
-    "set applicant_name = \"Ada\"",
+    'set applicant_name = "Ada"',
     "set age = 30",
     "continue",
     "expect page = contact",
@@ -363,7 +398,7 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
   scenario("topics read through a formula", [
     "given journey = none",
     "expect topics empty",
-    "set topics = (\"news\", \"events\")",
+    'set topics = ("news", "events")',
     "expect topics not empty",
     "expect count(selected(topics)) = 2",
     "set topics = ()",
@@ -371,46 +406,74 @@ export const FORM_TESTS_FIXTURE_SCENARIOS: FormTestsFixtureScenario[] = [
   ]),
   scenario("a province from the given options", [
     "given journey = none",
-    "given options for province = (\"ON\", \"QC\")",
-    "set applicant_name = \"Ada\"",
+    'given options for province = ("ON", "QC")',
+    'set applicant_name = "Ada"',
     "set age = 30",
-    "set province = \"QC\"",
+    'set province = "QC"',
     "submit",
     "expect accepted",
-    "expect submitted province = \"QC\""
+    'expect submitted province = "QC"'
   ]),
-  scenario("an admin sees the role note", ["given journey = none", "given host.role = \"admin\"", "expect role_note visible"]),
-  scenario("anyone else does not see the role note", ["given journey = none", "given host.role = \"user\"", "expect role_note hidden"]),
-  scenario("a server-only check is not the browser's to judge", ["given journey = none", "set ref_number = \"BAD\"", "check", "expect error on ref_number: rule"], {
-    runtime: "skipped",
-    kernel: "passed"
-  }, { reason: { runtime: "unreplayable.server" } }),
+  scenario("an admin sees the role note", [
+    "given journey = none",
+    'given host.role = "admin"',
+    "expect role_note visible"
+  ]),
+  scenario("anyone else does not see the role note", [
+    "given journey = none",
+    'given host.role = "user"',
+    "expect role_note hidden"
+  ]),
+  scenario(
+    "a server-only check is not the browser's to judge",
+    ["given journey = none", 'set ref_number = "BAD"', "check", "expect error on ref_number: rule"],
+    {
+      runtime: "skipped",
+      kernel: "passed"
+    },
+    { reason: { runtime: "unreplayable.server" } }
+  ),
   scenario(FORM_TESTS_FAILING_SCENARIO, ["expect applicant_name optional"], { runtime: "failed", kernel: "failed" }),
-  scenario("a scenario kept for later", ["skip \"waiting on the address rules\"", "expect applicant_name visible"], { runtime: "skipped", kernel: "skipped" }, {
-    reason: { runtime: "waiting on the address rules", kernel: "waiting on the address rules" }
-  }),
-  scenario("a journey the form does not have", ["given journey = elsewhere", "expect applicant_name visible"], { runtime: "error", kernel: "error" }, {
-    reason: { runtime: "scenario.unknownJourney", kernel: "scenario.unknownJourney" }
-  }),
+  scenario(
+    "a scenario kept for later",
+    ['skip "waiting on the address rules"', "expect applicant_name visible"],
+    { runtime: "skipped", kernel: "skipped" },
+    {
+      reason: { runtime: "waiting on the address rules", kernel: "waiting on the address rules" }
+    }
+  ),
+  scenario(
+    "a journey the form does not have",
+    ["given journey = elsewhere", "expect applicant_name visible"],
+    { runtime: "error", kernel: "error" },
+    {
+      reason: { runtime: "scenario.unknownJourney", kernel: "scenario.unknownJourney" }
+    }
+  ),
   scenario(
     "an event must not be in the past",
     [
-      "given today = @\"2026-03-01\"",
-      "set event_date = @\"2026-02-01\"",
+      'given today = @"2026-03-01"',
+      'set event_date = @"2026-02-01"',
       "check",
       "expect refused",
       "expect error on event_date: rule",
-      "set event_date = \"2026-04-01\"",
+      'set event_date = "2026-04-01"',
       "check",
       "expect accepted"
     ],
     { runtime: "passed", kernel: "passed" },
     { form: "clock" }
   ),
-  scenario("the clock must be given", ["set event_date = \"2026-04-01\"", "expect event_date visible"], { runtime: "error", kernel: "error" }, {
-    form: "clock",
-    reason: { runtime: "scenario.clockUnset", kernel: "scenario.clockUnset" }
-  })
+  scenario(
+    "the clock must be given",
+    ['set event_date = "2026-04-01"', "expect event_date visible"],
+    { runtime: "error", kernel: "error" },
+    {
+      form: "clock",
+      reason: { runtime: "scenario.clockUnset", kernel: "scenario.clockUnset" }
+    }
+  )
 ];
 
 /** The fixture forms with their scenarios embedded under `tests`, as a definition stores them. */

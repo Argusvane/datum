@@ -12,7 +12,16 @@
  * host the host catalog maps the binding id to this theme instead. The fonts are not part of
  * the theme: it names `@gcds-core/fonts` WOFF files relative to the folder the host serves.
  */
-export { box, font, GCDS_PDF_FACES, GCDS_PDF_THEME, GCDS_PDF_THEME_ID, GCDS_TOKENS_VERSION, pt, REM_PT } from "./theme.js";
+export {
+  box,
+  font,
+  GCDS_PDF_FACES,
+  GCDS_PDF_THEME,
+  GCDS_PDF_THEME_ID,
+  GCDS_TOKENS_VERSION,
+  pt,
+  REM_PT
+} from "./theme.js";
 import { GCDS_PDF_THEME, GCDS_PDF_THEME_ID } from "./theme.js";
 import type { PdfBindingSuggestion } from "../../../engine/form-engine/render/pdf/pdf-theme.js";
 

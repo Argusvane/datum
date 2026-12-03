@@ -25,7 +25,15 @@ function root(exclude = false): ComponentNode {
     configuration: {},
     children: {
       content: [
-        { id: "country", type: "radio", configuration: { label: "Country", data: { sourceId: "countries" }, ...(exclude ? { pdf: { exclude: true } } : {}) } },
+        {
+          id: "country",
+          type: "radio",
+          configuration: {
+            label: "Country",
+            data: { sourceId: "countries" },
+            ...(exclude ? { pdf: { exclude: true } } : {})
+          }
+        },
         { id: "name", type: "text", configuration: { label: "Name" } }
       ]
     }
@@ -56,13 +64,18 @@ describe("an option source that failed when the PDF was built", () => {
       fields: [{ pdfField: "Country", source: { kind: "component", componentId: "country" } }]
     };
     const filled = await buildPdfRenderModel(root(), state({ country: "CA" }), failing, {}, { layout: template });
-    expect(filled.warnings.filter((entry) => entry.code === "options.unavailable").map((entry) => entry.componentId)).toEqual(["country"]);
+    expect(
+      filled.warnings.filter((entry) => entry.code === "options.unavailable").map((entry) => entry.componentId)
+    ).toEqual(["country"]);
   });
 
   it("says nothing for a component the PDF leaves out, or a source that answered", async () => {
     const excluded = await buildPdfRenderModel(root(true), state({ country: "CA" }), failing);
     expect(excluded.warnings.map((entry) => entry.code)).not.toContain("options.unavailable");
-    const answering: DataSourceResolver = { resolveDataSource: async ({ componentId }) => (componentId === "country" ? { items: [{ value: "CA", label: "Canada" }] } : undefined) };
+    const answering: DataSourceResolver = {
+      resolveDataSource: async ({ componentId }) =>
+        componentId === "country" ? { items: [{ value: "CA", label: "Canada" }] } : undefined
+    };
     const fine = await buildPdfRenderModel(root(), state({ country: "CA" }), answering);
     expect(fine.warnings.map((entry) => entry.code)).not.toContain("options.unavailable");
   });

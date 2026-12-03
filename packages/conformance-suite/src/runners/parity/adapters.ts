@@ -35,7 +35,15 @@ function guarded(adapter: DeterministicRuntimeAdapter): DeterministicRuntimeAdap
       try {
         return await adapter.run(context);
       } catch (error) {
-        return { errors: [{ code: `adapter.threw:${error instanceof Error ? error.message : String(error)}`, stage: "form", source: "client" }] } as never;
+        return {
+          errors: [
+            {
+              code: `adapter.threw:${error instanceof Error ? error.message : String(error)}`,
+              stage: "form",
+              source: "client"
+            }
+          ]
+        } as never;
       }
     }
   };

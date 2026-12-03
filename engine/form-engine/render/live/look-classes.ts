@@ -18,10 +18,34 @@ export const PANEL_LOOK_GROUP = "panel-look";
 
 /** The four looks, in the order the Style tab offers them. */
 export const PANEL_LOOK_CLASSES: readonly CssClassDeclaration[] = Object.freeze([
-  { name: "panel-plain", label: "Plain", description: "The heading with the fields under it: no border, no background, no header band.", types: ["panel"], group: PANEL_LOOK_GROUP },
-  { name: "panel-outlined", label: "Outlined", description: "A border around the panel, with no header band and no fill.", types: ["panel"], group: PANEL_LOOK_GROUP },
-  { name: "panel-shaded", label: "Shaded", description: "A light background behind the panel, with no border.", types: ["panel"], group: PANEL_LOOK_GROUP },
-  { name: "panel-card", label: "Card", description: "A border, a header band behind the heading and a surface for the fields.", types: ["panel"], group: PANEL_LOOK_GROUP }
+  {
+    name: "panel-plain",
+    label: "Plain",
+    description: "The heading with the fields under it: no border, no background, no header band.",
+    types: ["panel"],
+    group: PANEL_LOOK_GROUP
+  },
+  {
+    name: "panel-outlined",
+    label: "Outlined",
+    description: "A border around the panel, with no header band and no fill.",
+    types: ["panel"],
+    group: PANEL_LOOK_GROUP
+  },
+  {
+    name: "panel-shaded",
+    label: "Shaded",
+    description: "A light background behind the panel, with no border.",
+    types: ["panel"],
+    group: PANEL_LOOK_GROUP
+  },
+  {
+    name: "panel-card",
+    label: "Card",
+    description: "A border, a header band behind the heading and a surface for the fields.",
+    types: ["panel"],
+    group: PANEL_LOOK_GROUP
+  }
 ]);
 
 /** The four looks by their short name: what paper carries (`PrintGroup.look`), the class name less its `panel-`. */

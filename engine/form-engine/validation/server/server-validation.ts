@@ -56,10 +56,7 @@ export function assertServerEnvironment(environment: string | undefined): void {
   }
 }
 
-function enforceServicePolicy(
-  services: ServerServices,
-  policy: ServerServicePolicy | undefined
-): ServerServices {
+function enforceServicePolicy(services: ServerServices, policy: ServerServicePolicy | undefined): ServerServices {
   if (!policy) {
     return services;
   }

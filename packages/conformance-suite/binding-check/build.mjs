@@ -51,7 +51,9 @@ export function loadEsbuild() {
     return createRequire(import.meta.url)("esbuild");
   } catch (error) {
     if (error?.code !== "MODULE_NOT_FOUND") throw error;
-    throw new PreflightError("datum-binding-check needs esbuild to bundle the binding module under test, an optional peer dependency of @argusvane/datum-conformance-suite: install it beside the suite (npm install --save-dev esbuild). Datum's own binding (--binding datum) runs without it.");
+    throw new PreflightError(
+      "datum-binding-check needs esbuild to bundle the binding module under test, an optional peer dependency of @argusvane/datum-conformance-suite: install it beside the suite (npm install --save-dev esbuild). Datum's own binding (--binding datum) runs without it."
+    );
   }
 }
 
@@ -71,7 +73,10 @@ async function loadHost(esbuild) {
       throw error;
     }
   }
-  if (!existsSync(HOST_BUNDLE)) throw new PreflightError(`datum-binding-check has no host module: ${HOST_BUNDLE} is missing. The published package carries it; in a copy of the source, run npm run build:binding-check in packages/conformance-suite.`);
+  if (!existsSync(HOST_BUNDLE))
+    throw new PreflightError(
+      `datum-binding-check has no host module: ${HOST_BUNDLE} is missing. The published package carries it; in a copy of the source, run npm run build:binding-check in packages/conformance-suite.`
+    );
   return readFileSync(HOST_BUNDLE);
 }
 
@@ -87,13 +92,23 @@ export async function buildRun({ binding, name = "binding", extraEntries = {}, e
   const run = `${name}-${process.pid}-${(counter += 1)}`;
   const files = new Map();
   const isDatum = binding === DATUM_BINDING;
-  const entries = { ...(shared ? { host: HOST_SOURCE } : {}), ...(isDatum && !shared ? {} : { binding }), ...extraEntries };
-  if (shared && !existsSync(HOST_SOURCE)) throw new PreflightError(`a shared build needs the host module's source (${HOST_SOURCE}): it exists only in a checkout of the Datum repository`);
+  const entries = {
+    ...(shared ? { host: HOST_SOURCE } : {}),
+    ...(isDatum && !shared ? {} : { binding }),
+    ...extraEntries
+  };
+  if (shared && !existsSync(HOST_SOURCE))
+    throw new PreflightError(
+      `a shared build needs the host module's source (${HOST_SOURCE}): it exists only in a checkout of the Datum repository`
+    );
   if (!shared) files.set(`${run}/host.js`, { contents: await loadHost(esbuild), type: JS });
   if (isDatum && !shared) {
     files.set(`${run}/binding.js`, { contents: readFileSync(DATUM_BINDING), type: JS });
     // Datum's own print theme as the print module (PRT): a re-export from the host module, so it is the very theme the renderer prints with.
-    files.set(`${run}/print-theme.js`, { contents: Buffer.from('export { datumPrintTheme } from "./host.js";\n'), type: JS });
+    files.set(`${run}/print-theme.js`, {
+      contents: Buffer.from('export { datumPrintTheme } from "./host.js";\n'),
+      type: JS
+    });
   }
   if (Object.keys(entries).length > 0) {
     const outdir = join(here, ".build", run);
@@ -108,7 +123,8 @@ export async function buildRun({ binding, name = "binding", extraEntries = {}, e
       platform: "browser",
       logLevel: "warning"
     });
-    for (const file of result.outputFiles) files.set(`${run}/${relative(outdir, file.path).split(sep).join("/")}`, { contents: file.contents, type: JS });
+    for (const file of result.outputFiles)
+      files.set(`${run}/${relative(outdir, file.path).split(sep).join("/")}`, { contents: file.contents, type: JS });
   }
   return {
     files,

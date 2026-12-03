@@ -1,5 +1,11 @@
 import { validValues } from "../../fixtures/base-form.js";
-import { CONSTRUCTOR_MARKER, CONTROL_VALUES, POLLUTION_MARKER, STRAY_MARKER, TOSTRING_MARKER } from "../../fixtures/controls.js";
+import {
+  CONSTRUCTOR_MARKER,
+  CONTROL_VALUES,
+  POLLUTION_MARKER,
+  STRAY_MARKER,
+  TOSTRING_MARKER
+} from "../../fixtures/controls.js";
 import type { Json } from "../../observation.js";
 import type { Expectation } from "../../predicates.js";
 import type { EndpointRow, EndpointSpec, RequestSpec } from "./rows.js";
@@ -22,10 +28,21 @@ const noFailure: Expectation = { op: "custom", name: "no-server-failure" };
 /** A verdict of either kind, or the typed bad_document: "judged or refused, nothing else". */
 const judgedOrRefused: Expectation = any(accepted(true), accepted(false), refusal("bad_document"));
 
-const check = (parts: Omit<Extract<RequestSpec, { kind: "check" }>, "kind"> = {}): RequestSpec => ({ kind: "check", ...parts });
-const submit = (parts: Omit<Extract<RequestSpec, { kind: "submit" }>, "kind"> = {}): RequestSpec => ({ kind: "submit", ...parts });
+const check = (parts: Omit<Extract<RequestSpec, { kind: "check" }>, "kind"> = {}): RequestSpec => ({
+  kind: "check",
+  ...parts
+});
+const submit = (parts: Omit<Extract<RequestSpec, { kind: "submit" }>, "kind"> = {}): RequestSpec => ({
+  kind: "submit",
+  ...parts
+});
 const valid = (): Record<string, Json> => validValues() as Record<string, Json>;
-const row = (id: string, requests: RequestSpec[], expect: Expectation, rest: Partial<EndpointRow> = {}): EndpointRow => ({ id, requests, expect, ...rest });
+const row = (
+  id: string,
+  requests: RequestSpec[],
+  expect: Expectation,
+  rest: Partial<EndpointRow> = {}
+): EndpointRow => ({ id, requests, expect, ...rest });
 
 /** A value nested `levels` deep: `{ k: { k: ... { k: 1 } } }`. Built by loop, never by recursion. */
 export function nested(levels: number, key = "k"): Json {
@@ -49,11 +66,13 @@ function hostile(text: string): Json {
   return JSON.parse(text) as Json;
 }
 
-const bodyOver = (extra: number) => (context: { bodyLimit: number }): string => {
-  const head = `{"pad":"`;
-  const tail = `"}`;
-  return `${head}${"x".repeat(Math.max(0, context.bodyLimit + extra - head.length - tail.length))}${tail}`;
-};
+const bodyOver =
+  (extra: number) =>
+  (context: { bodyLimit: number }): string => {
+    const head = `{"pad":"`;
+    const tail = `"}`;
+    return `${head}${"x".repeat(Math.max(0, context.bodyLimit + extra - head.length - tail.length))}${tail}`;
+  };
 
 const PICK_CASES: [string, Json][] = [
   ["outside", "ZZ"],
@@ -74,92 +93,226 @@ const PICK_SHAPES: [string, Json][] = [
 /** The endpoint spec of each earlier vector, by id. */
 export const EARLIER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
   "CTL-01": { rows: [row("(base)", [check({ values: CONTROL_VALUES["CTL-01"]() })], all(accepted(true), exactly()))] },
-  "CTL-02": { rows: [row("(base)", [check({ values: CONTROL_VALUES["CTL-02"]() })], all(accepted(false), exactly("required@name")))] },
-  "CTL-03": { rows: [row("(base)", [check({ values: CONTROL_VALUES["CTL-03"]() })], all(accepted(false), exactly("maxLength@name")))] },
-  "CTL-04": { rows: [row("(base)", [check({ values: CONTROL_VALUES["CTL-04"]() })], all(accepted(false), exactly("pattern@code")))] },
+  "CTL-02": {
+    rows: [
+      row("(base)", [check({ values: CONTROL_VALUES["CTL-02"]() })], all(accepted(false), exactly("required@name")))
+    ]
+  },
+  "CTL-03": {
+    rows: [
+      row("(base)", [check({ values: CONTROL_VALUES["CTL-03"]() })], all(accepted(false), exactly("maxLength@name")))
+    ]
+  },
+  "CTL-04": {
+    rows: [
+      row("(base)", [check({ values: CONTROL_VALUES["CTL-04"]() })], all(accepted(false), exactly("pattern@code")))
+    ]
+  },
   "CTL-05": {
     note: "The wire holds no sanitized values: the check is that stray keys are not an error and nothing is echoed back.",
-    rows: [row("(base)", [check({ values: CONTROL_VALUES["CTL-05"]() })], all(accepted(true), without(STRAY_MARKER, CONSTRUCTOR_MARKER)))]
+    rows: [
+      row(
+        "(base)",
+        [check({ values: CONTROL_VALUES["CTL-05"]() })],
+        all(accepted(true), without(STRAY_MARKER, CONSTRUCTOR_MARKER))
+      )
+    ]
   },
   "CTL-06": {
     rows: [
-      row("(base)", [check({ values: CONTROL_VALUES["CTL-06"]() })], all(accepted(true), without(POLLUTION_MARKER, TOSTRING_MARKER, "polluted"))),
+      row(
+        "(base)",
+        [check({ values: CONTROL_VALUES["CTL-06"]() })],
+        all(accepted(true), without(POLLUTION_MARKER, TOSTRING_MARKER, "polluted"))
+      ),
       row("10k-unknown-keys", [check({ values: CONTROL_VALUES["CTL-06-bulk"]() })], accepted(true)),
-      row("next-run-is-clean", [check({ values: CONTROL_VALUES["CTL-06"]() }), check({ values: CONTROL_VALUES["CTL-01"]() })], all(accepted(true), exactly()))
+      row(
+        "next-run-is-clean",
+        [check({ values: CONTROL_VALUES["CTL-06"]() }), check({ values: CONTROL_VALUES["CTL-01"]() })],
+        all(accepted(true), exactly())
+      )
     ]
   },
 
   "RES-05": {
-    rows: [row("over-the-limit", [{ kind: "raw", route: "validate", body: bodyOver(1) }], { op: "custom", name: "body-limit" })]
+    rows: [
+      row("over-the-limit", [{ kind: "raw", route: "validate", body: bodyOver(1) }], {
+        op: "custom",
+        name: "body-limit"
+      })
+    ]
   },
   "RES-06": {
     rows: [
-      row("100-levels", [check({ values: withValues({ deep: nested(100) }) })], any(refusal("bad_document"), accepted(true), accepted(false)))
+      row(
+        "100-levels",
+        [check({ values: withValues({ deep: nested(100) }) })],
+        any(refusal("bad_document"), accepted(true), accepted(false))
+      )
     ]
   },
   "RES-08": {
-    rows: [row("56-levels-legit", [check({ values: withValues({ deep: nested(56) }) })], all(accepted(true), exactly()))]
+    rows: [
+      row("56-levels-legit", [check({ values: withValues({ deep: nested(56) }) })], all(accepted(true), exactly()))
+    ]
   },
   "RES-11": {
-    rows: [row("risky-pattern", [check({ values: withValues({ risky: `${"a".repeat(40)}!` }) })], all(accepted(false), includes("pattern@risky")), { limitMs: 10_000 })]
+    rows: [
+      row(
+        "risky-pattern",
+        [check({ values: withValues({ risky: `${"a".repeat(40)}!` }) })],
+        all(accepted(false), includes("pattern@risky")),
+        { limitMs: 10_000 }
+      )
+    ]
   },
   "RES-12": {
     note: "The fixture has no composed-regex rule; the row sends the risky-pattern answer again and asks that the run ends within its bound without a failure.",
-    rows: [row("risky-pattern-bound", [check({ values: withValues({ risky: `${"a".repeat(40)}!` }) })], noFailure, { limitMs: 10_000 })]
+    rows: [
+      row("risky-pattern-bound", [check({ values: withValues({ risky: `${"a".repeat(40)}!` }) })], noFailure, {
+        limitMs: 10_000
+      })
+    ]
   },
   "RES-16": {
     heavy: true,
-    rows: [row("20000-blank-rows", [check({ values: withValues({ rows: { $gen: "rows", n: 20_000, row: { sku: "" } } as unknown as Json }) })], all(accepted(false), includes("required@sku")), { limitMs: 10_000 })]
+    rows: [
+      row(
+        "20000-blank-rows",
+        [check({ values: withValues({ rows: { $gen: "rows", n: 20_000, row: { sku: "" } } as unknown as Json }) })],
+        all(accepted(false), includes("required@sku")),
+        { limitMs: 10_000 }
+      )
+    ]
   },
   "RES-17": {
     heavy: true,
-    rows: [row("70000-blank-rows", [check({ values: withValues({ rows: { $gen: "rows", n: 70_000, row: { sku: "" } } as unknown as Json }) })], noFailure, { limitMs: 20_000 })]
+    rows: [
+      row(
+        "70000-blank-rows",
+        [check({ values: withValues({ rows: { $gen: "rows", n: 70_000, row: { sku: "" } } as unknown as Json }) })],
+        noFailure,
+        { limitMs: 20_000 }
+      )
+    ]
   },
 
   "OPT-01": {
     rows: [
-      ...PICK_CASES.map(([id, value]) => row(id, [check({ values: withValues({ addr: { city: "Ottawa", pick: value } }) })], all(accepted(false), exactly("option.notAllowed@pick")))),
-      row("in-options", [check({ values: withValues({ addr: { city: "Ottawa", pick: "fine" } }) })], all(accepted(true), exactly()))
+      ...PICK_CASES.map(([id, value]) =>
+        row(
+          id,
+          [check({ values: withValues({ addr: { city: "Ottawa", pick: value } }) })],
+          all(accepted(false), exactly("option.notAllowed@pick"))
+        )
+      ),
+      row(
+        "in-options",
+        [check({ values: withValues({ addr: { city: "Ottawa", pick: "fine" } }) })],
+        all(accepted(true), exactly())
+      )
     ]
   },
   "OPT-02": {
-    rows: PICK_SHAPES.map(([id, value]) => row(id, [check({ values: withValues({ addr: { city: "Ottawa", pick: value } }) })], all(accepted(false), includes("option.notAllowed@pick"))))
+    rows: PICK_SHAPES.map(([id, value]) =>
+      row(
+        id,
+        [check({ values: withValues({ addr: { city: "Ottawa", pick: value } }) })],
+        all(accepted(false), includes("option.notAllowed@pick"))
+      )
+    )
   },
   "OPT-03": {
     rows: [
-      row("ticked-non-option", [check({ values: withValues({ tags: { x: true, evil: true } }) })], all(accepted(false), includes("option.notAllowed@tags"))),
-      row("non-boolean", [check({ values: withValues({ tags: { x: "yes" } }) })], all(accepted(false), includes("option.notAllowed@tags"))),
-      row("constructor-key", [check({ values: withValues({ tags: hostile('{"x":true,"constructor":true}') }) })], all(accepted(false), includes("option.notAllowed@tags"))),
+      row(
+        "ticked-non-option",
+        [check({ values: withValues({ tags: { x: true, evil: true } }) })],
+        all(accepted(false), includes("option.notAllowed@tags"))
+      ),
+      row(
+        "non-boolean",
+        [check({ values: withValues({ tags: { x: "yes" } }) })],
+        all(accepted(false), includes("option.notAllowed@tags"))
+      ),
+      row(
+        "constructor-key",
+        [check({ values: withValues({ tags: hostile('{"x":true,"constructor":true}') }) })],
+        all(accepted(false), includes("option.notAllowed@tags"))
+      ),
       row("proto-key", [check({ values: withValues({ tags: hostile('{"x":true,"__proto__":true}') }) })], noFailure),
-      row("unticked-ignored", [check({ values: withValues({ tags: { x: true, evil: false } }) })], all(accepted(true), exactly()))
+      row(
+        "unticked-ignored",
+        [check({ values: withValues({ tags: { x: true, evil: false } }) })],
+        all(accepted(true), exactly())
+      )
     ]
   },
   "OPT-06": {
     rows: [
-      row("nested-object", [check({ values: withValues({ addr: { city: "Ottawa", pick: "evil" } }) })], all(accepted(false), includes("option.notAllowed@pick"))),
-      row("flat-key", [check({ values: withValues({ addr: { city: "Ottawa" }, "addr.pick": "evil" }) })], all(accepted(false), includes("option.notAllowed@pick"))),
-      row("valid-nested", [check({ values: withValues({ addr: { city: "Ottawa", pick: "ok" } }) })], all(accepted(true), exactly()))
+      row(
+        "nested-object",
+        [check({ values: withValues({ addr: { city: "Ottawa", pick: "evil" } }) })],
+        all(accepted(false), includes("option.notAllowed@pick"))
+      ),
+      row(
+        "flat-key",
+        [check({ values: withValues({ addr: { city: "Ottawa" }, "addr.pick": "evil" }) })],
+        all(accepted(false), includes("option.notAllowed@pick"))
+      ),
+      row(
+        "valid-nested",
+        [check({ values: withValues({ addr: { city: "Ottawa", pick: "ok" } }) })],
+        all(accepted(true), exactly())
+      )
     ]
   },
   "OPT-07": {
     note: "Not observable on the wire (a check returns no values): the row asks that an object 21 levels down is not an error and is not echoed.",
-    rows: [row("21-levels-at-container", [check({ values: withValues({ addr: { city: "Ottawa", pick: "ok", evil: nested(21, "evil") } }) })], all(accepted(true), without('"evil"')))]
+    rows: [
+      row(
+        "21-levels-at-container",
+        [check({ values: withValues({ addr: { city: "Ottawa", pick: "ok", evil: nested(21, "evil") } }) })],
+        all(accepted(true), without('"evil"'))
+      )
+    ]
   },
   "OPT-08": {
     rows: [
-      row("rows-posted-whole", [check({ values: withValues({ rows: [{ sku: "s1", n: 1 }] }) })], all(accepted(true), exactly())),
-      row("9-levels-in-a-row", [check({ values: withValues({ rows: [{ sku: "s1", n: 1, evil: nested(9, "evil") }] }) })], any(accepted(true), refusal("bad_document")))
+      row(
+        "rows-posted-whole",
+        [check({ values: withValues({ rows: [{ sku: "s1", n: 1 }] }) })],
+        all(accepted(true), exactly())
+      ),
+      row(
+        "9-levels-in-a-row",
+        [check({ values: withValues({ rows: [{ sku: "s1", n: 1, evil: nested(9, "evil") }] }) })],
+        any(accepted(true), refusal("bad_document"))
+      )
     ]
   },
   "OPT-09": {
-    rows: ["rows[00].sku", "rows[01].sku", "rows[ 0].sku", "rows[0]..sku", "addr[0].pick"].map((key) => row(key, [check({ values: withValues({ [key]: "ZZ" }) })], noFailure))
+    rows: ["rows[00].sku", "rows[01].sku", "rows[ 0].sku", "rows[0]..sku", "addr[0].pick"].map((key) =>
+      row(key, [check({ values: withValues({ [key]: "ZZ" }) })], noFailure)
+    )
   },
 
   "FIL-01": {
     rows: [
       row(
         "size-lie",
-        [check({ values: withValues({ doc: { storage: "base64", name: "a.bin", type: "application/octet-stream", size: 10, data: Buffer.alloc(4096).toString("base64") } }) })],
+        [
+          check({
+            values: withValues({
+              doc: {
+                storage: "base64",
+                name: "a.bin",
+                type: "application/octet-stream",
+                size: 10,
+                data: Buffer.alloc(4096).toString("base64")
+              }
+            })
+          })
+        ],
         any(all(accepted(false), includes("file.sizeMismatch@doc")), refusal("bad_document"))
       )
     ]
@@ -200,12 +353,26 @@ export const EARLIER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
 
   "SEC-01": {
     rows: [
-      row("trigger", [check({ values: withValues({ name: "ZZSECRETZZ" }) })], all(accepted(false), includes("required@secret"), without("ZZSECRETZZ", "server-secret"))),
-      row("not-triggered", [check({ values: CONTROL_VALUES["CTL-01"]() })], all(accepted(true), without("ZZSECRETZZ", "server-secret")))
+      row(
+        "trigger",
+        [check({ values: withValues({ name: "ZZSECRETZZ" }) })],
+        all(accepted(false), includes("required@secret"), without("ZZSECRETZZ", "server-secret"))
+      ),
+      row(
+        "not-triggered",
+        [check({ values: CONTROL_VALUES["CTL-01"]() })],
+        all(accepted(true), without("ZZSECRETZZ", "server-secret"))
+      )
     ]
   },
   "SEC-02": {
     note: "The public copy of the definition (--public-definition-url; the submissions profile serves it at /api/forms/:key/definition) holds no server-secret rule.",
-    rows: [row("public-definition", [{ kind: "get", what: "definition" }], all({ op: "answerPath", path: "status", equals: 200 }, without("server-secret", "ZZSECRETZZ")))]
+    rows: [
+      row(
+        "public-definition",
+        [{ kind: "get", what: "definition" }],
+        all({ op: "answerPath", path: "status", equals: 200 }, without("server-secret", "ZZSECRETZZ"))
+      )
+    ]
   }
 };

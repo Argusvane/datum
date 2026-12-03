@@ -15,7 +15,15 @@ import { BUNDLE_BASE } from "./page";
 export type FrameMessage =
   | { kind: "event"; type: string; detail: unknown }
   | { kind: "console"; level: "log" | "warn" | "error"; args: unknown[] }
-  | { kind: "request"; id: number; method: string; path: string; headers: Record<string, string>; body: string; bytes?: ArrayBuffer }
+  | {
+      kind: "request";
+      id: number;
+      method: string;
+      path: string;
+      headers: Record<string, string>;
+      body: string;
+      bytes?: ArrayBuffer;
+    }
   | { kind: "height"; height: number }
   | { kind: "fullWindow"; on: boolean };
 
@@ -31,7 +39,9 @@ function bridge(frameId: string, paths: string[], nested: boolean): void {
   // anything unreadable named.
   const plain = (value: unknown): unknown => {
     try {
-      const text = JSON.stringify(value, (key, entry) => (typeof entry === "function" || key === "runtime" ? undefined : entry instanceof Error ? String(entry) : entry));
+      const text = JSON.stringify(value, (key, entry) =>
+        typeof entry === "function" || key === "runtime" ? undefined : entry instanceof Error ? String(entry) : entry
+      );
       // A detail that carries the element's whole runtime is not for a log line.
       return text === undefined || text.length > 40000 ? undefined : JSON.parse(text);
     } catch {
@@ -44,7 +54,12 @@ function bridge(frameId: string, paths: string[], nested: boolean): void {
   const elements = ["datum-form", "datum-form-builder"];
   const dispatch = EventTarget.prototype.dispatchEvent;
   EventTarget.prototype.dispatchEvent = function (event: Event): boolean {
-    if (event.type.startsWith("datum-") && this instanceof Element && (elements.includes(this.localName) || (event.bubbles && event.composed && this.getRootNode() instanceof ShadowRoot))) {
+    if (
+      event.type.startsWith("datum-") &&
+      this instanceof Element &&
+      (elements.includes(this.localName) ||
+        (event.bubbles && event.composed && this.getRootNode() instanceof ShadowRoot))
+    ) {
       send({ kind: "event", type: event.type, detail: plain((event as CustomEvent).detail) });
     }
     return dispatch.call(this, event);
@@ -58,11 +73,16 @@ function bridge(frameId: string, paths: string[], nested: boolean): void {
     };
   }
   window.addEventListener("error", (event) => send({ kind: "console", level: "error", args: [event.message] }));
-  window.addEventListener("unhandledrejection", (event) => send({ kind: "console", level: "error", args: [String(event.reason)] }));
+  window.addEventListener("unhandledrejection", (event) =>
+    send({ kind: "console", level: "error", args: [String(event.reason)] })
+  );
 
   // Requests to the stand-in paths are answered by the docs page; the rest go out as they are.
   const realFetch = window.fetch.bind(window);
-  const waiting = new Map<number, (reply: { status: number; body: string | null; headers: Record<string, string>; fail: boolean }) => void>();
+  const waiting = new Map<
+    number,
+    (reply: { status: number; body: string | null; headers: Record<string, string>; fail: boolean }) => void
+  >();
   let next = 0;
   window.addEventListener("message", (event) => {
     const reply = event.data as { datumExampleReply?: string; id: number } | null;
@@ -93,7 +113,15 @@ function bridge(frameId: string, paths: string[], nested: boolean): void {
         if (reply.fail) reject(new TypeError("Failed to fetch"));
         else resolve(new Response(reply.body, { status: reply.status, headers: reply.headers }));
       });
-      send({ kind: "request", id, method: request.method, path: url.pathname + url.search, headers: Object.fromEntries(request.headers), body, bytes: textual ? undefined : sent });
+      send({
+        kind: "request",
+        id,
+        method: request.method,
+        path: url.pathname + url.search,
+        headers: Object.fromEntries(request.headers),
+        body,
+        bytes: textual ? undefined : sent
+      });
     });
   };
 
@@ -101,21 +129,26 @@ function bridge(frameId: string, paths: string[], nested: boolean): void {
   if (nested) return;
   // The builder's own full-window button can fill only this frame, so the docs page is told, and
   // gives the frame the whole window. The docs page can ask the builder to leave it again (Escape).
-  document.addEventListener("builder-full-window-change", (event) => send({ kind: "fullWindow", on: (event as CustomEvent<{ fullWindow: boolean }>).detail.fullWindow === true }));
+  document.addEventListener("builder-full-window-change", (event) =>
+    send({ kind: "fullWindow", on: (event as CustomEvent<{ fullWindow: boolean }>).detail.fullWindow === true })
+  );
   window.addEventListener("message", (event) => {
     const command = event.data as { datumExampleCommand?: string; fullWindow?: boolean } | null;
-    if (event.source !== docs || !command || command.datumExampleCommand !== frameId || command.fullWindow !== false) return;
+    if (event.source !== docs || !command || command.datumExampleCommand !== frameId || command.fullWindow !== false)
+      return;
     const builder = document.querySelector("datum-form-builder") as (Element & { fullWindow?: boolean }) | null;
     if (builder) builder.fullWindow = false;
   });
   window.addEventListener("DOMContentLoaded", () => {
-    const report = (): void => send({ kind: "height", height: Math.ceil(document.body.getBoundingClientRect().height) });
+    const report = (): void =>
+      send({ kind: "height", height: Math.ceil(document.body.getBoundingClientRect().height) });
     new ResizeObserver(report).observe(document.body);
     report();
   });
 }
 
-const FRAME_STYLE = "html { background: #ffffff; color-scheme: light; } body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }";
+const FRAME_STYLE =
+  "html { background: #ffffff; color-scheme: light; } body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; }";
 
 export interface FrameSource {
   /** The page as the reader would write it. */

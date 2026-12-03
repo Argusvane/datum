@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FORMULA_FUNCTION_TABLE } from "../form-engine/core/expressions/function-table.js";
-import {
-  kernelNumberCall,
-  kernelNumberHandles
-} from "../form-engine/rules/evaluator/functions-number.js";
+import { kernelNumberCall, kernelNumberHandles } from "../form-engine/rules/evaluator/functions-number.js";
 
 const cases: Array<[string, unknown[], unknown]> = [
   ["avg", [1, 2, 3], 2],
@@ -106,7 +103,10 @@ describe("number functions", () => {
 
   it("handles every number-group name in the table", () => {
     for (const row of FORMULA_FUNCTION_TABLE) {
-      if (row.group === "number" && !["sum", "min", "max", "abs", "round", "floor", "ceil", "count"].includes(row.name)) {
+      if (
+        row.group === "number" &&
+        !["sum", "min", "max", "abs", "round", "floor", "ceil", "count"].includes(row.name)
+      ) {
         expect(kernelNumberHandles(row.name), row.name).toBe(true);
       }
     }

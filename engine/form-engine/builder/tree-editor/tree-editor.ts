@@ -33,7 +33,10 @@ function stepOver(current: unknown, from: unknown, to: unknown): unknown {
   if (!isRecord(current) || !isRecord(was) || !isRecord(now)) {
     return structuredClone(to);
   }
-  const keys = [...Object.keys(now), ...Object.keys(current).filter((key) => !Object.prototype.hasOwnProperty.call(now, key))];
+  const keys = [
+    ...Object.keys(now),
+    ...Object.keys(current).filter((key) => !Object.prototype.hasOwnProperty.call(now, key))
+  ];
   // `fromEntries`: a key named `__proto__` is a key like any other.
   const out = Object.fromEntries(
     keys.flatMap((key) => {
@@ -46,7 +49,9 @@ function stepOver(current: unknown, from: unknown, to: unknown): unknown {
 }
 
 /** A private deep copy of a children map, so the tree's own edits never reach what a step puts back. */
-function copyChildren(children: Record<string, ComponentNode[]> | undefined): Record<string, ComponentNode[]> | undefined {
+function copyChildren(
+  children: Record<string, ComponentNode[]> | undefined
+): Record<string, ComponentNode[]> | undefined {
   return children && structuredClone(children);
 }
 
@@ -152,7 +157,14 @@ export class RemoveComponentCommand implements BuilderCommand {
     const slot = [...(live.find(([id]) => id === slotId)?.[1] ?? [])];
     slot.splice(index, 0, structuredClone(node));
     // The slot keeps its place; one the node alone was in comes back last.
-    this.tree.replaceChildren(this.parentId, Object.fromEntries(live.some(([id]) => id === slotId) ? live.map(([id, group]) => [id, id === slotId ? slot : group]) : [...live, [slotId, slot]]));
+    this.tree.replaceChildren(
+      this.parentId,
+      Object.fromEntries(
+        live.some(([id]) => id === slotId)
+          ? live.map(([id, group]) => [id, id === slotId ? slot : group])
+          : [...live, [slotId, slot]]
+      )
+    );
   }
 }
 
@@ -209,7 +221,12 @@ export class MoveComponentCommand implements BuilderCommand {
     if (sameSlot && Math.max(0, Math.min(this.newIndex, existingCount)) !== location.index) {
       kept = canReorderInSlot(newParent, this.newSlotId, this.resolveParentConstraints);
     } else if (!sameSlot && oldParent) {
-      kept = canLeaveSlot(oldParent, location.slotId, this.tree.childrenOf(location.parentId, location.slotId).length, this.resolveParentConstraints);
+      kept = canLeaveSlot(
+        oldParent,
+        location.slotId,
+        this.tree.childrenOf(location.parentId, location.slotId).length,
+        this.resolveParentConstraints
+      );
     }
     if (!kept.ok) {
       throw new Error(kept.reason);
@@ -256,13 +273,18 @@ export class SetPropertyCommand extends ComponentCommand implements BuilderComma
     // Setting a path makes an object at its first step that is not one, which an undo takes away again.
     const parts = this.propertyPath.split(".").filter(Boolean);
     let depth = 1;
-    while (depth < parts.length && isObject(this.tree.getConfigurationValue(this.componentId, parts.slice(0, depth).join(".")))) {
+    while (
+      depth < parts.length &&
+      isObject(this.tree.getConfigurationValue(this.componentId, parts.slice(0, depth).join(".")))
+    ) {
       depth += 1;
     }
     // A write at or past a list's end lengthens the list, which taking the one entry back out
     // would not undo (it leaves a hole), so the whole list is what it replaces.
-    const holder = depth > 1 ? this.tree.getConfigurationValue(this.componentId, parts.slice(0, depth - 1).join(".")) : undefined;
-    const lengthens = Array.isArray(holder) && /^\d+$/.test(parts[depth - 1] ?? "") && Number(parts[depth - 1]) >= holder.length;
+    const holder =
+      depth > 1 ? this.tree.getConfigurationValue(this.componentId, parts.slice(0, depth - 1).join(".")) : undefined;
+    const lengthens =
+      Array.isArray(holder) && /^\d+$/.test(parts[depth - 1] ?? "") && Number(parts[depth - 1]) >= holder.length;
     const path = parts.slice(0, lengthens ? depth - 1 : depth).join(".");
     this.previous = { path, value: structuredClone(this.tree.getConfigurationValue(this.componentId, path)) };
     this.tree.setConfigurationValue(this.componentId, this.propertyPath, structuredClone(this.nextValue));
@@ -359,11 +381,7 @@ export class ReplaceConfigurationCommand extends ComponentCommand implements Bui
   private ran = false;
   private readonly nextConfiguration: unknown;
 
-  constructor(
-    tree: ComponentTree,
-    componentId: string,
-    nextConfiguration: unknown
-  ) {
+  constructor(tree: ComponentTree, componentId: string, nextConfiguration: unknown) {
     super(tree, componentId);
     // Its own copy: a caller editing the object it passed never changes what a redo applies.
     this.nextConfiguration = structuredClone(nextConfiguration);
@@ -379,7 +397,10 @@ export class ReplaceConfigurationCommand extends ComponentCommand implements Bui
   }
 
   public undo(): void {
-    this.tree.replaceConfiguration(this.componentId, stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousValue));
+    this.tree.replaceConfiguration(
+      this.componentId,
+      stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousValue)
+    );
   }
 }
 
@@ -389,11 +410,7 @@ export class SetRulesCommand extends ComponentCommand implements BuilderCommand 
   private previousValue: ComponentRules | undefined;
   private readonly nextRules: ComponentRules | undefined;
 
-  constructor(
-    tree: ComponentTree,
-    componentId: string,
-    nextRules: ComponentRules | undefined
-  ) {
+  constructor(tree: ComponentTree, componentId: string, nextRules: ComponentRules | undefined) {
     super(tree, componentId);
     this.nextRules = structuredClone(nextRules);
   }
@@ -443,13 +460,25 @@ export class EditComponentCommand extends ComponentCommand implements BuilderCom
       this.previousRules = rules;
       this.ran = true;
     }
-    this.tree.replaceConfiguration(this.componentId, stepOver(configuration, this.previousConfiguration, this.nextConfiguration));
-    this.tree.setRules(this.componentId, stepOver(rules, this.previousRules, this.nextRules) as ComponentRules | undefined);
+    this.tree.replaceConfiguration(
+      this.componentId,
+      stepOver(configuration, this.previousConfiguration, this.nextConfiguration)
+    );
+    this.tree.setRules(
+      this.componentId,
+      stepOver(rules, this.previousRules, this.nextRules) as ComponentRules | undefined
+    );
   }
 
   public undo(): void {
-    this.tree.replaceConfiguration(this.componentId, stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousConfiguration));
-    this.tree.setRules(this.componentId, stepOver(this.tree.getRules(this.componentId), this.nextRules, this.previousRules) as ComponentRules | undefined);
+    this.tree.replaceConfiguration(
+      this.componentId,
+      stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousConfiguration)
+    );
+    this.tree.setRules(
+      this.componentId,
+      stepOver(this.tree.getRules(this.componentId), this.nextRules, this.previousRules) as ComponentRules | undefined
+    );
   }
 }
 
@@ -644,9 +673,7 @@ export class TreeEditor {
   }
 
   public replaceConfiguration(componentId: string, configuration: unknown): void {
-    this.execute(
-      new ReplaceConfigurationCommand(this.componentTree(), componentId, configuration)
-    );
+    this.execute(new ReplaceConfigurationCommand(this.componentTree(), componentId, configuration));
   }
 
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
@@ -654,14 +681,8 @@ export class TreeEditor {
   }
 
   /** Configuration + rules in one undoable step. See {@link EditComponentCommand}. */
-  public editComponent(
-    componentId: string,
-    configuration: unknown,
-    rules: ComponentRules | undefined
-  ): void {
-    this.execute(
-      new EditComponentCommand(this.componentTree(), componentId, configuration, rules)
-    );
+  public editComponent(componentId: string, configuration: unknown, rules: ComponentRules | undefined): void {
+    this.execute(new EditComponentCommand(this.componentTree(), componentId, configuration, rules));
   }
 }
 
@@ -683,30 +704,13 @@ export class RegistryBackedTreeEditor extends TreeEditor {
     return this.resolveParentConstraints;
   }
 
-  public add(
-    component: ComponentNode,
-    parentId: string,
-    slotId: string,
-    index?: number
-  ): void {
+  public add(component: ComponentNode, parentId: string, slotId: string, index?: number): void {
     this.execute(
-      new AddComponentCommand(
-        this.componentTree(),
-        component,
-        parentId,
-        slotId,
-        index,
-        this.resolveParentConstraints
-      )
+      new AddComponentCommand(this.componentTree(), component, parentId, slotId, index, this.resolveParentConstraints)
     );
   }
 
-  public move(
-    componentId: string,
-    newParentId: string,
-    newSlotId: string,
-    newIndex: number
-  ): void {
+  public move(componentId: string, newParentId: string, newSlotId: string, newIndex: number): void {
     this.execute(
       new MoveComponentCommand(
         this.componentTree(),

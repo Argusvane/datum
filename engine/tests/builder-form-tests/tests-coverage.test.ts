@@ -15,8 +15,14 @@ import { FORM_TESTS_FIXTURE, fixtureWithTests } from "../form-tests/fixtures/for
 
 const SIGNATURES = formulaFunctionSignatures();
 
-function entriesOf(sources: ReadonlyArray<[string, string]>, form: FormDefinition = FORM_TESTS_FIXTURE): TestsEntryModel[] {
-  const definition = { ...form, tests: { scenarios: sources.map(([id, source]) => ({ id, source })) } } as FormDefinition;
+function entriesOf(
+  sources: ReadonlyArray<[string, string]>,
+  form: FormDefinition = FORM_TESTS_FIXTURE
+): TestsEntryModel[] {
+  const definition = {
+    ...form,
+    tests: { scenarios: sources.map(([id, source]) => ({ id, source })) }
+  } as FormDefinition;
   const runner = createTestsRunner({ definition: () => definition, root: () => definition.root });
   return runner.parse(definition.tests);
 }
@@ -49,11 +55,16 @@ describe("testsPinsOf", () => {
   it("counts a scenario that has not run, and one that skips itself: a pin says what the author meant to check", () => {
     const entries = entriesOf([["a", 'test "later"\n  skip "not ready"\n  expect phone visible']]);
     expect(entries[0]!.status).toBe("unrun");
-    expect(testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get(PHONE)).toEqual([{ id: "a", name: "later" }]);
+    expect(testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get(PHONE)).toEqual([
+      { id: "a", name: "later" }
+    ]);
   });
 
   it("counts a failed or errored result as well; the status is not looked at", () => {
-    const entries = entriesOf([["a", 'test "t"\n  expect phone visible']]).map((entry) => ({ ...entry, status: "error" as const }));
+    const entries = entriesOf([["a", 'test "t"\n  expect phone visible']]).map((entry) => ({
+      ...entry,
+      status: "error" as const
+    }));
     expect(testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get(PHONE)).toHaveLength(1);
   });
 
@@ -63,7 +74,9 @@ describe("testsPinsOf", () => {
       ["ok", 'test "fine"\n  expect phone visible']
     ]);
     expect(entries[0]!.scenario).toBeUndefined();
-    expect(testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get(PHONE)).toEqual([{ id: "ok", name: "fine" }]);
+    expect(testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get(PHONE)).toEqual([
+      { id: "ok", name: "fine" }
+    ]);
   });
 
   it("tells two entries of one name apart: the later is reported duplicateName and still pins", () => {
@@ -89,8 +102,12 @@ describe("testsPinsOf", () => {
       }
     } as FormDefinition["root"];
     const entries = entriesOf([["a", 'test "fresh"\n  expect fresh visible']]);
-    expect(testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get("form:fresh:visibleWhen")).toBeUndefined();
-    expect(testsPinsOf(root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get("form:fresh:visibleWhen")).toEqual([{ id: "a", name: "fresh" }]);
+    expect(
+      testsPinsOf(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get("form:fresh:visibleWhen")
+    ).toBeUndefined();
+    expect(testsPinsOf(root, FORM_TESTS_FIXTURE, entries, SIGNATURES).get("form:fresh:visibleWhen")).toEqual([
+      { id: "a", name: "fresh" }
+    ]);
   });
 
   it("pins the journey rules by the journey the scenario runs", () => {
@@ -122,7 +139,12 @@ describe("untestedRules", () => {
   it("leaves out the kinds the language cannot read (a start value, an option filter)", () => {
     const form = {
       ...FORM_TESTS_FIXTURE,
-      root: { ...FORM_TESTS_FIXTURE.root, children: { content: [{ id: "q", type: "text", configuration: { label: "Q" }, rules: { defaultValue: "start" } }] } }
+      root: {
+        ...FORM_TESTS_FIXTURE.root,
+        children: {
+          content: [{ id: "q", type: "text", configuration: { label: "Q" }, rules: { defaultValue: "start" } }]
+        }
+      }
     } as FormDefinition;
     expect(buildLogicModel(form.root, { definition: form }).rules.some((rule) => rule.kind === "default")).toBe(true);
     expect(untestedRules(form.root, form, [], SIGNATURES).rules.some((rule) => rule.kind === "default")).toBe(false);
@@ -142,7 +164,10 @@ describe("untestedRules", () => {
   });
 
   it("finds the fixture's own scenarios pinning some of its rules, and leaving others", () => {
-    const entries = createTestsRunner({ definition: () => FORM_TESTS_FIXTURE, root: () => FORM_TESTS_FIXTURE.root }).parse(fixtureWithTests("main").tests);
+    const entries = createTestsRunner({
+      definition: () => FORM_TESTS_FIXTURE,
+      root: () => FORM_TESTS_FIXTURE.root
+    }).parse(fixtureWithTests("main").tests);
     const view = untestedRules(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE, entries, SIGNATURES);
     expect(view.tested).toBeGreaterThan(0);
     expect(view.tested + view.untested).toBe(view.rules.length);

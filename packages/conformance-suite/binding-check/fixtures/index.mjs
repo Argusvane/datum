@@ -17,4 +17,26 @@ import kinds from "./kinds.mjs";
 import advice from "./advice.mjs";
 import pending from "./pending.mjs";
 import canvas from "./canvas.mjs";
-export const FIXTURES = Object.fromEntries([text, textarea, select, radio, checkboxes, date, fieldset, errors, modes, tabs, grid, journey, i18n, caps, hooks, kinds, advice, pending, canvas].map((fixture) => [fixture.id, fixture]));
+export const FIXTURES = Object.fromEntries(
+  [
+    text,
+    textarea,
+    select,
+    radio,
+    checkboxes,
+    date,
+    fieldset,
+    errors,
+    modes,
+    tabs,
+    grid,
+    journey,
+    i18n,
+    caps,
+    hooks,
+    kinds,
+    advice,
+    pending,
+    canvas
+  ].map((fixture) => [fixture.id, fixture])
+);

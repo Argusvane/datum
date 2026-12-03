@@ -28,7 +28,9 @@ export function filesUnder(dir, base = dir) {
  * third-party code with no licence text, so the browser section refuses a dist that lacks one.
  */
 export const BROWSER_LICENCE_FILES = [
-  ...["datum-form", "datum-builder", "datum-pdf", "datum-pdf-pages", "datum-wasm", "datum-pdf-program"].map((bundle) => `${bundle}.LICENSE.txt`),
+  ...["datum-form", "datum-builder", "datum-pdf", "datum-pdf-pages", "datum-wasm", "datum-pdf-program"].map(
+    (bundle) => `${bundle}.LICENSE.txt`
+  ),
   "fonts/LICENSE",
   "pdfjs/LICENSE"
 ];
@@ -42,28 +44,44 @@ export const SECTIONS = ["browser", "bindings", "runtime", "python", "maven", "t
  * out unless `sourceMaps`, which needs a dist built with DATUM_SOURCE_MAPS=1.
  */
 export function browserSection({ dist, pluginsDir, sourceMaps = false }) {
-  for (const file of ["datum-form.js", "datum-builder.js", "datum-wasm.js", "datum-pdf.js", "datum-sandbox-program.js", "datum-pdf-program.js"]) {
-    if (!existsSync(join(dist, file))) throw new Error(`${file} is missing from packages/datum/dist: run \`npm run datum:build\``);
+  for (const file of [
+    "datum-form.js",
+    "datum-builder.js",
+    "datum-wasm.js",
+    "datum-pdf.js",
+    "datum-sandbox-program.js",
+    "datum-pdf-program.js"
+  ]) {
+    if (!existsSync(join(dist, file)))
+      throw new Error(`${file} is missing from packages/datum/dist: run \`npm run datum:build\``);
   }
   for (const file of BROWSER_LICENCE_FILES) {
-    if (!existsSync(join(dist, file))) throw new Error(`${file} is missing from packages/datum/dist: run \`npm run datum:build\``);
+    if (!existsSync(join(dist, file)))
+      throw new Error(`${file} is missing from packages/datum/dist: run \`npm run datum:build\``);
   }
-  const wanted = (path) => !path.startsWith("types/") && !path.endsWith(".d.ts") && (sourceMaps || !path.endsWith(".map"));
+  const wanted = (path) =>
+    !path.startsWith("types/") && !path.endsWith(".d.ts") && (sourceMaps || !path.endsWith(".map"));
   // A default build leaves no maps in dist (packages/datum/scripts/strip-source-maps.mjs): asked
   // for maps from such a folder, the bundle would carry none and say it did.
   if (sourceMaps && !filesUnder(dist).some((path) => path.endsWith(".map"))) {
-    throw new Error("--source-maps: packages/datum/dist has no source maps, since a default build removes them; run `DATUM_SOURCE_MAPS=1 npm run datum:build` first");
+    throw new Error(
+      "--source-maps: packages/datum/dist has no source maps, since a default build removes them; run `DATUM_SOURCE_MAPS=1 npm run datum:build` first"
+    );
   }
-  const files = filesUnder(dist).filter(wanted).map((path) => ({ to: `browser/${path}`, from: join(dist, path) }));
+  const files = filesUnder(dist)
+    .filter(wanted)
+    .map((path) => ({ to: `browser/${path}`, from: join(dist, path) }));
   const plugins = [];
   for (const name of existsSync(pluginsDir) ? readdirSync(pluginsDir).sort() : []) {
     const pluginDist = join(pluginsDir, name, "dist");
     if (!existsSync(join(pluginsDir, name, "package.json"))) continue;
     if (!existsSync(pluginDist)) throw new Error(`plugins/${name} is not built: run \`npm run plugins:build\``);
     // A plugin's own licence file (`<bundle>.LICENSE.txt`) and the licence texts of the packages it carries ride with its bundle.
-    if (!filesUnder(pluginDist).some((path) => path.endsWith(".LICENSE.txt"))) throw new Error(`plugins/${name} has no <bundle>.LICENSE.txt in its dist: run \`npm run plugins:build\``);
+    if (!filesUnder(pluginDist).some((path) => path.endsWith(".LICENSE.txt")))
+      throw new Error(`plugins/${name} has no <bundle>.LICENSE.txt in its dist: run \`npm run plugins:build\``);
     plugins.push(name);
-    for (const path of filesUnder(pluginDist).filter(wanted)) files.push({ to: `browser/plugins/${name}/${path}`, from: join(pluginDist, path) });
+    for (const path of filesUnder(pluginDist).filter(wanted))
+      files.push({ to: `browser/plugins/${name}/${path}`, from: join(pluginDist, path) });
   }
   return { files, facts: { plugins } };
 }
@@ -72,7 +90,15 @@ export function browserSection({ dist, pluginsDir, sourceMaps = false }) {
 export function bindingsSection({ packsDir, manifest }) {
   const files = filesUnder(packsDir).map((path) => ({ to: `bindings/${path}`, from: join(packsDir, path) }));
   const packs = Object.fromEntries(
-    Object.entries(manifest).map(([id, entry]) => [id, { designSystem: entry.designSystem, release: entry.release, answeredFromThePack: entry.localized.length, takenOut: entry.dropped.length }])
+    Object.entries(manifest).map(([id, entry]) => [
+      id,
+      {
+        designSystem: entry.designSystem,
+        release: entry.release,
+        answeredFromThePack: entry.localized.length,
+        takenOut: entry.dropped.length
+      }
+    ])
   );
   return { files, facts: { packs } };
 }
@@ -86,12 +112,18 @@ export function runtimeSection({ wasmFile, pinFile, pins }) {
   const [first, ...rest] = pins;
   for (const pin of rest) {
     if (pin.sha256 !== first.sha256 || pin.version !== first.version) {
-      throw new Error(`the hosts pin different QuickJS runtimes (${first.name}: ${first.version} ${first.sha256.slice(0, 12)}; ${pin.name}: ${pin.version} ${pin.sha256.slice(0, 12)}): run \`node integrations/shared/scripts/pin-runtime.mjs --target all v<version>\``);
+      throw new Error(
+        `the hosts pin different QuickJS runtimes (${first.name}: ${first.version} ${first.sha256.slice(0, 12)}; ${pin.name}: ${pin.version} ${pin.sha256.slice(0, 12)}): run \`node integrations/shared/scripts/pin-runtime.mjs --target all v<version>\``
+      );
     }
   }
-  if (!existsSync(wasmFile)) throw new Error(`${wasmFile} does not exist: run \`npm run fastapi:assets\` (it fetches the pinned qjs-wasi.wasm), or pass --qjs-wasm-file`);
+  if (!existsSync(wasmFile))
+    throw new Error(
+      `${wasmFile} does not exist: run \`npm run fastapi:assets\` (it fetches the pinned qjs-wasi.wasm), or pass --qjs-wasm-file`
+    );
   const actual = sha256Of(wasmFile);
-  if (actual !== first.sha256) throw new Error(`${wasmFile} is not the pinned qjs-wasi.wasm (sha256 ${actual}, the pin is ${first.sha256})`);
+  if (actual !== first.sha256)
+    throw new Error(`${wasmFile} is not the pinned qjs-wasi.wasm (sha256 ${actual}, the pin is ${first.sha256})`);
   return {
     files: [
       { to: "runtime/qjs-wasi.wasm", from: wasmFile },
@@ -116,11 +148,14 @@ export function pythonSection({ releaseDir, version, abis, requirementsFile }) {
   const fix = `Run \`npm run fastapi:assets\`, then \`npm run fastapi:release -- --version ${version} --dry-run\` (or pass --build).`;
   if (!existsSync(join(releaseDir, "release.json"))) throw new Error(`${releaseDir} has no release.json. ${fix}`);
   const release = readJson(join(releaseDir, "release.json"));
-  if (release.version !== version) throw new Error(`${releaseDir}/release.json is version ${release.version}, not ${version}. ${fix}`);
+  if (release.version !== version)
+    throw new Error(`${releaseDir}/release.json is version ${release.version}, not ${version}. ${fix}`);
   const problem = abiProblem("The FastAPI release", release, abis, fix);
   if (problem) throw new Error(problem);
   const files = [];
-  for (const line of readFileSync(join(releaseDir, "SHA256SUMS"), "utf8").split("\n").filter((entry) => entry.trim() !== "")) {
+  for (const line of readFileSync(join(releaseDir, "SHA256SUMS"), "utf8")
+    .split("\n")
+    .filter((entry) => entry.trim() !== "")) {
     const [sum, name] = line.split(/\s+/);
     const from = join(releaseDir, name);
     if (!existsSync(from)) throw new Error(`${releaseDir} lists ${name} in SHA256SUMS and does not hold it. ${fix}`);
@@ -128,7 +163,15 @@ export function pythonSection({ releaseDir, version, abis, requirementsFile }) {
     files.push({ to: `python/${name}`, from });
   }
   if (requirementsFile) files.push({ to: "python/requirements-third-party.txt", from: requirementsFile });
-  return { files, facts: { version: release.version, commit: release.commit, buildId: release.buildId, distributions: release.distributions.map((entry) => entry.name) } };
+  return {
+    files,
+    facts: {
+      version: release.version,
+      commit: release.commit,
+      buildId: release.buildId,
+      distributions: release.distributions.map((entry) => entry.name)
+    }
+  };
 }
 
 /**
@@ -142,7 +185,8 @@ export function mavenSection({ jvmDir, releaseDir, version, abis, checksum }) {
   const fix = `Run \`npm run jvm:release -- --version ${version} --dry-run\` (or pass --build).`;
   if (!existsSync(join(releaseDir, "release.json"))) throw new Error(`${releaseDir} has no release.json. ${fix}`);
   const release = readJson(join(releaseDir, "release.json"));
-  if (release.version !== version) throw new Error(`${releaseDir}/release.json is version ${release.version}, not ${version}. ${fix}`);
+  if (release.version !== version)
+    throw new Error(`${releaseDir}/release.json is version ${release.version}, not ${version}. ${fix}`);
   const problem = abiProblem("The JVM release", release, abis, fix);
   if (problem) throw new Error(problem);
   const group = release.groupId.split(".").join("/");
@@ -150,19 +194,33 @@ export function mavenSection({ jvmDir, releaseDir, version, abis, checksum }) {
   for (const artifact of release.artifacts) {
     for (const file of artifact.files) {
       const from = join(jvmDir, file.file);
-      if (!existsSync(from)) throw new Error(`${file.file} of the JVM release is no longer under integrations/jvm. ${fix}`);
-      if (sha256Of(from) !== file.sha256) throw new Error(`integrations/jvm/${file.file} changed since the release recorded it (it was rebuilt). ${fix}`);
+      if (!existsSync(from))
+        throw new Error(`${file.file} of the JVM release is no longer under integrations/jvm. ${fix}`);
+      if (sha256Of(from) !== file.sha256)
+        throw new Error(`integrations/jvm/${file.file} changed since the release recorded it (it was rebuilt). ${fix}`);
       const to = `maven/${group}/${artifact.artifactId}/${version}/${file.deployedAs ?? basename(file.file)}`;
       files.push({ to, from });
       if (checksum) files.push({ to: `${to}.sha1`, from: checksum(to, `${sha1Of(from)}\n`) });
     }
   }
-  return { files, facts: { version: release.version, groupId: release.groupId, commit: release.source, buildId: release.assetsBuildId, artifacts: release.artifacts.map((artifact) => artifact.artifactId) } };
+  return {
+    files,
+    facts: {
+      version: release.version,
+      groupId: release.groupId,
+      commit: release.source,
+      buildId: release.assetsBuildId,
+      artifacts: release.artifacts.map((artifact) => artifact.artifactId)
+    }
+  };
 }
 
 /** tools/: the npm tarballs given (`[{ file, name }]`), such as the conformance suite with its host and binding checks. */
 export function toolsSection({ tarballs }) {
-  return { files: tarballs.map((entry) => ({ to: `tools/${basename(entry.file)}`, from: entry.file })), facts: { packages: tarballs.map((entry) => entry.name) } };
+  return {
+    files: tarballs.map((entry) => ({ to: `tools/${basename(entry.file)}`, from: entry.file })),
+    facts: { packages: tarballs.map((entry) => entry.name) }
+  };
 }
 
 /** The `files` list of a manifest: every bundle file with its size and sha256, sorted by path. */
@@ -214,7 +272,10 @@ export function readmeText({ version, commit, dirty, abis, sections, skipped, ha
       "",
       "| Pack | Design system | Release | Answered from the pack | Taken out |",
       "| --- | --- | --- | --- | --- |",
-      ...Object.entries(packs).map(([id, pack]) => `| \`${id}\` | ${pack.designSystem} | ${pack.release} | ${pack.answeredFromThePack} | ${pack.takenOut} |`),
+      ...Object.entries(packs).map(
+        ([id, pack]) =>
+          `| \`${id}\` | ${pack.designSystem} | ${pack.release} | ${pack.answeredFromThePack} | ${pack.takenOut} |`
+      ),
       ""
     );
     if (partial.length > 0) {
@@ -280,8 +341,13 @@ export function readmeText({ version, commit, dirty, abis, sections, skipped, ha
     "npm run offline:check -- --url https://forms.internal.example/your-page",
     "```",
     "",
-    hasGuide ? "`AIR-GAPPED.md` is the deployment guide: the content security policy, the timestamp and revocation settings, and what each host needs." : "",
+    hasGuide
+      ? "`AIR-GAPPED.md` is the deployment guide: the content security policy, the timestamp and revocation settings, and what each host needs."
+      : "",
     "`LICENSE` and `THIRD_PARTY_NOTICES.md` cover Datum and what its bundles include; each bundle in `browser/` has a `<bundle>.LICENSE.txt` beside it naming the third-party packages it carries, and each design system's files carry a `NOTICE.txt` beside them."
   );
-  return `${lines.filter((line, index, all) => !(line === "" && all[index - 1] === "")).join("\n").trimEnd()}\n`;
+  return `${lines
+    .filter((line, index, all) => !(line === "" && all[index - 1] === ""))
+    .join("\n")
+    .trimEnd()}\n`;
 }

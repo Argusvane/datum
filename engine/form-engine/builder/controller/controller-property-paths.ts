@@ -45,7 +45,9 @@ export const UNSET_WHEN_EMPTY: ReadonlySet<string> = new Set(["chrome.frame", "a
  * carries the choice an author made. What a hidden answer does (`hiddenValueBehavior`) leaves it
  * out of the submission unless the component says otherwise (`defaultHiddenValueBehaviorFor`).
  */
-export const UNSET_WHEN_DEFAULT: Readonly<Record<string, (configuration: unknown) => unknown>> = { hiddenValueBehavior: defaultHiddenValueBehaviorFor };
+export const UNSET_WHEN_DEFAULT: Readonly<Record<string, (configuration: unknown) => unknown>> = {
+  hiddenValueBehavior: defaultHiddenValueBehaviorFor
+};
 
 /**
  * Removes the key at `path`, then every object on the way that it leaves with nothing in it
@@ -98,8 +100,7 @@ export function setNestedValue(target: Record<string, unknown>, path: string, va
       }
     }
     cursor = (index !== undefined ? (cursor as unknown[])[index] : (cursor as Record<string, unknown>)[part]) as
-      | Record<string, unknown>
-      | unknown[];
+      Record<string, unknown> | unknown[];
   }
   if (Array.isArray(cursor)) {
     assertListSegment(cursor, last, path);

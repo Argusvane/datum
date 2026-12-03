@@ -25,10 +25,14 @@ vi.mock("../src/pdf-loader.js", async (original) => {
     loadPdfSupport: () => {
       loads.pdf += 1;
       return loads.pdfFails
-        ? Promise.reject(new (class extends Error {
-            public override name = "ChunkLoadError";
-            public cause = new TypeError("Failed to fetch dynamically imported module");
-          })("The PDF module (http://localhost/datum-pdf.js) could not be loaded: Failed to fetch dynamically imported module"))
+        ? Promise.reject(
+            new (class extends Error {
+              public override name = "ChunkLoadError";
+              public cause = new TypeError("Failed to fetch dynamically imported module");
+            })(
+              "The PDF module (http://localhost/datum-pdf.js) could not be loaded: Failed to fetch dynamically imported module"
+            )
+          )
         : new Promise(() => undefined);
     }
   };
@@ -73,7 +77,11 @@ function plainDefinition(): FormDefinition {
   return { ...sample, root: { ...sample.root, children: { content } } };
 }
 
-function mount(attributes: Record<string, string>, setup?: (element: DatumFormElement) => void, definition: FormDefinition = plainDefinition()) {
+function mount(
+  attributes: Record<string, string>,
+  setup?: (element: DatumFormElement) => void,
+  definition: FormDefinition = plainDefinition()
+) {
   const element = document.createElement("datum-form") as DatumFormElement;
   const errors: Array<{ message: string; cause?: unknown }> = [];
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail));
@@ -93,7 +101,9 @@ async function painted(element: DatumFormElement): Promise<ShadowRoot> {
 
 /** The `[<tag>] Ignoring ...: the features list does not include ...` warnings the element logged. */
 function ignoredWarnings(warn: { mock: { calls: ReadonlyArray<ReadonlyArray<unknown>> } }): string[] {
-  return warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("Ignoring ") && line.includes("the features list does not include"));
+  return warn.mock.calls
+    .map((call) => String(call[0]))
+    .filter((line) => line.includes("Ignoring ") && line.includes("the features list does not include"));
 }
 
 function journeyForm(): FormDefinition {
@@ -153,13 +163,17 @@ describe("parseFormFeatures", () => {
     expect(parseFormFeatures("all -drafts").features).toEqual(allButDrafts);
     expect(parseFormFeatures("-drafts").features).toEqual(allButDrafts);
     expect(parseFormFeatures("-Drafts, all").features).toEqual(allButDrafts);
-    expect(parseFormFeatures(["-drafts", "-pdf"]).features).toEqual(allButDrafts.filter((feature) => feature !== "pdf"));
+    expect(parseFormFeatures(["-drafts", "-pdf"]).features).toEqual(
+      allButDrafts.filter((feature) => feature !== "pdf")
+    );
     expect(parseFormFeatures("minimal pdf drafts -drafts").features).toEqual(["pdf"]);
     expect(parseFormFeatures("-drafts").unknown).toEqual([]);
     // Exclusions alone start from all, which never holds the opt-in agent.
     expect(parseFormFeatures("-drafts").features).not.toContain("agent");
     expect(parseFormFeatures("-drafts agent").features).toEqual(["agent"]);
-    expect(parseFormFeatures("all agent -agent").features).toEqual(FORM_FEATURES.filter((feature) => feature !== "agent"));
+    expect(parseFormFeatures("all agent -agent").features).toEqual(
+      FORM_FEATURES.filter((feature) => feature !== "agent")
+    );
   });
 
   it("never widens on a mistyped exclusion: the list then starts from nothing, and the word is returned", () => {
@@ -243,12 +257,16 @@ describe("<datum-form features>: journeys", () => {
     const { element } = mount({ features: "minimal", debug: "" }, undefined, journeyForm());
     await painted(element);
     await tick(60);
-    expect(log.mock.calls.map((call) => String(call[0])).filter((line) => /journey/i.test(line) && !line.includes("features list"))).toEqual([]);
+    expect(
+      log.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => /journey/i.test(line) && !line.includes("features list"))
+    ).toEqual([]);
   });
 });
 
 describe("<datum-form features>: pdf", () => {
-  it("left out, pdf=\"auto\" is ignored: the module is never requested, the methods reject, pdfLayouts() is empty", async () => {
+  it('left out, pdf="auto" is ignored: the module is never requested, the methods reject, pdfLayouts() is empty', async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { element, errors } = mount({ features: "minimal", pdf: "auto" });
     await painted(element);
@@ -263,7 +281,12 @@ describe("<datum-form features>: pdf", () => {
   it("left out, a pdf button passes through to the page instead of being served", async () => {
     const { element } = mount({ features: "minimal", pdf: "auto" }, undefined, {
       ...sampleDefinition(),
-      root: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "make-pdf", type: "button", configuration: { label: "PDF", action: "pdf" } }] } }
+      root: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "make-pdf", type: "button", configuration: { label: "PDF", action: "pdf" } }] }
+      }
     });
     const root = await painted(element);
     const heard: string[] = [];
@@ -294,7 +317,10 @@ describe("<datum-form> when the renderer's PDF service chunk is missing", () => 
     const { element, errors } = mount({});
     await painted(element);
     element.pdfSupport = { provider: {}, fonts: [] } as never;
-    const missing = Object.assign(new Error("The PDF service (datum-form-pdf-service-*.js) could not be loaded: x"), { name: "ChunkLoadError", cause: new TypeError("x") });
+    const missing = Object.assign(new Error("The PDF service (datum-form-pdf-service-*.js) could not be loaded: x"), {
+      name: "ChunkLoadError",
+      cause: new TypeError("x")
+    });
     vi.spyOn(element.renderer!, "renderPdf").mockRejectedValue(missing);
     await expect(element.renderPdf()).rejects.toBe(missing);
     expect(errors.map((error) => error.message)).toEqual([missing.message]);
@@ -303,7 +329,7 @@ describe("<datum-form> when the renderer's PDF service chunk is missing", () => 
 });
 
 describe("<datum-form features>: wasm", () => {
-  it("left out, wasm=\"auto\" is ignored: the sandbox is never requested and a submit goes through without it", async () => {
+  it('left out, wasm="auto" is ignored: the sandbox is never requested and a submit goes through without it', async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const { element } = mount({ features: "minimal", wasm: "auto" }, (el) => {
       el.values = { fullName: "Ada" };
@@ -342,7 +368,11 @@ describe("<datum-form features>: server-validation", () => {
   });
 
   it("listed, validate-url asks for the validator chunk", async () => {
-    const { element } = mount({ features: "journeys server-validation", "validate-url": "/check" }, undefined, journeyForm());
+    const { element } = mount(
+      { features: "journeys server-validation", "validate-url": "/check" },
+      undefined,
+      journeyForm()
+    );
     await painted(element);
     await until(() => loads.validator >= 1);
   });
@@ -351,7 +381,16 @@ describe("<datum-form features>: server-validation", () => {
 describe("<datum-form features>: signing", () => {
   const provider = () => {
     const calls: string[] = [];
-    return { calls, provider: { id: "p", sign: async () => { calls.push("sign"); throw new Error("no key"); } } };
+    return {
+      calls,
+      provider: {
+        id: "p",
+        sign: async () => {
+          calls.push("sign");
+          throw new Error("no key");
+        }
+      }
+    };
   };
 
   it("left out, a signing provider and sign-with are ignored: the submit is accepted unsigned", async () => {
@@ -413,7 +452,14 @@ describe("<datum-form features>: drafts", () => {
   it("left out, the draft key and store are ignored: nothing is saved and the draft methods reject", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const saves: string[] = [];
-    const store = { save: async (draft: { id: string }) => void saves.push(draft.id), load: async () => { throw new Error("none"); }, list: async () => [], delete: async () => undefined };
+    const store = {
+      save: async (draft: { id: string }) => void saves.push(draft.id),
+      load: async () => {
+        throw new Error("none");
+      },
+      list: async () => [],
+      delete: async () => undefined
+    };
     const { element } = mount({ features: "minimal", draft: "k" }, (el) => {
       el.draftStore = store as never;
     });
@@ -432,7 +478,14 @@ describe("<datum-form features>: drafts", () => {
   it("taken out with -drafts, every other feature stays and the draft key is ignored", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const saves: string[] = [];
-    const store = { save: async (draft: { id: string }) => void saves.push(draft.id), load: async () => { throw new Error("none"); }, list: async () => [], delete: async () => undefined };
+    const store = {
+      save: async (draft: { id: string }) => void saves.push(draft.id),
+      load: async () => {
+        throw new Error("none");
+      },
+      list: async () => [],
+      delete: async () => undefined
+    };
     const { element, errors } = mount({ features: "-drafts", draft: "k" }, (el) => {
       el.draftStore = store as never;
     });
@@ -450,23 +503,32 @@ describe("<datum-form features>: drafts", () => {
 });
 
 describe("<datum-form features>: data-sources", () => {
-  const options = (root: ShadowRoot) => Array.from(root.querySelectorAll("select option")).map((option) => option.textContent);
+  const options = (root: ShadowRoot) =>
+    Array.from(root.querySelectorAll("select option")).map((option) => option.textContent);
 
   it("left out, the page's sources are ignored with one warning; listed, they fill the select", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const sources = { countries: [{ value: "CA", label: "Canada" }] };
-    const off = mount({ features: "minimal" }, (el) => {
-      el.dataSources = sources as never;
-    }, sampleDefinition());
+    const off = mount(
+      { features: "minimal" },
+      (el) => {
+        el.dataSources = sources as never;
+      },
+      sampleDefinition()
+    );
     const offRoot = await painted(off.element);
     await tick(60);
     expect(options(offRoot)).not.toContain("Canada");
     expect(ignoredWarnings(warn).filter((line) => line.includes('"data-sources"'))).toHaveLength(1);
 
-    const on = mount({ features: "data-sources" }, (el) => {
-      el.dataSources = sources as never;
-    }, sampleDefinition());
+    const on = mount(
+      { features: "data-sources" },
+      (el) => {
+        el.dataSources = sources as never;
+      },
+      sampleDefinition()
+    );
     const onRoot = await painted(on.element);
     await until(() => options(onRoot).includes("Canada"));
   });
@@ -498,10 +560,19 @@ describe("<datum-form features>: translations", () => {
 
   it("left out, a switcher in the host's chrome and one the form's author placed are dropped too", async () => {
     const authored = sampleDefinition();
-    authored.root = { ...authored.root, configuration: { ...(authored.root.configuration ?? {}), chrome: { header: [{ type: "language-switcher" }] } } };
-    const { element } = mount({ features: "minimal" }, (el) => {
-      el.chrome = { header: [{ type: "group", parts: [{ type: "language-switcher" }, { type: "form-title" }] }] } as never;
-    }, authored);
+    authored.root = {
+      ...authored.root,
+      configuration: { ...(authored.root.configuration ?? {}), chrome: { header: [{ type: "language-switcher" }] } }
+    };
+    const { element } = mount(
+      { features: "minimal" },
+      (el) => {
+        el.chrome = {
+          header: [{ type: "group", parts: [{ type: "language-switcher" }, { type: "form-title" }] }]
+        } as never;
+      },
+      authored
+    );
     const root = await painted(element);
     expect(root.querySelector("[data-locale-switch]")).toBeNull();
   });

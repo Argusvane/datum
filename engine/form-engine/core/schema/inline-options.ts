@@ -130,9 +130,7 @@ export interface InlineOptionsCapabilityOptions {
  * with an "Edit options…" button opening the options editor. Pair it with
  * `createDataSourceCapability()` on a type that can also take a data source.
  */
-export function createInlineOptionsCapability(
-  options: InlineOptionsCapabilityOptions = {}
-): CapabilityDefinition {
+export function createInlineOptionsCapability(options: InlineOptionsCapabilityOptions = {}): CapabilityDefinition {
   const propertyPath = options.propertyPath ?? INLINE_OPTIONS_PROPERTY;
   return {
     id: options.id ?? "inlineOptions",

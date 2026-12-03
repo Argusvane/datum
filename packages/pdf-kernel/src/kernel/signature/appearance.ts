@@ -4,7 +4,20 @@
  * PDF/A pass expects an appearance to be; or an empty appearance for an invisible signature.
  * The widget also gets `/TU` and `/Contents`, so a screen reader announces the signature.
  */
-import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFOperator, StandardFonts, degrees, drawRectangle, drawText, getDefaultSRGBProfile, rgb, type PDFFont } from "@cantoo/pdf-lib";
+import {
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFOperator,
+  StandardFonts,
+  degrees,
+  drawRectangle,
+  drawText,
+  getDefaultSRGBProfile,
+  rgb,
+  type PDFFont
+} from "@cantoo/pdf-lib";
 import * as fontkit from "fontkit";
 import { PdfKernelError, base64ToBytes, type PdfFontResource, type PdfWarning } from "@argusvane/datum-engine/render";
 import type { AcquiredField } from "./field.js";
@@ -25,13 +38,18 @@ const PADDING = 4;
 const DEFAULT_FONT_SIZE = 8;
 
 async function appearanceFont(pdf: PDFDocument, options: AppearanceOptions): Promise<PDFFont> {
-  const resource = (options.fontId !== undefined ? options.fonts.find((candidate) => candidate.id === options.fontId) : undefined) ?? options.fonts[0];
+  const resource =
+    (options.fontId !== undefined ? options.fonts.find((candidate) => candidate.id === options.fontId) : undefined) ??
+    options.fonts[0];
   if (resource) {
     pdf.registerFontkit(fontkit as unknown as Parameters<PDFDocument["registerFontkit"]>[0]);
     return pdf.embedFont(base64ToBytes(resource.data), { subset: true, customName: "DatumSignatureFont" });
   }
   if (options.strict) {
-    throw new PdfKernelError("font", "PDF/A needs every font embedded, and the signature request carries no font resource for the appearance; supply one.");
+    throw new PdfKernelError(
+      "font",
+      "PDF/A needs every font embedded, and the signature request carries no font resource for the appearance; supply one."
+    );
   }
   return pdf.embedFont(StandardFonts.Helvetica);
 }
@@ -72,12 +90,18 @@ function defaultRgb(pdf: PDFDocument, field: AcquiredField): PDFDict | undefined
 /** An `/AP /N` with nothing in it — an invisible signature, or one PDF/A can still accept. */
 export function emptyAppearance(pdf: PDFDocument, field: AcquiredField): void {
   const context = pdf.context;
-  const empty = context.register(context.formXObject([], { BBox: [0, 0, field.rect.width, field.rect.height], Resources: {} }));
+  const empty = context.register(
+    context.formXObject([], { BBox: [0, 0, field.rect.width, field.rect.height], Resources: {} })
+  );
   field.widgetDict.set(PDFName.of("AP"), context.obj({ N: empty }));
 }
 
 /** The block drawn into the widget's rectangle: a border, the first line a little larger, the rest under it. */
-export async function drawAppearance(pdf: PDFDocument, field: AcquiredField, options: AppearanceOptions): Promise<void> {
+export async function drawAppearance(
+  pdf: PDFDocument,
+  field: AcquiredField,
+  options: AppearanceOptions
+): Promise<void> {
   const { width, height } = field.rect;
   if (width <= 0 || height <= 0 || options.lines.length === 0) {
     emptyAppearance(pdf, field);
@@ -124,8 +148,13 @@ export async function drawAppearance(pdf: PDFDocument, field: AcquiredField, opt
     baseline -= lineSize * 1.3;
   });
   const colorSpace = options.declareRgb ? defaultRgb(pdf, field) : undefined;
-  const resources = context.obj({ Font: context.obj({ F1: font.ref }), ...(colorSpace ? { ColorSpace: colorSpace } : {}) });
-  const stream = context.register(context.formXObject(operators, { BBox: [0, 0, width, height], Resources: resources }));
+  const resources = context.obj({
+    Font: context.obj({ F1: font.ref }),
+    ...(colorSpace ? { ColorSpace: colorSpace } : {})
+  });
+  const stream = context.register(
+    context.formXObject(operators, { BBox: [0, 0, width, height], Resources: resources })
+  );
   field.widgetDict.set(PDFName.of("AP"), context.obj({ N: stream }));
   const spoken = options.lines.slice(0, 2).join(", ");
   field.widgetDict.set(PDFName.of("TU"), PDFHexString.fromText(spoken));

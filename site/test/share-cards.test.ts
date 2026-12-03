@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SHARE_CARD, SHARE_CARDS, SHARE_CARD_SIZE, resolveSiteUrl, shareCardTags, siteRecord } from "../share-cards";
+import {
+  DEFAULT_SHARE_CARD,
+  SHARE_CARDS,
+  SHARE_CARD_SIZE,
+  resolveSiteUrl,
+  shareCardTags,
+  siteRecord
+} from "../share-cards";
 
 const page = `<!doctype html><html><head>
   <title>Datum: partners</title>
@@ -17,7 +24,8 @@ const contentOf = (tags: ReturnType<typeof shareCardTags>, key: string): string 
 
 describe("link previews", () => {
   it("names Argusvane as the home page's publisher, and only there", () => {
-    const record = (tags: ReturnType<typeof shareCardTags>) => tags.find((tag) => tag.tag === "script" && tag.attrs?.type === "application/ld+json");
+    const record = (tags: ReturnType<typeof shareCardTags>) =>
+      tags.find((tag) => tag.tag === "script" && tag.attrs?.type === "application/ld+json");
     const home = record(shareCardTags(page, "index.html", "https://datum.example"));
     expect(JSON.parse(String(home?.children))).toEqual({
       "@context": "https://schema.org",
@@ -47,9 +55,14 @@ describe("link previews", () => {
   });
 
   it("names each page's own address as its canonical link, and has none without an address", () => {
-    const canonical = (tags: ReturnType<typeof shareCardTags>): string | undefined => tags.find((tag) => tag.tag === "link" && tag.attrs?.rel === "canonical")?.attrs?.href as string | undefined;
-    expect(canonical(shareCardTags(page, "partners.html", "https://datum.argusvane.com"))).toBe("https://datum.argusvane.com/partners.html");
-    expect(canonical(shareCardTags(page, "index.html", "https://datum.argusvane.com/"))).toBe("https://datum.argusvane.com/");
+    const canonical = (tags: ReturnType<typeof shareCardTags>): string | undefined =>
+      tags.find((tag) => tag.tag === "link" && tag.attrs?.rel === "canonical")?.attrs?.href as string | undefined;
+    expect(canonical(shareCardTags(page, "partners.html", "https://datum.argusvane.com"))).toBe(
+      "https://datum.argusvane.com/partners.html"
+    );
+    expect(canonical(shareCardTags(page, "index.html", "https://datum.argusvane.com/"))).toBe(
+      "https://datum.argusvane.com/"
+    );
     expect(canonical(shareCardTags(page, "index.html", undefined))).toBeUndefined();
   });
 
@@ -78,7 +91,10 @@ describe("link previews", () => {
       expect(existsSync(file), card.image).toBe(true);
       // A PNG's IHDR holds the width and height, big-endian, at bytes 16 and 20.
       const bytes = readFileSync(file);
-      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], card.image).toEqual([SHARE_CARD_SIZE.width, SHARE_CARD_SIZE.height]);
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], card.image).toEqual([
+        SHARE_CARD_SIZE.width,
+        SHARE_CARD_SIZE.height
+      ]);
     }
   });
 });

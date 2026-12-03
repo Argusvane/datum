@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { InProcessWasmHostAdapter, JsonWasmAbi, WasmValidationHost, createFieldConstraintsStage, type ComponentNode } from "@argusvane/datum-engine";
+import {
+  InProcessWasmHostAdapter,
+  JsonWasmAbi,
+  WasmValidationHost,
+  createFieldConstraintsStage,
+  type ComponentNode
+} from "@argusvane/datum-engine";
 
 import { QuickJsWasmHostAdapter, buildSandboxProgram } from "../src/index.js";
 
@@ -45,22 +51,41 @@ describe("QuickJS: a kinds-mapped type validates as its base", () => {
     const stage = createFieldConstraintsStage(root, { kinds: KINDS });
     try {
       for (const values of ANSWERS) {
-        const payload = abi.serializeContext({ formId: "f", values, locale: "en", form: root, kinds: KINDS }, WasmValidationHost.STRICT_POLICY);
+        const payload = abi.serializeContext(
+          { formId: "f", values, locale: "en", form: root, kinds: KINDS },
+          WasmValidationHost.STRICT_POLICY
+        );
         const sandboxed = await quickJs.run(payload);
         expect(sandboxed, JSON.stringify(values)).toBe(inProcess.run(payload));
         const outcome = abi.deserializeOutcome(sandboxed);
-        const client = (await stage.validate({ formId: "f", values, locale: "en" })) as { errors: Array<{ componentId?: string; code: string }> };
-        expect(outcome.errors.map((error) => `${error.componentId}:${error.code}`), JSON.stringify(values)).toEqual(
-          client.errors.map((error) => `${error.componentId}:${error.code}`)
-        );
+        const client = (await stage.validate({ formId: "f", values, locale: "en" })) as {
+          errors: Array<{ componentId?: string; code: string }>;
+        };
+        expect(
+          outcome.errors.map((error) => `${error.componentId}:${error.code}`),
+          JSON.stringify(values)
+        ).toEqual(client.errors.map((error) => `${error.componentId}:${error.code}`));
       }
       const refused = abi.deserializeOutcome(
-        await quickJs.run(abi.serializeContext({ formId: "f", values: { born: "2026-02-30", amount: "12 kg" }, locale: "en", form: root, kinds: KINDS }, WasmValidationHost.STRICT_POLICY))
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "f", values: { born: "2026-02-30", amount: "12 kg" }, locale: "en", form: root, kinds: KINDS },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
       );
-      expect(refused.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(["born:date", "amount:number"]);
+      expect(refused.errors.map((error) => `${error.componentId}:${error.code}`)).toEqual([
+        "born:date",
+        "amount:number"
+      ]);
       // Without the map the program has no idea what the types are, and checks neither.
       const unmapped = abi.deserializeOutcome(
-        await quickJs.run(abi.serializeContext({ formId: "f", values: { born: "2026-02-30", amount: "12 kg" }, locale: "en", form: root }, WasmValidationHost.STRICT_POLICY))
+        await quickJs.run(
+          abi.serializeContext(
+            { formId: "f", values: { born: "2026-02-30", amount: "12 kg" }, locale: "en", form: root },
+            WasmValidationHost.STRICT_POLICY
+          )
+        )
       );
       expect(unmapped.errors).toEqual([]);
     } finally {

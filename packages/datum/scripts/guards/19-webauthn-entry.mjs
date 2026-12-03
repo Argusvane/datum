@@ -13,7 +13,15 @@ const NAME = "datum-webauthn.js";
 const DOM_GLOBALS = ["document", "window", "customElements", "HTMLElement"];
 const SANDBOX = "__datum_register"; // the QuickJS sandbox program (check-bundles.mjs SANDBOX)
 const KERNEL = "PDFAcroForm"; // pdf-lib (check-bundles.mjs KERNEL)
-const EXPORTS = ["createWebAuthnSigningProvider", "verifyWebAuthnSubmission", "verifyAssertion", "verifyRegistration", "registerCredential", "requestAssertion", "WebAuthnError"];
+const EXPORTS = [
+  "createWebAuthnSigningProvider",
+  "verifyWebAuthnSubmission",
+  "verifyAssertion",
+  "verifyRegistration",
+  "registerCredential",
+  "requestAssertion",
+  "WebAuthnError"
+];
 
 // Measured 22.3 KB (the engine's ceremony and verifier code, with the SPKI reader behind the key-type
 // policy), plus 3 KB, rounded up.
@@ -24,17 +32,33 @@ export default function guard({ files, read, expect }) {
   if (!files.includes(NAME)) {
     return;
   }
-  expect(!files.some((file) => /^datum-webauthn-/.test(file)), "datum-webauthn.js has chunks beside it; the entry is one file (vite.config.ts codeSplitting: false)");
+  expect(
+    !files.some((file) => /^datum-webauthn-/.test(file)),
+    "datum-webauthn.js has chunks beside it; the entry is one file (vite.config.ts codeSplitting: false)"
+  );
   const text = read(NAME);
   expect(!/\bimport\s*\(/.test(text), "datum-webauthn.js imports a file at run time; the entry is one file");
-  expect(!/(?:from|import)\s*["'`]\.{0,2}\//.test(text), "datum-webauthn.js imports another file statically; the entry is one file");
+  expect(
+    !/(?:from|import)\s*["'`]\.{0,2}\//.test(text),
+    "datum-webauthn.js imports another file statically; the entry is one file"
+  );
   for (const global of DOM_GLOBALS) {
-    expect(!new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`).test(text), `datum-webauthn.js names the DOM global ${global}; the entry must load with no DOM`);
+    expect(
+      !new RegExp(`(?<![A-Za-z0-9_$."'])${global}(?![A-Za-z0-9_$"':])`).test(text),
+      `datum-webauthn.js names the DOM global ${global}; the entry must load with no DOM`
+    );
   }
   expect(!text.includes(SANDBOX), "datum-webauthn.js carries the validation sandbox; it is datum-wasm.js's alone");
   expect(!text.includes(KERNEL), "datum-webauthn.js carries the PDF kernel; it is datum-pdf.js's");
   const exported = /export\s*\{([^}]*)\}\s*;?\s*(?:\/\/# sourceMappingURL=\S+\s*)?$/.exec(text.trimEnd());
-  const names = new Set((exported?.[1] ?? "").split(",").map((part) => part.trim().split(/\s+as\s+/).pop()));
+  const names = new Set(
+    (exported?.[1] ?? "").split(",").map((part) =>
+      part
+        .trim()
+        .split(/\s+as\s+/)
+        .pop()
+    )
+  );
   for (const name of EXPORTS) {
     expect(names.has(name), `datum-webauthn.js does not export ${name}`);
   }

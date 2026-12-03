@@ -23,7 +23,10 @@ export const BEHAVIOUR_FIXTURES: Readonly<Record<string, CoverageFixture>> = {
   /** A required name, an email, a nickname, a tip and a submit button (async check and warnings by recipe). */
   checks: { source: source("COVERAGE_CHECKS_FORM"), definition: () => copy(COVERAGE_CHECKS_FORM) },
   /** The same form with `validateOn: "submit"`. */
-  "checks-submit": { source: source("COVERAGE_CHECKS_SUBMIT_FORM"), definition: () => copy(COVERAGE_CHECKS_SUBMIT_FORM) },
+  "checks-submit": {
+    source: source("COVERAGE_CHECKS_SUBMIT_FORM"),
+    definition: () => copy(COVERAGE_CHECKS_SUBMIT_FORM)
+  },
   /** A text and two choice fields fed by data sources (the `sources` recipe). */
   sources: { source: source("COVERAGE_SOURCES_FORM"), definition: () => copy(COVERAGE_SOURCES_FORM) },
   /** Fields read-only or disabled by their own configuration, beside a free one. */

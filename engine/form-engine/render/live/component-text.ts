@@ -25,7 +25,11 @@ const NO_TEXT: ComponentText = () => undefined;
  * default language), worded through `sources` (the definition's translations and the host's
  * catalog) for `locale`. Anything else at the property (a number, a list, an object) is no text.
  */
-export function componentTextOf(node: ComponentNode | undefined, locale: string, sources: TextSources | undefined): ComponentText {
+export function componentTextOf(
+  node: ComponentNode | undefined,
+  locale: string,
+  sources: TextSources | undefined
+): ComponentText {
   if (node === undefined || node === null || typeof node !== "object") {
     return NO_TEXT;
   }

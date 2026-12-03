@@ -8,7 +8,14 @@
  * component that has any, in tree order.
  */
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
-import { renameIdInRuleSource, renamePluckKeysInRuleSource, renameRowKeysInRuleSource, repointLeadingIds, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
+import {
+  renameIdInRuleSource,
+  renamePluckKeysInRuleSource,
+  renameRowKeysInRuleSource,
+  repointLeadingIds,
+  unparsedFormulaNaming,
+  type PluckKeyMove
+} from "../formula/rename.js";
 import { collectFormReferences, formNodeAt } from "./collect-form.js";
 
 /** Every component under `root` whose rules the index finds, in tree order, with its rules. */
@@ -35,7 +42,11 @@ export function ruleHolders(root: ComponentNode): Array<{ node: ComponentNode; r
  * not parse, left as written. Every key of the object is a rule, so every key is read. A read of
  * a row's key (`row.sku`) is not the id's: it follows the keys the rename moved instead.
  */
-export function renameRules(rules: ComponentRules, from: string, to: string): { rules: ComponentRules; unparsed: Array<{ rule: string; formula: string }> } {
+export function renameRules(
+  rules: ComponentRules,
+  from: string,
+  to: string
+): { rules: ComponentRules; unparsed: Array<{ rule: string; formula: string }> } {
   const unparsed: Array<{ rule: string; formula: string }> = [];
   let next: Record<string, unknown> | undefined;
   for (const [key, rule] of Object.entries(rules)) {
@@ -57,8 +68,17 @@ export function renameRules(rules: ComponentRules, from: string, to: string): { 
  * row the rules sit in, none when they sit in no such row) and each `pluck` of a section's column
  * following `plucked`: a copy of every entry, each the same rule when nothing in it moved.
  */
-export function moveRowKeysInRules(rules: ComponentRules, keys: ReadonlyArray<{ from: string; to: string }> | undefined, plucked: readonly PluckKeyMove[]): ComponentRules {
-  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)])) as ComponentRules;
+export function moveRowKeysInRules(
+  rules: ComponentRules,
+  keys: ReadonlyArray<{ from: string; to: string }> | undefined,
+  plucked: readonly PluckKeyMove[]
+): ComponentRules {
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, rule]) => [
+      key,
+      renamePluckKeysInRuleSource(keys ? renameRowKeysInRuleSource(rule, keys) : rule, plucked)
+    ])
+  ) as ComponentRules;
 }
 
 /** The repeating sections under `root` that list `id` among their row fields, each once, in tree order. */
@@ -77,7 +97,9 @@ export function rowFieldHolders(root: ComponentNode, id: string): ComponentNode[
 
 /** `rules` with each rule's reads of a renamed node led by its new id (`renames`, old id → new id; {@link repointLeadingIds}): a copy of every entry. */
 export function repointRules(rules: ComponentRules, renames: ReadonlyMap<string, string>): ComponentRules {
-  return Object.fromEntries(Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])) as ComponentRules;
+  return Object.fromEntries(
+    Object.entries(rules).map(([key, rule]) => [key, repointLeadingIds(rule, renames)])
+  ) as ComponentRules;
 }
 
 /**
@@ -90,7 +112,8 @@ export function repointCopiedReferences(root: ComponentNode, renames: ReadonlyMa
   for (const reference of collectFormReferences(root)) {
     const node = formNodeAt(root, reference.site.path);
     if (reference.kind === "row-field" && reference.target.type === "component") {
-      node.collection!.itemFields![reference.site.path[reference.site.path.length - 1] as number] = renames.get(reference.target.id) ?? reference.target.id;
+      node.collection!.itemFields![reference.site.path[reference.site.path.length - 1] as number] =
+        renames.get(reference.target.id) ?? reference.target.id;
     } else if (reference.kind === "rule" && node !== last) {
       node.rules = repointRules(node.rules as ComponentRules, renames);
       last = node;
@@ -103,7 +126,10 @@ export function repointCopiedReferences(root: ComponentNode, renames: ReadonlyMa
  * each once, in tree order, with the list they keep once those are taken out: what a removal of
  * `ids` leaves them. A section inside the removal goes with it.
  */
-export function rowFieldsWithout(root: ComponentNode, ids: ReadonlySet<string>): Array<{ holder: ComponentNode; kept: string[] }> {
+export function rowFieldsWithout(
+  root: ComponentNode,
+  ids: ReadonlySet<string>
+): Array<{ holder: ComponentNode; kept: string[] }> {
   const out: Array<{ holder: ComponentNode; kept: string[] }> = [];
   for (const reference of collectFormReferences(root)) {
     if (reference.kind !== "row-field" || reference.target.type !== "component" || !ids.has(reference.target.id)) {

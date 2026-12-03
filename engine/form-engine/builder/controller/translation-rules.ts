@@ -8,7 +8,13 @@
  * history command; nothing here touches the tree.
  */
 import { isInlineOption } from "../../core/schema/inline-options.js";
-import { moveTranslations, pruneTranslations, type FormTranslations, type TextAddress, type TranslationKind } from "../../core/localization/translations.js";
+import {
+  moveTranslations,
+  pruneTranslations,
+  type FormTranslations,
+  type TextAddress,
+  type TranslationKind
+} from "../../core/localization/translations.js";
 import type { ChromeTextProperty } from "../../core/schema/form-chrome.js";
 import { kernelMaxComponentDepth } from "../../core/expressions/compile.js";
 import { isRecord } from "../../core/util/values.js";
@@ -78,7 +84,13 @@ export function chromeTextRows(configuration: unknown): ChromeTextRow[] {
         for (const property of CHROME_TEXT_PROPERTIES) {
           const value = part[property];
           if (typeof value === "string") {
-            rows.push({ propertyPath: `${here}.${property}`, partId: part.id, partType: String(part.type), property, text: value });
+            rows.push({
+              propertyPath: `${here}.${property}`,
+              partId: part.id,
+              partType: String(part.type),
+              property,
+              text: value
+            });
           }
         }
       }
@@ -199,7 +211,13 @@ function renamedPartIds(before: unknown, after: unknown): Array<[string, string]
   const taken = new Set<string>();
   for (const part of was) {
     const there = nowBySlot.get(part.slot);
-    if (nowIds.has(part.id) || there === undefined || wasIds.has(there.id) || taken.has(there.id) || there.type !== part.type) {
+    if (
+      nowIds.has(part.id) ||
+      there === undefined ||
+      wasIds.has(there.id) ||
+      taken.has(there.id) ||
+      there.type !== part.type
+    ) {
       continue;
     }
     taken.add(there.id);
@@ -211,7 +229,9 @@ function renamedPartIds(before: unknown, after: unknown): Array<[string, string]
 /** The inline options a configuration lists, in order (an entry that is no option is passed over). */
 function inlineOptionsOf(configuration: unknown): Array<{ value: string; label: string }> | undefined {
   const options = isRecord(configuration) ? configuration.options : undefined;
-  return Array.isArray(options) ? options.filter(isInlineOption).map((option) => ({ value: option.value, label: option.label })) : undefined;
+  return Array.isArray(options)
+    ? options.filter(isInlineOption).map((option) => ({ value: option.value, label: option.label }))
+    : undefined;
 }
 
 /** The `value` of every inline option a configuration lists, in order (an entry that is no option is passed over). */
@@ -223,13 +243,22 @@ export function optionValues(configuration: unknown): string[] | undefined {
 /** The codes of the validation messages a configuration words (string values only). */
 export function messageCodes(configuration: unknown): string[] {
   const messages = isRecord(configuration) ? configuration.messages : undefined;
-  return isRecord(messages) ? Object.entries(messages).filter(([, value]) => typeof value === "string").map(([code]) => code) : [];
+  return isRecord(messages)
+    ? Object.entries(messages)
+        .filter(([, value]) => typeof value === "string")
+        .map(([code]) => code)
+    : [];
 }
 
 /** The ids of the tabs a configuration declares. */
 export function tabIds(configuration: unknown): string[] {
   const tabs = isRecord(configuration) ? configuration.tabs : undefined;
-  return Array.isArray(tabs) ? tabs.filter(isRecord).map((tab) => tab.id).filter((id): id is string => typeof id === "string" && id.length > 0) : [];
+  return Array.isArray(tabs)
+    ? tabs
+        .filter(isRecord)
+        .map((tab) => tab.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0)
+    : [];
 }
 
 /** Where a tab's caption is translated: the tab's own id, never its position. */
@@ -246,7 +275,12 @@ export function tabLabelAddress(ownerId: string, tabId: string): TextAddress {
  * reference index's (`moveReviewLabelReferences`). Each row moved is pushed on `renamed` when the
  * caller passes a list, for the change event.
  */
-export function moveReviewLabelTexts(map: FormTranslations, from: string, to: string, renamed?: RenamedTextId[]): FormTranslations {
+export function moveReviewLabelTexts(
+  map: FormTranslations,
+  from: string,
+  to: string,
+  renamed?: RenamedTextId[]
+): FormTranslations {
   return moveReviewLabelReferences(map, from, to, renamed);
 }
 
@@ -288,7 +322,12 @@ export function sweepConfigurationTexts(
           // rewritten together (a whole new list of the same length) is a different option, and
           // the old one's words must not follow the new value. The label-twin
           // rule below still moves an option whose label stands somewhere else.
-          if (value !== to && !now.includes(value) && !was.includes(to) && wasLabels[index]?.label === nowLabels[index]?.label) {
+          if (
+            value !== to &&
+            !now.includes(value) &&
+            !was.includes(to) &&
+            wasLabels[index]?.label === nowLabels[index]?.label
+          ) {
             next = moveTranslations(next, inComponent(["options", value]), inComponent(["options", to]));
             renamed?.push({ kind: "components", owner: ownerId, within: "options", from: value, to });
             moved.add(value);
@@ -305,7 +344,9 @@ export function sweepConfigurationTexts(
         if (now.includes(old.value) || moved.has(old.value) || old.label === "") {
           continue;
         }
-        const twin = nowOptions.find((option) => !was.includes(option.value) && !claimed.has(option.value) && option.label === old.label);
+        const twin = nowOptions.find(
+          (option) => !was.includes(option.value) && !claimed.has(option.value) && option.label === old.label
+        );
         if (twin !== undefined) {
           claimed.add(twin.value);
           next = moveTranslations(next, inComponent(["options", old.value]), inComponent(["options", twin.value]));
@@ -320,12 +361,25 @@ export function sweepConfigurationTexts(
       // never writes one option's words over the other's before those have moved.
       const swaps: Array<[string, string]> = [];
       for (const old of wasOptions) {
-        if (moved.has(old.value) || old.label === "" || !now.includes(old.value) || nowOptions.find((option) => option.value === old.value)?.label === old.label) {
+        if (
+          moved.has(old.value) ||
+          old.label === "" ||
+          !now.includes(old.value) ||
+          nowOptions.find((option) => option.value === old.value)?.label === old.label
+        ) {
           continue;
         }
         const twins = nowOptions.filter((option) => option.label === old.label);
-        const to = twins.length === 1 && wasOptions.filter((option) => option.label === old.label).length === 1 ? twins[0]!.value : undefined;
-        if (to !== undefined && to !== old.value && was.includes(to) && wasOptions.find((option) => option.value === to)?.label !== old.label) {
+        const to =
+          twins.length === 1 && wasOptions.filter((option) => option.label === old.label).length === 1
+            ? twins[0]!.value
+            : undefined;
+        if (
+          to !== undefined &&
+          to !== old.value &&
+          was.includes(to) &&
+          wasOptions.find((option) => option.value === to)?.label !== old.label
+        ) {
           swaps.push([old.value, to]);
         }
       }
@@ -361,7 +415,10 @@ export function sweepConfigurationTexts(
   const nowCodes = new Set(messageCodes(after));
   for (const code of messageCodes(before)) {
     if (!nowCodes.has(code)) {
-      next = pruneTranslations(next, isRoot ? { kind: "form", path: ["messages", code] } : inComponent(["messages", code]));
+      next = pruneTranslations(
+        next,
+        isRoot ? { kind: "form", path: ["messages", code] } : inComponent(["messages", code])
+      );
     }
   }
 
@@ -397,7 +454,11 @@ export function sweepConfigurationTexts(
  * written by its code as a whole (a code may hold a dot no path could address); everything else
  * steps through the path, numeric segments indexing a list. Returns the same object.
  */
-export function writeTextInConfiguration(configuration: Record<string, unknown>, propertyPath: string, value: string): Record<string, unknown> {
+export function writeTextInConfiguration(
+  configuration: Record<string, unknown>,
+  propertyPath: string,
+  value: string
+): Record<string, unknown> {
   if (propertyPath.startsWith("messages.")) {
     const code = propertyPath.slice("messages.".length);
     const messages = isRecord(configuration.messages) ? { ...configuration.messages } : {};
@@ -412,7 +473,8 @@ export function writeTextInConfiguration(configuration: Record<string, unknown>,
   }
   let cursor: unknown = configuration;
   for (const part of parts) {
-    cursor = Array.isArray(cursor) && /^\d+$/.test(part) ? cursor[Number(part)] : isRecord(cursor) ? cursor[part] : undefined;
+    cursor =
+      Array.isArray(cursor) && /^\d+$/.test(part) ? cursor[Number(part)] : isRecord(cursor) ? cursor[part] : undefined;
     if (cursor === undefined || cursor === null || typeof cursor !== "object") {
       return configuration;
     }

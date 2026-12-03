@@ -1,12 +1,27 @@
 /** The builder and a form on one page: what the builder emits goes straight into the form. */
-import { BUILDER_HEIGHT, SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript, openTag } from "./page";
+import {
+  BUILDER_HEIGHT,
+  SAMPLE_DATA_SOURCES,
+  SAMPLE_DEFINITION_URL,
+  bundleTags,
+  htmlDocument,
+  jsLiteral,
+  moduleScript,
+  openTag
+} from "./page";
 import type { ExampleSpec } from "./types";
 
 export const togetherExample: ExampleSpec = {
   title: "The builder and the form it feeds",
   options: [],
   page() {
-    const builder = openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="${SAMPLE_DEFINITION_URL}"`]) + `\n    </datum-form-builder>`;
+    const builder =
+      openTag("datum-form-builder", [
+        `id="builder"`,
+        `layout="contained"`,
+        `style="height: ${BUILDER_HEIGHT}px"`,
+        `src="${SAMPLE_DEFINITION_URL}"`
+      ]) + `\n    </datum-form-builder>`;
     return htmlDocument(
       "Form builder with a live preview",
       // The builder bundle defines both elements.

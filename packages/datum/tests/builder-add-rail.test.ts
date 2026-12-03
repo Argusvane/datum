@@ -15,9 +15,12 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const rail = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>("[data-add-rail]")!;
-const canvas = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
-const ids = (element: DatumFormBuilderElement): string[] => (element.builder!.controller.treeView().slots[0]?.children ?? []).map((child) => child.id);
+const rail = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector<HTMLElement>("[data-add-rail]")!;
+const canvas = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
+const ids = (element: DatumFormBuilderElement): string[] =>
+  (element.builder!.controller.treeView().slots[0]?.children ?? []).map((child) => child.id);
 
 async function mount(definition: FormDefinition = sampleDefinition()): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
@@ -35,8 +38,18 @@ function withSteps(): FormDefinition {
     configuration: {},
     children: {
       content: [
-        { id: "about", type: "step", configuration: { label: "About you" }, children: { content: [{ id: "given", type: "text", configuration: { label: "Given name" } }] } },
-        { id: "business", type: "step", configuration: { label: "Business details" }, children: { content: [{ id: "legal", type: "text", configuration: { label: "Legal name" } }] } }
+        {
+          id: "about",
+          type: "step",
+          configuration: { label: "About you" },
+          children: { content: [{ id: "given", type: "text", configuration: { label: "Given name" } }] }
+        },
+        {
+          id: "business",
+          type: "step",
+          configuration: { label: "Business details" },
+          children: { content: [{ id: "legal", type: "text", configuration: { label: "Legal name" } }] }
+        }
       ]
     }
   });
@@ -93,7 +106,12 @@ describe("component rail", () => {
     const button = rail(element).querySelector<HTMLButtonElement>('[data-rail-add="date"]')!;
     expect(button.getAttribute("draggable")).toBe("true");
     const written = new Map<string, string>();
-    const dataTransfer = { effectAllowed: "none", dropEffect: "none", setData: (mime: string, data: string) => written.set(mime, data), getData: () => "" };
+    const dataTransfer = {
+      effectAllowed: "none",
+      dropEffect: "none",
+      setData: (mime: string, data: string) => written.set(mime, data),
+      getData: () => ""
+    };
     const event = new Event("dragstart", { bubbles: true, composed: true, cancelable: true });
     Object.defineProperty(event, "dataTransfer", { value: dataTransfer });
     button.dispatchEvent(event);
@@ -137,7 +155,11 @@ describe("canvas stepper", () => {
     expect(text()).toBe("Step 2 of 2 · Business details");
     expect(next.disabled).toBe(true);
     const form = canvas(element).querySelector("datum-form-renderer[data-preview]")!.shadowRoot!;
-    await until(() => form.querySelector<HTMLElement>('[data-step-panel="business"]') && !form.querySelector<HTMLElement>('[data-step-panel="business"]')!.hidden);
+    await until(
+      () =>
+        form.querySelector<HTMLElement>('[data-step-panel="business"]') &&
+        !form.querySelector<HTMLElement>('[data-step-panel="business"]')!.hidden
+    );
     expect(element.builder!.controller.selectedComponentId()).toBeUndefined();
   });
 });

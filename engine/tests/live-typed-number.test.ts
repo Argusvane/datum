@@ -47,17 +47,28 @@ function textNumber(final = false): FieldAdapter<NumberFieldState> {
 
 const field: ComponentNode = { id: "total", type: "number", configuration: { label: "Total" } };
 
-const french: Partial<FormDefinition> = { localization: { defaultLocale: "fr", supportedLocales: [{ code: "fr", label: "Français" }] } } as Partial<FormDefinition>;
+const french: Partial<FormDefinition> = {
+  localization: { defaultLocale: "fr", supportedLocales: [{ code: "fr", label: "Français" }] }
+} as Partial<FormDefinition>;
 
-async function draw(options: { final?: boolean; definition?: Partial<FormDefinition> } = {}): Promise<Mounted & { box: HTMLInputElement }> {
+async function draw(
+  options: { final?: boolean; definition?: Partial<FormDefinition> } = {}
+): Promise<Mounted & { box: HTMLInputElement }> {
   quiet();
   last = undefined;
-  const binding: LiveBinding = { id: "kit-ds", label: "Kit DS", components: { number: textNumber(options.final === true) } };
-  const m = await mounted(definitionOf([field], options.definition ?? {}), { binding, features: [createFieldsFeature()] });
+  const binding: LiveBinding = {
+    id: "kit-ds",
+    label: "Kit DS",
+    components: { number: textNumber(options.final === true) }
+  };
+  const m = await mounted(definitionOf([field], options.definition ?? {}), {
+    binding,
+    features: [createFieldsFeature()]
+  });
   return { ...m, box: wrapper(m.root, "total").querySelector("input") as HTMLInputElement };
 }
 
-describe("a number typed in a text box (typed: \"number\")", () => {
+describe('a number typed in a text box (typed: "number")', () => {
   it("stores grouped English digits as the number and keeps the text in the box", async () => {
     const m = await draw();
     type(m.box, "1,000");
@@ -136,9 +147,13 @@ describe("a number typed in a text box (typed: \"number\")", () => {
     const plain: FieldAdapter<NumberFieldState> = {
       kind: "field",
       name: "kit-plain-number",
-      template: (s, on) => html`<input id=${s.id} @input=${(event: Event) => on.input((event.target as HTMLInputElement).value, { interim: true })} />`
+      template: (s, on) =>
+        html`<input id=${s.id} @input=${(event: Event) => on.input((event.target as HTMLInputElement).value, { interim: true })} />`
     };
-    const m = await mounted(definitionOf([field]), { binding: { id: "kit-ds", label: "Kit DS", components: { number: plain } }, features: [createFieldsFeature()] });
+    const m = await mounted(definitionOf([field]), {
+      binding: { id: "kit-ds", label: "Kit DS", components: { number: plain } },
+      features: [createFieldsFeature()]
+    });
     type(wrapper(m.root, "total").querySelector("input") as HTMLInputElement, "1,000");
     expect(m.runtime.state().values.total).toBe("1,000");
   });

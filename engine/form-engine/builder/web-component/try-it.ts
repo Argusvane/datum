@@ -11,7 +11,13 @@
  */
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { ValidationResult } from "../../core/schema/contracts.js";
-import { ENGINE_VALIDATION_CODES, layerValidationMessages, readValidationMessages, resolveValidationMessage, type ValidationMessageCatalog } from "../../core/localization/validation-messages.js";
+import {
+  ENGINE_VALIDATION_CODES,
+  layerValidationMessages,
+  readValidationMessages,
+  resolveValidationMessage,
+  type ValidationMessageCatalog
+} from "../../core/localization/validation-messages.js";
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
 import { createFieldConstraintsStage } from "../../validation/core/field-constraints.js";
 import type { FormError } from "../../core/errors/form-error.js";
@@ -25,7 +31,13 @@ import { TRY_SUBMISSION_FAILED_MESSAGE, trySubmissionReference } from "../contro
 import { esc } from "./builder-shared.js";
 import { starterSubmitButton } from "./starter-submit.js";
 import type { BuilderWords } from "../logic/builder-texts.js";
-import type { CanvasScenarioShowing, TestsAssertField, TestsAssertSnapshot, TestsRecordEvent, TestsRecordListener } from "../form-tests/tests-model.js";
+import type {
+  CanvasScenarioShowing,
+  TestsAssertField,
+  TestsAssertSnapshot,
+  TestsRecordEvent,
+  TestsRecordListener
+} from "../form-tests/tests-model.js";
 import { areaWords, formatListText } from "./try-texts-en.js";
 import type {
   BuilderTrySubmitDetail,
@@ -100,7 +112,11 @@ export function hasSubmitButton(node: ComponentNode): boolean {
 }
 
 /** The browser's checks on the answers as errors, as the form's field rules make them; those on hidden components are left out. */
-export function checkAnswerErrors(root: ComponentNode, answers: Record<string, unknown>, options: CheckAnswersOptions): ValidationResult["errors"] {
+export function checkAnswerErrors(
+  root: ComponentNode,
+  answers: Record<string, unknown>,
+  options: CheckAnswersOptions
+): ValidationResult["errors"] {
   const stage = createFieldConstraintsStage(root);
   const result = stage.validate({
     values: answers,
@@ -121,7 +137,10 @@ function entryKeyIn(key: string, collectionPath: string): { index: number; field
 }
 
 /** Every collection-bound container of a tree (a data grid, a repeating section): its id and collection path. */
-function collectionsIn(node: ComponentNode, found: Array<{ id: string; path: string }> = []): Array<{ id: string; path: string }> {
+function collectionsIn(
+  node: ComponentNode,
+  found: Array<{ id: string; path: string }> = []
+): Array<{ id: string; path: string }> {
   const path = collectionPathOf(node);
   if (path !== undefined) {
     found.push({ id: node.id, path });
@@ -185,7 +204,10 @@ export function previewSubmissionAnswers(
  * flat keys as kernel JSON, a drawn row's empty keys kept, so the row is counted against the
  * grid's bounds and its cells are checked.
  */
-export function previewCheckedAnswers(root: ComponentNode, values: Readonly<Record<string, unknown>>): Record<string, unknown> {
+export function previewCheckedAnswers(
+  root: ComponentNode,
+  values: Readonly<Record<string, unknown>>
+): Record<string, unknown> {
   const out = kernelJsonAnswers(values as Record<string, unknown>);
   const collections = collectionsIn(root);
   for (const key of Object.keys(values)) {
@@ -221,8 +243,18 @@ function labelIn(node: ComponentNode, locale: string, sources: TextSources): str
 }
 
 /** The browser's checks on the answers, worded for the panel. */
-export function checkAnswers(root: ComponentNode, answers: Record<string, unknown>, options: CheckAnswersOptions): TryCheckProblem[] {
-  return describeProblems(root, checkAnswerErrors(root, answers, options), options.locale, ENGLISH_WORDS, options.sources);
+export function checkAnswers(
+  root: ComponentNode,
+  answers: Record<string, unknown>,
+  options: CheckAnswersOptions
+): TryCheckProblem[] {
+  return describeProblems(
+    root,
+    checkAnswerErrors(root, answers, options),
+    options.locale,
+    ENGLISH_WORDS,
+    options.sources
+  );
 }
 
 /** Errors (the browser's or the server's) as the panel says them: the component's label, the form's own wording for the code. */
@@ -238,7 +270,8 @@ export function describeProblems(
   const labels = new Map<string, string>();
   // The form's own translations alone, when the site's catalog is in the sources: each problem
   // it words differently also carries that wording (`own`), for an assistant.
-  const plain: TextSources | undefined = sources.catalog !== undefined ? { translations: sources.translations } : undefined;
+  const plain: TextSources | undefined =
+    sources.catalog !== undefined ? { translations: sources.translations } : undefined;
   const plainLabels = new Map<string, string>();
   // As the renderer words an error: the component's own messages (and its patternMessage) over its containers' over the form's.
   const catalogs = new Map<string, ValidationMessageCatalog | undefined>();
@@ -258,12 +291,25 @@ export function describeProblems(
     }
   };
   walk(root);
-  const word = (error: ValidationResult["errors"][number], through: TextSources, named: ReadonlyMap<string, string>): { label: string; message: string } => {
-    const message = resolveValidationMessage(error, (error.componentId !== undefined ? catalogs.get(error.componentId) : undefined) ?? catalog, locale, through);
+  const word = (
+    error: ValidationResult["errors"][number],
+    through: TextSources,
+    named: ReadonlyMap<string, string>
+  ): { label: string; message: string } => {
+    const message = resolveValidationMessage(
+      error,
+      (error.componentId !== undefined ? catalogs.get(error.componentId) : undefined) ?? catalog,
+      locale,
+      through
+    );
     // Nothing words the code (the page's catalog does that for the live form): the engine's description of it.
-    const described = message === error.code ? ENGINE_VALIDATION_CODES.find((entry) => entry.code === error.code)?.label : undefined;
+    const described =
+      message === error.code ? ENGINE_VALIDATION_CODES.find((entry) => entry.code === error.code)?.label : undefined;
     return {
-      label: error.componentId !== undefined ? (named.get(error.componentId) ?? error.componentId) : words.text("try.theForm"),
+      label:
+        error.componentId !== undefined
+          ? (named.get(error.componentId) ?? error.componentId)
+          : words.text("try.theForm"),
       message: described ?? message
     };
   };
@@ -319,7 +365,10 @@ function submitHtml(submit: TrySubmitStatus, words: BuilderWords): string {
     case "failed":
       return words.html("try.submit.failed", { time: timeHtml(submit.at) });
     case "invalid":
-      return words.html("try.submit.invalid", { problems: esc(words.plural("problems.count", submit.count)), time: timeHtml(submit.at) });
+      return words.html("try.submit.invalid", {
+        problems: esc(words.plural("problems.count", submit.count)),
+        time: timeHtml(submit.at)
+      });
   }
 }
 
@@ -463,7 +512,6 @@ export function tryPanelHtml(view: TryPanelDrawn, given: BuilderWords = ENGLISH_
     </section>`;
 }
 
-
 /** Where Try it's WebAssembly validator stands, with the checks once loaded and the load in flight. */
 interface TryWasmState {
   status: TryWasmStatus;
@@ -555,7 +603,7 @@ function eventKey(event: FormEvent): string | undefined {
 
 /** A value as Record compares it: JSON, `undefined` its own word, so an untouched field and a cleared one are told apart from "". */
 function settledKey(value: unknown): string {
-  return value === undefined ? "undefined" : JSON.stringify(value) ?? "undefined";
+  return value === undefined ? "undefined" : (JSON.stringify(value) ?? "undefined");
 }
 
 /** An answer that says nothing: what `clear` writes (a box emptied, every box of a group unticked, no pick). */
@@ -578,7 +626,12 @@ function isEmptyAnswer(value: unknown): boolean {
  * {@link settledKey} gives them. `answered` leaves out a calculation's keys: Record never
  * reports them, so their last seen value is stale and would point at the wrong row.
  */
-function rowSignatures(compared: ReadonlyMap<string, string>, path: string, count: number, answered: (key: string) => boolean): string[] {
+function rowSignatures(
+  compared: ReadonlyMap<string, string>,
+  path: string,
+  count: number,
+  answered: (key: string) => boolean
+): string[] {
   const rows: string[][] = Array.from({ length: count }, () => []);
   for (const [key, value] of compared) {
     if (!key.startsWith(`${path}[`) || !answered(key)) {
@@ -630,7 +683,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
   const words = (): BuilderWords => areaWords(options.words?.() ?? ENGLISH_WORDS);
   let live = false;
   let problems: TryCheckProblem[] | undefined;
-  let server: { on: boolean; busy: boolean; problems?: TryCheckProblem[] | undefined; failure?: string | undefined } = { on: false, busy: false };
+  let server: { on: boolean; busy: boolean; problems?: TryCheckProblem[] | undefined; failure?: string | undefined } = {
+    on: false,
+    busy: false
+  };
   let pdfBusy = false;
   let pdfError: string | undefined;
   let liveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -649,7 +705,11 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
 
   function startingWasm(): TryWasmState {
     const value = options.serverChecks();
-    return value === undefined ? { status: "none" } : typeof value === "function" ? { status: "idle" } : { status: "ready", checks: value };
+    return value === undefined
+      ? { status: "none" }
+      : typeof value === "function"
+        ? { status: "idle" }
+        : { status: "ready", checks: value };
   }
 
   /** The answers as a submission carries them: what the Try it panel shows and checks. */
@@ -676,9 +736,15 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     // Typed answers only (the store's dirty keys): a calculation's or a default's value is nobody's answer.
     const dirty = triedRuntime()?.state().dirty;
     // A collection's rows are one list: typed when one of its entries was.
-    const typed = (key: string): boolean => dirty === undefined || dirty.has(key) || [...dirty].some((path) => path.startsWith(`${key}[`));
+    const typed = (key: string): boolean =>
+      dirty === undefined || dirty.has(key) || [...dirty].some((path) => path.startsWith(`${key}[`));
     return Object.entries(answers()).filter(
-      ([key, value]) => !key.startsWith("@") && typed(key) && value !== null && value !== "" && !(Array.isArray(value) && value.length === 0)
+      ([key, value]) =>
+        !key.startsWith("@") &&
+        typed(key) &&
+        value !== null &&
+        value !== "" &&
+        !(Array.isArray(value) && value.length === 0)
     ).length;
   };
 
@@ -730,7 +796,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const controller = submitController();
     if (controller) {
       const { id, configuration } = starterSubmitButton();
-      controller.requestAdd("button", undefined, undefined, { id, configuration: configuration as Record<string, unknown> });
+      controller.requestAdd("button", undefined, undefined, {
+        id,
+        configuration: configuration as Record<string, unknown>
+      });
       // The panel is drawn when Try it starts and on what it handles itself: the notice goes now the button is there.
       render();
     }
@@ -779,7 +848,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const given = words();
     const made = showingEl;
     bar.setAttribute("data-try-showing-on", "");
-    const params = { step: showing.step, steps: showing.steps, name: showing.name, ...(showing.page !== undefined ? { page: showing.page } : {}) };
+    const params = {
+      step: showing.step,
+      steps: showing.steps,
+      name: showing.name,
+      ...(showing.page !== undefined ? { page: showing.page } : {})
+    };
     const label = given.text(showing.page !== undefined ? "try.showing.page" : "try.showing.label", params);
     // A replay that could not run is the panel's to word (it keeps the last state shown); the bar says it after the label.
     const note = (showing as CanvasScenarioShowing & { note?: unknown }).note;
@@ -788,7 +862,14 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const notes = [
       ...(typeof note === "string" && note.trim() !== "" ? [note] : []),
       ...(unapplied.length > 0
-        ? [given.text("try.showing.notApplied", { givens: formatListText(unapplied.map((key) => given.text(GIVEN_WORDS[key])), { ...given.options(), type: "conjunction" }) })]
+        ? [
+            given.text("try.showing.notApplied", {
+              givens: formatListText(
+                unapplied.map((key) => given.text(GIVEN_WORDS[key])),
+                { ...given.options(), type: "conjunction" }
+              )
+            })
+          ]
         : [])
     ];
     const text = [label, ...notes].join(" · ");
@@ -886,7 +967,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
    * A calculation's or a default's value is nobody's answer: no line for a component whose
    * `rules.value` sets it. A value equal to the last one reported (or the starting one) is no line.
    */
-  function startRecorder(listener: TestsRecordListener, runtime: NonNullable<ReturnType<typeof triedRuntime>>): TryRecorder {
+  function startRecorder(
+    listener: TestsRecordListener,
+    runtime: NonNullable<ReturnType<typeof triedRuntime>>
+  ): TryRecorder {
     const root = runtime.formRoot();
     const index = recordIndex(root);
     const values = runtime.state().values as Record<string, unknown>;
@@ -909,11 +993,18 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
           settle(made, key, index.byPath(key));
         }
       }),
-      bus.subscribe(FormEventType.PAGE_CHANGED, (event) => recordPage(made, event.data as PageChangedEventData | undefined)),
+      bus.subscribe(FormEventType.PAGE_CHANGED, (event) =>
+        recordPage(made, event.data as PageChangedEventData | undefined)
+      ),
       bus.subscribe(FormEventType.PAGE_BLOCKED, (event) => {
         // A Continue the page's checks held back is a `continue` too: the test's next lines read the errors it showed.
         const reason = (event.data as PageBlockedEventData | undefined)?.reason;
-        if (reason === "validation" || reason === "server" || reason === "server-unavailable" || reason === "warnings") {
+        if (
+          reason === "validation" ||
+          reason === "server" ||
+          reason === "server-unavailable" ||
+          reason === "warnings"
+        ) {
           emit(made, { kind: "continue" });
         }
       })
@@ -984,9 +1075,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       if (!(target instanceof HTMLElement)) {
         continue;
       }
-      const part = target.dataset.valuePart !== undefined ? (target.closest("[data-compose]") as HTMLElement | null) : null;
+      const part =
+        target.dataset.valuePart !== undefined ? (target.closest("[data-compose]") as HTMLElement | null) : null;
       // The renderer names the field's wrapper (the DOM contract), not the control inside it.
-      const owner = part ?? (target.closest<HTMLElement>("[data-value-path], [data-component-id]") ?? target);
+      const owner = part ?? target.closest<HTMLElement>("[data-value-path], [data-component-id]") ?? target;
       const key = owner.dataset.valuePath ?? owner.dataset.componentId;
       if (key !== undefined) {
         return key;
@@ -1053,7 +1145,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       return componentId === undefined || !made.index.calculated.has(componentId);
     };
     const rowsBefore = rowSignatures(made.seen, path, before, answered);
-    const rowsAfter = rowSignatures(new Map(Object.entries(values).map(([key, value]) => [key, settledKey(value)])), path, count, answered);
+    const rowsAfter = rowSignatures(
+      new Map(Object.entries(values).map(([key, value]) => [key, settledKey(value)])),
+      path,
+      count,
+      answered
+    );
     let removed = rowsAfter.findIndex((signature, at) => signature !== rowsBefore[at]);
     if (removed < 0) {
       removed = count;
@@ -1074,7 +1171,13 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       emit(made, { kind: "addRow", componentId, collection: path, count });
     } else if (count < before) {
       // `index` (one row gone) is the panel's ask: additive beside the contract's `count`.
-      emit(made, { kind: "removeRow", componentId, collection: path, count, ...(before - count === 1 ? { index: removed } : {}) } as TestsRecordEvent);
+      emit(made, {
+        kind: "removeRow",
+        componentId,
+        collection: path,
+        count,
+        ...(before - count === 1 ? { index: removed } : {})
+      } as TestsRecordEvent);
     }
   }
 
@@ -1136,7 +1239,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (isEmptyAnswer(value) && wasEmpty(prior)) {
       return;
     }
-    deliver(made, isEmptyAnswer(value) ? { kind: "clear", componentId, path: key } : { kind: "set", componentId, path: key, value: kernelJsonValue(value) });
+    deliver(
+      made,
+      isEmptyAnswer(value)
+        ? { kind: "clear", componentId, path: key }
+        : { kind: "set", componentId, path: key, value: kernelJsonValue(value) }
+    );
   }
 
   /** Whether a value Record last saw (as {@link settledKey} wrote it, or never seen) was an empty answer. */
@@ -1207,7 +1315,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
 
   /** A page the tried runtime names by an id of its own (a journey's node) as the journey names it. */
   function pageIdOf(runtimePageId: string): string {
-    const session = options.session?.() as (ReturnType<NonNullable<TryItOptions["session"]>> & TrySessionPages) | undefined;
+    const session = options.session?.() as
+      (ReturnType<NonNullable<TryItOptions["session"]>> & TrySessionPages) | undefined;
     return session?.pageIdOf?.(runtimePageId) ?? runtimePageId;
   }
 
@@ -1302,7 +1411,11 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         required: required.get(node.id) === true,
         enabled: !(state?.disabled ?? false),
         readonly: state?.readonly ?? false,
-        errors: errors.filter((error) => (error.path !== undefined ? stringifyComponentPath(error.path) === path : error.componentId === node.id)).map((error) => error.code),
+        errors: errors
+          .filter((error) =>
+            error.path !== undefined ? stringifyComponentPath(error.path) === path : error.componentId === node.id
+          )
+          .map((error) => error.code),
         value: kernelJsonValue(values[path])
       });
     };
@@ -1324,7 +1437,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       }
     }
     const view = (runtime as { journeyView?: () => { pageId?: string } | undefined }).journeyView?.();
-    const verdict = submitStatus.state === "accepted" ? "accepted" : submitStatus.state === "refused" || submitStatus.state === "invalid" ? "refused" : undefined;
+    const verdict =
+      submitStatus.state === "accepted"
+        ? "accepted"
+        : submitStatus.state === "refused" || submitStatus.state === "invalid"
+          ? "refused"
+          : undefined;
     // The day the rules read, for Record's `given today` lead line: the preview's, when
     // one is set; a mode's session keeps a clock of its own, and a preview with no day reads none.
     const day = options.session?.()?.runtime === undefined ? options.preview()?.today() : undefined;
@@ -1346,7 +1464,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       return;
     }
     const active = (root as ShadowRoot).activeElement as HTMLElement | null;
-    const focusKey = active && panel.contains(active) ? Object.keys(active.dataset).find((key) => key.startsWith("try")) : undefined;
+    const focusKey =
+      active && panel.contains(active) ? Object.keys(active.dataset).find((key) => key.startsWith("try")) : undefined;
     const focusValue = focusKey ? active?.dataset[focusKey] : undefined;
     // The live regions are kept across the redraw, their content swapped, so a change is read out.
     const regions = ["data-try-submit", "data-try-wasm-status", "data-try-results", "data-try-journey-notice"];
@@ -1358,7 +1477,11 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     // as the map's own window does).
     const carried = (modeTry?.kept ?? []).flatMap((attribute) => {
       const node = panel.querySelector<HTMLElement>(`[${attribute}]`);
-      const scrolled = node ? [node, ...node.querySelectorAll("*")].filter((each) => each.scrollTop !== 0 || each.scrollLeft !== 0).map((each) => [each, each.scrollTop, each.scrollLeft] as const) : [];
+      const scrolled = node
+        ? [node, ...node.querySelectorAll("*")]
+            .filter((each) => each.scrollTop !== 0 || each.scrollLeft !== 0)
+            .map((each) => [each, each.scrollTop, each.scrollLeft] as const)
+        : [];
       return node ? [{ attribute, node, scrolled, focus: active && node.contains(active) ? active : undefined }] : [];
     });
     const view: TryPanelDrawn = {
@@ -1419,7 +1542,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     if (focusKey) {
       const attribute = `data-${focusKey.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-      const again = [...panel.querySelectorAll<HTMLElement>(`[${attribute}]`)].find((el) => el.dataset[focusKey] === focusValue);
+      const again = [...panel.querySelectorAll<HTMLElement>(`[${attribute}]`)].find(
+        (el) => el.dataset[focusKey] === focusValue
+      );
       again?.focus();
     }
     modeTry?.drawn?.(panel);
@@ -1476,7 +1601,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const serverWasOn = chosen || server.on;
     // A mode's session checks its own way when it can (a journey's pages), without moving.
     const session = options.session?.();
-    const found = session?.check ? await session.check() : describeProblems(root, browserErrors(root, tried), locale, words(), textSourcesOf(controller));
+    const found = session?.check
+      ? await session.check()
+      : describeProblems(root, browserErrors(root, tried), locale, words(), textSourcesOf(controller));
     if (!ticket()) {
       return undefined;
     }
@@ -1486,12 +1613,23 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       return undefined;
     }
     // Worded as the server's card words them (`runServerChecks`), from this run's own answer.
-    const serverFound = serverErrors !== undefined ? describeProblems(root, serverErrors, locale, words(), textSourcesOf(controller)) : [];
+    const serverFound =
+      serverErrors !== undefined
+        ? describeProblems(root, serverErrors, locale, words(), textSourcesOf(controller))
+        : [];
     render();
     const said = new Set(found.map((problem) => `${problem.componentId ?? ""}|${problem.message}`));
     return {
-      problems: [...found, ...serverFound.filter((problem) => !said.has(`${problem.componentId ?? ""}|${problem.message}`))],
-      server: serverErrors !== undefined ? "ran" : serverWasOn && (server.failure !== undefined || wasm.status === "failed") ? "failed" : "off"
+      problems: [
+        ...found,
+        ...serverFound.filter((problem) => !said.has(`${problem.componentId ?? ""}|${problem.message}`))
+      ],
+      server:
+        serverErrors !== undefined
+          ? "ran"
+          : serverWasOn && (server.failure !== undefined || wasm.status === "failed")
+            ? "failed"
+            : "off"
     };
   }
 
@@ -1525,7 +1663,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     const states = runtime.effectiveStatesMap();
     // The preview's rows are checked from their keys, an empty drawn row's included;
     // a session's answers are its runtime's own.
-    const checked = options.session?.() ? tried : previewCheckedAnswers(root, runtime.state().values as Record<string, unknown>);
+    const checked = options.session?.()
+      ? tried
+      : previewCheckedAnswers(root, runtime.state().values as Record<string, unknown>);
     return checkAnswerErrors(root, checked, {
       locale: options.controller()?.currentLocale() ?? "en",
       required: runtime.requiredMap(),
@@ -1545,7 +1685,11 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
    * cleared, another run started) keeps nothing for the panel; it still returns its own problems
    * while the checks are on, and `undefined` once they are off.
    */
-  async function runServerChecks(root: ComponentNode, tried: Record<string, unknown>, locale: string): Promise<ReturnType<typeof checkAnswerErrors> | undefined> {
+  async function runServerChecks(
+    root: ComponentNode,
+    tried: Record<string, unknown>,
+    locale: string
+  ): Promise<ReturnType<typeof checkAnswerErrors> | undefined> {
     if (!server.on) {
       return undefined;
     }
@@ -1561,7 +1705,13 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       const kinds = formKinds(options.controller());
       // The host values of Try it's Settings, so the server's checks judge a `host.` rule as the preview does.
       const hostContext = options.trySettings()?.tryHostContext();
-      const outcome = await checks.run({ root, answers: tried, locale, ...(kinds !== undefined ? { kinds } : {}), ...(hostContext !== undefined ? { hostContext } : {}) });
+      const outcome = await checks.run({
+        root,
+        answers: tried,
+        locale,
+        ...(kinds !== undefined ? { kinds } : {}),
+        ...(hostContext !== undefined ? { hostContext } : {})
+      });
       if (!ticket()) {
         // Another form loaded while they ran: their problems are the last form's.
         if (server === running) {
@@ -1575,11 +1725,23 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         // but a run the checks are still on for still answers its own caller.
         return server.on ? outcome.errors : undefined;
       }
-      server = { on: true, busy: false, problems: describeProblems(root, outcome.errors, locale, words(), textSourcesOf(options.controller())) };
+      server = {
+        on: true,
+        busy: false,
+        problems: describeProblems(root, outcome.errors, locale, words(), textSourcesOf(options.controller()))
+      };
       return outcome.errors;
     } catch (error) {
       if (server === running) {
-        server = ticket() ? { on: true, busy: false, failure: words().text("try.server.failed", { reason: error instanceof Error ? error.message : String(error) }) } : { on: true, busy: false };
+        server = ticket()
+          ? {
+              on: true,
+              busy: false,
+              failure: words().text("try.server.failed", {
+                reason: error instanceof Error ? error.message : String(error)
+              })
+            }
+          : { on: true, busy: false };
       }
       return undefined;
     }
@@ -1657,7 +1819,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       record(submitted);
     }
     render();
-    options.canvas.dispatchEvent(new CustomEvent<BuilderTrySubmitDetail>("builder-try-submit", { detail, bubbles: true, composed: true }));
+    options.canvas.dispatchEvent(
+      new CustomEvent<BuilderTrySubmitDetail>("builder-try-submit", { detail, bubbles: true, composed: true })
+    );
     return detail;
   }
 
@@ -1777,7 +1941,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
           // The marks the session's submit just made stay; the server's are added, each said once.
           const marks = session.runtime.errors();
           const said = new Set(marks.map((error) => `${error.componentId ?? ""}|${error.code}`));
-          const added = toFormErrors(serverErrors).filter((error) => !said.has(`${error.componentId ?? ""}|${error.code}`));
+          const added = toFormErrors(serverErrors).filter(
+            (error) => !said.has(`${error.componentId ?? ""}|${error.code}`)
+          );
           // A journey's runtime takes the person to the earliest page holding one of these
           // (`FormRuntime.setErrors`), a page move of its own after the session's
           // submit has settled and released its quiet: quiet, that move takes no focus either.
@@ -1793,7 +1959,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
             renderer.revealComponent(first);
           }
         }
-        const detail = finishSubmit({ state: "invalid", count: outcome.problems.length + serverErrors.length, at: new Date() }, { outcome: "invalid", answers: tried });
+        const detail = finishSubmit(
+          { state: "invalid", count: outcome.problems.length + serverErrors.length, at: new Date() },
+          { outcome: "invalid", answers: tried }
+        );
         // The first error takes focus, as on the form's own canvas; on the page the session moved to, once it is drawn.
         if (!quiet) {
           renderer.focusFirstError();
@@ -1810,10 +1979,16 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     // The server's verdict on a field the browser already faulted for the same reason is said once.
     const said = new Set(browser.map((error) => `${error.componentId ?? ""}|${error.code}`));
-    const found = [...browser, ...(serverErrors ?? []).filter((error) => !said.has(`${error.componentId ?? ""}|${error.code}`))];
+    const found = [
+      ...browser,
+      ...(serverErrors ?? []).filter((error) => !said.has(`${error.componentId ?? ""}|${error.code}`))
+    ];
     if (found.length > 0) {
       preview.setErrors(toFormErrors(found));
-      const detail = finishSubmit({ state: "invalid", count: found.length, at: new Date() }, { outcome: "invalid", answers: tried });
+      const detail = finishSubmit(
+        { state: "invalid", count: found.length, at: new Date() },
+        { outcome: "invalid", answers: tried }
+      );
       if (!quiet) {
         renderer.focusFirstError();
       }
@@ -1826,7 +2001,8 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
   function toFormErrors(found: ReturnType<typeof checkAnswerErrors>): FormError[] {
     return found.map(({ path, ...error }, index): FormError => {
       // A value path names the field when it has no row in it, as the runtime's host errors read it.
-      const componentId = error.componentId ?? (path !== undefined && !path.includes("[") ? path.split(".").pop() : undefined);
+      const componentId =
+        error.componentId ?? (path !== undefined && !path.includes("[") ? path.split(".").pop() : undefined);
       return { ...error, id: `try_${index}`, ...(componentId !== undefined ? { componentId } : {}) };
     });
   }
@@ -1866,14 +2042,28 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       if (settings.afterAccept === "readonly") {
         options.setMode("readonly");
       }
-      const detail = finishSubmit({ state: "accepted", reference, at: new Date() }, { outcome: "accepted", answers: tried, ...(reference ? { reference } : {}) });
+      const detail = finishSubmit(
+        { state: "accepted", reference, at: new Date() },
+        { outcome: "accepted", answers: tried, ...(reference ? { reference } : {}) }
+      );
       if (!quiet) {
         renderer.focusNotice();
       }
       return detail;
     }
-    const message = settings.outcome === "refuse" ? settings.refusalMessage.trim() || words().text("try.server.refused") : TRY_SUBMISSION_FAILED_MESSAGE;
-    putErrors([{ id: "try_server", code: settings.outcome === "refuse" ? "refused" : "notSent", message, stage: "host", source: "server" }]);
+    const message =
+      settings.outcome === "refuse"
+        ? settings.refusalMessage.trim() || words().text("try.server.refused")
+        : TRY_SUBMISSION_FAILED_MESSAGE;
+    putErrors([
+      {
+        id: "try_server",
+        code: settings.outcome === "refuse" ? "refused" : "notSent",
+        message,
+        stage: "host",
+        source: "server"
+      }
+    ]);
     const detail = finishSubmit(
       settings.outcome === "refuse" ? { state: "refused", at: new Date() } : { state: "failed", at: new Date() },
       { outcome: settings.outcome === "refuse" ? "refused" : "failed", answers: tried }
@@ -1934,7 +2124,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
         }
         // The shell's root (the canvas lives in it): a PDF mode not on the page puts its dialog there.
         const shellRoot = options.canvas.getRootNode();
-        await modePdf.preview(runtime, { workspace: options.workspace?.() ?? "form", ...(shellRoot instanceof ShadowRoot ? { root: shellRoot } : {}) });
+        await modePdf.preview(runtime, {
+          workspace: options.workspace?.() ?? "form",
+          ...(shellRoot instanceof ShadowRoot ? { root: shellRoot } : {})
+        });
       } catch (error) {
         pdfError = words().text("try.pdf.failed", { reason: error instanceof Error ? error.message : String(error) });
       } finally {
@@ -1947,7 +2140,10 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       const renderer = options.renderer();
       if (renderer && typeof source === "function") {
         // The host may take the support away (or lend another) while it loads: then nothing is drawn with it.
-        const ticket = hold(() => options.pdf(), () => options.renderer());
+        const ticket = hold(
+          () => options.pdf(),
+          () => options.renderer()
+        );
         const support = await source();
         if (!ticket()) {
           return;
@@ -2006,7 +2202,12 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     if (step) {
       const showing = options.showing?.();
       const delta = step.dataset.tryStep === "-1" ? -1 : step.dataset.tryStep === "1" ? 1 : undefined;
-      if (showing && delta !== undefined && !step.disabled && (delta < 0 ? showing.step > 1 : showing.step < showing.steps)) {
+      if (
+        showing &&
+        delta !== undefined &&
+        !step.disabled &&
+        (delta < 0 ? showing.step > 1 : showing.step < showing.steps)
+      ) {
         showing.onStep(delta);
       }
       return;
@@ -2061,7 +2262,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
     }
     if (hit("tryCopy")) {
       const text = JSON.stringify(answers(), null, 2);
-      void (typeof navigator !== "undefined" ? navigator.clipboard?.writeText?.(text) : undefined)?.catch?.(() => undefined);
+      void (typeof navigator !== "undefined" ? navigator.clipboard?.writeText?.(text) : undefined)?.catch?.(
+        () => undefined
+      );
       return;
     }
     if (hit("tryClose")) {
@@ -2074,7 +2277,9 @@ export function createTryIt(options: TryItOptions & TryItWordsOptions): TryItCon
       options.canvas.dispatchEvent(new CustomEvent("canvas-results-close", { bubbles: true, composed: true }));
       const renderer = options.renderer();
       renderer?.revealComponent(goto);
-      const control = renderer?.shadowRoot?.querySelector<HTMLElement>(`[data-component-id="${goto}"] :is(input, select, textarea, button)`);
+      const control = renderer?.shadowRoot?.querySelector<HTMLElement>(
+        `[data-component-id="${goto}"] :is(input, select, textarea, button)`
+      );
       control?.focus();
       return;
     }

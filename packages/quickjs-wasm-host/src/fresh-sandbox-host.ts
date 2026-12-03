@@ -1,6 +1,12 @@
 import { WASM_ABI_VERSION, type WasmPluginModule } from "@argusvane/datum-engine";
 
-import { ABANDONED_ADVICE, QuickJsExecutionError, VALIDATION_PROFILE, assertRequestWithinLimits, type QuickJsProgramLimits } from "./program-host.js";
+import {
+  ABANDONED_ADVICE,
+  QuickJsExecutionError,
+  VALIDATION_PROFILE,
+  assertRequestWithinLimits,
+  type QuickJsProgramLimits
+} from "./program-host.js";
 import {
   DEFAULT_STARTUP_MS,
   DefinitionBudgets,
@@ -86,7 +92,9 @@ export class QuickJsFreshSandboxHost {
     if (options.program !== undefined && options.checkProgramAbi !== false) {
       let reply: { text: string } | { error: unknown };
       try {
-        reply = { text: await host.once("__datum_inspect", abiProbeRequest(WASM_ABI_VERSION), host.maxStartupMs, Infinity) };
+        reply = {
+          text: await host.once("__datum_inspect", abiProbeRequest(WASM_ABI_VERSION), host.maxStartupMs, Infinity)
+        };
       } catch (error) {
         reply = { error };
       }
@@ -132,11 +140,16 @@ export class QuickJsFreshSandboxHost {
     }
     // Refused before a sandbox is built for it.
     assertRequestWithinLimits(argument, this.limits);
-    const resultCap = entry === "__datum_inspect" ? Infinity : this.limits.maxResultLength ?? Infinity;
+    const resultCap = entry === "__datum_inspect" ? Infinity : (this.limits.maxResultLength ?? Infinity);
     const budget =
       this.maxEvalMs ??
       (entry === "__datum_run"
-        ? withRequestSize(await this.budgets.forRun(argument, (request) => this.once("__datum_inspect", request, this.maxStartupMs, Infinity)), argument)
+        ? withRequestSize(
+            await this.budgets.forRun(argument, (request) =>
+              this.once("__datum_inspect", request, this.maxStartupMs, Infinity)
+            ),
+            argument
+          )
         : entry === "__datum_inspect"
           ? inspectBudget(argument)
           : VALIDATION_PROFILE.maxEvalMs);
@@ -191,6 +204,8 @@ export class QuickJsFreshSandboxHost {
 }
 
 /** Starts a {@link QuickJsFreshSandboxHost}: a fresh sandbox per call, on the calling thread. */
-export function createQuickJsFreshSandboxHost(options: QuickJsFreshSandboxHostOptions = {}): Promise<QuickJsFreshSandboxHost> {
+export function createQuickJsFreshSandboxHost(
+  options: QuickJsFreshSandboxHostOptions = {}
+): Promise<QuickJsFreshSandboxHost> {
   return QuickJsFreshSandboxHost.create(options);
 }

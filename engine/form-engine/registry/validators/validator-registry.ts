@@ -8,9 +8,7 @@ export class ValidatorRegistry {
     const list = this.definitions.get(definition.id) ?? [];
 
     if (list.some((d) => d.version === definition.version)) {
-      throw new Error(
-        `Validator ${definition.id}@${definition.version} is already registered`
-      );
+      throw new Error(`Validator ${definition.id}@${definition.version} is already registered`);
     }
 
     list.push(definition);

@@ -3,12 +3,20 @@ import { describe, expect, it } from "vitest";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { GenerateOptions } from "../form-engine/builder/data-model/index.js";
 import { bindableComponents } from "../form-engine/builder/pdf-designer/pdf-designer.js";
-import { planTemplateFormFields, templateFieldsInReadingOrder } from "../form-engine/builder/pdf-designer/template-mode.js";
+import {
+  planTemplateFormFields,
+  templateFieldsInReadingOrder
+} from "../form-engine/builder/pdf-designer/template-mode.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { PdfTemplateFieldInfo } from "../form-engine/render/pdf/pdf-abi.js";
 
 /** A template field at a spot on a page (PDF space: y grows upwards). */
-function field(name: string, kind: PdfTemplateFieldInfo["kind"], at?: { page: number; x: number; y: number }, extra: Partial<PdfTemplateFieldInfo> = {}): PdfTemplateFieldInfo {
+function field(
+  name: string,
+  kind: PdfTemplateFieldInfo["kind"],
+  at?: { page: number; x: number; y: number },
+  extra: Partial<PdfTemplateFieldInfo> = {}
+): PdfTemplateFieldInfo {
   return {
     name,
     kind,
@@ -26,7 +34,10 @@ function form(content: ComponentNode[]): ComponentNode {
 const submit: ComponentNode = { id: "submit", type: "button", configuration: { label: "Send", action: "submit" } };
 
 function generateOptions(controller: BuilderController): GenerateOptions {
-  return { hasType: (type) => controller.hasComponentType(type), template: (type) => controller.componentTemplate(type) };
+  return {
+    hasType: (type) => controller.hasComponentType(type),
+    template: (type) => controller.componentTemplate(type)
+  };
 }
 
 function plan(fields: PdfTemplateFieldInfo[], root: ComponentNode) {
@@ -45,7 +56,14 @@ describe("a template's fields in reading order", () => {
       field("top", "text", { page: 1, x: 200, y: 760 })
     ];
     // "right" sits 2 points above "left": the same row, so left before right.
-    expect(templateFieldsInReadingOrder(fields).map((entry) => entry.name)).toEqual(["top", "left", "right", "lower", "second-page", "unplaced"]);
+    expect(templateFieldsInReadingOrder(fields).map((entry) => entry.name)).toEqual([
+      "top",
+      "left",
+      "right",
+      "lower",
+      "second-page",
+      "unplaced"
+    ]);
   });
 });
 
@@ -55,10 +73,18 @@ describe("form fields for a template's fields", () => {
     const result = plan(
       [
         field("Full Name", "text", { page: 1, x: 20, y: 740 }),
-        field("topmostSubform[0].Page1[0].Email[0]", "text", { page: 1, x: 20, y: 700 }, { required: true, tooltip: "Email address" } as Partial<PdfTemplateFieldInfo>),
+        field("topmostSubform[0].Page1[0].Email[0]", "text", { page: 1, x: 20, y: 700 }, {
+          required: true,
+          tooltip: "Email address"
+        } as Partial<PdfTemplateFieldInfo>),
         field("Notes", "text", { page: 1, x: 20, y: 660 }, { multiline: true, maxLength: 500 }),
         field("Agree", "checkbox", { page: 1, x: 20, y: 620 }, { exportValues: ["Yes"], required: true }),
-        field("Colour", "radio", { page: 1, x: 20, y: 580 }, { options: ["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow"] }),
+        field(
+          "Colour",
+          "radio",
+          { page: 1, x: 20, y: 580 },
+          { options: ["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow"] }
+        ),
         field("Country", "dropdown", { page: 1, x: 20, y: 540 }, { options: ["CA", "FR"] }),
         field("Signature1", "signature", { page: 1, x: 20, y: 100 }),
         field("Print", "button", { page: 1, x: 300, y: 100 }),
@@ -69,9 +95,17 @@ describe("form fields for a template's fields", () => {
 
     // "Full Name" matches the form's fullName, as Suggest mappings would: filled from it, nothing built.
     expect(result.matched).toBe(1);
-    expect(result.mappings[0]).toEqual({ pdfField: "Full Name", source: { kind: "component", componentId: "fullName" } });
+    expect(result.mappings[0]).toEqual({
+      pdfField: "Full Name",
+      source: { kind: "component", componentId: "fullName" }
+    });
 
-    const built = result.entries.map((entry) => ({ id: entry.node.id, type: entry.node.type, index: entry.index, parent: entry.parentId }));
+    const built = result.entries.map((entry) => ({
+      id: entry.node.id,
+      type: entry.node.type,
+      index: entry.index,
+      parent: entry.parentId
+    }));
     expect(built).toEqual([
       { id: "Email", type: "text", index: 1, parent: "root" },
       { id: "Notes", type: "textarea", index: 2, parent: "root" },
@@ -80,13 +114,22 @@ describe("form fields for a template's fields", () => {
       { id: "Colour", type: "radio", index: 4, parent: "root" },
       { id: "Country", type: "select", index: 5, parent: "root" }
     ]);
-    const [email, notes, agree, colour] = result.entries.map((entry) => entry.node.configuration as Record<string, unknown>);
+    const [email, notes, agree, colour] = result.entries.map(
+      (entry) => entry.node.configuration as Record<string, unknown>
+    );
     expect(email).toMatchObject({ label: "Email address", required: true });
     expect(notes).toMatchObject({ label: "Notes", maxLength: 500 });
     // A checkbox is never required: false is an answer.
     expect(agree).toMatchObject({ label: "Agree" });
     expect(agree!.required).toBeUndefined();
-    expect((colour!.options as Array<{ value: string }>).map((option) => option.value)).toEqual(["Red", "Green", "Blue", "Cyan", "Magenta", "Yellow"]);
+    expect((colour!.options as Array<{ value: string }>).map((option) => option.value)).toEqual([
+      "Red",
+      "Green",
+      "Blue",
+      "Cyan",
+      "Magenta",
+      "Yellow"
+    ]);
 
     expect(result.mappings.slice(1)).toEqual([
       { pdfField: "topmostSubform[0].Page1[0].Email[0]", source: { kind: "component", componentId: "Email" } },
@@ -106,7 +149,8 @@ describe("form fields for a template's fields", () => {
       { id: "other", type: "text", configuration: { label: "Other", dataKey: "given" } },
       { id: "more", type: "text", configuration: { label: "More", dataKey: "given_2" } }
     ]);
-    const longTip = "Enter the name exactly as it appears on the certificate issued to you, including any middle names.";
+    const longTip =
+      "Enter the name exactly as it appears on the certificate issued to you, including any middle names.";
     const result = plan(
       [
         field("topmostSubform[0].Page1[0].f1_01[0]", "text", { page: 1, x: 20, y: 700 }),
@@ -119,8 +163,13 @@ describe("form fields for a template's fields", () => {
     // "f1_01", "given" and "given_2" are keys on the form already: each built field takes the next free one.
     expect(result.entries.map((entry) => entry.node.id)).toEqual(["f1_01_2", "f1_01_3", "given_3"]);
     const given = result.entries[2]!.node.configuration as Record<string, unknown>;
-    expect(given).toMatchObject({ label: "Enter the name exactly as it appears on the certificate issued to you", description: longTip });
-    expect(result.entries.every((entry) => (entry.node.configuration as Record<string, unknown>).dataKey === undefined)).toBe(true);
+    expect(given).toMatchObject({
+      label: "Enter the name exactly as it appears on the certificate issued to you",
+      description: longTip
+    });
+    expect(
+      result.entries.every((entry) => (entry.node.configuration as Record<string, unknown>).dataKey === undefined)
+    ).toBe(true);
   });
 
   it("puts the fields into the last step of a multi-step form", () => {
@@ -163,7 +212,9 @@ describe("several properties as one undo entry", () => {
   });
 
   it("checks every id before writing anything", () => {
-    const controller = new BuilderController({ initialRoot: form([{ id: "a", type: "text", configuration: { label: "A" } }]) });
+    const controller = new BuilderController({
+      initialRoot: form([{ id: "a", type: "text", configuration: { label: "A" } }])
+    });
     expect(() =>
       controller.setProperties([
         { componentId: "a", propertyPath: "label", value: "First" },

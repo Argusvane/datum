@@ -55,7 +55,9 @@ export function findNodeById(node: ComponentNode, id: string): ComponentNode | u
  * asks nothing of a canvas that never showed one.
  */
 export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScenarioShowing | undefined): void {
-  const canvas = shell.canvasEl as unknown as { showScenario?(value: CanvasScenarioShowing | undefined): void; scenarioShowing?: CanvasScenarioShowing } | undefined;
+  const canvas = shell.canvasEl as unknown as
+    | { showScenario?(value: CanvasScenarioShowing | undefined): void; scenarioShowing?: CanvasScenarioShowing }
+    | undefined;
   if (showing === undefined) {
     const current = canvas?.scenarioShowing;
     if (current === undefined) {
@@ -101,7 +103,10 @@ export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScena
  * (the `try-it` feature), Open rule the Logic workspace. Called when the panel is
  * wired and whenever the features move.
  */
-export function syncTestsPanelFeatures(shell: ShellInternals, panel: DatumBuilderTestsPanelElement | undefined = shell.testsPanelEl): void {
+export function syncTestsPanelFeatures(
+  shell: ShellInternals,
+  panel: DatumBuilderTestsPanelElement | undefined = shell.testsPanelEl
+): void {
   if (!panel) {
     return;
   }
@@ -139,13 +144,21 @@ export function testsPanelRecording(shell: ShellInternals): boolean {
 /** The canvas as the Tests panel's Record and Assert this see it; absent until the canvas role's methods land. */
 export function recordingCanvas(shell: ShellInternals): TestsCanvasRecording | undefined {
   const canvas = shell.canvasEl as unknown as Partial<TestsCanvasRecording> | undefined;
-  return typeof canvas?.recordTry === "function" && typeof canvas.assertSnapshot === "function" ? (canvas as TestsCanvasRecording) : undefined;
+  return typeof canvas?.recordTry === "function" && typeof canvas.assertSnapshot === "function"
+    ? (canvas as TestsCanvasRecording)
+    : undefined;
 }
 
 /** Whether the workspace on the page puts the canvas away (the styles' `display: none` for these). */
 export function canvasPutAway(shell: ShellInternals): boolean {
   const workspace = shell.workspaceValue;
-  return workspace === "logic" || workspace === "data" || workspace === "languages" || workspace === "print" || shell.overviewShown;
+  return (
+    workspace === "logic" ||
+    workspace === "data" ||
+    workspace === "languages" ||
+    workspace === "print" ||
+    shell.overviewShown
+  );
 }
 
 /** Listens to the panel's events on its host, which outlives the upgrade; the markup redraw makes a new host and listens again. */
@@ -194,7 +207,10 @@ export function applyTestsCount(shell: ShellInternals): void {
       item.append(badge);
     }
     badge.textContent = String(shell.testsFailing);
-    item.setAttribute("aria-label", shell.words.text("phoneMenu.row", { label, problems: shell.words.plural("problems.count", shell.testsFailing) }));
+    item.setAttribute(
+      "aria-label",
+      shell.words.text("phoneMenu.row", { label, problems: shell.words.plural("problems.count", shell.testsFailing) })
+    );
   } else {
     badge?.remove();
     item.setAttribute("aria-label", label);
@@ -243,13 +259,17 @@ export function flushPendingRuleOpen(shell: ShellInternals): void {
  * Nothing happens where the Tests panel is off; a drawer switch the unsaved-edits prompt holds
  * back drops the call, which should not fire later when the panel opens for another reason.
  */
-export async function withTestsPanel(shell: ShellInternals, call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void): Promise<void> {
+export async function withTestsPanel(
+  shell: ShellInternals,
+  call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void
+): Promise<void> {
   if (panelOff(shell, "tests")) {
     return;
   }
   switchPanel(shell, "tests");
   await ensureLazyPanel(shell, "tests");
-  const panel = shell.testsPanelEl as unknown as { openEntry?(id: string): void; writeTestFor?(ruleId: string): void } | undefined;
+  const panel = shell.testsPanelEl as unknown as
+    { openEntry?(id: string): void; writeTestFor?(ruleId: string): void } | undefined;
   if (panel && shell.activePanel === "tests") {
     call(panel);
   }
@@ -279,7 +299,9 @@ export function feedTestsPins(shell: ShellInternals): void {
   const tests = shell.ctrl.tests();
   // The controller hands out a copy of the block each time, so the memo compares what it holds;
   // and what the host's registry holds now, which can change while it stays the same object.
-  const key = tests ? `${formulaSignaturesKey(shell.formulaFunctionsValue?.signatures() ?? [])}\u0000${JSON.stringify(tests)}` : "";
+  const key = tests
+    ? `${formulaSignaturesKey(shell.formulaFunctionsValue?.signatures() ?? [])}\u0000${JSON.stringify(tests)}`
+    : "";
   const memo = shell.testsPinsMemo;
   if (memo && memo.stamp === shell.testsPinsStamp && memo.key === key) {
     logic.testsPins = memo.source;
@@ -310,17 +332,38 @@ export function feedTestsPins(shell: ShellInternals): void {
   logic.testsPins = undefined;
   loadTestsPanel().then(
     (module) => settle(testsPinsFrom(shell, module, tests)),
-    (cause: unknown) => reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause)
+    (cause: unknown) =>
+      reportFailure(
+        shell,
+        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
+        cause
+      )
   );
 }
 
 /** The pins of a tests block over the committed tree, through the chunk's coverage; `undefined` when the chunk cannot answer. */
-export function testsPinsFrom(shell: ShellInternals, module: unknown, tests: FormTestConfiguration): TestsPinsOf | undefined {
+export function testsPinsFrom(
+  shell: ShellInternals,
+  module: unknown,
+  tests: FormTestConfiguration
+): TestsPinsOf | undefined {
   // The entries come from the chunk's parser: its own `parseTestsEntries`, else the runner it builds (`parse` is pure).
   const chunk = module as {
-    parseTestsEntries?(tests: FormTestConfiguration, signatures: readonly FormulaFunctionSignature[]): TestsEntryModel[];
-    createTestsRunner?(options: { definition(): FormDefinition | undefined; root(): ComponentNode; signatures(): readonly FormulaFunctionSignature[] }): { parse(tests: FormTestConfiguration | undefined): TestsEntryModel[] };
-    testsPinsOf?(root: ComponentNode, definition: FormDefinition, entries: readonly TestsEntryModel[], signatures: readonly FormulaFunctionSignature[]): ReadonlyMap<string, readonly TestsPin[]>;
+    parseTestsEntries?(
+      tests: FormTestConfiguration,
+      signatures: readonly FormulaFunctionSignature[]
+    ): TestsEntryModel[];
+    createTestsRunner?(options: {
+      definition(): FormDefinition | undefined;
+      root(): ComponentNode;
+      signatures(): readonly FormulaFunctionSignature[];
+    }): { parse(tests: FormTestConfiguration | undefined): TestsEntryModel[] };
+    testsPinsOf?(
+      root: ComponentNode,
+      definition: FormDefinition,
+      entries: readonly TestsEntryModel[],
+      signatures: readonly FormulaFunctionSignature[]
+    ): ReadonlyMap<string, readonly TestsPin[]>;
   };
   if (!chunk.testsPinsOf || (!chunk.parseTestsEntries && !chunk.createTestsRunner)) {
     return undefined;
@@ -332,10 +375,14 @@ export function testsPinsFrom(shell: ShellInternals, module: unknown, tests: For
     const signatures = formulaSignatures(shell.formulaFunctionsValue);
     const root = shell.ctrl.snapshot();
     const whole = shell.logicDefinitionSource?.();
-    const definition: FormDefinition = whole ? { ...whole, root } : { id: "builder-tests", version: "0.0.0", schemaVersion: "1", root };
+    const definition: FormDefinition = whole
+      ? { ...whole, root }
+      : { id: "builder-tests", version: "0.0.0", schemaVersion: "1", root };
     const entries = chunk.parseTestsEntries
       ? chunk.parseTestsEntries(tests, signatures)
-      : chunk.createTestsRunner!({ definition: () => undefined, root: () => root, signatures: () => plugins }).parse(tests);
+      : chunk.createTestsRunner!({ definition: () => undefined, root: () => root, signatures: () => plugins }).parse(
+          tests
+        );
     const pins = chunk.testsPinsOf(root, definition, entries, signatures);
     return (ruleId) => pins.get(ruleId) ?? [];
   } catch (cause) {
@@ -351,7 +398,11 @@ export function testsPinsFrom(shell: ShellInternals, module: unknown, tests: For
  * opened); a failed load is the host's datum-error and the scenarios stay as they were. Each
  * rename waits for the one before it, so two quick renames both land.
  */
-export function followRenameInTests(shell: ShellInternals, renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined }, root: ComponentNode): void {
+export function followRenameInTests(
+  shell: ShellInternals,
+  renamed: { from: string; to: string; dataPath?: ValuePathMove | undefined },
+  root: ComponentNode
+): void {
   // No Tests panel on this page, no chunk to fetch: an absent-code host would answer each rename with a datum-error.
   if (panelOff(shell, "tests") || !shell.ctrl.tests()?.scenarios.length) {
     return;
@@ -362,7 +413,14 @@ export function followRenameInTests(shell: ShellInternals, renamed: { from: stri
   const dataKey = (node?.configuration as { dataKey?: unknown } | undefined)?.dataKey;
   // A row field's key moved with its id: a `pluck(<section>, "<key>")` follows it, read against the form now.
   const pluckKeys = renamed.dataPath !== undefined ? pluckKeyMovesOf(root, [renamed.dataPath]) : [];
-  queueTestsRename(shell, { from: renamed.from, to: renamed.to }, undefined, undefined, typeof dataKey === "string" && dataKey !== "", pluckKeys);
+  queueTestsRename(
+    shell,
+    { from: renamed.from, to: renamed.to },
+    undefined,
+    undefined,
+    typeof dataKey === "string" && dataKey !== "",
+    pluckKeys
+  );
 }
 
 /**
@@ -372,7 +430,11 @@ export function followRenameInTests(shell: ShellInternals, renamed: { from: stri
  * while the edit is undone. A step that also renamed the component is the rename's, so its ids
  * are the step's key.
  */
-export function followDataMovedInTests(shell: ShellInternals, moves: readonly ValuePathMove[], renamed: { from: string; to: string } | undefined): void {
+export function followDataMovedInTests(
+  shell: ShellInternals,
+  moves: readonly ValuePathMove[],
+  renamed: { from: string; to: string } | undefined
+): void {
   if (panelOff(shell, "tests") || !shell.ctrl.tests()?.scenarios.length) {
     return;
   }
@@ -393,10 +455,19 @@ export function followDataMovedInTests(shell: ShellInternals, moves: readonly Va
       const signatures: readonly FormulaFunctionSignature[] = shell.formulaFunctionsValue?.signatures() ?? [];
       const next = module.moveValuePathsInTests(shell.ctrl.tests(), moves, signatures, pluckKeys);
       if (next !== undefined) {
-        followInStep(shell, key, () => shell.ctrl.setTests(next), () => followDataMovedInTests(shell, moves, renamed));
+        followInStep(
+          shell,
+          key,
+          () => shell.ctrl.setTests(next),
+          () => followDataMovedInTests(shell, moves, renamed)
+        );
       }
     } catch (cause) {
-      reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
+      reportFailure(
+        shell,
+        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
+        cause
+      );
     }
   });
 }
@@ -444,12 +515,19 @@ export function queueLocaleRename(shell: ShellInternals, moves: ReadonlyArray<{ 
         }
       }
     } catch (cause) {
-      reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
+      reportFailure(
+        shell,
+        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
+        cause
+      );
     }
   });
 }
 
-export function followJourneyChange(shell: ShellInternals, detail: { reason?: string; renamed?: { journeyId?: unknown; from?: unknown; to?: unknown } | undefined } | undefined): void {
+export function followJourneyChange(
+  shell: ShellInternals,
+  detail: { reason?: string; renamed?: { journeyId?: unknown; from?: unknown; to?: unknown } | undefined } | undefined
+): void {
   const kind = detail?.reason === "page-rename" ? "page" : detail?.reason === "journey-rename" ? "journey" : undefined;
   const from = detail?.renamed?.from;
   const to = detail?.renamed?.to;
@@ -460,7 +538,8 @@ export function followJourneyChange(shell: ShellInternals, detail: { reason?: st
     return;
   }
   // A page id is the journey's own: another journey's page of the same id stays.
-  const journeyId = kind === "page" && typeof detail?.renamed?.journeyId === "string" ? detail.renamed.journeyId : undefined;
+  const journeyId =
+    kind === "page" && typeof detail?.renamed?.journeyId === "string" ? detail.renamed.journeyId : undefined;
   queueTestsRename(shell, { from, to }, kind, journeyId);
 }
 
@@ -472,12 +551,14 @@ export function followJourneyChange(shell: ShellInternals, detail: { reason?: st
  * rewrite back, {@link followInStep}), and is a step of its own after other edits; a page's or
  * a journey's is always a step of its own.
  */
-export function queueTestsRename(shell: ShellInternals, 
-    renamed: { from: string; to: string },
-    kind: "page" | "journey" | undefined,
-    journeyId?: string,
-    formulaReadsOnly = false,
-    pluckKeys: readonly PluckKeyMove[] = []): void {
+export function queueTestsRename(
+  shell: ShellInternals,
+  renamed: { from: string; to: string },
+  kind: "page" | "journey" | undefined,
+  journeyId?: string,
+  formulaReadsOnly = false,
+  pluckKeys: readonly PluckKeyMove[] = []
+): void {
   const ticket = hold(testsTurn(shell));
   shell.testsRenameChain = shell.testsRenameChain.then(async () => {
     try {
@@ -498,7 +579,13 @@ export function queueTestsRename(shell: ShellInternals,
         kind === undefined
           ? formulaReadsOnly
             ? module.renameInTests(current, renamed.from, renamed.to, signatures, { formulaReadsOnly })
-            : module.renameInTests(current, renamed.from, renamed.to, signatures, pluckKeys.length > 0 ? { pluckKeys } : {})
+            : module.renameInTests(
+                current,
+                renamed.from,
+                renamed.to,
+                signatures,
+                pluckKeys.length > 0 ? { pluckKeys } : {}
+              )
           : module.renameInTests(current, renamed.from, renamed.to, signatures, {
               kind,
               ...(journeyId !== undefined ? { journeyId } : {}),
@@ -509,12 +596,21 @@ export function queueTestsRename(shell: ShellInternals,
       }
       if (kind === undefined) {
         // A component's rename: the scenarios join its entry of the history while it is still the last thing done.
-        followInStep(shell, renamed, () => shell.ctrl.setTests(next), () => queueTestsRename(shell, renamed, undefined, undefined, formulaReadsOnly, pluckKeys));
+        followInStep(
+          shell,
+          renamed,
+          () => shell.ctrl.setTests(next),
+          () => queueTestsRename(shell, renamed, undefined, undefined, formulaReadsOnly, pluckKeys)
+        );
       } else {
         shell.ctrl.setTests(next);
       }
     } catch (cause) {
-      reportFailure(shell, `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`, cause);
+      reportFailure(
+        shell,
+        `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
+        cause
+      );
     }
   });
 }
@@ -527,7 +623,12 @@ export function queueTestsRename(shell: ShellInternals,
  * stays; the follow is kept to run again (`again`, against the scenarios as they are then) when
  * that step is redone.
  */
-export function followInStep(shell: ShellInternals, key: { from: string; to: string }, write: () => void, again: () => void): void {
+export function followInStep(
+  shell: ShellInternals,
+  key: { from: string; to: string },
+  write: () => void,
+  again: () => void
+): void {
   let wrote = false;
   const joined = shell.ctrl.followRename(key, () => {
     wrote = true;
@@ -539,12 +640,19 @@ export function followInStep(shell: ShellInternals, key: { from: string; to: str
 }
 
 /** A Redo put a step back: the follow-ups dropped while it was undone run now, named by the ids or the first path it moves. */
-export function followRedone(shell: ShellInternals, event: { renameStepped?: { from: string; to: string } | undefined; dataMoved?: readonly ValuePathMove[] | undefined }): void {
-  const keys = [event.renameStepped, event.dataMoved?.[0]].filter((key): key is { from: string; to: string } => key !== undefined);
+export function followRedone(
+  shell: ShellInternals,
+  event: { renameStepped?: { from: string; to: string } | undefined; dataMoved?: readonly ValuePathMove[] | undefined }
+): void {
+  const keys = [event.renameStepped, event.dataMoved?.[0]].filter(
+    (key): key is { from: string; to: string } => key !== undefined
+  );
   if (keys.length === 0 || shell.droppedFollows.length === 0) {
     return;
   }
-  const redone = shell.droppedFollows.filter((follow) => keys.some((key) => key.from === follow.key.from && key.to === follow.key.to));
+  const redone = shell.droppedFollows.filter((follow) =>
+    keys.some((key) => key.from === follow.key.from && key.to === follow.key.to)
+  );
   shell.droppedFollows = shell.droppedFollows.filter((follow) => !redone.includes(follow));
   for (const follow of redone) {
     follow.again();

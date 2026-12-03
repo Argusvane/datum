@@ -23,11 +23,11 @@ const NOT_MAP = (name) => !name.endsWith(".map");
 const WOFF2 = (name) => name.endsWith(".woff2");
 
 const MIT_TEXT = [
-  "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
+  'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:',
   "",
   "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
   "",
-  "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.'
 ];
 
 /** A notice for a package whose own folder ships no licence file: what its package.json states, and the licence text where it is a standard one. */
@@ -36,7 +36,17 @@ function notice(lines, { mit } = {}) {
 }
 
 /** The binding ids the pages show, in the order the index lists them (Datum's own is built in and needs nothing here). */
-export const REFERENCE_BINDINGS = ["gcds", "govuk", "uswds", "bootstrap", "nova-scotia", "alberta", "quebec", "ontario", "fluent"];
+export const REFERENCE_BINDINGS = [
+  "gcds",
+  "govuk",
+  "uswds",
+  "bootstrap",
+  "nova-scotia",
+  "alberta",
+  "quebec",
+  "ontario",
+  "fluent"
+];
 
 /** Per binding: what is copied, redacted and noticed. */
 export const BINDING_ASSETS = {
@@ -95,11 +105,20 @@ export const BINDING_ASSETS = {
       // LICENSE.md links the Apache License 2.0 of the Material Icons in img/ by address only: the text is kept in the binding.
       { from: "vendor/LICENSE-Apache-2.0.txt" }
     ],
-    notices: { "uswds-3.14.0": "@uswds/uswds 3.14.0, the U.S. Web Design System: https://github.com/uswds/uswds\n\nLicence: the package's LICENSE.md, beside this notice (a public-domain dedication for the project's own work, with the licences of the fonts and icons it includes). The Apache License 2.0 that covers the Material Icons in img/ (sprite.svg, usa-icons, usa-icons-bg) is published as vendor/LICENSE-Apache-2.0.txt." }
+    notices: {
+      "uswds-3.14.0":
+        "@uswds/uswds 3.14.0, the U.S. Web Design System: https://github.com/uswds/uswds\n\nLicence: the package's LICENSE.md, beside this notice (a public-domain dedication for the project's own work, with the licences of the fonts and icons it includes). The Apache License 2.0 that covers the Material Icons in img/ (sprite.svg, usa-icons, usa-icons-bg) is published as vendor/LICENSE-Apache-2.0.txt."
+    }
   },
   bootstrap: {
-    vendor: [{ from: "node_modules/bootstrap-5.3.8/dist/css/bootstrap.min.css" }, { from: "node_modules/bootstrap-5.3.8/LICENSE" }],
-    notices: { "bootstrap-5.3.8": "Bootstrap 5.3.8, https://github.com/twbs/bootstrap\n\nLicence: MIT, the package's LICENSE, beside this notice." }
+    vendor: [
+      { from: "node_modules/bootstrap-5.3.8/dist/css/bootstrap.min.css" },
+      { from: "node_modules/bootstrap-5.3.8/LICENSE" }
+    ],
+    notices: {
+      "bootstrap-5.3.8":
+        "Bootstrap 5.3.8, https://github.com/twbs/bootstrap\n\nLicence: MIT, the package's LICENSE, beside this notice."
+    }
   },
   "nova-scotia": {
     // saltire.css is css/saltire.css of https://github.com/nsgov/patternlibrary at commit 663c256, with the url() of the
@@ -148,14 +167,12 @@ export const BINDING_ASSETS = {
       ]
     ],
     notices: {
-      "abgov-web-components-3.2.0": notice(
-        [
-          "@abgov/web-components 3.2.0, the Alberta Design System components: https://github.com/GovAlta/ui-components",
-          "",
-          "Licence: Apache License 2.0, as the package's package.json declares; the package ships no licence file. The upstream repository's own LICENSE file reads as the MIT text (Copyright (c) 2020-2026 Government of Alberta). Both texts are published as reference/LICENSE-abgov-web-components.txt.",
-          "Not published: the Government of Alberta header logos, which the component bundle carries inline (replaced by an empty svg)."
-        ]
-      )
+      "abgov-web-components-3.2.0": notice([
+        "@abgov/web-components 3.2.0, the Alberta Design System components: https://github.com/GovAlta/ui-components",
+        "",
+        "Licence: Apache License 2.0, as the package's package.json declares; the package ships no licence file. The upstream repository's own LICENSE file reads as the MIT text (Copyright (c) 2020-2026 Government of Alberta). Both texts are published as reference/LICENSE-abgov-web-components.txt.",
+        "Not published: the Government of Alberta header logos, which the component bundle carries inline (replaced by an empty svg)."
+      ])
     }
   },
   ontario: {
@@ -174,8 +191,10 @@ export const BINDING_ASSETS = {
       { from: "node_modules/ontario-design-system-global-styles-9.2.2/LICENSE" }
     ],
     notices: {
-      "ontario-design-system-component-library-9.2.2": "@ongov/ontario-design-system-component-library 9.2.2: https://github.com/ongov/ontario-design-system\n\nLicence: Apache License 2.0, the package's LICENSE, beside this notice.\nNot published: the Ontario logo, the trillium favicon and the footer supergraphic.",
-      "ontario-design-system-global-styles-9.2.2": "@ongov/ontario-design-system-global-styles 9.2.2: https://github.com/ongov/ontario-design-system\n\nLicence: Apache License 2.0, the package's LICENSE, beside this notice."
+      "ontario-design-system-component-library-9.2.2":
+        "@ongov/ontario-design-system-component-library 9.2.2: https://github.com/ongov/ontario-design-system\n\nLicence: Apache License 2.0, the package's LICENSE, beside this notice.\nNot published: the Ontario logo, the trillium favicon and the footer supergraphic.",
+      "ontario-design-system-global-styles-9.2.2":
+        "@ongov/ontario-design-system-global-styles 9.2.2: https://github.com/ongov/ontario-design-system\n\nLicence: Apache License 2.0, the package's LICENSE, beside this notice."
     }
   },
   fluent: {
@@ -237,7 +256,7 @@ export const BINDING_ASSETS = {
         "",
         "Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.",
         "",
-        "THE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE."
+        'THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.'
       ].join("\n")
     }
   }
@@ -250,4 +269,6 @@ export const NOT_SERVED_FONTS = { govuk: "GDS Transport" };
  * Every package's notice, by its folder name (`vendor` for the Nova Scotia files pinned in the binding): the
  * NOTICE.txt a host that publishes the package's files writes beside them. The binding pages write it here.
  */
-export const PACKAGE_NOTICES = Object.fromEntries(Object.values(BINDING_ASSETS).flatMap((spec) => Object.entries(spec.notices)));
+export const PACKAGE_NOTICES = Object.fromEntries(
+  Object.values(BINDING_ASSETS).flatMap((spec) => Object.entries(spec.notices))
+);

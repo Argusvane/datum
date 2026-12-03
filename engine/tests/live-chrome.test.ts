@@ -7,9 +7,20 @@ import { SubmissionModeRegistry } from "../form-engine/core/submission/submissio
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
 import type { FieldAdapter, LiveBinding, TextFieldState } from "../form-engine/render/live/contract.js";
-import { chromeFeature, LOCALE_APPLIED_EVENT, LOCALE_REJECTED_EVENT, type ChromeFeatureOptions } from "../form-engine/render/live/chrome.js";
+import {
+  chromeFeature,
+  LOCALE_APPLIED_EVENT,
+  LOCALE_REJECTED_EVENT,
+  type ChromeFeatureOptions
+} from "../form-engine/render/live/chrome.js";
 import { lit, type Lit } from "../form-engine/render/live/lit.js";
-import { mountLive, type LiveContext, type LiveFeature, type LiveForm, type LiveMountOptions } from "../form-engine/render/live/mount.js";
+import {
+  mountLive,
+  type LiveContext,
+  type LiveFeature,
+  type LiveForm,
+  type LiveMountOptions
+} from "../form-engine/render/live/mount.js";
 
 /*
  * Form chrome and frames (render/live/chrome.ts): the header and footer
@@ -22,7 +33,8 @@ function textAdapter({ html, live }: Lit): FieldAdapter<TextFieldState> {
   return {
     kind: "field",
     name: "ds-text",
-    template: (s, on) => html`<label for=${s.id}>${s.label}</label><input id=${s.id} .value=${live(s.value)} @input=${(event: Event) => on.input((event.target as HTMLInputElement).value)} />`
+    template: (s, on) =>
+      html`<label for=${s.id}>${s.label}</label><input id=${s.id} .value=${live(s.value)} @input=${(event: Event) => on.input((event.target as HTMLInputElement).value)} />`
   };
 }
 
@@ -34,7 +46,14 @@ type Chrome = Record<string, unknown>;
 
 function formWith(configuration: Record<string, unknown>, extra: Partial<FormDefinition> = {}): FormDefinition {
   const children: ComponentNode[] = [{ id: "name", type: "text", configuration: { label: "Name" } }];
-  return { id: "f", version: "1", schemaVersion: "1", root: { id: "root", type: "form", configuration, children: { content: children } }, localization: { defaultLocale: "en" }, ...extra };
+  return {
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: { id: "root", type: "form", configuration, children: { content: children } },
+    localization: { defaultLocale: "en" },
+    ...extra
+  };
 }
 
 function runtimeOf(definition: FormDefinition): FormRuntime {
@@ -74,7 +93,12 @@ async function mounted(
       context = live;
     }
   };
-  const form = mountLive(root, { binding: bindingOf(lit), features: [chromeFeature(chrome), grab], ...options, runtime });
+  const form = mountLive(root, {
+    binding: bindingOf(lit),
+    features: [chromeFeature(chrome), grab],
+    ...options,
+    runtime
+  });
   forms.push(form);
   await form.ready;
   return { runtime, host, root, form, live: () => context as LiveContext, events };
@@ -129,10 +153,21 @@ describe("live chrome: the header and footer regions", () => {
       formWith({
         chrome: {
           header: [
-            { id: "logo", type: "image", src: "https://example.org/logo.png", alt: "Acme", href: "https://example.org", width: 120 },
+            {
+              id: "logo",
+              type: "image",
+              src: "https://example.org/logo.png",
+              alt: "Acme",
+              href: "https://example.org",
+              width: 120
+            },
             { id: "intro", type: "heading", text: "Welcome", level: 2 },
             { id: "para", type: "text", text: "Fill this in." },
-            { id: "rich", type: "html", html: '<p>See <a href="https://example.org/help">help</a><script>alert(1)</script></p>' }
+            {
+              id: "rich",
+              type: "html",
+              html: '<p>See <a href="https://example.org/help">help</a><script>alert(1)</script></p>'
+            }
           ],
           footer: [{ id: "fine", type: "text", text: "Fine print", align: "end" }]
         }
@@ -140,7 +175,12 @@ describe("live chrome: the header and footer regions", () => {
     );
     const header = root.querySelector<HTMLElement>(".datum-form__header");
     const rows = Array.from(header?.children ?? []);
-    expect(rows.map((row) => row.firstElementChild?.getAttribute("data-chrome-part"))).toEqual(["image", "heading", "text", "html"]);
+    expect(rows.map((row) => row.firstElementChild?.getAttribute("data-chrome-part"))).toEqual([
+      "image",
+      "heading",
+      "text",
+      "html"
+    ]);
     expect(rows.every((row) => row.classList.contains("datum-form__chrome-row--start"))).toBe(true);
     const img = header?.querySelector("img");
     expect(img?.getAttribute("src")).toBe("https://example.org/logo.png");
@@ -159,7 +199,9 @@ describe("live chrome: the header and footer regions", () => {
     // Header, then the fields, then the footer.
     const form = root.querySelector("form") as HTMLFormElement;
     const order = Array.from(form.children).map((child) => child.className);
-    expect(order.indexOf("datum-form__header")).toBeLessThan(order.findIndex((name) => name.includes("datum-live-container") || name.includes("datum-live-field")));
+    expect(order.indexOf("datum-form__header")).toBeLessThan(
+      order.findIndex((name) => name.includes("datum-live-container") || name.includes("datum-live-field"))
+    );
     expect(order.at(-1)).toBe("datum-form__footer");
   });
 
@@ -167,29 +209,59 @@ describe("live chrome: the header and footer regions", () => {
     quiet();
     const none = await mounted(formWith({}));
     expect(none.root.querySelector(".datum-form__header, .datum-form__footer")).toBeNull();
-    const unsafe = await mounted(formWith(authored([{ id: "logo", type: "image", src: "javascript:alert(1)" }, { id: "blank", type: "text", text: "  " }])));
+    const unsafe = await mounted(
+      formWith(
+        authored([
+          { id: "logo", type: "image", src: "javascript:alert(1)" },
+          { id: "blank", type: "text", text: "  " }
+        ])
+      )
+    );
     expect(unsafe.root.querySelector(".datum-form__header")).toBeNull();
   });
 
   it("draws a group of parts on one row, justified, dropping the empty ones", async () => {
     quiet();
     const { root } = await mounted(
-      formWith(authored([{ id: "bar", type: "group", justify: "start", verticalAlign: "end", parts: [{ id: "a", type: "text", text: "Left" }, { id: "b", type: "text", text: " " }, { id: "c", type: "text", text: "Right" }] }]))
+      formWith(
+        authored([
+          {
+            id: "bar",
+            type: "group",
+            justify: "start",
+            verticalAlign: "end",
+            parts: [
+              { id: "a", type: "text", text: "Left" },
+              { id: "b", type: "text", text: " " },
+              { id: "c", type: "text", text: "Right" }
+            ]
+          }
+        ])
+      )
     );
     const group = root.querySelector(".datum-form__chrome-group");
     expect(group?.className).toContain("datum-form__chrome-group--start");
     expect(group?.className).toContain("datum-form__chrome-group--valign-end");
-    expect(Array.from(group?.querySelectorAll(".datum-form__chrome-text") ?? []).map((p) => p.textContent)).toEqual(["Left", "Right"]);
+    expect(Array.from(group?.querySelectorAll(".datum-form__chrome-text") ?? []).map((p) => p.textContent)).toEqual([
+      "Left",
+      "Right"
+    ]);
   });
 
   it("adds the host's parts after the form's, reading the host's chrome again at every draw", async () => {
     quiet();
     let hostChrome: unknown = { header: [{ type: "text", text: { default: "From the host" } }] };
-    const { root, form } = await mounted(formWith(authored([{ id: "mine", type: "text", text: "From the form" }])), { chrome: () => hostChrome });
-    expect(Array.from(root.querySelectorAll(".datum-form__header .datum-form__chrome-text")).map((p) => p.textContent)).toEqual(["From the form", "From the host"]);
+    const { root, form } = await mounted(formWith(authored([{ id: "mine", type: "text", text: "From the form" }])), {
+      chrome: () => hostChrome
+    });
+    expect(
+      Array.from(root.querySelectorAll(".datum-form__header .datum-form__chrome-text")).map((p) => p.textContent)
+    ).toEqual(["From the form", "From the host"]);
     hostChrome = undefined;
     form.redraw();
-    expect(Array.from(root.querySelectorAll(".datum-form__header .datum-form__chrome-text")).map((p) => p.textContent)).toEqual(["From the form"]);
+    expect(
+      Array.from(root.querySelectorAll(".datum-form__header .datum-form__chrome-text")).map((p) => p.textContent)
+    ).toEqual(["From the form"]);
   });
 
   it("words an authored part from the form's translations", async () => {
@@ -227,24 +299,59 @@ describe("live chrome: the form's title", () => {
 
   it("does not read the title twice when a form-title part already says it, and draws that part as a heading", async () => {
     quiet();
-    const { root } = await mounted(formWith({ title: "Grant application", chrome: { header: [{ id: "t", type: "form-title" }, { id: "d", type: "form-description" }], footer: [] }, description: "Apply here." }));
+    const { root } = await mounted(
+      formWith({
+        title: "Grant application",
+        chrome: {
+          header: [
+            { id: "t", type: "form-title" },
+            { id: "d", type: "form-description" }
+          ],
+          footer: []
+        },
+        description: "Apply here."
+      })
+    );
     expect(root.querySelectorAll(".datum-form__title")).toHaveLength(1);
     expect(root.querySelector('h1[data-chrome-part="form-title"]')?.textContent).toBe("Grant application");
     expect(root.querySelector('[data-chrome-part="form-description"]')?.textContent).toBe("Apply here.");
   });
 
-  it.each([[""], ["   "], ["\n"]])("draws no heading at all for a blank title (%j), implicit or as a form-title part", async (blank) => {
-    quiet();
-    const implicit = await mounted(formWith({ title: blank }));
-    expect(implicit.root.querySelectorAll("h1, h2, h3, h4, h5, h6, .datum-form__title")).toHaveLength(0);
-    const part = await mounted(formWith({ title: blank, chrome: { header: [{ id: "t", type: "form-title" }], footer: [] } }));
-    expect(part.root.querySelectorAll("h1, h2, h3, h4, h5, h6, .datum-form__title")).toHaveLength(0);
-    // A title that is translated away to nothing is no title either.
-    const translated = await mounted(formWith({ title: "Hello" }, { localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] }, translations: { fr: { form: { title: { text: blank, source: sourceHash("Hello") } } } } }));
-    translated.runtime.setLocale("fr");
-    await settled(translated.form);
-    expect([...translated.root.querySelectorAll("h1, h2, h3")].filter((heading) => (heading.textContent ?? "").trim() === "")).toHaveLength(0);
-  });
+  it.each([[""], ["   "], ["\n"]])(
+    "draws no heading at all for a blank title (%j), implicit or as a form-title part",
+    async (blank) => {
+      quiet();
+      const implicit = await mounted(formWith({ title: blank }));
+      expect(implicit.root.querySelectorAll("h1, h2, h3, h4, h5, h6, .datum-form__title")).toHaveLength(0);
+      const part = await mounted(
+        formWith({ title: blank, chrome: { header: [{ id: "t", type: "form-title" }], footer: [] } })
+      );
+      expect(part.root.querySelectorAll("h1, h2, h3, h4, h5, h6, .datum-form__title")).toHaveLength(0);
+      // A title that is translated away to nothing is no title either.
+      const translated = await mounted(
+        formWith(
+          { title: "Hello" },
+          {
+            localization: {
+              defaultLocale: "en",
+              supportedLocales: [
+                { code: "en", label: "English" },
+                { code: "fr", label: "Français" }
+              ]
+            },
+            translations: { fr: { form: { title: { text: blank, source: sourceHash("Hello") } } } }
+          }
+        )
+      );
+      translated.runtime.setLocale("fr");
+      await settled(translated.form);
+      expect(
+        [...translated.root.querySelectorAll("h1, h2, h3")].filter(
+          (heading) => (heading.textContent ?? "").trim() === ""
+        )
+      ).toHaveLength(0);
+    }
+  );
 
   it("draws nothing for a form-title part when the form has no title", async () => {
     quiet();
@@ -257,7 +364,15 @@ describe("live chrome: the form's title", () => {
 
 describe("live chrome: the language switch", () => {
   const bilingual = (parts: Chrome[] = [{ id: "lang", type: "language-switcher" }]): FormDefinition =>
-    formWith(authored(parts), { localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] } });
+    formWith(authored(parts), {
+      localization: {
+        defaultLocale: "en",
+        supportedLocales: [
+          { code: "en", label: "English" },
+          { code: "fr", label: "Français" }
+        ]
+      }
+    });
 
   it("draws a labelled select over the form's locales and switches the form, telling the host", async () => {
     quiet();
@@ -266,7 +381,10 @@ describe("live chrome: the language switch", () => {
     const label = root.querySelector<HTMLLabelElement>("label.datum-form__language-switcher-label");
     expect(label?.htmlFor).toBe(select.id);
     expect(label?.textContent).toBe("Language");
-    expect(Array.from(select.options).map((option) => [option.value, option.textContent, option.lang])).toEqual([["en", "English", "en"], ["fr", "Français", "fr"]]);
+    expect(Array.from(select.options).map((option) => [option.value, option.textContent, option.lang])).toEqual([
+      ["en", "English", "en"],
+      ["fr", "Français", "fr"]
+    ]);
     expect(select.value).toBe("en");
     // The switcher's row sits at the end by default.
     expect(root.querySelector(".datum-form__chrome-row--end")).not.toBeNull();
@@ -288,7 +406,9 @@ describe("live chrome: the language switch", () => {
     });
     select.value = "fr";
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    expect(events).toEqual([{ type: LOCALE_REJECTED_EVENT, detail: { locale: "fr", message: 'Locale "fr" is not supported' } }]);
+    expect(events).toEqual([
+      { type: LOCALE_REJECTED_EVENT, detail: { locale: "fr", message: 'Locale "fr" is not supported' } }
+    ]);
     expect(select.value).toBe("en");
     expect(runtime.state().locale).toBe("en");
   });
@@ -303,7 +423,9 @@ describe("live chrome: the language switch", () => {
 
   it("uses the part's own label and hides it visually on request", async () => {
     quiet();
-    const { root } = await mounted(bilingual([{ id: "lang", type: "language-switcher", label: "Langue", hideLabel: true }]));
+    const { root } = await mounted(
+      bilingual([{ id: "lang", type: "language-switcher", label: "Langue", hideLabel: true }])
+    );
     const label = root.querySelector("label.datum-form__language-switcher-label");
     expect(label?.textContent).toBe("Langue");
     expect(label?.classList.contains("datum-form__visually-hidden")).toBe(true);
@@ -312,9 +434,14 @@ describe("live chrome: the language switch", () => {
   it("draws the binding's own switcher in the part's place, handing it the figures and the switch", async () => {
     quiet();
     const binding = bindingOf(lit, {
-      languageSwitcher: (state) => lit.html`<nav class="ds-languages" data-current=${state.current} data-id=${state.controlId}>${state.locales.map(
-        (entry) => lit.html`<a href="#" data-code=${entry.code} @click=${(event: Event) => { event.preventDefault(); state.switchTo(entry.code); }}>${entry.label}</a>`
-      )}</nav>`
+      languageSwitcher: (state) =>
+        lit.html`<nav class="ds-languages" data-current=${state.current} data-id=${state.controlId}>${state.locales.map(
+          (entry) =>
+            lit.html`<a href="#" data-code=${entry.code} @click=${(event: Event) => {
+              event.preventDefault();
+              state.switchTo(entry.code);
+            }}>${entry.label}</a>`
+        )}</nav>`
     });
     const { root, runtime } = await mounted(bilingual(), {}, { binding });
     expect(root.querySelector("select")).toBeNull();
@@ -350,7 +477,13 @@ describe("live chrome: the binding draws the parts", () => {
       chrome: {
         heading: {
           template: (state) => {
-            seen.push({ part: state.part, ...(state.text !== undefined ? { text: state.text } : {}), ...(state.level !== undefined ? { level: state.level } : {}), region: state.region, content: state.content !== undefined });
+            seen.push({
+              part: state.part,
+              ...(state.text !== undefined ? { text: state.text } : {}),
+              ...(state.level !== undefined ? { level: state.level } : {}),
+              region: state.region,
+              content: state.content !== undefined
+            });
             return lit.html`<div class="ds-heading" role="heading" aria-level=${state.level ?? 2}>${state.text}</div>`;
           }
         },
@@ -361,7 +494,16 @@ describe("live chrome: the binding draws the parts", () => {
         }
       }
     });
-    const { root } = await mounted(formWith(authored([{ id: "h", type: "heading", text: "Welcome", level: 3 }, { id: "t", type: "text", text: "Plain" }])), {}, { binding });
+    const { root } = await mounted(
+      formWith(
+        authored([
+          { id: "h", type: "heading", text: "Welcome", level: 3 },
+          { id: "t", type: "text", text: "Plain" }
+        ])
+      ),
+      {},
+      { binding }
+    );
     expect(root.querySelector(".ds-heading")?.textContent).toBe("Welcome");
     expect(root.querySelector("h3.datum-form__chrome-heading")).toBeNull();
     expect(seen).toEqual([{ part: "heading", text: "Welcome", level: 3, region: "header", content: true }]);
@@ -371,7 +513,10 @@ describe("live chrome: the binding draws the parts", () => {
 
   it("takes Datum's adapter for a part the binding leaves out", async () => {
     quiet();
-    const datum = bindingOf(lit, { id: "datum", chrome: { text: { template: (state) => lit.html`<p class="datum-text">${state.text}</p>` } } });
+    const datum = bindingOf(lit, {
+      id: "datum",
+      chrome: { text: { template: (state) => lit.html`<p class="datum-text">${state.text}</p>` } }
+    });
     const { root } = await mounted(formWith(authored([{ id: "t", type: "text", text: "Plain" }])), {}, { datum });
     expect(root.querySelector("p.datum-text")?.textContent).toBe("Plain");
   });
@@ -431,7 +576,9 @@ describe("live chrome: the frame", () => {
     expect(framed.classList.contains("datum-form--frame-card")).toBe(true);
     const other = await mounted(formWith({ chrome: { frame: "card" } }));
     expect((other.root.querySelector("form") as HTMLFormElement).hasAttribute("data-frame")).toBe(false);
-    expect(warn.mock.calls.some((call) => String(call[0]).includes('The frame "card" is drawn by no binding'))).toBe(true);
+    expect(warn.mock.calls.some((call) => String(call[0]).includes('The frame "card" is drawn by no binding'))).toBe(
+      true
+    );
   });
 });
 
@@ -454,7 +601,17 @@ describe("live chrome: Trusted Types", () => {
       }
     });
     try {
-      const { root } = await mounted(formWith(authored([{ id: "rich", type: "html", html: '<p>See <a href="https://example.org/help" onclick="steal()">help</a><script>alert(1)</script></p>' }])));
+      const { root } = await mounted(
+        formWith(
+          authored([
+            {
+              id: "rich",
+              type: "html",
+              html: '<p>See <a href="https://example.org/help" onclick="steal()">help</a><script>alert(1)</script></p>'
+            }
+          ])
+        )
+      );
       const part = root.querySelector(".datum-form__chrome-html");
       expect(part?.querySelector("a")?.getAttribute("href")).toBe("https://example.org/help");
       expect(part?.querySelector("a")?.hasAttribute("onclick")).toBe(false);

@@ -54,7 +54,7 @@ describe("journeyCheckKey", () => {
   });
 
   it("orders keys by code unit, never by locale collation", () => {
-    expect(journeyStableJson({ b: 1, a: { d: [{ z: 1, y: 2 }], c: 2 }, B: 0, "é": 3, e: 4 })).toBe(
+    expect(journeyStableJson({ b: 1, a: { d: [{ z: 1, y: 2 }], c: 2 }, B: 0, é: 3, e: 4 })).toBe(
       '{"B":0,"a":{"c":2,"d":[{"y":2,"z":1}]},"b":1,"e":4,"é":3}'
     );
   });
@@ -101,7 +101,17 @@ describe("normalizeValidationReply", () => {
   });
 
   it("is undefined for anything that is not a verdict", () => {
-    for (const reply of [undefined, null, "ok", [], {}, { errors: {} }, { errors: [null] }, { errors: [{ message: "no code" }] }, { errors: [{ code: "" }] }]) {
+    for (const reply of [
+      undefined,
+      null,
+      "ok",
+      [],
+      {},
+      { errors: {} },
+      { errors: [null] },
+      { errors: [{ message: "no code" }] },
+      { errors: [{ code: "" }] }
+    ]) {
       expect(normalizeValidationReply(reply)).toBeUndefined();
     }
     expect(normalizeValidationReply({ errors: [] })).toEqual([]);
@@ -111,10 +121,19 @@ describe("normalizeValidationReply", () => {
     // A JSON Pointer (Ajv's `instancePath`), a double index, a trailing dot: the form cannot
     // place any of them, so the whole reply is no verdict ("malformed").
     for (const path of ["/notes", "items[0][1]", "notes.", "a b"]) {
-      expect(normalizeValidationReply({ errors: [{ code: "ok", path: "notes" }, { code: "bad", path }] })).toBeUndefined();
+      expect(
+        normalizeValidationReply({
+          errors: [
+            { code: "ok", path: "notes" },
+            { code: "bad", path }
+          ]
+        })
+      ).toBeUndefined();
     }
     // A path left blank names nothing, as an absent one does.
-    expect(normalizeValidationReply({ errors: [{ code: "blank", path: "  " }] })).toEqual([{ code: "blank", source: "server" }]);
+    expect(normalizeValidationReply({ errors: [{ code: "blank", path: "  " }] })).toEqual([
+      { code: "blank", source: "server" }
+    ]);
     expect(normalizeValidationReply({ errors: [{ code: "row", path: "order.items[0].sku" }] })).toEqual([
       { code: "row", source: "server", path: "order.items[0].sku" }
     ]);
@@ -130,11 +149,9 @@ describe("scopeReplyToPage", () => {
       { code: "unresolved-path", path: "nowhere" }
     ];
     const known = new Set(["age", "resident", "notes"]);
-    expect(scopeReplyToPage(errors, new Set(["age", "resident"]), (id) => known.has(id)).map((error) => error.code)).toEqual([
-      "on-page",
-      "form-level",
-      "unresolved-path"
-    ]);
+    expect(
+      scopeReplyToPage(errors, new Set(["age", "resident"]), (id) => known.has(id)).map((error) => error.code)
+    ).toEqual(["on-page", "form-level", "unresolved-path"]);
   });
 
   it("keeps an entry naming a component the form does not have, as the form's own", () => {
@@ -164,17 +181,36 @@ describe("classifyValidatorFailure", () => {
 
   it("calls every status a server error, a 4xx included: an answer that is no verdict is an outage", () => {
     for (const status of [400, 401, 403, 404, 408, 410, 422, 429]) {
-      expect(classifyValidatorFailure(withStatus(status), false)).toEqual({ outcome: "unavailable", reason: "server-error", status });
+      expect(classifyValidatorFailure(withStatus(status), false)).toEqual({
+        outcome: "unavailable",
+        reason: "server-error",
+        status
+      });
     }
-    expect(classifyValidatorFailure(withStatus(503), false)).toEqual({ outcome: "unavailable", reason: "server-error", status: 503 });
-    expect(classifyValidatorFailure({ status: 302 }, false)).toEqual({ outcome: "unavailable", reason: "server-error", status: 302 });
+    expect(classifyValidatorFailure(withStatus(503), false)).toEqual({
+      outcome: "unavailable",
+      reason: "server-error",
+      status: 503
+    });
+    expect(classifyValidatorFailure({ status: 302 }, false)).toEqual({
+      outcome: "unavailable",
+      reason: "server-error",
+      status: 302
+    });
   });
 
   it("calls no status the network, and a timeout a timeout whatever the error says", () => {
-    expect(classifyValidatorFailure(new TypeError("Failed to fetch"), false)).toEqual({ outcome: "unavailable", reason: "network" });
+    expect(classifyValidatorFailure(new TypeError("Failed to fetch"), false)).toEqual({
+      outcome: "unavailable",
+      reason: "network"
+    });
     expect(classifyValidatorFailure("offline", false)).toEqual({ outcome: "unavailable", reason: "network" });
     expect(classifyValidatorFailure(withStatus("404"), false)).toEqual({ outcome: "unavailable", reason: "network" });
     expect(classifyValidatorFailure(new Error("aborted"), true)).toEqual({ outcome: "unavailable", reason: "timeout" });
-    expect(classifyValidatorFailure(withStatus(404), true)).toEqual({ outcome: "unavailable", reason: "timeout", status: 404 });
+    expect(classifyValidatorFailure(withStatus(404), true)).toEqual({
+      outcome: "unavailable",
+      reason: "timeout",
+      status: 404
+    });
   });
 });

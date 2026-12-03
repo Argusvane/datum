@@ -13,7 +13,12 @@
  */
 import { kernelFormTestMessage } from "../../core/form-tests/form-test-parse.js";
 import { FORM_TEST_MAX_STEPS } from "../../core/form-tests/form-test-types.js";
-import type { FormTestProblem, FormTestScenario, FormTestScenarioResult, FormTestStepResult } from "../../core/form-tests/form-test-types.js";
+import type {
+  FormTestProblem,
+  FormTestScenario,
+  FormTestScenarioResult,
+  FormTestStepResult
+} from "../../core/form-tests/form-test-types.js";
 import type { FormTestLint } from "../../core/form-tests/form-test-lint.js";
 import { readJourneys } from "../../core/schema/journey.js";
 import type { LocalizedText } from "../../core/schema/contracts.js";
@@ -154,7 +159,17 @@ const SKIP_REASON_OF: Record<string, BuilderTextKey> = {
 };
 
 /** The scenario-level codes: a step may carry one (the runner's too-many-steps) as well as a result. */
-const SCENARIO_CODES = new Set(["scenario.clockUnset", "scenario.unknownJourney", "scenario.badGiven", "scenario.formulaInvalid", "scenario.driverFailed", "scenario.tooManySteps", "action.failed", "action.refused", "snapshot.failed"]);
+const SCENARIO_CODES = new Set([
+  "scenario.clockUnset",
+  "scenario.unknownJourney",
+  "scenario.badGiven",
+  "scenario.formulaInvalid",
+  "scenario.driverFailed",
+  "scenario.tooManySteps",
+  "action.failed",
+  "action.refused",
+  "snapshot.failed"
+]);
 
 function capitalize(text: string, locale: string | undefined): string {
   const first = text.charAt(0);
@@ -173,7 +188,8 @@ function capitalize(text: string, locale: string | undefined): string {
 export function createTestsWords(options: TestsWordsOptions): TestsWords {
   const { naming } = options;
   const text = (key: BuilderTextKey, params?: Params): string => builderText(key, params, options.text);
-  const plural = (base: "tests.word.rows" | "tests.reason.formulaInvalid", count: number, params?: Params): string => builderPlural(base, count, params, options.text);
+  const plural = (base: "tests.word.rows" | "tests.reason.formulaInvalid", count: number, params?: Params): string =>
+    builderPlural(base, count, params, options.text);
   const list = (items: string[]): string => formatListText(items, { ...(options.text ?? {}), type: "conjunction" });
 
   // --- names ---------------------------------------------------------------------------------------
@@ -188,9 +204,12 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     const last = rows[rows.length - 1];
     return last === undefined ? label : text("tests.word.inRow", { label, row: Number(last[1]) + 1 });
   };
-  const page = (id: unknown): string => (typeof id === "string" ? (naming.pageLabelOf(id) ?? id) : text("tests.word.nothing"));
-  const layout = (id: unknown): string => (typeof id === "string" ? (naming.layoutLabelOf(id) ?? id) : text("tests.word.layout.none"));
-  const pages = (ids: unknown): string => (Array.isArray(ids) && ids.length > 0 ? ids.map(page).join(", ") : text("tests.word.noPages"));
+  const page = (id: unknown): string =>
+    typeof id === "string" ? (naming.pageLabelOf(id) ?? id) : text("tests.word.nothing");
+  const layout = (id: unknown): string =>
+    typeof id === "string" ? (naming.layoutLabelOf(id) ?? id) : text("tests.word.layout.none");
+  const pages = (ids: unknown): string =>
+    Array.isArray(ids) && ids.length > 0 ? ids.map(page).join(", ") : text("tests.word.noPages");
   const param = (step: { params?: Record<string, unknown> | undefined }, key: string): string | undefined => {
     const value = step.params?.[key];
     return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
@@ -221,20 +240,32 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       if (typeof entry === "string") {
         items.push(entry);
       } else if (isRecord(entry) && typeof entry["code"] === "string") {
-        const where = typeof entry["path"] === "string" ? entry["path"] : typeof entry["componentId"] === "string" ? entry["componentId"] : undefined;
-        items.push(where === undefined ? entry["code"] : text("tests.word.errorItem", { field: field(where), code: entry["code"] }));
+        const where =
+          typeof entry["path"] === "string"
+            ? entry["path"]
+            : typeof entry["componentId"] === "string"
+              ? entry["componentId"]
+              : undefined;
+        items.push(
+          where === undefined
+            ? entry["code"]
+            : text("tests.word.errorItem", { field: field(where), code: entry["code"] })
+        );
       }
     }
     return list(items);
   };
-  const codesWord = (codes: unknown): string => list(Array.isArray(codes) ? codes.filter((code): code is string => typeof code === "string") : []);
+  const codesWord = (codes: unknown): string =>
+    list(Array.isArray(codes) ? codes.filter((code): code is string => typeof code === "string") : []);
 
   const how = (end: unknown): string => {
     if (!isRecord(end)) {
       return text("tests.word.how.none");
     }
     if (end["end"] === "exit") {
-      return typeof end["last"] === "string" ? text("tests.word.how.exit", { page: page(end["last"]) }) : text("tests.word.how.exitAny");
+      return typeof end["last"] === "string"
+        ? text("tests.word.how.exit", { page: page(end["last"]) })
+        : text("tests.word.how.exitAny");
     }
     return end["end"] === "end" ? text("tests.word.how.end") : text("tests.word.how.none");
   };
@@ -264,11 +295,16 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
           return text("tests.reason.badGiven.plain");
         }
         const path = param(subject, "path") ?? param(subject, "name");
-        return path === undefined ? text("tests.reason.badGiven.named", { given }) : text("tests.reason.badGiven.path", { given, path });
+        return path === undefined
+          ? text("tests.reason.badGiven.named", { given })
+          : text("tests.reason.badGiven.path", { given, path });
       }
       case "scenario.formulaInvalid": {
         const problems = params?.["problems"];
-        return plural("tests.reason.formulaInvalid", Array.isArray(problems) && problems.length > 0 ? problems.length : 1);
+        return plural(
+          "tests.reason.formulaInvalid",
+          Array.isArray(problems) && problems.length > 0 ? problems.length : 1
+        );
       }
       case "scenario.driverFailed":
         return text("tests.reason.driverFailed");
@@ -282,7 +318,8 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
   };
 
   /** A skip reason of the engine, worded for the end of "Not judged here: …". */
-  const skipReason = (code: string): string => (has(SKIP_REASON_OF, code) ? text(SKIP_REASON_OF[code] as BuilderTextKey) : code);
+  const skipReason = (code: string): string =>
+    has(SKIP_REASON_OF, code) ? text(SKIP_REASON_OF[code] as BuilderTextKey) : code;
 
   /** A step that could not run (a thrown action, a refused row action, a snapshot that failed). */
   const cannotRun = (step: FormTestStepResult): string => {
@@ -300,16 +337,24 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
         break;
       }
       case "snapshot.failed":
-        reason = message === undefined ? text("tests.reason.snapshotFailed.plain") : text("tests.reason.snapshotFailed", { message });
+        reason =
+          message === undefined
+            ? text("tests.reason.snapshotFailed.plain")
+            : text("tests.reason.snapshotFailed", { message });
         break;
       case "action.failed":
-        reason = message === undefined ? text("tests.reason.actionFailed.plain") : text("tests.reason.actionFailed", { message });
+        reason =
+          message === undefined
+            ? text("tests.reason.actionFailed.plain")
+            : text("tests.reason.actionFailed", { message });
         break;
       default:
         reason = reasonOfCode(step.code ?? "", step.params) ?? (step.code === undefined ? "" : step.code);
     }
     // The template ends the sentence; a reason that is a sentence of its own loses its full stop.
-    return reason === "" ? text("tests.word.cannotRun.plain") : text("tests.word.cannotRun", { reason: reason.replace(/\.$/, "") });
+    return reason === ""
+      ? text("tests.word.cannotRun.plain")
+      : text("tests.word.cannotRun", { reason: reason.replace(/\.$/, "") });
   };
 
   // --- one step ---------------------------------------------------------------------------------------------
@@ -319,15 +364,26 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     const code = step.code ?? "";
     const named = param(step, "path");
     const who = field(named);
-    const state = has(STATE_OF_CODE, code) ? (STATE_OF_CODE[code] as { wanted: BuilderTextKey; found: BuilderTextKey }) : undefined;
+    const state = has(STATE_OF_CODE, code)
+      ? (STATE_OF_CODE[code] as { wanted: BuilderTextKey; found: BuilderTextKey })
+      : undefined;
     if (state !== undefined) {
-      return { what: text("tests.word.state.toBe", { field: who, state: text(state.wanted) }), found: text("tests.word.state.itIs", { state: text(state.found) }) };
+      return {
+        what: text("tests.word.state.toBe", { field: who, state: text(state.wanted) }),
+        found: text("tests.word.state.itIs", { state: text(state.found) })
+      };
     }
     switch (code) {
       case "expect.empty":
-        return { what: text("tests.word.state.empty.what", { field: who }), found: text("tests.word.state.empty.found") };
+        return {
+          what: text("tests.word.state.empty.what", { field: who }),
+          found: text("tests.word.state.empty.found")
+        };
       case "expect.notEmpty":
-        return { what: text("tests.word.state.notEmpty.what", { field: who }), found: text("tests.word.state.notEmpty.found") };
+        return {
+          what: text("tests.word.state.notEmpty.what", { field: who }),
+          found: text("tests.word.state.notEmpty.found")
+        };
       case "expect.unknownField": {
         const reason = param(step, "reason");
         const path = named ?? "";
@@ -338,7 +394,12 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
           return { sentence: text("tests.word.unknownField.noRowScope", { path }) };
         }
         const id = param(step, "id");
-        return { sentence: id === undefined ? text("tests.word.unknownField", { path }) : text("tests.word.unknownField.id", { path, id }) };
+        return {
+          sentence:
+            id === undefined
+              ? text("tests.word.unknownField", { path })
+              : text("tests.word.unknownField.id", { path, id })
+        };
       }
       case "expect.badState":
         return { sentence: text("tests.word.badState", { field: who }) };
@@ -353,15 +414,26 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "expect.value": {
         if (param(step, "op") === "ne") {
           return isEmpty(step.expected)
-            ? { what: text("tests.word.state.notEmpty.what", { field: who }), found: text("tests.word.state.notEmpty.found") }
-            : { what: text("tests.word.value.not.what", { field: who, value: literal(step.expected) }), found: text("tests.word.value.not.found") };
+            ? {
+                what: text("tests.word.state.notEmpty.what", { field: who }),
+                found: text("tests.word.state.notEmpty.found")
+              }
+            : {
+                what: text("tests.word.value.not.what", { field: who, value: literal(step.expected) }),
+                found: text("tests.word.value.not.found")
+              };
         }
         if (isEmpty(step.expected)) {
-          return { what: text("tests.word.value.none.what", { field: who }), found: text("tests.word.value.found", { value: literal(step.actual) }) };
+          return {
+            what: text("tests.word.value.none.what", { field: who }),
+            found: text("tests.word.value.found", { value: literal(step.actual) })
+          };
         }
         return {
           what: text("tests.word.value.what", { field: who, value: literal(step.expected) }),
-          found: isEmpty(step.actual) ? text("tests.word.value.foundNone") : text("tests.word.value.found", { value: literal(step.actual) })
+          found: isEmpty(step.actual)
+            ? text("tests.word.value.foundNone")
+            : text("tests.word.value.found", { value: literal(step.actual) })
         };
       }
       case "expect.formula": {
@@ -369,40 +441,75 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
         if (param(step, "evaluated") === "false" || step.params?.["evaluated"] === false) {
           return { sentence: text("tests.word.formula.failed", { formula }) };
         }
-        return { what: text("tests.word.formula.what", { formula }), found: text("tests.word.formula.found", { value: literal(step.actual) }) };
+        return {
+          what: text("tests.word.formula.what", { formula }),
+          found: text("tests.word.formula.found", { value: literal(step.actual) })
+        };
       }
       case "expect.error": {
         const wanted = typeof step.expected === "string" ? step.expected : undefined;
         const codes = Array.isArray(step.actual) ? step.actual : [];
         return {
-          what: wanted === undefined ? text("tests.word.error.whatAny", { field: who }) : text("tests.word.error.what", { field: who, code: wanted }),
-          found: codes.length === 0 ? text("tests.word.error.none") : text("tests.word.error.has", { errors: codesWord(codes) })
+          what:
+            wanted === undefined
+              ? text("tests.word.error.whatAny", { field: who })
+              : text("tests.word.error.what", { field: who, code: wanted }),
+          found:
+            codes.length === 0
+              ? text("tests.word.error.none")
+              : text("tests.word.error.has", { errors: codesWord(codes) })
         };
       }
       case "expect.message": {
-        const messages = Array.isArray(step.actual) ? step.actual.filter((message): message is string => typeof message === "string") : [];
+        const messages = Array.isArray(step.actual)
+          ? step.actual.filter((message): message is string => typeof message === "string")
+          : [];
         return {
-          what: text("tests.word.message.what", { field: who, message: testsStringLiteral(typeof step.expected === "string" ? step.expected : "") }),
-          found: messages.length === 0 ? text("tests.word.message.none") : text("tests.word.message.found", { messages: list(messages.map(testsStringLiteral)) })
+          what: text("tests.word.message.what", {
+            field: who,
+            message: testsStringLiteral(typeof step.expected === "string" ? step.expected : "")
+          }),
+          found:
+            messages.length === 0
+              ? text("tests.word.message.none")
+              : text("tests.word.message.found", { messages: list(messages.map(testsStringLiteral)) })
         };
       }
       case "expect.noError":
         return named === undefined
-          ? { what: text("tests.word.noError.any.what"), found: text("tests.word.noError.any.found", { errors: errorsWord(step.actual) }) }
-          : { what: text("tests.word.noError.on.what", { field: who }), found: text("tests.word.noError.on.found", { errors: errorsWord(step.actual) }) };
+          ? {
+              what: text("tests.word.noError.any.what"),
+              found: text("tests.word.noError.any.found", { errors: errorsWord(step.actual) })
+            }
+          : {
+              what: text("tests.word.noError.on.what", { field: who }),
+              found: text("tests.word.noError.on.found", { errors: errorsWord(step.actual) })
+            };
       case "expect.verdict":
         return {
           what: text("tests.word.verdict.what", { verdict: verdictWord(step.expected) }),
           found: text("tests.word.verdict.found", { actual: verdictWord(step.actual) })
         };
       case "expect.noVerdict":
-        return { what: text("tests.word.verdict.what", { verdict: verdictWord(step.expected) }), found: text("tests.word.noVerdict.found") };
+        return {
+          what: text("tests.word.verdict.what", { verdict: verdictWord(step.expected) }),
+          found: text("tests.word.noVerdict.found")
+        };
       case "expect.page":
-        return { what: text("tests.word.page.what", { page: page(step.expected) }), found: text("tests.word.page.found", { actual: page(step.actual) }) };
+        return {
+          what: text("tests.word.page.what", { page: page(step.expected) }),
+          found: text("tests.word.page.found", { actual: page(step.actual) })
+        };
       case "expect.path":
-        return { what: text("tests.word.path.what", { pages: pages(step.expected) }), found: text("tests.word.path.found", { pages: pages(step.actual) }) };
+        return {
+          what: text("tests.word.path.what", { pages: pages(step.expected) }),
+          found: text("tests.word.path.found", { pages: pages(step.actual) })
+        };
       case "expect.pathEnd":
-        return { what: text("tests.word.pathEnd.what", { how: how(step.expected) }), found: text("tests.word.pathEnd.found", { how: how(step.actual) }) };
+        return {
+          what: text("tests.word.pathEnd.what", { how: how(step.expected) }),
+          found: text("tests.word.pathEnd.found", { how: how(step.actual) })
+        };
       case "expect.onPath": {
         const name = page(param(step, "page"));
         return step.expected === true
@@ -412,12 +519,16 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "expect.submitted":
         return {
           what: text("tests.word.submitted.what", { field: who, value: literal(step.expected) }),
-          found: isEmpty(step.actual) ? text("tests.word.submitted.foundNone") : text("tests.word.submitted.found", { value: literal(step.actual) })
+          found: isEmpty(step.actual)
+            ? text("tests.word.submitted.foundNone")
+            : text("tests.word.submitted.found", { value: literal(step.actual) })
         };
       case "expect.withheld":
         return {
           what: text("tests.word.withheld.what", { field: who }),
-          found: has(step.params ?? {}, "sent") ? text("tests.word.withheld.foundValue", { value: literal(step.params?.["sent"]) }) : text("tests.word.withheld.found")
+          found: has(step.params ?? {}, "sent")
+            ? text("tests.word.withheld.foundValue", { value: literal(step.params?.["sent"]) })
+            : text("tests.word.withheld.found")
         };
       case "expect.rows":
         return {
@@ -427,7 +538,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "expect.layout":
         return {
           what: text("tests.word.layout.what", { layout: layout(step.expected) }),
-          found: text("tests.word.layout.found", { actual: isEmpty(step.actual) ? text("tests.word.layout.none") : layout(step.actual) })
+          found: text("tests.word.layout.found", {
+            actual: isEmpty(step.actual) ? text("tests.word.layout.none") : layout(step.actual)
+          })
         };
       default:
         return { sentence: text("tests.word.unknownCode", { code: code === "" ? step.status : code }) };
@@ -435,8 +548,13 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
   };
 
   const verdictWord = (verdict: unknown): string =>
-    verdict === "accepted" ? text("tests.word.verdict.accepted") : verdict === "refused" ? text("tests.word.verdict.refused") : literal(verdict);
-  const rowsWord = (count: unknown): string => (typeof count === "number" ? plural("tests.word.rows", count) : literal(count));
+    verdict === "accepted"
+      ? text("tests.word.verdict.accepted")
+      : verdict === "refused"
+        ? text("tests.word.verdict.refused")
+        : literal(verdict);
+  const rowsWord = (count: unknown): string =>
+    typeof count === "number" ? plural("tests.word.rows", count) : literal(count);
 
   /** The step's full sentence and its short form (without the "Expected" frame), or `""` for a step that went well. */
   const sentences = (step: FormTestStepResult): { full: string; short: string } => {
@@ -445,7 +563,8 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     }
     const code = step.code ?? "";
     if (step.status === "skipped") {
-      const sentence = code === "" ? text("tests.word.notJudged.plain") : text("tests.word.notJudged", { reason: skipReason(code) });
+      const sentence =
+        code === "" ? text("tests.word.notJudged.plain") : text("tests.word.notJudged", { reason: skipReason(code) });
       return { full: sentence, short: sentence };
     }
     if (step.status === "error" || SCENARIO_CODES.has(code)) {
@@ -458,7 +577,10 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     }
     return {
       full: text("tests.word.expected", { what: worded.what, found: worded.found }),
-      short: capitalize(text("tests.word.expectedShort", { what: worded.what, found: worded.found }), options.text?.locale)
+      short: capitalize(
+        text("tests.word.expectedShort", { what: worded.what, found: worded.found }),
+        options.text?.locale
+      )
     };
   };
 
@@ -466,7 +588,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
 
   const stepSides = (step: FormTestStepResult): { expected: string; actual: string } | undefined => {
     const code = step.code ?? "";
-    const state = has(STATE_OF_CODE, code) ? (STATE_OF_CODE[code] as { wanted: BuilderTextKey; found: BuilderTextKey }) : undefined;
+    const state = has(STATE_OF_CODE, code)
+      ? (STATE_OF_CODE[code] as { wanted: BuilderTextKey; found: BuilderTextKey })
+      : undefined;
     if (state !== undefined) {
       return { expected: text(state.wanted), actual: text(state.found) };
     }
@@ -477,7 +601,10 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
         return { expected: text("tests.word.side.hasAnswer"), actual: text("tests.word.side.empty") };
       case "expect.value":
         return param(step, "op") === "ne"
-          ? { expected: text("tests.word.value.not.side", { value: literal(step.expected) }), actual: literal(step.actual) }
+          ? {
+              expected: text("tests.word.value.not.side", { value: literal(step.expected) }),
+              actual: literal(step.actual)
+            }
           : { expected: literal(step.expected), actual: literal(step.actual) };
       case "expect.formula":
         return { expected: text("tests.word.formula.side"), actual: literal(step.actual) };
@@ -485,17 +612,27 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
         const wanted = typeof step.expected === "string" ? step.expected : undefined;
         const codes = Array.isArray(step.actual) ? step.actual : [];
         return {
-          expected: wanted === undefined ? text("tests.word.error.sideAny") : text("tests.word.error.side", { code: wanted }),
+          expected:
+            wanted === undefined ? text("tests.word.error.sideAny") : text("tests.word.error.side", { code: wanted }),
           actual: codes.length === 0 ? text("tests.word.error.sideNone") : codesWord(codes)
         };
       }
       case "expect.message":
-        return { expected: literal(step.expected), actual: Array.isArray(step.actual) && step.actual.length > 0 ? list(step.actual.map((message) => literal(message))) : text("tests.word.nothing") };
+        return {
+          expected: literal(step.expected),
+          actual:
+            Array.isArray(step.actual) && step.actual.length > 0
+              ? list(step.actual.map((message) => literal(message)))
+              : text("tests.word.nothing")
+        };
       case "expect.noError":
         return { expected: text("tests.word.noError.side"), actual: errorsWord(step.actual) };
       case "expect.verdict":
       case "expect.noVerdict":
-        return { expected: verdictWord(step.expected), actual: step.actual === undefined ? text("tests.word.nothing") : verdictWord(step.actual) };
+        return {
+          expected: verdictWord(step.expected),
+          actual: step.actual === undefined ? text("tests.word.nothing") : verdictWord(step.actual)
+        };
       case "expect.page":
         return { expected: page(step.expected), actual: page(step.actual) };
       case "expect.path":
@@ -510,17 +647,24 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "expect.submitted":
         return {
           expected: text("tests.word.submitted.side", { value: literal(step.expected) }),
-          actual: isEmpty(step.actual) ? text("tests.word.submitted.sideNone") : text("tests.word.submitted.side", { value: literal(step.actual) })
+          actual: isEmpty(step.actual)
+            ? text("tests.word.submitted.sideNone")
+            : text("tests.word.submitted.side", { value: literal(step.actual) })
         };
       case "expect.withheld":
         return {
           expected: text("tests.word.withheld.side"),
-          actual: has(step.params ?? {}, "sent") ? text("tests.word.withheld.sideValue", { value: literal(step.params?.["sent"]) }) : text("tests.word.withheld.sideSent")
+          actual: has(step.params ?? {}, "sent")
+            ? text("tests.word.withheld.sideValue", { value: literal(step.params?.["sent"]) })
+            : text("tests.word.withheld.sideSent")
         };
       case "expect.rows":
         return { expected: rowsWord(step.expected), actual: rowsWord(step.actual) };
       case "expect.layout":
-        return { expected: layout(step.expected), actual: isEmpty(step.actual) ? text("tests.word.layout.none") : layout(step.actual) };
+        return {
+          expected: layout(step.expected),
+          actual: isEmpty(step.actual) ? text("tests.word.layout.none") : layout(step.actual)
+        };
       default:
         return undefined;
     }
@@ -540,7 +684,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     const given = (key: string): boolean => typeof params?.[key] === "string" && params[key] !== "";
     switch (problem.code) {
       case "unknownStatement":
-        return given("word") ? text("tests.problem.unknownStatement", { word: str("word") }) : text("tests.problem.unknownStatement.plain");
+        return given("word")
+          ? text("tests.problem.unknownStatement", { word: str("word") })
+          : text("tests.problem.unknownStatement.plain");
       case "expectedName":
         return text("tests.problem.expectedName");
       case "duplicateName":
@@ -548,7 +694,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "expectedPath":
         return text("tests.problem.expectedPath", { token: tokenOf(params) });
       case "expectedValue":
-        return params?.["expected"] === "list" ? text("tests.problem.expectedValue.list") : text("tests.problem.expectedValue", { token: tokenOf(params) });
+        return params?.["expected"] === "list"
+          ? text("tests.problem.expectedValue.list")
+          : text("tests.problem.expectedValue", { token: tokenOf(params) });
       case "expectedPage":
         return text("tests.problem.expectedPage", { token: tokenOf(params) });
       case "expectedNumber":
@@ -562,7 +710,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "badState":
         return text("tests.problem.badState", { word: str("word") });
       case "badCode":
-        return given("code") ? text("tests.problem.badCode.found", { code: str("code") }) : text("tests.problem.badCode");
+        return given("code")
+          ? text("tests.problem.badCode.found", { code: str("code") })
+          : text("tests.problem.badCode");
       case "badGiven":
         return given("key") ? text("tests.problem.badGiven.key", { key: str("key") }) : text("tests.problem.badGiven");
       case "givenAfterStep":
@@ -574,9 +724,13 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
       case "stepOutsideTest":
         return text("tests.problem.stepOutsideTest");
       case "unterminatedString":
-        return params?.["curly"] === 1 ? text("tests.problem.unterminatedString.curly") : text("tests.problem.unterminatedString");
+        return params?.["curly"] === 1
+          ? text("tests.problem.unterminatedString.curly")
+          : text("tests.problem.unterminatedString");
       case "unclosedList":
-        return params?.["tooDeep"] === 1 ? text("tests.problem.unclosedList.tooDeep") : text("tests.problem.unclosedList");
+        return params?.["tooDeep"] === 1
+          ? text("tests.problem.unclosedList.tooDeep")
+          : text("tests.problem.unclosedList");
       case "badFormula": {
         const code = params?.["formulaCode"];
         if (typeof code !== "string") {
@@ -600,11 +754,18 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
     }
   };
 
-  const problem = (found: FormTestProblem): string => text("tests.problem.line", { line: found.line, sentence: sentenceOfProblem(found) });
+  const problem = (found: FormTestProblem): string =>
+    text("tests.problem.line", { line: found.line, sentence: sentenceOfProblem(found) });
 
   /** A lint names a path no field has, so the path is said as written: there is no label to say instead. */
   const lint = (found: FormTestLint): string =>
-    text("tests.problem.line", { line: found.line, sentence: text(found.code === "tests.change.unknownPath" ? "tests.lint.changeUnknownPath" : "tests.lint.unknownPath", { path: found.params.path }) });
+    text("tests.problem.line", {
+      line: found.line,
+      sentence: text(
+        found.code === "tests.change.unknownPath" ? "tests.lint.changeUnknownPath" : "tests.lint.unknownPath",
+        { path: found.params.path }
+      )
+    });
 
   // --- a scenario ----------------------------------------------------------------------------------------------------
 
@@ -623,7 +784,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
         return worded;
       }
       // `skip "…"` is the author's sentence, shown as written.
-      return result.status === "skipped" ? text("tests.reason.skipped.author", { reason: code }) : text("tests.word.unknownCode", { code });
+      return result.status === "skipped"
+        ? text("tests.reason.skipped.author", { reason: code })
+        : text("tests.word.unknownCode", { code });
     }
     if (result.status === "skipped") {
       // Every expectation skipped without one reason to give: the first step's own.
@@ -653,7 +816,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
         return text("tests.summary.stale");
       case "failed": {
         const step = worstStep(entry.result);
-        return step === undefined ? text("tests.summary.failed") : text("tests.summary.line", { line: step.line, text: sentences(step).short });
+        return step === undefined
+          ? text("tests.summary.failed")
+          : text("tests.summary.line", { line: step.line, text: sentences(step).short });
       }
       case "error": {
         if (entry.result === undefined) {
@@ -682,6 +847,9 @@ export function createTestsWords(options: TestsWordsOptions): TestsWords {
 }
 
 /** The sentence for a reason Accept new behaviour offers no rewrite, from the outcome's `refused`. */
-export function acceptRefusalText(refused: "formula" | "noActual" | "notExpectation" | "action", options?: TestsWordsOptions["text"]): string {
+export function acceptRefusalText(
+  refused: "formula" | "noActual" | "notExpectation" | "action",
+  options?: TestsWordsOptions["text"]
+): string {
   return builderText(`tests.accept.refused.${refused}` as BuilderTextKey, undefined, options);
 }

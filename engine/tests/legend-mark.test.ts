@@ -35,7 +35,10 @@ function treeWith(fieldsetConfiguration: Record<string, unknown>): ComponentNode
   };
 }
 
-async function html(fieldsetConfiguration: Record<string, unknown>, options: { texts?: Record<string, string>; parts?: DatumParts } = {}): Promise<string> {
+async function html(
+  fieldsetConfiguration: Record<string, unknown>,
+  options: { texts?: Record<string, string>; parts?: DatumParts } = {}
+): Promise<string> {
   unmountAll();
   const drawn = await markupOf(treeWith(fieldsetConfiguration), {
     ...(options.parts ? { binding: { parts: options.parts } } : {}),
@@ -64,8 +67,12 @@ describe("a fieldset's legend mark", () => {
   });
 
   it("draws the optional mark, and nothing while the theme words no optional mark", async () => {
-    expect(legendOf(await html({ legendMark: "optional" }, { texts: words }))).toContain('<span class="datum-form__optional">(Optional)</span>');
-    expect(legendOf(await html({ legendMark: "optional" }))).toBe('<legend id="height__group-label" class="datum-form__group-label">Height</legend>');
+    expect(legendOf(await html({ legendMark: "optional" }, { texts: words }))).toContain(
+      '<span class="datum-form__optional">(Optional)</span>'
+    );
+    expect(legendOf(await html({ legendMark: "optional" }))).toBe(
+      '<legend id="height__group-label" class="datum-form__group-label">Height</legend>'
+    );
     expect(legendOf(await html({ legendMark: "required" }))).toContain(">*</span>");
   });
 
@@ -105,9 +112,18 @@ describe("a fieldset's legend mark on paper", () => {
     pdf: { texts: { required: { default: "(Required)" } } }
   };
 
-  async function headingOf(fieldsetConfiguration: Record<string, unknown>, pdfTheme?: PdfThemeDefinition): Promise<string | undefined> {
+  async function headingOf(
+    fieldsetConfiguration: Record<string, unknown>,
+    pdfTheme?: PdfThemeDefinition
+  ): Promise<string | undefined> {
     const state = { ...new FormStateStore("en").snapshot(), values: { feet: "5" } };
-    const model = await buildPdfRenderModel(treeWith(fieldsetConfiguration), state, { resolveDataSource: async () => undefined }, { locale: "en" }, pdfTheme ? { theme: pdfTheme } : {});
+    const model = await buildPdfRenderModel(
+      treeWith(fieldsetConfiguration),
+      state,
+      { resolveDataSource: async () => undefined },
+      { locale: "en" },
+      pdfTheme ? { theme: pdfTheme } : {}
+    );
     const blocks: PdfBlock[] = [];
     walkPdfBlocks(model.document?.blocks ?? [], (block) => blocks.push(block));
     const heading = blocks.find((block) => block.kind === "heading" && runsText(block.runs).startsWith("Height"));
@@ -121,7 +137,9 @@ describe("a fieldset's legend mark on paper", () => {
   it("draws nothing without the flag, for the optional mark, or when the theme words no required text", async () => {
     expect(await headingOf({}, theme)).toBe("Height");
     expect(await headingOf({ legendMark: "optional" }, theme)).toBe("Height");
-    expect(await headingOf({ legendMark: "required" }, { ...theme, pdf: { texts: { required: { default: "" } } } })).toBe("Height");
+    expect(
+      await headingOf({ legendMark: "required" }, { ...theme, pdf: { texts: { required: { default: "" } } } })
+    ).toBe("Height");
     // The engine's own default theme words a required marker, as it does for a required field.
     expect(await headingOf({ legendMark: "required" })).toBe("Height *");
   });

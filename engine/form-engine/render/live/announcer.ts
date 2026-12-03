@@ -56,7 +56,9 @@ export function createAnnouncerFeature(options: AnnouncerOptions = {}): LiveFeat
     },
 
     region(region) {
-      return region === "live" ? html`<div class="datum-live-sr-only" role="status" aria-live="polite" aria-atomic="true" data-count-announcer></div>` : undefined;
+      return region === "live"
+        ? html`<div class="datum-live-sr-only" role="status" aria-live="polite" aria-atomic="true" data-count-announcer></div>`
+        : undefined;
     },
 
     afterDraw(_report, live: LiveContext) {

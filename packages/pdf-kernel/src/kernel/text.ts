@@ -149,7 +149,12 @@ function segmentByScript(text: string): ScriptSegment[] {
  * (a space, a digit) follows whatever came before it when that font has it, so words do
  * not shatter.
  */
-function splitByCoverage(text: string, main: LoadedFont, fallback: LoadedFont, fonts: FontSet): Array<{ text: string; font: LoadedFont }> {
+function splitByCoverage(
+  text: string,
+  main: LoadedFont,
+  fallback: LoadedFont,
+  fonts: FontSet
+): Array<{ text: string; font: LoadedFont }> {
   const pieces: Array<{ text: string; font: LoadedFont }> = [];
   for (const char of text) {
     const last = pieces[pieces.length - 1];
@@ -208,10 +213,19 @@ export async function resolveRuns(
       }
       // Only what the main font lacks moves to the fallback: the Latin around a syllabics word
       // (letters have no script range of their own, so they share the segment) stays where it was.
-      for (const piece of fallbackFont ? splitByCoverage(segment.text, mainFont, fallbackFont, fonts) : [{ text: segment.text, font: mainFont }]) {
+      for (const piece of fallbackFont
+        ? splitByCoverage(segment.text, mainFont, fallbackFont, fonts)
+        : [{ text: segment.text, font: mainFont }]) {
         const text = fonts.encodable(piece.text, piece.font);
         const previous = out[out.length - 1];
-        if (previous && previous.font === piece.font && previous.size === size && previous.color === color && !previous.token && !run.token) {
+        if (
+          previous &&
+          previous.font === piece.font &&
+          previous.size === size &&
+          previous.color === color &&
+          !previous.token &&
+          !run.token
+        ) {
           previous.text += text;
         } else {
           out.push({ text, font: piece.font, size, color, ...token });
@@ -318,7 +332,12 @@ function breakAtom(atom: Atom, maxWidth: number): Atom[] {
 }
 
 /** Lays the runs out into lines no wider than `maxWidth` (an atom wider than that is broken at character boundaries). */
-export function layoutLines(runs: ShapedRun[], maxWidth: number, textDirection: "ltr" | "rtl", lineHeight: number): TextLine[] {
+export function layoutLines(
+  runs: ShapedRun[],
+  maxWidth: number,
+  textDirection: "ltr" | "rtl",
+  lineHeight: number
+): TextLine[] {
   const atoms = atomize(runs);
   const lines: TextLine[] = [];
   let current: Atom[] = [];
@@ -459,7 +478,7 @@ function reorderForDirection(
     for (const char of piece.text) {
       const index = offset;
       const level = levels[index] ?? 0;
-      chars.push({ char: (level & 1) === 1 ? mirrored.get(index) ?? char : char, piece, level });
+      chars.push({ char: (level & 1) === 1 ? (mirrored.get(index) ?? char) : char, piece, level });
       offset += char.length;
     }
   }

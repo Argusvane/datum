@@ -29,7 +29,12 @@ function generated(id: string, name?: string): PdfGeneratedLayout {
     id,
     kind: "generated",
     ...(name !== undefined ? { name } : {}),
-    root: { id: "document", type: PDF_DOCUMENT_COMPONENT_TYPE, configuration: {}, children: { body: [], header: [], footer: [] } }
+    root: {
+      id: "document",
+      type: PDF_DOCUMENT_COMPONENT_TYPE,
+      configuration: {},
+      children: { body: [], header: [], footer: [] }
+    }
   };
 }
 
@@ -65,11 +70,15 @@ describe("layout ids and labels", () => {
     expect(pdfLayoutLabel(PAPER, "en")).toBe("Paper form");
     expect(pdfLayoutLabel(generated("back-office"), "en")).toBe("back-office");
     // The name is a string in the default language; a translation sits at `pdf › paper › name`.
-    const translations = { fr: { pdf: { paper: { name: { text: "Formulaire papier", source: sourceHash("Paper form") } } } } };
+    const translations = {
+      fr: { pdf: { paper: { name: { text: "Formulaire papier", source: sourceHash("Paper form") } } } }
+    };
     expect(pdfLayoutLabel(PAPER, "fr-CA", { translations })).toBe("Formulaire papier");
     expect(pdfLayoutLabel(PAPER, "en", { translations })).toBe("Paper form");
     // The host's catalog wins over the map, as it does at render time.
-    expect(pdfLayoutLabel(PAPER, "fr-CA", { translations, catalog: { "fr-CA": { pdf: { paper: { name: "Papier" } } } } })).toBe("Papier");
+    expect(
+      pdfLayoutLabel(PAPER, "fr-CA", { translations, catalog: { "fr-CA": { pdf: { paper: { name: "Papier" } } } } })
+    ).toBe("Papier");
     // An empty name is no name: the id stands.
     expect(pdfLayoutLabel({ ...PAPER, name: "" }, "en")).toBe("paper");
   });
@@ -102,7 +111,10 @@ describe("editing the catalog", () => {
     expect(renamed.defaultLayoutId).toBe("client-facing");
     // Renaming onto another layout's id is refused; replacing under the same id is not a collision.
     expect(() => replacePdfLayout(configuration(), "client", generated("paper"))).toThrow(/already exists/);
-    expect(replacePdfLayout(configuration(), "paper", { ...PAPER, fields: [] }).layouts?.[1]).toMatchObject({ id: "paper", fields: [] });
+    expect(replacePdfLayout(configuration(), "paper", { ...PAPER, fields: [] }).layouts?.[1]).toMatchObject({
+      id: "paper",
+      fields: []
+    });
     expect(() => replacePdfLayout(configuration(), "missing", generated("x"))).toThrow(/No PDF layout/);
   });
 
@@ -145,7 +157,12 @@ describe("conditional layouts keep a declared default", () => {
 
   it("keeps the Default pill on the declared default, else the first, whatever the conditions", () => {
     expect(effectivePdfDefaultLayoutId({ layouts: [conditional("quebec"), generated("standard")] })).toBe("quebec");
-    expect(effectivePdfDefaultLayoutId({ layouts: [conditional("quebec"), generated("standard")], defaultLayoutId: "standard" })).toBe("standard");
+    expect(
+      effectivePdfDefaultLayoutId({
+        layouts: [conditional("quebec"), generated("standard")],
+        defaultLayoutId: "standard"
+      })
+    ).toBe("standard");
   });
 
   it("moves a layout to a new place, writing the default down first so what prints when none holds stays", () => {
@@ -157,7 +174,10 @@ describe("conditional layouts keep a declared default", () => {
     expect(findPdfLayout({ pdf: moved })?.id).toBe("client");
     // A declared default stays as it was; a place past either end is clamped.
     const three: PdfConfiguration = { layouts: [generated("a"), generated("b"), generated("c")], defaultLayoutId: "b" };
-    expect(movePdfLayout(three, "a", 99)).toEqual({ layouts: [generated("b"), generated("c"), generated("a")], defaultLayoutId: "b" });
+    expect(movePdfLayout(three, "a", 99)).toEqual({
+      layouts: [generated("b"), generated("c"), generated("a")],
+      defaultLayoutId: "b"
+    });
     expect(movePdfLayout(three, "c", -4).layouts?.map((layout) => layout.id)).toEqual(["c", "a", "b"]);
     expect(movePdfLayout(three, "b", 1.7).layouts?.map((layout) => layout.id)).toEqual(["a", "b", "c"]);
     expect(() => movePdfLayout(three, "missing", 0)).toThrow(/No PDF layout/);
@@ -170,12 +190,18 @@ describe("conditional layouts keep a declared default", () => {
     // Saved on a layout (the Rules tab's path goes through replace): the default the form had is written.
     const saved = replacePdfLayout(undeclared(), "paper", { ...PAPER, when: QUEBEC });
     expect(saved.defaultLayoutId).toBe("client");
-    expect(replacePdfLayout(undeclared(), "client", { ...conditional("client"), name: "Client copy" }).defaultLayoutId).toBe("client");
+    expect(
+      replacePdfLayout(undeclared(), "client", { ...conditional("client"), name: "Client copy" }).defaultLayoutId
+    ).toBe("client");
     // Added.
     expect(addPdfLayout(undeclared(), conditional("quebec")).defaultLayoutId).toBe("client");
     expect(addPdfLayout(undefined, conditional("quebec")).defaultLayoutId).toBe("quebec");
     // Copied: the copy keeps its original's condition.
-    const withCondition = replacePdfLayout({ layouts: [generated("client"), PAPER], defaultLayoutId: "paper" }, "client", conditional("client"));
+    const withCondition = replacePdfLayout(
+      { layouts: [generated("client"), PAPER], defaultLayoutId: "paper" },
+      "client",
+      conditional("client")
+    );
     const copied = duplicatePdfLayout({ layouts: withCondition.layouts! }, "client");
     expect(copied.layout.when).toEqual(QUEBEC);
     expect(copied.configuration.defaultLayoutId).toBe("client");
@@ -184,7 +210,9 @@ describe("conditional layouts keep a declared default", () => {
     expect(replacePdfLayout(undeclared(), "paper", { ...PAPER, fields: [] }).defaultLayoutId).toBeUndefined();
     expect(duplicatePdfLayout(undeclared(), "paper").configuration.defaultLayoutId).toBeUndefined();
     // The builder handing back a layout it opened, with a condition already on it, is no edit: nothing is declared.
-    expect(replacePdfLayout(undeclared(), "paper", { ...PAPER, when: QUEBEC }, { declareDefault: false })).not.toHaveProperty("defaultLayoutId");
+    expect(
+      replacePdfLayout(undeclared(), "paper", { ...PAPER, when: QUEBEC }, { declareDefault: false })
+    ).not.toHaveProperty("defaultLayoutId");
   });
 
   it("keeps the default declared when a layout is removed", () => {
@@ -196,7 +224,9 @@ describe("conditional layouts keep a declared default", () => {
     // The declared default goes: the first survivor, as ever.
     expect(removePdfLayout({ ...pdf, defaultLayoutId: "paper" }, "paper").defaultLayoutId).toBe("standard");
     // The last condition goes: nothing new is written.
-    expect(removePdfLayout({ layouts: [generated("standard"), conditional("quebec")] }, "quebec").defaultLayoutId).toBeUndefined();
+    expect(
+      removePdfLayout({ layouts: [generated("standard"), conditional("quebec")] }, "quebec").defaultLayoutId
+    ).toBeUndefined();
   });
 });
 

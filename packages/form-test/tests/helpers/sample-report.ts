@@ -8,7 +8,14 @@
  */
 import type { FormTestProblem, FormTestScenarioResult, FormTestStepResult } from "@argusvane/datum-engine/form-tests";
 
-import type { CoverageRule, FormReport, ProblemReport, Report, ScenarioReport, SourceReport } from "../../src/report/model.js";
+import type {
+  CoverageRule,
+  FormReport,
+  ProblemReport,
+  Report,
+  ScenarioReport,
+  SourceReport
+} from "../../src/report/model.js";
 import { problemMessage } from "../../src/report/words.js";
 
 export const SAMPLE_STARTED_AT = "2026-10-24T12:00:00.000Z";
@@ -19,16 +26,34 @@ export const AWKWARD_NAME = `a < b & "quoted" 'single' | c`;
 /** The message text that needs XML escaping: it reaches the report through an `expect.message` step. */
 export const AWKWARD_MESSAGE = `Enter <your> name & "email"`;
 
-function result(name: string, status: FormTestScenarioResult["status"], steps: FormTestStepResult[], reason?: string): FormTestScenarioResult {
+function result(
+  name: string,
+  status: FormTestScenarioResult["status"],
+  steps: FormTestStepResult[],
+  reason?: string
+): FormTestScenarioResult {
   return reason === undefined ? { name, status, steps } : { name, status, reason, steps };
 }
 
-function problem(line: number, start: number, code: FormTestProblem["code"], params?: Record<string, string | number>): ProblemReport {
-  const base: FormTestProblem = params === undefined ? { code, line, start, end: start + 4 } : { code, line, start, end: start + 4, params };
+function problem(
+  line: number,
+  start: number,
+  code: FormTestProblem["code"],
+  params?: Record<string, string | number>
+): ProblemReport {
+  const base: FormTestProblem =
+    params === undefined ? { code, line, start, end: start + 4 } : { code, line, start, end: start + 4, params };
   return { ...base, message: problemMessage(base) };
 }
 
-function rule(id: string, kind: string, target: string, formula: string, sentence: string, scenarios: string[]): CoverageRule {
+function rule(
+  id: string,
+  kind: string,
+  target: string,
+  formula: string,
+  sentence: string,
+  scenarios: string[]
+): CoverageRule {
   return {
     id,
     kind,
@@ -52,8 +77,14 @@ export function sampleReport(): Report {
     line: 1,
     status: "passed",
     sides: {
-      runtime: result(adult, "passed", [{ line: 2, status: "ran" }, { line: 3, status: "passed" }]),
-      kernel: result(adult, "passed", [{ line: 2, status: "ran" }, { line: 3, status: "passed" }])
+      runtime: result(adult, "passed", [
+        { line: 2, status: "ran" },
+        { line: 3, status: "passed" }
+      ]),
+      kernel: result(adult, "passed", [
+        { line: 2, status: "ran" },
+        { line: 3, status: "passed" }
+      ])
     },
     parity: { status: "agree", lines: [] },
     durationMs: 12.5
@@ -64,7 +95,14 @@ export function sampleReport(): Report {
     { line: 3, status: "ran" },
     { line: 4, status: "failed", code: "expect.value", expected: 1, actual: 0, params: { path: "total", op: "eq" } },
     { line: 6, status: "ran" },
-    { line: 7, status: "failed", code: "expect.message", expected: AWKWARD_MESSAGE, actual: [], params: { path: "email" } }
+    {
+      line: 7,
+      status: "failed",
+      code: "expect.message",
+      expected: AWKWARD_MESSAGE,
+      actual: [],
+      params: { path: "email" }
+    }
   ];
   const failedScenario: ScenarioReport = {
     name: total,
@@ -106,17 +144,34 @@ export function sampleReport(): Report {
     { line: 3, status: "ran" },
     second === "passed"
       ? { line: 4, status: "passed" }
-      : { line: 4, status: "failed", code: "expect.visible", expected: true, actual: false, params: { path: "licence" } },
+      : {
+          line: 4,
+          status: "failed",
+          code: "expect.visible",
+          expected: true,
+          actual: false,
+          params: { path: "licence" }
+        },
     second === "passed"
       ? { line: 7, status: "passed" }
-      : { line: 7, status: "failed", code: "expect.required", expected: true, actual: false, params: { path: "licence" } }
+      : {
+          line: 7,
+          status: "failed",
+          code: "expect.required",
+          expected: true,
+          actual: false,
+          params: { path: "licence" }
+        }
   ];
   const parityScenario: ScenarioReport = {
     name: AWKWARD_NAME,
     source: { kind: "file", path: "forms/extra.datum-test" },
     line: 14,
     status: "parity",
-    sides: { runtime: result(AWKWARD_NAME, "passed", paritySteps("passed")), kernel: result(AWKWARD_NAME, "failed", paritySteps("failed")) },
+    sides: {
+      runtime: result(AWKWARD_NAME, "passed", paritySteps("passed")),
+      kernel: result(AWKWARD_NAME, "failed", paritySteps("failed"))
+    },
     parity: {
       status: "differ",
       lines: [
@@ -130,7 +185,11 @@ export function sampleReport(): Report {
   const mainSources: SourceReport[] = [
     { source: { kind: "definition", id: "t1" }, scenarioNames: [adult], problems: [] },
     { source: { kind: "definition", id: "t2" }, scenarioNames: [total], problems: [] },
-    { source: { kind: "file", path: "forms/extra.datum-test" }, scenarioNames: [host, clock, AWKWARD_NAME], problems: [] },
+    {
+      source: { kind: "file", path: "forms/extra.datum-test" },
+      scenarioNames: [host, clock, AWKWARD_NAME],
+      problems: []
+    },
     {
       source: { kind: "file", path: "forms/broken.datum-test" },
       scenarioNames: [],
@@ -148,7 +207,10 @@ export function sampleReport(): Report {
       rules: [
         rule("main:licence:visibleWhen", "show", "licence", "age >= 16", "Show licence when age >= 16", [adult]),
         rule("main:total:validate", "validate", "total", "total > 0", "Total must be above zero", []),
-        rule("main:email:required", "require", "email", "country = \"CA\"", "Require email when country = CA", [total, AWKWARD_NAME]),
+        rule("main:email:required", "require", "email", 'country = "CA"', "Require email when country = CA", [
+          total,
+          AWKWARD_NAME
+        ]),
         rule("main:tax:calculate", "calculate", "tax", "total * 0.13", "Tax is 13% of the total", [])
       ],
       tested: 2,
@@ -182,7 +244,11 @@ export function sampleReport(): Report {
     startedAt: SAMPLE_STARTED_AT,
     durationMs: 1234,
     runner: "both",
-    program: { path: "dist/datum-wasm.js", bytes: 123456, sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" },
+    program: {
+      path: "dist/datum-wasm.js",
+      bytes: 123456,
+      sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
     failOn: "failed",
     forms: [main, second],
     summary: { scenarios: 6, passed: 2, failed: 1, skipped: 1, error: 1, parity: 1, problems: 1 },

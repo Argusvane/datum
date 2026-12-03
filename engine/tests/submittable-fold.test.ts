@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { Expression } from "../form-engine/core/expressions/expression.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
-import { JOURNEY_PATH_FUNCTIONS, journeyOwnership, journeyPath, journeyPlacements } from "../form-engine/core/journey/journey-path.js";
+import {
+  JOURNEY_PATH_FUNCTIONS,
+  journeyOwnership,
+  journeyPath,
+  journeyPlacements
+} from "../form-engine/core/journey/journey-path.js";
 import * as journeyShared from "../form-engine/core/journey/journey-shared.js";
 import type { JourneyPathInput, JourneyPlacement, JourneyTrace } from "../form-engine/core/journey/journey-types.js";
 import { readdirSync, readFileSync } from "node:fs";
@@ -26,7 +31,12 @@ import {
   type KernelFoldInput,
   type KernelFoldResult
 } from "../form-engine/core/state/submittable-fold.js";
-import { buildComponentIdsByPath, buildValuePaths, holdsData, isDataScopeContainer } from "../form-engine/core/tree/data-scope.js";
+import {
+  buildComponentIdsByPath,
+  buildValuePaths,
+  holdsData,
+  isDataScopeContainer
+} from "../form-engine/core/tree/data-scope.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
@@ -54,7 +64,12 @@ function field(id: string, configuration: Record<string, unknown> = {}, rules?: 
   return node;
 }
 
-function group(id: string, type: string, children: ComponentNode[], configuration: Record<string, unknown> = {}): ComponentNode {
+function group(
+  id: string,
+  type: string,
+  children: ComponentNode[],
+  configuration: Record<string, unknown> = {}
+): ComponentNode {
   return { id, type, configuration: { label: id, ...configuration }, children: { content: children } };
 }
 
@@ -78,7 +93,14 @@ function compiled(root: ComponentNode, journey?: Journey): { root: ComponentNode
   const problems: FormulaProblem[] = [];
   const signatures = formulaFunctionSignatures();
   const tree = kernelCompileNode(root, kernelParseFormula, signatures, problems);
-  const journeys = journey === undefined ? undefined : (kernelCompileJourney({ journeys: [journey] }, kernelParseFormula, signatures, problems) as { journeys: Journey[] }).journeys;
+  const journeys =
+    journey === undefined
+      ? undefined
+      : (
+          kernelCompileJourney({ journeys: [journey] }, kernelParseFormula, signatures, problems) as {
+            journeys: Journey[];
+          }
+        ).journeys;
   expect(problems).toEqual([]);
   return journeys === undefined ? { root: tree } : { root: tree, journey: journeys[0] as Journey };
 }
@@ -91,7 +113,12 @@ const RETAIN = { hiddenValueBehavior: "retain" };
  * their owners from `data-scope.ts`, and each node's own state from the runtime's rules
  * resolver over the view the fold hands it.
  */
-function foldInput(authored: ComponentNode, values: Record<string, unknown>, authoredJourney?: Journey, hostContext: Record<string, unknown> = {}): KernelFoldInput {
+function foldInput(
+  authored: ComponentNode,
+  values: Record<string, unknown>,
+  authoredJourney?: Journey,
+  hostContext: Record<string, unknown> = {}
+): KernelFoldInput {
   const { root, journey } = compiled(authored, authoredJourney);
   const order: string[] = [];
   const nodeById: Record<string, ComponentNode> = {};
@@ -162,7 +189,12 @@ function foldInput(authored: ComponentNode, values: Record<string, unknown>, aut
  * The fold's records have no prototype (so a key such as `constructor` is a key like any
  * other); a strict comparison with a literal spreads one into an ordinary object first.
  */
-function fold(root: ComponentNode, values: Record<string, unknown>, journey?: Journey, hostContext?: Record<string, unknown>): KernelFoldResult {
+function fold(
+  root: ComponentNode,
+  values: Record<string, unknown>,
+  journey?: Journey,
+  hostContext?: Record<string, unknown>
+): KernelFoldResult {
   return kernelFoldSubmittable(foldInput(root, values, journey, hostContext));
 }
 
@@ -177,7 +209,12 @@ describe("kernelFoldSubmittable without a journey", () => {
     expect({ ...result.idValues }).toStrictEqual(values);
     expect(result.trace).toBeUndefined();
     expect(result.placements).toBeUndefined();
-    expect(result.effective.name).toMatchObject({ visible: true, runValidation: true, requiredApplies: true, submitValue: true });
+    expect(result.effective.name).toMatchObject({
+      visible: true,
+      runValidation: true,
+      requiredApplies: true,
+      submitValue: true
+    });
   });
 
   it("stops a hidden, excluded answer from feeding another field's visibility", () => {
@@ -213,7 +250,10 @@ describe("kernelFoldSubmittable without a journey", () => {
 
   it("gives up after ten passes when rules feed each other through hidden answers", () => {
     // Written with empty() so each rule is a real yes or no: a condition holds only for true (strict truthiness).
-    const root = form(field("a", EXCLUDE, { visibleWhen: "empty(b)" }), field("b", EXCLUDE, { visibleWhen: "not(empty(a))" }));
+    const root = form(
+      field("a", EXCLUDE, { visibleWhen: "empty(b)" }),
+      field("b", EXCLUDE, { visibleWhen: "not(empty(a))" })
+    );
     const result = fold(root, { a: 1, b: 1 });
     expect(result.converged).toBe(false);
     expect(result.passes).toBe(10);
@@ -224,7 +264,9 @@ describe("kernelFoldSubmittable with a journey", () => {
   /** An eligibility question, a conditional page holding a section with a keyed field under a keyed container, and a last page. */
   const root = form(
     field("eligible"),
-    group("extra", "fieldset", [group("details", "container", [field("income", { dataKey: "amount" })], { dataKey: "info" })]),
+    group("extra", "fieldset", [
+      group("details", "container", [field("income", { dataKey: "amount" })], { dataKey: "info" })
+    ]),
     field("name")
   );
   const journey: Journey = {
@@ -239,10 +281,21 @@ describe("kernelFoldSubmittable with a journey", () => {
   it("leaves an off-path section's answers out of the submission, under a container and a data key", () => {
     const result = fold(root, { eligible: "no", "info.amount": 500, name: "Ada" }, journey);
     expect(result.trace?.pages).toEqual(["start", "last"]);
-    expect(result.placements).toMatchObject({ extra: "off", details: "off", income: "off", eligible: "on", name: "on" });
+    expect(result.placements).toMatchObject({
+      extra: "off",
+      details: "off",
+      income: "off",
+      eligible: "on",
+      name: "on"
+    });
     expect({ ...result.submittable }).toStrictEqual({ eligible: "no", name: "Ada" });
     expect({ ...result.idValues }).toStrictEqual({ eligible: "no", name: "Ada" });
-    expect(result.effective.income).toMatchObject({ visible: false, runValidation: false, requiredApplies: false, submitValue: false });
+    expect(result.effective.income).toMatchObject({
+      visible: false,
+      runValidation: false,
+      requiredApplies: false,
+      submitValue: false
+    });
     expect(result.semantic.income?.hiddenValueBehavior).toBe("exclude-from-submission");
   });
 
@@ -255,16 +308,28 @@ describe("kernelFoldSubmittable with a journey", () => {
   });
 
   it("keeps off-path answers by the journey's offPathValues, unless the component says otherwise", () => {
-    const retained = fold(root, { eligible: "no", "info.amount": 500, name: "Ada" }, { ...journey, offPathValues: "retain" });
+    const retained = fold(
+      root,
+      { eligible: "no", "info.amount": 500, name: "Ada" },
+      { ...journey, offPathValues: "retain" }
+    );
     expect({ ...retained.submittable }).toStrictEqual({ eligible: "no", "info.amount": 500, name: "Ada" });
     expect(retained.effective.income?.runValidation).toBe(false);
 
     const cleared = form(
       field("eligible"),
-      group("extra", "fieldset", [group("details", "container", [field("income", { dataKey: "amount", hiddenValueBehavior: "clear" })], { dataKey: "info" })]),
+      group("extra", "fieldset", [
+        group("details", "container", [field("income", { dataKey: "amount", hiddenValueBehavior: "clear" })], {
+          dataKey: "info"
+        })
+      ]),
       field("name")
     );
-    const result = fold(cleared, { eligible: "no", "info.amount": 500, name: "Ada" }, { ...journey, offPathValues: "retain" });
+    const result = fold(
+      cleared,
+      { eligible: "no", "info.amount": 500, name: "Ada" },
+      { ...journey, offPathValues: "retain" }
+    );
     expect({ ...result.submittable }).toStrictEqual({ eligible: "no", "info.amount": undefined, name: "Ada" });
     expect("info.amount" in result.submittable).toBe(true);
   });
@@ -287,13 +352,28 @@ describe("kernelFoldSubmittable with a journey", () => {
         field("kept", RETAIN, { visibleWhen: eq("eligible", "never") })
       );
       const result = fold(tree, { eligible: "yes", reference: "R-1", scratch: "s", secret: "x", kept: "k" }, only);
-      expect(result.placements).toMatchObject({ reference: "unassigned", scratch: "unassigned", secret: "unassigned", kept: "unassigned" });
+      expect(result.placements).toMatchObject({
+        reference: "unassigned",
+        scratch: "unassigned",
+        secret: "unassigned",
+        kept: "unassigned"
+      });
       // Shown on the form, so shown here: required, validated, submitted — `scratch` too, whatever it says about hiding.
-      expect(result.effective.reference).toMatchObject({ visible: true, requiredApplies: true, runValidation: true, submitValue: true });
+      expect(result.effective.reference).toMatchObject({
+        visible: true,
+        requiredApplies: true,
+        runValidation: true,
+        submitValue: true
+      });
       expect(result.required.reference).toBe(true);
       expect(result.effective.scratch).toMatchObject({ visible: true, submitValue: true });
       // Hidden by its own rule on the form, so hidden here: its own value behaviour decides.
-      expect(result.effective.secret).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: false });
+      expect(result.effective.secret).toMatchObject({
+        visible: false,
+        requiredApplies: false,
+        runValidation: false,
+        submitValue: false
+      });
       expect(result.effective.kept).toMatchObject({ visible: false, requiredApplies: false, submitValue: true });
       expect({ ...result.submittable }).toStrictEqual({ eligible: "yes", reference: "R-1", scratch: "s", kept: "k" });
       // The same fold the whole form gives these answers.
@@ -304,42 +384,93 @@ describe("kernelFoldSubmittable with a journey", () => {
     });
 
     it("holds a hidden field that opts in to being required and validated", () => {
-      const tree = form(field("eligible"), field("reference", { hidden: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" }));
+      const tree = form(
+        field("eligible"),
+        field("reference", { hidden: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" })
+      );
       const result = fold(tree, { eligible: "yes" }, only);
       expect(result.placements?.reference).toBe("unassigned");
-      expect(result.effective.reference).toMatchObject({ visible: false, requiredApplies: true, runValidation: true, submitValue: true });
+      expect(result.effective.reference).toMatchObject({
+        visible: false,
+        requiredApplies: true,
+        runValidation: true,
+        submitValue: true
+      });
       expect(result.effective.reference).toEqual(fold(tree, { eligible: "yes" }).effective.reference);
     });
 
     it("keeps the earlier lenient fold for a field whose own visibility reads host.: hidden, unchecked and not required on both sides, its answer by its own behaviour", () => {
-      const tree = form(field("eligible"), field("staff_ref", { required: true }, { visibleWhen: staff }), field("staff_note", EXCLUDE, { visibleWhen: staff }));
+      const tree = form(
+        field("eligible"),
+        field("staff_ref", { required: true }, { visibleWhen: staff }),
+        field("staff_note", EXCLUDE, { visibleWhen: staff })
+      );
       // A server has no host context: on the whole form it leaves the rule unevaluated and
       // requires `staff_ref`, while the browser follows the host. A field on no page is on no
       // screen, so the two sides would part on a verdict nobody can act on; both keep the
       // lenient fold instead — hidden, skipped, not required, its answer kept by its own
       // behaviour (retained, or excluded when it says so), whatever the host says.
-      const lenient = { visible: false, disabled: false, readonly: false, hiddenValueBehavior: "retain", hiddenValidationBehavior: "skip", hiddenRequiredBehavior: "not-required" };
+      const lenient = {
+        visible: false,
+        disabled: false,
+        readonly: false,
+        hiddenValueBehavior: "retain",
+        hiddenValidationBehavior: "skip",
+        hiddenRequiredBehavior: "not-required"
+      };
       for (const role of ["staff", "public"]) {
         const result = fold(tree, { eligible: "yes", staff_ref: "S-1", staff_note: "n" }, only, { role });
         expect(result.placements, role).toMatchObject({ staff_ref: "unassigned", staff_note: "unassigned" });
         expect(result.semantic.staff_ref, role).toEqual(lenient);
-        expect(result.semantic.staff_note, role).toEqual({ ...lenient, hiddenValueBehavior: "exclude-from-submission" });
-        expect(result.effective.staff_ref, role).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: true });
-        expect(result.effective.staff_note, role).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: false });
+        expect(result.semantic.staff_note, role).toEqual({
+          ...lenient,
+          hiddenValueBehavior: "exclude-from-submission"
+        });
+        expect(result.effective.staff_ref, role).toMatchObject({
+          visible: false,
+          requiredApplies: false,
+          runValidation: false,
+          submitValue: true
+        });
+        expect(result.effective.staff_note, role).toMatchObject({
+          visible: false,
+          requiredApplies: false,
+          runValidation: false,
+          submitValue: false
+        });
         expect({ ...result.submittable }, role).toStrictEqual({ eligible: "yes", staff_ref: "S-1" });
       }
       // The browser's whole form follows the host — shown and required for staff, hidden for the
       // public — and a server's whole form requires it whatever the host says. The journey is
       // laxer than that server (a known gap), but the same on every side.
-      expect(fold(tree, { eligible: "yes" }, undefined, { role: "staff" }).effective.staff_ref).toMatchObject({ visible: true, requiredApplies: true });
-      expect(fold(tree, { eligible: "yes" }, undefined, { role: "public" }).effective.staff_ref).toMatchObject({ visible: false, requiredApplies: false });
+      expect(fold(tree, { eligible: "yes" }, undefined, { role: "staff" }).effective.staff_ref).toMatchObject({
+        visible: true,
+        requiredApplies: true
+      });
+      expect(fold(tree, { eligible: "yes" }, undefined, { role: "public" }).effective.staff_ref).toMatchObject({
+        visible: false,
+        requiredApplies: false
+      });
       // An opt-in does not lift it: the lenient fold is the earlier fold, whole.
       const configured = form(
         field("eligible"),
-        field("staff_ref", { required: true, hidden: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" }, { visibleWhen: staff })
+        field(
+          "staff_ref",
+          { required: true, hidden: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" },
+          { visibleWhen: staff }
+        )
       );
-      expect(fold(configured, { eligible: "yes" }, only, { role: "staff" }).effective.staff_ref).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: true });
-      expect(fold(configured, { eligible: "yes" }).effective.staff_ref).toMatchObject({ visible: false, requiredApplies: true, runValidation: true });
+      expect(fold(configured, { eligible: "yes" }, only, { role: "staff" }).effective.staff_ref).toMatchObject({
+        visible: false,
+        requiredApplies: false,
+        runValidation: false,
+        submitValue: true
+      });
+      expect(fold(configured, { eligible: "yes" }).effective.staff_ref).toMatchObject({
+        visible: false,
+        requiredApplies: true,
+        runValidation: true
+      });
     });
 
     it("reads an ancestor's host-bound visibility the same way: a field on no page under a host-shown fieldset is hidden and unchecked on both sides, whether the fieldset holds a listed field or is on no page itself", () => {
@@ -347,7 +478,10 @@ describe("kernelFoldSubmittable with a journey", () => {
       // `ref` followed the box — required for staff in the browser, required on a server that
       // cannot evaluate the rule, not required for the public in the browser: a browser that
       // accepted for the public sent what every server refused.
-      const tree = form(field("eligible"), group("box", "fieldset", [field("shown", { required: true }), field("ref", { required: true })], {}));
+      const tree = form(
+        field("eligible"),
+        group("box", "fieldset", [field("shown", { required: true }), field("ref", { required: true })], {})
+      );
       (tree.children!.content![1] as ComponentNode).rules = { visibleWhen: staff };
       const journey: Journey = { id: "short", pages: [{ id: "only", components: ["eligible", "shown"] }] };
       for (const role of ["staff", "public"]) {
@@ -359,12 +493,24 @@ describe("kernelFoldSubmittable with a journey", () => {
         for (const id of ["box", "shown"]) {
           expect(result.effective[id], `${role} ${id}`).toEqual(whole.effective[id]);
         }
-        expect(result.effective.shown, role).toMatchObject({ visible: role === "staff", requiredApplies: role === "staff" });
+        expect(result.effective.shown, role).toMatchObject({
+          visible: role === "staff",
+          requiredApplies: role === "staff"
+        });
         // …while `ref`, on no page, is hidden and not required whatever the host says, its answer retained
         // (the lenient fold's fallback). `shown` follows the box: its answer is sent while the box shows it
         // and left out, by the hidden default, when the box does not.
-        expect(result.effective.ref, role).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: true });
-        expect({ ...result.submittable }, role).toStrictEqual({ eligible: "yes", ...(role === "staff" ? { shown: "s" } : {}), ref: "r" });
+        expect(result.effective.ref, role).toMatchObject({
+          visible: false,
+          requiredApplies: false,
+          runValidation: false,
+          submitValue: true
+        });
+        expect({ ...result.submittable }, role).toStrictEqual({
+          eligible: "yes",
+          ...(role === "staff" ? { shown: "s" } : {}),
+          ref: "r"
+        });
       }
 
       // The same fieldset on no page itself: lenient for it and for its field.
@@ -374,11 +520,19 @@ describe("kernelFoldSubmittable with a journey", () => {
         const both = fold(loose, { eligible: "yes" }, only, { role });
         expect(both.placements, role).toMatchObject({ box: "unassigned", ref: "unassigned" });
         expect(both.effective.box?.visible, role).toBe(false);
-        expect(both.effective.ref, role).toMatchObject({ visible: false, requiredApplies: false, runValidation: false });
+        expect(both.effective.ref, role).toMatchObject({
+          visible: false,
+          requiredApplies: false,
+          runValidation: false
+        });
       }
       // A fieldset on no page with no host rule, and its field: the whole form's fold, as for any other.
       const plain = form(field("eligible"), group("box", "fieldset", [field("ref", { required: true })], {}));
-      expect(fold(plain, { eligible: "yes" }, only, { role: "public" }).effective.ref).toMatchObject({ visible: true, requiredApplies: true, runValidation: true });
+      expect(fold(plain, { eligible: "yes" }, only, { role: "public" }).effective.ref).toMatchObject({
+        visible: true,
+        requiredApplies: true,
+        runValidation: true
+      });
     });
 
     it("reads no Required-when rule reading host. on a field on no page, on either side: the tick alone counts there, while the browser's whole form and a page still follow the host", () => {
@@ -394,8 +548,19 @@ describe("kernelFoldSubmittable with a journey", () => {
       // the kernel never reads a rule reading host., so the server would accept the
       // same envelope: a verdict nobody can act on. Neither side reads the rule there.
       const journeyed = fold(tree, { eligible: "yes" }, lists, { role: "staff" });
-      expect(journeyed.placements).toMatchObject({ ruled: "unassigned", ticked: "unassigned", plain: "unassigned", listed: "on" });
-      expect({ ...journeyed.required }).toStrictEqual({ eligible: false, ruled: false, ticked: true, listed: true, plain: true });
+      expect(journeyed.placements).toMatchObject({
+        ruled: "unassigned",
+        ticked: "unassigned",
+        plain: "unassigned",
+        listed: "on"
+      });
+      expect({ ...journeyed.required }).toStrictEqual({
+        eligible: false,
+        ruled: false,
+        ticked: true,
+        listed: true,
+        plain: true
+      });
       // Still shown and validated: only the host-read rule is left unread, not the field's other rules.
       expect(journeyed.effective.ruled).toMatchObject({ visible: true, runValidation: true, requiredApplies: true });
       // On the whole form, and on a page, the rule is read as written: the browser follows the host.
@@ -416,7 +581,12 @@ describe("kernelFoldSubmittable with a journey", () => {
       };
       const result = fold(tree, { eligible: "no", extra: "stale", name: "Ada" }, journey);
       expect(result.placements?.extra).toBe("off");
-      expect(result.effective.extra).toMatchObject({ visible: false, requiredApplies: false, runValidation: false, submitValue: false });
+      expect(result.effective.extra).toMatchObject({
+        visible: false,
+        requiredApplies: false,
+        runValidation: false,
+        submitValue: false
+      });
       expect({ ...result.submittable }).toStrictEqual({ eligible: "no", name: "Ada" });
     });
 
@@ -427,7 +597,10 @@ describe("kernelFoldSubmittable with a journey", () => {
         group("box", "fieldset", [field("inner", {}, { requiredWhen: eq("mode", "detailed") })]),
         field("staffy", {}, { visibleWhen: staff })
       );
-      const everything: Journey = { id: "all", pages: [{ id: "one", components: ["mode", "detail", "box", "staffy"] }] };
+      const everything: Journey = {
+        id: "all",
+        pages: [{ id: "one", components: ["mode", "detail", "box", "staffy"] }]
+      };
       for (const values of [{ mode: "detailed", detail: "d" }, { mode: "simple", detail: "d", inner: "i" }, {}]) {
         const whole = fold(tree, values, undefined, { role: "staff" });
         const one = fold(tree, values, everything, { role: "staff" });
@@ -446,7 +619,12 @@ describe("kernelFoldSubmittable with a journey", () => {
       field("own", {}, { visibleWhen: staff }),
       field("tucked", { hidden: true }, { visibleWhen: staff }),
       field("other", {}, { enabledWhen: staff, readonlyWhen: staff, requiredWhen: staff }),
-      group("box", "fieldset", [field("inner"), group("deeper", "fieldset", [field("leaf", {}, { visibleWhen: eq("plain", "x") })], {})], {}),
+      group(
+        "box",
+        "fieldset",
+        [field("inner"), group("deeper", "fieldset", [field("leaf", {}, { visibleWhen: eq("plain", "x") })], {})],
+        {}
+      ),
       group("clear", "fieldset", [field("inside", {}, { visibleWhen: eq("plain", "x") })], {}),
       { id: "constructor", type: "text", configuration: {}, rules: null } as unknown as ComponentNode,
       { id: "toString", type: "text", configuration: {}, rules: { visibleWhen: null } } as unknown as ComponentNode
@@ -481,18 +659,41 @@ describe("kernelFoldSubmittable with a journey", () => {
     expect(kernelPlacedSemanticState(own, "on", undefined, false)).toBe(own);
     expect(kernelPlacedSemanticState(own, "on", undefined, true)).toBe(own);
     expect(kernelPlacedSemanticState(own, "unassigned", "retain", false)).toBe(own);
-    const hidden = { visible: false, disabled: true, readonly: false, hiddenValidationBehavior: "skip", hiddenRequiredBehavior: "not-required" };
+    const hidden = {
+      visible: false,
+      disabled: true,
+      readonly: false,
+      hiddenValidationBehavior: "skip",
+      hiddenRequiredBehavior: "not-required"
+    };
     // On no page with a host-bound visibility: the earlier fold — hidden, unchecked, not
     // required, the answer by the node's own behaviour, else retained; never the journey's
     // `offPathValues`, and never the node's own opt-ins.
-    expect(kernelPlacedSemanticState(own, "unassigned", "exclude-from-submission", true)).toEqual({ ...hidden, hiddenValueBehavior: "clear" });
-    expect(kernelPlacedSemanticState(bare, "unassigned", "exclude-from-submission", true)).toEqual({ ...hidden, hiddenValueBehavior: "retain" });
+    expect(kernelPlacedSemanticState(own, "unassigned", "exclude-from-submission", true)).toEqual({
+      ...hidden,
+      hiddenValueBehavior: "clear"
+    });
+    expect(kernelPlacedSemanticState(bare, "unassigned", "exclude-from-submission", true)).toEqual({
+      ...hidden,
+      hiddenValueBehavior: "retain"
+    });
     expect(
-      kernelPlacedSemanticState({ ...bare, visible: false, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" }, "unassigned", undefined, true)
+      kernelPlacedSemanticState(
+        { ...bare, visible: false, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" },
+        "unassigned",
+        undefined,
+        true
+      )
     ).toEqual({ ...hidden, hiddenValueBehavior: "retain" });
     expect(kernelPlacedSemanticState(own, "off", "retain", false)).toEqual({ ...hidden, hiddenValueBehavior: "clear" });
-    expect(kernelPlacedSemanticState(bare, "off", "retain", false)).toEqual({ ...hidden, hiddenValueBehavior: "retain" });
-    expect(kernelPlacedSemanticState(bare, "off", undefined, true)).toEqual({ ...hidden, hiddenValueBehavior: "exclude-from-submission" });
+    expect(kernelPlacedSemanticState(bare, "off", "retain", false)).toEqual({
+      ...hidden,
+      hiddenValueBehavior: "retain"
+    });
+    expect(kernelPlacedSemanticState(bare, "off", undefined, true)).toEqual({
+      ...hidden,
+      hiddenValueBehavior: "exclude-from-submission"
+    });
   });
 
   describe("agrees with a server that only sees the submission", () => {
@@ -553,11 +754,7 @@ describe("kernelFoldSubmittable with a journey", () => {
     // (c) A field listed on a page of its own, inside a section on a page the path skips: the
     // field is on the path, so the skipped section must not hide it — nor drop from the
     // submission the answer its page's route has just read.
-    const nested = form(
-      field("q"),
-      group("section", "fieldset", [field("fast", EXCLUDE), field("slow")]),
-      field("z")
-    );
+    const nested = form(field("q"), group("section", "fieldset", [field("fast", EXCLUDE), field("slow")]), field("z"));
     const nestedJourney: Journey = {
       id: "nested",
       pages: [
@@ -578,12 +775,40 @@ describe("kernelFoldSubmittable with a journey", () => {
 
     const cases: Array<[string, ComponentNode, Record<string, unknown>, Journey | undefined]> = [
       ["a listed field inside a skipped section", nested, { q: "a", fast: "go", slow: "s", z: "z" }, nestedJourney],
-      ["a hidden excluded field without a journey", form(field("secret", { hidden: true, ...EXCLUDE }), field("follow", EXCLUDE, { visibleWhen: eq("secret", "yes") })), { secret: "yes", follow: "x" }, undefined],
-      ["an off-path section under a keyed container", root, { eligible: "no", "info.amount": 500, name: "Ada" }, journey],
-      ["an on-path section under a keyed container", root, { eligible: "yes", "info.amount": 500, name: "Ada" }, journey],
-      ["off-path answers cleared", root, { eligible: "no", "info.amount": 500, name: "Ada" }, { ...journey, offPathValues: "clear" }],
+      [
+        "a hidden excluded field without a journey",
+        form(
+          field("secret", { hidden: true, ...EXCLUDE }),
+          field("follow", EXCLUDE, { visibleWhen: eq("secret", "yes") })
+        ),
+        { secret: "yes", follow: "x" },
+        undefined
+      ],
+      [
+        "an off-path section under a keyed container",
+        root,
+        { eligible: "no", "info.amount": 500, name: "Ada" },
+        journey
+      ],
+      [
+        "an on-path section under a keyed container",
+        root,
+        { eligible: "yes", "info.amount": 500, name: "Ada" },
+        journey
+      ],
+      [
+        "off-path answers cleared",
+        root,
+        { eligible: "no", "info.amount": 500, name: "Ada" },
+        { ...journey, offPathValues: "clear" }
+      ],
       ["a self-hidden field feeding a route", routed, { gate: "hide", flag: "yes", q2: "b", q3: "c" }, routes],
-      ["a stale answer on a skipped page", pets, { has_pet: "no", pet: "dog", pet_name: "Rex", other: "o" }, petJourney],
+      [
+        "a stale answer on a skipped page",
+        pets,
+        { has_pet: "no", pet: "dog", pet_name: "Rex", other: "o" },
+        petJourney
+      ],
       ["a taken branch", pets, { has_pet: "yes", pet: "cat", pet_name: "Tom", other: "o" }, petJourney]
     ];
 
@@ -622,7 +847,13 @@ describe("kernelFoldSubmittable over a repeating section's own collection path",
   });
 
   it("reads the owners off a journey's ownership when the input has none of its own", () => {
-    const journey: Journey = { id: "order", pages: [{ id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "$end" }] }, { id: "full", components: ["items"] }] };
+    const journey: Journey = {
+      id: "order",
+      pages: [
+        { id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "$end" }] },
+        { id: "full", components: ["items"] }
+      ]
+    };
     const plain = form(field("kind"), { ...section, configuration: { label: "items" }, rules: {} });
     expect({ ...fold(plain, values, journey).submittable }).toStrictEqual({ kind: "short" });
   });
@@ -654,7 +885,12 @@ describe("kernelFoldSubmittable: a data grid's rows follow their grid", () => {
       rules: { visibleWhen: eq("kind", "full") }
     };
     return kernelNormalizeDataGrids(
-      form(field("kind"), grid, field("rush", { required: true }, { visibleWhen: "`orders[0].qty` > 5" }), field("note"))
+      form(
+        field("kind"),
+        grid,
+        field("rush", { required: true }, { visibleWhen: "`orders[0].qty` > 5" }),
+        field("note")
+      )
     );
   }
   const rows = { "orders[0].qty": 10, "orders[0].sku": "A1", "orders[1].qty": 1 };
@@ -663,7 +899,11 @@ describe("kernelFoldSubmittable: a data grid's rows follow their grid", () => {
     const root = gridForm(EXCLUDE);
     const input = foldInput(root, { kind: "short", ...rows, orders: [{ qty: 10 }] });
     // Without the owner a row is judged by its leading segment, `orders`, which names no component: it passes.
-    expect({ ...kernelFoldSubmittable(input).submittable }).toStrictEqual({ kind: "short", ...rows, orders: [{ qty: 10 }] });
+    expect({ ...kernelFoldSubmittable(input).submittable }).toStrictEqual({
+      kind: "short",
+      ...rows,
+      orders: [{ qty: 10 }]
+    });
     expect(kernelFoldSubmittable(input).effective.rush?.visible).toBe(true);
 
     input.collectionOwners = { orders: "orders_grid" };
@@ -685,26 +925,63 @@ describe("kernelFoldSubmittable: a data grid's rows follow their grid", () => {
     expect({ ...kernelFoldSubmittable(retained).submittable }).toStrictEqual({ kind: "short", ...rows });
     const cleared = foldInput(gridForm({ hiddenValueBehavior: "clear" }), { kind: "short", ...rows });
     cleared.collectionOwners = { orders: "orders_grid" };
-    expect({ ...kernelFoldSubmittable(cleared).submittable }).toStrictEqual({ kind: "short", "orders[0].qty": undefined, "orders[0].sku": undefined, "orders[1].qty": undefined });
+    expect({ ...kernelFoldSubmittable(cleared).submittable }).toStrictEqual({
+      kind: "short",
+      "orders[0].qty": undefined,
+      "orders[0].sku": undefined,
+      "orders[1].qty": undefined
+    });
   });
 
   it("reads the owners off a journey's ownership: a grid on a page the path skips submits no rows", () => {
-    const root = kernelNormalizeDataGrids(form(field("kind"), { id: "orders_grid", type: "dataGrid", configuration: {}, collection: { collectionPath: "orders" }, children: { content: [column("qty")] } }, field("note")));
-    const journey: Journey = { id: "order", pages: [{ id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "end" }] }, { id: "full", components: ["orders_grid"] }, { id: "end", components: ["note"] }] };
+    const root = kernelNormalizeDataGrids(
+      form(
+        field("kind"),
+        {
+          id: "orders_grid",
+          type: "dataGrid",
+          configuration: {},
+          collection: { collectionPath: "orders" },
+          children: { content: [column("qty")] }
+        },
+        field("note")
+      )
+    );
+    const journey: Journey = {
+      id: "order",
+      pages: [
+        { id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "end" }] },
+        { id: "full", components: ["orders_grid"] },
+        { id: "end", components: ["note"] }
+      ]
+    };
     const skipped = fold(root, { kind: "short", ...rows, note: "n" }, journey);
     expect(skipped.trace?.pages).toEqual(["start", "end"]);
     expect({ ...skipped.submittable }).toStrictEqual({ kind: "short", note: "n" });
-    expect({ ...fold(root, { kind: "full", ...rows, note: "n" }, journey).submittable }).toStrictEqual({ kind: "full", ...rows, note: "n" });
+    expect({ ...fold(root, { kind: "full", ...rows, note: "n" }, journey).submittable }).toStrictEqual({
+      kind: "full",
+      ...rows,
+      note: "n"
+    });
   });
 
   it("is what the browser runtime folds with: its orchestrator registers the grid's collection path, as the kernel does", async () => {
-    const definitionOf = (root: ComponentNode, journey?: Journey): FormDefinition => ({ id: "grids", version: "1", schemaVersion: "1", root, ...(journey ? { journey: { journeys: [journey] } } : {}) });
+    const definitionOf = (root: ComponentNode, journey?: Journey): FormDefinition => ({
+      id: "grids",
+      version: "1",
+      schemaVersion: "1",
+      root,
+      ...(journey ? { journey: { journeys: [journey] } } : {})
+    });
     const runtimeOf = (definition: FormDefinition): FormRuntime => {
       const modes = new SubmissionModeRegistry();
       modes.register({ id: "send", validate: false, sign: false, serverValidation: false });
       return new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([]) });
     };
-    const envelope = { form: { id: "grids", version: "1" }, client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" } };
+    const envelope = {
+      form: { id: "grids", version: "1" },
+      client: { runtimeVersion: "0.1.0", rendererVersion: "0.1.0", schemaVersion: "1" }
+    };
 
     // Hidden by its own rule and excluded: the browser withholds the rows, and the field they would show stays hidden.
     const root = gridForm(EXCLUDE);
@@ -724,18 +1001,40 @@ describe("kernelFoldSubmittable: a data grid's rows follow their grid", () => {
     const stored = runKernel({ formId: "grids", values: { ...runtime.state().values }, locale: "en", form: root }, []);
     expect(stored.errors).toEqual([]);
     expect(stored.values).toEqual({ kind: "short" });
-    expect(kernelFoldSubmission(compiled(root).root, { kind: "short" }, undefined).submittable).toEqual({ kind: "short" });
+    expect(kernelFoldSubmission(compiled(root).root, { kind: "short" }, undefined).submittable).toEqual({
+      kind: "short"
+    });
 
     // On a page the path skips: the same, through the journey.
-    const plain = form(field("kind"), { id: "orders_grid", type: "dataGrid", configuration: { initialRows: 0 }, collection: { collectionPath: "orders" }, children: { content: [column("qty"), column("sku")] } }, field("note"));
-    const journey: Journey = { id: "order", pages: [{ id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "end" }] }, { id: "full", components: ["orders_grid"] }, { id: "end", components: ["note"] }] };
+    const plain = form(
+      field("kind"),
+      {
+        id: "orders_grid",
+        type: "dataGrid",
+        configuration: { initialRows: 0 },
+        collection: { collectionPath: "orders" },
+        children: { content: [column("qty"), column("sku")] }
+      },
+      field("note")
+    );
+    const journey: Journey = {
+      id: "order",
+      pages: [
+        { id: "start", components: ["kind"], routes: [{ when: neq("kind", "full"), to: "end" }] },
+        { id: "full", components: ["orders_grid"] },
+        { id: "end", components: ["note"] }
+      ]
+    };
     const journeyed = runtimeOf(definitionOf(plain, journey));
     journeyed.setValue("kind", "full");
     journeyed.addRow("orders", { qty: 2, sku: "B2" });
     expect(journeyed.submittableValues()).toStrictEqual({ kind: "full", "orders[0].qty": 2, "orders[0].sku": "B2" });
     journeyed.setValue("kind", "short");
     expect(journeyed.submittableValues()).toStrictEqual({ kind: "short" });
-    const server = runKernel({ formId: "grids", values: { ...journeyed.state().values }, locale: "en", form: plain, journey }, []);
+    const server = runKernel(
+      { formId: "grids", values: { ...journeyed.state().values }, locale: "en", form: plain, journey },
+      []
+    );
     expect(server.values).toEqual({ kind: "short" });
   });
 });
@@ -744,8 +1043,14 @@ describe("kernelFoldSubmittable over ids and keys named after Object.prototype m
   // The runtime hands the fold ordinary objects (`foldInput` builds them the same way), and a
   // submission may carry any key: none of them may read an inherited member.
   it("folds components called constructor and toString, and passes unowned keys such as __proto__ through", () => {
-    const root = form(field("constructor", { required: true }), field("toString", { hidden: true, ...EXCLUDE }), field("valueOf", {}, { visibleWhen: eq("constructor", "c") }));
-    const values = JSON.parse('{"constructor": "c", "toString": "t", "valueOf": 1, "__proto__": "p", "hasOwnProperty": "h"}') as Record<string, unknown>;
+    const root = form(
+      field("constructor", { required: true }),
+      field("toString", { hidden: true, ...EXCLUDE }),
+      field("valueOf", {}, { visibleWhen: eq("constructor", "c") })
+    );
+    const values = JSON.parse(
+      '{"constructor": "c", "toString": "t", "valueOf": 1, "__proto__": "p", "hasOwnProperty": "h"}'
+    ) as Record<string, unknown>;
     const result = fold(root, values);
     expect(result.converged).toBe(true);
     expect(Object.keys(result.submittable)).toEqual(["constructor", "valueOf", "__proto__", "hasOwnProperty"]);
@@ -806,7 +1111,10 @@ describe("kernelFoldSubmittable reads the answers as the envelope carries them (
     expect(Object.keys(rebuilt)).toEqual(["__proto__", "x"]);
     expect(rebuilt.x).toBeNull();
     expect(Object.getPrototypeOf(rebuilt)).toBe(Object.prototype);
-    expect({ ...kernelJsonAnswers({ ratio: Number.NaN, gone: undefined, kept: "k" }) }).toStrictEqual({ ratio: null, kept: "k" });
+    expect({ ...kernelJsonAnswers({ ratio: Number.NaN, gone: undefined, kept: "k" }) }).toStrictEqual({
+      ratio: null,
+      kept: "k"
+    });
   });
 
   it("lets a NaN answer steer visibility and a route only as the null a server reads", () => {
@@ -822,7 +1130,11 @@ describe("kernelFoldSubmittable reads the answers as the envelope carries them (
     };
     for (const active of [undefined, journey]) {
       const browser = fold(root, { ratio: Number.NaN, explain: "why", q2: "b", q3: "c" }, active);
-      const server = fold(root, JSON.parse(JSON.stringify({ ratio: Number.NaN, explain: "why", q2: "b", q3: "c" })) as Record<string, unknown>, active);
+      const server = fold(
+        root,
+        JSON.parse(JSON.stringify({ ratio: Number.NaN, explain: "why", q2: "b", q3: "c" })) as Record<string, unknown>,
+        active
+      );
       expect(browser.effective.explain?.visible).toBe(false);
       expect(browser.trace?.pages).toEqual(active ? ["p1", "p2", "p3"] : undefined);
       expect({ ...browser.submittable }).toStrictEqual({ ratio: null, q2: "b", q3: "c" });
@@ -835,7 +1147,10 @@ describe("kernelFoldSubmittable reads the answers as the envelope carries them (
   it("reads only the keys the schema defines when told which, and still submits the rest", () => {
     const root = form(field("name"), field("promo", {}, { visibleWhen: eq("campaign", "spring") }));
     const defined = new Set(["name", "promo"]);
-    const input = { ...foldInput(root, { name: "Ada", campaign: "spring", promo: "P" }), defines: (key: string) => defined.has(key) };
+    const input = {
+      ...foldInput(root, { name: "Ada", campaign: "spring", promo: "P" }),
+      defines: (key: string) => defined.has(key)
+    };
     const result = kernelFoldSubmittable(input);
     expect(result.effective.promo?.visible).toBe(false);
     // `promo` is hidden and, by the default, left out of what the fold reads and submits.
@@ -851,7 +1166,11 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
   const byPhone = eq("contact", "phone");
 
   it("reads a rule over the settled view: an answer hidden and excluded does not make another field required", () => {
-    const root = form(field("gate"), field("secret", EXCLUDE, { visibleWhen: eq("gate", true) }), field("echo", {}, { requiredWhen: eq("secret", "open") }));
+    const root = form(
+      field("gate"),
+      field("secret", EXCLUDE, { visibleWhen: eq("gate", true) }),
+      field("echo", {}, { requiredWhen: eq("secret", "open") })
+    );
     // Hidden and excluded, the answer is not on any server: the rule reads it as absent.
     expect(fold(root, { gate: false, secret: "open" }).required.echo).toBe(false);
     expect(fold(root, { gate: true, secret: "open" }).required.echo).toBe(true);
@@ -859,7 +1178,12 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
   });
 
   it("is Required OR Required when: the tick stays whatever the rule says, the root is absent, the record has no prototype", () => {
-    const root = form(field("contact"), field("phone", {}, { requiredWhen: byPhone }), field("both", { required: true }, { requiredWhen: eq("contact", "never") }), field("free"));
+    const root = form(
+      field("contact"),
+      field("phone", {}, { requiredWhen: byPhone }),
+      field("both", { required: true }, { requiredWhen: eq("contact", "never") }),
+      field("free")
+    );
     const result = fold(root, { contact: "phone" });
     expect({ ...result.required }).toStrictEqual({ contact: false, phone: true, both: true, free: false });
     expect(Object.keys(result.required)).toEqual(["contact", "phone", "both", "free"]);
@@ -874,8 +1198,16 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
       { id: "orders", type: "dataGrid", configuration: {}, rules: { requiredWhen: byPhone } },
       { id: "extra", type: "fieldset", configuration: {}, rules: { requiredWhen: byPhone } },
       { id: "note", type: "html", configuration: {}, rules: { requiredWhen: byPhone } },
-      { ...group("details", "panel", [field("inner", {}, { requiredWhen: byPhone })]), rules: { requiredWhen: byPhone } },
-      { id: "ticked", type: "fieldset", configuration: { required: true }, rules: { requiredWhen: eq("contact", "never") } }
+      {
+        ...group("details", "panel", [field("inner", {}, { requiredWhen: byPhone })]),
+        rules: { requiredWhen: byPhone }
+      },
+      {
+        id: "ticked",
+        type: "fieldset",
+        configuration: { required: true },
+        rules: { requiredWhen: eq("contact", "never") }
+      }
     );
     const result = fold(root, { contact: "phone" });
     // Such a node's value is always empty: reading its rule would refuse every submission while it held.
@@ -895,7 +1227,12 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
       configuration: {},
       collection: { itemFields: ["sku", "qty"] },
       rules: { requiredWhen: byPhone },
-      children: { content: [field("sku", {}, { requiredWhen: byPhone }), group("cell", "panel", [field("qty", { required: true }, { requiredWhen: eq("contact", "never") })])] }
+      children: {
+        content: [
+          field("sku", {}, { requiredWhen: byPhone }),
+          group("cell", "panel", [field("qty", { required: true }, { requiredWhen: eq("contact", "never") })])
+        ]
+      }
     };
     const root = form(field("contact"), section);
     const input = foldInput(root, { contact: "phone" });
@@ -910,7 +1247,11 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
   });
 
   it("counts the tick alone without a ruleRequired callback", () => {
-    const root = form(field("contact"), field("phone", {}, { requiredWhen: byPhone }), field("both", { required: true }));
+    const root = form(
+      field("contact"),
+      field("phone", {}, { requiredWhen: byPhone }),
+      field("both", { required: true })
+    );
     const input = foldInput(root, { contact: "phone" });
     delete input.ruleRequired;
     expect({ ...kernelFoldSubmittable(input).required }).toStrictEqual({ contact: false, phone: false, both: true });
@@ -919,7 +1260,10 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
   it("reads a null rules block or a null requiredWhen as no rule, as every rule reader does, never as a crash", () => {
     const nullRules = { ...field("a"), rules: null } as unknown as ComponentNode;
     const nullRule = { ...field("b"), rules: { requiredWhen: null } } as unknown as ComponentNode;
-    const root = form(field("contact"), nullRules, nullRule, { ...field("ticked", { required: true }), rules: null } as unknown as ComponentNode);
+    const root = form(field("contact"), nullRules, nullRule, {
+      ...field("ticked", { required: true }),
+      rules: null
+    } as unknown as ComponentNode);
     const result = fold(root, { contact: "phone" });
     expect({ ...result.required }).toStrictEqual({ contact: false, a: false, b: false, ticked: true });
     expect(result.converged).toBe(true);
@@ -940,15 +1284,44 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
   });
 
   it("agrees with holdsData on which components hold an answer of their own", () => {
-    const groupTypes = ["form", "fieldset", "panel", "grid", "tabs", "tab", "steps", "step", "repeatingSection", "dataGrid", "container"];
+    const groupTypes = [
+      "form",
+      "fieldset",
+      "panel",
+      "grid",
+      "tabs",
+      "tab",
+      "steps",
+      "step",
+      "repeatingSection",
+      "dataGrid",
+      "container"
+    ];
     const valueless = ["button", "html", "image", "signature"];
-    const fields = ["text", "number", "select", "radio", "checkbox", "checkboxes", "file", "date", "textarea", "custom-widget"];
+    const fields = [
+      "text",
+      "number",
+      "select",
+      "radio",
+      "checkbox",
+      "checkboxes",
+      "file",
+      "date",
+      "textarea",
+      "custom-widget"
+    ];
     const nodes: ComponentNode[] = [
       ...groupTypes.map((type): ComponentNode => ({ id: `group-${type}`, type, configuration: {} })),
       { id: "visual", type: "container", configuration: { scopeData: false } },
       { id: "withChildren", type: "custom-group", configuration: {}, children: { content: [] } },
       { id: "items", type: "text", configuration: {}, collection: { itemFields: [] } },
-      { id: "rows", type: "dataGrid", configuration: {}, collection: { collectionPath: "rows" }, children: { content: [] } },
+      {
+        id: "rows",
+        type: "dataGrid",
+        configuration: {},
+        collection: { collectionPath: "rows" },
+        children: { content: [] }
+      },
       ...valueless.map((type): ComponentNode => ({ id: type, type, configuration: {} })),
       ...fields.map((type): ComponentNode => ({ id: type, type, configuration: {} }))
     ];
@@ -966,9 +1339,24 @@ describe("kernelFoldSubmittable: requiredness over the settled view", () => {
  * its rule for a reason beyond `host.`.
  */
 describe("kernelCompiledRule and kernelRuleSkipped", () => {
-  const tree: Expression = { kind: "binary", operator: "eq", left: { kind: "path", path: "a" }, right: { kind: "literal", value: 1 } };
-  const clock: Expression = { kind: "binary", operator: "gte", left: { kind: "call", name: "today", args: [] }, right: { kind: "literal", value: "2026-01-01" } };
-  const host: Expression = { kind: "binary", operator: "eq", left: { kind: "path", path: "host.region" }, right: { kind: "literal", value: "ca" } };
+  const tree: Expression = {
+    kind: "binary",
+    operator: "eq",
+    left: { kind: "path", path: "a" },
+    right: { kind: "literal", value: 1 }
+  };
+  const clock: Expression = {
+    kind: "binary",
+    operator: "gte",
+    left: { kind: "call", name: "today", args: [] },
+    right: { kind: "literal", value: "2026-01-01" }
+  };
+  const host: Expression = {
+    kind: "binary",
+    operator: "eq",
+    left: { kind: "path", path: "host.region" },
+    right: { kind: "literal", value: "ca" }
+  };
 
   it("reads a tree as it is, the object form's expression, and a formula string as no rule (compiled away before)", () => {
     expect(kernelCompiledRule(tree)).toBe(tree);
@@ -1040,7 +1428,8 @@ describe("kernelCompiledRule and kernelRuleSkipped", () => {
     expect(reads("plain", "2026-10-07")).toBe(false);
     expect(reads("by_clock", "2026-10-07")).toBe(false);
     expect(reads("by_clock")).toBe(true);
-    const needed = (id: string, today?: string): boolean => kernelFoldRequiredReadsHost(nodeById[id] as ComponentNode, today);
+    const needed = (id: string, today?: string): boolean =>
+      kernelFoldRequiredReadsHost(nodeById[id] as ComponentNode, today);
     expect(needed("needed_by_clock", "2026-10-07")).toBe(false);
     expect(needed("needed_by_clock")).toBe(true);
     expect(needed("needed_by_browser", "2026-10-07")).toBe(true);
@@ -1076,8 +1465,10 @@ describe("kernelCompiledRule and kernelRuleSkipped", () => {
     }
     nodeById[root.id] = root;
     const signatures = formulaFunctionSignatures();
-    const reads = (id: string, withSignatures: boolean): boolean => kernelFoldVisibilityReadsHost(id, nodeById, parentOf, day, withSignatures ? signatures : undefined);
-    const needed = (id: string, withSignatures: boolean): boolean => kernelFoldRequiredReadsHost(nodeById[id] as ComponentNode, day, withSignatures ? signatures : undefined);
+    const reads = (id: string, withSignatures: boolean): boolean =>
+      kernelFoldVisibilityReadsHost(id, nodeById, parentOf, day, withSignatures ? signatures : undefined);
+    const needed = (id: string, withSignatures: boolean): boolean =>
+      kernelFoldRequiredReadsHost(nodeById[id] as ComponentNode, day, withSignatures ? signatures : undefined);
     for (const withSignatures of [false, true]) {
       expect(reads("by_host_text", withSignatures), String(withSignatures)).toBe(true);
       expect(reads("by_host_object", withSignatures), String(withSignatures)).toBe(true);
@@ -1107,7 +1498,16 @@ describe("kernelCompiledRule and kernelRuleSkipped", () => {
       }
     }
     compiledById[compiled.id] = compiled;
-    for (const id of ["by_host_text", "by_host_object", "by_host_call", "by_browser_text", "inside", "by_clock_text", "plain_text", "broken_text"]) {
+    for (const id of [
+      "by_host_text",
+      "by_host_object",
+      "by_host_call",
+      "by_browser_text",
+      "inside",
+      "by_clock_text",
+      "plain_text",
+      "broken_text"
+    ]) {
       expect(kernelFoldVisibilityReadsHost(id, compiledById, parentOf, day), id).toBe(reads(id, true));
     }
     for (const id of ["needed_by_host_text", "needed_by_call", "needed_plain_text"]) {
@@ -1129,14 +1529,24 @@ describe("kernelCompiledRule and kernelRuleSkipped", () => {
     const fold = kernelFoldSubmission(compiledCopy.root, { a: 1, b: 2 }, compiledCopy.journey, { today: "2026-10-07" });
     expect(fold.trace?.pages).toEqual(["first", "late"]);
     expect(fold.submittable).toEqual({ a: 1, b: 2 });
-    const early = kernelFoldSubmission(compiledCopy.root, { a: 1, b: 2 }, compiledCopy.journey, { today: "2025-12-31" });
+    const early = kernelFoldSubmission(compiledCopy.root, { a: 1, b: 2 }, compiledCopy.journey, {
+      today: "2025-12-31"
+    });
     expect(early.trace?.pages).toEqual(["first"]);
     expect(early.submittable).toEqual({ a: 1 });
     // The same through the fold's input directly: the third argument is the input's day.
     const input = foldInput(root, { a: 1, b: 2 }, journey);
     input.today = "2026-10-07";
-    const evaluateWas = input.journey?.evaluate as (expression: Expression, values: Record<string, unknown>, today?: string) => unknown;
-    (input.journey as { evaluate: unknown }).evaluate = (expression: Expression, values: Record<string, unknown>, today?: string) => {
+    const evaluateWas = input.journey?.evaluate as (
+      expression: Expression,
+      values: Record<string, unknown>,
+      today?: string
+    ) => unknown;
+    (input.journey as { evaluate: unknown }).evaluate = (
+      expression: Expression,
+      values: Record<string, unknown>,
+      today?: string
+    ) => {
       seen.push(today);
       return evaluateWas(expression, values, today);
     };
@@ -1179,7 +1589,16 @@ describe("kernelFoldRelaxUnreplayable: a visibility this side cannot replay is h
 
   it("reaches everything under a skipped ancestor, parents before children, but not a field that opts into staying required", () => {
     const root = form(
-      group("box", "fieldset", [field("inner", { required: true }), group("deep", "fieldset", [field("deeper", { required: true })]), field("stays", { required: true, hiddenRequiredBehavior: "required" })], {}),
+      group(
+        "box",
+        "fieldset",
+        [
+          field("inner", { required: true }),
+          group("deep", "fieldset", [field("deeper", { required: true })]),
+          field("stays", { required: true, hiddenRequiredBehavior: "required" })
+        ],
+        {}
+      ),
       field("after", { required: true })
     );
     (root.children as { content: ComponentNode[] }).content[0]!.rules = { visibleWhen: eq("host.role", "staff") };
@@ -1213,7 +1632,15 @@ describe("SUBMITTABLE_FOLD_FUNCTIONS", () => {
 
 describe("kernelFoldSubmittable: the first pass converges without a second look when the policy changed nothing", () => {
   it("reports whether the hidden-value policy dropped or cleared an answer", () => {
-    const state = (submitValue: boolean, clearValue: boolean) => ({ visible: true, disabled: false, readonly: false, runValidation: true, requiredApplies: true, submitValue, clearValue });
+    const state = (submitValue: boolean, clearValue: boolean) => ({
+      visible: true,
+      disabled: false,
+      readonly: false,
+      runValidation: true,
+      requiredApplies: true,
+      submitValue,
+      clearValue
+    });
     const values = { a: 1, b: "two", "rows[0].x": 3 };
     const kept = { changed: false };
     const same = kernelApplyValuePolicy(values, { a: state(true, false), b: state(true, false) }, {}, undefined, kept);
@@ -1221,7 +1648,10 @@ describe("kernelFoldSubmittable: the first pass converges without a second look 
     expect({ ...same }).toStrictEqual(values);
 
     const dropped = { changed: false };
-    expect({ ...kernelApplyValuePolicy(values, { a: state(false, false) }, {}, undefined, dropped) }).toStrictEqual({ b: "two", "rows[0].x": 3 });
+    expect({ ...kernelApplyValuePolicy(values, { a: state(false, false) }, {}, undefined, dropped) }).toStrictEqual({
+      b: "two",
+      "rows[0].x": 3
+    });
     expect(dropped.changed).toBe(true);
 
     const cleared = { changed: false };
@@ -1231,11 +1661,17 @@ describe("kernelFoldSubmittable: the first pass converges without a second look 
     expect(result.b).toBeUndefined();
 
     // No report asked for: the same result.
-    expect({ ...kernelApplyValuePolicy(values, { a: state(false, false) }, {}) }).toStrictEqual({ b: "two", "rows[0].x": 3 });
+    expect({ ...kernelApplyValuePolicy(values, { a: state(false, false) }, {}) }).toStrictEqual({
+      b: "two",
+      "rows[0].x": 3
+    });
   });
 
   it("converges in one pass with a hidden field whose answer is kept, and in more when an answer is dropped", () => {
-    const root = form(field("mode"), field("detail", { hiddenValueBehavior: "retain" }, { visibleWhen: eq("mode", "detailed") }));
+    const root = form(
+      field("mode"),
+      field("detail", { hiddenValueBehavior: "retain" }, { visibleWhen: eq("mode", "detailed") })
+    );
     const kept = fold(root, { mode: "simple", detail: "x" });
     expect(kept.effective.detail?.visible).toBe(false);
     expect({ ...kept.submittable }).toStrictEqual({ mode: "simple", detail: "x" });
@@ -1403,8 +1839,15 @@ describe("the fold and the kernel's browser-reachable code import no path engine
     const source = sourceOf("../form-engine/validation/wasm/portable-kernel.ts");
     expect(valueImportsFrom(source, "/journey/journey-path.js")).toEqual(["JOURNEY_PATH_FUNCTIONS"]);
     const kernelModule = (name: string): string => sourceOf(`../form-engine/validation/wasm/kernel/${name}`);
-    expect(valueImportsFrom(kernelModule("fold.ts"), "/journey/journey-path.js")).toEqual(["journeyOwnership", "journeyPath", "journeyPlacements", "journeyRuleTree"]);
-    expect(valueImportsFrom(kernelModule("form-test-server.ts"), "/journey/journey-path.js")).toEqual(["journeyReachable"]);
+    expect(valueImportsFrom(kernelModule("fold.ts"), "/journey/journey-path.js")).toEqual([
+      "journeyOwnership",
+      "journeyPath",
+      "journeyPlacements",
+      "journeyRuleTree"
+    ]);
+    expect(valueImportsFrom(kernelModule("form-test-server.ts"), "/journey/journey-path.js")).toEqual([
+      "journeyReachable"
+    ]);
     expect(valueImportsFrom(kernelModule("form-test-op.ts"), "/journey/journey-path.js")).toEqual(["journeyReachable"]);
     for (const name of readdirSync(fileURLToPath(new URL("../form-engine/validation/wasm/kernel/", import.meta.url)))) {
       if (!["fold.ts", "form-test-server.ts", "form-test-op.ts"].includes(name)) {
@@ -1420,17 +1863,29 @@ describe("the fold and the kernel's browser-reachable code import no path engine
     const readers = PORTABLE_KERNEL_FUNCTIONS.filter((fn) => !pathFunctions.has(fn))
       .filter((fn) => PATH_ONLY.some((name) => new RegExp(`\\b${name}\\b`).test(fn.toString())))
       .map((fn) => fn.name);
-    expect(readers).toEqual(["kernelJourneyClockPages", "kernelFoldSubmission", "kernelFormTestServerChange", "kernelFormTestOpPerform"]);
+    expect(readers).toEqual([
+      "kernelJourneyClockPages",
+      "kernelFoldSubmission",
+      "kernelFormTestServerChange",
+      "kernelFormTestOpPerform"
+    ]);
   });
 
   it("the shared helpers import types only, and the path engine splices each of them as it is", () => {
     const source = sourceOf("../form-engine/core/journey/journey-shared.ts");
     expect(source.match(/^import\s+(?!type\b).*$/gm) ?? []).toEqual([]);
     const shared = Object.entries(journeyShared).filter(([, value]) => typeof value === "function");
-    expect(shared.map(([name]) => name).sort()).toEqual(["journeyCollectionPathOf", "journeyHoldsOwnAnswer", "journeyLeadingSegment", "journeyOwn"]);
+    expect(shared.map(([name]) => name).sort()).toEqual([
+      "journeyCollectionPathOf",
+      "journeyHoldsOwnAnswer",
+      "journeyLeadingSegment",
+      "journeyOwn"
+    ]);
     // The four are the module's only code: a local helper one of them called would be a plain
     // identifier, which the sandbox splice (the four alone) would leave dangling.
-    const declared = [...source.matchAll(/^(?:export\s+)?(?:async\s+)?function\*?\s+(\w+)/gm)].map((match) => match[1]).sort();
+    const declared = [...source.matchAll(/^(?:export\s+)?(?:async\s+)?function\*?\s+(\w+)/gm)]
+      .map((match) => match[1])
+      .sort();
     expect(declared).toEqual(shared.map(([name]) => name).sort());
     expect(source.match(/^(?:export\s+)?(?:const|let|var|class)\s/gm) ?? []).toEqual([]);
     for (const [name, fn] of shared) {
@@ -1457,7 +1912,12 @@ describe("kernelFoldSubmittable: a data grid's bound formulas", () => {
       rules,
       children: { content: [{ id: id + "_qty", type: "number", configuration: {} }] }
     }) as unknown as ComponentNode;
-  const formOf = (...children: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content: children } });
+  const formOf = (...children: ComponentNode[]): ComponentNode => ({
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: children }
+  });
   const withBounds = (root: ComponentNode, values: Record<string, unknown>, asked: string[] = []): KernelFoldResult => {
     const input = foldInput(root, values);
     input.ruleRowBound = (node, key, idValues) => {
@@ -1468,7 +1928,11 @@ describe("kernelFoldSubmittable: a data grid's bound formulas", () => {
   };
 
   it("reads each grid's minRows and maxRows over the settled view, in document order", () => {
-    const root = formOf({ id: "people", type: "number", configuration: {} }, gridOf("a", { minRows: people }), gridOf("b", { maxRows: people, minRows: { formula: "2" } }));
+    const root = formOf(
+      { id: "people", type: "number", configuration: {} },
+      gridOf("a", { minRows: people }),
+      gridOf("b", { maxRows: people, minRows: { formula: "2" } })
+    );
     const asked: string[] = [];
     const result = withBounds(root, { people: 3 }, asked);
     expect({ ...result.rowBounds }).toEqual({ a: { min: 3 }, b: { min: 2, max: 3 } });
@@ -1477,7 +1941,10 @@ describe("kernelFoldSubmittable: a data grid's bound formulas", () => {
 
   it("never asks for a bound that reads row., nor one on a component that is not a grid", () => {
     const asked: string[] = [];
-    const root = formOf(gridOf("a", { minRows: readsRow, maxRows: people }), gridOf("sec", { minRows: people }, "container"));
+    const root = formOf(
+      gridOf("a", { minRows: readsRow, maxRows: people }),
+      gridOf("sec", { minRows: people }, "container")
+    );
     expect({ ...withBounds(root, { people: 4 }, asked).rowBounds }).toEqual({ a: { max: 4 } });
     expect(asked).toEqual(["a:maxRows"]);
     // Only row reads: nothing to list, and no rowBounds at all.

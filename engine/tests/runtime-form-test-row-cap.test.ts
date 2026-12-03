@@ -9,10 +9,16 @@ import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormRuntime } from "../form-engine/runtime/browser/form-runtime.js";
 import { EagerJourneyEngine } from "../form-engine/runtime/browser/journey-engine-eager.js";
-import { createFormTestRuntimeDriver, type FormTestRuntimeFactory } from "../form-engine/runtime/browser/form-test-runtime-driver.js";
+import {
+  createFormTestRuntimeDriver,
+  type FormTestRuntimeFactory
+} from "../form-engine/runtime/browser/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../form-engine/validation/core/validation-pipeline.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../form-engine/validation/wasm/in-process-host.js";
 import { JsonWasmAbi, WASM_ABI_VERSION, stableStringify } from "../form-engine/validation/wasm/wasm-validation-host.js";
 
 const makeRuntime: FormTestRuntimeFactory = (definition, givens) => {
@@ -62,8 +68,12 @@ const sandbox = new InProcessWasmHostAdapter().instantiate([], new JsonWasmAbi()
 async function runBoth(source: string): Promise<{ browser: FormTestScenarioResult; kernel: FormTestScenarioResult }> {
   const parsed = kernelParseFormTests(source, formulaFunctionSignatures());
   expect(parsed.problems).toEqual([]);
-  const [browser] = await runFormTestScenarios([parsed.scenarios[0]!], () => createFormTestRuntimeDriver(FORM, { makeRuntime }));
-  const answer = JSON.parse(sandbox.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition: FORM, tests: source })) as string) as {
+  const [browser] = await runFormTestScenarios([parsed.scenarios[0]!], () =>
+    createFormTestRuntimeDriver(FORM, { makeRuntime })
+  );
+  const answer = JSON.parse(
+    sandbox.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition: FORM, tests: source })) as string
+  ) as {
     report: { scenarios: Array<FormTestScenarioResult & { id?: unknown; line?: unknown }> };
   };
   const { id: _id, line: _line, ...kernel } = answer.report.scenarios[0]!;
@@ -83,7 +93,9 @@ describe("a form test's set past the rows a grid may hold", () => {
   });
 
   it("is refused at the cap every collection is held to when the grid sets no maximum", async () => {
-    const pair = await runBoth(['test "past cap"', "  given journey = none", `  set open[${DATA_GRID_ROWS_CAP}].amt2 = 3`].join("\n"));
+    const pair = await runBoth(
+      ['test "past cap"', "  given journey = none", `  set open[${DATA_GRID_ROWS_CAP}].amt2 = 3`].join("\n")
+    );
     expect(pair.browser.steps.at(-1)).toEqual({
       line: 3,
       status: "error",
@@ -94,7 +106,9 @@ describe("a form test's set past the rows a grid may hold", () => {
   });
 
   it("still writes a row under the maximum", async () => {
-    const pair = await runBoth(['test "under"', "  given journey = none", "  set lines[1].amt = 3", "  expect rows of lines = 2"].join("\n"));
+    const pair = await runBoth(
+      ['test "under"', "  given journey = none", "  set lines[1].amt = 3", "  expect rows of lines = 2"].join("\n")
+    );
     expect(pair.browser.status, JSON.stringify(pair)).toBe("passed");
     expect(pair.kernel.steps).toEqual(pair.browser.steps);
   });

@@ -26,7 +26,13 @@ import { fileURLToPath } from "node:url";
 import { readRouting } from "../../../packages/conformance-suite/binding-check/lib/routes.mjs";
 import { resolveDsFile } from "../../../packages/conformance-suite/binding-check/lib/ds-files.mjs";
 import { BINDING_ASSETS, REFERENCE_BINDINGS } from "../../../site/scripts/binding-assets-spec.mjs";
-import { copyBindingFiles, missingVendor, placeCheckFiles, published, walk } from "../../../site/scripts/binding-files.mjs";
+import {
+  copyBindingFiles,
+  missingVendor,
+  placeCheckFiles,
+  published,
+  walk
+} from "../../../site/scripts/binding-files.mjs";
 import { scanPublished } from "../../../site/scripts/published-scan.mjs";
 import { localizeCss, relocateCss } from "./css.mjs";
 
@@ -55,7 +61,10 @@ const relativeUrl = (from, to) => {
 export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings"), spec = BINDING_ASSETS[id] }) {
   const dir = join(bindingsDir, id);
   const fix = `run \`npm install\` and \`npm run build\` in bindings/${id}`;
-  if (spec === undefined) throw new Error(`${id}: site/scripts/binding-assets-spec.mjs has no entry for it, so nothing says which of the design system's files may be published`);
+  if (spec === undefined)
+    throw new Error(
+      `${id}: site/scripts/binding-assets-spec.mjs has no entry for it, so nothing says which of the design system's files may be published`
+    );
   if (!existsSync(join(dir, "package.json"))) throw new Error(`${id}: bindings/${id} has no package.json`);
   const manifest = readJson(join(dir, "package.json"));
   const meta = manifest.datumBinding;
@@ -84,7 +93,9 @@ export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings")
   const adopt = (serverPath, askedBy) => {
     const source = resolveDsFile([dir], serverPath);
     if (source === undefined) {
-      throw new Error(`${id}: ${askedBy} needs ${serverPath}, which bindings/${id} does not hold (is the pinned package installed? ${fix})`);
+      throw new Error(
+        `${id}: ${askedBy} needs ${serverPath}, which bindings/${id} does not hold (is the pinned package installed? ${fix})`
+      );
     }
     const rel = published(toPosix(relative(dir, source)));
     if (!files.has(rel)) {
@@ -94,12 +105,14 @@ export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings")
     }
     const folder = toPosix(relative(dir, source)).startsWith("node_modules/") ? rel.split("/")[0] : undefined;
     if (folder !== undefined && !(folder in spec.notices)) {
-      if (!added.has(folder)) added.set(folder, { root: join(dir, "node_modules", folder), files: new Set(), licences: new Set() });
+      if (!added.has(folder))
+        added.set(folder, { root: join(dir, "node_modules", folder), files: new Set(), licences: new Set() });
       const entry = added.get(folder);
       entry.files.add(rel);
       // A licence file in the file's own folder rides along (each typeface folder of a fonts package ships its own).
       for (const sibling of readdirSync(dirname(source))) {
-        if (LICENCE_FILE.test(sibling)) entry.licences.add(toPosix(relative(entry.root, join(dirname(source), sibling))));
+        if (LICENCE_FILE.test(sibling))
+          entry.licences.add(toPosix(relative(entry.root, join(dirname(source), sibling))));
       }
     }
     return rel;
@@ -113,7 +126,9 @@ export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings")
       return "not a URL a route could answer";
     }
     const listed = routing.network.find((entry) => entry.host === host);
-    return listed ? `only on ${host}: ${listed.reason}` : `nothing in bindings/${id}/binding-check.json answers ${host}`;
+    return listed
+      ? `only on ${host}: ${listed.reason}`
+      : `nothing in bindings/${id}/binding-check.json answers ${host}`;
   };
 
   const localized = [];
@@ -132,11 +147,15 @@ export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings")
       if (route === undefined) return { drop: reasonFor(url) };
       if (route.files !== undefined) {
         const at = new URL(absolute);
-        const target = adopt(route.files + decodeURIComponent(at.pathname).slice(new URL(route.match).pathname.length), `the route ${route.match}`);
+        const target = adopt(
+          route.files + decodeURIComponent(at.pathname).slice(new URL(route.match).pathname.length),
+          `the route ${route.match}`
+        );
         if (target.endsWith(".css")) queue.push(target);
         return { url: `${relativeUrl(cssRel, target)}${kind === "import" ? "" : at.hash}` };
       }
-      if (kind !== "import") return { drop: `the route ${route.match} answers with stylesheets, and this is not an @import` };
+      if (kind !== "import")
+        return { drop: `the route ${route.match} answers with stylesheets, and this is not an @import` };
       // The route's stylesheets, concatenated into one sheet beside the importing one, their own url()s pointing at
       // the package files copied into the pack.
       sheets += 1;
@@ -144,7 +163,9 @@ export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings")
       const parts = route.stylesheets.map((sheet) => {
         const source = resolveDsFile([dir], sheet.path);
         if (source === undefined) {
-          throw new Error(`${id}: the route ${route.match} names ${sheet.path}, which bindings/${id} does not hold (${fix})`);
+          throw new Error(
+            `${id}: the route ${route.match} names ${sheet.path}, which bindings/${id} does not hold (${fix})`
+          );
         }
         return relocateCss(readFileSync(source, "utf8"), (ref) => {
           let from = ref;
@@ -183,14 +204,22 @@ export function buildBindingPack({ id, out, bindingsDir = join(REPO, "bindings")
       `${pkg.name} ${pkg.version}${repository ? `: ${repository.replace(/^git\+/, "").replace(/\.git$/, "")}` : ""}`,
       "",
       `Licence: ${pkg.license ?? "not declared"}, as the package's package.json declares${entry.licences.size > 0 ? `; the licence files it ships for these files are copied beside them (${[...entry.licences].sort().join(", ")})` : "; the package ships no licence file"}.`,
-      `Copied into this pack so that the design system's stylesheet finds them without another host: ${[...entry.files].sort().map((path) => path.slice(folder.length + 1)).join(", ")}.`
+      `Copied into this pack so that the design system's stylesheet finds them without another host: ${[...entry.files]
+        .sort()
+        .map((path) => path.slice(folder.length + 1))
+        .join(", ")}.`
     ];
     writeFileSync(join(filesDir, folder, "NOTICE.txt"), `${lines.join("\n")}\n`);
     files.add(`${folder}/NOTICE.txt`);
   }
   for (const folder of Object.keys(spec.notices)) files.add(`${folder}/NOTICE.txt`);
 
-  const placed = placeCheckFiles({ id, check, at: (path) => `./${id}/files/${published(path)}`, has: (path) => files.has(path) });
+  const placed = placeCheckFiles({
+    id,
+    check,
+    at: (path) => `./${id}/files/${published(path)}`,
+    has: (path) => files.has(path)
+  });
   const withIntegrity = (entry) => ({ ...entry, integrity: integrityOf(join(out, entry.url)) });
   const unique = (list, key) => [...new Map(list.map((entry) => [key(entry), entry])).values()];
   return {

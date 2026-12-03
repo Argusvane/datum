@@ -48,7 +48,8 @@ describe("an open draft's rules through the Undo and Redo of the step that rewro
   });
 
   it("follow a row key a data key moved, back and forth", () => {
-    const def = (type: string, extra: Partial<ComponentDefinition> = {}): ComponentDefinition => ({ type, version: "1.0.0", capabilities: [], ...extra }) as unknown as ComponentDefinition;
+    const def = (type: string, extra: Partial<ComponentDefinition> = {}): ComponentDefinition =>
+      ({ type, version: "1.0.0", capabilities: [], ...extra }) as unknown as ComponentDefinition;
     const root: ComponentNode = {
       id: "root",
       type: "form",
@@ -73,7 +74,11 @@ describe("an open draft's rules through the Undo and Redo of the step that rewro
     const ctrl = new BuilderController({
       initialRoot: root,
       componentTypes: [{ type: "text", label: "Text" }],
-      componentDefinitions: [def("form", { children: { slots: [{ id: "content", multiple: true }] } }), def("group", { children: { slots: [{ id: "content", multiple: true }] } }), def("text")]
+      componentDefinitions: [
+        def("form", { children: { slots: [{ id: "content", multiple: true }] } }),
+        def("group", { children: { slots: [{ id: "content", multiple: true }] } }),
+        def("text")
+      ]
     });
     ctrl.select("qty");
     ctrl.setDraftRules("qty", { visibleWhen: 'row.sku == "x"' });
@@ -121,7 +126,8 @@ describe("an open draft's rules through the Undo and Redo of the step that rewro
     expect(ctrl.draftRules("email")).toEqual({ visibleWhen: "not(empty(name))" });
     ctrl.undo();
     expect(ctrl.commitDraft("email")).toBe(true);
-    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({ visibleWhen: "not(empty(full_name))" });
+    expect(ctrl.snapshot().children!.content!.find((node) => node.id === "email")!.rules).toEqual({
+      visibleWhen: "not(empty(full_name))"
+    });
   });
 });
-

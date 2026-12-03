@@ -22,7 +22,8 @@ export const LANGUAGES_EXCHANGE_EN = {
   "languages.exchange.languages.none": "This form has no second language yet. Add one first, then export its texts.",
   "languages.exchange.export.count": "Texts in this export: {count}",
   "languages.exchange.prompt.button": "Copy as a prompt",
-  "languages.exchange.prompt.hint": "Copies the texts as CSV with instructions for an AI assistant. Import its answer as a CSV file.",
+  "languages.exchange.prompt.hint":
+    "Copies the texts as CSV with instructions for an AI assistant. Import its answer as a CSV file.",
   "languages.exchange.prompt.copied": "Copied. Paste it into an AI assistant.",
   "languages.exchange.prompt.fallback": "This page cannot copy for you. Select the text below and copy it.",
   "languages.exchange.prompt.fallbackLabel": "Prompt for an AI assistant",
@@ -48,7 +49,8 @@ export const LANGUAGES_EXCHANGE_EN = {
   "languages.exchange.counts.noTarget": "No translation in the file",
   "languages.exchange.newLocales.title": "Languages this form does not have",
   "languages.exchange.newLocales.add": "Add {code}",
-  "languages.exchange.newLocales.note": "A language left unchecked is skipped with its rows. Tick the ones you want to add.",
+  "languages.exchange.newLocales.note":
+    "A language left unchecked is skipped with its rows. Tick the ones you want to add.",
   "languages.exchange.mode.label": "When a text already has a translation",
   "languages.exchange.mode.replace": "Replace existing translations",
   "languages.exchange.mode.fill": "Fill blanks only",
@@ -86,16 +88,20 @@ export const LANGUAGES_EXCHANGE_EN = {
   "languages.exchange.problem.notXliff": "The file is XML but not XLIFF 2.0.",
   "languages.exchange.problem.missingTargetLanguage": "The XLIFF file names no target language.",
   "languages.exchange.problem.missingColumns": "The file lacks the columns {detail}.",
-  "languages.exchange.problem.noLanguageColumns": "The file has no language column. A language column is headed lang: and its code, for example lang:fr.",
+  "languages.exchange.problem.noLanguageColumns":
+    "The file has no language column. A language column is headed lang: and its code, for example lang:fr.",
   "languages.exchange.problem.unrecognizedShape": "The file is not shaped like an export of this workspace.",
   "languages.exchange.problem.badAddress": "A text address is not valid ({detail}).",
   "languages.exchange.problem.unsafeSegment": "A text address holds a part that is refused ({detail}).",
   "languages.exchange.problem.badLocale": "The language code {detail} is not valid.",
-  "languages.exchange.problem.defaultLocaleColumn": "In the default language {detail} only the engine's own words are read; its cells for the form's texts were left out, since the default text is the form's own.",
+  "languages.exchange.problem.defaultLocaleColumn":
+    "In the default language {detail} only the engine's own words are read; its cells for the form's texts were left out, since the default text is the form's own.",
   "languages.exchange.problem.duplicateRow": "A text appears twice for {detail}; the later row wins.",
   "languages.exchange.problem.badCell": "A cell is not text ({detail}).",
-  "languages.exchange.problem.badRow": "A row does not line up with the header (its cells are shifted), so it was left out. A text with a comma in it needs quotes around it.",
-  "languages.exchange.problem.notUtf8": "The file is not UTF-8 text, so its accents could be read wrong. Save it again as UTF-8 (in a spreadsheet program, as CSV UTF-8), then import it.",
+  "languages.exchange.problem.badRow":
+    "A row does not line up with the header (its cells are shifted), so it was left out. A text with a comma in it needs quotes around it.",
+  "languages.exchange.problem.notUtf8":
+    "The file is not UTF-8 text, so its accents could be read wrong. Save it again as UTF-8 (in a spreadsheet program, as CSV UTF-8), then import it.",
   "languages.exchange.problem.tooLong": "A translation for {detail} is over 16 KiB and was skipped.",
   "languages.exchange.problem.moreProblems": "More problems follow; they are not listed.",
   "languages.exchange.say.imported": "Imported translations: {count}.",

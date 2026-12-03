@@ -19,15 +19,18 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => shell(element).querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  shell(element).querySelector<T>(selector)!;
 const wrap = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-shell=wrap]");
 const group = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-mode-actions]");
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => q(element, "datum-builder-canvas").shadowRoot!;
-const c = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => canvas(element).querySelector<T>(selector)!;
+const c = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  canvas(element).querySelector<T>(selector)!;
 
 /** Pretends the shell's wrap is `width` px wide and tells the shell, as the width observer does. */
 function resizeTo(element: DatumFormBuilderElement, width: number): void {
-  wrap(element).getBoundingClientRect = () => ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800, toJSON: () => ({}) }) as DOMRect;
+  wrap(element).getBoundingClientRect = () =>
+    ({ width, height: 800, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 800, toJSON: () => ({}) }) as DOMRect;
   window.dispatchEvent(new Event("resize"));
 }
 
@@ -45,7 +48,11 @@ function withLayout(): ReturnType<typeof sampleDefinition> {
             id: "document",
             type: "pdf-document",
             configuration: {},
-            children: { body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] }
+            children: {
+              body: [{ id: "name-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+              header: [],
+              footer: []
+            }
           }
         }
       ]
@@ -133,14 +140,20 @@ describe("a mode's worded actions in the canvas's toolbar", () => {
     const buttons = showSecondary(element);
     const preview = c<HTMLButtonElement>(element, "[data-preview-pdf]");
     const homeOf = (button: HTMLElement): string | null =>
-      button.closest("[data-menu-host]") ? "drawer" : button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]") ? "canvas" : null;
+      button.closest("[data-menu-host]")
+        ? "drawer"
+        : button.getRootNode() === canvas(element) && button.closest("[data-canvas-bar]")
+          ? "canvas"
+          : null;
     resizeTo(element, 390);
     expect(wrap(element).hasAttribute("data-phone")).toBe(true);
     expect([...buttons, preview].map(homeOf)).toEqual(["drawer", "drawer", "drawer"]);
     resizeTo(element, 960);
     expect([...buttons, preview].map(homeOf)).toEqual(["canvas", "canvas", "canvas"]);
     // The buttons themselves moved, never copies, and in their order.
-    expect([...canvas(element).querySelectorAll(SECONDARY)].every((button, index) => button === buttons[index])).toBe(true);
+    expect([...canvas(element).querySelectorAll(SECONDARY)].every((button, index) => button === buttons[index])).toBe(
+      true
+    );
     expect(preview.nextElementSibling).toBe(c(element, "[data-try-it]"));
     resizeTo(element, 1400);
     expect([...buttons, preview].map(homeOf)).toEqual(["canvas", "canvas", "canvas"]);
@@ -183,10 +196,13 @@ describe("the canvas's toolbar is one Tab stop", () => {
     const element = await mountPdf();
     const bar = c(element, "[data-canvas-bar]");
     expect(bar.getAttribute("role")).toBe("toolbar");
-    const stops = (): HTMLElement[] => [...bar.querySelectorAll<HTMLElement>("button")].filter((button) => button.getAttribute("tabindex") === "0");
+    const stops = (): HTMLElement[] =>
+      [...bar.querySelectorAll<HTMLElement>("button")].filter((button) => button.getAttribute("tabindex") === "0");
     expect(stops().length).toBe(1);
     const key = (target: HTMLElement, name: string): void => {
-      target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true }));
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true })
+      );
     };
     const preview = c<HTMLButtonElement>(element, "[data-preview-pdf]");
     const tryIt = c<HTMLButtonElement>(element, "[data-try-it]");

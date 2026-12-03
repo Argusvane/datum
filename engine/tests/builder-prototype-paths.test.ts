@@ -7,8 +7,19 @@ import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import { isPrototypeName, prototypeSegmentOf } from "../form-engine/core/tree/prototype-names.js";
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 const root = (): ComponentNode => ({
   id: "root",
@@ -17,7 +28,7 @@ const root = (): ComponentNode => ({
   children: { content: [{ id: "a", type: "text", configuration: { label: "a" } }] }
 });
 const make = () => new BuilderController({ initialRoot: root(), componentDefinitions: DEFS });
-const polluted = (): boolean => ({} as Record<string, unknown>).polluted !== undefined;
+const polluted = (): boolean => (({}) as Record<string, unknown>).polluted !== undefined;
 
 afterEach(() => {
   delete (Object.prototype as Record<string, unknown>).polluted;
@@ -94,7 +105,9 @@ describe("prototype names in property paths", () => {
     });
     it("setProperties refuses a rule named like a prototype member", () => {
       const c = make();
-      expect(() => c.setProperties([{ componentId: "a", propertyPath: "__proto__", value: "true", target: "rules" }])).toThrow(/reserved/);
+      expect(() =>
+        c.setProperties([{ componentId: "a", propertyPath: "__proto__", value: "true", target: "rules" }])
+      ).toThrow(/reserved/);
       expect(c.canUndo()).toBe(false);
     });
     it("a numeric list segment still writes", () => {

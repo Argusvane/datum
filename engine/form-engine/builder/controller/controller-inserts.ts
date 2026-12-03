@@ -10,8 +10,20 @@ import { nestsPast } from "../../core/tree/nesting.js";
 import { normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { DATA_KEY_PROPERTY, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import { supportedLocaleCodes } from "../../core/localization/supported-locales.js";
-import { copyTranslations, listTranslations, pruneTranslations, readFormTranslations, writeTranslationEntry, type FormTranslations } from "../../core/localization/translations.js";
-import { AddComponentCommand, CompositeCommand, RemoveComponentCommand, ReplaceChildrenCommand } from "../tree-editor/tree-editor.js";
+import {
+  copyTranslations,
+  listTranslations,
+  pruneTranslations,
+  readFormTranslations,
+  writeTranslationEntry,
+  type FormTranslations
+} from "../../core/localization/translations.js";
+import {
+  AddComponentCommand,
+  CompositeCommand,
+  RemoveComponentCommand,
+  ReplaceChildrenCommand
+} from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { canAcceptInSlot } from "../tree-editor/slot-constraints.js";
 import { slotChildren } from "../../core/tree/slots.js";
@@ -24,11 +36,23 @@ import { isPlainObject } from "./controller-property-paths.js";
 import { textsOf } from "./controller-texts.js";
 import { repointCopiedReferences } from "../references/rewrite-rules.js";
 import { FORM_TOO_DEEP, reusedNodes, collectIds, collectNodes, isSeededSubmit } from "./controller-tree-shape.js";
-import type { AddComponentInit, InsertComponentEntry, InsertComponentsOptions, InsertComponentsResult } from "./controller-types.js";
+import type {
+  AddComponentInit,
+  InsertComponentEntry,
+  InsertComponentsOptions,
+  InsertComponentsResult
+} from "./controller-types.js";
 import { addressKey, sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 
 /** {@link add} at `index` in the slot (the end when `undefined`); the new id, or `undefined` when refused. */
-export function addNode(controller: ControllerInternals, type: string, parentId: string | undefined, slotId: string | undefined, index: number | undefined, init?: AddComponentInit): string | undefined {
+export function addNode(
+  controller: ControllerInternals,
+  type: string,
+  parentId: string | undefined,
+  slotId: string | undefined,
+  index: number | undefined,
+  init?: AddComponentInit
+): string | undefined {
   const created = controller.newNodeForType(type);
   const wantedId = init?.id?.trim();
   const node: ComponentNode =
@@ -40,7 +64,10 @@ export function addNode(controller: ControllerInternals, type: string, parentId:
     followCollectionPath(node, created.id, wantedId!);
   }
   if (init?.configuration) {
-    node.configuration = { ...(isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {}), ...structuredClone(init.configuration) };
+    node.configuration = {
+      ...(isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : {}),
+      ...structuredClone(init.configuration)
+    };
   }
   const id = node.id;
   const target = addTarget(controller, parentId, slotId, type);
@@ -67,7 +94,8 @@ export function addNode(controller: ControllerInternals, type: string, parentId:
       )
     );
   } catch (error) {
-    controller.dropError = error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed");
+    controller.dropError =
+      error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed");
     controller.emitChange("edit");
     return undefined;
   }
@@ -78,7 +106,10 @@ export function addNode(controller: ControllerInternals, type: string, parentId:
 }
 
 /** The seeded Submit's index when it closes `target`'s `content` slot (see {@link addNode}); else `undefined`, the end. */
-export function beforeSeededSubmit(controller: ControllerInternals, target: { parentId: string; slotId: string }): number | undefined {
+export function beforeSeededSubmit(
+  controller: ControllerInternals,
+  target: { parentId: string; slotId: string }
+): number | undefined {
   if (target.slotId !== "content") {
     return undefined;
   }
@@ -98,7 +129,11 @@ export function beforeSeededSubmit(controller: ControllerInternals, target: { pa
  * child must be one its parent's slot takes, and no answer may land where another component's
  * is. A refusal sets {@link dropError}, as a refused drop does.
  */
-export function insertComponents(controller: ControllerInternals, entries: readonly InsertComponentEntry[], options: InsertComponentsOptions = {}): InsertComponentsResult {
+export function insertComponents(
+  controller: ControllerInternals,
+  entries: readonly InsertComponentEntry[],
+  options: InsertComponentsOptions = {}
+): InsertComponentsResult {
   if (entries.length === 0) {
     return { ok: true, ids: [] };
   }
@@ -143,7 +178,8 @@ export function insertComponents(controller: ControllerInternals, entries: reado
     return refuseInsert(controller, clash);
   }
   const commands: BuilderCommand[] = placed.map(
-    ({ node, target, index }) => new AddComponentCommand(tree, node, target.parentId, target.slotId, index, controller.resolver)
+    ({ node, target, index }) =>
+      new AddComponentCommand(tree, node, target.parentId, target.slotId, index, controller.resolver)
   );
   // A copy carries its translations under its new ids; a paste carries what the clipboard holds.
   let translations = controller.translationsValue ?? {};
@@ -163,7 +199,10 @@ export function insertComponents(controller: ControllerInternals, entries: reado
     const [only] = commands;
     controller.editor.execute(commands.length === 1 && only ? only : new CompositeCommand("ADD_COMPONENT", commands));
   } catch (error) {
-    return refuseInsert(controller, error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowedMany"));
+    return refuseInsert(
+      controller,
+      error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowedMany")
+    );
   }
   const ids = placed.map(({ node }) => node.id);
   controller.dropError = undefined;
@@ -186,7 +225,11 @@ export function insertComponents(controller: ControllerInternals, entries: reado
  * ids it replaces. Drafts of the removed components go with them, a reused id's too (its draft
  * holds the old component's settings); the selection is dropped if it went too.
  */
-export function replaceContent(controller: ControllerInternals, nodes: readonly ComponentNode[], options: { slotId?: string; keep?: readonly string[] } = {}): InsertComponentsResult {
+export function replaceContent(
+  controller: ControllerInternals,
+  nodes: readonly ComponentNode[],
+  options: { slotId?: string; keep?: readonly string[] } = {}
+): InsertComponentsResult {
   const tree = controller.editor.componentTree();
   const root = tree.getRoot();
   const slotId = options.slotId ?? "content";
@@ -252,7 +295,8 @@ export function replaceContent(controller: ControllerInternals, nodes: readonly 
   // but not those of an option, message or tab its new configuration no longer has.
   const staying = new Set([...fresh, ...kept].flatMap((node) => collectIds(node)));
   const renamedTexts: RenamedTextId[] = [];
-  const prune = pruneOwnersCommand(controller,
+  const prune = pruneOwnersCommand(
+    controller,
     going.filter((id) => !staying.has(id)),
     leaving.flatMap((child) => reusedNodes(child, fresh)),
     renamedTexts
@@ -279,7 +323,11 @@ export function replaceContent(controller: ControllerInternals, nodes: readonly 
  * hand-written node the slots would refuse now — stands in its way. Drafts of what goes go
  * with it, and a selection inside it is put down.
  */
-export function replaceComponent(controller: ControllerInternals, componentId: string, node: ComponentNode): InsertComponentsResult {
+export function replaceComponent(
+  controller: ControllerInternals,
+  componentId: string,
+  node: ComponentNode
+): InsertComponentsResult {
   const tree = controller.editor.componentTree();
   const location = tree.locate(componentId);
   if (location?.parentId === undefined || location.slotId === undefined || location.index === undefined) {
@@ -306,10 +354,14 @@ export function replaceComponent(controller: ControllerInternals, componentId: s
     }
     taken.add(id);
   }
-  const commands: BuilderCommand[] = [new RemoveComponentCommand(tree, componentId), new AddComponentCommand(tree, fresh, parentId, slotId, index, controller.resolver)];
+  const commands: BuilderCommand[] = [
+    new RemoveComponentCommand(tree, componentId),
+    new AddComponentCommand(tree, fresh, parentId, slotId, index, controller.resolver)
+  ];
   const arriving = new Set(collectIds(fresh));
   const renamedTexts: RenamedTextId[] = [];
-  const prune = pruneOwnersCommand(controller,
+  const prune = pruneOwnersCommand(
+    controller,
     [...going].filter((id) => !arriving.has(id)),
     reusedNodes(location.node, [fresh]),
     renamedTexts
@@ -329,7 +381,10 @@ export function replaceComponent(controller: ControllerInternals, componentId: s
   try {
     controller.editor.execute(new CompositeCommand("REPLACE_COMPONENT", commands));
   } catch (error) {
-    return refuseInsert(controller, error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed"));
+    return refuseInsert(
+      controller,
+      error instanceof Error ? error.message : controller.builderWords().text("controller.notAllowed")
+    );
   }
   controller.announceRenames(renamedTexts);
   for (const id of going) {
@@ -349,12 +404,19 @@ export function replaceComponent(controller: ControllerInternals, componentId: s
  * (`writeTranslationEntry`): a current one stays current, and a stale one keeps its exact
  * `source`, so it stays flagged "Source changed" against the text it answered.
  */
-export function withPastedTranslations(controller: ControllerInternals, map: FormTranslations, node: ComponentNode, fragment: FormTranslations): FormTranslations {
+export function withPastedTranslations(
+  controller: ControllerInternals,
+  map: FormTranslations,
+  node: ComponentNode,
+  fragment: FormTranslations
+): FormTranslations {
   const wanted = readFormTranslations(fragment, supportedLocaleCodes(controller.localizationValue));
   if (!wanted) {
     return map;
   }
-  const defaults = new Map(textsOf(controller, node, false, {}).map((text) => [addressKey(text.address), text.default]));
+  const defaults = new Map(
+    textsOf(controller, node, false, {}).map((text) => [addressKey(text.address), text.default])
+  );
   const declared = new Set(supportedLocaleCodes(controller.localizationValue));
   let next = map;
   for (const { locale, address, entry } of listTranslations(wanted)) {
@@ -405,8 +467,15 @@ export function refuseInsert(controller: ControllerInternals, error: string): In
 }
 
 /** {@link duplicate}'s copy of `original`: new ids, keys out of the original's place, rules re-pointed; with the old id → new id pairs. `undefined` when no id can be found. */
-export function copyOf(controller: ControllerInternals, original: ComponentNode): { node: ComponentNode; renames: ReadonlyMap<string, string> } | undefined {
-  const taken = new Set([...controller.allNodeIds(), ...(controller.reservedIdsHook?.() ?? []), ...(controller.claimedIdsHook?.() ?? [])]);
+export function copyOf(
+  controller: ControllerInternals,
+  original: ComponentNode
+): { node: ComponentNode; renames: ReadonlyMap<string, string> } | undefined {
+  const taken = new Set([
+    ...controller.allNodeIds(),
+    ...(controller.reservedIdsHook?.() ?? []),
+    ...(controller.claimedIdsHook?.() ?? [])
+  ]);
   const renames = new Map<string, string>();
   for (const node of collectNodes(original)) {
     const match = /^(.*?)_(\d+)$/.exec(node.id);
@@ -425,7 +494,9 @@ export function copyOf(controller: ControllerInternals, original: ComponentNode)
   const copy = structuredClone(original);
   const visit = (node: ComponentNode, sameScope: boolean): void => {
     node.id = renames.get(node.id) ?? node.id;
-    const configuration = isPlainObject(node.configuration) ? (node.configuration as Record<string, unknown>) : undefined;
+    const configuration = isPlainObject(node.configuration)
+      ? (node.configuration as Record<string, unknown>)
+      : undefined;
     if (sameScope && configuration && DATA_KEY_PROPERTY in configuration) {
       delete configuration[DATA_KEY_PROPERTY];
     }

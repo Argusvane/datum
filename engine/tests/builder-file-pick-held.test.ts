@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { CapabilityDefinition, ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
@@ -20,7 +23,9 @@ afterEach(() => {
 const attachment: CapabilityDefinition = {
   id: "attachment",
   version: "1.0.0",
-  configureEditor: () => ({ fields: [{ id: "attachment", type: "file", propertyPath: "attachment", label: "Attachment" }] }),
+  configureEditor: () => ({
+    fields: [{ id: "attachment", type: "file", propertyPath: "attachment", label: "Attachment" }]
+  }),
   apply: (component) => component
 };
 const doc: ComponentDefinition = {
@@ -30,8 +35,17 @@ const doc: ComponentDefinition = {
   capabilities: [attachment]
 } as unknown as ComponentDefinition;
 
-const form = (title: string): ComponentNode => ({ id: "root", type: "form", configuration: { title }, children: { content: [{ id: "a", type: "doc", configuration: {} }] } });
-const options = (title: string) => ({ initialRoot: form(title), componentDefinitions: [doc], componentTypes: [{ type: "doc", label: "Document" }] });
+const form = (title: string): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: { title },
+  children: { content: [{ id: "a", type: "doc", configuration: {} }] }
+});
+const options = (title: string) => ({
+  initialRoot: form(title),
+  componentDefinitions: [doc],
+  componentTypes: [{ type: "doc", label: "Document" }]
+});
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i += 1) {
@@ -48,7 +62,10 @@ describe("a file picked in the inspector while another form loads", () => {
     const props = (element.shadowRoot!.querySelector(".props") as HTMLElement).shadowRoot!;
     const input = props.querySelector<HTMLInputElement>('input[type="file"][data-control="file"]')!;
     expect(input).not.toBeNull();
-    Object.defineProperty(input, "files", { value: [new File(["hello"], "hello.txt", { type: "text/plain" })], configurable: true });
+    Object.defineProperty(input, "files", {
+      value: [new File(["hello"], "hello.txt", { type: "text/plain" })],
+      configurable: true
+    });
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     element.options = options("B");
     await settle();
@@ -63,7 +80,10 @@ describe("a file picked in the inspector while another form loads", () => {
     element.controller.select("a");
     const props = (element.shadowRoot!.querySelector(".props") as HTMLElement).shadowRoot!;
     const input = props.querySelector<HTMLInputElement>('input[type="file"][data-control="file"]')!;
-    Object.defineProperty(input, "files", { value: [new File(["hello"], "hello.txt", { type: "text/plain" })], configurable: true });
+    Object.defineProperty(input, "files", {
+      value: [new File(["hello"], "hello.txt", { type: "text/plain" })],
+      configurable: true
+    });
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     await settle();
     expect(element.controller.draftProperty("a", "attachment")).toMatchObject({ storage: "base64", name: "hello.txt" });
@@ -89,7 +109,10 @@ describe("two files picked into one control", () => {
       }
     });
     const pick = (name: string): void => {
-      Object.defineProperty(input, "files", { value: [new File([name], name, { type: "text/plain" })], configurable: true });
+      Object.defineProperty(input, "files", {
+        value: [new File([name], name, { type: "text/plain" })],
+        configurable: true
+      });
       input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     };
     pick("older.txt");

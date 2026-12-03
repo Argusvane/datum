@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { buildInspectorModel, drawnInspectorModel, type BuilderDrawingSource, type InspectorDrawnBy } from "../form-engine/builder/property-editor/inspector-model.js";
+import {
+  buildInspectorModel,
+  drawnInspectorModel,
+  type BuilderDrawingSource,
+  type InspectorDrawnBy
+} from "../form-engine/builder/property-editor/inspector-model.js";
 import {
   DATUM_BUILDER_CANVAS_TAG,
   DATUM_BUILDER_PROPERTIES_TAG,
@@ -11,7 +16,12 @@ import {
   type DatumBuilderPropertiesElement
 } from "../form-engine/builder/web-component/builder-panels.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
-import { extendBinding, fieldCapabilitiesOf, type FieldAdapter, type LiveBinding } from "../form-engine/render/live/contract.js";
+import {
+  extendBinding,
+  fieldCapabilitiesOf,
+  type FieldAdapter,
+  type LiveBinding
+} from "../form-engine/render/live/contract.js";
 import { createDatumGridAdapter } from "../form-engine/render/live/datum/grid.js";
 import { html } from "../form-engine/render/live/lit.js";
 import { registerBinding } from "../form-engine/render/live/binding-registry.js";
@@ -47,7 +57,10 @@ const form = (): ComponentNode =>
     }
   }) as ComponentNode;
 
-const source = (answers: Record<string, string> | undefined, adapters: Record<string, InspectorDrawnBy> = {}): BuilderDrawingSource => ({
+const source = (
+  answers: Record<string, string> | undefined,
+  adapters: Record<string, InspectorDrawnBy> = {}
+): BuilderDrawingSource => ({
   adapterOf: (id) => adapters[id],
   capabilitiesOf: (type) => (type === "text" && answers !== undefined ? { answers: answers as never } : undefined),
   bindingLabel: () => "Acme DS"
@@ -55,20 +68,27 @@ const source = (answers: Record<string, string> | undefined, adapters: Record<st
 
 /** The boxes the properties panel draws for `id`. */
 const paths = (controller: BuilderController, id: string): string[] =>
-  drawnInspectorModel(controller.inspectorModel(id)!).sections.flatMap((section) => section.fields.map((field) => field.propertyPath));
+  drawnInspectorModel(controller.inspectorModel(id)!).sections.flatMap((section) =>
+    section.fields.map((field) => field.propertyPath)
+  );
 /** Every setting the model knows for `id`, drawn or not. */
-const known = (controller: BuilderController, id: string): string[] => controller.inspectorModel(id)!.sections.flatMap((section) => section.fields.map((field) => field.propertyPath));
+const known = (controller: BuilderController, id: string): string[] =>
+  controller.inspectorModel(id)!.sections.flatMap((section) => section.fields.map((field) => field.propertyPath));
 
 describe("the inspector under a binding's capability answers", () => {
   it("shows every box when nothing lends it an answer", () => {
     const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
-    expect(paths(controller, "city")).toEqual(expect.arrayContaining(["placeholder", "tooltip", "characterCount", "hideLabel"]));
+    expect(paths(controller, "city")).toEqual(
+      expect.arrayContaining(["placeholder", "tooltip", "characterCount", "hideLabel"])
+    );
     expect(controller.inspectorModel("city")!.drawing).toBeUndefined();
   });
 
   it("leaves out the box of a setting the binding does not draw, keeps the one that still holds a value, and notes a reduced one", () => {
     const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS });
-    controller.setDrawingSource(source({ placeholder: "none", tooltip: "none", characterCount: "degraded", hideLabel: "drawn", prefix: "none" }));
+    controller.setDrawingSource(
+      source({ placeholder: "none", tooltip: "none", characterCount: "degraded", hideLabel: "drawn", prefix: "none" })
+    );
 
     // No value: no box. Nothing for the author to set that the form would not show.
     const city = paths(controller, "city");
@@ -90,7 +110,9 @@ describe("the inspector under a binding's capability answers", () => {
     const name = controller.inspectorModel("name")!;
     expect(name.sections.flatMap((section) => section.fields.map((field) => field.propertyPath))).toContain("tooltip");
     expect(name.drawing?.kept).toEqual([{ propertyPath: "tooltip", capability: "tooltip" }]);
-    expect(controller.notesOf("name").find((note) => note.target === "tooltip")?.message).toBe("Acme DS does not draw this setting, so the form ignores it. The value stays in the form.");
+    expect(controller.notesOf("name").find((note) => note.target === "tooltip")?.message).toBe(
+      "Acme DS does not draw this setting, so the form ignores it. The value stays in the form."
+    );
 
     // A reduced setting stays, with a note that says how.
     expect(controller.notesOf("city").find((note) => note.target === "characterCount")?.message).toBe(
@@ -126,7 +148,9 @@ describe("the inspector under a binding's capability answers", () => {
       })
     };
     const plain = buildInspectorModel(node, [capability as never]);
-    const answered = buildInspectorModel(node, [capability as never], undefined, "en", { drawing: { answers: { placeholder: "none", tooltip: "none" } } });
+    const answered = buildInspectorModel(node, [capability as never], undefined, "en", {
+      drawing: { answers: { placeholder: "none", tooltip: "none" } }
+    });
     expect(plain.sections.map((section) => section.id)).toEqual(["extras", "main", "bare"]);
     expect(answered.sections.map((section) => section.id)).toEqual(["extras", "main", "bare"]);
     expect(drawnInspectorModel(answered).sections.map((section) => section.id)).toEqual(["main", "bare"]);
@@ -145,20 +169,33 @@ describe("a data grid's answers come from the binding's grid adapter", () => {
       ]
     })
   };
-  const grid = (configuration: Record<string, unknown>): ComponentNode => ({ id: "rows", type: "dataGrid", configuration, children: { content: [] } }) as ComponentNode;
+  const grid = (configuration: Record<string, unknown>): ComponentNode =>
+    ({ id: "rows", type: "dataGrid", configuration, children: { content: [] } }) as ComponentNode;
 
   it("reads Datum's grid as drawing row numbers and its label, and a binding's grid that draws none as none", () => {
     const datum = createDatumBinding();
-    expect(fieldCapabilitiesOf(datum, datum, "dataGrid")).toMatchObject({ kind: "collection", from: "binding", answers: { rowNumbers: "drawn", hideLabel: "drawn" } });
-    const plain = extendBinding(datum, { id: "plain-grid", label: "Plain DS", components: { dataGrid: { ...createDatumGridAdapter(), capabilities: { hideLabel: "drawn" } } } });
+    expect(fieldCapabilitiesOf(datum, datum, "dataGrid")).toMatchObject({
+      kind: "collection",
+      from: "binding",
+      answers: { rowNumbers: "drawn", hideLabel: "drawn" }
+    });
+    const plain = extendBinding(datum, {
+      id: "plain-grid",
+      label: "Plain DS",
+      components: { dataGrid: { ...createDatumGridAdapter(), capabilities: { hideLabel: "drawn" } } }
+    });
     const answers = fieldCapabilitiesOf(plain, datum, "dataGrid");
     expect(answers).toMatchObject({ from: "binding", answers: { rowNumbers: "none", hideLabel: "drawn" } });
 
     // So "Show row numbers" is not drawn under it, and a grid that switched them on keeps the box, with its note.
     const hidden = buildInspectorModel(grid({}), [rowsCapability as never], undefined, "en", { drawing: answers! });
     expect(hidden.drawing?.hidden).toEqual([{ propertyPath: "showRowNumbers", capability: "rowNumbers" }]);
-    expect(drawnInspectorModel(hidden).sections.flatMap((section) => section.fields.map((field) => field.propertyPath))).toEqual(["label"]);
-    const kept = buildInspectorModel(grid({ showRowNumbers: true }), [rowsCapability as never], undefined, "en", { drawing: answers! });
+    expect(
+      drawnInspectorModel(hidden).sections.flatMap((section) => section.fields.map((field) => field.propertyPath))
+    ).toEqual(["label"]);
+    const kept = buildInspectorModel(grid({ showRowNumbers: true }), [rowsCapability as never], undefined, "en", {
+      drawing: answers!
+    });
     expect(kept.drawing?.kept).toEqual([{ propertyPath: "showRowNumbers", capability: "rowNumbers" }]);
   });
 });
@@ -178,7 +215,10 @@ describe("an agent writing a setting the binding does not draw", () => {
       })
     );
     const email = builder.controller.snapshot().children?.content?.find((node) => node.id === "email");
-    return { warnings: JSON.stringify(result.warnings ?? []), configuration: email?.configuration as Record<string, unknown> | undefined };
+    return {
+      warnings: JSON.stringify(result.warnings ?? []),
+      configuration: email?.configuration as Record<string, unknown> | undefined
+    };
   };
 
   it("still knows the property, so it is neither warned about nor written as untyped text", async () => {
@@ -203,8 +243,14 @@ describe("the inspector names the adapter that draws the selection", () => {
   it.each([
     [{ from: "binding", via: "text", name: "acme-text" }, "Drawn by acme-text, from Acme DS."],
     [{ from: "binding-base", via: "text", name: "acme-text" }, "Drawn by acme-text, from Acme DS, as a text."],
-    [{ from: "datum", via: "date", name: "datum-date" }, "Drawn by Datum’s datum-date: Acme DS has no component for this type."],
-    [{ from: "datum-base", via: "date", name: "datum-date" }, "Drawn by Datum’s datum-date, as a date: Acme DS has no component for this type or its base."],
+    [
+      { from: "datum", via: "date", name: "datum-date" },
+      "Drawn by Datum’s datum-date: Acme DS has no component for this type."
+    ],
+    [
+      { from: "datum-base", via: "date", name: "datum-date" },
+      "Drawn by Datum’s datum-date, as a date: Acme DS has no component for this type or its base."
+    ],
     [{ from: "renderer", via: "fancy" }, "Nothing draws this type: the form shows a note in its place."]
   ] as Array<[InspectorDrawnBy, string]>)("says it for %j", (adapter, line) => {
     expect(drawn(adapter)).toBe(line);
@@ -243,7 +289,11 @@ function acmeBinding(): LiveBinding {
 }
 
 async function mount(binding: LiveBinding | undefined, selected: string) {
-  const controller = new BuilderController({ initialRoot: form(), componentDefinitions: AGENT_BUILDER_DEFINITIONS, ...(binding ? { binding } : {}) });
+  const controller = new BuilderController({
+    initialRoot: form(),
+    componentDefinitions: AGENT_BUILDER_DEFINITIONS,
+    ...(binding ? { binding } : {})
+  });
   controller.select(selected);
   const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
   canvas.controller = controller;
@@ -271,7 +321,9 @@ describe("the canvas lends the inspector how the form is drawn", () => {
 
   it("names Datum's adapter under Datum's binding and shows all its boxes", async () => {
     const { panel } = await mount(undefined, "city");
-    expect(panel.shadowRoot!.querySelector("[data-inspector-drawn]")?.textContent).toMatch(/^Drawn by datum-text, from /);
+    expect(panel.shadowRoot!.querySelector("[data-inspector-drawn]")?.textContent).toMatch(
+      /^Drawn by datum-text, from /
+    );
     expect(panel.shadowRoot!.querySelector('[data-prop="placeholder"]')).not.toBeNull();
     expect(panel.shadowRoot!.querySelector('[data-prop="tooltip"]')).not.toBeNull();
   });
@@ -287,7 +339,9 @@ describe("the canvas lends the inspector how the form is drawn", () => {
     await settle(renderer);
     await settle(renderer);
     expect(heard).toBeGreaterThan(0);
-    expect(panel.shadowRoot!.querySelector("[data-inspector-drawn]")?.textContent).toBe("Drawn by acme-text, from Acme DS.");
+    expect(panel.shadowRoot!.querySelector("[data-inspector-drawn]")?.textContent).toBe(
+      "Drawn by acme-text, from Acme DS."
+    );
     expect(panel.shadowRoot!.querySelector('[data-prop="placeholder"]')).toBeNull();
   });
 

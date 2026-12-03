@@ -21,7 +21,15 @@ import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BUNDLES, bundleScopesOfDist, collectPackages, packageProblems, readLegalComments, renderLicenceFile, sourcesOfMap } from "./notices-lib.mjs";
+import {
+  BUNDLES,
+  bundleScopesOfDist,
+  collectPackages,
+  packageProblems,
+  readLegalComments,
+  renderLicenceFile,
+  sourcesOfMap
+} from "./notices-lib.mjs";
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 
@@ -42,7 +50,9 @@ if (!existsSync(dist)) {
 }
 const maps = readdirSync(dist).filter((name) => name.endsWith(".js.map"));
 if (maps.length === 0) {
-  console.error("bundle-notices: dist has no source maps, so it cannot say which packages a bundle carries. A default build runs this step before it removes the maps; to run it on its own, build with DATUM_SOURCE_MAPS=1.");
+  console.error(
+    "bundle-notices: dist has no source maps, so it cannot say which packages a bundle carries. A default build runs this step before it removes the maps; to run it on its own, build with DATUM_SOURCE_MAPS=1."
+  );
   process.exit(1);
 }
 
@@ -70,12 +80,19 @@ for (const bundle of BUNDLES) {
   // The sidecar the legal-comments plugin wrote for each format of the build (vite-bundle.ts).
   const { comments, files } = readLegalComments(dist, bundle);
   consumed.push(...files);
-  writeFileSync(join(dist, `${bundle}.LICENSE.txt`), renderLicenceFile({ bundle, covers: COVERS[bundle], packages, legalComments: comments.join("\n\n") }));
+  writeFileSync(
+    join(dist, `${bundle}.LICENSE.txt`),
+    renderLicenceFile({ bundle, covers: COVERS[bundle], packages, legalComments: comments.join("\n\n") })
+  );
   written += 1;
-  console.log(`bundle-notices: ${bundle}.LICENSE.txt: ${packages.size} package${packages.size === 1 ? "" : "s"}, ${comments.length} legal comment${comments.length === 1 ? "" : "s"}`);
+  console.log(
+    `bundle-notices: ${bundle}.LICENSE.txt: ${packages.size} package${packages.size === 1 ? "" : "s"}, ${comments.length} legal comment${comments.length === 1 ? "" : "s"}`
+  );
 }
 // A sidecar of a bundle that is not listed (a new entry) would sit in dist unclaimed.
-for (const name of readdirSync(dist).filter((entry) => /\.legal-comments\.[a-z]+\.txt$/.test(entry) && !consumed.includes(entry))) {
+for (const name of readdirSync(dist).filter(
+  (entry) => /\.legal-comments\.[a-z]+\.txt$/.test(entry) && !consumed.includes(entry)
+)) {
   problems.push(`${name} belongs to no bundle of BUNDLES (scripts/notices-lib.mjs)`);
 }
 // The sidecars go once the files are written, so a run that fails can be run again.
@@ -85,7 +102,9 @@ if (problems.length === 0) {
   }
 }
 if (problems.length > 0) {
-  console.error(`bundle-notices: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((line) => `  - ${line}`).join("\n")}`);
+  console.error(
+    `bundle-notices: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n${problems.map((line) => `  - ${line}`).join("\n")}`
+  );
   process.exit(1);
 }
 console.log(`bundle-notices: ${written} licence file${written === 1 ? "" : "s"} written to dist/`);

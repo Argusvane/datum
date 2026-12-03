@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 
 import { referenceDigest } from "../../reference/canonical.js";
 import type { Json, Observation } from "../../observation.js";
-import { HttpClient, TransportError, routesFor, type EndpointTarget, type HttpRequestSpec, type HttpResponse } from "./http.js";
+import {
+  HttpClient,
+  TransportError,
+  routesFor,
+  type EndpointTarget,
+  type HttpRequestSpec,
+  type HttpResponse
+} from "./http.js";
 import { profileFor, type CheckParts, type Profile } from "./profiles/index.js";
 import type { EndpointRow, RequestSpec, RowContext } from "./rows.js";
 import { observe } from "./wire.js";
@@ -60,9 +67,21 @@ export function buildRequest(runtime: Runtime, spec: RequestSpec, label: string)
   const context = rowContext(runtime);
   switch (spec.kind) {
     case "check":
-      return { method: "POST", url: routes.validate, headers: { "content-type": JSON_TYPE }, body: runtime.profile.checkBody(runtime.target, spec), label };
+      return {
+        method: "POST",
+        url: routes.validate,
+        headers: { "content-type": JSON_TYPE },
+        body: runtime.profile.checkBody(runtime.target, spec),
+        label
+      };
     case "submit":
-      return { method: "POST", url: routes.submit, headers: { "content-type": JSON_TYPE }, body: runtime.profile.submitBody(runtime.target, spec), label };
+      return {
+        method: "POST",
+        url: routes.submit,
+        headers: { "content-type": JSON_TYPE },
+        body: runtime.profile.submitBody(runtime.target, spec),
+        label
+      };
     case "raw": {
       const method = spec.method ?? "POST";
       const url = spec.route === "validate" ? routes.validate : routes.submit;
@@ -74,7 +93,9 @@ export function buildRequest(runtime: Runtime, spec: RequestSpec, label: string)
       return { method, url, headers, ...(method === "POST" && body !== undefined ? { body } : {}), label };
     }
     case "get":
-      return runtime.definitionUrl === undefined ? undefined : { method: "GET", url: runtime.definitionUrl, label: `definition ${label}` };
+      return runtime.definitionUrl === undefined
+        ? undefined
+        : { method: "GET", url: runtime.definitionUrl, label: `definition ${label}` };
   }
 }
 
@@ -82,22 +103,49 @@ export function buildRequest(runtime: Runtime, spec: RequestSpec, label: string)
 export async function sendSpec(runtime: Runtime, spec: RequestSpec, label: string): Promise<Sent> {
   const request = buildRequest(runtime, spec, label);
   if (request === undefined) {
-    return { observation: { kind: "refusal", refusal: "other", code: "unavailable", detail: "no public definition URL" }, response: undefined, requestBody: undefined, elapsedMs: 0, firstByteMs: 0, connectMs: null, sent: false };
+    return {
+      observation: { kind: "refusal", refusal: "other", code: "unavailable", detail: "no public definition URL" },
+      response: undefined,
+      requestBody: undefined,
+      elapsedMs: 0,
+      firstByteMs: 0,
+      connectMs: null,
+      sent: false
+    };
   }
   try {
     const response = await runtime.client.send(request);
     const observation = spec.kind === "get" ? answerOf(response) : observe(response);
-    return { observation, response, requestBody: request.body, elapsedMs: response.elapsedMs, firstByteMs: response.timing.firstByteMs, connectMs: response.timing.connectMs, sent: true };
+    return {
+      observation,
+      response,
+      requestBody: request.body,
+      elapsedMs: response.elapsedMs,
+      firstByteMs: response.timing.firstByteMs,
+      connectMs: response.timing.connectMs,
+      sent: true
+    };
   } catch (error) {
     if (error instanceof TransportError && error.timedOut) {
-      return { observation: { kind: "refusal", refusal: "budget", code: "timeout", detail: error.message }, response: undefined, requestBody: request.body, elapsedMs: error.waited.ms, firstByteMs: error.waited.ms, connectMs: error.waited.connectMs, sent: error.waited.sent };
+      return {
+        observation: { kind: "refusal", refusal: "budget", code: "timeout", detail: error.message },
+        response: undefined,
+        requestBody: request.body,
+        elapsedMs: error.waited.ms,
+        firstByteMs: error.waited.ms,
+        connectMs: error.waited.connectMs,
+        sent: error.waited.sent
+      };
     }
     throw error;
   }
 }
 
 function answerOf(response: HttpResponse): Observation {
-  return { kind: "answer", json: { status: response.status, body: response.jsonOk ? (response.json as Json) : response.text.slice(0, 2000) } };
+  return {
+    kind: "answer",
+    json: { status: response.status, body: response.jsonOk ? (response.json as Json) : response.text.slice(0, 2000) }
+  };
 }
 
 export function sha256(body: string | Uint8Array | undefined): string | undefined {
@@ -115,7 +163,12 @@ export function sentDocument(runtime: Runtime, body: string | Uint8Array | undef
   }
   try {
     const parsed = JSON.parse(body) as unknown;
-    if (runtime.target.profile === "submissions" && parsed !== null && typeof parsed === "object" && "document" in parsed) {
+    if (
+      runtime.target.profile === "submissions" &&
+      parsed !== null &&
+      typeof parsed === "object" &&
+      "document" in parsed
+    ) {
       return (parsed as { document: unknown }).document;
     }
     return parsed;

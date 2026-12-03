@@ -152,7 +152,11 @@ function benchCompile() {
     run();
     const rules = parses;
     const t = time(run);
-    row("compile", `fields-${String(n)}`, t, { rules, parses_per_run: rules, per_rule_ms: Number((t.median / Math.max(1, rules)).toFixed(5)) });
+    row("compile", `fields-${String(n)}`, t, {
+      rules,
+      parses_per_run: rules,
+      per_rule_ms: Number((t.median / Math.max(1, rules)).toFixed(5))
+    });
   }
   for (const n of [200, 1000]) {
     const def = ladder.ladderForm({ fields: n, ruleShare: 0.3 });
@@ -183,12 +187,15 @@ function benchEvaluate() {
     per_node_ns: Number(((t.median * 1e6) / (nodes * REPS)).toFixed(1))
   });
   let reads = 0;
-  const proxied = new Proxy(values, { get: (target, key) => ((reads += typeof key === "string" ? 1 : 0), target[key]) });
+  const proxied = new Proxy(values, {
+    get: (target, key) => ((reads += typeof key === "string" ? 1 : 0), target[key])
+  });
   for (const e of exprs) evaluator.evaluateExpression(e, { values: proxied });
   const groups = {};
   const walk = (e) => {
     if (!e || typeof e !== "object") return;
-    if (e.kind === "call" || e.type === "call") groups[e.name ?? e.fn ?? "?"] = (groups[e.name ?? e.fn ?? "?"] ?? 0) + 1;
+    if (e.kind === "call" || e.type === "call")
+      groups[e.name ?? e.fn ?? "?"] = (groups[e.name ?? e.fn ?? "?"] ?? 0) + 1;
     for (const v of Object.values(e)) Array.isArray(v) ? v.forEach(walk) : walk(v);
   };
   exprs.forEach(walk);
@@ -197,7 +204,10 @@ function benchEvaluate() {
   const t1 = time(() => {
     for (let r = 0; r < 2000; r += 1) evaluator.evaluateExpression(one, context);
   });
-  row("evaluate", "single-rule-x2000", t1, { nodes: nodeCount(one), per_eval_us: Number(((t1.median * 1000) / 2000).toFixed(3)) });
+  row("evaluate", "single-rule-x2000", t1, {
+    nodes: nodeCount(one),
+    per_eval_us: Number(((t1.median * 1000) / 2000).toFixed(3))
+  });
   const ctx1000 = { values: ladder.ladderValues(1000) };
   const wide = parseText(ladder.wideFormula(300)).expression;
   const tw = time(() => {
@@ -217,56 +227,99 @@ function benchKeystroke() {
       const runtime = new runtimeMod.FormRuntime(def, {});
       let flip = 0;
       const key = (path) => () => runtime.setValue(path, `v${String(flip++)}`);
-      for (const [label, path] of [["hub", "hub"], ["quiet", "quiet"]]) {
+      for (const [label, path] of [
+        ["hub", "hub"],
+        ["quiet", "quiet"]
+      ]) {
         const set = key(path);
         set();
-        E.reset(); F.reset(); P.reset();
+        E.reset();
+        F.reset();
+        P.reset();
         const heap0 = process.memoryUsage().heapUsed;
         set();
         const heapDelta = process.memoryUsage().heapUsed - heap0;
-        const evals = E.count(), folds = F.count(), parses = P.count();
-        const t = time(() => { for (let i = 0; i < 20; i += 1) set(); });
-        row("keystroke", `${label}-read-by-${String(readers)}`, { median: t.median / 20, p90: t.p90 / 20 }, {
-          rules_evaluated_per_setValue: evals, fold_calls: folds, parses_per_setValue: parses, heap_delta_bytes_noisy: heapDelta
+        const evals = E.count(),
+          folds = F.count(),
+          parses = P.count();
+        const t = time(() => {
+          for (let i = 0; i < 20; i += 1) set();
         });
+        row(
+          "keystroke",
+          `${label}-read-by-${String(readers)}`,
+          { median: t.median / 20, p90: t.p90 / 20 },
+          {
+            rules_evaluated_per_setValue: evals,
+            fold_calls: folds,
+            parses_per_setValue: parses,
+            heap_delta_bytes_noisy: heapDelta
+          }
+        );
       }
     }
     const none = new runtimeMod.FormRuntime(ladder.ladderForm({ fields: 200, ruleShare: 0.3 }), {});
     let k = 0;
     none.setValue("f0", "x");
-    E.reset(); F.reset();
+    E.reset();
+    F.reset();
     none.setValue("f0", `y${String(k++)}`);
-    const t = time(() => { for (let i = 0; i < 20; i += 1) none.setValue("f0", `y${String(k++)}`); });
-    row("keystroke", "ladder-200-f0", { median: t.median / 20, p90: t.p90 / 20 }, { rules_evaluated_per_setValue: E.count(), fold_calls: F.count() });
+    const t = time(() => {
+      for (let i = 0; i < 20; i += 1) none.setValue("f0", `y${String(k++)}`);
+    });
+    row(
+      "keystroke",
+      "ladder-200-f0",
+      { median: t.median / 20, p90: t.p90 / 20 },
+      { rules_evaluated_per_setValue: E.count(), fold_calls: F.count() }
+    );
     for (const n of [100, 1000]) {
       const rt = new runtimeMod.FormRuntime(ladder.ladderForm({ fields: 20, ruleShare: 0.3, repeating: true }), {});
-      E.reset(); F.reset();
+      E.reset();
+      F.reset();
       const t0 = performance.now();
       const big = Array.from({ length: n }, (_, i) => ({ rowText: `r${String(i)}`, rowAmount: i }));
       rt.addRows("rows", big);
       const bulk = performance.now() - t0;
-      const bulkEvals = E.count(), bulkFolds = F.count();
-      E.reset(); F.reset();
+      const bulkEvals = E.count(),
+        bulkFolds = F.count();
+      E.reset();
+      F.reset();
       const t1 = performance.now();
       rt.addRow("rows", { rowText: "z", rowAmount: 1 });
       const one = performance.now() - t1;
-      const addEvals = E.count(), addFolds = F.count();
+      const addEvals = E.count(),
+        addFolds = F.count();
       let j = 0;
-      const ts = time(() => { for (let i = 0; i < 5; i += 1) rt.setValue("rows[0].rowText", `q${String(j++)}`); });
+      const ts = time(() => {
+        for (let i = 0; i < 5; i += 1) rt.setValue("rows[0].rowText", `q${String(j++)}`);
+      });
       E.reset();
       rt.setValue("rows[0].rowText", "w");
       const setEvals = E.count();
       const t2 = performance.now();
       rt.removeRow("rows", n);
       const rem = performance.now() - t2;
-      row("keystroke", `rows-${String(n)}`, { median: one, p90: one }, {
-        addRows_ms: Number(bulk.toFixed(3)), addRows_evals: bulkEvals, addRows_folds: bulkFolds,
-        addRow_evals: addEvals, addRow_folds: addFolds, removeRow_ms: Number(rem.toFixed(3)),
-        rowSetValue_ms: Number((ts.median / 5).toFixed(4)), rowSetValue_evals: setEvals
-      });
+      row(
+        "keystroke",
+        `rows-${String(n)}`,
+        { median: one, p90: one },
+        {
+          addRows_ms: Number(bulk.toFixed(3)),
+          addRows_evals: bulkEvals,
+          addRows_folds: bulkFolds,
+          addRow_evals: addEvals,
+          addRow_folds: addFolds,
+          removeRow_ms: Number(rem.toFixed(3)),
+          rowSetValue_ms: Number((ts.median / 5).toFixed(4)),
+          rowSetValue_evals: setEvals
+        }
+      );
     }
   } finally {
-    E.restore(); F.restore(); P.restore();
+    E.restore();
+    F.restore();
+    P.restore();
   }
 }
 
@@ -297,10 +350,15 @@ async function benchKernel() {
       const ts = time(() => abi.serializeContext(context, hostMod.WasmValidationHost.STRICT_POLICY));
       const outcomeText = run();
       const td = time(() => abi.deserializeOutcome(outcomeText));
-      const tc = time(() => compile.kernelCompileDefinition(root, undefined, undefined, formula.kernelParseFormula, signatures));
+      const tc = time(() =>
+        compile.kernelCompileDefinition(root, undefined, undefined, formula.kernelParseFormula, signatures)
+      );
       row("kernel", `in-process-${String(n)}`, t, {
-        parses_per_run: parses, payload_bytes: payload.length, serialize_ms: Number(ts.median.toFixed(4)),
-        deserialize_outcome_ms: Number(td.median.toFixed(4)), compile_ms: Number(tc.median.toFixed(4)),
+        parses_per_run: parses,
+        payload_bytes: payload.length,
+        serialize_ms: Number(ts.median.toFixed(4)),
+        deserialize_outcome_ms: Number(td.median.toFixed(4)),
+        compile_ms: Number(tc.median.toFixed(4)),
         compile_share_pct: Number(((tc.median / t.median) * 100).toFixed(1))
       });
       if (quick) {
@@ -327,14 +385,31 @@ async function benchBuilder() {
   const fieldList = fields.formulaFieldsOf(root);
   const corpus = ladder.ruleCorpus(100, 50);
   const opts = { fields: fieldList, signatures };
-  row("builder", "formulaEditorState-corpus-100", time(() => corpus.forEach((x) => textarea.formulaEditorState(x, opts))), { fields: fieldList.length });
+  row(
+    "builder",
+    "formulaEditorState-corpus-100",
+    time(() => corpus.forEach((x) => textarea.formulaEditorState(x, opts))),
+    { fields: fieldList.length }
+  );
   const typo = ladder.ruleCorpus(100, 50).map((x) => x.replace("f1", "fx1"));
-  row("builder", "formulaEditorState-unknown-fields-100", time(() => typo.forEach((x) => textarea.formulaEditorState(x, opts))));
+  row(
+    "builder",
+    "formulaEditorState-unknown-fields-100",
+    time(() => typo.forEach((x) => textarea.formulaEditorState(x, opts)))
+  );
   const exprs = corpus.map((x) => parseText(x).expression).filter(Boolean);
-  row("builder", "printFormula-corpus-100", time(() => exprs.forEach((e) => print.printFormula(e))));
+  row(
+    "builder",
+    "printFormula-corpus-100",
+    time(() => exprs.forEach((e) => print.printFormula(e)))
+  );
   for (const n of [50, 200, 1000]) {
     const r = ladder.ladderRoot({ fields: n, ruleShare: 0.3 });
-    row("builder", `buildLogicModel-${String(n)}`, time(() => logic.buildLogicModel(r)));
+    row(
+      "builder",
+      `buildLogicModel-${String(n)}`,
+      time(() => logic.buildLogicModel(r))
+    );
   }
   const pages = Array.from({ length: 20 }, (_, p) => ({
     id: `p${String(p)}`,
@@ -343,15 +418,29 @@ async function benchBuilder() {
   }));
   const journey = { id: "j", pages };
   try {
-    row("builder", "diagnoseJourney-200-fields-20-pages", time(() => diag.diagnoseJourney(root, journey)), { findings: diag.diagnoseJourney(root, journey).length });
+    row(
+      "builder",
+      "diagnoseJourney-200-fields-20-pages",
+      time(() => diag.diagnoseJourney(root, journey)),
+      { findings: diag.diagnoseJourney(root, journey).length }
+    );
   } catch (error) {
     row("builder", "diagnoseJourney-200-fields-20-pages", undefined, { note: String(error).slice(0, 120) });
   }
-  row("builder", "problemsOf-ruleProblemsFor", undefined, { note: "no such exports in engine core; the builder inspector owns them" });
+  row("builder", "problemsOf-ruleProblemsFor", undefined, {
+    note: "no such exports in engine core; the builder inspector owns them"
+  });
 }
 
 // ---- main ------------------------------------------------------------------------------
-const table = { parse: benchParse, compile: benchCompile, evaluate: benchEvaluate, keystroke: benchKeystroke, kernel: benchKernel, builder: benchBuilder };
+const table = {
+  parse: benchParse,
+  compile: benchCompile,
+  evaluate: benchEvaluate,
+  keystroke: benchKeystroke,
+  kernel: benchKernel,
+  builder: benchBuilder
+};
 const selected = command === "all" ? Object.keys(table) : [command];
 if (selected.some((s) => !table[s])) {
   console.error(`unknown sub-command "${command}"; use ${Object.keys(table).join(", ")} or all`);
@@ -367,5 +456,8 @@ try {
 } catch {
   previous = {};
 }
-writeFileSync(REPORT, `${JSON.stringify({ node: process.version, runs: RUNS, warm: WARM, results: { ...previous, ...results } }, null, 2)}\n`);
+writeFileSync(
+  REPORT,
+  `${JSON.stringify({ node: process.version, runs: RUNS, warm: WARM, results: { ...previous, ...results } }, null, 2)}\n`
+);
 console.log(`\nwrote ${REPORT}`);

@@ -11,7 +11,8 @@ import type { DatumIconName } from "../../render/icons/icon-names.js";
 export const PALETTE_GLYPH_VIEWBOX = "0 0 24 24";
 
 /** A filled dot: stroke-only dots render as specks. */
-const dot = (cx: number, cy: number, r = 1.4): string => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;
+const dot = (cx: number, cy: number, r = 1.4): string =>
+  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor" stroke="none"/>`;
 
 const BOX = `<rect x="3" y="4" width="18" height="16" rx="2"/>`;
 
@@ -19,7 +20,9 @@ const BOX = `<rect x="3" y="4" width="18" height="16" rx="2"/>`;
  * One drawing per palette name, in the built-in set's hand: 24×24 strokes on `currentColor`.
  * `action-button` and `component` are left out and keep the built-in set's drawing for their kind.
  */
-export const PALETTE_GLYPH_BODIES: Partial<Record<Extract<DatumIconName, `${"field" | "action" | "container" | "content"}-${string}`>, string>> = {
+export const PALETTE_GLYPH_BODIES: Partial<
+  Record<Extract<DatumIconName, `${"field" | "action" | "container" | "content"}-${string}`>, string>
+> = {
   // Fields.
   "field-text": `<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11v2"/>`,
   "field-textarea": `${BOX}<path d="M7 9h10M7 13h6"/><path d="m14 17 3-3"/>`,
@@ -66,6 +69,9 @@ export const PALETTE_GLYPH_BODIES: Partial<Record<Extract<DatumIconName, `${"fie
   "content-details": `<path d="m4 7 3 3 3-3"/><path d="M14 8.5h6M4 15h16M4 19h10"/>`,
   "content-notice": `<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/>` + dot(12, 7.7, 1.2),
   "content-alert": `<path d="M12 3.5 22 20H2L12 3.5z"/><path d="M12 10v4"/>` + dot(12, 17, 1.1),
-  "content-icon": `<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/>` + dot(9, 10, 1.1) + dot(15, 10, 1.1),
+  "content-icon":
+    `<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/>` +
+    dot(9, 10, 1.1) +
+    dot(15, 10, 1.1),
   "content-error-summary": `${BOX}<path d="M7 9v3"/>` + dot(7, 15.5, 1.1) + `<path d="M11 9.5h6M11 14.5h6"/>`
 };

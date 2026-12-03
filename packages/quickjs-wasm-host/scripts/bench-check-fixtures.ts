@@ -102,7 +102,12 @@ export function f7DeepWide(depth = 31, wide = 290): Rec {
     for (let n = 0; n < wide; n += 1) {
       here.push({ id: `l${level}f${n}`, type: "text", configuration: { dataKey: `k${level}x${n}` } });
     }
-    here.push({ id: `box${level}`, type: "container", configuration: { scopeData: false }, children: { content: inner } });
+    here.push({
+      id: `box${level}`,
+      type: "container",
+      configuration: { scopeData: false },
+      children: { content: inner }
+    });
     inner = here;
   }
   return form(inner);
@@ -112,13 +117,23 @@ export function f7DeepWide(depth = 31, wide = 290): Rec {
 export function f8Sections(locales = 64, layouts = 64): Rec {
   const supported: Rec[] = [];
   for (let n = 0; n < locales; n += 1) {
-    supported.push({ code: n === 0 ? "en" : `x${String.fromCharCode(97 + (n % 26))}${String.fromCharCode(97 + Math.floor(n / 26))}`, label: `Locale ${n}` });
+    supported.push({
+      code: n === 0 ? "en" : `x${String.fromCharCode(97 + (n % 26))}${String.fromCharCode(97 + Math.floor(n / 26))}`,
+      label: `Locale ${n}`
+    });
   }
   const list: Rec[] = [];
   for (let n = 0; n < layouts; n += 1) {
-    list.push({ id: `layout${n}`, kind: "generated", root: { id: `doc${n}`, type: "pdf-document", configuration: {}, children: { content: [] } } });
+    list.push({
+      id: `layout${n}`,
+      kind: "generated",
+      root: { id: `doc${n}`, type: "pdf-document", configuration: {}, children: { content: [] } }
+    });
   }
-  return form([field(0), field(1)], { localization: { defaultLocale: "en", supportedLocales: supported }, pdf: { layouts: list } });
+  return form([field(0), field(1)], {
+    localization: { defaultLocale: "en", supportedLocales: supported },
+    pdf: { layouts: list }
+  });
 }
 
 /**
@@ -134,7 +149,12 @@ export function f9DeepProblems(kind: "duplicate" | "invalid" = "duplicate", dept
     for (let n = 0; n < wide; n += 1) {
       here.push({ id: kind === "duplicate" ? "dup" : `${n}x${level}`, type: "text", configuration: {} });
     }
-    here.push({ id: `box${level}`, type: "container", configuration: { scopeData: false }, children: { content: inner } });
+    here.push({
+      id: `box${level}`,
+      type: "container",
+      configuration: { scopeData: false },
+      children: { content: inner }
+    });
     inner = here;
   }
   return form(inner);
@@ -156,7 +176,13 @@ export function f10LongPaths(count = 1_000): Rec {
       pieces.push(piece);
       size += piece.length + 1;
     }
-    children.push({ id: `s${n}`, type: "group", configuration: { collectionPath: pieces.join(".").slice(0, 500) }, collection: { collectionPath: pieces.join(".").slice(0, 500) }, children: { content: [] } });
+    children.push({
+      id: `s${n}`,
+      type: "group",
+      configuration: { collectionPath: pieces.join(".").slice(0, 500) },
+      collection: { collectionPath: pieces.join(".").slice(0, 500) },
+      children: { content: [] }
+    });
   }
   return form(children);
 }

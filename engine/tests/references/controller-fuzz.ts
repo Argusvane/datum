@@ -22,7 +22,10 @@ import { pluckKeyMovesOf, type ValuePathMove } from "../../form-engine/builder/f
 import { renameReferencesInConfiguration } from "../../form-engine/builder/journey-designer/journey-config-rename.js";
 import { journeyRenameEdits } from "../../form-engine/builder/journey-designer/journey-references.js";
 import { treeFromJourney } from "../../form-engine/builder/journey-designer/journey-tree.js";
-import { followRenameInLayoutTree, renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designer/layout-conditions.js";
+import {
+  followRenameInLayoutTree,
+  renamePdfLayoutConditions
+} from "../../form-engine/builder/pdf-designer/layout-conditions.js";
 import { followRenameInTemplateTree } from "../../form-engine/builder/pdf-designer/pdf-template-designer.js";
 import { validateJourneyShape, type Journey } from "../../form-engine/core/schema/journey.js";
 import type { OutsideDocument } from "../../form-engine/core/localization/locale-documents.js";
@@ -38,10 +41,40 @@ const holder = (type: string): ComponentDefinition => ({
   capabilities: [],
   children: { slots: [{ id: "content", multiple: true }] }
 });
-const field = (type: string): ComponentDefinition => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: standardFieldCapabilities() });
-const DEFINITIONS: ComponentDefinition[] = [holder("form"), holder("group"), holder("container"), holder("repeatingSection"), holder("dataGrid"), field("text"), field("number"), field("select")];
+const field = (type: string): ComponentDefinition => ({
+  type,
+  version: "1.0.0",
+  createDefault: () => ({ id: type, type, configuration: {} }),
+  capabilities: standardFieldCapabilities()
+});
+const DEFINITIONS: ComponentDefinition[] = [
+  holder("form"),
+  holder("group"),
+  holder("container"),
+  holder("repeatingSection"),
+  holder("dataGrid"),
+  field("text"),
+  field("number"),
+  field("select")
+];
 
-const NAMES = ["amount", "total", "name", "items", "lines", "sku", "code", "row", "page", "and", "x1", "qty", "address", "city", "note"];
+const NAMES = [
+  "amount",
+  "total",
+  "name",
+  "items",
+  "lines",
+  "sku",
+  "code",
+  "row",
+  "page",
+  "and",
+  "x1",
+  "qty",
+  "address",
+  "city",
+  "note"
+];
 
 function find(root: ComponentNode, id: string): ComponentNode | undefined {
   if (root.id === id) {
@@ -80,12 +113,15 @@ function varyLayouts(definition: ReturnType<typeof generatedDefinition>, r: Retu
     part(node.configuration as { componentId?: unknown });
     Object.values(node.children ?? {}).forEach((group) => group.forEach(visit));
   };
-  for (const layout of ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? [])) {
+  for (const layout of (definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? []) {
     layout.accessibility = { lang: r.pick(["en", "fr", "fr-CA"]) };
     if (layout.root) {
       visit(layout.root as ComponentNode);
     }
-    for (const binding of [...(Array.isArray(layout.fields) ? layout.fields : []), ...(Array.isArray(layout.areas) ? layout.areas : [])]) {
+    for (const binding of [
+      ...(Array.isArray(layout.fields) ? layout.fields : []),
+      ...(Array.isArray(layout.areas) ? layout.areas : [])
+    ]) {
       part((binding as { source?: { componentId?: unknown } }).source);
     }
   }
@@ -94,23 +130,53 @@ function varyLayouts(definition: ReturnType<typeof generatedDefinition>, r: Retu
 /** The first generated layout, the first template layout and the first journey the reader accepts of `definition`, opened as their designers open them. */
 function openDesigners(definition: ReturnType<typeof generatedDefinition>, r: ReturnType<typeof rng>): OpenDesigners {
   const open: OpenDesigners = {};
-  const layouts = ((definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? []);
+  const layouts = (definition.pdf as { layouts?: Array<Record<string, unknown>> } | undefined)?.layouts ?? [];
   const ids = idsOf(definition.root);
   const generated = layouts.find((layout) => layout.kind === "generated");
   if (generated) {
     let n = 0;
-    const reId = (node: ComponentNode): ComponentNode => ({ ...node, id: `n${n++}`, ...(node.children ? { children: Object.fromEntries(Object.entries(node.children).map(([slot, group]) => [slot, group.map(reId)])) } : {}) });
+    const reId = (node: ComponentNode): ComponentNode => ({
+      ...node,
+      id: `n${n++}`,
+      ...(node.children
+        ? {
+            children: Object.fromEntries(Object.entries(node.children).map(([slot, group]) => [slot, group.map(reId)]))
+          }
+        : {})
+    });
     const root = reId(structuredClone(generated.root) as ComponentNode);
-    open.generated = new BuilderController({ initialRoot: { ...root, id: "document", configuration: { ...(root.configuration as object), ...(generated.when === undefined ? {} : { when: structuredClone(generated.when) }) } } });
+    open.generated = new BuilderController({
+      initialRoot: {
+        ...root,
+        id: "document",
+        configuration: {
+          ...(root.configuration as object),
+          ...(generated.when === undefined ? {} : { when: structuredClone(generated.when) })
+        }
+      }
+    });
   }
   const template = layouts.find((layout) => layout.kind === "template");
   if (template) {
-    const nodes = (list: unknown, type: string, prefix: string): ComponentNode[] => (Array.isArray(list) ? list : []).map((entry, at) => ({ id: `${prefix}_${at}`, type, configuration: structuredClone(entry) as Record<string, unknown> }));
+    const nodes = (list: unknown, type: string, prefix: string): ComponentNode[] =>
+      (Array.isArray(list) ? list : []).map((entry, at) => ({
+        id: `${prefix}_${at}`,
+        type,
+        configuration: structuredClone(entry) as Record<string, unknown>
+      }));
     open.template = new BuilderController({
-      initialRoot: { id: "template", type: "pdf-template", configuration: template.when === undefined ? {} : { when: structuredClone(template.when) }, children: { widgets: nodes(template.fields, "pdf-widget", "widget"), areas: nodes(template.areas, "pdf-area", "area") } }
+      initialRoot: {
+        id: "template",
+        type: "pdf-template",
+        configuration: template.when === undefined ? {} : { when: structuredClone(template.when) },
+        children: {
+          widgets: nodes(template.fields, "pdf-widget", "widget"),
+          areas: nodes(template.areas, "pdf-area", "area")
+        }
+      }
     });
   }
-  const journeys = ((definition.journey as { journeys?: Journey[] } | undefined)?.journeys ?? []);
+  const journeys = (definition.journey as { journeys?: Journey[] } | undefined)?.journeys ?? [];
   const journey = journeys.find((candidate) => validateJourneyShape(candidate).length === 0);
   if (journey) {
     open.journey = new BuilderController({ initialRoot: treeFromJourney(journey, { formIds: ids }) });
@@ -140,7 +206,16 @@ function designersState(open: OpenDesigners): unknown {
   return Object.entries(open).map(([name, controller]) => [
     name,
     controller.snapshot(),
-    idsOf(controller.snapshot()).map((id) => (controller.hasPendingChanges(id) ? [id, ...["when", "componentId", "collectionPath", "text", "expression", "source"].map((key) => controller.draftProperty(id, key) ?? null)] : null)),
+    idsOf(controller.snapshot()).map((id) =>
+      controller.hasPendingChanges(id)
+        ? [
+            id,
+            ...["when", "componentId", "collectionPath", "text", "expression", "source"].map(
+              (key) => controller.draftProperty(id, key) ?? null
+            )
+          ]
+        : null
+    ),
     controller.canUndo()
   ]);
 }
@@ -169,7 +244,10 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
     varyLayouts(definition, rng(seed * 15485863 + 3));
   }
   const open: OpenDesigners = extended ? openDesigners(definition, rng(seed * 104729 + 7)) : {};
-  const held: Record<string, { value: unknown }> = { journeys: { value: definition.journey }, pdf: { value: definition.pdf } };
+  const held: Record<string, { value: unknown }> = {
+    journeys: { value: definition.journey },
+    pdf: { value: definition.pdf }
+  };
   let tests = definition.tests;
   const ctrl = new BuilderController({
     initialRoot: definition.root,
@@ -197,17 +275,43 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
     if (held.pdf!.value === undefined) {
       return;
     }
-    const followed = renamePdfLayoutConditions(held.pdf!.value as never, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined);
+    const followed = renamePdfLayoutConditions(
+      held.pdf!.value as never,
+      from,
+      to,
+      moves !== undefined && moves.length > 0 ? [...moves] : undefined
+    );
     heard.push({ pdf: followed.renamed, unparsed: followed.unparsed });
     held.pdf!.value = followed.configuration;
   };
   // The open designers follow as their modes do: a layout's tree with its condition and, for a template, its sources; a journey's tree by its edits.
   const followDesigners = (from: string, to: string, moves: readonly ValuePathMove[] | undefined): void => {
     if (open.generated) {
-      heard.push({ generated: followRenameInLayoutTree(open.generated, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined, { unrecorded: true }) });
+      heard.push({
+        generated: followRenameInLayoutTree(
+          open.generated,
+          from,
+          to,
+          moves !== undefined && moves.length > 0 ? [...moves] : undefined,
+          { unrecorded: true }
+        )
+      });
     }
     if (open.template) {
-      heard.push({ template: followRenameInLayoutTree(open.template, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined), followed: followRenameInTemplateTree(open.template, from, to, moves !== undefined && moves.length > 0 ? [...moves] : undefined) });
+      heard.push({
+        template: followRenameInLayoutTree(
+          open.template,
+          from,
+          to,
+          moves !== undefined && moves.length > 0 ? [...moves] : undefined
+        ),
+        followed: followRenameInTemplateTree(
+          open.template,
+          from,
+          to,
+          moves !== undefined && moves.length > 0 ? [...moves] : undefined
+        )
+      });
     }
     if (open.journey && from !== "") {
       const edits = journeyRenameEdits(open.journey.snapshot(), "form", from, to);
@@ -218,7 +322,13 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
     }
   };
   ctrl.on("change", (event: BuilderChangeEvent) => {
-    heard.push({ renamed: event.renamed, renameStepped: event.renameStepped, historyStep: event.historyStep, dataMoved: event.dataMoved, renamedIds: event.renamedIds });
+    heard.push({
+      renamed: event.renamed,
+      renameStepped: event.renameStepped,
+      historyStep: event.historyStep,
+      dataMoved: event.dataMoved,
+      renamedIds: event.renamedIds
+    });
     const root = ctrl.snapshot();
     const rename = event.renamed ?? event.renameStepped;
     if (rename && rename.from !== rename.to) {
@@ -250,7 +360,9 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
       .update(
         JSON.stringify({
           root: ctrl.snapshot(),
-          drafts: idsOf(ctrl.snapshot()).map((id) => (ctrl.hasPendingChanges(id) ? [id, ctrl.draftRules(id) ?? null] : null)),
+          drafts: idsOf(ctrl.snapshot()).map((id) =>
+            ctrl.hasPendingChanges(id) ? [id, ctrl.draftRules(id) ?? null] : null
+          ),
           translations: ctrl.translations(),
           journeys: held.journeys!.value,
           pdf: held.pdf!.value,
@@ -314,15 +426,25 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
         case 10: {
           // A language renamed, and back now and then: the layouts' document language follows.
           const codes = (ctrl.localization()?.supportedLocales ?? []).map((entry) => entry.code);
-          heard.push({ locale: codes.length > 0 && ctrl.renameLocale(r.pick(codes), r.pick(["fr", "en", "de", "pt-BR", "fr-CA"])) });
+          heard.push({
+            locale: codes.length > 0 && ctrl.renameLocale(r.pick(codes), r.pick(["fr", "en", "de", "pt-BR", "fr-CA"]))
+          });
           break;
         }
         case 11: {
           // An unsaved edit in an open layout's tree, which the next rename follows into.
-          const designer = r.pick([open.generated, open.template].filter((controller): controller is BuilderController => controller !== undefined));
+          const designer = r.pick(
+            [open.generated, open.template].filter(
+              (controller): controller is BuilderController => controller !== undefined
+            )
+          );
           if (designer) {
             const read = r.pick(ids);
-            designer.setDraftProperty(r.pick(idsOf(designer.snapshot())), r.pick(["when", "componentId", "text", "source.componentId", "source.path", "source.expression"]), r.pick([read, `${read}.first`, `${read} + 1`, `{{${read}}}`]));
+            designer.setDraftProperty(
+              r.pick(idsOf(designer.snapshot())),
+              r.pick(["when", "componentId", "text", "source.componentId", "source.path", "source.expression"]),
+              r.pick([read, `${read}.first`, `${read} + 1`, `{{${read}}}`])
+            );
           }
           break;
         }
@@ -371,7 +493,10 @@ export function controllerFuzzProblems(seed: number, steps: number, extended: bo
       undone += 1;
     }
   } catch (error) {
-    return [...problems, `undo ${undone + 1} of the history threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`];
+    return [
+      ...problems,
+      `undo ${undone + 1} of the history threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`
+    ];
   }
   if (treeAndTranslations(controller) !== probe.start) {
     problems.push(`${undone} steps undone do not give back the start of the run`);
@@ -381,7 +506,10 @@ export function controllerFuzzProblems(seed: number, steps: number, extended: bo
       controller.redo();
     }
   } catch (error) {
-    return [...problems, `redo of the history threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`];
+    return [
+      ...problems,
+      `redo of the history threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`
+    ];
   }
   if (JSON.stringify([treeAndTranslations(controller), controller.canRedo()]) !== end) {
     problems.push(`${undone} steps undone and redone do not give back the end of the run`);

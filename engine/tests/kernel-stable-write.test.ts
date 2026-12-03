@@ -26,7 +26,10 @@ describe("kernelStableStringify past the recursive writer's depth", () => {
       const value = chain(depth);
       expect(kernelStableStringify(value), String(depth)).toBe(JSON.stringify(kernelSortKeys(value)));
     }
-    const mixed = { z: [[[[[[]]]]], { "1": 1, "01": 2, "0": 3, a: undefined, b: () => 1 }], a: [undefined, null, "x", 1.5, true] };
+    const mixed = {
+      z: [[[[[[]]]]], { "1": 1, "01": 2, "0": 3, a: undefined, b: () => 1 }],
+      a: [undefined, null, "x", 1.5, true]
+    };
     let deep: unknown = mixed;
     for (let i = 0; i < 400; i += 1) {
       deep = i % 2 === 0 ? [deep, i] : { next: deep, n: i };
@@ -59,10 +62,18 @@ describe("kernelStableStringify past the recursive writer's depth", () => {
       id: "form",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "a", type: "text", configuration: {} }, { id: "b", type: "text", configuration: {}, rules: { visibleWhen: rule } }] }
+      children: {
+        content: [
+          { id: "a", type: "text", configuration: {} },
+          { id: "b", type: "text", configuration: {}, rules: { visibleWhen: rule } }
+        ]
+      }
     };
     const host = createInProcessWasmValidationHost([]);
-    const outcome = await host.run({ context: { formId: "f", values: { a: "x" }, locale: "en", form } as never, policy: WasmValidationHost.STRICT_POLICY });
+    const outcome = await host.run({
+      context: { formId: "f", values: { a: "x" }, locale: "en", form } as never,
+      policy: WasmValidationHost.STRICT_POLICY
+    });
     expect(outcome.errors.map((error) => error.code)).toEqual(["formula.invalid"]);
   });
 });

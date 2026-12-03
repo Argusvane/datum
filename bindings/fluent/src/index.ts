@@ -30,7 +30,8 @@ import { readyAll } from "./shared.js";
 import { createText } from "./text.js";
 
 /** Where focus goes in a field drawn with a Fluent field: the control in its `input` slot (a Fluent host delegates focus to its box). */
-const fluentFocusTarget = (field: HTMLElement, _state: FieldState): HTMLElement | null => field.querySelector<HTMLElement>("fluent-field > [slot='input']");
+const fluentFocusTarget = (field: HTMLElement, _state: FieldState): HTMLElement | null =>
+  field.querySelector<HTMLElement>("fluent-field > [slot='input']");
 
 /**
  * What the binding relies on Fluent to have drawn: every `fluent-*` tag in the form defined (the
@@ -103,9 +104,21 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
       name: "Fluent UI",
       // What Fluent's script defines outside the form's root, measured on 3.2.1. Reported, never a problem.
       sideEffects: [
-        { target: "customElements", effect: "the script defines 42 fluent-* elements in the page's one registry: one release of Fluent UI Web Components per page." },
-        { target: "window", effect: "two globals: Fluent ({ setTheme }) and __FOCUSGROUP_POLYFILL__ (the focusgroup polyfill's shared state, used where the browser has no native focusgroup)." },
-        { target: "trustedTypes", effect: "the policy fast-element (FAST's HTML policy), created when the script loads: a page that enforces Trusted Types lists it beside datum-assets." }
+        {
+          target: "customElements",
+          effect:
+            "the script defines 42 fluent-* elements in the page's one registry: one release of Fluent UI Web Components per page."
+        },
+        {
+          target: "window",
+          effect:
+            "two globals: Fluent ({ setTheme }) and __FOCUSGROUP_POLYFILL__ (the focusgroup polyfill's shared state, used where the browser has no native focusgroup)."
+        },
+        {
+          target: "trustedTypes",
+          effect:
+            "the policy fast-element (FAST's HTML policy), created when the script loads: a page that enforces Trusted Types lists it beside datum-assets."
+        }
       ],
       selfCheck
     },

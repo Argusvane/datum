@@ -18,10 +18,19 @@ const leaf = (type: string, extra: Partial<ComponentDefinition> = {}): Component
   ...extra
 });
 
-const group = (type: string, slots: NonNullable<ComponentDefinition["children"]>["slots"], extra: Partial<ComponentDefinition> = {}): ComponentDefinition => ({
+const group = (
+  type: string,
+  slots: NonNullable<ComponentDefinition["children"]>["slots"],
+  extra: Partial<ComponentDefinition> = {}
+): ComponentDefinition => ({
   type,
   version: "1.0.0",
-  createDefault: () => ({ id: type, type, configuration: {}, children: Object.fromEntries(slots.map((slot) => [slot.id, []])) }),
+  createDefault: () => ({
+    id: type,
+    type,
+    configuration: {},
+    children: Object.fromEntries(slots.map((slot) => [slot.id, []]))
+  }),
   capabilities: [],
   children: { slots },
   ...extra
@@ -37,7 +46,12 @@ const DEFINITIONS: ComponentDefinition[] = [
   group("step", [{ id: "content", multiple: true }])
 ];
 
-const rootOf = (content: ComponentNode[]): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content } });
+const rootOf = (content: ComponentNode[]): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content }
+});
 
 function controller(): BuilderController {
   return new BuilderController({
@@ -57,7 +71,9 @@ describe("BuilderController.typeInfo", () => {
     expect(text?.palette).toEqual({ label: "Text" });
     expect(info.find((entry) => entry.type === "rating")?.palette).toEqual({ label: "Rating", icon: "★" });
     expect(info.find((entry) => entry.type === "pdf-field")?.palette).toBeUndefined();
-    expect(info.find((entry) => entry.type === "steps")?.slots).toEqual([{ id: "content", multiple: true, allowedTypes: ["step"] }]);
+    expect(info.find((entry) => entry.type === "steps")?.slots).toEqual([
+      { id: "content", multiple: true, allowedTypes: ["step"] }
+    ]);
   });
 
   it("answers one type when named, and nothing for a type it does not know", () => {

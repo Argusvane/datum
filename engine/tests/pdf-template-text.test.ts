@@ -21,13 +21,16 @@ describe("renderTemplateText", () => {
   });
 
   it("reads row, ancestor and host scopes, and formats through the caller's formatter", () => {
-    const rendered = renderTemplateText("{{rowNumber}}. {{row.sku}} for {{ancestor.order.customer}} via {{host.channel}} — {{country}}", {
-      values: { country: "CA" },
-      rowValues: { sku: "A-1" },
-      ancestorValues: { order: { customer: "Ada" } },
-      hostContext: { channel: "web", rowNumber: 3 },
-      formatPath: (path, raw) => (path === "country" && raw === "CA" ? "Canada" : undefined)
-    });
+    const rendered = renderTemplateText(
+      "{{rowNumber}}. {{row.sku}} for {{ancestor.order.customer}} via {{host.channel}} — {{country}}",
+      {
+        values: { country: "CA" },
+        rowValues: { sku: "A-1" },
+        ancestorValues: { order: { customer: "Ada" } },
+        hostContext: { channel: "web", rowNumber: 3 },
+        formatPath: (path, raw) => (path === "country" && raw === "CA" ? "Canada" : undefined)
+      }
+    );
     expect(rendered.text).toBe("3. A-1 for Ada via web — Canada");
   });
 
@@ -67,16 +70,39 @@ describe("evaluateTemplateExpression", () => {
   it("evaluates an expression AST to text, and an impossible one to nothing", () => {
     expect(
       evaluateTemplateExpression(
-        { kind: "call", name: "concat", args: [{ kind: "path", path: "firstName" }, { kind: "literal", value: " " }, { kind: "path", path: "lastName" }] },
+        {
+          kind: "call",
+          name: "concat",
+          args: [
+            { kind: "path", path: "firstName" },
+            { kind: "literal", value: " " },
+            { kind: "path", path: "lastName" }
+          ]
+        },
         { values }
       )
     ).toBe("Ada Lovelace");
-    expect(evaluateTemplateExpression({ kind: "arithmetic", operator: "add", left: { kind: "path", path: "age" }, right: { kind: "literal", value: 1 } }, { values })).toBe("37");
+    expect(
+      evaluateTemplateExpression(
+        {
+          kind: "arithmetic",
+          operator: "add",
+          left: { kind: "path", path: "age" },
+          right: { kind: "literal", value: 1 }
+        },
+        { values }
+      )
+    ).toBe("37");
     expect(evaluateTemplateExpression({ kind: "path", path: "nothing" }, { values })).toBe("");
   });
 
   it("prints the branch an if chooses, and nothing when no case matches and there is no else", () => {
-    const adult = { kind: "binary" as const, operator: "gte" as const, left: { kind: "path" as const, path: "age" }, right: { kind: "literal" as const, value: 18 } };
+    const adult = {
+      kind: "binary" as const,
+      operator: "gte" as const,
+      left: { kind: "path" as const, path: "age" },
+      right: { kind: "literal" as const, value: 18 }
+    };
     const choose = (elseText?: string) => ({
       kind: "if" as const,
       cases: [{ when: adult, then: { kind: "literal" as const, value: "Adult" } }],
@@ -86,8 +112,15 @@ describe("evaluateTemplateExpression", () => {
     expect(evaluateTemplateExpression(choose("Minor"), { values: { age: 12 } })).toBe("Minor");
     expect(evaluateTemplateExpression(choose(), { values: { age: 12 } })).toBe("");
     // The day beside the host context: today() reads it, and two valid days order by code unit.
-    const signedThisYear = { kind: "binary" as const, operator: "gte" as const, left: { kind: "call" as const, name: "today" as const, args: [] }, right: { kind: "literal" as const, value: "2026-01-01" } };
-    expect(evaluateTemplateExpression(signedThisYear, { values, today: "2026-10-07", hostContext: { channel: "web" } })).toBe("true");
+    const signedThisYear = {
+      kind: "binary" as const,
+      operator: "gte" as const,
+      left: { kind: "call" as const, name: "today" as const, args: [] },
+      right: { kind: "literal" as const, value: "2026-01-01" }
+    };
+    expect(
+      evaluateTemplateExpression(signedThisYear, { values, today: "2026-10-07", hostContext: { channel: "web" } })
+    ).toBe("true");
     expect(evaluateTemplateExpression({ kind: "call", name: "today", args: [] }, { values })).toBe("");
   });
 });
@@ -134,7 +167,13 @@ describe("template mappings from a repeating section", () => {
         { pdfField: "who", source: { kind: "component", componentId: "name" } }
       ]
     } as never;
-    const model = (await buildPdfRenderModel(root, state({ "items[0].sku": "A", name: "Ada" }), { resolveDataSource: async () => undefined } as never, {}, { layout })) as never as {
+    const model = (await buildPdfRenderModel(
+      root,
+      state({ "items[0].sku": "A", name: "Ada" }),
+      { resolveDataSource: async () => undefined } as never,
+      {},
+      { layout }
+    )) as never as {
       fill: { values: Record<string, unknown> };
       warnings: { code: string; message: string; componentId?: string }[];
     };
@@ -188,7 +227,13 @@ describe("template mappings from a data grid", () => {
         { pdfField: "cell", source: { kind: "component", componentId: "sku" } }
       ]
     } as never;
-    const model = (await buildPdfRenderModel(root, state({ "items[0].sku": "A", "items[1].sku": "B" }), { resolveDataSource: async () => undefined } as never, {}, { layout })) as never as {
+    const model = (await buildPdfRenderModel(
+      root,
+      state({ "items[0].sku": "A", "items[1].sku": "B" }),
+      { resolveDataSource: async () => undefined } as never,
+      {},
+      { layout }
+    )) as never as {
       fill: { values: Record<string, unknown> };
       warnings: { code: string; message: string; componentId?: string }[];
     };

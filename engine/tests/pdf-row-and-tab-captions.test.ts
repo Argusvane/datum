@@ -60,8 +60,13 @@ describe("a stacked data grid's row headings", () => {
   });
 
   it("word the rowLabel for the render's language", async () => {
-    const translations: FormTranslations = { fr: { components: { people: { rowLabel: { text: "Personne {{n}}", source: sourceHash("Person {{n}}") } } } } };
-    const model = await buildPdfRenderModel(people({ rowLabel: "Person {{n}}" }), state(rows, "fr"), resolver, { locale: "fr", translations });
+    const translations: FormTranslations = {
+      fr: { components: { people: { rowLabel: { text: "Personne {{n}}", source: sourceHash("Person {{n}}") } } } }
+    };
+    const model = await buildPdfRenderModel(people({ rowLabel: "Person {{n}}" }), state(rows, "fr"), resolver, {
+      locale: "fr",
+      translations
+    });
     expect(headings(model.document)).toEqual(expect.arrayContaining(["Personne 1", "Personne 2"]));
   });
 
@@ -82,10 +87,20 @@ describe("an untitled tab's caption", () => {
           {
             id: "tabs",
             type: "tabs",
-            configuration: { label: "Sections", tabs: [{ id: "t_one", label: "" }, { id: "t_two" }, { id: "t_three", label: "Third" }] },
+            configuration: {
+              label: "Sections",
+              tabs: [{ id: "t_one", label: "" }, { id: "t_two" }, { id: "t_three", label: "Third" }]
+            },
             children: {
               t_one: [{ id: "a", type: "text", configuration: { label: "A" } }],
-              t_two: [{ id: "tab2", type: "tab", configuration: { label: "Contact" }, children: { content: [{ id: "b", type: "text", configuration: { label: "B" } }] } }],
+              t_two: [
+                {
+                  id: "tab2",
+                  type: "tab",
+                  configuration: { label: "Contact" },
+                  children: { content: [{ id: "b", type: "text", configuration: { label: "B" } }] }
+                }
+              ],
               t_three: [{ id: "c", type: "text", configuration: { label: "C" } }]
             }
           }

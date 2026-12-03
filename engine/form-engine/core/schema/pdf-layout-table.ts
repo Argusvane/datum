@@ -59,8 +59,7 @@ export function readPdfTableSpec(configuration: unknown): PdfTableSpec {
     header: record.header !== false,
     ...(collectionPath ? { collectionPath } : {}),
     ...(widths ? { widths } : {}),
-    borders:
-      record.borders === "horizontal" || record.borders === "none" ? record.borders : "all"
+    borders: record.borders === "horizontal" || record.borders === "none" ? record.borders : "all"
   };
 }
 

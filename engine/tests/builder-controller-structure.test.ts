@@ -22,7 +22,12 @@ const leaf = (type: string, extra: Partial<ComponentDefinition> = {}): Component
 const group = (type: string, slots: NonNullable<ComponentDefinition["children"]>["slots"]): ComponentDefinition => ({
   type,
   version: "1.0.0",
-  createDefault: () => ({ id: type, type, configuration: {}, children: Object.fromEntries(slots.map((slot) => [slot.id, []])) }),
+  createDefault: () => ({
+    id: type,
+    type,
+    configuration: {},
+    children: Object.fromEntries(slots.map((slot) => [slot.id, []]))
+  }),
   capabilities: [],
   children: { slots }
 });
@@ -44,7 +49,12 @@ const DEFINITIONS: ComponentDefinition[] = [
   group("duo", [{ id: "items", multiple: true, max: 2 }])
 ];
 
-const node = (id: string, type = "text", configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode => ({
+const node = (
+  id: string,
+  type = "text",
+  configuration: Record<string, unknown> = {},
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({
   id,
   type,
   configuration: { label: id, ...configuration },
@@ -60,12 +70,22 @@ function controller(content: ComponentNode[]): BuilderController {
 
 const ids = (ctrl: BuilderController, parentId = "root", slotId = "content"): string[] => {
   const find = (n: ComponentNode): ComponentNode | undefined =>
-    n.id === parentId ? n : Object.values(n.children ?? {}).flat().map(find).find(Boolean);
+    n.id === parentId
+      ? n
+      : Object.values(n.children ?? {})
+          .flat()
+          .map(find)
+          .find(Boolean);
   return (find(ctrl.snapshot())?.children?.[slotId] ?? []).map((child) => child.id);
 };
 
 const findIn = (root: ComponentNode, id: string): ComponentNode | undefined =>
-  root.id === id ? root : Object.values(root.children ?? {}).flat().map((child) => findIn(child, id)).find(Boolean);
+  root.id === id
+    ? root
+    : Object.values(root.children ?? {})
+        .flat()
+        .map((child) => findIn(child, id))
+        .find(Boolean);
 
 function reasonsOf(ctrl: BuilderController): string[] {
   const reasons: string[] = [];
@@ -142,13 +162,18 @@ describe("BuilderController.move", () => {
   });
 
   it("refuses a move into the component's own subtree", () => {
-    const ctrl = controller([node("box", "panel", {}, { children: { content: [node("inner", "panel", {}, { children: { content: [] } })] } })]);
+    const ctrl = controller([
+      node("box", "panel", {}, { children: { content: [node("inner", "panel", {}, { children: { content: [] } })] } })
+    ]);
     expect(ctrl.move("box", { parentId: "inner", slotId: "content", index: 0 })).toBe(false);
     expect(ids(ctrl)).toEqual(["box"]);
   });
 
   it("refuses a move that would give two answers one place", () => {
-    const ctrl = controller([node("email"), node("box", "container", {}, { children: { content: [node("other", "text", { dataKey: "email" })] } })]);
+    const ctrl = controller([
+      node("email"),
+      node("box", "container", {}, { children: { content: [node("other", "text", { dataKey: "email" })] } })
+    ]);
     // Inside the container, `other` stores at box.email; moved out, it would store at email.
     expect(ctrl.move("other", { parentId: "root", slotId: "content", index: 0 })).toBe(false);
     expect(ctrl.dropError).toMatch(/one place/);
@@ -202,7 +227,10 @@ describe("BuilderController.moveBy", () => {
   });
 
   it("stays within its own slot: the last child of a container does not move out", () => {
-    const ctrl = controller([node("box", "panel", {}, { children: { content: [node("a"), node("b")] } }), node("after")]);
+    const ctrl = controller([
+      node("box", "panel", {}, { children: { content: [node("a"), node("b")] } }),
+      node("after")
+    ]);
     expect(ctrl.moveBy("b", 1)).toBe(false);
     expect(ctrl.moveBy("a", -1)).toBe(false);
     expect(ids(ctrl, "box")).toEqual(["a", "b"]);
@@ -249,19 +277,36 @@ describe("BuilderController.duplicate", () => {
   it("copies a nested container: every id new, keys out of the shared scope, rules inside re-pointed", () => {
     const ctrl = controller([
       node("name"),
-      node("contact", "panel", {}, {
-        children: {
-          content: [
-            node("agree", "checkbox"),
-            node("phone", "text", { dataKey: "tel" }, {
-              rules: { visibleWhen: 'agree and (name = "x" or row.agree)' }
-            }),
-            node("addr", "container", { dataKey: "address" }, {
-              children: { content: [node("street", "text", { dataKey: "line1" }, { rules: { requiredWhen: "addr.line1" } })] }
-            })
-          ]
+      node(
+        "contact",
+        "panel",
+        {},
+        {
+          children: {
+            content: [
+              node("agree", "checkbox"),
+              node(
+                "phone",
+                "text",
+                { dataKey: "tel" },
+                {
+                  rules: { visibleWhen: 'agree and (name = "x" or row.agree)' }
+                }
+              ),
+              node(
+                "addr",
+                "container",
+                { dataKey: "address" },
+                {
+                  children: {
+                    content: [node("street", "text", { dataKey: "line1" }, { rules: { requiredWhen: "addr.line1" } })]
+                  }
+                }
+              )
+            ]
+          }
         }
-      })
+      )
     ]);
 
     expect(ctrl.duplicate("contact")).toBe("contact_2");
@@ -291,10 +336,15 @@ describe("BuilderController.duplicate", () => {
 
   it("gives a copied repeating section its own collection path and row fields", () => {
     const ctrl = controller([
-      node("items", "section", {}, {
-        collection: { collectionPath: "lineItems", itemFields: ["sku"] },
-        children: { content: [node("sku", "text", { dataKey: "code" })] }
-      })
+      node(
+        "items",
+        "section",
+        {},
+        {
+          collection: { collectionPath: "lineItems", itemFields: ["sku"] },
+          children: { content: [node("sku", "text", { dataKey: "code" })] }
+        }
+      )
     ]);
     expect(ctrl.duplicate("items")).toBe("items_2");
     const copy = findIn(ctrl.snapshot(), "items_2")!;
@@ -503,7 +553,12 @@ describe("a data grid", () => {
   it("follows a rename with the collection path that equals the old id, and leaves another path alone", () => {
     const ctrl = gridController([
       node("lines", "dataGrid", {}, { collection: { collectionPath: "lines" }, children: { content: [node("sku")] } }),
-      node("rows", "dataGrid", {}, { collection: { collectionPath: "order.rows" }, children: { content: [node("qty", "number")] } })
+      node(
+        "rows",
+        "dataGrid",
+        {},
+        { collection: { collectionPath: "order.rows" }, children: { content: [node("qty", "number")] } }
+      )
     ]);
     ctrl.renameId("lines", "items");
     ctrl.renameId("rows", "entries");
@@ -514,7 +569,8 @@ describe("a data grid", () => {
   });
 
   it("binds an unbound grid at its id when it arrives through insertComponents, replaceComponent and replaceContent", () => {
-    const unbound = (id: string): ComponentNode => node(id, "dataGrid", {}, { children: { content: [node(`${id}_qty`, "number")] } });
+    const unbound = (id: string): ComponentNode =>
+      node(id, "dataGrid", {}, { children: { content: [node(`${id}_qty`, "number")] } });
     const ctrl = gridController([node("a")]);
     expect(ctrl.insertComponents([{ node: unbound("lines") }]).ok).toBe(true);
     expect(findIn(ctrl.snapshot(), "lines")!.collection).toEqual({ collectionPath: "lines" });
@@ -532,7 +588,12 @@ describe("a data grid", () => {
 
   it("copies a grid with its rows at the copy's own id and its fields renumbered", () => {
     const ctrl = gridController([
-      node("lines", "dataGrid", {}, { collection: { collectionPath: "lines" }, children: { content: [node("sku", "text", { dataKey: "code" })] } })
+      node(
+        "lines",
+        "dataGrid",
+        {},
+        { collection: { collectionPath: "lines" }, children: { content: [node("sku", "text", { dataKey: "code" })] } }
+      )
     ]);
     expect(ctrl.duplicate("lines")).toBe("lines_2");
     const copy = findIn(ctrl.snapshot(), "lines_2")!;

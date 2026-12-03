@@ -45,7 +45,8 @@ interface Impl {
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 const IDENT = /^-?[A-Za-z_][\w-]*/;
 /** Attribute names whose values a selector compares exactly (never the names HTML compares without case). */
-const EXACT_NAME = /^(?:data-[\w-]+|aria-[\w-]+|id|class|role|slot|part|for|name|hidden|title|href|tabindex|open|inert|contenteditable|draggable|popover|is)$/;
+const EXACT_NAME =
+  /^(?:data-[\w-]+|aria-[\w-]+|id|class|role|slot|part|for|name|hidden|title|href|tabindex|open|inert|contenteditable|draggable|popover|is)$/;
 
 function parseCompound(text: string): Compound | undefined {
   const compound: Compound = { tag: undefined, id: undefined, classes: [], attributes: [] };
@@ -76,7 +77,8 @@ function parseCompound(text: string): Compound | undefined {
       }
       rest = rest.slice(1 + name[0].length);
     } else if (lead === "[") {
-      const attribute = /^\[\s*([A-Za-z_][\w-]*)\s*(?:([~^$*]?=)\s*(?:"([^"\\]*)"|'([^'\\]*)'|(-?[A-Za-z_][\w-]*))\s*)?\]/.exec(rest);
+      const attribute =
+        /^\[\s*([A-Za-z_][\w-]*)\s*(?:([~^$*]?=)\s*(?:"([^"\\]*)"|'([^'\\]*)'|(-?[A-Za-z_][\w-]*))\s*)?\]/.exec(rest);
       if (!attribute) {
         return undefined;
       }
@@ -315,8 +317,13 @@ function install(): void {
   const wrapperOf = (impl: Impl | null): Element | null => (impl === null ? null : (wrapperForImpl(impl) as Element));
   const check = process.env.DATUM_TEST_SELECTOR_CHECK === "1";
 
-  const patch = (prototype: object, name: "querySelector" | "matches" | "closest", answer: (impl: Impl, list: Complex[]) => unknown): void => {
-    const original = (prototype as Record<string, unknown>)[name] as ((this: Node, selector: string) => unknown) | undefined;
+  const patch = (
+    prototype: object,
+    name: "querySelector" | "matches" | "closest",
+    answer: (impl: Impl, list: Complex[]) => unknown
+  ): void => {
+    const original = (prototype as Record<string, unknown>)[name] as
+      ((this: Node, selector: string) => unknown) | undefined;
     if (typeof original !== "function") {
       return;
     }

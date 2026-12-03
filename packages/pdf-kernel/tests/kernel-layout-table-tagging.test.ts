@@ -23,7 +23,9 @@ function tree(pdf: PDFDocument): string[] {
         parts.push(resolved.get(PDFName.of("Type"))?.toString() ?? "");
       }
     }
-    lines.push(`${"  ".repeat(depth)}${element.get(PDFName.of("S"))?.toString()}${parts.length > 0 ? " " + parts.join(" ") : ""}`);
+    lines.push(
+      `${"  ".repeat(depth)}${element.get(PDFName.of("S"))?.toString()}${parts.length > 0 ? " " + parts.join(" ") : ""}`
+    );
     children.forEach((child) => visit(child, depth + 1));
   };
   for (const entry of root.lookup(PDFName.of("K"), PDFArray).asArray()) {
@@ -46,8 +48,29 @@ function gridDocument() {
           id: "row",
           keepTogether: false,
           cells: [
-            { id: "c1", blocks: [{ id: "first", kind: "labelValue", label: "First name", value: [{ text: "Ada" }], arrangement: "stacked" }] },
-            { id: "c2", blocks: [{ id: "last", kind: "widget", label: "Last name", field: { name: "lastName", kind: "text", value: "Lovelace" } }] }
+            {
+              id: "c1",
+              blocks: [
+                {
+                  id: "first",
+                  kind: "labelValue",
+                  label: "First name",
+                  value: [{ text: "Ada" }],
+                  arrangement: "stacked"
+                }
+              ]
+            },
+            {
+              id: "c2",
+              blocks: [
+                {
+                  id: "last",
+                  kind: "widget",
+                  label: "Last name",
+                  field: { name: "lastName", kind: "text", value: "Lovelace" }
+                }
+              ]
+            }
           ]
         }
       ],

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  nextFocusableId,
-  previousFocusableId
-} from "../form-engine/core/accessibility/keyboard-navigation.js";
+import { nextFocusableId, previousFocusableId } from "../form-engine/core/accessibility/keyboard-navigation.js";
 
 describe("keyboard navigation", () => {
   it("resolves next focusable id", () => {

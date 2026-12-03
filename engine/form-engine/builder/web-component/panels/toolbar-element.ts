@@ -6,12 +6,7 @@ import type { BuilderChangeReason, BuilderComponentType } from "../../controller
 import { BuilderWords, type BuilderTextCatalog, type BuilderTextOptions } from "../../logic/builder-texts.js";
 import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
-import {
-  builderTokens,
-  paletteGroupsHtml,
-  esc,
-  TOOLBAR_STYLES
-} from "../builder-shared.js";
+import { builderTokens, paletteGroupsHtml, esc, TOOLBAR_STYLES } from "../builder-shared.js";
 import { DATUM_BUILDER_CANVAS_TAG } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import type { DatumBuilderCanvasElement } from "./canvas-element.js";
@@ -105,11 +100,17 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     const visible = filter
       ? types.filter(
           (entry) =>
-            String(entry.label ?? entry.type).toLowerCase().includes(filter) ||
-            entry.type.toLowerCase().includes(filter)
+            String(entry.label ?? entry.type)
+              .toLowerCase()
+              .includes(filter) || entry.type.toLowerCase().includes(filter)
         )
       : types;
-    const listing = paletteGroupsHtml(visible, filter ? new Set<string>() : this.collapsedGroups, this.iconSet(), this.wordsFor(undefined));
+    const listing = paletteGroupsHtml(
+      visible,
+      filter ? new Set<string>() : this.collapsedGroups,
+      this.iconSet(),
+      this.wordsFor(undefined)
+    );
     return listing.trim() === "" ? `<p class="empty">${esc(this.words.text("toolbar.noMatch"))}</p>` : listing;
   }
 
@@ -157,7 +158,10 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
   private applyRoving(): void {
     const stops = this.rovingStops();
     const all = this.root.querySelectorAll<HTMLElement>(PALETTE_STOP);
-    const current = stops.find((stop) => paletteKeyOf(stop) === this.rovingKey) ?? stops.find((stop) => stop.tagName !== "SUMMARY") ?? stops[0];
+    const current =
+      stops.find((stop) => paletteKeyOf(stop) === this.rovingKey) ??
+      stops.find((stop) => stop.tagName !== "SUMMARY") ??
+      stops[0];
     for (const stop of all) {
       stop.setAttribute("tabindex", stop === current ? "0" : "-1");
     }
@@ -166,7 +170,9 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
   /** Moves focus to the canvas, the palette's "Skip to canvas". */
   private skipToCanvas(): void {
     const scope = this.getRootNode() as ParentNode;
-    (scope.querySelector?.(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement | null | undefined)?.focusCanvasRegion();
+    (
+      scope.querySelector?.(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement | null | undefined
+    )?.focusCanvasRegion();
   }
 
   protected render(): void {
@@ -213,17 +219,26 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
     this.root.addEventListener("keydown", (event) => {
       const key = (event as KeyboardEvent).key;
       const stop = (event.target as Element).closest?.<HTMLElement>(PALETTE_STOP);
-      if (!stop || (event as KeyboardEvent).altKey || (event as KeyboardEvent).ctrlKey || (event as KeyboardEvent).metaKey) {
+      if (
+        !stop ||
+        (event as KeyboardEvent).altKey ||
+        (event as KeyboardEvent).ctrlKey ||
+        (event as KeyboardEvent).metaKey
+      ) {
         return;
       }
       const stops = this.rovingStops();
       const at = stops.indexOf(stop);
       const to =
-        key === "ArrowDown" ? (at + 1) % stops.length
-        : key === "ArrowUp" ? (at - 1 + stops.length) % stops.length
-        : key === "Home" ? 0
-        : key === "End" ? stops.length - 1
-        : undefined;
+        key === "ArrowDown"
+          ? (at + 1) % stops.length
+          : key === "ArrowUp"
+            ? (at - 1 + stops.length) % stops.length
+            : key === "Home"
+              ? 0
+              : key === "End"
+                ? stops.length - 1
+                : undefined;
       if (to === undefined || at < 0) {
         return;
       }
@@ -270,7 +285,10 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
       if (addType && this.ctrl) {
         // After the selection, in its slot when that takes the type; else at the end.
         const selected = this.ctrl.selectedComponentId();
-        this.ctrl.requestAddAfter(addType, selected !== undefined && selected !== this.ctrl.rootId() ? selected : undefined);
+        this.ctrl.requestAddAfter(
+          addType,
+          selected !== undefined && selected !== this.ctrl.rootId() ? selected : undefined
+        );
       }
     });
     // Typing repaints only the listing, never the whole panel, so the box keeps its focus

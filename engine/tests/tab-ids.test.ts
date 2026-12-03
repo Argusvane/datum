@@ -64,8 +64,12 @@ describe("the structure check: tab ids", () => {
   });
 
   it("passes ids of the grammar, each once, and reads a type the kinds map draws as tabs", () => {
-    expect(check(definitionWith(tabsNode([{ id: "one", label: "One" }, { id: "tab_2" }, { id: "Three-3" }]))).structure).toEqual([]);
-    const mapped = check(definitionWith(tabsNode([{ id: "toString" }], {}, "ds-tabs"), { kinds: { "ds-tabs": "tabs" } }));
+    expect(
+      check(definitionWith(tabsNode([{ id: "one", label: "One" }, { id: "tab_2" }, { id: "Three-3" }]))).structure
+    ).toEqual([]);
+    const mapped = check(
+      definitionWith(tabsNode([{ id: "toString" }], {}, "ds-tabs"), { kinds: { "ds-tabs": "tabs" } })
+    );
     expect(tokens(mapped.structure)).toEqual(["component.tab.id.prototype@root > content > sections"]);
     // Any other type's `tabs` is a setting of its own, not slot ids.
     expect(check(definitionWith(tabsNode([{ id: "toString" }], {}, "fieldset"))).structure).toEqual([]);
@@ -74,7 +78,14 @@ describe("the structure check: tab ids", () => {
 
 describe("readTabDescriptors: the ids every reader keys slots by", () => {
   it("leaves out an id the check refuses and a second tab with an id already read", () => {
-    const node = tabsNode([{ id: "one", label: "One" }, { id: "toString", label: "T" }, { id: "constructor" }, { id: "a b" }, { id: "one", label: "Again" }, { id: "two" }]);
+    const node = tabsNode([
+      { id: "one", label: "One" },
+      { id: "toString", label: "T" },
+      { id: "constructor" },
+      { id: "a b" },
+      { id: "one", label: "Again" },
+      { id: "two" }
+    ]);
     expect(readTabDescriptors(node)).toEqual([
       { id: "one", label: "One" },
       { id: "two", label: undefined }
@@ -86,12 +97,22 @@ describe("readTabDescriptors: the ids every reader keys slots by", () => {
 describe("a definition with such tab ids, opened in the builder", () => {
   it.each(["constructor", "toString", "hasOwnProperty", "valueOf"])("draws its tree view with a %s tab", (id) => {
     const controller = new BuilderController({
-      initialRoot: rootWith(tabsNode([{ id, label: "Odd" }, { id: "ok", label: "Fine" }], { ok: [field("name")] })),
+      initialRoot: rootWith(
+        tabsNode(
+          [
+            { id, label: "Odd" },
+            { id: "ok", label: "Fine" }
+          ],
+          { ok: [field("name")] }
+        )
+      ),
       componentDefinitions: AGENT_BUILDER_DEFINITIONS,
       componentTypes: AGENT_BUILDER_PALETTE
     });
     const view = controller.treeView();
     const sections = view.slots[0]?.children[0];
-    expect(sections?.slots.map((slot) => [slot.slotId, slot.children.map((child) => child.id)])).toEqual([["ok", ["name"]]]);
+    expect(sections?.slots.map((slot) => [slot.slotId, slot.children.map((child) => child.id)])).toEqual([
+      ["ok", ["name"]]
+    ]);
   });
 });

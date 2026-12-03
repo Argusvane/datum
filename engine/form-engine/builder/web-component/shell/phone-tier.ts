@@ -26,7 +26,14 @@ import { closeMenu, openMenu } from "./phone-menu-drawer.js";
 export type PhoneSheet = "menu" | "more" | "results" | "surface" | "side" | "props";
 
 /** The host's bar slots, which a phone moves into its menu drawer (spec 3.6). */
-export const PHONE_HOST_SLOTS: readonly string[] = ["canvas-actions", "toolbar", "history", "comments", "publish", "account"];
+export const PHONE_HOST_SLOTS: readonly string[] = [
+  "canvas-actions",
+  "toolbar",
+  "history",
+  "comments",
+  "publish",
+  "account"
+];
 
 /** A phone's sheets go with a workspace switch: the drawer, More, Try it and its results, and the inspector. */
 export function putPhoneSheetsAway(shell: ShellInternals): void {
@@ -138,7 +145,9 @@ export function moveHostSlots(shell: ShellInternals, on: boolean): void {
   }
   if (on && shell.hostSlotHomes.length === 0) {
     const parts: HTMLElement[] = [
-      ...PHONE_HOST_SLOTS.map((name) => shell.rootNode.querySelector<HTMLElement>(`.bar-end slot[name="${name}"]`)).filter((slot): slot is HTMLElement => slot !== null),
+      ...PHONE_HOST_SLOTS.map((name) =>
+        shell.rootNode.querySelector<HTMLElement>(`.bar-end slot[name="${name}"]`)
+      ).filter((slot): slot is HTMLElement => slot !== null),
       ...(shell.modeActionsEl ? [shell.modeActionsEl] : [])
     ];
     for (const part of parts) {
@@ -165,7 +174,8 @@ export function syncMenuHostSection(shell: ShellInternals): void {
   }
   const filled =
     shell.phone &&
-    ([...host.querySelectorAll("slot")].some((slot) => slot.assignedElements({ flatten: true }).length > 0) || (shell.modeActionsEl?.childElementCount ?? 0) > 0);
+    ([...host.querySelectorAll("slot")].some((slot) => slot.assignedElements({ flatten: true }).length > 0) ||
+      (shell.modeActionsEl?.childElementCount ?? 0) > 0);
   section.hidden = !filled;
 }
 
@@ -219,13 +229,27 @@ export function syncTopRow(shell: ShellInternals): void {
   }
   const active = shell.documentTabs().find((tab) => isTabSelected(shell, tab));
   const name = active?.document?.label ?? modeLabel(shell, shell.activeMode);
-  const kind = [active ? documentKind(shell.activeMode, active.document, shell.words) : "", active?.document?.isDefault === true ? shell.words.text("shell.doc.default") : ""].filter(Boolean).join(" · ");
-  const overview = shell.words.text(isDesignerWorkspace(id) ? (id === "pdf" ? "shell.phone.place.layouts" : "shell.phone.place.journeys") : "shell.phone.place.overview");
+  const kind = [
+    active ? documentKind(shell.activeMode, active.document, shell.words) : "",
+    active?.document?.isDefault === true ? shell.words.text("shell.doc.default") : ""
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const overview = shell.words.text(
+    isDesignerWorkspace(id)
+      ? id === "pdf"
+        ? "shell.phone.place.layouts"
+        : "shell.phone.place.journeys"
+      : "shell.phone.place.overview"
+  );
   back.querySelector<HTMLElement>("[data-document-back-name]")!.textContent = name;
   back.querySelector<HTMLElement>("[data-document-back-kind]")!.textContent = kind;
   // The name is the visible title, then the hidden "Back to ..." (WCAG 2.5.3, Label in Name: the
   // visible words come first and in order, so no aria-label that rewrites them).
-  back.querySelector<HTMLElement>("[data-document-back-place]")!.textContent = shell.words.text("shell.phone.backPlace", { place: overview });
+  back.querySelector<HTMLElement>("[data-document-back-place]")!.textContent = shell.words.text(
+    "shell.phone.backPlace",
+    { place: overview }
+  );
   back.title = shell.words.text("shell.phone.backTitle", { place: overview });
 }
 
@@ -235,7 +259,12 @@ export function bottomBarItems(shell: ShellInternals): HTMLElement[] {
     const found = shell.rootNode.querySelector<HTMLElement>(selector);
     return found ? [found] : [];
   };
-  return [...one("[data-rail-more]"), ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"), ...hostStripItems(shell), ...one("[data-bottom-try]")];
+  return [
+    ...one("[data-rail-more]"),
+    ...shell.rootNode.querySelectorAll<HTMLElement>("[data-strip] [data-panel]"),
+    ...hostStripItems(shell),
+    ...one("[data-bottom-try]")
+  ];
 }
 
 export function bottomKey(shell: ShellInternals, item: HTMLElement): string {
@@ -307,7 +336,11 @@ export function syncBottomBar(shell: ShellInternals): void {
   const railShown = shell.rootNode.querySelector<HTMLElement>("[data-add-rail]")?.hidden === false;
   const shown = items
     .filter((item) => !item.hidden && !item.hasAttribute("data-out-of-workspace") && (item !== railMore || railShown))
-    .sort((a, b) => (PHONE_BOTTOM_ORDER[bottomKey(shell, a)] ?? PHONE_BOTTOM_ORDER.host!) - (PHONE_BOTTOM_ORDER[bottomKey(shell, b)] ?? PHONE_BOTTOM_ORDER.host!));
+    .sort(
+      (a, b) =>
+        (PHONE_BOTTOM_ORDER[bottomKey(shell, a)] ?? PHONE_BOTTOM_ORDER.host!) -
+        (PHONE_BOTTOM_ORDER[bottomKey(shell, b)] ?? PHONE_BOTTOM_ORDER.host!)
+    );
   shown.forEach((item, index) => item.style.setProperty("order", String(index)));
   results.style.setProperty("order", "90");
   more.style.setProperty("order", "91");
@@ -410,7 +443,14 @@ export function syncSheets(shell: ShellInternals): void {
     const grab = head.querySelector<HTMLElement>("[data-sheet-grab]");
     grab?.setAttribute("aria-expanded", String(tall));
     grab?.setAttribute("aria-label", shell.words.text(tall ? "shell.sheet.grabTall" : "shell.sheet.grab"));
-    head.querySelector<HTMLElement>("[data-sheet-close]")?.setAttribute("aria-label", kind === "props" ? shell.words.text("shell.sheet.closeSettings") : shell.words.text("shell.sheet.closeNamed", { name: sheetLabel(shell) }));
+    head
+      .querySelector<HTMLElement>("[data-sheet-close]")
+      ?.setAttribute(
+        "aria-label",
+        kind === "props"
+          ? shell.words.text("shell.sheet.closeSettings")
+          : shell.words.text("shell.sheet.closeNamed", { name: sheetLabel(shell) })
+      );
   }
   // Dialog semantics while a sheet, the column's own role otherwise.
   const side = shell.rootNode.querySelector<HTMLElement>("[data-side]");
@@ -613,7 +653,13 @@ export function syncSheetGestures(shell: ShellInternals, kind: PhoneSheet | unde
         isExpanded: (): boolean => sheetIsTall(shell, sheetKey(shell, shell.sheetKind)),
         follow: [head]
       };
-      off.push(attachSheetGestures(panel, { ...common, handle: head, grab: head.querySelector<HTMLElement>("[data-sheet-grab]") }));
+      off.push(
+        attachSheetGestures(panel, {
+          ...common,
+          handle: head,
+          grab: head.querySelector<HTMLElement>("[data-sheet-grab]")
+        })
+      );
       off.push(attachSheetGestures(panel, { ...common, handle: panel, input: "touch" }));
     }
   } else if (kind === "more") {
@@ -633,9 +679,12 @@ export function syncSheetGestures(shell: ShellInternals, kind: PhoneSheet | unde
     }
   } else if (kind === "results") {
     // The sheet lives in the canvas's shadow root and is redrawn there: listen on the canvas, find the panel each time.
-    const inPanel = (path: readonly EventTarget[]): boolean => path.some((node) => node instanceof Element && node.hasAttribute("data-try-panel"));
-    const inHead = (path: readonly EventTarget[]): boolean => path.some((node) => node instanceof Element && node.classList.contains("try-sheet-head"));
-    const onGrab = (path: readonly EventTarget[]): boolean => path.some((node) => node instanceof Element && node.hasAttribute("data-try-grab"));
+    const inPanel = (path: readonly EventTarget[]): boolean =>
+      path.some((node) => node instanceof Element && node.hasAttribute("data-try-panel"));
+    const inHead = (path: readonly EventTarget[]): boolean =>
+      path.some((node) => node instanceof Element && node.classList.contains("try-sheet-head"));
+    const onGrab = (path: readonly EventTarget[]): boolean =>
+      path.some((node) => node instanceof Element && node.hasAttribute("data-try-grab"));
     const elements = (): readonly HTMLElement[] => {
       const panel = resultsPanel(shell);
       return panel ? [panel] : [];

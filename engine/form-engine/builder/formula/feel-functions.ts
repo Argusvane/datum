@@ -58,7 +58,19 @@ export interface FormulaFunctionRow {
 }
 
 /** The names the grammar reserves; a field spelt like one needs backticks. */
-const KEYWORDS: ReadonlySet<string> = new Set(["if", "then", "else", "and", "or", "not", "between", "in", "true", "false", "null"]);
+const KEYWORDS: ReadonlySet<string> = new Set([
+  "if",
+  "then",
+  "else",
+  "and",
+  "or",
+  "not",
+  "between",
+  "in",
+  "true",
+  "false",
+  "null"
+]);
 
 const BARE_NAME = /^[A-Za-z_][A-Za-z0-9_]*(?:[-.][A-Za-z0-9_]+)*$/;
 
@@ -83,7 +95,12 @@ function signatureOf(name: string, params: readonly string[], variadic: boolean 
 }
 
 /** The call with a `${n}` blank per required parameter (one for a variadic row), none for a row without parameters. */
-function snippetOf(name: string, params: readonly string[], variadic: boolean | undefined, min: number | undefined): string {
+function snippetOf(
+  name: string,
+  params: readonly string[],
+  variadic: boolean | undefined,
+  min: number | undefined
+): string {
   let required = params.filter((param) => !param.endsWith("?")).length;
   if (variadic) {
     // A variadic call offers one blank even when it accepts none (`sum()` is rarely meant).
@@ -146,10 +163,13 @@ function pluginRow(row: FormulaFunctionTableRow): FormulaFunctionRow {
 }
 
 /** Every built-in as the builder shows it, in the table's order (grouped: logic, text, numbers, lists, dates, scope). */
-export const FORMULA_FUNCTION_ROWS: readonly FormulaFunctionRow[] = FORMULA_FUNCTION_TABLE.map((row) => builtInRow(row));
+export const FORMULA_FUNCTION_ROWS: readonly FormulaFunctionRow[] = FORMULA_FUNCTION_TABLE.map((row) =>
+  builtInRow(row)
+);
 
 /** Where plugin rows come from: the host's `FormulaFunctionRegistry`, or its `table()` already read. */
-export type FormulaFunctionTableSource = { table(): readonly FormulaFunctionTableRow[] } | readonly FormulaFunctionTableRow[];
+export type FormulaFunctionTableSource =
+  { table(): readonly FormulaFunctionTableRow[] } | readonly FormulaFunctionTableRow[];
 
 /** The built-ins followed by the plugin functions the host wired, as one table in a fresh array. */
 export function formulaFunctionRows(registry?: FormulaFunctionTableSource): FormulaFunctionRow[] {
@@ -157,7 +177,9 @@ export function formulaFunctionRows(registry?: FormulaFunctionTableSource): Form
   if (registry === undefined) {
     return rows;
   }
-  const pluginRows = Array.isArray(registry) ? registry : (registry as { table(): readonly FormulaFunctionTableRow[] }).table();
+  const pluginRows = Array.isArray(registry)
+    ? registry
+    : (registry as { table(): readonly FormulaFunctionTableRow[] }).table();
   for (const row of pluginRows) {
     rows.push(pluginRow(row));
   }
@@ -183,7 +205,10 @@ export function formulaSignaturesKey(signatures: readonly FormulaFunctionSignatu
 }
 
 /** The row `name` calls, among `rows` (default: the built-ins). */
-export function functionRowByName(name: string, rows: readonly FormulaFunctionRow[] = FORMULA_FUNCTION_ROWS): FormulaFunctionRow | undefined {
+export function functionRowByName(
+  name: string,
+  rows: readonly FormulaFunctionRow[] = FORMULA_FUNCTION_ROWS
+): FormulaFunctionRow | undefined {
   return rows.find((row) => row.name === name);
 }
 
@@ -223,8 +248,21 @@ function previewOf(insert: string): string {
   return insert.replace(BLANK, "…").replace(/\s*\n\s*/g, " ");
 }
 
-function snippet(id: string, group: FormulaSnippetGroup, insert: string, blanks: readonly string[], preview?: string): FormulaSnippet {
-  return { id, group, labelKey: `snippet.${id}` as BuilderTextKey, insert, blanks, preview: preview ?? previewOf(insert) };
+function snippet(
+  id: string,
+  group: FormulaSnippetGroup,
+  insert: string,
+  blanks: readonly string[],
+  preview?: string
+): FormulaSnippet {
+  return {
+    id,
+    group,
+    labelKey: `snippet.${id}` as BuilderTextKey,
+    insert,
+    blanks,
+    preview: preview ?? previewOf(insert)
+  };
 }
 
 /** The Helpers menu's groups in order, with the catalog key of each heading. */
@@ -246,12 +284,24 @@ export const FORMULA_SNIPPETS: readonly FormulaSnippet[] = [
   snippet("anyTicked", "choices", "${1} or ${2}", ["box", "box"]),
   snippet("noneTicked", "choices", "not(${1} or ${2})", ["box", "box"]),
   snippet("atLeastTicked", "choices", "count(selected(${1})) >= ${2}", ["group", "N"], "count(selected(…)) >= N"),
-  snippet("withinDays", "dates", '${1} >= dateAdd(today(), -${2}, "days")', ["date", "N"], '… >= dateAdd(today(), -N, "days")'),
+  snippet(
+    "withinDays",
+    "dates",
+    '${1} >= dateAdd(today(), -${2}, "days")',
+    ["date", "N"],
+    '… >= dateAdd(today(), -N, "days")'
+  ),
   snippet("beforeDate", "dates", '${1} < @"${2}"', ["date", "2026-01-01"], '… < @"2026-01-01"'),
   snippet("ageAtLeast", "dates", "age(${1}) >= ${2}", ["date of birth", "N"], "age(…) >= N"),
   snippet("weekend", "dates", "isWeekend(${1})", ["date"]),
   snippet("ifThenElse", "cases", "if ${1} then ${2} else ${3}", ["condition", "value", "value"], "if a then x else y"),
-  snippet("cases", "cases", "if ${1}\n  then ${2}\nelse if ${3}\n  then ${4}\nelse ${5}", ["condition", "value", "condition", "value", "value"], "if … else if … else")
+  snippet(
+    "cases",
+    "cases",
+    "if ${1}\n  then ${2}\nelse if ${3}\n  then ${4}\nelse ${5}",
+    ["condition", "value", "condition", "value", "value"],
+    "if … else if … else"
+  )
 ];
 
 /** The snippets plugin functions declared (`FormulaFunctionContribution.snippets`), from the merged rows. */

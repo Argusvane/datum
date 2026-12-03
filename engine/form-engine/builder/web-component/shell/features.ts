@@ -16,7 +16,11 @@ import { renderAddRail } from "./shell-dom.js";
 import { syncTestsPanelFeatures, feedTestsPins } from "./tests-wiring.js";
 
 /** The markup keys whose words depend on the `features` list (see textKey); read again as the list changes. */
-export const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set(["shell.bottom.try", "view.showHidden.label", "view.showHidden.note"]);
+export const FEATURE_WORD_KEYS: ReadonlySet<string> = new Set([
+  "shell.bottom.try",
+  "view.showHidden.label",
+  "view.showHidden.note"
+]);
 
 /**
  * The key a text is read under where the builder leaves a part out: with Try it
@@ -53,11 +57,18 @@ export function applyFeatures(shell: ShellInternals, next: BuilderFeatureSet): v
 
 /** Whether the panel is left off the strip: by the `features` list or by `hidden-panels`. A host's own panels are never. */
 export function panelOff(shell: ShellInternals, id: string | undefined): boolean {
-  return id !== undefined && SHELL_PANELS.some((panel) => panel.id === id) && (!panelAllowed(shell.featuresValue, id) || shell.hiddenPanelsValue.includes(id));
+  return (
+    id !== undefined &&
+    SHELL_PANELS.some((panel) => panel.id === id) &&
+    (!panelAllowed(shell.featuresValue, id) || shell.hiddenPanelsValue.includes(id))
+  );
 }
 
 /** The panel to open for the one asked: itself, or the workspace's own when it is left off (none when that is too). */
-export function usablePanel(shell: ShellInternals, panel: DatumBuilderPanel | undefined): DatumBuilderPanel | undefined {
+export function usablePanel(
+  shell: ShellInternals,
+  panel: DatumBuilderPanel | undefined
+): DatumBuilderPanel | undefined {
   if (!panelOff(shell, panel) && !(panel === "fields" && !fieldsOffered(shell))) {
     return panel;
   }
@@ -247,7 +258,10 @@ export function syncSurfaceFeatures(shell: ShellInternals): void {
     shell.chromePanelEl.translationsEnabled = featureOn(shell.featuresValue, "translations");
   }
   if (shell.logicEl) {
-    shell.logicEl.openableDocuments = { pdf: featureOn(shell.featuresValue, "pdf"), journeys: featureOn(shell.featuresValue, "journeys") };
+    shell.logicEl.openableDocuments = {
+      pdf: featureOn(shell.featuresValue, "pdf"),
+      journeys: featureOn(shell.featuresValue, "journeys")
+    };
     // The Tests feature decides whether the surface has a Pinned-by line at all.
     feedTestsPins(shell);
   }

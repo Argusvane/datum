@@ -13,7 +13,12 @@
 import { readInlineOptions } from "../../core/schema/inline-options.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { addressOf, resolveText, type FormTranslations, type TextSources } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  resolveText,
+  type FormTranslations,
+  type TextSources
+} from "../../core/localization/translations.js";
 import { holdsData } from "../../core/tree/data-scope.js";
 import { isRecord } from "../../core/util/values.js";
 
@@ -208,7 +213,13 @@ function editDistance(a: string, b: string): number {
     const current: number[] = [row];
     for (let column = 1; column <= b.length; column += 1) {
       const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-      current.push(Math.min((previous[column] as number) + 1, (current[column - 1] as number) + 1, (previous[column - 1] as number) + cost));
+      current.push(
+        Math.min(
+          (previous[column] as number) + 1,
+          (current[column - 1] as number) + 1,
+          (previous[column - 1] as number) + cost
+        )
+      );
     }
     previous = current;
   }

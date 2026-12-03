@@ -65,7 +65,10 @@ function formulaPaths(expression: unknown): string[] {
  * The bindings of every layout in `configuration` that name something `formRoot` does not hold,
  * once per layout and name, in the order the layouts and their bindings come.
  */
-export function missingLayoutBindings(formRoot: ComponentNode, configuration: PdfConfiguration | undefined): MissingBinding[] {
+export function missingLayoutBindings(
+  formRoot: ComponentNode,
+  configuration: PdfConfiguration | undefined
+): MissingBinding[] {
   const ids = new Set<string>();
   // The names a path may lead with: an id, a data key, or where a section keeps its entries.
   const names = new Set<string>();

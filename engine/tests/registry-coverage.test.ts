@@ -27,10 +27,7 @@ describe("registry coverage", () => {
     plugins.register({ id: "base", version: "1.0.0" });
     plugins.register({ id: "feature", version: "1.0.0", dependencies: [{ id: "base" }] });
 
-    expect(plugins.resolveDependencyOrder().map((plugin) => plugin.id)).toEqual([
-      "base",
-      "feature"
-    ]);
+    expect(plugins.resolveDependencyOrder().map((plugin) => plugin.id)).toEqual(["base", "feature"]);
 
     const cyclic = new PluginRegistry();
     cyclic.register({ id: "a", version: "1.0.0", dependencies: [{ id: "b" }] });

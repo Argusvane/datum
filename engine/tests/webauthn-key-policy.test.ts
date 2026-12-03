@@ -12,13 +12,31 @@ const subtle = globalThis.crypto.subtle;
 const challenge = sha256(new TextEncoder().encode("the document"));
 const options = { expectedChallenge: challenge, expectedOrigins: [ORIGIN], rpId: RP };
 
-async function authenticatorWith(params: RsaHashedKeyGenParams | EcKeyGenParams, algorithm: number): Promise<SoftwareAuthenticator> {
+async function authenticatorWith(
+  params: RsaHashedKeyGenParams | EcKeyGenParams,
+  algorithm: number
+): Promise<SoftwareAuthenticator> {
   const pair = (await subtle.generateKey(params, true, ["sign", "verify"])) as CryptoKeyPair;
   const spki = new Uint8Array(await subtle.exportKey("spki", pair.publicKey));
-  return new SoftwareAuthenticator(RP, ORIGIN, algorithm, new Uint8Array(16).fill(algorithm === COSE_ALGORITHM.RS256 ? 7 : 9), spki, pair.privateKey, pair.privateKey, {}, subtle);
+  return new SoftwareAuthenticator(
+    RP,
+    ORIGIN,
+    algorithm,
+    new Uint8Array(16).fill(algorithm === COSE_ALGORITHM.RS256 ? 7 : 9),
+    spki,
+    pair.privateKey,
+    pair.privateKey,
+    {},
+    subtle
+  );
 }
 
-const rsa = (modulusLength: number): RsaHashedKeyGenParams => ({ name: "RSASSA-PKCS1-v1_5", modulusLength, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" });
+const rsa = (modulusLength: number): RsaHashedKeyGenParams => ({
+  name: "RSASSA-PKCS1-v1_5",
+  modulusLength,
+  publicExponent: new Uint8Array([1, 0, 1]),
+  hash: "SHA-256"
+});
 
 describe("the key policy: ES256 on P-256, RS256 of at least 2048 bits", () => {
   it("refuses an assertion from an RSA key under 2048 bits, though its signature holds", async () => {
@@ -39,7 +57,14 @@ describe("the key policy: ES256 on P-256, RS256 of at least 2048 bits", () => {
   it("refuses a registration whose key is an RSA key under 2048 bits, or does not match its algorithm", async () => {
     const weak = await authenticatorWith(rsa(1024), COSE_ALGORITHM.RS256);
     const serverChallenge = bytesToBase64Url(sha256(new TextEncoder().encode("server challenge")));
-    const result = await registerCredential({ rpId: RP, rpName: "Datum", user: { id: "AQID", name: "n", displayName: "n" }, name: "Key", challenge: serverChallenge, credentials: weak.container() });
+    const result = await registerCredential({
+      rpId: RP,
+      rpName: "Datum",
+      user: { id: "AQID", name: "n", displayName: "n" },
+      name: "Key",
+      challenge: serverChallenge,
+      credentials: weak.container()
+    });
     const verifyOptions = { expectedChallenge: serverChallenge, expectedOrigins: [ORIGIN], rpId: RP };
     const verdict = verifyRegistration(result, verifyOptions);
     expect(verdict).toMatchObject({ valid: false, checks: { publicKey: false, credentialId: true } });
@@ -48,7 +73,9 @@ describe("the key policy: ES256 on P-256, RS256 of at least 2048 bits", () => {
     const strong = await authenticatorWith(rsa(2048), COSE_ALGORITHM.RS256);
     const accepted = { ...result, publicKey: bytesToBase64(strong.publicKeySpki) };
     expect(verifyRegistration(accepted, verifyOptions).checks.publicKey).toBe(true);
-    expect(verifyRegistration({ ...accepted, algorithm: COSE_ALGORITHM.ES256 }, verifyOptions).checks.publicKey).toBe(false);
+    expect(verifyRegistration({ ...accepted, algorithm: COSE_ALGORITHM.ES256 }, verifyOptions).checks.publicKey).toBe(
+      false
+    );
     expect(verifyRegistration({ ...accepted, publicKey: "" }, verifyOptions).checks.publicKey).toBe(false);
   });
 });

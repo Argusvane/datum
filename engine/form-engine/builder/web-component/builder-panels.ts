@@ -6,7 +6,12 @@
  */
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { defineDatumLocaleSelectElement } from "../../render/web-component/locale-select-element.js";
-import { DATUM_BUILDER_TOOLBAR_TAG, DATUM_BUILDER_CANVAS_TAG, DATUM_BUILDER_PROPERTIES_TAG, DATUM_BUILDER_FORM_PANEL_TAG } from "./panels/panel-shared.js";
+import {
+  DATUM_BUILDER_TOOLBAR_TAG,
+  DATUM_BUILDER_CANVAS_TAG,
+  DATUM_BUILDER_PROPERTIES_TAG,
+  DATUM_BUILDER_FORM_PANEL_TAG
+} from "./panels/panel-shared.js";
 import { DatumBuilderPropertiesElement } from "./panels/inspector-element.js";
 import { DatumBuilderFormPanelElement } from "./panels/form-panel-element.js";
 import { DatumBuilderCanvasElement } from "./panels/canvas-element.js";

@@ -32,10 +32,25 @@ import { ALBERTA_TEXTS } from "./texts.js";
 export { albertaPlugin, ALBERTA_PLUGIN_ID } from "./plugin.js";
 
 /** The tier-2 types this package offers and the engine type each reads as: the binding's `kinds`, and what a definition's `kinds` map carries. */
-export const albertaKinds: Readonly<Record<string, string>> = Object.freeze({ [ALBERTA_DATE_TYPE]: "date", [ALBERTA_DROPDOWN_TYPE]: "select" });
+export const albertaKinds: Readonly<Record<string, string>> = Object.freeze({
+  [ALBERTA_DATE_TYPE]: "date",
+  [ALBERTA_DROPDOWN_TYPE]: "select"
+});
 
 /** The components goa-* the binding relies on: defined when the design system's script has run. */
-const TAGS = ["goa-form-item", "goa-input", "goa-textarea", "goa-radio-group", "goa-radio-item", "goa-checkbox-list", "goa-checkbox", "goa-dropdown", "goa-dropdown-item", "goa-callout", "goa-button"] as const;
+const TAGS = [
+  "goa-form-item",
+  "goa-input",
+  "goa-textarea",
+  "goa-radio-group",
+  "goa-radio-item",
+  "goa-checkbox-list",
+  "goa-checkbox",
+  "goa-dropdown",
+  "goa-dropdown-item",
+  "goa-callout",
+  "goa-button"
+] as const;
 
 export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
   const fields = createFields(lit);
@@ -66,7 +81,9 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
         }
         for (const element of root.querySelectorAll("goa-radio-group")) {
           const expected = element.querySelectorAll("goa-radio-item").length;
-          const drawn = Array.from(element.querySelectorAll("goa-radio-item")).filter((item) => item.shadowRoot?.querySelector('input[type="radio"]')).length;
+          const drawn = Array.from(element.querySelectorAll("goa-radio-item")).filter((item) =>
+            item.shadowRoot?.querySelector('input[type="radio"]')
+          ).length;
           if (drawn !== expected) {
             problems.push(`<goa-radio-group> drew ${drawn} radios for ${expected} options`);
           }

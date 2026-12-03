@@ -1,10 +1,25 @@
-import { X509Certificate, createPublicKey, createPrivateKey, sign as nodeSign, verify as nodeVerify } from "node:crypto";
+import {
+  X509Certificate,
+  createPublicKey,
+  createPrivateKey,
+  sign as nodeSign,
+  verify as nodeVerify
+} from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildPdfCompleteRequest, buildPdfFillRequest, buildPdfRenderRequest, buildPdfVerifyRequest, base64ToBytes, bytesToBase64, type PdfCapabilities, type PdfFontResource } from "@argusvane/datum-engine/render";
+import {
+  buildPdfCompleteRequest,
+  buildPdfFillRequest,
+  buildPdfRenderRequest,
+  buildPdfVerifyRequest,
+  base64ToBytes,
+  bytesToBase64,
+  type PdfCapabilities,
+  type PdfFontResource
+} from "@argusvane/datum-engine/render";
 import type { QuickJsPdfProvider } from "@argusvane/datum-pdf-kernel/quickjs";
 
 import {
@@ -41,7 +56,10 @@ import { loadPdfLib } from "./libs.js";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** The PDF operations the checks use; the QuickJS provider and the in-process one both fit. */
-export type PdfProvider = Pick<QuickJsPdfProvider, "document" | "fill" | "render" | "sign" | "complete" | "verify" | "capabilities">;
+export type PdfProvider = Pick<
+  QuickJsPdfProvider,
+  "document" | "fill" | "render" | "sign" | "complete" | "verify" | "capabilities"
+>;
 
 export interface CheckContext {
   provider: PdfProvider;
@@ -56,10 +74,16 @@ const pass = (detail: string): Outcome => ({ verdict: "pass", detail });
 const fail = (detail: string): Outcome => ({ verdict: "fail", detail });
 const skip = (detail: string): Outcome => ({ verdict: "skip", detail });
 const squash = (text: string): string => text.replace(/\s+/g, "");
-const codes = (result: { warnings: Array<{ code: string }> }): string[] => result.warnings.map((warning) => warning.code);
+const codes = (result: { warnings: Array<{ code: string }> }): string[] =>
+  result.warnings.map((warning) => warning.code);
 
 function fontSets(ctx: CheckContext): Array<[string, PdfFontResource[]]> {
-  return ctx.fonts.length > 0 ? [["embedded DejaVu", ctx.fonts], ["standard-14", []]] : [["standard-14", []]];
+  return ctx.fonts.length > 0
+    ? [
+        ["embedded DejaVu", ctx.fonts],
+        ["standard-14", []]
+      ]
+    : [["standard-14", []]];
 }
 
 /** OUT-01: hostile answers stay string data in the content stream. */
@@ -79,7 +103,9 @@ export async function checkTextIntegrity(ctx: CheckContext): Promise<Outcome> {
     if (active.length > 0) {
       return fail(`${label}: active keys in the output: ${active.join(", ")}`);
     }
-    const injected = ["/Evil", "app.alert", "99 0 obj"].filter((needle) => badDump.contents.includes(needle) || rawText(bad.bytes).includes(needle));
+    const injected = ["/Evil", "app.alert", "99 0 obj"].filter(
+      (needle) => badDump.contents.includes(needle) || rawText(bad.bytes).includes(needle)
+    );
     if (injected.length > 0) {
       return fail(`${label}: answer text reached the file as syntax: ${injected.join(", ")}`);
     }
@@ -109,12 +135,17 @@ export async function checkNoActiveContent(ctx: CheckContext): Promise<Outcome> 
     t: "javascript:alert(1)",
     ta: '<a href="https://evil.example">click</a> file:///etc/passwd /URI (https://x) /S /Launch',
     e: "mailto:a@b.c?cc=x",
-    doc: [upload("evil.html", "text/html", "<script>alert(1)</script>"), upload("x.pdf", "application/pdf", "%PDF-1.7 /OpenAction")]
+    doc: [
+      upload("evil.html", "text/html", "<script>alert(1)</script>"),
+      upload("x.pdf", "application/pdf", "%PDF-1.7 /OpenAction")
+    ]
   };
   const outputs: Array<[string, Uint8Array]> = [];
   for (const rendition of [undefined, "field"]) {
     const request = documentRequest(urlForm, values, fonts);
-    const result = await ctx.provider.document((rendition ? { ...request, pdf: { renditionDefaults: { "*": rendition } } } : request) as never);
+    const result = await ctx.provider.document(
+      (rendition ? { ...request, pdf: { renditionDefaults: { "*": rendition } } } : request) as never
+    );
     outputs.push([rendition ?? "default", result.bytes]);
   }
   const { document } = await import("./blocks.js");
@@ -122,8 +153,26 @@ export async function checkNoActiveContent(ctx: CheckContext): Promise<Outcome> 
   const evilOption = "o/ ) /AA << /JS (1) >> #";
   const blocks = [
     { id: "w1", kind: "widget", label: evil, field: { name: "t", kind: "text", value: evil, tooltip: evil } },
-    { id: "w2", kind: "widget", label: "r", field: { name: "r", kind: "radio", value: evilOption, options: [{ value: evilOption, label: evil }, { value: "b", label: "B" }] } },
-    { id: "w3", kind: "widget", label: "d", field: { name: "d", kind: "dropdown", value: evilOption, options: [{ value: evilOption, label: evil }] } },
+    {
+      id: "w2",
+      kind: "widget",
+      label: "r",
+      field: {
+        name: "r",
+        kind: "radio",
+        value: evilOption,
+        options: [
+          { value: evilOption, label: evil },
+          { value: "b", label: "B" }
+        ]
+      }
+    },
+    {
+      id: "w3",
+      kind: "widget",
+      label: "d",
+      field: { name: "d", kind: "dropdown", value: evilOption, options: [{ value: evilOption, label: evil }] }
+    },
     { id: "w4", kind: "widget", label: "m", field: { name: "m", kind: "multiline", value: "a\u0000b\r\n)\\\u202E" } }
   ];
   const widgets = await ctx.provider.render(buildPdfRenderRequest(document(blocks as never) as never, fonts, ENV));
@@ -138,7 +187,9 @@ export async function checkNoActiveContent(ctx: CheckContext): Promise<Outcome> 
       return fail(`${label}: ${links.length} link annotation(s)`);
     }
   }
-  return pass(`${outputs.length} outputs (URL-looking answers, hostile widget values, HTML and PDF uploads): no active key, no link annotation`);
+  return pass(
+    `${outputs.length} outputs (URL-looking answers, hostile widget values, HTML and PDF uploads): no active key, no link annotation`
+  );
 }
 
 /** Hostile attachment names and the name each is read back as (the kernel's sanitizeAttachmentName, replaces the reserved characters `: < > " | ? *` with `_`). */
@@ -158,10 +209,14 @@ export async function checkFilespec(ctx: CheckContext): Promise<Outcome> {
     try {
       names = await pdfjsAttachments(result.bytes);
     } catch (error) {
-      return fail(`"${name}": pdf.js cannot read the attachments (${error instanceof Error ? error.message : String(error)})`);
+      return fail(
+        `"${name}": pdf.js cannot read the attachments (${error instanceof Error ? error.message : String(error)})`
+      );
     }
     if (names.length !== 1 || names[0] !== expectedName) {
-      return fail(`"${name}": pdf.js read back ${JSON.stringify(names)} (expected ${JSON.stringify(expectedName)}); the Filespec is malformed or missing`);
+      return fail(
+        `"${name}": pdf.js read back ${JSON.stringify(names)} (expected ${JSON.stringify(expectedName)}); the Filespec is malformed or missing`
+      );
     }
     const active = activeContent((await dumpPdf(result.bytes)).text);
     if (active.length > 0) {
@@ -190,7 +245,9 @@ export async function checkAttachmentNames(ctx: CheckContext): Promise<Outcome> 
   const expected = ["passwd", "evil.bin", "invoicetxt.bin", "abc.txt", "file", "dup.md", "dup-2.md"];
   const missing = expected.filter((name) => !names.includes(name));
   if (missing.length > 0) {
-    return fail(`names not cleaned as the policy says: missing ${JSON.stringify(missing)} in ${JSON.stringify(names.map((n) => (n.length > 40 ? `${n.slice(0, 20)}...(${n.length})` : n)))}`);
+    return fail(
+      `names not cleaned as the policy says: missing ${JSON.stringify(missing)} in ${JSON.stringify(names.map((n) => (n.length > 40 ? `${n.slice(0, 20)}...(${n.length})` : n)))}`
+    );
   }
   for (const name of names) {
     // eslint-disable-next-line no-control-regex
@@ -199,40 +256,66 @@ export async function checkAttachmentNames(ctx: CheckContext): Promise<Outcome> 
     }
   }
   const types = await embeddedSubtypes(result.bytes);
-  const bad = types.filter((type) => !/^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9!#$&^_.+-]+$/.test(type) || type === "a/b#c%2F");
+  const bad = types.filter(
+    (type) => !/^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9!#$&^_.+-]+$/.test(type) || type === "a/b#c%2F"
+  );
   if (bad.length > 0 || !types.includes("application/octet-stream")) {
     return fail(`a malformed type claim was kept or not replaced: ${JSON.stringify(bad.length > 0 ? bad : types)}`);
   }
-  return pass(`${names.length} names cleaned (path, control, bidi, zero-width, length, dot runs, duplicates); ${types.length} type claims well formed`);
+  return pass(
+    `${names.length} names cleaned (path, control, bidi, zero-width, length, dot runs, duplicates); ${types.length} type claims well formed`
+  );
 }
 
 /** OUT-05: the attachment budget charges the bytes carried, not the size the envelope claims. */
 export async function checkSizeHonesty(ctx: CheckContext): Promise<Outcome> {
   const layout = { ...deriveDefaultPdfLayout(fileForm, {}), attachments: { budgetMb: 0.05 } };
-  const control = await ctx.provider.document(documentRequest(fileForm, { doc: [upload("small.txt")] }, ctx.fonts, { layout: layout as never }));
+  const control = await ctx.provider.document(
+    documentRequest(fileForm, { doc: [upload("small.txt")] }, ctx.fonts, { layout: layout as never })
+  );
   if ((await pdfjsAttachments(control.bytes)).length !== 1) {
     return fail("a small honest file was not embedded (the check would prove nothing)");
   }
-  const lie = await ctx.provider.document(documentRequest(fileForm, { doc: [liar("big.bin", 200_000)] }, ctx.fonts, { layout: layout as never }));
+  const lie = await ctx.provider.document(
+    documentRequest(fileForm, { doc: [liar("big.bin", 200_000)] }, ctx.fonts, { layout: layout as never })
+  );
   const embedded = await pdfjsAttachments(lie.bytes);
   if (embedded.length > 0) {
-    return fail(`a 200,000-byte file declared as size 0 was embedded against a 52,428-byte budget (${embedded.join(", ")}); the budget trusts the declared size`);
+    return fail(
+      `a 200,000-byte file declared as size 0 was embedded against a 52,428-byte budget (${embedded.join(", ")}); the budget trusts the declared size`
+    );
   }
   // The budget charges the decoded bytes (attachment.skipped), and bytes well past the declared size are a lie, skipped as file.sizeMismatch.
   const dropped = codes(lie).find((code) => code === "attachment.skipped" || code === "file.sizeMismatch");
   if (dropped === undefined) {
     return fail(`the file was dropped silently: warnings ${JSON.stringify(codes(lie))}`);
   }
-  return pass(`a file claiming size 0 and carrying 200,000 bytes is skipped with ${dropped}; an honest small file is embedded`);
+  return pass(
+    `a file claiming size 0 and carrying 200,000 bytes is skipped with ${dropped}; an honest small file is embedded`
+  );
 }
 
 const REF_LAYOUT = {
   id: "l",
   kind: "generated",
-  root: { id: "d", type: "pdf-document", configuration: {}, children: { header: [], footer: [], body: [{ id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{page}} of {{pages}} - DENIED" } }] } }
+  root: {
+    id: "d",
+    type: "pdf-document",
+    configuration: {},
+    children: {
+      header: [],
+      footer: [],
+      body: [
+        { id: "t", type: "pdf-text", configuration: { text: "Ref {{ref}} - page {{page}} of {{pages}} - DENIED" } }
+      ]
+    }
+  }
 };
 const REF_FORM = formWith([{ id: "ref", type: "text", configuration: { label: "Ref" } }]);
-const renderRef = (ctx: CheckContext, ref: string) => ctx.provider.document(documentRequest(REF_FORM, { ref }, ctx.fonts, { pdf: { layouts: [REF_LAYOUT as never], defaultLayoutId: "l" } }));
+const renderRef = (ctx: CheckContext, ref: string) =>
+  ctx.provider.document(
+    documentRequest(REF_FORM, { ref }, ctx.fonts, { pdf: { layouts: [REF_LAYOUT as never], defaultLayoutId: "l" } })
+  );
 
 /** OUT-06: bidi embedding and override controls typed into an answer cannot reorder the author's text. */
 export async function checkBidi(ctx: CheckContext): Promise<Outcome> {
@@ -254,7 +337,10 @@ export async function checkBidi(ctx: CheckContext): Promise<Outcome> {
 
 /** OUT-07: an unbreakable answer wider than the column stays on the page. */
 export async function checkOverflow(ctx: CheckContext): Promise<Outcome> {
-  const form = formWith([{ id: "id", type: "text", configuration: { label: "Reference" } }, { id: "n", type: "text", configuration: { label: "Next" } }]);
+  const form = formWith([
+    { id: "id", type: "text", configuration: { label: "Reference" } },
+    { id: "n", type: "text", configuration: { label: "Next" } }
+  ]);
   const value = `${Array.from({ length: 12 }, (_, i) => `SEG${i}`.padEnd(10, "0")).join("")}-TAIL-HIDDEN-PAST-EDGE`;
   const result = await ctx.provider.document(documentRequest(form, { id: value, n: "after" }, ctx.fonts));
   const { pageWidth, over, text } = await overflowingItems(result.bytes);
@@ -264,7 +350,9 @@ export async function checkOverflow(ctx: CheckContext): Promise<Outcome> {
   if (!squash(text).includes(value)) {
     return fail("the broken lines no longer hold the whole answer");
   }
-  return pass(`a ${value.length}-character atom breaks inside the ${pageWidth} pt page and the text layer holds all of it`);
+  return pass(
+    `a ${value.length}-character atom breaks inside the ${pageWidth} pt page and the text layer holds all of it`
+  );
 }
 
 /** OUT-08: a character the font cannot draw is reported, not silently drawn as a box. */
@@ -278,21 +366,28 @@ export async function checkMissingGlyph(ctx: CheckContext): Promise<Outcome> {
   if (codes(good).some((code) => known.includes(code))) {
     return fail("a missing-glyph warning fired for plain Latin text");
   }
-  return pass(`reported as ${codes(bad).filter((code) => known.includes(code)).join(", ")}; plain text is quiet`);
+  return pass(
+    `reported as ${codes(bad)
+      .filter((code) => known.includes(code))
+      .join(", ")}; plain text is quiet`
+  );
 }
 
 /** OUT-09: template field values are escaped, clamped, and not contradicted by an old appearance. */
 export async function checkTemplateFill(ctx: CheckContext): Promise<Outcome> {
   const lib = await loadPdfLib();
   const template = await templateBytes();
-  const fill = (values: Record<string, unknown>, appearances: "viewer" | "regenerate") => ctx.provider.fill(buildPdfFillRequest(fillPlan(template, values, appearances) as never, template, [], ENV));
+  const fill = (values: Record<string, unknown>, appearances: "viewer" | "regenerate") =>
+    ctx.provider.fill(buildPdfFillRequest(fillPlan(template, values, appearances) as never, template, [], ENV));
   const load = (bytes: Uint8Array) => lib.PDFDocument.load(bytes, { updateMetadata: false });
   const widget = (pdf: any, name: string) => pdf.getForm().getTextField(name).acroField.getWidgets()[0].dict;
 
   const viewer = await fill({ Pre: "NEW-VALUE" }, "viewer");
   const filled = await load(viewer.bytes);
   if (widget(filled, "Pre").has(lib.PDFName.of("AP"))) {
-    return fail("with appearances left to the viewer the old appearance of a changed field is still there (it contradicts /V)");
+    return fail(
+      "with appearances left to the viewer the old appearance of a changed field is still there (it contradicts /V)"
+    );
   }
   if (filled.getForm().getTextField("Pre").getText() !== "NEW-VALUE") {
     return fail("the changed field does not read back its new value");
@@ -328,7 +423,9 @@ export async function checkTemplateFill(ctx: CheckContext): Promise<Outcome> {
   if (!codes(long).includes("field.overflow")) {
     return fail(`the clamp is silent: warnings ${JSON.stringify(codes(long))}`);
   }
-  return pass("viewer mode drops the stale appearance; hostile values read back as typed; /MaxLen and the 4,096 cap hold with field.overflow");
+  return pass(
+    "viewer mode drops the stale appearance; hostile values read back as typed; /MaxLen and the 4,096 cap hold with field.overflow"
+  );
 }
 
 /** OUT-10: metadata is escaped and never carries an answer. */
@@ -338,7 +435,9 @@ export async function checkMetadata(ctx: CheckContext): Promise<Outcome> {
   const form = formWith([{ id: "a", type: "text", configuration: { label: "A" } }], { title });
   const base = deriveDefaultPdfLayout(form, { title });
   const layout = { ...base, conformance: { pdfa: "3b" } };
-  const result = await ctx.provider.document(documentRequest(form, { a: `${marker} <&> ) >>` }, ctx.fonts, { layout: layout as never }));
+  const result = await ctx.provider.document(
+    documentRequest(form, { a: `${marker} <&> ) >>` }, ctx.fonts, { layout: layout as never })
+  );
   const meta = await metadataOf(result.bytes);
   if (meta.title !== title) {
     return fail(`the document title reads back as ${JSON.stringify(meta.title)}, not the form's title`);
@@ -350,7 +449,10 @@ export async function checkMetadata(ctx: CheckContext): Promise<Outcome> {
   if (problem !== undefined) {
     return fail(`the XMP packet is not well formed: ${problem}`);
   }
-  for (const [label, value] of [["Info", JSON.stringify(meta)], ["XMP", meta.xmp]] as const) {
+  for (const [label, value] of [
+    ["Info", JSON.stringify(meta)],
+    ["XMP", meta.xmp]
+  ] as const) {
     if (value.includes(marker)) {
       return fail(`an answer reached the document ${label}`);
     }
@@ -366,10 +468,24 @@ export async function checkPdfA(ctx: CheckContext): Promise<Outcome> {
   }
   const dir = mkdtempSync(join(tmpdir(), "datum-out-"));
   try {
-    const values: Record<string, unknown> = { ...HOSTILE, nul: "a\u0000b\u0001\u007f\u0085", doc: [upload("resume (final.pdf")] };
-    const form = formWith([...Object.keys(HOSTILE).map((id) => ({ id, type: "text", configuration: { label: id } })), ...fileForm.children!["content"]!]);
+    const values: Record<string, unknown> = {
+      ...HOSTILE,
+      nul: "a\u0000b\u0001\u007f\u0085",
+      doc: [upload("resume (final.pdf")]
+    };
+    const form = formWith([
+      ...Object.keys(HOSTILE).map((id) => ({ id, type: "text", configuration: { label: id } })),
+      ...fileForm.children!["content"]!
+    ]);
     const layout = deriveDefaultPdfLayout(form, {});
-    const result = await ctx.provider.document(documentRequest(form, values, ctx.fonts, { layout: { ...layout, conformance: { pdfa: "3b", attachData: true, attachment: { name: "answers.json" } } } as never }));
+    const result = await ctx.provider.document(
+      documentRequest(form, values, ctx.fonts, {
+        layout: {
+          ...layout,
+          conformance: { pdfa: "3b", attachData: true, attachment: { name: "answers.json" } }
+        } as never
+      })
+    );
     const file = join(dir, "doc.pdf");
     writeFileSync(file, result.bytes);
     const verdict = veraPdf(cli, file, "3b");
@@ -384,9 +500,32 @@ export async function checkPdfA(ctx: CheckContext): Promise<Outcome> {
 
 function mintIdentity(dir: string): { key: ReturnType<typeof createPrivateKey>; certificate: string } | undefined {
   try {
-    execFileSync("openssl", ["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", join(dir, "k.pem")], { stdio: "ignore", timeout: 20_000 });
-    execFileSync("openssl", ["req", "-x509", "-new", "-key", join(dir, "k.pem"), "-sha256", "-days", "30", "-subj", "/CN=datum-security-suite", "-out", join(dir, "c.pem")], { stdio: "ignore", timeout: 20_000 });
-    return { key: createPrivateKey(readFileSync(join(dir, "k.pem"), "utf8")), certificate: new X509Certificate(readFileSync(join(dir, "c.pem"), "utf8")).raw.toString("base64") };
+    execFileSync("openssl", ["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", join(dir, "k.pem")], {
+      stdio: "ignore",
+      timeout: 20_000
+    });
+    execFileSync(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-new",
+        "-key",
+        join(dir, "k.pem"),
+        "-sha256",
+        "-days",
+        "30",
+        "-subj",
+        "/CN=datum-security-suite",
+        "-out",
+        join(dir, "c.pem")
+      ],
+      { stdio: "ignore", timeout: 20_000 }
+    );
+    return {
+      key: createPrivateKey(readFileSync(join(dir, "k.pem"), "utf8")),
+      certificate: new X509Certificate(readFileSync(join(dir, "c.pem"), "utf8")).raw.toString("base64")
+    };
   } catch {
     return undefined;
   }
@@ -402,21 +541,49 @@ export async function checkSealedSignature(ctx: CheckContext): Promise<Outcome> 
     }
     const form = textForm(Object.keys(HOSTILE));
     const options = { certificates: [identity.certificate], certify: "noChanges", reason: "Archived" } as const;
-    const prepared = await ctx.provider.document(documentRequest(form, HOSTILE, ctx.fonts, { signature: options as never }));
+    const prepared = await ctx.provider.document(
+      documentRequest(form, HOSTILE, ctx.fonts, { signature: options as never })
+    );
     if (prepared.signing === undefined) {
       return fail("the program returned no signing handoff for a document with a signature request");
     }
     const unsealedText = squash((await extractText(prepared.bytes)).join(" "));
-    const value = bytesToBase64(new Uint8Array(nodeSign("sha256", Buffer.from(base64ToBytes(prepared.signing.toBeSigned)), { key: identity.key, dsaEncoding: "der" })));
-    const sealed = await ctx.provider.complete(buildPdfCompleteRequest(prepared.bytes, { ...options, value, toBeSignedDigest: prepared.signing.toBeSignedDigest } as never));
+    const value = bytesToBase64(
+      new Uint8Array(
+        nodeSign("sha256", Buffer.from(base64ToBytes(prepared.signing.toBeSigned)), {
+          key: identity.key,
+          dsaEncoding: "der"
+        })
+      )
+    );
+    const sealed = await ctx.provider.complete(
+      buildPdfCompleteRequest(prepared.bytes, {
+        ...options,
+        value,
+        toBeSignedDigest: prepared.signing.toBeSignedDigest
+      } as never)
+    );
     const verified = await ctx.provider.verify(buildPdfVerifyRequest(sealed.bytes));
     const report = verified.signatures[0];
     if (report === undefined || !report.digestMatches || !report.coversDocument) {
-      return fail(`the program does not verify its own seal (digestMatches ${String(report?.digestMatches)}, coversDocument ${String(report?.coversDocument)})`);
+      return fail(
+        `the program does not verify its own seal (digestMatches ${String(report?.digestMatches)}, coversDocument ${String(report?.coversDocument)})`
+      );
     }
     // The host's independent check: the signature over the bytes the program says it covers.
-    const publicKey = createPublicKey({ key: Buffer.from(base64ToBytes(report.signer!.publicKey)), format: "der", type: "spki" });
-    if (!nodeVerify("sha256", Buffer.from(base64ToBytes(report.toBeVerified)), { key: publicKey, dsaEncoding: "der" }, Buffer.from(base64ToBytes(report.signature)))) {
+    const publicKey = createPublicKey({
+      key: Buffer.from(base64ToBytes(report.signer!.publicKey)),
+      format: "der",
+      type: "spki"
+    });
+    if (
+      !nodeVerify(
+        "sha256",
+        Buffer.from(base64ToBytes(report.toBeVerified)),
+        { key: publicKey, dsaEncoding: "der" },
+        Buffer.from(base64ToBytes(report.signature))
+      )
+    ) {
       return fail("the signature value does not verify under the signer's public key");
     }
     const sealedText = squash((await extractText(sealed.bytes)).join(" "));
@@ -427,14 +594,17 @@ export async function checkSealedSignature(ctx: CheckContext): Promise<Outcome> 
     if (active.length > 0) {
       return fail(`the sealed file carries active keys: ${active.join(", ")}`);
     }
-    return pass("sealed with a throwaway P-256 key: the program and an independent check agree; text and keys unchanged");
+    return pass(
+      "sealed with a throwaway P-256 key: the program and an independent check agree; text and keys unchanged"
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 const LONG_FORM = formWith([{ id: "ta", type: "textarea", configuration: { label: "Story" } }]);
-const errorText = (error: unknown): string => `${(error as { code?: string })?.code ?? ""} ${error instanceof Error ? error.message : String(error)}`;
+const errorText = (error: unknown): string =>
+  `${(error as { code?: string })?.code ?? ""} ${error instanceof Error ? error.message : String(error)}`;
 
 /** OUT-13: an answer past the layout's character cap is cut with a marker and a warning; a document past the page cap is refused, not rendered. */
 export async function checkRenderCaps(ctx: CheckContext): Promise<Outcome> {
@@ -448,7 +618,9 @@ export async function checkRenderCaps(ctx: CheckContext): Promise<Outcome> {
   const cut = await ctx.provider.document(documentRequest(LONG_FORM, { ta: long }, ctx.fonts));
   const took = Math.round(performance.now() - started);
   if (!codes(cut).includes("render.truncated")) {
-    return fail(`a ${long.length}-character answer was drawn without a render.truncated warning (${JSON.stringify(codes(cut))})`);
+    return fail(
+      `a ${long.length}-character answer was drawn without a render.truncated warning (${JSON.stringify(codes(cut))})`
+    );
   }
   const text = squash((await extractText(cut.bytes)).join(" "));
   if (text.includes(marker)) {
@@ -458,14 +630,18 @@ export async function checkRenderCaps(ctx: CheckContext): Promise<Outcome> {
     return fail(`a ${long.length}-character answer made ${cut.pageCount} pages: the cap did not bound the render`);
   }
   const layout = { ...deriveDefaultPdfLayout(LONG_FORM, {}), limits: { answerChars: 100 } };
-  const small = await ctx.provider.document(documentRequest(LONG_FORM, { ta: "word ".repeat(200) }, ctx.fonts, { layout: layout as never }));
+  const small = await ctx.provider.document(
+    documentRequest(LONG_FORM, { ta: "word ".repeat(200) }, ctx.fonts, { layout: layout as never })
+  );
   if (!codes(small).includes("render.truncated")) {
     return fail("a layout's limits.answerChars (100) was not honoured");
   }
   const paged = { ...deriveDefaultPdfLayout(LONG_FORM, {}), limits: { pages: 1, answerChars: 20_000 } };
   let refused: string | undefined;
   try {
-    await ctx.provider.document(documentRequest(LONG_FORM, { ta: "word ".repeat(3000) }, ctx.fonts, { layout: paged as never }));
+    await ctx.provider.document(
+      documentRequest(LONG_FORM, { ta: "word ".repeat(3000) }, ctx.fonts, { layout: paged as never })
+    );
   } catch (error) {
     refused = errorText(error);
   }
@@ -475,39 +651,62 @@ export async function checkRenderCaps(ctx: CheckContext): Promise<Outcome> {
   if (!/render_limit|render\.pageCap/.test(refused)) {
     return fail(`the page cap was refused as something else: ${refused.slice(0, 160)}`);
   }
-  return pass(`a ${long.length}-character answer is cut with render.truncated in ${took} ms (${cut.pageCount} pages), the layout's answerChars is honoured, and a document past limits.pages is refused as render_limit`);
+  return pass(
+    `a ${long.length}-character answer is cut with render.truncated in ${took} ms (${cut.pageCount} pages), the layout's answerChars is honoured, and a document past limits.pages is refused as render_limit`
+  );
 }
 
 /** OUT-14: a file whose bytes pass its declared size are skipped as file.sizeMismatch, or refused under the fail policy. */
 export async function checkSizeMismatch(ctx: CheckContext): Promise<Outcome> {
-  const lying = (name: string, declared: number, bytes: number) => ({ ...upload(name, "application/octet-stream", ""), size: declared, data: Buffer.alloc(bytes, 7).toString("base64") });
+  const lying = (name: string, declared: number, bytes: number) => ({
+    ...upload(name, "application/octet-stream", ""),
+    size: declared,
+    data: Buffer.alloc(bytes, 7).toString("base64")
+  });
   const layout = deriveDefaultPdfLayout(fileForm, {});
-  const honest = await ctx.provider.document(documentRequest(fileForm, { doc: [lying("honest.bin", 4000, 4096)] }, ctx.fonts, { layout: layout as never }));
+  const honest = await ctx.provider.document(
+    documentRequest(fileForm, { doc: [lying("honest.bin", 4000, 4096)] }, ctx.fonts, { layout: layout as never })
+  );
   if ((await pdfjsAttachments(honest.bytes)).length !== 1 || codes(honest).includes("file.sizeMismatch")) {
     return fail("a file within the tolerance (4,000 declared, 4,096 carried) was not embedded as honest");
   }
-  const zero = await ctx.provider.document(documentRequest(fileForm, { doc: [lying("zero.bin", 0, 20_000)] }, ctx.fonts, { layout: layout as never }));
-  const small = await ctx.provider.document(documentRequest(fileForm, { doc: [lying("small.bin", 100, 4096)] }, ctx.fonts, { layout: layout as never }));
-  for (const [label, result] of [["declared 0, carrying 20,000", zero], ["declared 100, carrying 4,096", small]] as const) {
+  const zero = await ctx.provider.document(
+    documentRequest(fileForm, { doc: [lying("zero.bin", 0, 20_000)] }, ctx.fonts, { layout: layout as never })
+  );
+  const small = await ctx.provider.document(
+    documentRequest(fileForm, { doc: [lying("small.bin", 100, 4096)] }, ctx.fonts, { layout: layout as never })
+  );
+  for (const [label, result] of [
+    ["declared 0, carrying 20,000", zero],
+    ["declared 100, carrying 4,096", small]
+  ] as const) {
     const embedded = await pdfjsAttachments(result.bytes);
     if (embedded.length > 0) {
       return fail(`a file ${label} bytes was embedded (${embedded.join(", ")})`);
     }
     if (!codes(result).includes("file.sizeMismatch")) {
-      return fail(`a file ${label} bytes was dropped without file.sizeMismatch: warnings ${JSON.stringify(codes(result))}`);
+      return fail(
+        `a file ${label} bytes was dropped without file.sizeMismatch: warnings ${JSON.stringify(codes(result))}`
+      );
     }
   }
   const strict = { ...layout, attachments: { onExceeded: "fail" } };
   let refused: string | undefined;
   try {
-    await ctx.provider.document(documentRequest(fileForm, { doc: [lying("zero.bin", 0, 20_000)] }, ctx.fonts, { layout: strict as never }));
+    await ctx.provider.document(
+      documentRequest(fileForm, { doc: [lying("zero.bin", 0, 20_000)] }, ctx.fonts, { layout: strict as never })
+    );
   } catch (error) {
     refused = errorText(error);
   }
   if (refused === undefined || !/sizeMismatch/.test(refused)) {
-    return fail(`under onExceeded "fail" the lie was ${refused === undefined ? "rendered" : `refused as something else: ${refused.slice(0, 160)}`}`);
+    return fail(
+      `under onExceeded "fail" the lie was ${refused === undefined ? "rendered" : `refused as something else: ${refused.slice(0, 160)}`}`
+    );
   }
-  return pass("bytes past the declared size by more than 1% + 1 KiB are skipped as file.sizeMismatch (refused under onExceeded fail); a 4,096-byte file declared 4,000 is embedded");
+  return pass(
+    "bytes past the declared size by more than 1% + 1 KiB are skipped as file.sizeMismatch (refused under onExceeded fail); a 4,096-byte file declared 4,000 is embedded"
+  );
 }
 
 /** OUT-15: executable, script and HTML attachments are refused by claimed type and by magic bytes. */
@@ -515,7 +714,13 @@ export async function checkRefusedTypes(ctx: CheckContext): Promise<Outcome> {
   const layout = deriveDefaultPdfLayout(fileForm, {});
   const bytes = (body: number[]): string => Buffer.from([...body, 0, 0, 0, 0]).toString("base64");
   const claimed = (name: string, type: string, body = "x"): Record<string, unknown> => upload(name, type, body);
-  const sniffed = (name: string, type: string, data: string): Record<string, unknown> => ({ storage: "base64", name, type, size: Buffer.from(data, "base64").length, data });
+  const sniffed = (name: string, type: string, data: string): Record<string, unknown> => ({
+    storage: "base64",
+    name,
+    type,
+    size: Buffer.from(data, "base64").length,
+    data
+  });
   // A DOS header whose e_lfanew (offset 0x3C) points at "PE\0\0": what a Windows executable starts with. A text that only starts "MZ" is not one.
   const pe = Buffer.alloc(0x48);
   pe.write("MZ", 0, "latin1");
@@ -531,14 +736,26 @@ export async function checkRefusedTypes(ctx: CheckContext): Promise<Outcome> {
     ["a Mach-O file called text/plain", sniffed("note.txt", "text/plain", bytes([0xcf, 0xfa, 0xed, 0xfe]))],
     ["a shebang script called text/plain", claimed("note.txt", "text/plain", "#!/bin/sh\necho hi")],
     ["HTML called text/plain", claimed("note.txt", "text/plain", "<!DOCTYPE html><script>alert(1)</script>")],
-    ["SVG with a script called image/png", claimed("pic.png", "image/png", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')]
+    [
+      "SVG with a script called image/png",
+      claimed("pic.png", "image/png", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+    ]
   ];
-  const control = await ctx.provider.document(documentRequest(fileForm, { doc: [claimed("ok.txt", "text/plain", "plain words"), claimed("ok.pdf", "application/pdf", "%PDF-1.7 plain")] }, ctx.fonts, { layout: layout as never }));
+  const control = await ctx.provider.document(
+    documentRequest(
+      fileForm,
+      { doc: [claimed("ok.txt", "text/plain", "plain words"), claimed("ok.pdf", "application/pdf", "%PDF-1.7 plain")] },
+      ctx.fonts,
+      { layout: layout as never }
+    )
+  );
   if ((await pdfjsAttachments(control.bytes)).length !== 2 || codes(control).includes("attachment.refusedType")) {
     return fail("honest text and PDF attachments were not both embedded (the check would prove nothing)");
   }
   for (const [label, file] of refusals) {
-    const result = await ctx.provider.document(documentRequest(fileForm, { doc: [file] }, ctx.fonts, { layout: layout as never }));
+    const result = await ctx.provider.document(
+      documentRequest(fileForm, { doc: [file] }, ctx.fonts, { layout: layout as never })
+    );
     const embedded = await pdfjsAttachments(result.bytes);
     if (embedded.length > 0) {
       return fail(`${label} was embedded (${embedded.join(", ")})`);
@@ -550,12 +767,20 @@ export async function checkRefusedTypes(ctx: CheckContext): Promise<Outcome> {
   const strict = { ...layout, attachments: { onExceeded: "fail" } };
   let refused: string | undefined;
   try {
-    await ctx.provider.document(documentRequest(fileForm, { doc: [claimed("a.exe", "application/x-msdownload")] }, ctx.fonts, { layout: strict as never }));
+    await ctx.provider.document(
+      documentRequest(fileForm, { doc: [claimed("a.exe", "application/x-msdownload")] }, ctx.fonts, {
+        layout: strict as never
+      })
+    );
   } catch (error) {
     refused = errorText(error);
   }
   if (refused === undefined || !/refusedType/.test(refused)) {
-    return fail(`under onExceeded "fail" an executable was ${refused === undefined ? "rendered" : `refused as something else: ${refused.slice(0, 160)}`}`);
+    return fail(
+      `under onExceeded "fail" an executable was ${refused === undefined ? "rendered" : `refused as something else: ${refused.slice(0, 160)}`}`
+    );
   }
-  return pass(`${refusals.length} kinds of executable, script and HTML attachment are skipped with attachment.refusedType (refused under onExceeded fail); honest text and PDF files are embedded`);
+  return pass(
+    `${refusals.length} kinds of executable, script and HTML attachment are skipped with attachment.refusedType (refused under onExceeded fail); honest text and PDF files are embedded`
+  );
 }

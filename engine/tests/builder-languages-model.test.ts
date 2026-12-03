@@ -35,7 +35,9 @@ import { AGENT_BUILDER_DEFINITIONS } from "./fixtures/agent-builder-definitions.
  * with its status, the typed cells as `setTranslations` edits, filters and coverage.
  */
 
-const fixture = JSON.parse(readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+) as FormDefinition;
 
 function controller(): BuilderController {
   return new BuilderController({
@@ -47,7 +49,12 @@ function controller(): BuilderController {
 }
 
 function inputOf(ctrl: BuilderController, extra: Partial<LanguagesRowsInput> = {}): LanguagesRowsInput {
-  return { texts: ctrl.translatableTexts(), translations: ctrl.translations(), localization: ctrl.localization(), ...extra };
+  return {
+    texts: ctrl.translatableTexts(),
+    translations: ctrl.translations(),
+    localization: ctrl.localization(),
+    ...extra
+  };
 }
 
 const rowOf = (rows: readonly LanguagesRow[], address: ReturnType<typeof addressOf.component>): LanguagesRow => {
@@ -79,7 +86,13 @@ describe("the Languages rows", () => {
   it("lists every text with a cell per language but the default, by address", () => {
     const { rows, emptyCount } = languagesTexts(inputOf(controller()));
     const label = rowOf(rows, addressOf.component("fullName", "label"));
-    expect(label).toMatchObject({ groupId: "fields", componentId: "fullName", default: "Full name", inForm: true, propertyPath: "label" });
+    expect(label).toMatchObject({
+      groupId: "fields",
+      componentId: "fullName",
+      default: "Full name",
+      inForm: true,
+      propertyPath: "label"
+    });
     expect(Object.keys(label.cells)).toEqual(["fr-CA", "es"]);
     expect(label.cells["fr-CA"]).toEqual({ text: "Nom complet", stale: false });
     expect(label.cells.es).toEqual({ text: "Nombre completo", stale: false });
@@ -108,31 +121,56 @@ describe("the Languages rows", () => {
       ["Header › switcher · Label", "Language"],
       ["Footer › help", "Need help? Call us."]
     ]);
-    expect(group("messages").map(([label]) => label)).toEqual([expect.stringContaining("required"), expect.stringContaining("required")]);
+    expect(group("messages").map(([label]) => label)).toEqual([
+      expect.stringContaining("required"),
+      expect.stringContaining("required")
+    ]);
     expect(rows[0]).toMatchObject({ groupId: "fields", address: addressOf.form("title"), default: "Customer Intake" });
     expect(languagesGroupsOf(rows).map((entry) => entry.id)).toEqual(["fields", "options", "messages", "chrome"]);
   });
 
   it("lists the modes' texts under their own groups, not in the form", () => {
     const rows = languagesRows(inputOf(controller(), { modeTexts: [journeyText, pdfText, { ...pdfText }] }));
-    expect(rows.find((row) => row.groupId === "journeys")).toMatchObject({ componentLabel: "Apply", label: "Page title", default: "Start", inForm: false });
+    expect(rows.find((row) => row.groupId === "journeys")).toMatchObject({
+      componentLabel: "Apply",
+      label: "Page title",
+      default: "Start",
+      inForm: false
+    });
     expect(rows.filter((row) => row.groupId === "pdf")).toHaveLength(1);
-    expect(languagesGroupsOf(rows).map((entry) => entry.id)).toEqual(["fields", "options", "messages", "chrome", "journeys", "pdf"]);
+    expect(languagesGroupsOf(rows).map((entry) => entry.id)).toEqual([
+      "fields",
+      "options",
+      "messages",
+      "chrome",
+      "journeys",
+      "pdf"
+    ]);
   });
 
   it("reads the cell statuses: present, missing, stale, overridden", () => {
     const ctrl = controller();
     // The default changed after the French was written: its source no longer matches.
     ctrl.setProperty("fullName", "description", "As shown on a government ID");
-    const catalog: TranslationCatalog = { "fr-CA": { components: { newsletterEmail: { label: "Infolettre (page)" } } } };
+    const catalog: TranslationCatalog = {
+      "fr-CA": { components: { newsletterEmail: { label: "Infolettre (page)" } } }
+    };
     const rows = languagesRows(inputOf(ctrl, { catalog }));
     const description = rowOf(rows, addressOf.component("fullName", "description"));
-    expect(description.cells["fr-CA"]).toMatchObject({ text: "Tel qu'il apparaît sur une pièce d'identité", stale: true });
+    expect(description.cells["fr-CA"]).toMatchObject({
+      text: "Tel qu'il apparaît sur une pièce d'identité",
+      stale: true
+    });
     expect(cellStatus(description, "fr-CA")).toBe("stale");
     expect(cellStatus(description, "es")).toBe("missing");
     expect(cellStatus(rowOf(rows, addressOf.component("fullName", "label")), "fr-CA")).toBe("present");
     const overridden = rowOf(rows, addressOf.component("newsletterEmail", "label"));
-    expect(overridden.cells["fr-CA"]).toEqual({ text: "Courriel de l'infolettre", stale: false, overriddenBy: "catalog", catalogText: "Infolettre (page)" });
+    expect(overridden.cells["fr-CA"]).toEqual({
+      text: "Courriel de l'infolettre",
+      stale: false,
+      overriddenBy: "catalog",
+      catalogText: "Infolettre (page)"
+    });
     expect(cellStatus(overridden, "fr-CA")).toBe("overridden");
     expect(resolvedCellText(overridden, "fr-CA")).toBe("Infolettre (page)");
     expect(cellText(overridden, "fr-CA")).toBe("Courriel de l'infolettre");
@@ -140,7 +178,9 @@ describe("the Languages rows", () => {
   });
 
   it("lets a catalog's primary language serve a regional one only where the map has no text", () => {
-    const catalog: TranslationCatalog = { fr: { components: { fullName: { label: "Nom (page)", placeholder: "Votre nom" } } } };
+    const catalog: TranslationCatalog = {
+      fr: { components: { fullName: { label: "Nom (page)", placeholder: "Votre nom" } } }
+    };
     const rows = languagesRows(inputOf(controller(), { catalog }));
     // The map's own fr-CA text beats the catalog's fr, so the label is not overridden...
     const label = rowOf(rows, addressOf.component("fullName", "label"));
@@ -164,7 +204,9 @@ describe("the Languages rows", () => {
     expect(description.cells.es).toEqual({ stale: false });
     // What the author types is written, and wins over the page.
     const typed: LanguagesPending = new Map([[rowKey(description.address), { "fr-CA": "Comment vous joindre" }]]);
-    expect(languagesEdits(rows, typed)).toEqual([{ locale: "fr-CA", address: addressOf.form("description"), text: "Comment vous joindre" }]);
+    expect(languagesEdits(rows, typed)).toEqual([
+      { locale: "fr-CA", address: addressOf.form("description"), text: "Comment vous joindre" }
+    ]);
     expect(resolvedCellText(description, "fr-CA", typed)).toBe("Comment vous joindre");
   });
 
@@ -190,12 +232,19 @@ describe("the Languages rows", () => {
   });
 
   it("shows what only the page's catalog words as read-only rows", () => {
-    const catalog: TranslationCatalog = { "fr-CA": { components: { fullName: { label: "Nom (page)", hint: "Aide de la page" } }, chrome: { banner: { text: "Bandeau" } } } };
+    const catalog: TranslationCatalog = {
+      "fr-CA": {
+        components: { fullName: { label: "Nom (page)", hint: "Aide de la page" } },
+        chrome: { banner: { text: "Bandeau" } }
+      }
+    };
     const rows = languagesRows(inputOf(controller(), { catalog }));
     const only = rows.filter((row) => row.groupId === "catalog");
     expect(only.map((row) => rowKey(row.address))).toEqual(["components/fullName/hint", "chrome/banner/text"]);
     expect(only[0]).toMatchObject({ default: "", inForm: false, componentLabel: "fullName", label: "hint" });
-    expect(only[0]!.cells).toEqual({ "fr-CA": { stale: false, overriddenBy: "catalog", catalogText: "Aide de la page" } });
+    expect(only[0]!.cells).toEqual({
+      "fr-CA": { stale: false, overriddenBy: "catalog", catalogText: "Aide de la page" }
+    });
     expect(Object.keys(only[0]!.cells)).not.toContain("es");
     // A catalog row is never edited, and the coverage does not count it.
     expect(changedCells(rows, new Map([[rowKey(only[0]!.address), { "fr-CA": "x" }]]))).toEqual([]);
@@ -221,7 +270,16 @@ describe("row keys", () => {
   });
 
   it("refuses a string that names no address", () => {
-    for (const bad of ["", "title", "colours/x/y", "components/x", "components//label", "components/__proto__/label", "components/a/%zz", "form"]) {
+    for (const bad of [
+      "",
+      "title",
+      "colours/x/y",
+      "components/x",
+      "components//label",
+      "components/__proto__/label",
+      "components/a/%zz",
+      "form"
+    ]) {
       expect(addressFromRowKey(bad)).toBeUndefined();
     }
   });
@@ -230,7 +288,9 @@ describe("row keys", () => {
 describe("pending edits", () => {
   it("writes the typed cells as setTranslations edits, skipping unchanged and the page's cells", () => {
     const ctrl = controller();
-    const catalog: TranslationCatalog = { "fr-CA": { components: { newsletterEmail: { label: "Infolettre (page)" } } } };
+    const catalog: TranslationCatalog = {
+      "fr-CA": { components: { newsletterEmail: { label: "Infolettre (page)" } } }
+    };
     const rows = languagesRows(inputOf(ctrl, { catalog }));
     const key = (address: Parameters<typeof rowKey>[0]) => rowKey(address);
     const pending: LanguagesPending = new Map([
@@ -239,7 +299,9 @@ describe("pending edits", () => {
       [key(addressOf.component("newsletterEmail", "label")), { "fr-CA": "ignoré" }]
     ]);
     // "Nombre completo" is what is stored; the placeholder has no wording, so it has no row to take a cell.
-    expect(languagesEdits(rows, pending)).toEqual([{ locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }]);
+    expect(languagesEdits(rows, pending)).toEqual([
+      { locale: "fr-CA", address: addressOf.component("fullName", "label"), text: "Nom et prénom" }
+    ]);
   });
 
   it("applies the edits as one undo step through the controller", () => {
@@ -253,10 +315,15 @@ describe("pending edits", () => {
     expect(edits).toHaveLength(3);
     expect(ctrl.setTranslations(edits)).toBe(3);
     const after = languagesRows(inputOf(ctrl));
-    expect(rowOf(after, addressOf.option("contact", "sms", "label")).cells.es).toEqual({ text: "Mensaje", stale: false });
+    expect(rowOf(after, addressOf.option("contact", "sms", "label")).cells.es).toEqual({
+      text: "Mensaje",
+      stale: false
+    });
     expect(languagesEdits(after, pending)).toEqual([]);
     ctrl.undo();
-    expect(rowOf(languagesRows(inputOf(ctrl)), addressOf.option("contact", "sms", "label")).cells.es).toEqual({ stale: false });
+    expect(rowOf(languagesRows(inputOf(ctrl)), addressOf.option("contact", "sms", "label")).cells.es).toEqual({
+      stale: false
+    });
   });
 
   it("clears a cell by typing nothing, and confirms a stale one typed over with the same text", () => {
@@ -264,9 +331,13 @@ describe("pending edits", () => {
     ctrl.setProperty("fullName", "label", "Full legal name");
     const rows = languagesRows(inputOf(ctrl));
     const label = addressOf.component("fullName", "label");
-    expect(languagesEdits(rows, new Map([[rowKey(label), { "fr-CA": "" }]]))).toEqual([{ locale: "fr-CA", address: label, text: "" }]);
+    expect(languagesEdits(rows, new Map([[rowKey(label), { "fr-CA": "" }]]))).toEqual([
+      { locale: "fr-CA", address: label, text: "" }
+    ]);
     // Same words, typed again: the source is re-fingerprinted.
-    expect(languagesEdits(rows, new Map([[rowKey(label), { "fr-CA": "Nom complet" }]]))).toEqual([{ locale: "fr-CA", address: label, text: "Nom complet" }]);
+    expect(languagesEdits(rows, new Map([[rowKey(label), { "fr-CA": "Nom complet" }]]))).toEqual([
+      { locale: "fr-CA", address: label, text: "Nom complet" }
+    ]);
     ctrl.setTranslations(languagesEdits(rows, new Map([[rowKey(label), { "fr-CA": "Nom complet" }]])));
     expect(cellStatus(rowOf(languagesRows(inputOf(ctrl)), label), "fr-CA")).toBe("present");
   });
@@ -283,7 +354,9 @@ describe("pending edits", () => {
 });
 
 describe("filters and coverage", () => {
-  const catalog: TranslationCatalog = { "fr-CA": { components: { newsletterEmail: { label: "Infolettre (page)" }, fullName: { hint: "Aide" } } } };
+  const catalog: TranslationCatalog = {
+    "fr-CA": { components: { newsletterEmail: { label: "Infolettre (page)" }, fullName: { hint: "Aide" } } }
+  };
 
   function rowsWithStale(): { rows: LanguagesRow[] } {
     const ctrl = controller();
@@ -299,16 +372,25 @@ describe("filters and coverage", () => {
     // One header or footer part's texts (the Header & footer panel's goto): its `chrome › <id> › …` rows only.
     expect(ids(filterLanguagesRows(rows, { chromePartId: "welcome" }, locales))).toEqual(["chrome/welcome/text"]);
     expect(filterLanguagesRows(rows, { chromePartId: "no-such-part" }, locales)).toEqual([]);
-    expect(filterLanguagesRows(rows, { group: "catalog" }, locales).map((row) => rowKey(row.address))).toEqual(["components/fullName/hint"]);
+    expect(filterLanguagesRows(rows, { group: "catalog" }, locales).map((row) => rowKey(row.address))).toEqual([
+      "components/fullName/hint"
+    ]);
     expect(ids(filterLanguagesRows(rows, { status: "stale" }, locales))).toEqual(["components/fullName/description"]);
-    expect(ids(filterLanguagesRows(rows, { status: "overridden" }, locales))).toEqual(["components/newsletterEmail/label", "components/fullName/hint"]);
+    expect(ids(filterLanguagesRows(rows, { status: "overridden" }, locales))).toEqual([
+      "components/newsletterEmail/label",
+      "components/fullName/hint"
+    ]);
     // fr-CA alone: the title and the footer have no French, the contact label has it.
     const missingFr = ids(filterLanguagesRows(rows, { status: "missing", language: "fr-CA" }, locales));
     expect(missingFr).toContain("chrome/help/text");
     expect(missingFr).not.toContain("components/contact/label");
-    expect(ids(filterLanguagesRows(rows, { query: "infolettre" }, locales))).toEqual(["components/newsletterEmail/label"]);
+    expect(ids(filterLanguagesRows(rows, { query: "infolettre" }, locales))).toEqual([
+      "components/newsletterEmail/label"
+    ]);
     // The query reads what the form shows, so the page's wording is found too.
-    expect(ids(filterLanguagesRows(rows, { query: "Infolettre (page)", language: "fr-CA" }, locales))).toEqual(["components/newsletterEmail/label"]);
+    expect(ids(filterLanguagesRows(rows, { query: "Infolettre (page)", language: "fr-CA" }, locales))).toEqual([
+      "components/newsletterEmail/label"
+    ]);
     // The goto event: one component's texts.
     expect(ids(filterLanguagesRows(rows, { componentId: "contact" }, locales))).toEqual([
       "components/contact/label",
@@ -317,7 +399,15 @@ describe("filters and coverage", () => {
       "components/contact/options/phone/description",
       "components/contact/options/sms/label"
     ]);
-    expect(ids(filterLanguagesRows(rows, { componentId: "contact", group: "options", status: "missing", language: "es" }, locales))).toEqual([
+    expect(
+      ids(
+        filterLanguagesRows(
+          rows,
+          { componentId: "contact", group: "options", status: "missing", language: "es" },
+          locales
+        )
+      )
+    ).toEqual([
       "components/contact/options/phone/label",
       "components/contact/options/phone/description",
       "components/contact/options/sms/label"
@@ -335,7 +425,9 @@ describe("filters and coverage", () => {
     expect(fr.translated).toBe(12);
     const es = languageCoverage(rows, "es");
     expect(es).toMatchObject({ translated: 2, stale: 0, overridden: 0 });
-    const pending: LanguagesPending = new Map([[rowKey(addressOf.option("contact", "sms", "label")), { es: "Mensaje" }]]);
+    const pending: LanguagesPending = new Map([
+      [rowKey(addressOf.option("contact", "sms", "label")), { es: "Mensaje" }]
+    ]);
     expect(languageCoverage(rows, "es", pending).translated).toBe(3);
   });
 });
@@ -359,7 +451,17 @@ describe("the languages", () => {
   });
 
   it("re-exports the controller's language arithmetic rather than keeping a copy", () => {
-    for (const name of ["languageCodeProblem", "languageRenameProblem", "withLanguageAdded", "withLanguageRemoved", "withLanguageLabel", "withLanguageRenamed", "withDefaultLanguage", "defaultAfterRemoval", "effectiveDefaultLocale"] as const) {
+    for (const name of [
+      "languageCodeProblem",
+      "languageRenameProblem",
+      "withLanguageAdded",
+      "withLanguageRemoved",
+      "withLanguageLabel",
+      "withLanguageRenamed",
+      "withDefaultLanguage",
+      "defaultAfterRemoval",
+      "effectiveDefaultLocale"
+    ] as const) {
       expect(model[name]).toBe(languageEdits[name]);
     }
   });
@@ -372,11 +474,18 @@ describe("the text search reads the labels the surface shows", () => {
     const option = rows.find((row) => row.groupId === "options")!;
     expect(option.label).toContain("Option");
     // Without the surface's words the model's own English fields are searched.
-    expect(filterLanguagesRows(rows, { query: "option" }, locales).map((row) => rowKey(row.address))).toContain(rowKey(option.address));
+    expect(filterLanguagesRows(rows, { query: "option" }, locales).map((row) => rowKey(row.address))).toContain(
+      rowKey(option.address)
+    );
     // With them, the hidden English no longer matches and the shown word does.
-    const shown = (row: LanguagesRow): string => (row.groupId === "options" ? `Choix\nValeur ${row.address.path[1]}` : "Texte");
+    const shown = (row: LanguagesRow): string =>
+      row.groupId === "options" ? `Choix\nValeur ${row.address.path[1]}` : "Texte";
     expect(filterLanguagesRows(rows, { query: "option" }, locales, undefined, shown)).toEqual([]);
-    expect(filterLanguagesRows(rows, { query: "valeur" }, locales, undefined, shown).every((row) => row.groupId === "options")).toBe(true);
+    expect(
+      filterLanguagesRows(rows, { query: "valeur" }, locales, undefined, shown).every(
+        (row) => row.groupId === "options"
+      )
+    ).toBe(true);
     expect(filterLanguagesRows(rows, { query: "valeur" }, locales, undefined, shown).length).toBeGreaterThan(0);
   });
 });
@@ -385,7 +494,12 @@ describe("a regional language the form's own base language serves", () => {
   const nameLabel = addressOf.component("name", "label");
   const regional = (translations: Record<string, unknown>) =>
     new BuilderController({
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } },
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+      },
       localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }, { code: "fr-CA" }] },
       translations: translations as never
     });
@@ -420,10 +534,18 @@ describe("a regional language the form's own base language serves", () => {
   });
 
   it("gives way to the cell's own text and to the catalog's primary subtag, which the resolver reads first", () => {
-    const own = rowOf(languagesRows(inputOf(regional({ ...french, "fr-CA": { components: { name: { label: { text: "Nom (CA)", source: "" } } } } }))), nameLabel);
+    const own = rowOf(
+      languagesRows(
+        inputOf(regional({ ...french, "fr-CA": { components: { name: { label: { text: "Nom (CA)", source: "" } } } } }))
+      ),
+      nameLabel
+    );
     expect(own.cells["fr-CA"]).not.toHaveProperty("fallbackText");
     expect(own.cells["fr-CA"]?.text).toBe("Nom (CA)");
-    const page = rowOf(languagesRows(inputOf(regional(french), { catalog: { fr: { components: { name: { label: "Nom (page)" } } } } })), nameLabel);
+    const page = rowOf(
+      languagesRows(inputOf(regional(french), { catalog: { fr: { components: { name: { label: "Nom (page)" } } } } })),
+      nameLabel
+    );
     expect(page.cells["fr-CA"]).toEqual({ stale: false, pageText: "Nom (page)" });
   });
 
@@ -436,4 +558,3 @@ describe("a regional language the form's own base language serves", () => {
     expect(rowOf(languagesRows(inputOf(regional(french))), nameLabel).cells.fr).not.toHaveProperty("fallbackText");
   });
 });
-

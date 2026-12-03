@@ -9,8 +9,17 @@ export type SignalOutcome = "signalled" | "unsupported";
 
 interface SignalStatics {
   signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
-  signalAllAcceptedCredentials?: (options: { rpId: string; userId: string; allAcceptedCredentialIds: string[] }) => Promise<void>;
-  signalCurrentUserDetails?: (options: { rpId: string; userId: string; name: string; displayName: string }) => Promise<void>;
+  signalAllAcceptedCredentials?: (options: {
+    rpId: string;
+    userId: string;
+    allAcceptedCredentialIds: string[];
+  }) => Promise<void>;
+  signalCurrentUserDetails?: (options: {
+    rpId: string;
+    userId: string;
+    name: string;
+    displayName: string;
+  }) => Promise<void>;
 }
 
 function statics(): SignalStatics {
@@ -28,7 +37,11 @@ export async function signalUnknownCredential(options: { rpId: string; credentia
 }
 
 /** The full list of credential ids (base64url) the relying party still accepts for a user (base64url id). */
-export async function signalAllAcceptedCredentials(options: { rpId: string; userId: string; allAcceptedCredentialIds: string[] }): Promise<SignalOutcome> {
+export async function signalAllAcceptedCredentials(options: {
+  rpId: string;
+  userId: string;
+  allAcceptedCredentialIds: string[];
+}): Promise<SignalOutcome> {
   const api = statics();
   if (typeof api.signalAllAcceptedCredentials !== "function") {
     return "unsupported";
@@ -38,7 +51,12 @@ export async function signalAllAcceptedCredentials(options: { rpId: string; user
 }
 
 /** The user's current name and display name, so the provider's labels follow the relying party's. */
-export async function signalCurrentUserDetails(options: { rpId: string; userId: string; name: string; displayName: string }): Promise<SignalOutcome> {
+export async function signalCurrentUserDetails(options: {
+  rpId: string;
+  userId: string;
+  name: string;
+  displayName: string;
+}): Promise<SignalOutcome> {
   const api = statics();
   if (typeof api.signalCurrentUserDetails !== "function") {
     return "unsupported";

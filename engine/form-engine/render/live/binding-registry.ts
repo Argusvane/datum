@@ -55,7 +55,12 @@ function isBinding(value: unknown): value is LiveBinding {
     return false;
   }
   const candidate = value as Partial<LiveBinding>;
-  return typeof candidate.id === "string" && candidate.id.trim() !== "" && candidate.components !== null && typeof candidate.components === "object";
+  return (
+    typeof candidate.id === "string" &&
+    candidate.id.trim() !== "" &&
+    candidate.components !== null &&
+    typeof candidate.components === "object"
+  );
 }
 
 /**
@@ -64,10 +69,19 @@ function isBinding(value: unknown): value is LiveBinding {
  * Something that is not a binding (no id, no components) and a binding under the id `datum` are
  * refused with a console error. Every listener hears one change per call.
  */
-export function registerBinding(input: LiveBinding | readonly LiveBinding[], registration: BindingRegistration = {}): void {
+export function registerBinding(
+  input: LiveBinding | readonly LiveBinding[],
+  registration: BindingRegistration = {}
+): void {
   const list: readonly unknown[] = Array.isArray(input) ? input : [input];
   const { bindings, assets, listeners } = registry();
-  const files = registration !== null && typeof registration === "object" && registration.assets !== null && typeof registration.assets === "object" ? registration.assets : undefined;
+  const files =
+    registration !== null &&
+    typeof registration === "object" &&
+    registration.assets !== null &&
+    typeof registration.assets === "object"
+      ? registration.assets
+      : undefined;
   let changed = false;
   for (const binding of list) {
     if (!isBinding(binding)) {
@@ -75,7 +89,9 @@ export function registerBinding(input: LiveBinding | readonly LiveBinding[], reg
       continue;
     }
     if (binding.id === DATUM_ID) {
-      console.error(`[datum bindings] "${DATUM_ID}" is the Datum binding, which every form has: a binding under that id is not registered.`);
+      console.error(
+        `[datum bindings] "${DATUM_ID}" is the Datum binding, which every form has: a binding under that id is not registered.`
+      );
       continue;
     }
     if (bindings.get(binding.id) !== binding) {

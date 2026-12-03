@@ -52,8 +52,15 @@ export function choicesHtml(panel: InspectorInternals): string {
     .map((choice) => {
       const id = `mode-choice-${choice.id.replace(/[^A-Za-z0-9_-]/g, "-")}`;
       const value = choice.value();
-      const options = choice.choices.map((entry) => `<option value="${esc(entry.value)}"${entry.value === value ? " selected" : ""}>${esc(entry.label)}</option>`).join("");
-      const help = choice.description ? `<p class="mode-choice-help" id="${id}-help">${esc(choice.description)}</p>` : "";
+      const options = choice.choices
+        .map(
+          (entry) =>
+            `<option value="${esc(entry.value)}"${entry.value === value ? " selected" : ""}>${esc(entry.label)}</option>`
+        )
+        .join("");
+      const help = choice.description
+        ? `<p class="mode-choice-help" id="${id}-help">${esc(choice.description)}</p>`
+        : "";
       return `<div class="mode-choice"><label class="mode-choice-label" for="${id}">${esc(choice.label)}</label><select id="${id}" data-mode-choice="${esc(choice.id)}"${
         choice.description ? ` aria-describedby="${id}-help"` : ""
       }>${options}</select>${help}</div>`;
@@ -97,7 +104,9 @@ export function placeFindingFocus(panel: InspectorInternals): void {
     item?.querySelector<HTMLElement>("[data-finding-select]") ?? item?.querySelector<HTMLElement>("[data-finding-fix]");
   const target =
     (same
-      ? ([...same.querySelectorAll<HTMLElement>("[data-finding-fix]")].find((entry) => entry.dataset.fixId === pending.fixId) ?? button(same))
+      ? ([...same.querySelectorAll<HTMLElement>("[data-finding-fix]")].find(
+          (entry) => entry.dataset.fixId === pending.fixId
+        ) ?? button(same))
       : button(items[Math.min(Math.max(pending.index, 0), items.length - 1)])) ??
     panel.root.querySelector<HTMLElement>(".inspector-tab.active") ??
     panel.root.querySelector<HTMLElement>("button, [href], input, select, textarea");
@@ -137,7 +146,10 @@ export function withModeActions(panel: InspectorInternals, body: string): string
     return body;
   }
   const buttons = `<div class="inspector-mode-actions" data-inspector-mode-actions>${panel.modeActionsValue
-    .map((action) => `<button type="button" class="btn" data-inspector-mode-action="${esc(action.id)}">${esc(action.label)}</button>`)
+    .map(
+      (action) =>
+        `<button type="button" class="btn" data-inspector-mode-action="${esc(action.id)}">${esc(action.label)}</button>`
+    )
     .join("")}</div>`;
   const open = '<div class="inspector-about" data-inspector-about>';
   const at = body.indexOf(open);

@@ -33,8 +33,18 @@ function definition(): FormDefinition {
       children: {
         content: [
           { id: "name", type: "text", configuration: { label: "Name" } },
-          { id: "admin_note", type: "text", configuration: { label: "Admin note", required: true }, rules: { visibleWhen: 'host.role = "admin"' } },
-          { id: "region", type: "text", configuration: { label: "Region" }, rules: { value: 'coalesce(host.region, "none")' } }
+          {
+            id: "admin_note",
+            type: "text",
+            configuration: { label: "Admin note", required: true },
+            rules: { visibleWhen: 'host.role = "admin"' }
+          },
+          {
+            id: "region",
+            type: "text",
+            configuration: { label: "Region" },
+            rules: { value: 'coalesce(host.region, "none")' }
+          }
         ]
       }
     }
@@ -93,7 +103,9 @@ describe("<datum-form> hostContext", () => {
     element.hostContext = { role: "user", secret: "ZZHOSTZZ" };
     element.definition = definition();
     const submits: DatumFormSubmitDetail[] = [];
-    element.addEventListener("datum-submit", (event) => submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail));
+    element.addEventListener("datum-submit", (event) =>
+      submits.push((event as CustomEvent<DatumFormSubmitDetail>).detail)
+    );
     document.body.append(element);
     await paintedForm(element);
     const detail = await element.submit();
@@ -108,7 +120,13 @@ describe("<datum-form> hostContext", () => {
     element.definition = definition();
     document.body.append(element);
     const root = await paintedForm(element);
-    element.hostContext = { role: "admin", fn: () => "x", n: Number.NaN, when: new Date(0), list: [1, Number.POSITIVE_INFINITY] } as never;
+    element.hostContext = {
+      role: "admin",
+      fn: () => "x",
+      n: Number.NaN,
+      when: new Date(0),
+      list: [1, Number.POSITIVE_INFINITY]
+    } as never;
     expect(seen.map((detail) => detail.code)).toEqual(["host-context.invalid"]);
     expect(seen[0]!.message).toContain("fn: a function");
     expect(seen[0]!.message).toContain("n: a number JSON cannot carry");
@@ -148,6 +166,8 @@ describe("plainHostContext", () => {
     expect(bounded.context?.["role"]).toBe("admin");
     expect(bounded.problems.length).toBeGreaterThan(0);
     expect(plainHostContext(null)).toEqual({ context: undefined, problems: [] });
-    expect(plainHostContext("admin").problems).toEqual(["hostContext must be a plain object of JSON values, not a string"]);
+    expect(plainHostContext("admin").problems).toEqual([
+      "hostContext must be a plain object of JSON values, not a string"
+    ]);
   });
 });

@@ -30,8 +30,14 @@ async function pdfjsDocument(bytes: Uint8Array) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const { createRequire } = await import("node:module");
   const { dirname, join } = await import("node:path");
-  const standardFontDataUrl = join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, disableFontFace: true, standardFontDataUrl });
+  const standardFontDataUrl =
+    join(dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")), "standard_fonts") + "/";
+  const task = pdfjs.getDocument({
+    data: new Uint8Array(bytes),
+    useSystemFonts: false,
+    disableFontFace: true,
+    standardFontDataUrl
+  });
   return { pdf: await task.promise, pdfjs, task };
 }
 
@@ -59,7 +65,9 @@ describe("template pages as shown (cropped, turned)", () => {
     for (const field of info.fields) {
       const page = await pdf.getPage(field.page!);
       const viewport = page.getViewport({ scale: 1 });
-      const annotation = ((await page.getAnnotations()) as Array<{ fieldName?: string; rect: number[] }>).find((entry) => entry.fieldName === field.name)!;
+      const annotation = ((await page.getAnnotations()) as Array<{ fieldName?: string; rect: number[] }>).find(
+        (entry) => entry.fieldName === field.name
+      )!;
       const expected = shown(viewport, annotation.rect);
       const pageInfo = info.pages[field.page! - 1]!;
       // The ABI's boxes are bottom-up: flipped by the displayed height, they are pdf.js's.
@@ -73,19 +81,46 @@ describe("template pages as shown (cropped, turned)", () => {
 
   it("prints an area where it was drawn on the shown page, turned or cropped, text and fillable field alike", async () => {
     const bytes = await turnedTemplate();
-    const draw: PdfFillArea["draw"] = { kind: "text", fontSize: 10, align: "start", valign: "top", padding: 2, wrap: true, bold: false };
+    const draw: PdfFillArea["draw"] = {
+      kind: "text",
+      fontSize: 10,
+      align: "start",
+      valign: "top",
+      padding: 2,
+      wrap: true,
+      bold: false
+    };
     const areas: PdfFillArea[] = [1, 2, 3, 4].flatMap((page) => [
       { id: `text_${page}`, page, rect: { x: 30, y: 40, width: 150, height: 30 }, value: `Answer ${page}`, draw },
-      { id: `field_${page}`, page, rect: { x: 30, y: 100, width: 120, height: 20 }, value: `Filled ${page}`, draw, field: { name: `Area field ${page}`, required: false, readOnly: false } }
+      {
+        id: `field_${page}`,
+        page,
+        rect: { x: 30, y: 100, width: 120, height: 20 },
+        value: `Filled ${page}`,
+        draw,
+        field: { name: `Area field ${page}`, required: false, readOnly: false }
+      }
     ]);
-    const filled = await fillTemplate(bytes, {}, FILL_OPTIONS, await fonts(), ENV, areas, undefined, undefined, PLAN_THEME);
+    const filled = await fillTemplate(
+      bytes,
+      {},
+      FILL_OPTIONS,
+      await fonts(),
+      ENV,
+      areas,
+      undefined,
+      undefined,
+      PLAN_THEME
+    );
     expect(filled.areas?.map((report) => report.status)).toEqual(areas.map(() => "filled"));
     const { pdf, pdfjs, task } = await pdfjsDocument(filled.bytes);
     for (const pageIndex of [1, 2, 3, 4]) {
       const page = await pdf.getPage(pageIndex);
       const viewport = page.getViewport({ scale: 1 });
       // The text: its first glyph's origin, on the shown page, inside the area's box.
-      const item = (await page.getTextContent()).items.find((entry) => "str" in entry && entry.str.startsWith(`Answer ${pageIndex}`)) as { transform: number[] } | undefined;
+      const item = (await page.getTextContent()).items.find(
+        (entry) => "str" in entry && entry.str.startsWith(`Answer ${pageIndex}`)
+      ) as { transform: number[] } | undefined;
       expect(item, `text on page ${pageIndex}`).toBeDefined();
       const matrix = pdfjs.Util.transform(viewport.transform, item!.transform);
       const [x, y] = [matrix[4]!, matrix[5]!];
@@ -97,7 +132,9 @@ describe("template pages as shown (cropped, turned)", () => {
       expect(Math.abs(matrix[0]!)).toBeGreaterThan(0.5);
       expect(Math.abs(matrix[1]!)).toBeLessThan(0.01);
       // The fillable area's widget: its box is the area's.
-      const widget = ((await page.getAnnotations()) as Array<{ fieldName?: string; rect: number[] }>).find((entry) => entry.fieldName === `Area field ${pageIndex}`)!;
+      const widget = ((await page.getAnnotations()) as Array<{ fieldName?: string; rect: number[] }>).find(
+        (entry) => entry.fieldName === `Area field ${pageIndex}`
+      )!;
       const box = shown(viewport, widget.rect);
       near(box.x, 30);
       near(box.y, 100);

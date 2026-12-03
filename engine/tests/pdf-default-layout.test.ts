@@ -15,7 +15,12 @@ function form(): ComponentNode {
         {
           id: "steps",
           type: "tabs",
-          configuration: { tabs: [{ id: "a", label: "Step A" }, { id: "b", label: "Step B" }] },
+          configuration: {
+            tabs: [
+              { id: "a", label: "Step A" },
+              { id: "b", label: "Step B" }
+            ]
+          },
           children: {
             a: [{ id: "name", type: "text", configuration: { label: "Name" } }],
             b: [
@@ -25,7 +30,10 @@ function form(): ComponentNode {
                 configuration: { columns: "8/4" },
                 children: {
                   column_1: [{ id: "city", type: "text", configuration: {} }],
-                  column_2: [{ id: "zip", type: "text", configuration: {} }, { id: "go", type: "button", configuration: {} }]
+                  column_2: [
+                    { id: "zip", type: "text", configuration: {} },
+                    { id: "go", type: "button", configuration: {} }
+                  ]
                 }
               }
             ]
@@ -70,11 +78,18 @@ describe("deriveDefaultPdfLayout", () => {
     ]);
     expect(body[0]!.configuration).toEqual({ text: "Intake", variant: "h1" });
     expect(body[1]!.configuration).toEqual({ label: "Step A", skipWhenEmpty: true });
-    expect(body[1]!.children!.content).toEqual([{ id: "pdf-name", type: "pdf-field", configuration: { componentId: "name" } }]);
+    expect(body[1]!.children!.content).toEqual([
+      { id: "pdf-name", type: "pdf-field", configuration: { componentId: "name" } }
+    ]);
 
     const table = body[2]!.children!.content![0]!;
-    expect(table).toMatchObject({ type: "pdf-table", configuration: { rows: 1, columns: 2, header: false, borders: "none" } });
-    expect(table.children!.r1c1).toEqual([{ id: "pdf-city", type: "pdf-field", configuration: { componentId: "city" } }]);
+    expect(table).toMatchObject({
+      type: "pdf-table",
+      configuration: { rows: 1, columns: 2, header: false, borders: "none" }
+    });
+    expect(table.children!.r1c1).toEqual([
+      { id: "pdf-city", type: "pdf-field", configuration: { componentId: "city" } }
+    ]);
     // The button in the second column is gone.
     expect(table.children!.r1c2).toEqual([{ id: "pdf-zip", type: "pdf-field", configuration: { componentId: "zip" } }]);
 
@@ -82,7 +97,10 @@ describe("deriveDefaultPdfLayout", () => {
     const footer = layout.root.children!.footer![0]!;
     expect(footer).toMatchObject({ type: "pdf-table", configuration: { rows: 1, columns: 2, borders: "none" } });
     expect(footer.children!.r1c1![0]).toMatchObject({ type: "pdf-text", configuration: { variant: "muted" } });
-    expect(footer.children!.r1c2![0]).toMatchObject({ type: "pdf-text", configuration: { text: "Page {{page}} of {{pages}}", align: "end" } });
+    expect(footer.children!.r1c2![0]).toMatchObject({
+      type: "pdf-text",
+      configuration: { text: "Page {{page}} of {{pages}}", align: "end" }
+    });
   });
 
   it("words the form's own texts for the language asked for, from the places the form keeps them", () => {
@@ -101,7 +119,10 @@ describe("deriveDefaultPdfLayout", () => {
     expect(layout.name).toBe("Admission");
     expect(body[0]!.configuration).toMatchObject({ text: "Admission" });
     // A tab's caption is the container's, by the tab's id; the other tab has no translation and keeps its string.
-    expect(body.slice(1, 3).map((node) => (node.configuration as { label: string }).label)).toEqual(["Étape A", "Step B"]);
+    expect(body.slice(1, 3).map((node) => (node.configuration as { label: string }).label)).toEqual([
+      "Étape A",
+      "Step B"
+    ]);
     // No locale asked for: the strings as authored.
     expect(deriveDefaultPdfLayout(form(), { translations }).name).toBe("Intake");
   });
@@ -130,7 +151,9 @@ describe("deriveDefaultPdfLayout", () => {
     // The body's containers; the running footer's own table always prints.
     layout.root.children!.body!.forEach(walk);
     expect(containers.map((node) => node.id)).toEqual(["sec-steps-a", "sec-steps-b", "tbl-grid"]);
-    expect(containers.every((node) => (node.configuration as { skipWhenEmpty?: boolean }).skipWhenEmpty === true)).toBe(true);
+    expect(containers.every((node) => (node.configuration as { skipWhenEmpty?: boolean }).skipWhenEmpty === true)).toBe(
+      true
+    );
   });
 
   it("is deterministic and keeps ids unique when the form repeats a name", () => {
@@ -156,7 +179,12 @@ describe("deriveDefaultPdfLayout — a data grid", () => {
     type: "dataGrid",
     configuration: { label: "Lines", layout: "stacked" },
     collection: { collectionPath: "items" },
-    children: { content: [{ id: "sku", type: "text", configuration: { label: "SKU" } }, { id: "remove", type: "button", configuration: {} }] }
+    children: {
+      content: [
+        { id: "sku", type: "text", configuration: { label: "SKU" } },
+        { id: "remove", type: "button", configuration: {} }
+      ]
+    }
   });
   const around = (child: ComponentNode): ComponentNode => ({
     id: "root",
@@ -180,12 +208,19 @@ describe("deriveDefaultPdfLayout — a data grid", () => {
       id: "wrap",
       type: "fieldset",
       configuration: { label: "Order" },
-      children: { content: [grid(), { id: "none", type: "dataGrid", configuration: {}, collection: { collectionPath: "none" } }] }
+      children: {
+        content: [grid(), { id: "none", type: "dataGrid", configuration: {}, collection: { collectionPath: "none" } }]
+      }
     };
     const layout = deriveDefaultPdfLayout(around(inside), { noFooter: true });
     const section = layout.root.children!.body![1]!;
     expect(section.type).toBe("pdf-section");
-    expect(section.children!.content!.map((node) => [node.type, (node.configuration as { componentId?: string }).componentId])).toEqual([
+    expect(
+      section.children!.content!.map((node) => [
+        node.type,
+        (node.configuration as { componentId?: string }).componentId
+      ])
+    ).toEqual([
       ["pdf-field", "lines"],
       ["pdf-field", "none"]
     ]);

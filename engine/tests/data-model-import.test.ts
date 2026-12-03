@@ -38,7 +38,7 @@ describe("reading a JSON sample", () => {
     odd: [1, "two"],
     scan: { storage: "base64", name: "scan.pdf", type: "application/pdf", size: 10, data: "" },
     "first name": "Ada",
-    "first_name": "A."
+    first_name: "A."
   };
 
   it("reads the kind and format each value shows", () => {
@@ -101,14 +101,20 @@ describe("reading a JSON sample", () => {
   });
 
   it("does the same for a schema's properties", () => {
-    const model = dataModelFromJsonSchema({ type: "object", properties: { "first name": { type: "string" }, first_name: { type: "number" } } });
+    const model = dataModelFromJsonSchema({
+      type: "object",
+      properties: { "first name": { type: "string" }, first_name: { type: "number" } }
+    });
     expect(at(model, "first_name")).toMatchObject({ kind: "number" });
     expect(at(model, "first_name")!.sourceKey).toBeUndefined();
     expect(at(model, "first_name_2")).toMatchObject({ kind: "string", sourceKey: "first name" });
   });
 
   it("wants only agreeing formats, and ignores empty values when they agree", () => {
-    const model = dataModelFromSample({ list: [{ when: "2026-01-01" }, { when: "" }, { when: "2026-02-02" }], mixed: [{ at: "2026-01-01" }, { at: "soon" }] });
+    const model = dataModelFromSample({
+      list: [{ when: "2026-01-01" }, { when: "" }, { when: "2026-02-02" }],
+      mixed: [{ at: "2026-01-01" }, { at: "soon" }]
+    });
     expect(at(model, "list[].when")!.format).toBe("date");
     expect(at(model, "mixed[].at")!.format).toBeUndefined();
   });
@@ -128,13 +134,23 @@ describe("reading a JSON Schema", () => {
     properties: {
       name: { type: "string", title: "Full name", minLength: 2, maxLength: 60, pattern: "^[A-Za-z ]+$" },
       status: { enum: ["new", "in_progress", "done"] },
-      priority: { oneOf: [{ const: 1, title: "Low" }, { const: 2, title: "High" }] },
+      priority: {
+        oneOf: [
+          { const: 1, title: "Low" },
+          { const: 2, title: "High" }
+        ]
+      },
       nickname: { type: ["string", "null"] },
       maybe: { anyOf: [{ type: "integer", minimum: 1, maximum: 9 }, { type: "null" }] },
       born: { type: "string", format: "date" },
       home: { $ref: "#/$defs/address" },
       work: { $ref: "#/$defs/address", description: "Where you work" },
-      both: { allOf: [{ type: "object", properties: { a: { type: "string" } }, required: ["a"] }, { properties: { b: { type: "boolean" } } }] },
+      both: {
+        allOf: [
+          { type: "object", properties: { a: { type: "string" } }, required: ["a"] },
+          { properties: { b: { type: "boolean" } } }
+        ]
+      },
       tags: { type: "array", items: { enum: ["red", "blue"] }, minItems: 1 },
       node: { $ref: "#/$defs/tree" },
       scan: { type: "string", contentEncoding: "base64" },
@@ -145,9 +161,21 @@ describe("reading a JSON Schema", () => {
       "first name": { type: "string" }
     },
     $defs: {
-      address: { type: "object", properties: { street: { type: "string" }, city: { type: "string" } }, required: ["city"] },
+      address: {
+        type: "object",
+        properties: { street: { type: "string" }, city: { type: "string" } },
+        required: ["city"]
+      },
       tree: { type: "object", properties: { label: { type: "string" }, child: { $ref: "#/$defs/tree" } } },
-      attachment: { type: "object", properties: { storage: { type: "string" }, name: { type: "string" }, type: { type: "string" }, size: { type: "number" } } }
+      attachment: {
+        type: "object",
+        properties: {
+          storage: { type: "string" },
+          name: { type: "string" },
+          type: { type: "string" },
+          size: { type: "number" }
+        }
+      }
     }
   };
 
@@ -155,7 +183,14 @@ describe("reading a JSON Schema", () => {
     const model = dataModelFromJsonSchema(schema);
     expect(model.source).toBe("schema");
     expect(model.title).toBe("Applicant");
-    expect(at(model, "name")).toMatchObject({ kind: "string", required: true, label: "Full name", minLength: 2, maxLength: 60, pattern: "[A-Za-z ]+" });
+    expect(at(model, "name")).toMatchObject({
+      kind: "string",
+      required: true,
+      label: "Full name",
+      minLength: 2,
+      maxLength: 60,
+      pattern: "[A-Za-z ]+"
+    });
     expect(at(model, "nickname")).toMatchObject({ kind: "string", nullable: true });
     expect(at(model, "maybe")).toMatchObject({ kind: "integer", nullable: true, minimum: 1, maximum: 9 });
     expect(at(model, "born")).toMatchObject({ kind: "string", format: "date" });
@@ -164,9 +199,23 @@ describe("reading a JSON Schema", () => {
 
   it("reads choices from enum and from a oneOf of consts, titles as labels", () => {
     const model = dataModelFromJsonSchema(schema);
-    expect(at(model, "status")).toMatchObject({ kind: "string", required: true, options: [{ value: "new" }, { value: "in_progress" }, { value: "done" }] });
-    expect(at(model, "priority")).toMatchObject({ kind: "integer", options: [{ value: "1", label: "Low" }, { value: "2", label: "High" }] });
-    expect(at(model, "tags")).toMatchObject({ kind: "array", minItems: 1, items: { kind: "string", options: [{ value: "red" }, { value: "blue" }] } });
+    expect(at(model, "status")).toMatchObject({
+      kind: "string",
+      required: true,
+      options: [{ value: "new" }, { value: "in_progress" }, { value: "done" }]
+    });
+    expect(at(model, "priority")).toMatchObject({
+      kind: "integer",
+      options: [
+        { value: "1", label: "Low" },
+        { value: "2", label: "High" }
+      ]
+    });
+    expect(at(model, "tags")).toMatchObject({
+      kind: "array",
+      minItems: 1,
+      items: { kind: "string", options: [{ value: "red" }, { value: "blue" }] }
+    });
   });
 
   it("follows local references with their siblings, folds allOf, and stops at a cycle", () => {
@@ -187,7 +236,9 @@ describe("reading a JSON Schema", () => {
     expect(at(model, "attachment")).toMatchObject({ kind: "file" });
     expect(at(model, "point")!.notes?.[0]?.code).toBe("tuple");
     expect(at(model, "first_name")).toMatchObject({ sourceKey: "first name" });
-    expect(model.notes).toEqual([{ code: "ignored-keywords", level: "info", message: "Not read, as a form has nothing to hold them: not." }]);
+    expect(model.notes).toEqual([
+      { code: "ignored-keywords", level: "info", message: "Not read, as a form has nothing to hold them: not." }
+    ]);
   });
 
   it("refuses a schema that is not an object at the top", () => {
@@ -251,7 +302,10 @@ describe("reading pasted text", () => {
       expect(broken.column).toBeGreaterThanOrEqual(1);
     }
     expect(readDataModelInput("[1]")).toMatchObject({ ok: false, error: expect.stringMatching(/object at the top/) });
-    expect(readDataModelInput(" ".repeat(MAX_DATA_MODEL_INPUT + 1) + "{}")).toMatchObject({ ok: false, error: expect.stringMatching(/MB is read/) });
+    expect(readDataModelInput(" ".repeat(MAX_DATA_MODEL_INPUT + 1) + "{}")).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/MB is read/)
+    });
   });
 
   it("words its read failures in the builder's catalog, English when the catalog says nothing", () => {
@@ -259,8 +313,15 @@ describe("reading pasted text", () => {
     words.locale = "fr";
     words.catalog = { fr: { "dataModel.input.notJson": "Ce n'est pas du JSON valide : {message}" } };
     const broken = readDataModelInput('{\n  "a": 1,\n  "b": \n}', "auto", words);
-    expect(broken).toMatchObject({ ok: false, line: 4, error: expect.stringMatching(/^Ce n'est pas du JSON valide : /) });
-    expect(readDataModelInput("[1]", "auto", words)).toMatchObject({ ok: false, error: expect.stringMatching(/object at the top/) });
+    expect(broken).toMatchObject({
+      ok: false,
+      line: 4,
+      error: expect.stringMatching(/^Ce n'est pas du JSON valide : /)
+    });
+    expect(readDataModelInput("[1]", "auto", words)).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/object at the top/)
+    });
   });
 
   it("finds where JSON stops being JSON whatever the engine's message says", () => {

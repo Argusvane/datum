@@ -10,7 +10,13 @@ const file = (meta: object, html = "<form></form>") => `<!-- datum-reference\n${
 describe("reference files", () => {
   it("parses the leading comment and keeps the markup", async () => {
     const { parseReference } = await mod();
-    const parsed = parseReference(file({ source: "a template", components: [{ id: "a", type: "text", configuration: {} }], root: "form" }, "<form><input></form>"), "c1");
+    const parsed = parseReference(
+      file(
+        { source: "a template", components: [{ id: "a", type: "text", configuration: {} }], root: "form" },
+        "<form><input></form>"
+      ),
+      "c1"
+    );
     expect(parsed.problems).toEqual([]);
     expect(parsed.meta.root).toBe("form");
     expect(parsed.html).toBe("<form><input></form>");
@@ -22,8 +28,15 @@ describe("reference files", () => {
     expect(parseReference("<!-- datum-reference { nope -->", "x").problems[0]).toMatch(/not JSON/);
     expect(parseReference(file({ components: [] }), "x").problems.join()).toMatch(/"source" is required/);
     expect(parseReference(file({ source: "s" }), "x").problems.join()).toMatch(/components/);
-    expect(parseReference(file({ source: "s", components: [], ignoreText: [{ match: "a" }] }), "x").problems.join()).toMatch(/reason/);
-    expect(parseReference(file({ source: "s", components: [], ignoreBoxes: [{ match: "(", reason: "r" }] }), "x").problems.join()).toMatch(/not a regular expression/);
+    expect(
+      parseReference(file({ source: "s", components: [], ignoreText: [{ match: "a" }] }), "x").problems.join()
+    ).toMatch(/reason/);
+    expect(
+      parseReference(
+        file({ source: "s", components: [], ignoreBoxes: [{ match: "(", reason: "r" }] }),
+        "x"
+      ).problems.join()
+    ).toMatch(/not a regular expression/);
   });
 
   it("wraps a component list as a form definition", async () => {

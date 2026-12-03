@@ -82,7 +82,13 @@ const JOURNEY: Journey = {
   texts: { continue: "Next", back: "Previous" },
   pages: [
     { id: "who", components: ["email", "name"] },
-    { id: "place", title: "Where you live", description: "Your home address", components: ["where"], texts: { continue: "Save and continue" } },
+    {
+      id: "place",
+      title: "Where you live",
+      description: "Your home address",
+      components: ["where"],
+      texts: { continue: "Save and continue" }
+    },
     { id: "done", components: ["send"] }
   ]
 };
@@ -91,7 +97,9 @@ const JOURNEY: Journey = {
 const FRENCH: FormTranslations = {
   fr: {
     components: { name: { label: { text: "Votre nom", source: sourceHash("Your name") } } },
-    journeys: { apply: { pages: { place: { title: { text: "Où vous habitez", source: sourceHash("Where you live") } } } } }
+    journeys: {
+      apply: { pages: { place: { title: { text: "Où vous habitez", source: sourceHash("Where you live") } } } }
+    }
   }
 };
 
@@ -122,7 +130,12 @@ function view(pageId: string, overrides: Partial<JourneyView> = {}): JourneyView
 }
 
 async function models() {
-  const output = await buildRenderOutput({ mode: "interactive", root: form(), state: new FormStateStore("en").snapshot(), resolver });
+  const output = await buildRenderOutput({
+    mode: "interactive",
+    root: form(),
+    state: new FormStateStore("en").snapshot(),
+    resolver
+  });
   return output.components;
 }
 
@@ -158,16 +171,36 @@ describe("journeyPageComponents", () => {
     const postcode = page.find((model) => model.id === "postcode");
     expect(postcode).toMatchObject({ parentId: "root", slotId: "content", depth: 1, containerPath: [] });
     // The models it was handed are left as they were.
-    expect(all.find((model) => model.id === "postcode")).toMatchObject({ parentId: "where", slotId: "column_2", depth: 2 });
+    expect(all.find((model) => model.id === "postcode")).toMatchObject({
+      parentId: "where",
+      slotId: "column_2",
+      depth: 2
+    });
   });
 
   it("draws a component once when the page lists it twice, or lists it beside a container holding it", async () => {
     const all = await models();
-    expect(journeyPageComponents(all, { members: ["name", "name"] }).map((model) => model.id)).toEqual(["root", "name"]);
-    expect(journeyPageComponents(all, { members: ["you", "name"] }).map((model) => model.id)).toEqual(["root", "you", "name", "email"]);
-    expect(journeyPageComponents(all, { members: ["name", "you"] }).map((model) => model.id)).toEqual(["root", "name", "you", "email"]);
+    expect(journeyPageComponents(all, { members: ["name", "name"] }).map((model) => model.id)).toEqual([
+      "root",
+      "name"
+    ]);
+    expect(journeyPageComponents(all, { members: ["you", "name"] }).map((model) => model.id)).toEqual([
+      "root",
+      "you",
+      "name",
+      "email"
+    ]);
+    expect(journeyPageComponents(all, { members: ["name", "you"] }).map((model) => model.id)).toEqual([
+      "root",
+      "name",
+      "you",
+      "email"
+    ]);
     // An id the form does not have is passed over.
-    expect(journeyPageComponents(all, { members: ["nope", "email"] }).map((model) => model.id)).toEqual(["root", "email"]);
+    expect(journeyPageComponents(all, { members: ["nope", "email"] }).map((model) => model.id)).toEqual([
+      "root",
+      "email"
+    ]);
   });
 
   it("files the page under content when the root declares no slot", () => {
@@ -183,7 +216,13 @@ describe("journeyPageComponents", () => {
 
 describe("journeyPageComponentIds", () => {
   it("is the root, the page's components and everything under them", () => {
-    expect([...journeyPageComponentIds(form(), ["where", "email"])].sort()).toEqual(["city", "email", "postcode", "root", "where"]);
+    expect([...journeyPageComponentIds(form(), ["where", "email"])].sort()).toEqual([
+      "city",
+      "email",
+      "postcode",
+      "root",
+      "where"
+    ]);
     expect([...journeyPageComponentIds(form(), ["missing"])]).toEqual(["root"]);
   });
 });
@@ -214,24 +253,44 @@ describe("buildJourneyMeta", () => {
       fr: {
         journeys: {
           apply: {
-            texts: { continue: { text: "Suivant", source: sourceHash("Next") }, back: { text: "Précédent", source: sourceHash("Previous") } },
-            pages: { place: { texts: { continue: { text: "Enregistrer et continuer", source: sourceHash("Save and continue") } } } }
+            texts: {
+              continue: { text: "Suivant", source: sourceHash("Next") },
+              back: { text: "Précédent", source: sourceHash("Previous") }
+            },
+            pages: {
+              place: {
+                texts: { continue: { text: "Enregistrer et continuer", source: sourceHash("Save and continue") } }
+              }
+            }
           }
         }
       }
     };
-    expect(buildJourneyMeta(form(), view("place"), { locale: "fr", translations }).texts).toEqual({ continue: "Enregistrer et continuer", back: "Précédent" });
-    expect(buildJourneyMeta(form(), view("who"), { locale: "fr", translations }).texts).toEqual({ continue: "Suivant", back: "Précédent" });
+    expect(buildJourneyMeta(form(), view("place"), { locale: "fr", translations }).texts).toEqual({
+      continue: "Enregistrer et continuer",
+      back: "Précédent"
+    });
+    expect(buildJourneyMeta(form(), view("who"), { locale: "fr", translations }).texts).toEqual({
+      continue: "Suivant",
+      back: "Précédent"
+    });
     // The host's catalog wins over the map; the default language reads as written.
     const catalog = { fr: { journeys: { apply: { texts: { back: "Retour (hôte)" } } } } };
-    expect(buildJourneyMeta(form(), view("who"), { locale: "fr", translations, translationCatalog: catalog }).texts).toEqual({ continue: "Suivant", back: "Retour (hôte)" });
-    expect(buildJourneyMeta(form(), view("who"), { locale: "en", translations }).texts).toEqual({ continue: "Next", back: "Previous" });
+    expect(
+      buildJourneyMeta(form(), view("who"), { locale: "fr", translations, translationCatalog: catalog }).texts
+    ).toEqual({ continue: "Suivant", back: "Retour (hôte)" });
+    expect(buildJourneyMeta(form(), view("who"), { locale: "en", translations }).texts).toEqual({
+      continue: "Next",
+      back: "Previous"
+    });
   });
 
   it("heads a page without a title with its first component's label, the first that shows", () => {
     expect(buildJourneyMeta(form(), view("who"), { locale: "en" }).title).toBe("Email");
     const hidden = new Map<string, EffectiveNodeState>([["email", { visible: false } as EffectiveNodeState]]);
-    expect(buildJourneyMeta(form(), view("who"), { locale: "fr", translations: FRENCH, effectiveStates: hidden }).title).toBe("Votre nom");
+    expect(
+      buildJourneyMeta(form(), view("who"), { locale: "fr", translations: FRENCH, effectiveStates: hidden }).title
+    ).toBe("Votre nom");
     // Nothing labelled at all: no heading, never the page's id.
     expect(buildJourneyMeta(form(), view("who", { members: ["intro"] }), { locale: "en" }).title).toBe("");
   });
@@ -244,8 +303,19 @@ describe("buildJourneyMeta", () => {
       children: {
         content: [
           { id: "income", type: "number", configuration: { label: "Annual income" } },
-          { id: "inherits", type: "number", configuration: { label: "Annual income", presentation: { kind: "worked-out", to: "income", inheritsLabel: true } } },
-          { id: "own", type: "number", configuration: { label: "Total", presentation: { kind: "worked-out", to: "income" } } }
+          {
+            id: "inherits",
+            type: "number",
+            configuration: {
+              label: "Annual income",
+              presentation: { kind: "worked-out", to: "income", inheritsLabel: true }
+            }
+          },
+          {
+            id: "own",
+            type: "number",
+            configuration: { label: "Total", presentation: { kind: "worked-out", to: "income" } }
+          }
         ]
       }
     };
@@ -257,23 +327,36 @@ describe("buildJourneyMeta", () => {
         }
       }
     };
-    const titled = (member: string): string => buildJourneyMeta(root, view("who", { members: [member] }), { locale: "fr", translations }).title;
+    const titled = (member: string): string =>
+      buildJourneyMeta(root, view("who", { members: [member] }), { locale: "fr", translations }).title;
     // The copy that took the target's label is worded as the target is; the copy's own label at its own id.
     expect(titled("inherits")).toBe("Revenu annuel");
     expect(titled("own")).toBe("Total (copie)");
     expect(titled("income")).toBe("Revenu annuel");
-    expect(buildJourneyMeta(root, view("who", { members: ["inherits"] }), { locale: "en", translations }).title).toBe("Annual income");
+    expect(buildJourneyMeta(root, view("who", { members: ["inherits"] }), { locale: "en", translations }).title).toBe(
+      "Annual income"
+    );
   });
 
   it("lays the page's texts over the journey's", () => {
-    expect(buildJourneyMeta(form(), view("place"), { locale: "en" }).texts).toEqual({ continue: "Save and continue", back: "Previous" });
-    expect(buildJourneyMeta(form(), view("who"), { locale: "en" }).texts).toEqual({ continue: "Next", back: "Previous" });
+    expect(buildJourneyMeta(form(), view("place"), { locale: "en" }).texts).toEqual({
+      continue: "Save and continue",
+      back: "Previous"
+    });
+    expect(buildJourneyMeta(form(), view("who"), { locale: "en" }).texts).toEqual({
+      continue: "Next",
+      back: "Previous"
+    });
     const { texts: _texts, ...plain } = JOURNEY;
     expect(buildJourneyMeta(form(), view("who", { journey: plain }), { locale: "en" }).texts).toBeUndefined();
   });
 
   it("knows a page that brings its own submit or download button, one that shows", () => {
-    expect(buildJourneyMeta(form(), view("done"), { locale: "en" })).toMatchObject({ final: true, hasOwnSubmit: true, backPageId: "place" });
+    expect(buildJourneyMeta(form(), view("done"), { locale: "en" })).toMatchObject({
+      final: true,
+      hasOwnSubmit: true,
+      backPageId: "place"
+    });
     const hidden = new Map<string, EffectiveNodeState>([["send", { visible: false } as EffectiveNodeState]]);
     expect(buildJourneyMeta(form(), view("done"), { locale: "en", effectiveStates: hidden }).hasOwnSubmit).toBe(false);
     const download = form();
@@ -292,8 +375,12 @@ describe("buildJourneyMeta", () => {
 
   it("passes the page heading setting through: hidden only when said, anything else shown", () => {
     expect(buildJourneyMeta(form(), view("who"), { locale: "en" }).heading).toBe("shown");
-    expect(buildJourneyMeta(form(), view("who", { journey: { ...JOURNEY, heading: "hidden" } }), { locale: "en" }).heading).toBe("hidden");
-    expect(buildJourneyMeta(form(), view("who", { journey: { ...JOURNEY, heading: "shown" } }), { locale: "en" }).heading).toBe("shown");
+    expect(
+      buildJourneyMeta(form(), view("who", { journey: { ...JOURNEY, heading: "hidden" } }), { locale: "en" }).heading
+    ).toBe("hidden");
+    expect(
+      buildJourneyMeta(form(), view("who", { journey: { ...JOURNEY, heading: "shown" } }), { locale: "en" }).heading
+    ).toBe("shown");
     const odd = { ...JOURNEY, heading: "none" } as unknown as Journey;
     expect(buildJourneyMeta(form(), view("who", { journey: odd }), { locale: "en" }).heading).toBe("shown");
   });
@@ -362,7 +449,8 @@ async function livePage(runtime: FormRuntime): Promise<{ page: RenderComponentMo
   return { page, html: await drawn(runtime) };
 }
 
-const placed = (models: readonly RenderComponentModel[]) => models.map((model) => [model.id, model.parentId, model.slotId, model.depth, model.containerPath]);
+const placed = (models: readonly RenderComponentModel[]) =>
+  models.map((model) => [model.id, model.parentId, model.slotId, model.depth, model.containerPath]);
 
 describe("journey pages with nodes of their own", () => {
   it("grafts a reference in an own layout: the form component it names, in the placeholder's parent and slot, at its depth, inside its layouts", async () => {
@@ -380,8 +468,8 @@ describe("journey pages with nodes of their own", () => {
     // The form's fields keep their own value paths and draw inside the own columns layout.
     expect(page.find((model) => model.id === "email")?.valuePath).toBe("email");
     const at = (marker: string): number => html.indexOf(marker);
-    expect(at('datum-form__layout--grid')).toBeGreaterThan(-1);
-    expect(at('datum-form__layout--grid')).toBeLessThan(at('data-component-id="email"'));
+    expect(at("datum-form__layout--grid")).toBeGreaterThan(-1);
+    expect(at("datum-form__layout--grid")).toBeLessThan(at('data-component-id="email"'));
     expect(at('data-component-id="email"')).toBeLessThan(at('data-component-id="name"'));
     expect(at('data-component-id="name"')).toBeLessThan(at("We only use your email"));
     expect(html).not.toContain("journey-field");
@@ -391,9 +479,21 @@ describe("journey pages with nodes of their own", () => {
   it("draws a referenced component once, whether a member or an earlier reference drew it first", async () => {
     const twice = presentationForm();
     const variant = twice.journey!.journeys![1]!;
-    variant.pages[0]!.components = ["name", ...variant.pages[0]!.components!, { type: "journey-field", configuration: { componentId: "money" } }];
+    variant.pages[0]!.components = [
+      "name",
+      ...variant.pages[0]!.components!,
+      { type: "journey-field", configuration: { componentId: "money" } }
+    ];
     const { page } = await livePage(presentationRuntime("public", twice));
-    expect(page.map((model) => model.id)).toEqual(["form", "name", "contact", "email", "public_note", "money", "annual_income"]);
+    expect(page.map((model) => model.id)).toEqual([
+      "form",
+      "name",
+      "contact",
+      "email",
+      "public_note",
+      "money",
+      "annual_income"
+    ]);
     expect(placed(page).slice(-2)).toEqual([
       ["money", "form", "content", 1, []],
       ["annual_income", "money", "content", 2, []]
@@ -403,7 +503,13 @@ describe("journey pages with nodes of their own", () => {
   it("the page's component ids hold what the graft draws, in its order", () => {
     const runtime = presentationRuntime("public");
     const combined = runtime.journeyRenderRoot()!;
-    expect([...journeyPageComponentIds(combined.root, ["contact", "public_note"])]).toEqual(["form", "contact", "email", "name", "public_note"]);
+    expect([...journeyPageComponentIds(combined.root, ["contact", "public_note"])]).toEqual([
+      "form",
+      "contact",
+      "email",
+      "name",
+      "public_note"
+    ]);
   });
 
   it("binds an alias to the form field it fills: the field's value, written at its path, under the alias's own label, help and Required marker", async () => {
@@ -416,21 +522,40 @@ describe("journey pages with nodes of their own", () => {
     runtime.setValue("email", "ada@example.org");
     const { page, html } = await livePage(runtime);
     const alias = page.find((model) => model.id === "work_email")!;
-    expect(alias).toMatchObject({ valuePath: "email", value: "ada@example.org", label: "Work email", description: "The address you check at work", readOnly: false });
+    expect(alias).toMatchObject({
+      valuePath: "email",
+      value: "ada@example.org",
+      label: "Work email",
+      description: "The address you check at work",
+      readOnly: false
+    });
     // Its own Required, though the form field is optional here.
     expect(alias.accessibility.required).toBe(true);
     expect(html).toContain('data-component-id="work_email" data-value-path="email"');
-    expect(html).toContain('<span id="work_email__label" class="datum-form__label">Work email <span class="datum-form__required" aria-hidden="true">*</span></span>');
-    expect(html).toContain('<span class="datum-form__description" id="work_email__description">The address you check at work</span>');
+    expect(html).toContain(
+      '<span id="work_email__label" class="datum-form__label">Work email <span class="datum-form__required" aria-hidden="true">*</span></span>'
+    );
+    expect(html).toContain(
+      '<span class="datum-form__description" id="work_email__description">The address you check at work</span>'
+    );
     expect(html).toContain('aria-describedby="work_email__description" aria-required="true"');
     expect(html).not.toContain('data-component-id="email"');
   });
 
   it("gives an alias the form field's hidden, disabled and read-only state, asked by the alias's own id", async () => {
     const locked = presentationForm();
-    locked.root.children!.content![0]!.configuration = { label: "Email", required: true, readOnly: true, disabled: true };
+    locked.root.children!.content![0]!.configuration = {
+      label: "Email",
+      required: true,
+      readOnly: true,
+      disabled: true
+    };
     const { page } = await livePage(presentationRuntime("apply", locked));
-    expect(page.find((model) => model.id === "work_email")).toMatchObject({ readOnly: true, disabled: true, visible: true });
+    expect(page.find((model) => model.id === "work_email")).toMatchObject({
+      readOnly: true,
+      disabled: true,
+      visible: true
+    });
 
     // A page of the alias alone would be skipped with its field hidden (it has nothing to show):
     // this one has a paragraph of its own too.
@@ -454,19 +579,36 @@ describe("journey pages with nodes of their own", () => {
     runtime.setValue("@apply.m2", 2500);
     const { page, html } = await livePage(runtime);
     const copy = page.find((model) => model.id === "income_total")!;
-    expect(copy).toMatchObject({ type: "number", valuePath: "annual_income", value: 3500, label: "Annual income", readOnly: true, workedOut: true });
+    expect(copy).toMatchObject({
+      type: "number",
+      valuePath: "annual_income",
+      value: 3500,
+      label: "Annual income",
+      readOnly: true,
+      workedOut: true
+    });
     expect(copy.accessibility.ariaDescribedBy).toEqual(["income_total__worked-out"]);
     // An own field of the page is stored at its `@` key, and says so to the control that writes it.
-    expect(page.find((model) => model.id === "m1")).toMatchObject({ valuePath: "@apply.m1", value: 1000, readOnly: false });
+    expect(page.find((model) => model.id === "m1")).toMatchObject({
+      valuePath: "@apply.m1",
+      value: 1000,
+      readOnly: false
+    });
     expect(html).toContain('data-component-id="m1" data-value-path="@apply.m1"');
     expect(html).toMatch(/data-component-id="income_total" data-value-path="annual_income"[^>]*data-readonly/);
     // The binding draws the worked-out line as its own element, under the id the control is described by.
-    expect(html).toContain('<span class="datum-form__description datum-form__worked-out" data-worked-out="" id="income_total__worked-out">Worked out from your answers</span>');
+    expect(html).toContain(
+      '<span class="datum-form__description datum-form__worked-out" data-worked-out="" id="income_total__worked-out">Worked out from your answers</span>'
+    );
     expect(html).toContain('aria-describedby="income_total__worked-out"');
     // Worded by the page's texts like its neighbours.
     const output = await buildRuntimeRenderOutput(runtime, "interactive");
     unmountAll();
-    const reworded = await drawDatum(definitionOf([]), {}, { runtime, texts: { workedOut: "Added up for you" }, extraFeatures: [createJourneyPageFeature()] });
+    const reworded = await drawDatum(
+      definitionOf([]),
+      {},
+      { runtime, texts: { workedOut: "Added up for you" }, extraFeatures: [createJourneyPageFeature()] }
+    );
     expect(bodyHtml(reworded)).toContain(">Added up for you</span>");
   });
 
@@ -475,7 +617,12 @@ describe("journey pages with nodes of their own", () => {
       const total = journey.pages[1]!.components![3] as { configuration: Record<string, unknown> };
       delete total.configuration.label;
     });
-    unlabelled.root.children!.content![2]!.children!.content![0]!.configuration = { label: "Yearly income", required: true, readOnly: false, description: "Before tax" };
+    unlabelled.root.children!.content![2]!.children!.content![0]!.configuration = {
+      label: "Yearly income",
+      required: true,
+      readOnly: false,
+      description: "Before tax"
+    };
     const runtime = presentationRuntime("apply", unlabelled);
     runtime.setValue("email", "ada@example.org");
     await runtime.nextPage();
@@ -494,15 +641,25 @@ describe("journey pages with nodes of their own", () => {
   it("finds a submit button of the presentation's own, or one a reference in its layout names, and draws no Submit beside it", async () => {
     const own = presentationForm();
     const variant = own.journey!.journeys![1]!;
-    variant.pages[0]!.components!.push({ id: "send_public", type: "button", configuration: { label: "Send", action: "submit" } });
+    variant.pages[0]!.components!.push({
+      id: "send_public",
+      type: "button",
+      configuration: { label: "Send", action: "submit" }
+    });
     const ownRun = presentationRuntime("public", own);
     const ownOutput = await buildRuntimeRenderOutput(ownRun, "interactive");
     expect(ownOutput.meta.journey).toMatchObject({ final: true, hasOwnSubmit: true, backPageId: undefined });
     expect(await drawn(ownRun)).not.toContain("datum-form__journey-submit");
 
     const referenced = presentationForm();
-    referenced.root.children!.content!.push({ id: "send", type: "button", configuration: { label: "Send", action: "submit" } });
-    const layout = referenced.journey!.journeys![1]!.pages[0]!.components![0] as unknown as { children: { content: unknown[] } };
+    referenced.root.children!.content!.push({
+      id: "send",
+      type: "button",
+      configuration: { label: "Send", action: "submit" }
+    });
+    const layout = referenced.journey!.journeys![1]!.pages[0]!.components![0] as unknown as {
+      children: { content: unknown[] };
+    };
     layout.children.content.push({ type: "journey-field", configuration: { componentId: "send" } });
     const refOutput = await buildRuntimeRenderOutput(presentationRuntime("public", referenced), "interactive");
     expect(refOutput.meta.journey?.hasOwnSubmit).toBe(true);
@@ -524,7 +681,9 @@ describe("journey pages with nodes of their own", () => {
 
   it("draws a journey of component ids alone exactly as before: the form's root, no combined root, no overrides", async () => {
     const plain = presentationForm();
-    plain.journey = { journeys: [{ id: "plain", pages: [{ id: "only", title: "Everything", components: ["email", "money", "name"] }] }] };
+    plain.journey = {
+      journeys: [{ id: "plain", pages: [{ id: "only", title: "Everything", components: ["email", "money", "name"] }] }]
+    };
     const runtime = presentationRuntime("plain", plain);
     runtime.setValue("email", "ada@example.org");
     expect(runtime.journeyRenderRoot()).toBeUndefined();
@@ -547,7 +706,11 @@ describe("journey pages with nodes of their own", () => {
   it("v1 limits: an own field naming a data source draws its inline options, an entry binding data is not drawn, and nothing throws", async () => {
     const limited = presentationForm();
     limited.journey!.journeys![1]!.pages[0]!.components!.push(
-      { id: "topic", type: "select", configuration: { label: "Topic", data: { sourceId: "topics" }, options: [{ value: "a", label: "Alpha" }] } },
+      {
+        id: "topic",
+        type: "select",
+        configuration: { label: "Topic", data: { sourceId: "topics" }, options: [{ value: "a", label: "Alpha" }] }
+      },
       {
         id: "bound",
         type: "fieldset",
@@ -557,7 +720,10 @@ describe("journey pages with nodes of their own", () => {
     );
     const runtime = presentationRuntime("public", limited);
     const { page, html } = await livePage(runtime);
-    expect(page.find((model) => model.id === "topic")?.optionState).toMatchObject({ status: "ready", items: [{ value: "a", label: "Alpha" }] });
+    expect(page.find((model) => model.id === "topic")?.optionState).toMatchObject({
+      status: "ready",
+      items: [{ value: "a", label: "Alpha" }]
+    });
     expect(page.some((model) => model.id === "bound" || model.id === "approved_amount")).toBe(false);
     expect(html).not.toContain("approved_amount");
   });
@@ -568,7 +734,13 @@ describe("journeyPageErrors", () => {
     ({ id: `${componentId}:${code}:${stage}`, componentId, code, stage, source: "client" }) as FormError;
 
   it("moves a form field's errors onto the node standing for it, and shows one code once there", () => {
-    const errors = [err("email", "required"), err("email", "pattern"), err("work_email", "required", "presentation-fields"), err("name", "required"), err("name", "required", "server")];
+    const errors = [
+      err("email", "required"),
+      err("email", "pattern"),
+      err("work_email", "required", "presentation-fields"),
+      err("name", "required"),
+      err("name", "required", "server")
+    ];
     const hosted = journeyPageErrors(errors, { email: "work_email" });
     expect(hosted.map((error) => `${error.componentId}:${error.code}:${error.stage}`)).toEqual([
       "work_email:required:field-constraints",

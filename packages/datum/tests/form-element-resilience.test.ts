@@ -38,15 +38,28 @@ const silence = () => vi.spyOn(console, "error").mockImplementation(() => undefi
 
 function selectForm(sourceId: string): unknown {
   return {
-    id: "res", version: "1", schemaVersion: "1",
-    root: { id: "root", type: "form", configuration: {}, children: { content: [
-      { id: "pick", type: "select", configuration: { label: "Pick", data: { sourceId } } },
-      { id: "name", type: "text", configuration: { label: "Name" } }
-    ] } }
+    id: "res",
+    version: "1",
+    schemaVersion: "1",
+    root: {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [
+          { id: "pick", type: "select", configuration: { label: "Pick", data: { sourceId } } },
+          { id: "name", type: "text", configuration: { label: "Name" } }
+        ]
+      }
+    }
   };
 }
 
-async function mount(definition: unknown, setup?: (el: DatumFormElement) => void, attributes: Record<string, string> = {}) {
+async function mount(
+  definition: unknown,
+  setup?: (el: DatumFormElement) => void,
+  attributes: Record<string, string> = {}
+) {
   const element = document.createElement("datum-form") as DatumFormElement;
   const errors: string[] = [];
   element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent).detail.message));
@@ -105,21 +118,24 @@ describe("<datum-form> data sources", () => {
     ["an item without a label", () => [{ value: "a" }]],
     ["an item value that is an object", () => [{ value: { a: 1 }, label: "o" }]],
     ["an item that is null", () => [null]]
-  ])("a wrong-shaped answer (%s) is an empty answer with a datum-error, the form still paints", async (_name, loader) => {
-    silence();
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    process.on("unhandledRejection", onRejection);
-    const { errors, shadow } = await mount(selectForm("src"), (el) => {
-      el.dataSources = { src: loader } as never;
-    });
-    await until(() => shadow().querySelector("input"));
-    await tick(50);
-    expect(rejections).toEqual([]);
-    expect(shadow().querySelector("form")).not.toBeNull();
-    expect(errors.some((message) => message.includes("pick"))).toBe(true);
-    expect(warn).toHaveBeenCalled();
-    expect(Array.from(shadow().querySelectorAll("select option")).map((o) => o.textContent)).not.toContain("a");
-  });
+  ])(
+    "a wrong-shaped answer (%s) is an empty answer with a datum-error, the form still paints",
+    async (_name, loader) => {
+      silence();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      process.on("unhandledRejection", onRejection);
+      const { errors, shadow } = await mount(selectForm("src"), (el) => {
+        el.dataSources = { src: loader } as never;
+      });
+      await until(() => shadow().querySelector("input"));
+      await tick(50);
+      expect(rejections).toEqual([]);
+      expect(shadow().querySelector("form")).not.toBeNull();
+      expect(errors.some((message) => message.includes("pick"))).toBe(true);
+      expect(warn).toHaveBeenCalled();
+      expect(Array.from(shadow().querySelectorAll("select option")).map((o) => o.textContent)).not.toContain("a");
+    }
+  );
 
   it("clearing the definition while a source is pending never paints the old form when the answer lands", async () => {
     silence();

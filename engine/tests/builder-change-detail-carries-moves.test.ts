@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineDatumBuilderElement, type DatumBuilderChangeDetail, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderChangeDetail,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 
@@ -31,7 +35,9 @@ function mount(): { element: DatumBuilderElement; details: DatumBuilderChangeDet
   element.options = { initialRoot: formRoot(), componentTypes: [{ type: "text", label: "Text" }] };
   document.body.append(element);
   const details: DatumBuilderChangeDetail[] = [];
-  element.addEventListener("builder-change", (event) => details.push((event as CustomEvent<DatumBuilderChangeDetail>).detail));
+  element.addEventListener("builder-change", (event) =>
+    details.push((event as CustomEvent<DatumBuilderChangeDetail>).detail)
+  );
   return { element, details };
 }
 
@@ -84,7 +90,8 @@ describe("the builder-change detail", () => {
       formDataMoved: (moves) => heard.push(moves.map((move) => ({ ...move })))
     });
     element.addEventListener("builder-change", (event) => {
-      const moves = (event as CustomEvent<DatumBuilderChangeDetail>).detail.dataMoved as { from: string; to: string }[] | undefined;
+      const moves = (event as CustomEvent<DatumBuilderChangeDetail>).detail.dataMoved as
+        { from: string; to: string }[] | undefined;
       while (moves && moves.length > 0) {
         moves.shift();
       }
@@ -170,7 +177,11 @@ describe("the builder-change detail", () => {
     expect(told).not.toBe(controllerEvents[0]);
     expect(told?.dataPath).not.toBe(controllerEvents[0]?.dataPath);
     expect(heard).toHaveLength(1);
-    expect(heard[0]).toMatchObject({ from: "email", to: "mail", dataPath: { from: "applicant.email", to: "applicant.mail" } });
+    expect(heard[0]).toMatchObject({
+      from: "email",
+      to: "mail",
+      dataPath: { from: "applicant.email", to: "applicant.mail" }
+    });
     expect(controllerEvents[0]?.dataPath).toEqual({ from: "applicant.email", to: "applicant.mail" });
     expect(controllerEvents[0]?.rules).toEqual(["note"]);
   });

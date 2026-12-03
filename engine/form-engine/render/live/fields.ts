@@ -73,7 +73,12 @@ export function characterCountOf(state: FieldState): CharacterCount | undefined 
     over: left < 0,
     limit: words("countUpTo", params),
     limitId: model.accessibility.countId ?? `${state.id}__count`,
-    status: count === 0 ? words("countEmpty", params) || leftWords : left < 0 ? words.plural("countOver", Math.abs(left), params) : leftWords
+    status:
+      count === 0
+        ? words("countEmpty", params) || leftWords
+        : left < 0
+          ? words.plural("countOver", Math.abs(left), params)
+          : leftWords
   };
 }
 
@@ -240,7 +245,10 @@ export function createFieldsFeature(builders: Readonly<Record<string, FieldState
         return {
           ...on,
           input: (value, options) => {
-            on.input(options?.typed === "number" && typeof value === "string" ? typedNumberAnswer(value, state.locale) : value, options);
+            on.input(
+              options?.typed === "number" && typeof value === "string" ? typedNumberAnswer(value, state.locale) : value,
+              options
+            );
           }
         };
       }

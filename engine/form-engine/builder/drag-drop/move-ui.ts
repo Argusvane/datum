@@ -70,7 +70,12 @@ export class CanvasMove {
   /** What the selection bar calls the component: its outline label, else its id. */
   private nameOf(controller: BuilderController, componentId: string): string {
     const find = (node: NestedTreeNodeView): NestedTreeNodeView | undefined =>
-      node.id === componentId ? node : node.slots.flatMap((slot) => slot.children).map(find).find(Boolean);
+      node.id === componentId
+        ? node
+        : node.slots
+            .flatMap((slot) => slot.children)
+            .map(find)
+            .find(Boolean);
     return find(controller.treeView())?.label || componentId;
   }
 
@@ -87,13 +92,26 @@ export class CanvasMove {
    * The page is told by its node type, which the journey designer owns, so this lazy chunk does
    * not import the designer for it.
    */
-  private leavesEmpty(controller: BuilderController, targets: readonly BuilderMoveTarget[], target: BuilderMoveTarget): string | undefined {
+  private leavesEmpty(
+    controller: BuilderController,
+    targets: readonly BuilderMoveTarget[],
+    target: BuilderMoveTarget
+  ): string | undefined {
     const source = targets.find((candidate) => candidate.current !== undefined);
-    if (!source || source.siblings.length > 0 || (source.parentId === target.parentId && source.slotId === target.slotId)) {
+    if (
+      !source ||
+      source.siblings.length > 0 ||
+      (source.parentId === target.parentId && source.slotId === target.slotId)
+    ) {
       return undefined;
     }
     const find = (node: NestedTreeNodeView): NestedTreeNodeView | undefined =>
-      node.id === source.parentId ? node : node.slots.flatMap((slot) => slot.children).map(find).find(Boolean);
+      node.id === source.parentId
+        ? node
+        : node.slots
+            .flatMap((slot) => slot.children)
+            .map(find)
+            .find(Boolean);
     return find(controller.treeView())?.type === "journey-page" ? this.placeName(source) : undefined;
   }
 
@@ -127,7 +145,11 @@ export class CanvasMove {
       return;
     }
     const name = this.nameOf(controller, componentId);
-    this.dialog = { componentId, targets, held: hold(formLoad(this.host.controller), () => JSON.stringify(controller.moveTargets(componentId))) };
+    this.dialog = {
+      componentId,
+      targets,
+      held: hold(formLoad(this.host.controller), () => JSON.stringify(controller.moveTargets(componentId)))
+    };
     const nowhere = targets.length === 1 && targets[0]!.siblings.length === 0;
     const options = targets
       .map((target, index) => {
@@ -181,7 +203,10 @@ export class CanvasMove {
     }
     const chosen = target.current ?? target.siblings.length;
     select.innerHTML = this.positions(target)
-      .map((position) => `<option value="${position.index}"${position.index === chosen ? " selected" : ""}>${esc(position.text)}</option>`)
+      .map(
+        (position) =>
+          `<option value="${position.index}"${position.index === chosen ? " selected" : ""}>${esc(position.text)}</option>`
+      )
       .join("");
     this.syncConfirm();
   }
@@ -197,7 +222,8 @@ export class CanvasMove {
     // The confirm line: moving the only member of a journey page leaves it empty. A warning, not a block.
     const controller = this.host.controller();
     const warning = this.host.root.querySelector<HTMLElement>("[data-move-empties]");
-    const place = controller && target && this.dialog ? this.leavesEmpty(controller, this.dialog.targets, target) : undefined;
+    const place =
+      controller && target && this.dialog ? this.leavesEmpty(controller, this.dialog.targets, target) : undefined;
     if (warning) {
       warning.textContent = place !== undefined ? this.text("move.empties", { place }) : "";
       warning.hidden = place === undefined;
@@ -243,7 +269,13 @@ export class CanvasMove {
    * `targets` are the places the dialog or the mode listed, read once when it opened: asking for
    * them again costs a reading of the whole form.
    */
-  private commit(controller: BuilderController, componentId: string, targets: readonly BuilderMoveTarget[], target: BuilderMoveTarget, index: number): void {
+  private commit(
+    controller: BuilderController,
+    componentId: string,
+    targets: readonly BuilderMoveTarget[],
+    target: BuilderMoveTarget,
+    index: number
+  ): void {
     if (target.current === index) {
       this.host.announce(this.text("move.unchanged"));
       return;
@@ -254,7 +286,11 @@ export class CanvasMove {
     controller.requestMoveTo(componentId, target.parentId, index, target.slotId, (moved) => {
       const place = controller.parentOf(componentId);
       if (moved && place?.parentId === target.parentId && place.slotId === target.slotId) {
-        const said = this.text("move.moved", { place: this.placeName(target), n: place.index + 1, total: target.siblings.length + 1 });
+        const said = this.text("move.moved", {
+          place: this.placeName(target),
+          n: place.index + 1,
+          total: target.siblings.length + 1
+        });
         this.host.announce(emptied !== undefined ? `${said}. ${this.text("move.emptied", { place: emptied })}` : said);
       }
     });
@@ -264,7 +300,9 @@ export class CanvasMove {
 
   /** The component's box on the sheet. */
   private box(componentId: string): HTMLElement | undefined {
-    return [...(this.host.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find((node) => node.dataset.componentId === componentId);
+    return [...(this.host.previewRoot()?.querySelectorAll<HTMLElement>(".db-node[data-component-id]") ?? [])].find(
+      (node) => node.dataset.componentId === componentId
+    );
   }
 
   /**
@@ -274,13 +312,20 @@ export class CanvasMove {
   public start(): void {
     const controller = this.host.controller();
     const componentId = controller?.selectedComponentId();
-    if (!controller || componentId === undefined || componentId === controller.rootId() || controller.isFixedNode(componentId)) {
+    if (
+      !controller ||
+      componentId === undefined ||
+      componentId === controller.rootId() ||
+      controller.isFixedNode(componentId)
+    ) {
       return;
     }
     this.end(false);
     const stops = controller
       .moveTargets(componentId)
-      .flatMap((target) => Array.from({ length: target.siblings.length + 1 }, (_, index): MoveStop => ({ target, index })));
+      .flatMap((target) =>
+        Array.from({ length: target.siblings.length + 1 }, (_, index): MoveStop => ({ target, index }))
+      );
     const at = stops.findIndex((stop) => stop.target.current === stop.index);
     const name = this.nameOf(controller, componentId);
     if (at < 0) {
@@ -304,12 +349,14 @@ export class CanvasMove {
     const stop = moving.stops[moving.at]!;
     const root = this.host.previewRoot();
     const zone = [...(root?.querySelectorAll<HTMLElement>("[data-dropzone]") ?? [])].find(
-      (candidate) => candidate.dataset.parentId === stop.target.parentId && candidate.dataset.slotId === stop.target.slotId
+      (candidate) =>
+        candidate.dataset.parentId === stop.target.parentId && candidate.dataset.slotId === stop.target.slotId
     );
     if (zone && root) {
       const beforeId = stop.target.siblings[stop.index]?.id;
       // The component drawn at that place, wherever the binding put it (a list item, a cell), as a drag finds it.
-      const before = beforeId === undefined ? undefined : zoneItems(zone).find((item) => drawnComponentId(item) === beforeId);
+      const before =
+        beforeId === undefined ? undefined : zoneItems(zone).find((item) => drawnComponentId(item) === beforeId);
       const marker = this.host.showMarker(zone, before);
       // The tab or step the place is on opens (the renderer's reveal).
       this.host.revealComponent(stop.target.parentId);
@@ -317,8 +364,14 @@ export class CanvasMove {
     } else {
       this.host.clearMarker();
     }
-    const at = this.text("move.at", { place: this.placeName(stop.target), n: stop.index + 1, total: stop.target.siblings.length + 1 });
-    this.host.announce(first ? this.text("move.start", { name: moving.name, at }) : edge ? this.text("move.edge", { at }) : at);
+    const at = this.text("move.at", {
+      place: this.placeName(stop.target),
+      n: stop.index + 1,
+      total: stop.target.siblings.length + 1
+    });
+    this.host.announce(
+      first ? this.text("move.start", { name: moving.name, at }) : edge ? this.text("move.edge", { at }) : at
+    );
   }
 
   /** Ends the mode with nothing moved; `cancelled` says so in the live region. */
@@ -382,7 +435,13 @@ export class CanvasMove {
         const controller = this.host.controller();
         this.end(false);
         if (controller) {
-          this.commit(controller, moving.componentId, moving.stops.map((entry) => entry.target), stop.target, stop.index);
+          this.commit(
+            controller,
+            moving.componentId,
+            moving.stops.map((entry) => entry.target),
+            stop.target,
+            stop.index
+          );
         }
         return;
       }

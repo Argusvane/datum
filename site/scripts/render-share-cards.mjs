@@ -79,33 +79,51 @@ ${FONT_FACES}
 
 /** Each card: where it is written, its size, and its page. */
 const CARDS = [
-  { dir: OUT, name: "datum.png", width: WIDTH, height: HEIGHT, html: card({
-    eyebrow: "Define once. Deliver anywhere. Own it completely.",
-    lines: ["Sovereign forms"],
-    size: 172,
-    foot: "Forms infrastructure &middot; open source (MIT) &middot; run it where you need it"
-  }) },
-  { dir: OUT, name: "partners.png", width: WIDTH, height: HEIGHT, html: card({
-    eyebrow: "Partners",
-    lines: ["Run it", "Embed it", "Deliver it"],
-    size: 104,
-    foot: "Datum &middot; forms infrastructure &middot; open source (MIT)",
-    // The home page hero's three rows, in the same words.
-    rows: [
-      ["Run it", "Your organization's forms, in your own environment."],
-      ["Embed it", "A form builder inside your product, without building one."],
-      ["Deliver it", "One forms layer for every client project."]
-    ]
-  }) },
+  {
+    dir: OUT,
+    name: "datum.png",
+    width: WIDTH,
+    height: HEIGHT,
+    html: card({
+      eyebrow: "Define once. Deliver anywhere. Own it completely.",
+      lines: ["Sovereign forms"],
+      size: 172,
+      foot: "Forms infrastructure &middot; open source (MIT) &middot; run it where you need it"
+    })
+  },
+  {
+    dir: OUT,
+    name: "partners.png",
+    width: WIDTH,
+    height: HEIGHT,
+    html: card({
+      eyebrow: "Partners",
+      lines: ["Run it", "Embed it", "Deliver it"],
+      size: 104,
+      foot: "Datum &middot; forms infrastructure &middot; open source (MIT)",
+      // The home page hero's three rows, in the same words.
+      rows: [
+        ["Run it", "Your organization's forms, in your own environment."],
+        ["Embed it", "A form builder inside your product, without building one."],
+        ["Deliver it", "One forms layer for every client project."]
+      ]
+    })
+  },
   // The repository's card on GitHub: the site's card, at GitHub's size, naming the site.
-  { dir: GITHUB_OUT, name: "social-preview.png", width: GITHUB_WIDTH, height: GITHUB_HEIGHT, html: card({
-    eyebrow: "Define once. Deliver anywhere. Own it completely.",
-    lines: ["Sovereign forms"],
-    size: 172,
-    foot: "Forms infrastructure &middot; open source (MIT) &middot; datum.argusvane.com",
+  {
+    dir: GITHUB_OUT,
+    name: "social-preview.png",
     width: GITHUB_WIDTH,
-    height: GITHUB_HEIGHT
-  }) }
+    height: GITHUB_HEIGHT,
+    html: card({
+      eyebrow: "Define once. Deliver anywhere. Own it completely.",
+      lines: ["Sovereign forms"],
+      size: 172,
+      foot: "Forms infrastructure &middot; open source (MIT) &middot; datum.argusvane.com",
+      width: GITHUB_WIDTH,
+      height: GITHUB_HEIGHT
+    })
+  }
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -128,7 +146,9 @@ async function connect() {
       const send = (method, params = {}) =>
         new Promise((resolve, reject) => {
           const current = (id += 1);
-          pending.set(current, (data) => (data.error ? reject(new Error(JSON.stringify(data.error))) : resolve(data.result)));
+          pending.set(current, (data) =>
+            data.error ? reject(new Error(JSON.stringify(data.error))) : resolve(data.result)
+          );
           ws.send(JSON.stringify({ id: current, method, params }));
         });
       return { send, close: () => ws.close() };
@@ -140,7 +160,17 @@ async function connect() {
 }
 
 const profile = mkdtempSync(join(tmpdir(), "datum-share-cards-"));
-const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(
+  CHROME,
+  [
+    "--headless=new",
+    `--remote-debugging-port=${PORT}`,
+    `--user-data-dir=${profile}`,
+    "--hide-scrollbars",
+    "about:blank"
+  ],
+  { stdio: "ignore" }
+);
 try {
   const page = await connect();
   await page.send("Page.enable");
@@ -156,7 +186,10 @@ try {
       awaitPromise: true
     });
     await sleep(300);
-    const shot = await page.send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width, height, scale: 1 } });
+    const shot = await page.send("Page.captureScreenshot", {
+      format: "png",
+      clip: { x: 0, y: 0, width, height, scale: 1 }
+    });
     writeFileSync(join(dir, name), Buffer.from(shot.data, "base64"));
     console.log(`render-share-cards: ${join(dir, name)}`);
   }

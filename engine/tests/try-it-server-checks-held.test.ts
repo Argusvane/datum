@@ -17,7 +17,12 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const tree: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } };
+const tree: ComponentNode = {
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+};
 const checks: TryItServerChecks = { label: "Kernel", run: async () => ({ errors: [] }) };
 
 function made(source: () => unknown) {
@@ -27,7 +32,12 @@ function made(source: () => unknown) {
   document.body.append(canvas);
   const controller = new BuilderController({ initialRoot: tree });
   const preview = new BuilderPreviewRuntime(tree, { locale: "en" });
-  const renderer = { notice: undefined, focusFirstError: () => undefined, revealComponent: () => undefined, setNotice: () => undefined };
+  const renderer = {
+    notice: undefined,
+    focusFirstError: () => undefined,
+    revealComponent: () => undefined,
+    setNotice: () => undefined
+  };
   return createTryIt({
     canvas,
     root: () => root,

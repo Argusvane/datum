@@ -46,8 +46,14 @@ function blocksOf(document: PdfDocument | undefined): PdfBlock[] {
   return out;
 }
 
-function byComponent<K extends PdfBlock["kind"]>(document: PdfDocument | undefined, componentId: string, kind: K): Extract<PdfBlock, { kind: K }> {
-  const found = blocksOf(document).find((block): block is Extract<PdfBlock, { kind: K }> => block.kind === kind && block.componentId === componentId);
+function byComponent<K extends PdfBlock["kind"]>(
+  document: PdfDocument | undefined,
+  componentId: string,
+  kind: K
+): Extract<PdfBlock, { kind: K }> {
+  const found = blocksOf(document).find(
+    (block): block is Extract<PdfBlock, { kind: K }> => block.kind === kind && block.componentId === componentId
+  );
   if (!found) {
     throw new Error(`No ${kind} block for ${componentId}`);
   }
@@ -64,21 +70,45 @@ const GCDS_LIKE: PdfThemeDefinition = {
     controls: { valueFrame: "box", textareaRows: 5 },
     fields: { hints: "shown" },
     headings: { numbered: false, band: "none", titleRule: false },
-    texts: { required: { default: "(required)", locales: { fr: "(obligatoire)" } }, stepOf: { default: "Step {{n}} of {{total}}", locales: { fr: "Étape {{n}} sur {{total}}" } } },
+    texts: {
+      required: { default: "(required)", locales: { fr: "(obligatoire)" } },
+      stepOf: { default: "Step {{n}} of {{total}}", locales: { fr: "Étape {{n}} sur {{total}}" } }
+    },
     components: { radio: { rendition: "checklist" }, panel: { rendition: "panel" }, date: { style: { width: 180 } } }
   }
 };
 
 describe("the render model under a theme", () => {
   it("decorates fields as the theme asks: hints, the required marker, the frame, affixes, widths and markers", async () => {
-    const model = await buildPdfRenderModel(FIXTURE_FORM.root, state(VALUES), resolver, { locale: "en" }, { theme: GCDS_LIKE });
+    const model = await buildPdfRenderModel(
+      FIXTURE_FORM.root,
+      state(VALUES),
+      resolver,
+      { locale: "en" },
+      { theme: GCDS_LIKE }
+    );
     const document = model.document!;
-    expect(byComponent(document, "fullName", "labelValue")).toMatchObject({ hint: "First and last name", labelSuffix: " (required)", frame: true, control: "text" });
+    expect(byComponent(document, "fullName", "labelValue")).toMatchObject({
+      hint: "First and last name",
+      labelSuffix: " (required)",
+      frame: true,
+      control: "text"
+    });
     expect(byComponent(document, "amount", "labelValue")).toMatchObject({ prefix: "$", suffix: "CAD", frame: true });
     expect(byComponent(document, "bio", "labelValue")).toMatchObject({ frame: true, control: "textarea" });
     expect(byComponent(document, "province", "labelValue")).toMatchObject({ frame: true, control: "select" });
-    expect(byComponent(document, "birthDate", "labelValue")).toMatchObject({ control: "date", width: 180, hint: "For example, 27 3 2007" });
-    expect(byComponent(document, "contactMethod", "checklist")).toMatchObject({ marker: "radio", items: [{ label: "Email", checked: true, description: "We reply within two days" }, { label: "Phone", checked: false }] });
+    expect(byComponent(document, "birthDate", "labelValue")).toMatchObject({
+      control: "date",
+      width: 180,
+      hint: "For example, 27 3 2007"
+    });
+    expect(byComponent(document, "contactMethod", "checklist")).toMatchObject({
+      marker: "radio",
+      items: [
+        { label: "Email", checked: true, description: "We reply within two days" },
+        { label: "Phone", checked: false }
+      ]
+    });
     expect(byComponent(document, "interests", "checklist").marker).toBe("check");
     expect(byComponent(document, "agree", "checkmark")).toMatchObject({ checked: true });
     // The theme's faces travel with the model, for the host's font provider.
@@ -88,10 +118,18 @@ describe("the render model under a theme", () => {
   });
 
   it("words the marker and the step line in the document's language", async () => {
-    const model = await buildPdfRenderModel(FIXTURE_FORM.root, state(VALUES, "fr-CA"), resolver, { locale: "fr-CA", translations: FIXTURE_FORM.translations }, { theme: GCDS_LIKE });
+    const model = await buildPdfRenderModel(
+      FIXTURE_FORM.root,
+      state(VALUES, "fr-CA"),
+      resolver,
+      { locale: "fr-CA", translations: FIXTURE_FORM.translations },
+      { theme: GCDS_LIKE }
+    );
     const document = model.document!;
     expect(byComponent(document, "fullName", "labelValue").labelSuffix).toBe(" (obligatoire)");
-    const steps = blocksOf(document).filter((block): block is Extract<PdfBlock, { kind: "heading" }> => block.kind === "heading" && block.tag !== undefined);
+    const steps = blocksOf(document).filter(
+      (block): block is Extract<PdfBlock, { kind: "heading" }> => block.kind === "heading" && block.tag !== undefined
+    );
     expect(steps.map((block) => [block.tag, runsText(block.runs)])).toEqual([
       ["Étape 1 sur 2", "Admissibilité"],
       ["Étape 2 sur 2", "Révision"]
@@ -105,14 +143,25 @@ describe("the render model under a theme", () => {
       configuration: { title: "T" },
       children: {
         content: [
-          { id: "panel", type: "panel", configuration: { label: "Employment" }, children: { content: [{ id: "employer", type: "text", configuration: { label: "Employer" } }] } },
+          {
+            id: "panel",
+            type: "panel",
+            configuration: { label: "Employment" },
+            children: { content: [{ id: "employer", type: "text", configuration: { label: "Employer" } }] }
+          },
           { id: "flag", type: "boolean", configuration: { label: "Resident" } },
           { id: "words", type: "localized-text", configuration: { label: "Motto" } }
         ]
       }
     };
     const values = { employer: "ACME", flag: true, words: { default: "Hello", locales: { fr: "Bonjour" } } };
-    const model = await buildPdfRenderModel(root, state(values, "fr"), resolver, { locale: "fr" }, { theme: GCDS_LIKE });
+    const model = await buildPdfRenderModel(
+      root,
+      state(values, "fr"),
+      resolver,
+      { locale: "fr" },
+      { theme: GCDS_LIKE }
+    );
     const document = model.document!;
     const panel = byComponent(document, "panel", "box");
     expect(panel.header?.blocks[0]).toMatchObject({ kind: "heading", runs: [{ text: "Employment" }] });
@@ -122,9 +171,17 @@ describe("the render model under a theme", () => {
   });
 
   it("numbers and bands the sections in reading order, rules the title, under the form look", async () => {
-    const model = await buildPdfRenderModel(FIXTURE_FORM.root, state(VALUES), resolver, { locale: "en" }, { theme: DEFAULT_PDF_THEME });
+    const model = await buildPdfRenderModel(
+      FIXTURE_FORM.root,
+      state(VALUES),
+      resolver,
+      { locale: "en" },
+      { theme: DEFAULT_PDF_THEME }
+    );
     const document = model.document!;
-    const headings = blocksOf(document).filter((block): block is Extract<PdfBlock, { kind: "heading" }> => block.kind === "heading");
+    const headings = blocksOf(document).filter(
+      (block): block is Extract<PdfBlock, { kind: "heading" }> => block.kind === "heading"
+    );
     expect(headings[0]).toMatchObject({ level: 1, rule: true });
     expect(headings[0]!.number).toBeUndefined();
     const sections = headings.filter((block) => block.number !== undefined);
@@ -158,7 +215,8 @@ describe("the render model under a theme", () => {
             type: "html",
             configuration: {
               tag: "div",
-              content: '<p>Read the <strong>terms</strong> and <a href="#terms">the notice</a>.<br>Then sign.</p><ul><li>One</li><li>Two<ol><li>Two-a</li></ol></li></ul><h2>Next</h2>'
+              content:
+                '<p>Read the <strong>terms</strong> and <a href="#terms">the notice</a>.<br>Then sign.</p><ul><li>One</li><li>Two<ol><li>Two-a</li></ol></li></ul><h2>Next</h2>'
             }
           }
         ]
@@ -179,15 +237,35 @@ describe("the render model under a theme", () => {
     expect(list.ordered).toBe(false);
     expect(list.items[0]).toEqual({ runs: [{ text: "One" }] });
     expect(list.items[1]?.runs).toEqual([{ text: "Two" }]);
-    expect(list.items[1]?.blocks?.[0]).toMatchObject({ kind: "list", ordered: true, items: [{ runs: [{ text: "Two-a" }] }] });
+    expect(list.items[1]?.blocks?.[0]).toMatchObject({
+      kind: "list",
+      ordered: true,
+      items: [{ runs: [{ text: "Two-a" }] }]
+    });
   });
 
   it("produces the blocks it always did under the plain theme", async () => {
-    const model = await buildPdfRenderModel(FIXTURE_FORM.root, state(VALUES), resolver, { locale: "en" }, { theme: PLAIN_PDF_THEME });
+    const model = await buildPdfRenderModel(
+      FIXTURE_FORM.root,
+      state(VALUES),
+      resolver,
+      { locale: "en" },
+      { theme: PLAIN_PDF_THEME }
+    );
     const document = model.document!;
     for (const block of blocksOf(document)) {
       // An image's own width is its size, not a control's.
-      const keys = ["hint", "labelSuffix", "frame", "control", "tag", "number", "band", "rule", ...(block.kind === "image" ? [] : ["width"])];
+      const keys = [
+        "hint",
+        "labelSuffix",
+        "frame",
+        "control",
+        "tag",
+        "number",
+        "band",
+        "rule",
+        ...(block.kind === "image" ? [] : ["width"])
+      ];
       for (const key of keys) {
         expect((block as unknown as Record<string, unknown>)[key], `${block.id}.${key}`).toBeUndefined();
       }
@@ -224,7 +302,12 @@ describe("the PDF theme's own wording follows the document's language", () => {
   const PNG = "data:image/png;base64,iVBORw0KGgo=";
 
   it("describes the attached submission from the theme when the layout words none", async () => {
-    const layout = { id: "l", kind: "generated" as const, root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [] } }, conformance: { pdfa: "3b" as const, attachData: true } };
+    const layout = {
+      id: "l",
+      kind: "generated" as const,
+      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [] } },
+      conformance: { pdfa: "3b" as const, attachData: true }
+    };
     const fr = await buildPdfRenderModel(root, state({}, "fr"), resolver, { locale: "fr" }, { theme: worded, layout });
     expect(fr.document!.conformance!.attachments![0]!.description).toBe("Données soumises");
     const en = await buildPdfRenderModel(root, state({}, "en"), resolver, { locale: "en" }, { theme: worded, layout });
@@ -232,7 +315,13 @@ describe("the PDF theme's own wording follows the document's language", () => {
   });
 
   it("gives an unlabelled signature image the theme's alt text", async () => {
-    const model = await buildPdfRenderModel(root, state({ sign: PNG }, "fr"), resolver, { locale: "fr" }, { theme: worded });
+    const model = await buildPdfRenderModel(
+      root,
+      state({ sign: PNG }, "fr"),
+      resolver,
+      { locale: "fr" },
+      { theme: worded }
+    );
     expect(byComponent(model.document, "sign", "image").alt).toBe("Signature manuscrite");
   });
 

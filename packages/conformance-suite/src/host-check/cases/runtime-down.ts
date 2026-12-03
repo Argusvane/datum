@@ -33,12 +33,19 @@ export const RUNTIME_DOWN: CapabilityModule = {
       capability: "runtime-down",
       order: 1901,
       oracle: "RuntimeDownContract#aRuntimeThatCannotProveItsProgramAnswers503ToAJourneyCheck",
-      expects: "POST <api>/submissions/validate {document: CTL-01, scope: journey} -> 503 with code server.unavailable or validator_unavailable, and no accepted member",
+      expects:
+        "POST <api>/submissions/validate {document: CTL-01, scope: journey} -> 503 with code server.unavailable or validator_unavailable, and no accepted member",
       async run(context) {
-        const reply = await context.http.postJson(context.api("/submissions/validate"), checked(envelope("CTL-01"), "journey"));
+        const reply = await context.http.postJson(
+          context.api("/submissions/validate"),
+          checked(envelope("CTL-01"), "journey")
+        );
         expectStatus(reply, 503);
         expectCode(reply, ["server.unavailable", "validator_unavailable"]);
-        check(!has(reply.json(), "accepted"), () => `a runtime that is down gives no verdict, but the answer has an accepted member: ${reply.describe()}`);
+        check(
+          !has(reply.json(), "accepted"),
+          () => `a runtime that is down gives no verdict, but the answer has an accepted member: ${reply.describe()}`
+        );
       }
     })
   ]

@@ -1,5 +1,15 @@
 /** The builder's chrome drawn with Font Awesome, or with the builder's own icons. */
-import { BUILDER_HEIGHT, BUNDLE_BASE, SAMPLE_DATA_SOURCES, SAMPLE_DEFINITION_URL, bundleTags, htmlDocument, jsLiteral, moduleScript, openTag } from "./page";
+import {
+  BUILDER_HEIGHT,
+  BUNDLE_BASE,
+  SAMPLE_DATA_SOURCES,
+  SAMPLE_DEFINITION_URL,
+  bundleTags,
+  htmlDocument,
+  jsLiteral,
+  moduleScript,
+  openTag
+} from "./page";
 import type { ExampleSpec } from "./types";
 
 export const iconsFontawesomeExample: ExampleSpec = {
@@ -46,10 +56,15 @@ export const iconsFontawesomeExample: ExampleSpec = {
           `builder.icons = BUILTIN_ICONS;`
         ];
     script.push(``, `builder.dataSources = ${jsLiteral(SAMPLE_DATA_SOURCES)};`);
-    return htmlDocument(
-      "Form builder",
-      head,
-      [openTag("datum-form-builder", [`id="builder"`, `layout="contained"`, `style="height: ${BUILDER_HEIGHT}px"`, `src="${SAMPLE_DEFINITION_URL}"`]) + `\n    </datum-form-builder>`, ``, moduleScript(script)]
-    );
+    return htmlDocument("Form builder", head, [
+      openTag("datum-form-builder", [
+        `id="builder"`,
+        `layout="contained"`,
+        `style="height: ${BUILDER_HEIGHT}px"`,
+        `src="${SAMPLE_DEFINITION_URL}"`
+      ]) + `\n    </datum-form-builder>`,
+      ``,
+      moduleScript(script)
+    ]);
   }
 };

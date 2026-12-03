@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import { extendBinding } from "../form-engine/render/live/contract.js";
 import { createDatumBinding } from "../form-engine/render/live/datum/options.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -25,8 +29,16 @@ afterEach(() => {
 /** A design system with no dark look: it draws light under a dark builder. */
 const LIGHT_ONLY = extendBinding(createDatumBinding(), { id: "light-only", label: "Light only" });
 
-function mount(builderScheme: "dark" | undefined, binding?: typeof LIGHT_ONLY): { canvas: DatumBuilderCanvasElement; renderer: HTMLElement; controller: BuilderController } {
-  const root: ComponentNode = { id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } } as ComponentNode;
+function mount(
+  builderScheme: "dark" | undefined,
+  binding?: typeof LIGHT_ONLY
+): { canvas: DatumBuilderCanvasElement; renderer: HTMLElement; controller: BuilderController } {
+  const root: ComponentNode = {
+    id: "root",
+    type: "form",
+    configuration: { title: "Intake" },
+    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+  } as ComponentNode;
   const controller = new BuilderController({ initialRoot: root, ...(binding ? { binding } : {}) });
   if (builderScheme) {
     controller.setPreviewScheme(builderScheme);

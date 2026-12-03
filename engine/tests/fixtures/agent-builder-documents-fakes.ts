@@ -15,7 +15,15 @@ import type { JourneyConfiguration } from "../../form-engine/core/schema/journey
 import type { PdfConfiguration } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { fakePage, type FakePage, type FakeTryItState } from "./agent-builder-adapters.js";
-import { AGENT_BUILDER_DEFINITIONS, agentBuilder, uiStub, type AgentBuilder, type AgentBuilderOptions, type UiStub, type UiStubState } from "./agent-builder.js";
+import {
+  AGENT_BUILDER_DEFINITIONS,
+  agentBuilder,
+  uiStub,
+  type AgentBuilder,
+  type AgentBuilderOptions,
+  type UiStub,
+  type UiStubState
+} from "./agent-builder.js";
 
 export interface DocumentsBuilder {
   builder: AgentBuilder;
@@ -66,7 +74,12 @@ export function documentsBuilder(options: DocumentsBuilderOptions = {}): Documen
 
 /** A designer document's controller (a journey's or a layout's), holding one field `title`. */
 export function documentController(): BuilderController {
-  const root: ComponentNode = { id: "root", type: "form", configuration: {}, children: { content: [{ id: "title", type: "text", configuration: { label: "Title" } }] } };
+  const root: ComponentNode = {
+    id: "root",
+    type: "form",
+    configuration: {},
+    children: { content: [{ id: "title", type: "text", configuration: { label: "Title" } }] }
+  };
   return new BuilderController({ initialRoot: root, componentDefinitions: AGENT_BUILDER_DEFINITIONS });
 }
 
@@ -85,7 +98,13 @@ export function journeySide(mode: JourneyBuilderMode): DesignerSide<JourneyActio
     remove: (id) => mode.removeJourney(id),
     applyCatalog: (next, subjectId) => mode.applyCatalogForAgent(next, subjectId)
   };
-  return { state: "ready", workspace: () => "journeys", openId: () => mode.journeyId, controller: () => (mode.ready ? mode.controller : undefined), actions };
+  return {
+    state: "ready",
+    workspace: () => "journeys",
+    openId: () => mode.journeyId,
+    controller: () => (mode.ready ? mode.controller : undefined),
+    actions
+  };
 }
 
 /** `ui.pdfLayouts()` over a real PDF mode: each member one call on it, as the element host's adapter. */
@@ -111,7 +130,13 @@ export function pdfSide(mode: PdfBuilderMode): DesignerSide<PdfActions> {
     previewReport: (options) => mode.previewReport(options),
     layoutController: () => (mode.ready ? mode.controller : undefined)
   };
-  return { state: "ready", workspace: () => "pdf", openId: () => mode.openState().id, controller: () => (mode.ready ? mode.controller : undefined), actions };
+  return {
+    state: "ready",
+    workspace: () => "pdf",
+    openId: () => mode.openState().id,
+    controller: () => (mode.ready ? mode.controller : undefined),
+    actions
+  };
 }
 
 /** A promise the test resolves: what an async mode call waits on, so the test can act during the await. */

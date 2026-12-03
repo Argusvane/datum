@@ -13,12 +13,32 @@ import type { ComponentNode, FormDefinition } from "@argusvane/datum-engine/core
 import { kernelParseFormTests, readFormTests, runFormTestScenarios } from "@argusvane/datum-engine/form-tests";
 import type { FormTestDriver, FormTestProblem, FormTestScenarioResult } from "@argusvane/datum-engine/form-tests";
 
-import type { CoveredScenario, FormTestsInput, ProgramInput, RunFormTests, RunFormTestsOptions, RunScenarioOnSides, SideEnvironment, SidesOf, SourcedScenario } from "./api.js";
+import type {
+  CoveredScenario,
+  FormTestsInput,
+  ProgramInput,
+  RunFormTests,
+  RunFormTestsOptions,
+  RunScenarioOnSides,
+  SideEnvironment,
+  SidesOf,
+  SourcedScenario
+} from "./api.js";
 import { coverageOf } from "./coverage.js";
 import { createSideHost, disposeSideHost, makeKernelDriver, makeRuntimeDriver } from "./drivers.js";
 import { InputError, titleOf } from "./load.js";
 import { compareSides, scenarioStatusOf } from "./parity.js";
-import type { FormReport, ProblemReport, Report, RunnerId, ScenarioReport, SourceRef, SourceReport, Summary, Verdict } from "./report/model.js";
+import type {
+  FormReport,
+  ProblemReport,
+  Report,
+  RunnerId,
+  ScenarioReport,
+  SourceRef,
+  SourceReport,
+  Summary,
+  Verdict
+} from "./report/model.js";
 import { problemMessage } from "./report/words.js";
 import { EXIT, type ExitCode } from "./exit-codes.js";
 import { TOOL_NAME, TOOL_VERSION } from "./version.js";
@@ -48,7 +68,9 @@ export const runScenarioOnSides: RunScenarioOnSides = async (definition, scenari
       // (a host that does not start, a definition the driver cannot read) is that side's
       // `scenario.driverFailed`, never the whole run's.
       const makeDriver = async (): Promise<FormTestDriver> =>
-        side === "runtime" ? makeRuntimeDriver(definition, environment) : makeKernelDriver(definition, await hostOf(), environment);
+        side === "runtime"
+          ? makeRuntimeDriver(definition, environment)
+          : makeKernelDriver(definition, await hostOf(), environment);
       const [result] = await runFormTestScenarios([scenario], makeDriver);
       results[side] = result ?? { name: scenario.name, status: "error", reason: "scenario.driverFailed", steps: [] };
     }
@@ -61,7 +83,15 @@ export const runScenarioOnSides: RunScenarioOnSides = async (definition, scenari
 };
 
 export function summarize(scenarios: readonly ScenarioReport[], sources: readonly SourceReport[]): Summary {
-  const summary: Summary = { scenarios: scenarios.length, passed: 0, failed: 0, skipped: 0, error: 0, parity: 0, problems: 0 };
+  const summary: Summary = {
+    scenarios: scenarios.length,
+    passed: 0,
+    failed: 0,
+    skipped: 0,
+    error: 0,
+    parity: 0,
+    problems: 0
+  };
   for (const scenario of scenarios) {
     summary[scenario.status] += 1;
   }
@@ -104,7 +134,10 @@ interface ParsedSources {
 function parseSources(input: FormTestsInput, environment: SideEnvironment): ParsedSources {
   const known = [...formulaFunctionSignatures(), ...(environment.signatures ?? [])];
   const all: Array<{ source: SourceRef; text: string }> = [
-    ...readFormTests(input.definition).map((entry) => ({ source: { kind: "definition" as const, id: entry.id }, text: entry.source })),
+    ...readFormTests(input.definition).map((entry) => ({
+      source: { kind: "definition" as const, id: entry.id },
+      text: entry.source
+    })),
     ...input.sources.map((file) => ({ source: { kind: "file" as const, path: file.path }, text: file.text }))
   ];
   const sources: SourceReport[] = [];
@@ -152,7 +185,10 @@ async function runForm(
   for (const { scenario, source } of parsed.scenarios) {
     const started = now();
     const results = await runScenarioOnSides(definition, scenario, sides, environment);
-    const parity = results.runtime !== undefined && results.kernel !== undefined ? compareSides(results.runtime, results.kernel) : undefined;
+    const parity =
+      results.runtime !== undefined && results.kernel !== undefined
+        ? compareSides(results.runtime, results.kernel)
+        : undefined;
     const report: ScenarioReport = {
       name: scenario.name,
       source,
@@ -166,19 +202,29 @@ async function runForm(
     }
     scenarios.push(report);
   }
-  const form: FormReport = { path: input.path, sources: parsed.sources, scenarios, summary: summarize(scenarios, parsed.sources) };
+  const form: FormReport = {
+    path: input.path,
+    sources: parsed.sources,
+    scenarios,
+    summary: summarize(scenarios, parsed.sources)
+  };
   const title = titleOf(definition);
   if (title !== undefined) {
     form.title = title;
   }
   if (options.coverage || options.failOn === "untested") {
-    const covered: CoveredScenario[] = parsed.scenarios.map((entry, index) => ({ scenario: entry.scenario, status: (scenarios[index] as ScenarioReport).status }));
+    const covered: CoveredScenario[] = parsed.scenarios.map((entry, index) => ({
+      scenario: entry.scenario,
+      status: (scenarios[index] as ScenarioReport).status
+    }));
     try {
       form.coverage = coverageOf(definition, covered);
     } catch (error) {
       // The Logic model reads the whole tree; a definition the loader let through but the model
       // cannot read is the input's fault (exit 2), not an internal error.
-      throw new InputError(`the definition ${input.path} cannot be read for coverage: ${error instanceof Error ? error.message : String(error)}`);
+      throw new InputError(
+        `the definition ${input.path} cannot be read for coverage: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
   return form;
@@ -207,9 +253,14 @@ function environmentOf(options: RunFormTestsOptions): SideEnvironment {
 async function assertValidationProgram(host: WasmValidationHost, program: ProgramInput): Promise<void> {
   const root = { id: "probe", type: "form", configuration: {}, children: { content: [] } } as unknown as ComponentNode;
   try {
-    await host.run({ context: { form: root, values: {}, formId: "probe", locale: "en" }, policy: WasmValidationHost.STRICT_POLICY });
+    await host.run({
+      context: { form: root, values: {}, formId: "probe", locale: "en" },
+      policy: WasmValidationHost.STRICT_POLICY
+    });
   } catch (error) {
-    throw new InputError(`the sandbox program ${program.path} is not a validation program: ${error instanceof Error ? error.message : String(error)}`);
+    throw new InputError(
+      `the sandbox program ${program.path} is not a validation program: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 
@@ -230,10 +281,14 @@ export const runFormTests: RunFormTests = async (options) => {
       // that starts but does not answer the host's ABI probe is not a validation program of this
       // engine (any script, the PDF kernel's file, a stale build), which names what to fix.
       if (options.program !== undefined && (error as { code?: unknown } | null)?.code === "abi_mismatch") {
-        throw new InputError(`the sandbox program ${options.program.path} is not a validation program: ${error instanceof Error ? error.message : String(error)}`);
+        throw new InputError(
+          `the sandbox program ${options.program.path} is not a validation program: ${error instanceof Error ? error.message : String(error)}`
+        );
       }
       if (options.program !== undefined) {
-        throw new InputError(`the sandbox program ${options.program.path} did not start: ${error instanceof Error ? error.message : String(error)}`);
+        throw new InputError(
+          `the sandbox program ${options.program.path} did not start: ${error instanceof Error ? error.message : String(error)}`
+        );
       }
       throw error;
     }
@@ -257,13 +312,14 @@ export const runFormTests: RunFormTests = async (options) => {
   }
   // The report names the program only when the kernel side ran on it (a program the run never
   // loaded would be recorded as if it had been checked).
-  const program = options.program === undefined || !sides.includes("kernel")
-    ? null
-    : {
-        path: options.program.path,
-        bytes: Buffer.byteLength(options.program.text, "utf8"),
-        sha256: createHash("sha256").update(options.program.text, "utf8").digest("hex")
-      };
+  const program =
+    options.program === undefined || !sides.includes("kernel")
+      ? null
+      : {
+          path: options.program.path,
+          bytes: Buffer.byteLength(options.program.text, "utf8"),
+          sha256: createHash("sha256").update(options.program.text, "utf8").digest("hex")
+        };
   const withoutVerdict: Omit<Report, "verdict"> = {
     tool: { name: TOOL_NAME, version: TOOL_VERSION },
     startedAt: options.startedAt,

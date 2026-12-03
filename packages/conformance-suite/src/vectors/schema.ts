@@ -1,7 +1,23 @@
 import type { Expectation } from "../predicates.js";
 import type { Json } from "../observation.js";
 
-export type VectorClass = "control" | "abi" | "isolation" | "resource" | "options" | "files" | "context" | "canonical" | "receiver" | "secrecy" | "parity" | "definition" | "builder" | "output" | "journey" | "test";
+export type VectorClass =
+  | "control"
+  | "abi"
+  | "isolation"
+  | "resource"
+  | "options"
+  | "files"
+  | "context"
+  | "canonical"
+  | "receiver"
+  | "secrecy"
+  | "parity"
+  | "definition"
+  | "builder"
+  | "output"
+  | "journey"
+  | "test";
 export type Attacker = "filler" | "author" | "plugin-author" | "source-operator" | "network" | "host-config";
 /** The severity scale. */
 export type Severity = "S1" | "S2" | "S3" | "S4";
@@ -9,10 +25,7 @@ export type Severity = "S1" | "S2" | "S3" | "S4";
  * enforced: a FAIL fails the run. advisory: a FAIL reports WARN. pending: a failing vector
  * reports XFAIL, a passing one XPASS ("promote me"); neither fails the run.
  */
-export type Gate =
-  | { status: "enforced" }
-  | { status: "advisory" }
-  | { status: "pending"; blockedBy: string };
+export type Gate = { status: "enforced" } | { status: "advisory" } | { status: "pending"; blockedBy: string };
 
 /**
  * A JSON-describable generator, so a vector stays data (and a 10,000-key object or a 1 MB string
@@ -135,7 +148,15 @@ export interface Variant {
   gate?: Gate;
 }
 
-export type Applic = false | { expect?: Expectation; heavy?: boolean; needsWrites?: boolean; profiles?: ("submissions" | "builder")[]; note?: string };
+export type Applic =
+  | false
+  | {
+      expect?: Expectation;
+      heavy?: boolean;
+      needsWrites?: boolean;
+      profiles?: ("submissions" | "builder")[];
+      note?: string;
+    };
 
 export interface Vector {
   /** `CTL-02`: stable forever, never reused. */
@@ -152,7 +173,12 @@ export interface Vector {
   variants?: Variant[];
   expect: Expectation;
   /** Wall-clock bounds the run must END within (a hang is a FAIL). */
-  limits: { programBudgetMultiple?: number; programMs?: number; endpointMs?: number; /** A slow-runner allowance: the evaluation budget (and so the bound) this vector uses. */ nodeBudgetMs?: number };
+  limits: {
+    programBudgetMultiple?: number;
+    programMs?: number;
+    endpointMs?: number;
+    /** A slow-runner allowance: the evaluation budget (and so the bound) this vector uses. */ nodeBudgetMs?: number;
+  };
   applies: { program: Applic; endpoint: Applic; parity: Applic };
   /** Output vectors: the one-sentence predicate the run checks, shown by explain and as the result's expectation. */
   predicate?: string;

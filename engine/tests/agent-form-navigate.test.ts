@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { defineDataSources } from "../form-engine/data/host/data-source-set.js";
-import { AGENT_JOURNEY_FORM, AGENT_SINGLE_FORM, AGENT_STEPS_FORM, PROVINCES, agentSetup, personTypes } from "./fixtures/agent-form.js";
+import {
+  AGENT_JOURNEY_FORM,
+  AGENT_SINGLE_FORM,
+  AGENT_STEPS_FORM,
+  PROVINCES,
+  agentSetup,
+  personTypes
+} from "./fixtures/agent-form.js";
 
 /**
  * navigate and set_locale: the journey's moves through
@@ -15,7 +22,10 @@ type Row = Record<string, unknown>;
 
 /** The journey form with a server check on every page and a validator that never answers. */
 function serverCheckedJourney(): FormDefinition {
-  const journey = { ...(AGENT_JOURNEY_FORM.journey as unknown as { journeys: Array<Record<string, unknown>> }).journeys[0], validation: { continue: "page", server: true } };
+  const journey = {
+    ...(AGENT_JOURNEY_FORM.journey as unknown as { journeys: Array<Record<string, unknown>> }).journeys[0],
+    validation: { continue: "page", server: true }
+  };
   return { ...AGENT_JOURNEY_FORM, journey: { journeys: [journey] } } as unknown as FormDefinition;
 }
 
@@ -36,7 +46,16 @@ describe("navigate on a journey", () => {
       details: { reason: "validation" }
     });
     expect((result.details as Row).errors).toEqual([
-      { path: "applicant_name", id: "applicant_name", label: "Name", code: "required", message: "This field is required", severity: "error", source: "client", page: "intro" }
+      {
+        path: "applicant_name",
+        id: "applicant_name",
+        label: "Name",
+        code: "required",
+        message: "This field is required",
+        severity: "error",
+        source: "client",
+        page: "intro"
+      }
     ]);
     expect(nextPage).toHaveBeenCalledTimes(1);
     expect(setup.runtime.errors().length).toBe(1);
@@ -48,12 +67,31 @@ describe("navigate on a journey", () => {
     await setup.ok("set_answers", { answers: { applicant_name: "Ada" } });
     setup.host.calls.length = 0;
     const result = await setup.ok("navigate", { to: "next" });
-    expect(result).toMatchObject({ moved: true, from: { id: "intro", title: "Name", number: 1, total: 3 }, page: { id: "contact", title: "How to reach you", number: 2, total: 3 }, final: false });
-    expect((result.pages as Row[]).find((page) => page.id === "intro")).toMatchObject({ completed: true, current: false });
-    expect((result.pages as Row[]).find((page) => page.id === "contact")).toMatchObject({ current: true, reachable: true });
-    expect((result.fields as Row[]).map((field) => field.path)).toEqual(["contact_method", "email", "confirm_email", "province", "stop_code"]);
+    expect(result).toMatchObject({
+      moved: true,
+      from: { id: "intro", title: "Name", number: 1, total: 3 },
+      page: { id: "contact", title: "How to reach you", number: 2, total: 3 },
+      final: false
+    });
+    expect((result.pages as Row[]).find((page) => page.id === "intro")).toMatchObject({
+      completed: true,
+      current: false
+    });
+    expect((result.pages as Row[]).find((page) => page.id === "contact")).toMatchObject({
+      current: true,
+      reachable: true
+    });
+    expect((result.fields as Row[]).map((field) => field.path)).toEqual([
+      "contact_method",
+      "email",
+      "confirm_email",
+      "province",
+      "stop_code"
+    ]);
     expect((result.fields as Row[])[0]).not.toHaveProperty("value");
-    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual(["An assistant moved to How to reach you"]);
+    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual([
+      "An assistant moved to How to reach you"
+    ]);
     const same = await setup.ok("navigate", { to: "contact" });
     expect(same.moved).toBe(false);
     expect(same.from).toBeUndefined();
@@ -66,17 +104,37 @@ describe("navigate on a journey", () => {
     const start = await setup.refused("navigate", { to: "back" });
     expect(start).toMatchObject({ code: "at-start", hint: "There is no earlier page.", details: { page: "intro" } });
     const jump = await setup.refused("navigate", { to: "review" });
-    expect(jump).toMatchObject({ code: "unreachable", hint: "Move with 'next' until intro; later pages open as earlier pages pass their checks.", details: { to: "review", frontier: "intro" } });
+    expect(jump).toMatchObject({
+      code: "unreachable",
+      hint: "Move with 'next' until intro; later pages open as earlier pages pass their checks.",
+      details: { to: "review", frontier: "intro" }
+    });
     const unknown = await setup.refused("navigate", { to: "nowhere" });
-    expect(unknown).toMatchObject({ code: "unknown-page", hint: "Use 'next', 'back', or one of the listed page ids.", details: { to: "nowhere" } });
-    expect(((unknown.details as Row).pages as Row[]).map((page) => page.id)).toEqual(["intro", "contact", "details", "review", "stop"]);
+    expect(unknown).toMatchObject({
+      code: "unknown-page",
+      hint: "Use 'next', 'back', or one of the listed page ids.",
+      details: { to: "nowhere" }
+    });
+    expect(((unknown.details as Row).pages as Row[]).map((page) => page.id)).toEqual([
+      "intro",
+      "contact",
+      "details",
+      "review",
+      "stop"
+    ]);
 
-    await setup.ok("set_answers", { answers: { applicant_name: "Ada", contact_method: "email", email: "a@b.c", confirm_email: "a@b.c" } });
+    await setup.ok("set_answers", {
+      answers: { applicant_name: "Ada", contact_method: "email", email: "a@b.c", confirm_email: "a@b.c" }
+    });
     await setup.ok("navigate", { to: "next" });
     const review = await setup.ok("navigate", { to: "next" });
     expect(review).toMatchObject({ moved: true, page: { id: "review" }, final: true });
     const end = await setup.refused("navigate", { to: "next" });
-    expect(end).toMatchObject({ code: "at-end", hint: "This is the last page: call check {scope:'form'} and then submit.", details: { page: "review" } });
+    expect(end).toMatchObject({
+      code: "at-end",
+      hint: "This is the last page: call check {scope:'form'} and then submit.",
+      details: { page: "review" }
+    });
     const backToIntro = await setup.ok("navigate", { to: "intro" });
     expect(backToIntro).toMatchObject({ moved: true, page: { id: "intro" } });
 
@@ -86,7 +144,11 @@ describe("navigate on a journey", () => {
     const stopped = await exit.ok("navigate", { to: "next" });
     expect(stopped).toMatchObject({ moved: true, page: { id: "stop", title: "Not eligible" } });
     const onExit = await exit.refused("navigate", { to: "next" });
-    expect(onExit).toMatchObject({ code: "exit-page", hint: "The form has ended here; read the page's message to the person.", details: { page: "stop", title: "Not eligible" } });
+    expect(onExit).toMatchObject({
+      code: "exit-page",
+      hint: "The form has ended here; read the page's message to the person.",
+      details: { page: "stop", title: "Not eligible" }
+    });
     const submit = await exit.refused("submit");
     expect(submit).toMatchObject({ code: "exit-page" });
   });
@@ -142,12 +204,19 @@ describe("navigate on a journey", () => {
 
   it("times out at 20 s while a server check is out (stillRunning), and answers busy page-check meanwhile", async () => {
     vi.useFakeTimers();
-    const setup = agentSetup(serverCheckedJourney(), { deps: { journeyServerValidator: () => new Promise(() => undefined), journeyServerValidationTimeoutMs: 60_000 } });
+    const setup = agentSetup(serverCheckedJourney(), {
+      deps: { journeyServerValidator: () => new Promise(() => undefined), journeyServerValidationTimeoutMs: 60_000 }
+    });
     await setup.ok("set_answers", { answers: { applicant_name: "Ada" } });
     const call = setup.refused("navigate", { to: "next" });
     await vi.advanceTimersByTimeAsync(20_100);
     const timeout = await call;
-    expect(timeout).toMatchObject({ code: "timeout", retryable: true, hint: "The form is still working. Call describe_form to see where things stand.", details: { afterMs: 20_000, stillRunning: true } });
+    expect(timeout).toMatchObject({
+      code: "timeout",
+      retryable: true,
+      hint: "The form is still working. Call describe_form to see where things stand.",
+      details: { afterMs: 20_000, stillRunning: true }
+    });
     const busy = await setup.refused("navigate", { to: "next" });
     expect(busy).toMatchObject({ code: "busy", details: { because: "page-check" } });
     const described = await setup.ok("describe_form");
@@ -177,7 +246,12 @@ describe("navigate on steps", () => {
     expect(setup.runtime.errors().length).toBe(1);
     await setup.ok("set_answers", { answers: { name: "Ada" } });
     const moved = await setup.ok("navigate", { to: "next" });
-    expect(moved).toMatchObject({ moved: true, from: { id: "step1" }, page: { id: "step2", title: "Where", number: 2, total: 2 }, final: true });
+    expect(moved).toMatchObject({
+      moved: true,
+      from: { id: "step1" },
+      page: { id: "step2", title: "Where", number: 2, total: 2 },
+      final: true
+    });
     expect(setup.runtime.state().navigation.completedSteps.has("step1")).toBe(true);
     expect(setup.runtime.state().navigation.currentStepId).toBe("step2");
     expect((moved.pages as Row[]).map((page) => [page.id, page.completed, page.current])).toEqual([
@@ -210,7 +284,10 @@ describe("navigate reveal", () => {
   it("reveals a field on the current page through the host (opening its tab) and never focuses", async () => {
     const setup = agentSetup(AGENT_SINGLE_FORM);
     const result = await setup.ok("navigate", { reveal: "tabbed" });
-    expect(result).toMatchObject({ moved: false, revealed: { path: "tabbed", id: "tabbed", onCurrentPage: true, opened: { tab: "tab1" } } });
+    expect(result).toMatchObject({
+      moved: false,
+      revealed: { path: "tabbed", id: "tabbed", onCurrentPage: true, opened: { tab: "tab1" } }
+    });
     expect(setup.host.calls.filter((call) => call.method !== "emit").map((call) => call.method)).toEqual(["reveal"]);
     expect(setup.host.calls[0]?.args).toEqual([["tabbed"]]);
     const unknown = await setup.refused("navigate", { reveal: "tabbd" });
@@ -241,7 +318,15 @@ describe("set_locale", () => {
       ...AGENT_JOURNEY_FORM,
       translations: {
         ...fixture,
-        fr: { ...fixture.fr, texts: { ...fixture.fr?.texts, form: { agentLanguage: { text: "Un assistant a changé la langue du formulaire pour {{label}}", source: "x" } } } }
+        fr: {
+          ...fixture.fr,
+          texts: {
+            ...fixture.fr?.texts,
+            form: {
+              agentLanguage: { text: "Un assistant a changé la langue du formulaire pour {{label}}", source: "x" }
+            }
+          }
+        }
       }
     };
     const setup = agentSetup(worded, {
@@ -255,19 +340,32 @@ describe("set_locale", () => {
     await setup.ok("describe_form");
     expect(loads).toBe(1);
     const result = await setup.ok("set_locale", { locale: "fr" });
-    expect(result).toMatchObject({ locale: "fr", previous: "en", locales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }], title: "Form tests fixture" });
+    expect(result).toMatchObject({
+      locale: "fr",
+      previous: "en",
+      locales: [
+        { code: "en", label: "English" },
+        { code: "fr", label: "Français" }
+      ],
+      title: "Form tests fixture"
+    });
     expect(setup.runtime.state().locale).toBe("fr");
     const described = await setup.ok("describe_form");
     expect((described.fields as Row[])[0]).toMatchObject({ path: "applicant_name", label: "Nom" });
     expect(loads).toBe(2);
     expect(setup.host.calls.find((call) => call.method === "setLocale")?.args).toEqual(["fr"]);
-    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual(["Un assistant a changé la langue du formulaire pour Français"]);
+    expect(setup.host.calls.find((call) => call.method === "announce")?.args).toEqual([
+      "Un assistant a changé la langue du formulaire pour Français"
+    ]);
     const same = await setup.ok("set_locale", { locale: "fr" });
     expect(same.note).toEqual(["Already in that language."]);
   });
 
   it("refuses feature-off, locale-unsupported with the list, and a malformed code as bad-input", async () => {
-    const off = await agentSetup(AGENT_JOURNEY_FORM, { host: { allows: { translations: false } } }).refused("set_locale", { locale: "fr" });
+    const off = await agentSetup(AGENT_JOURNEY_FORM, { host: { allows: { translations: false } } }).refused(
+      "set_locale",
+      { locale: "fr" }
+    );
     expect(off).toMatchObject({ code: "feature-off", details: { feature: "translations" } });
     const setup = agentSetup(AGENT_JOURNEY_FORM);
     const unsupported = await setup.refused("set_locale", { locale: "de" });
@@ -276,7 +374,13 @@ describe("set_locale", () => {
         code: "locale-unsupported",
         message: "This form is not available in 'de'.",
         hint: "Use one of the listed locale codes.",
-        details: { locale: "de", supported: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }] }
+        details: {
+          locale: "de",
+          supported: [
+            { code: "en", label: "English" },
+            { code: "fr", label: "Français" }
+          ]
+        }
       })
     );
     const bad = await setup.refused("set_locale", { locale: "not a locale" });

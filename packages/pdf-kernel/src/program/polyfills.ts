@@ -8,7 +8,9 @@
  * needs real time. A timer that waited would never fire — the sandbox has no event loop —
  * so the shim runs the callback on the next microtask, which the host's job drain services.
  */
-export function installPdfProgramPolyfills(scope: Record<string, unknown> = globalThis as unknown as Record<string, unknown>): void {
+export function installPdfProgramPolyfills(
+  scope: Record<string, unknown> = globalThis as unknown as Record<string, unknown>
+): void {
   if (typeof scope.TextEncoder === "undefined") {
     scope.TextEncoder = class PortableTextEncoder {
       public readonly encoding = "utf-8";
@@ -50,7 +52,12 @@ export function installPdfProgramPolyfills(scope: Record<string, unknown> = glob
         if (!input) {
           return "";
         }
-        const bytes = input instanceof Uint8Array ? input : ArrayBuffer.isView(input) ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input);
+        const bytes =
+          input instanceof Uint8Array
+            ? input
+            : ArrayBuffer.isView(input)
+              ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+              : new Uint8Array(input);
         const encoding = this.encoding;
         if (encoding === "utf-16be" || encoding === "utf-16le" || encoding === "utf-16" || encoding === "ucs-2") {
           const little = encoding === "utf-16le";
@@ -60,7 +67,15 @@ export function installPdfProgramPolyfills(scope: Record<string, unknown> = glob
           }
           return out;
         }
-        if (encoding === "latin1" || encoding === "iso-8859-1" || encoding === "ascii" || encoding === "us-ascii" || encoding === "windows-1252" || encoding === "macintosh" || encoding === "x-mac-roman") {
+        if (
+          encoding === "latin1" ||
+          encoding === "iso-8859-1" ||
+          encoding === "ascii" ||
+          encoding === "us-ascii" ||
+          encoding === "windows-1252" ||
+          encoding === "macintosh" ||
+          encoding === "x-mac-roman"
+        ) {
           let out = "";
           for (let i = 0; i < bytes.length; i += 1) {
             out += String.fromCharCode(bytes[i]!);
@@ -68,7 +83,7 @@ export function installPdfProgramPolyfills(scope: Record<string, unknown> = glob
           return out;
         }
         let out = "";
-        for (let i = 0; i < bytes.length; ) {
+        for (let i = 0; i < bytes.length;) {
           const b = bytes[i++]!;
           if (b < 0x80) {
             out += String.fromCharCode(b);
@@ -77,7 +92,8 @@ export function installPdfProgramPolyfills(scope: Record<string, unknown> = glob
           } else if (b < 0xf0) {
             out += String.fromCharCode(((b & 15) << 12) | ((bytes[i++]! & 63) << 6) | (bytes[i++]! & 63));
           } else {
-            const codePoint = ((b & 7) << 18) | ((bytes[i++]! & 63) << 12) | ((bytes[i++]! & 63) << 6) | (bytes[i++]! & 63);
+            const codePoint =
+              ((b & 7) << 18) | ((bytes[i++]! & 63) << 12) | ((bytes[i++]! & 63) << 6) | (bytes[i++]! & 63);
             out += String.fromCodePoint(codePoint);
           }
         }

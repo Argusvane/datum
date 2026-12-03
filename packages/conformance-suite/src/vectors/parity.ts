@@ -27,7 +27,8 @@ export const PARITY_VECTORS: Vector[] = [
   }),
   vector({
     id: "PAR-02",
-    title: "The adversarial value vectors give identical normalised signatures in the in-process kernel and the program",
+    title:
+      "The adversarial value vectors give identical normalised signatures in the in-process kernel and the program",
     class: "parity",
     severity: "S3",
     attacker: "network",
@@ -38,7 +39,8 @@ export const PARITY_VECTORS: Vector[] = [
   }),
   vector({
     id: "PAR-03",
-    title: "Every vector that opted into parity gives byte-identical outcome text in the in-process kernel and the program",
+    title:
+      "Every vector that opted into parity gives byte-identical outcome text in the in-process kernel and the program",
     class: "parity",
     severity: "S3",
     attacker: "network",
@@ -60,7 +62,8 @@ export const PARITY_VECTORS: Vector[] = [
   }),
   vector({
     id: "PAR-05",
-    title: "Digest parity: golden, independent reference, kernel, submissions package and program agree on canonical text and SHA-256",
+    title:
+      "Digest parity: golden, independent reference, kernel, submissions package and program agree on canonical text and SHA-256",
     class: "parity",
     severity: "S3",
     attacker: "network",

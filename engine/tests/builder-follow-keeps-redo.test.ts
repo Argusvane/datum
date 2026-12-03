@@ -20,7 +20,12 @@ const holder = (type: string): ComponentDefinition => ({
 });
 const DEFS: ComponentDefinition[] = [
   holder("form"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: {} }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: {} }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 function make(): BuilderController {
@@ -40,7 +45,10 @@ function make(): BuilderController {
   return ctrl;
 }
 
-const rewrite = (ctrl: BuilderController): (() => void) => () => ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set name = "Ada"\n' }] });
+const rewrite =
+  (ctrl: BuilderController): (() => void) =>
+  () =>
+    ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set name = "Ada"\n' }] });
 
 describe("a follow-up that joins a step keeps the Redo of the steps after it", () => {
   it("replayed on the Redo of a rename, after Undo, Undo", () => {

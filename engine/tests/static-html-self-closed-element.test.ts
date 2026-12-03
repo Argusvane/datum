@@ -15,7 +15,9 @@ import { runtimeOf } from "./live-chrome-harness.js";
 
 describe("a self-closed element that is not void", () => {
   it("is written as an empty element, closed where it stands", () => {
-    expect(sanitizeStaticHtml('<a href="https://example.org" title="x"/>Read')).toBe('<a href="https://example.org" title="x"></a>Read');
+    expect(sanitizeStaticHtml('<a href="https://example.org" title="x"/>Read')).toBe(
+      '<a href="https://example.org" title="x"></a>Read'
+    );
     expect(sanitizeStaticHtml("<b/>bold?")).toBe("<b></b>bold?");
     expect(sanitizeStaticHtml("<s />Notice")).toBe("<s></s>Notice");
     expect(sanitizeStaticHtml("<div/>after")).toBe("<div></div>after");
@@ -24,7 +26,9 @@ describe("a self-closed element that is not void", () => {
   });
 
   it("is closed too when the slash stands between its attributes", () => {
-    expect(sanitizeStaticHtml('<a href="https://example.org" / title=x>t')).toBe('<a href="https://example.org" title="x"></a>t');
+    expect(sanitizeStaticHtml('<a href="https://example.org" / title=x>t')).toBe(
+      '<a href="https://example.org" title="x"></a>t'
+    );
   });
 
   it("leaves a void element as it was", () => {
@@ -60,7 +64,11 @@ describe("a printed html block that self-closes a link", () => {
     it(`does not wrap the labels and answers printed after it (${theme?.id ?? "basic"} theme)`, async () => {
       const runtime = runtimeOf(
         definition([
-          { id: "note", type: "html", configuration: { content: '<a href="https://example.org/notice" title="Verify"/>Read the notice.' } },
+          {
+            id: "note",
+            type: "html",
+            configuration: { content: '<a href="https://example.org/notice" title="Verify"/>Read the notice.' }
+          },
           { id: "name", type: "text", configuration: { label: "Full name" } },
           { id: "amount", type: "number", configuration: { label: "Amount" } }
         ])

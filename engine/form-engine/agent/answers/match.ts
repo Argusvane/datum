@@ -37,12 +37,20 @@ function sourceDetails(model: RenderComponentModel, path: string): Record<string
 }
 
 /** The option a scalar names: by value first, else by exactly one label; a problem otherwise. */
-export function matchOption(model: RenderComponentModel, raw: unknown, path: string, options: MatchOptions): AnswerResult {
+export function matchOption(
+  model: RenderComponentModel,
+  raw: unknown,
+  path: string,
+  options: MatchOptions
+): AnswerResult {
   if (model.optionState.status === "loading") {
     return { ok: false, problem: { code: "options-loading", path, details: sourceDetails(model, path) } };
   }
   if (model.optionState.status === "error") {
-    return { ok: false, problem: { code: "options-failed", path, details: { ...sourceDetails(model, path), what: "data-source" } } };
+    return {
+      ok: false,
+      problem: { code: "options-failed", path, details: { ...sourceDetails(model, path), what: "data-source" } }
+    };
   }
   if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") {
     return invalidValueProblem(path, "choice", "an option value or exact label", raw);
@@ -61,7 +69,16 @@ export function matchOption(model: RenderComponentModel, raw: unknown, path: str
   if (byLabel.length > 1) {
     return {
       ok: false,
-      problem: { code: "option-ambiguous", path, got: text, details: { path, got: text, candidates: byLabel.map((item) => ({ value: item.value, label: item.label }) as Option) } }
+      problem: {
+        code: "option-ambiguous",
+        path,
+        got: text,
+        details: {
+          path,
+          got: text,
+          candidates: byLabel.map((item) => ({ value: item.value, label: item.label }) as Option)
+        }
+      }
     };
   }
   if (options.acceptsFreeText) {
@@ -74,7 +91,13 @@ export function matchOption(model: RenderComponentModel, raw: unknown, path: str
       code: "no-such-option",
       path,
       got: text,
-      details: { path, got: text, options: all.slice(0, OPTIONS_IN_PROBLEM), total: all.length, acceptsFreeText: options.acceptsFreeText }
+      details: {
+        path,
+        got: text,
+        options: all.slice(0, OPTIONS_IN_PROBLEM),
+        total: all.length,
+        acceptsFreeText: options.acceptsFreeText
+      }
     }
   };
 }

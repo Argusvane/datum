@@ -20,14 +20,19 @@ afterEach(() => {
 type Canvas = HTMLElement & { previewing: boolean; zoom: number; zoomTo(value: number | "fit"): void };
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => shell(element).querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  shell(element).querySelector<T>(selector)!;
 const wrap = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-shell=wrap]");
 const canvasEl = (element: DatumFormBuilderElement): Canvas => q(element, "datum-builder-canvas") as Canvas;
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const properties = (element: DatumFormBuilderElement) => q(element, "datum-builder-properties") as HTMLElement & { collapsed: boolean };
-const form = (element: DatumFormBuilderElement): ShadowRoot => canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
-const overview = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-overview")!.shadowRoot!;
-const cards = (element: DatumFormBuilderElement): string[] => [...overview(element).querySelectorAll(".out-card strong")].map((title) => title.textContent!);
+const properties = (element: DatumFormBuilderElement) =>
+  q(element, "datum-builder-properties") as HTMLElement & { collapsed: boolean };
+const form = (element: DatumFormBuilderElement): ShadowRoot =>
+  canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
+const overview = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-overview")!.shadowRoot!;
+const cards = (element: DatumFormBuilderElement): string[] =>
+  [...overview(element).querySelectorAll(".out-card strong")].map((title) => title.textContent!);
 const settle = (ms = 0): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const press = (target: HTMLElement, key: string): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
@@ -49,7 +54,14 @@ function withJourneys(): FormDefinition {
   const definition = sampleDefinition();
   definition.journey = {
     journeys: [
-      { id: "apply", name: "Apply online", pages: [{ id: "p1", components: ["fullName"] }, { id: "p2", components: ["country", "subscribe", "email", "submit"] }] },
+      {
+        id: "apply",
+        name: "Apply online",
+        pages: [
+          { id: "p1", components: ["fullName"] },
+          { id: "p2", components: ["country", "subscribe", "email", "submit"] }
+        ]
+      },
       { id: "renew", name: "Renewal", pages: [{ id: "only", components: ["subscribe", "email"] }] }
     ]
   } as NonNullable<FormDefinition["journey"]>;
@@ -60,14 +72,27 @@ function withLayout(): FormDefinition {
   return {
     ...sampleDefinition(),
     pdf: {
-      layouts: [{ id: "standard", kind: "generated", name: "Standard", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } }],
+      layouts: [
+        {
+          id: "standard",
+          kind: "generated",
+          name: "Standard",
+          root: {
+            id: "document",
+            type: "pdf-document",
+            configuration: {},
+            children: { body: [], header: [], footer: [] }
+          }
+        }
+      ],
       defaultLayoutId: "standard"
     }
   } as unknown as FormDefinition;
 }
 
 function resizeTo(element: DatumFormBuilderElement, width: number): void {
-  wrap(element).getBoundingClientRect = () => ({ width, height: 844, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 844, toJSON: () => ({}) }) as DOMRect;
+  wrap(element).getBoundingClientRect = () =>
+    ({ width, height: 844, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 844, toJSON: () => ({}) }) as DOMRect;
   window.dispatchEvent(new Event("resize"));
 }
 
@@ -85,12 +110,18 @@ async function mount(definition: FormDefinition = withJourneys(), width?: number
 
 async function onOverview(element: DatumFormBuilderElement, workspace: "journeys" | "pdf" = "journeys"): Promise<void> {
   element.builder!.setWorkspace(workspace);
-  await until(() => shell(element).querySelector("datum-builder-overview")?.shadowRoot?.querySelector(`[data-overview-section="${workspace}"]`));
+  await until(() =>
+    shell(element)
+      .querySelector("datum-builder-overview")
+      ?.shadowRoot?.querySelector(`[data-overview-section="${workspace}"]`)
+  );
 }
 
 async function openRenewal(element: DatumFormBuilderElement): Promise<void> {
   await onOverview(element);
-  overview(element).querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!.click();
+  overview(element)
+    .querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!
+    .click();
   await until(() => element.builder!.mode === "journeys", 8000);
   await settle(10);
 }
@@ -143,7 +174,9 @@ describe("a choice made while a designer opens wins", () => {
   it("keeps the Form tab chosen while the journey's designer was still coming", async () => {
     const element = await mount();
     await onOverview(element);
-    overview(element).querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!.click();
+    overview(element)
+      .querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!
+      .click();
     expect(element.builder!.mode).toBe("form");
     q(element, '[data-workspace-tab="form"]').click();
     expect(element.builder!.workspace).toBe("form");
@@ -201,7 +234,9 @@ describe("focus across an overview and its designer", () => {
   it("lands on the designer's canvas after a card's Open, and on the card again after ‹ Journeys", async () => {
     const element = await mount();
     await onOverview(element);
-    const open = overview(element).querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!;
+    const open = overview(element).querySelector<HTMLButtonElement>(
+      '[data-overview-open="journeys"][data-document-id="renew"]'
+    )!;
     open.focus();
     open.click();
     await until(() => element.builder!.mode === "journeys", 8000);
@@ -233,7 +268,9 @@ describe("focus across an overview and its designer", () => {
   it("keeps focus on a card while the overview repaints", async () => {
     const element = await mount();
     await onOverview(element);
-    overview(element).querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="apply"]')!.focus();
+    overview(element)
+      .querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="apply"]')!
+      .focus();
     (shell(element).querySelector("datum-builder-overview") as HTMLElement & { refresh(): void }).refresh();
     expect((overview(element).activeElement as HTMLElement | null)?.dataset.documentId).toBe("apply");
   }, 20000);
@@ -282,7 +319,9 @@ describe("a phone's sheets go with a workspace switch", () => {
     // Ctrl+K's palette, or a host, switches with the sheet up.
     await onOverview(element);
     expect(properties(element).collapsed).toBe(true);
-    overview(element).querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!.click();
+    overview(element)
+      .querySelector<HTMLButtonElement>('[data-overview-open="journeys"][data-document-id="renew"]')!
+      .click();
     await until(() => element.builder!.mode === "journeys", 8000);
     const controller = element.builder!.activeController;
     controller.select(Object.values(controller.snapshot().children ?? {}).flat()[0]!.id);

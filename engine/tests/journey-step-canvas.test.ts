@@ -5,12 +5,30 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
 import { BUILDER_DRAG_MIME_TYPE } from "../form-engine/builder/drag-drop/html5-drag-drop.js";
 import { createJourneyDesigner } from "../form-engine/builder/journey-designer/journey-designer.js";
-import { JOURNEY_CONTENT_SLOT, JOURNEY_FIELD_TYPE, JOURNEY_PAGES_SLOT } from "../form-engine/builder/journey-designer/journey-mode-model.js";
-import { createStepCanvas, followStepSelection, type StepCanvas, type StepOwnerWords, type StepSelectionRoute } from "../form-engine/builder/journey-designer/step-canvas-adapter.js";
+import {
+  JOURNEY_CONTENT_SLOT,
+  JOURNEY_FIELD_TYPE,
+  JOURNEY_PAGES_SLOT
+} from "../form-engine/builder/journey-designer/journey-mode-model.js";
+import {
+  createStepCanvas,
+  followStepSelection,
+  type StepCanvas,
+  type StepOwnerWords,
+  type StepSelectionRoute
+} from "../form-engine/builder/journey-designer/step-canvas-adapter.js";
 import { builderText } from "../form-engine/builder/journey-designer/journey-texts-en.js";
-import { CONTROLLER_MARKS, createStepHistory, type StepHistoryMarks } from "../form-engine/builder/journey-designer/step-history.js";
+import {
+  CONTROLLER_MARKS,
+  createStepHistory,
+  type StepHistoryMarks
+} from "../form-engine/builder/journey-designer/step-history.js";
 import { JOURNEY_AUTHORING_EN } from "../form-engine/builder/journey-designer/journey-authoring-texts-en.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import type { Journey } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -30,7 +48,9 @@ defineBuilderPanels();
 const STEP_WORDS = { notSent: JOURNEY_AUTHORING_EN["journey.designer.own.notSent"] };
 
 /** The step's name on its chrome, as the mode will word it: the designer table's step reference. */
-const OWNER_WORDS: StepOwnerWords = { step: ({ number, name }) => builderText("journey.designer.page.ref", { number: number ?? "", name }) };
+const OWNER_WORDS: StepOwnerWords = {
+  step: ({ number, name }) => builderText("journey.designer.page.ref", { number: number ?? "", name })
+};
 
 function formDefinitions(): ComponentDefinition[] {
   const leaf = (type: string): ComponentDefinition => ({
@@ -45,9 +65,23 @@ function formDefinitions(): ComponentDefinition[] {
     createDefault: () => ({ id: type, type, configuration, children: { content: [] } }),
     capabilities: [],
     children: { slots: [{ id: "content", multiple: true }] },
-    propertyEditor: { mode: "replace", fields: [{ id: "label", type: "localized-text", propertyPath: "label", label: "Label" }] }
+    propertyEditor: {
+      mode: "replace",
+      fields: [{ id: "label", type: "localized-text", propertyPath: "label", label: "Label" }]
+    }
   });
-  return [group("form", { title: "Form" }), leaf("text"), leaf("number"), group("fieldset", { label: "fieldset" }), { type: "button", version: "1.0.0", createDefault: () => ({ id: "button", type: "button", configuration: { label: "Button" } }), capabilities: [] }];
+  return [
+    group("form", { title: "Form" }),
+    leaf("text"),
+    leaf("number"),
+    group("fieldset", { label: "fieldset" }),
+    {
+      type: "button",
+      version: "1.0.0",
+      createDefault: () => ({ id: "button", type: "button", configuration: { label: "Button" } }),
+      capabilities: []
+    }
+  ];
 }
 
 const FORM_TYPES = [
@@ -70,7 +104,12 @@ function formRoot(): ComponentNode {
           id: "address",
           type: "fieldset",
           configuration: { label: "Address" },
-          children: { content: [{ id: "street", type: "text", configuration: { label: "Street" } }, { id: "city", type: "text", configuration: { label: "City" } }] }
+          children: {
+            content: [
+              { id: "street", type: "text", configuration: { label: "Street" } },
+              { id: "city", type: "text", configuration: { label: "City" } }
+            ]
+          }
         },
         { id: "notes", type: "text", configuration: { label: "Notes" } },
         { id: "score", type: "number", configuration: { label: "Score" } }
@@ -85,13 +124,29 @@ function journey(): Journey {
     name: "Step by step",
     progress: "count",
     pages: [
-      { id: "about", title: "About you", components: ["fullName", { id: "nickname", type: "text", configuration: { label: "Nickname" } }] },
+      {
+        id: "about",
+        title: "About you",
+        components: ["fullName", { id: "nickname", type: "text", configuration: { label: "Nickname" } }]
+      },
       {
         id: "contact",
         title: "How to reach you",
-        components: ["email", "fullName", "address", { id: "confirmEmail", type: "text", configuration: { label: "Confirm email", fills: "email" } }]
+        components: [
+          "email",
+          "fullName",
+          "address",
+          { id: "confirmEmail", type: "text", configuration: { label: "Confirm email", fills: "email" } }
+        ]
       },
-      { id: "finish", title: "Anything else", components: ["notes", { id: "worked-out_1", type: "journey-value", configuration: { to: "score", label: "Your score" } }] }
+      {
+        id: "finish",
+        title: "Anything else",
+        components: [
+          "notes",
+          { id: "worked-out_1", type: "journey-value", configuration: { to: "score", label: "Your score" } }
+        ]
+      }
     ]
   } as Journey;
 }
@@ -115,14 +170,29 @@ interface Setup {
 
 /** The form's controller and one journey's, set up the way the Journeys mode sets them up, the page-only chunk in; then the Step view's options on the journey's. */
 async function setup(): Promise<Setup> {
-  const form = new BuilderController({ initialRoot: formRoot(), componentTypes: FORM_TYPES, componentDefinitions: formDefinitions() });
-  const designer = createJourneyDesigner({ formRoot: () => form.snapshot(), locale: () => "en", formDefinitions: () => formDefinitions(), formTypes: () => form.componentTypes() });
+  const form = new BuilderController({
+    initialRoot: formRoot(),
+    componentTypes: FORM_TYPES,
+    componentDefinitions: formDefinitions()
+  });
+  const designer = createJourneyDesigner({
+    formRoot: () => form.snapshot(),
+    locale: () => "en",
+    formDefinitions: () => formDefinitions(),
+    formTypes: () => form.componentTypes()
+  });
   await designer.loadAuthoring();
   const pageIds = new Map<string, string>();
   const references = new Map<string, Record<string, unknown>>();
   const tree = designer.treeFromJourney(journey(), { pageIds, references, formIds: allIds(form.snapshot()) });
   const controller = new BuilderController({ componentTypes: [], initialRoot: tree });
-  const design = designer.entry({ journeyId: () => "intake", tree: () => controller.previewSnapshot(), pageIds, references, root: tree });
+  const design = designer.entry({
+    journeyId: () => "intake",
+    tree: () => controller.previewSnapshot(),
+    pageIds,
+    references,
+    root: tree
+  });
   controller.setOptions({ ...design.builderOptions, initialRoot: tree, locale: "en" });
   controller.on("change", () => design.invalidate());
   const page: { id: string | undefined } = { id: undefined };
@@ -134,7 +204,9 @@ async function setup(): Promise<Setup> {
     journeyRevision: () => controller.changeRevision()
   });
   const pageNode = (pageId: string): ComponentNode =>
-    (controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).find((node) => (node.configuration as { pageId?: string }).pageId === pageId)!;
+    (controller.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []).find(
+      (node) => (node.configuration as { pageId?: string }).pageId === pageId
+    )!;
   return { form, journey: controller, step, page, pageNode };
 }
 
@@ -169,7 +241,9 @@ async function settled(renderer: DatumFormRendererElement): Promise<void> {
   await renderer.painted();
 }
 
-async function mountCanvas(controller: BuilderController): Promise<{ canvas: DatumBuilderCanvasElement; renderer: DatumFormRendererElement; form: ShadowRoot }> {
+async function mountCanvas(
+  controller: BuilderController
+): Promise<{ canvas: DatumBuilderCanvasElement; renderer: DatumFormRendererElement; form: ShadowRoot }> {
   const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
   canvas.controller = controller;
   document.body.append(canvas);
@@ -178,16 +252,25 @@ async function mountCanvas(controller: BuilderController): Promise<{ canvas: Dat
   return { canvas, renderer, form: renderer.shadowRoot! };
 }
 
-async function mountStep(s: Setup, pageId: string): Promise<{ canvas: DatumBuilderCanvasElement; renderer: DatumFormRendererElement; form: ShadowRoot }> {
+async function mountStep(
+  s: Setup,
+  pageId: string
+): Promise<{ canvas: DatumBuilderCanvasElement; renderer: DatumFormRendererElement; form: ShadowRoot }> {
   enterStepView(s, pageId);
   return mountCanvas(s.journey);
 }
 
-const node = (form: ShadowRoot, id: string): HTMLElement | null => form.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`);
-const contentOf = (s: Setup, pageId: string): ComponentNode[] => s.pageNode(pageId).children?.[JOURNEY_CONTENT_SLOT] ?? [];
+const node = (form: ShadowRoot, id: string): HTMLElement | null =>
+  form.querySelector<HTMLElement>(`.db-node[data-component-id="${id}"]`);
+const contentOf = (s: Setup, pageId: string): ComponentNode[] =>
+  s.pageNode(pageId).children?.[JOURNEY_CONTENT_SLOT] ?? [];
 const placementIds = (s: Setup, pageId: string, componentId: string): string[] =>
   contentOf(s, pageId)
-    .filter((entry) => entry.type === JOURNEY_FIELD_TYPE && (entry.configuration as { componentId?: string }).componentId === componentId)
+    .filter(
+      (entry) =>
+        entry.type === JOURNEY_FIELD_TYPE &&
+        (entry.configuration as { componentId?: string }).componentId === componentId
+    )
     .map((entry) => entry.id);
 
 function drop(target: HTMLElement, payload: unknown): void {
@@ -198,7 +281,12 @@ function drop(target: HTMLElement, payload: unknown): void {
     getData: (type: string) => (type === BUILDER_DRAG_MIME_TYPE ? JSON.stringify(payload) : ""),
     setData: () => undefined
   };
-  const event = (type: string): Event => Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), { dataTransfer: transfer, clientX: 0, clientY: 0 });
+  const event = (type: string): Event =>
+    Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+      dataTransfer: transfer,
+      clientX: 0,
+      clientY: 0
+    });
   target.dispatchEvent(event("dragover"));
   target.dispatchEvent(event("drop"));
 }
@@ -219,7 +307,12 @@ describe("the id map", () => {
     expect(root.id).toBe(s.pageNode("contact").id);
     expect(root.type).toBe("form");
     const drawn = root.children![JOURNEY_CONTENT_SLOT]!;
-    expect(drawn.map((entry) => entry.id)).toEqual([emailAt, fullNameHere, placementIds(s, "contact", "address")[0], "confirmEmail"]);
+    expect(drawn.map((entry) => entry.id)).toEqual([
+      emailAt,
+      fullNameHere,
+      placementIds(s, "contact", "address")[0],
+      "confirmEmail"
+    ]);
     expect(drawn.map((entry) => entry.type)).toEqual(["text", "text", "fieldset", "text"]);
     expect((drawn[0]!.configuration as { label: string }).label).toBe("Email");
     // Ids both ways.
@@ -230,7 +323,11 @@ describe("the id map", () => {
       { pageNodeId: s.pageNode("contact").id, nodeId: fullNameHere }
     ]);
     // A placed container's children are drawn under their form ids, owned by the placement.
-    expect(roles.get("street")).toEqual({ role: "placed", componentId: "street", placementId: placementIds(s, "contact", "address")[0] });
+    expect(roles.get("street")).toEqual({
+      role: "placed",
+      componentId: "street",
+      placementId: placementIds(s, "contact", "address")[0]
+    });
     // An alias is the journey's own node, and says which form field it fills; no "Not sent" tag.
     expect(roles.get("confirmEmail")).toEqual({ role: "own", nodeId: "confirmEmail", fills: "email" });
     expect(s.step.tags(tree, STEP_WORDS).has("confirmEmail")).toBe(false);
@@ -303,7 +400,9 @@ describe("one step on the edit canvas", () => {
   it("draws Submit on the last step and no Back on the first", async () => {
     const s = await setup();
     const last = await mountStep(s, "finish");
-    expect(last.form.querySelector("[data-journey-continue]")!.classList.contains("datum-form__journey-submit")).toBe(true);
+    expect(last.form.querySelector("[data-journey-continue]")!.classList.contains("datum-form__journey-submit")).toBe(
+      true
+    );
     document.body.innerHTML = "";
     const first = await mountStep(await setup(), "about");
     expect(first.form.querySelector("[data-journey-back]")).toBeNull();
@@ -336,7 +435,10 @@ describe("selection goes to the right controller", () => {
     await settled(renderer);
     expect(s.journey.selectedComponentId()).toBe(emailAt);
     expect(s.form.selectedComponentId()).toBe("email");
-    expect(routes.at(-1)).toEqual({ journeyNodeId: emailAt, inspect: { controller: "form", componentId: "email", placementId: emailAt } });
+    expect(routes.at(-1)).toEqual({
+      journeyNodeId: emailAt,
+      inspect: { controller: "form", componentId: "email", placementId: emailAt }
+    });
     expect(node(form, emailAt!)!.classList.contains("db-selected")).toBe(true);
     // A journey-only node stays on the journey controller.
     node(form, "confirmEmail")!.click();
@@ -350,7 +452,12 @@ describe("selection goes to the right controller", () => {
     const { form, renderer } = await mountStep(s, "contact");
     const contact = s.pageNode("contact").id;
     const [emailAt] = placementIds(s, "contact", "email");
-    for (const selector of ["[data-journey-continue]", "[data-journey-back]", "[data-journey-heading]", ".datum-form__journey-progress"]) {
+    for (const selector of [
+      "[data-journey-continue]",
+      "[data-journey-back]",
+      "[data-journey-heading]",
+      ".datum-form__journey-progress"
+    ]) {
       s.journey.select(emailAt);
       await settled(renderer);
       form.querySelector<HTMLElement>(selector)!.click();
@@ -358,7 +465,10 @@ describe("selection goes to the right controller", () => {
       expect(s.journey.selectedComponentId(), selector).toBe(contact);
     }
     // The step's route: inspected on the journey controller.
-    expect(s.step.route(contact, s.journey.previewSnapshot())).toEqual({ journeyNodeId: contact, inspect: { controller: "journey", nodeId: contact } });
+    expect(s.step.route(contact, s.journey.previewSnapshot())).toEqual({
+      journeyNodeId: contact,
+      inspect: { controller: "journey", nodeId: contact }
+    });
     // One owner: no component box carries the page node's id.
     expect(form.querySelector(`.db-node[data-component-id="${contact}"]`)).toBeNull();
   });
@@ -402,7 +512,10 @@ describe("drops on the step go to the journey controller, one undo each", () => 
     const s = await setup();
     const { form, renderer } = await mountStep(s, "contact");
     const before = contentOf(s, "contact").length;
-    drop(node(form, "confirmEmail")!, { kind: "template-component", component: { id: "x", type: "text", configuration: { label: "Pet's name" } } });
+    drop(node(form, "confirmEmail")!, {
+      kind: "template-component",
+      component: { id: "x", type: "text", configuration: { label: "Pet's name" } }
+    });
     await settled(renderer);
     const after = contentOf(s, "contact");
     expect(after).toHaveLength(before + 1);
@@ -419,7 +532,10 @@ describe("drops on the step go to the journey controller, one undo each", () => 
   it("a Form fields panel drop places a form field on the step (a journey-field template)", async () => {
     const s = await setup();
     const { form, renderer } = await mountStep(s, "contact");
-    drop(node(form, "confirmEmail")!, { kind: "template-component", component: { type: JOURNEY_FIELD_TYPE, configuration: { componentId: "notes" } } });
+    drop(node(form, "confirmEmail")!, {
+      kind: "template-component",
+      component: { type: JOURNEY_FIELD_TYPE, configuration: { componentId: "notes" } }
+    });
     await settled(renderer);
     const [placed] = placementIds(s, "contact", "notes");
     expect(placed).toBeDefined();
@@ -452,8 +568,13 @@ describe("undo across the two controllers", () => {
     // What Cmd+Z on the canvas or the bar's Undo does in the Journeys workspace:
     s.journey.undo();
     // The label edit, the last thing done, is still there; the drop before it is gone.
-    expect((s.form.snapshot().children!.content!.find((entry) => entry.id === "email")!.configuration as { label: string }).label).toBe("Email address");
-    expect(contentOf(s, "contact").some((entry) => (entry.configuration as { label?: string }).label === "Pet")).toBe(false);
+    expect(
+      (s.form.snapshot().children!.content!.find((entry) => entry.id === "email")!.configuration as { label: string })
+        .label
+    ).toBe("Email address");
+    expect(contentOf(s, "contact").some((entry) => (entry.configuration as { label?: string }).label === "Pet")).toBe(
+      false
+    );
   });
 
   it("with the step history: one Undo takes back the last change, whichever controller holds it (the inspector's draft path)", async () => {
@@ -461,7 +582,9 @@ describe("undo across the two controllers", () => {
     const history = createStepHistory([s.form, s.journey], MARKS);
     const pageId = s.pageNode("contact").id;
     const order = contentOf(s, "contact").map((entry) => entry.id);
-    const label = (): string => (s.form.snapshot().children!.content!.find((entry) => entry.id === "email")!.configuration as { label: string }).label;
+    const label = (): string =>
+      (s.form.snapshot().children!.content!.find((entry) => entry.id === "email")!.configuration as { label: string })
+        .label;
     // (b) a palette drop, (a) a property edit of a form field as the inspector makes it, (c) a move within the step.
     s.journey.add("text", pageId, JOURNEY_CONTENT_SLOT, { configuration: { label: "Pet" } });
     await Promise.resolve();
@@ -476,7 +599,11 @@ describe("undo across the two controllers", () => {
     await Promise.resolve();
     expect(history.entries()).toEqual([[s.journey], [s.form], [s.journey]]);
     expect(history.undo()).toBe(true); // (c)
-    expect(contentOf(s, "contact").slice(0, order.length).map((entry) => entry.id)).toEqual(order);
+    expect(
+      contentOf(s, "contact")
+        .slice(0, order.length)
+        .map((entry) => entry.id)
+    ).toEqual(order);
     expect(label()).toBe("Email address");
     expect(history.undo()).toBe(true); // (a)
     expect(label()).toBe("Email");
@@ -503,7 +630,9 @@ describe("undo across the two controllers", () => {
     expect(history.entries()).toEqual([[s.journey], [s.form]]);
     // The form's own Undo (another workspace's bar), not the step history's: the form entry is stale now.
     s.form.undo();
-    const label = (): string => (s.form.snapshot().children!.content!.find((entry) => entry.id === "email")!.configuration as { label: string }).label;
+    const label = (): string =>
+      (s.form.snapshot().children!.content!.find((entry) => entry.id === "email")!.configuration as { label: string })
+        .label;
     expect(label()).toBe("Email");
     // The stale entry is skipped; the one under it (the journey's drop) is what Undo takes back.
     expect(history.undo()).toBe(true);
@@ -524,7 +653,10 @@ describe("undo across the two controllers", () => {
     const follow = (from: string, to: string): void => {
       for (const page of s.journey.snapshot().children?.[JOURNEY_PAGES_SLOT] ?? []) {
         for (const entry of page.children?.[JOURNEY_CONTENT_SLOT] ?? []) {
-          if (entry.type === JOURNEY_FIELD_TYPE && (entry.configuration as { componentId?: string }).componentId === from) {
+          if (
+            entry.type === JOURNEY_FIELD_TYPE &&
+            (entry.configuration as { componentId?: string }).componentId === from
+          ) {
             s.journey.setProperty(entry.id, "componentId", to);
           }
         }
@@ -537,7 +669,13 @@ describe("undo across the two controllers", () => {
       }
     });
     const history = createStepHistory([s.form, s.journey], MARKS);
-    const reads = (): string | undefined => (s.journey.snapshot().children![JOURNEY_PAGES_SLOT]!.flatMap((page) => page.children?.[JOURNEY_CONTENT_SLOT] ?? []).find((entry) => entry.id === emailAt)!.configuration as { componentId?: string }).componentId;
+    const reads = (): string | undefined =>
+      (
+        s.journey
+          .snapshot()
+          .children![JOURNEY_PAGES_SLOT]!.flatMap((page) => page.children?.[JOURNEY_CONTENT_SLOT] ?? [])
+          .find((entry) => entry.id === emailAt)!.configuration as { componentId?: string }
+      ).componentId;
     s.form.setDraftId("email", "emailAddress");
     expect(s.form.commitDraft("email")).toBe(true);
     await Promise.resolve();
@@ -590,7 +728,10 @@ describe("what a switch on the same controller does", () => {
     expect(node(form, placementIds(s, "contact", "email")[0]!)).not.toBeNull();
     // DATUM_STEP_SWAP_PROBE=<file> writes the swap's cost.
     if (process.env.DATUM_STEP_SWAP_PROBE) {
-      writeFileSync(process.env.DATUM_STEP_SWAP_PROBE, JSON.stringify((globalThis as { __stepSwap?: unknown }).__stepSwap, null, 2));
+      writeFileSync(
+        process.env.DATUM_STEP_SWAP_PROBE,
+        JSON.stringify((globalThis as { __stepSwap?: unknown }).__stepSwap, null, 2)
+      );
     }
   });
 });
@@ -606,7 +747,11 @@ describe("paint cost", () => {
   }
 
   it("Form canvas baseline: one draw per selection change and per keystroke in the inspector", async () => {
-    const form = new BuilderController({ initialRoot: formRoot(), componentTypes: FORM_TYPES, componentDefinitions: formDefinitions() });
+    const form = new BuilderController({
+      initialRoot: formRoot(),
+      componentTypes: FORM_TYPES,
+      componentDefinitions: formDefinitions()
+    });
     const { renderer } = await mountCanvas(form);
     expect(await drawsDuring(renderer, () => form.select("email"))).toBe(1);
     expect(await drawsDuring(renderer, () => form.setDraftProperty("email", "label", "E"))).toBe(1);

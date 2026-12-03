@@ -27,7 +27,9 @@ export class VersionedThemeRegistry<Target extends string, Theme extends Version
   public register(definition: Theme): void {
     const { id, version } = definition;
     if (definition.target !== this.target) {
-      throw new Error(`Theme ${id} has target "${String(definition.target)}"; the ${this.noun} registry takes "${this.target}" themes only`);
+      throw new Error(
+        `Theme ${id} has target "${String(definition.target)}"; the ${this.noun} registry takes "${this.target}" themes only`
+      );
     }
     const list = this.definitions.get(id) ?? [];
     if (list.some((entry) => entry.version === version)) {

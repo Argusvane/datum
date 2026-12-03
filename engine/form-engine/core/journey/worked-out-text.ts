@@ -15,7 +15,10 @@ import type { ComponentNode } from "../schema/types.js";
  */
 export function workedOutTextOwner(node: ComponentNode, property: string): string {
   const configuration: unknown = node.configuration;
-  const held = configuration !== null && typeof configuration === "object" ? (configuration as Record<string, unknown>).presentation : undefined;
+  const held =
+    configuration !== null && typeof configuration === "object"
+      ? (configuration as Record<string, unknown>).presentation
+      : undefined;
   if (held === null || typeof held !== "object") {
     return node.id;
   }

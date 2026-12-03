@@ -28,7 +28,14 @@ import { formulaFieldsOf, type FormulaField } from "../../formula/formula-fields
 import { formulaEditorState, type FormulaEditorState } from "../../formula/formula-textarea.js";
 import { loadFormulaEditor } from "../../formula/formula-editor-loader.js";
 import type { CodeMirrorFormulaEditor } from "../../formula/formula-editor.js";
-import { FORMULA_SNIPPETS, feelName, formulaFunctionRows, formulaSignatures, pluginSnippets, type FormulaFunctionRow } from "../../formula/feel-functions.js";
+import {
+  FORMULA_SNIPPETS,
+  feelName,
+  formulaFunctionRows,
+  formulaSignatures,
+  pluginSnippets,
+  type FormulaFunctionRow
+} from "../../formula/feel-functions.js";
 import { printFormulaTokens } from "../../formula/feel-print.js";
 import {
   ruleBoxDescription,
@@ -56,7 +63,12 @@ import { refreshFooterLive } from "./inspector-problems.js";
  * repeating section, whose rows neither side folds one by one. On any other node the rule is
  * never read, so the tab says so rather than "checked in the browser and by the server".
  */
-function requiredWhenGap(controller: BuilderController, node: ComponentNode, nodeId: string, words?: BuilderTextOptions): string | undefined {
+function requiredWhenGap(
+  controller: BuilderController,
+  node: ComponentNode,
+  nodeId: string,
+  words?: BuilderTextOptions
+): string | undefined {
   if (!kernelFoldHoldsOwnAnswer(node) || !controller.typeOffersRequired(node.type)) {
     return builderText("gap.noAnswer", undefined, words);
   }
@@ -167,7 +179,10 @@ function readsToken(kind: string, text: string): RuleReadsToken {
  * sentence's lead is its template's text before the first slot, the target, and the text
  * between the target and the body; `undefined` when the sentence has no such shape.
  */
-function valueSentenceBody(sentence: ReadonlyArray<{ kind: string; text: string; componentId?: string | undefined }>, nodeId: string): typeof sentence | undefined {
+function valueSentenceBody(
+  sentence: ReadonlyArray<{ kind: string; text: string; componentId?: string | undefined }>,
+  nodeId: string
+): typeof sentence | undefined {
   const target = sentence.findIndex((token) => token.kind === "field" && token.componentId === nodeId);
   if (target < 0) {
     return undefined;
@@ -185,7 +200,11 @@ function valueSentenceBody(sentence: ReadonlyArray<{ kind: string; text: string;
  * ({@link requiredWhenGap}) — unless the node already carries one, which stays on the tab
  * under a note saying it is never enforced, so the author can see it and take it off.
  */
-export function ruleDescriptorsFor(panel: InspectorInternals, nodeType: string, nodeId?: string): readonly RuleDescriptor[] {
+export function ruleDescriptorsFor(
+  panel: InspectorInternals,
+  nodeType: string,
+  nodeId?: string
+): readonly RuleDescriptor[] {
   if (panel.ruleSourceValue) {
     return panel.ruleSourceValue.descriptors(nodeType);
   }
@@ -211,7 +230,10 @@ function ruleDescriptorFor(panel: InspectorInternals, nodeId: string, key: strin
     return fieldFormulaDescriptors(panel, nodeId).find((entry) => entry.key === key);
   }
   const type = panel.ctrl?.editedNode(nodeId)?.type;
-  return (type !== undefined ? ruleDescriptorsFor(panel, type, nodeId).find((entry) => entry.key === key) : undefined) ?? RULE_DESCRIPTOR_BY_KEY.get(key);
+  return (
+    (type !== undefined ? ruleDescriptorsFor(panel, type, nodeId).find((entry) => entry.key === key) : undefined) ??
+    RULE_DESCRIPTOR_BY_KEY.get(key)
+  );
 }
 
 /**
@@ -240,7 +262,11 @@ export function fieldFormulaDescriptors(panel: InspectorInternals, nodeId: strin
 }
 
 /** The `formula` controls of the Field tab as the markup draws them: the draft's rule under a forced formula mode. */
-export function fieldFormulaViews(panel: InspectorInternals, controller: BuilderController, nodeId: string): Map<string, FormulaFieldView> {
+export function fieldFormulaViews(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string
+): Map<string, FormulaFieldView> {
   const out = new Map<string, FormulaFieldView>();
   const descriptors = fieldFormulaDescriptors(panel, nodeId);
   if (descriptors.length === 0) {
@@ -252,13 +278,24 @@ export function fieldFormulaViews(panel: InspectorInternals, controller: Builder
     working.modes.set(descriptor.key, "formula");
     const view = ruleView(panel, controller, nodeId, descriptor, working, context);
     const path = descriptor.target!.propertyPath;
-    out.set(path, { key: descriptor.key, view, options: fieldFormulaOptions(panel, controller, nodeId, descriptor, view, context) });
+    out.set(path, {
+      key: descriptor.key,
+      view,
+      options: fieldFormulaOptions(panel, controller, nodeId, descriptor, view, context)
+    });
   }
   return out;
 }
 
 /** What a field formula's feedback is drawn with: its problem, the tree owner's notes for the property, the editor's state. */
-function fieldFormulaOptions(panel: InspectorInternals, controller: BuilderController, nodeId: string, descriptor: RuleDescriptor, view: RuleView, context: FormulaContext): RuleHtmlOptions {
+function fieldFormulaOptions(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string,
+  descriptor: RuleDescriptor,
+  view: RuleView,
+  context: FormulaContext
+): RuleHtmlOptions {
   const path = descriptor.target!.propertyPath;
   const notes = controller
     .notesOf(nodeId)
@@ -313,7 +350,11 @@ export function liftFormulaEditors(panel: InspectorInternals): Map<string, Lifte
  * panel), with its focus. The rest are taken down, and fresh editors mount once the chunk is
  * loaded; before it lands, or if it never does, the textarea is the box.
  */
-export function mountFormulaEditors(panel: InspectorInternals, nodeId: string | undefined, lifted: Map<string, LiftedFormulaEditor>): void {
+export function mountFormulaEditors(
+  panel: InspectorInternals,
+  nodeId: string | undefined,
+  lifted: Map<string, LiftedFormulaEditor>
+): void {
   const boxes = [...panel.root.querySelectorAll<HTMLTextAreaElement>("textarea[data-rule-formula]")];
   const context = boxes.length > 0 ? formulaContext(panel, nodeId) : undefined;
   for (const box of boxes) {
@@ -347,7 +388,13 @@ export function mountFormulaEditors(panel: InspectorInternals, nodeId: string | 
 }
 
 /** A fresh editor over `box`, when the chunk is loaded; else the chunk is asked for, and the box stays the textarea meanwhile. */
-function mountFormulaEditor(panel: InspectorInternals, box: HTMLTextAreaElement, nodeId: string | undefined, key: string, context: FormulaContext): void {
+function mountFormulaEditor(
+  panel: InspectorInternals,
+  box: HTMLTextAreaElement,
+  nodeId: string | undefined,
+  key: string,
+  context: FormulaContext
+): void {
   if (panel.formulaEditorLoad !== "ready" || !panel.formulaModule) {
     ensureFormulaEditorModule(panel);
     return;
@@ -437,7 +484,13 @@ function ensureFormulaEditorModule(panel: InspectorInternals): void {
 function formulaEditorFailed(panel: InspectorInternals, cause: unknown): void {
   panel.formulaEditorLoad = "failed";
   panel.paint();
-  panel.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.formula"), cause } }));
+  panel.dispatchEvent(
+    new CustomEvent("datum-error", {
+      bubbles: true,
+      composed: true,
+      detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.formula"), cause }
+    })
+  );
 }
 
 /**
@@ -465,7 +518,9 @@ function formulaContext(panel: InspectorInternals, nodeId: string | undefined): 
     if (source?.formulaFields) {
       fields = source.formulaFields(nodeId);
     } else if (source?.fieldOptions) {
-      fields = source.fieldOptions(nodeId).map((choice) => ({ path: choice.value, label: choice.label, kind: "other", options: [] }));
+      fields = source
+        .fieldOptions(nodeId)
+        .map((choice) => ({ path: choice.value, label: choice.label, kind: "other", options: [] }));
     } else {
       const labels = new Map<string, string>();
       const walk = (entry: NestedTreeNodeView): void => {
@@ -489,7 +544,12 @@ function formulaContext(panel: InspectorInternals, nodeId: string | undefined): 
  * The parse and the problems of `text` for a rule on `nodeId`, as the editor's lint words them;
  * `condition` for a rule that holds only for a yes-or-no, as the box is mounted for one.
  */
-function analyseFormula(panel: InspectorInternals, nodeId: string, text: string, condition = false): FormulaEditorState {
+function analyseFormula(
+  panel: InspectorInternals,
+  nodeId: string,
+  text: string,
+  condition = false
+): FormulaEditorState {
   const context = formulaContext(panel, nodeId);
   return formulaEditorState(text, {
     fields: context.fields,
@@ -501,14 +561,21 @@ function analyseFormula(panel: InspectorInternals, nodeId: string, text: string,
 }
 
 /** The tab's view of every rule: the draft's rule with the working copy laid over it, its problems, its words. */
-export function rulesTabOptions(panel: InspectorInternals, controller: BuilderController, nodeId: string, componentType: string) {
+export function rulesTabOptions(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string,
+  componentType: string
+) {
   const working = panel.rules(nodeId);
   const context = formulaContext(panel, nodeId);
   const words = panel.wordsFor(context.locale);
   // Only the rules that can take effect on this component (the form root gets the three
   // that cascade; a mode's node the ones its source offers); a rule authored under any
   // other key is left exactly as it is.
-  const states: RuleView[] = ruleDescriptorsFor(panel, componentType, nodeId).map((descriptor) => ruleView(panel, controller, nodeId, descriptor, working, context));
+  const states: RuleView[] = ruleDescriptorsFor(panel, componentType, nodeId).map((descriptor) =>
+    ruleView(panel, controller, nodeId, descriptor, working, context)
+  );
   const source = panel.ruleSourceValue;
   // Asked on every paint when the mode words it per node (a layout's place in the order).
   const note = typeof source?.note === "function" ? source.note(nodeId) : source?.note;
@@ -529,7 +596,14 @@ export function rulesTabOptions(panel: InspectorInternals, controller: BuilderCo
 }
 
 /** One rule as the tab draws it: the draft's rule under the working copy, its problem, its warnings, its words, its examples. */
-function ruleView(panel: InspectorInternals, controller: BuilderController, nodeId: string, descriptor: RuleDescriptor, working: RulesWorkingState, context: FormulaContext): RuleView {
+function ruleView(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string,
+  descriptor: RuleDescriptor,
+  working: RulesWorkingState,
+  context: FormulaContext
+): RuleView {
   const key = descriptor.key;
   const source = ruleSourceOf(panel, nodeId, descriptor);
   const built = buildRuleEditorState(descriptor, source, { mode: working.modes.get(key) });
@@ -551,7 +625,10 @@ function ruleView(panel: InspectorInternals, controller: BuilderController, node
     warnings: analysis.problems.filter((problem) => problem.kind !== "parse").map((problem) => problem.message),
     ...(expression ? { reads: ruleReads(panel, controller, nodeId, descriptor, expression, context) } : {}),
     // An example reads some other field: one that reads the rule's own is no place to start.
-    examples: ruleExamples(descriptor, context.fields.filter((field) => field.componentId !== nodeId))
+    examples: ruleExamples(
+      descriptor,
+      context.fields.filter((field) => field.componentId !== nodeId)
+    )
   };
 }
 
@@ -587,9 +664,15 @@ export function ruleParseProblems(panel: InspectorInternals, nodeId: string): Ma
 }
 
 /** {@link ruleParseProblems} with the controller's reading of `rules:<key>` laid over it: the tab's `errors`. */
-function ruleSaveProblems(panel: InspectorInternals, controller: BuilderController, nodeId: string): Map<string, string> {
+function ruleSaveProblems(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string
+): Map<string, string> {
   const errors = ruleParseProblems(panel, nodeId);
-  const fieldKeys = new Map(fieldFormulaDescriptors(panel, nodeId).map((descriptor) => [descriptor.target!.propertyPath, descriptor.key]));
+  const fieldKeys = new Map(
+    fieldFormulaDescriptors(panel, nodeId).map((descriptor) => [descriptor.target!.propertyPath, descriptor.key])
+  );
   for (const problem of controller.problemsOf(nodeId)) {
     if (problem.target.startsWith("rules:")) {
       errors.set(problem.target.slice("rules:".length), problem.message);
@@ -601,13 +684,20 @@ function ruleSaveProblems(panel: InspectorInternals, controller: BuilderControll
 }
 
 /** The notes under each rule: the tree owner's (a journey route's condition) and the engine's own. */
-export function ruleNotes(panel: InspectorInternals, controller: BuilderController, nodeId: string): Map<string, InspectorNoteView[]> {
+export function ruleNotes(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string
+): Map<string, InspectorNoteView[]> {
   const source = panel.ruleSourceValue;
   const notes = new Map<string, InspectorNoteView[]>();
   for (const note of controller.notesOf(nodeId)) {
     if (note.target?.startsWith("rules:")) {
       const key = note.target.slice("rules:".length);
-      notes.set(key, [...(notes.get(key) ?? []), { message: note.message, ...(note.severity !== undefined ? { severity: note.severity } : {}) }]);
+      notes.set(key, [
+        ...(notes.get(key) ?? []),
+        { message: note.message, ...(note.severity !== undefined ? { severity: note.severity } : {}) }
+      ]);
     }
   }
   // The engine's own notes under "Required when", so the tab never promises a
@@ -618,7 +708,9 @@ export function ruleNotes(panel: InspectorInternals, controller: BuilderControll
   if (requiredWhen) {
     const node = controller.editedNode(nodeId);
     const gap = node ? requiredWhenGap(controller, node, nodeId) : undefined;
-    const hostPath = isEvaluableExpression(requiredWhen) ? [...extractDependencies(requiredWhen)].find((path) => path.startsWith("host.")) : undefined;
+    const hostPath = isEvaluableExpression(requiredWhen)
+      ? [...extractDependencies(requiredWhen)].find((path) => path.startsWith("host."))
+      : undefined;
     const own: InspectorNoteView[] = [];
     if (gap !== undefined) {
       own.push({ message: gap, severity: "warning" });
@@ -715,16 +807,31 @@ export function refreshRuleLive(panel: InspectorInternals, nodeId: string, key: 
  * `employees * 2`, or a case whose result is one) is the printed formula with labels, as is
  * every rule until the list's chunk has landed.
  */
-function ruleReads(panel: InspectorInternals, controller: BuilderController, nodeId: string, descriptor: RuleDescriptor, expression: Expression, context: FormulaContext): RuleReadsToken[] {
+function ruleReads(
+  panel: InspectorInternals,
+  controller: BuilderController,
+  nodeId: string,
+  descriptor: RuleDescriptor,
+  expression: Expression,
+  context: FormulaContext
+): RuleReadsToken[] {
   const fieldOf = (path: string): FormulaField | undefined => context.fields.find((field) => field.path === path);
   const labelOf = (path: string): string | undefined => fieldOf(path)?.label;
-  const optionLabelOf = (path: string, value: string): string | undefined => fieldOf(path)?.options.find((option) => option.value === value)?.label;
+  const optionLabelOf = (path: string, value: string): string | undefined =>
+    fieldOf(path)?.options.find((option) => option.value === value)?.label;
   const logic = descriptor.key.startsWith(FIELD_FORMULA_PREFIX) ? undefined : logicModelNow(panel);
   if (logic) {
     const sentence =
       descriptor.kind === "condition"
         ? logic.conditionSentence(expression, { root: controller.snapshot(), locale: context.locale, labelOf })
-        : valueSentenceBody(logic.formRuleSentence(controller.snapshot(), { componentId: nodeId, ruleKey: descriptor.key, expression }, { locale: context.locale, labelOf }), nodeId);
+        : valueSentenceBody(
+            logic.formRuleSentence(
+              controller.snapshot(),
+              { componentId: nodeId, ruleKey: descriptor.key, expression },
+              { locale: context.locale, labelOf }
+            ),
+            nodeId
+          );
     if (sentence && !sentence.some((token) => token.kind === "expression")) {
       return sentence.map((token) => readsToken(token.kind, token.text.trim())).filter((token) => token.text !== "");
     }
@@ -770,7 +877,13 @@ function logicModelNow(panel: InspectorInternals): LogicModelModule | undefined 
         // The rules stay worded as printed formulas; the host hears once per burst.
         if (!panel.logicModelReported) {
           panel.logicModelReported = true;
-          panel.dispatchEvent(new CustomEvent("datum-error", { bubbles: true, composed: true, detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.reads"), cause } }));
+          panel.dispatchEvent(
+            new CustomEvent("datum-error", {
+              bubbles: true,
+              composed: true,
+              detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.reads"), cause }
+            })
+          );
         }
       }
     );
@@ -780,7 +893,9 @@ function logicModelNow(panel: InspectorInternals): LogicModelModule | undefined 
 
 /** Three formulas to try over the form's own fields, for an empty box (drawn as "Try one" chips). */
 function ruleExamples(descriptor: RuleDescriptor, fields: readonly FormulaField[]): string[] {
-  const choice = fields.find((field) => (field.kind === "choice" || field.kind === "flags" || field.kind === "list") && field.options.length > 0);
+  const choice = fields.find(
+    (field) => (field.kind === "choice" || field.kind === "flags" || field.kind === "list") && field.options.length > 0
+  );
   const text = fields.find((field) => field.kind === "text" || field.kind === "other");
   const number = fields.find((field) => field.kind === "number");
   const date = fields.find((field) => field.kind === "date");
@@ -831,7 +946,11 @@ function ruleExamples(descriptor: RuleDescriptor, fields: readonly FormulaField[
  * target, that property of the configuration — never `rules`, which the canvas
  * would evaluate against the node itself.
  */
-function ruleExpression(panel: InspectorInternals, nodeId: string, rule: string | RuleDescriptor): Expression | undefined {
+function ruleExpression(
+  panel: InspectorInternals,
+  nodeId: string,
+  rule: string | RuleDescriptor
+): Expression | undefined {
   const controller = panel.ctrl;
   const descriptor = typeof rule === "string" ? ruleDescriptorFor(panel, nodeId, rule) : rule;
   if (!controller || !descriptor) {
@@ -873,7 +992,13 @@ function committedRuleSourceOf(panel: InspectorInternals, nodeId: string, descri
  * Writes one rule into the draft, leaving every other rule on the node untouched: into
  * `rules`, or its target property. `live` marks a keystroke's write (see {@link applyFormulaEdit}).
  */
-function writeRule(panel: InspectorInternals, nodeId: string, key: string, source: RuleSource | undefined, meta: { live?: boolean } = {}): void {
+function writeRule(
+  panel: InspectorInternals,
+  nodeId: string,
+  key: string,
+  source: RuleSource | undefined,
+  meta: { live?: boolean } = {}
+): void {
   const controller = panel.ctrl;
   if (!controller) {
     return;
@@ -1006,7 +1131,9 @@ export function handleFormulaFeedbackClick(panel: InspectorInternals, target: El
     applyFormulaEdit(panel, nodeId, key, example);
     // The write is live, which paints nothing, so the box (and the editor over it) is set
     // here: the formula is what the author sees next, not only what the draft holds.
-    const box = panel.root.querySelector<HTMLTextAreaElement>(`textarea[data-rule-formula][data-rule="${key.replace(/["\\]/g, "\\$&")}"]`);
+    const box = panel.root.querySelector<HTMLTextAreaElement>(
+      `textarea[data-rule-formula][data-rule="${key.replace(/["\\]/g, "\\$&")}"]`
+    );
     const editor = panel.formulaEditors.get(key);
     if (box) {
       box.value = example;

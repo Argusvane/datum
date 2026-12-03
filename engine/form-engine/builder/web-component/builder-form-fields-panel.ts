@@ -125,16 +125,23 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     const refusal = this.source?.refusal?.();
     // What the list would draw: the step names of a field on this step are not drawn (it says "On this step"),
     // so a title typed on the step shown is no reason to draw again.
-    const signature = JSON.stringify([rows.map((row) => [row.id, row.label, row.required, row.where, row.where === "here" ? [] : row.steps]), this.filter, refusal ?? null]);
+    const signature = JSON.stringify([
+      rows.map((row) => [row.id, row.label, row.required, row.where, row.where === "here" ? [] : row.steps]),
+      this.filter,
+      refusal ?? null
+    ]);
     if (signature === this.signature) {
       return;
     }
     this.signature = signature;
     // Focus is on a row when it was pressed: the repaint puts it back on that field's row, which has moved groups.
-    const focused = (this.root.activeElement as HTMLElement | null)?.closest?.<HTMLElement>("[data-field-add]")?.dataset.fieldAdd;
+    const focused = (this.root.activeElement as HTMLElement | null)?.closest?.<HTMLElement>("[data-field-add]")?.dataset
+      .fieldAdd;
     list.innerHTML = `${refusal !== undefined && rows.length > 0 ? `<p class="card fields-note" data-fields-refused>${esc(refusal)}</p>` : ""}${this.listHtml(rows, refusal !== undefined)}`;
     if (focused !== undefined) {
-      [...this.root.querySelectorAll<HTMLElement>("[data-field-add]")].find((row) => row.dataset.fieldAdd === focused)?.focus();
+      [...this.root.querySelectorAll<HTMLElement>("[data-field-add]")]
+        .find((row) => row.dataset.fieldAdd === focused)
+        ?.focus();
     }
   }
 
@@ -161,9 +168,16 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
     const here = row.where === "here";
     const offered = !here && !refused;
     const label = `${esc(row.label)}${row.required ? ` <span aria-hidden="true">*</span><span class="sr-only"> (${esc(this.words.text("shell.fields.required"))})</span>` : ""}`;
-    const tag = row.where === "none" ? "" : `<span class="field-tag">${esc(here ? this.words.text("shell.fields.here") : row.steps.join(", "))}</span>`;
+    const tag =
+      row.where === "none"
+        ? ""
+        : `<span class="field-tag">${esc(here ? this.words.text("shell.fields.here") : row.steps.join(", "))}</span>`;
     return `<li><button type="button" class="field-row" data-field-add="${esc(row.id)}" data-where="${row.where}"${offered ? ' draggable="true"' : ' aria-disabled="true"'}${
-      here ? ` title="${esc(this.words.text("shell.fields.here"))}"` : offered ? ` title="${esc(this.words.text("shell.fields.add", { field: row.label }))}"` : ""
+      here
+        ? ` title="${esc(this.words.text("shell.fields.here"))}"`
+        : offered
+          ? ` title="${esc(this.words.text("shell.fields.add", { field: row.label }))}"`
+          : ""
     }>${FIELD_GLYPH}<span class="field-label">${label}</span>${tag}</button></li>`;
   }
 
@@ -181,7 +195,10 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
         : `<section class="card" data-fields-group="${id}"><h3 class="card-heading fields-group"><span>${esc(title)}</span><span class="field-tag">${held.length}</span></h3><ul class="fields-rows">${held.map((row) => this.rowHtml(row, refused)).join("")}</ul></section>`;
     const unplaced = shown.filter((row) => row.where === "none");
     const placed = shown.filter((row) => row.where !== "none");
-    return [group("none", this.words.text("shell.fields.notPlaced"), unplaced), group("on", this.words.text("shell.fields.placed"), placed)].join("");
+    return [
+      group("none", this.words.text("shell.fields.notPlaced"), unplaced),
+      group("on", this.words.text("shell.fields.placed"), placed)
+    ].join("");
   }
 
   private bind(): void {
@@ -222,7 +239,10 @@ export class DatumBuilderFormFieldsElement extends BuilderPanelElement {
         return;
       }
       // A new placement of the field, as the palette's drag of a type is: the canvas's drop makes the node.
-      writeDragPayload(dt, { kind: "template-component", component: { id: "", type: drag.type, configuration: drag.configuration } });
+      writeDragPayload(dt, {
+        kind: "template-component",
+        component: { id: "", type: drag.type, configuration: drag.configuration }
+      });
       if (typeof dt.setDragImage === "function") {
         dt.setDragImage(item, 12, 12);
       }

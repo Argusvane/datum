@@ -46,9 +46,7 @@ describe("data source runtimes", () => {
     const registry = new DataSourceProviderRegistry();
     const runtime = new ClientDataSourceRuntime(registry);
 
-    await expect(runtime.load("missing", { sourceId: "missing" })).rejects.toThrow(
-      /not found/
-    );
+    await expect(runtime.load("missing", { sourceId: "missing" })).rejects.toThrow(/not found/);
   });
 
   it("rejects a server-only provider from the client runtime", async () => {

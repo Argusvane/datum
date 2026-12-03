@@ -30,10 +30,23 @@ export interface LayoutSettings {
   spacing: Record<PdfBlock["kind"], [number, number]>;
 }
 
-type SettingsSource = Pick<PdfDocument, "controls" | "choice" | "fields" | "headings" | "table" | "box" | "panel" | "list" | "spacing">;
+type SettingsSource = Pick<
+  PdfDocument,
+  "controls" | "choice" | "fields" | "headings" | "table" | "box" | "panel" | "list" | "spacing"
+>;
 
 /** The document's geometry, with the kernel's pair for each block kind its spacing table leaves out. */
 export function resolveLayoutSettings(document: SettingsSource): LayoutSettings {
   const { controls, choice, fields, headings, table, box, panel, list } = document;
-  return { controls, choice, fields, headings, table, box, panel, list, spacing: { ...PDF_KERNEL_FALLBACKS.spacing, ...document.spacing } };
+  return {
+    controls,
+    choice,
+    fields,
+    headings,
+    table,
+    box,
+    panel,
+    list,
+    spacing: { ...PDF_KERNEL_FALLBACKS.spacing, ...document.spacing }
+  };
 }

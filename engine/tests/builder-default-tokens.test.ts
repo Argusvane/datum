@@ -3,21 +3,39 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { buildThemeStyleVars } from "../form-engine/render/core/token-style-vars.js";
-import { BuilderThemeRegistry, type BuilderThemeDefinition } from "../form-engine/builder/web-component/builder-theme-registry.js";
-import { DATUM_DARK_BUILDER_THEME, STUDIO_DARK_TOKENS } from "../form-engine/builder/web-component/studio-dark-theme.js";
-import { PUBLIC_STUDIO_TOKENS, STUDIO_TOKENS, studioTokenDeclarations, studioTokenRules } from "../form-engine/builder/web-component/studio-tokens.js";
+import {
+  BuilderThemeRegistry,
+  type BuilderThemeDefinition
+} from "../form-engine/builder/web-component/builder-theme-registry.js";
+import {
+  DATUM_DARK_BUILDER_THEME,
+  STUDIO_DARK_TOKENS
+} from "../form-engine/builder/web-component/studio-dark-theme.js";
+import {
+  PUBLIC_STUDIO_TOKENS,
+  STUDIO_TOKENS,
+  studioTokenDeclarations,
+  studioTokenRules
+} from "../form-engine/builder/web-component/studio-tokens.js";
 
 /** The builder's own styles: the panels' tokens and rules, the shell, the JSON viewer, the outline panel. */
-const BUILDER_SOURCES = ["builder-shared.ts", "shell/shell-styles.ts", "json-viewer.ts", "builder-outline.ts", "builder-chrome-panel.ts", "builder-variables-panel.ts", "phone-styles.ts"].map((name) =>
-  fileURLToPath(new URL(`../form-engine/builder/web-component/${name}`, import.meta.url))
-);
+const BUILDER_SOURCES = [
+  "builder-shared.ts",
+  "shell/shell-styles.ts",
+  "json-viewer.ts",
+  "builder-outline.ts",
+  "builder-chrome-panel.ts",
+  "builder-variables-panel.ts",
+  "phone-styles.ts"
+].map((name) => fileURLToPath(new URL(`../form-engine/builder/web-component/${name}`, import.meta.url)));
 /** The modules under shared/ that builder-shared.ts re-exports, where the panels' tokens and rules are written. */
 const SHARED_DIR = fileURLToPath(new URL("../form-engine/builder/web-component/shared/", import.meta.url));
 const SHARED_SOURCES = readdirSync(SHARED_DIR)
   .filter((name) => name.endsWith(".ts"))
   .map((name) => `${SHARED_DIR}${name}`);
 /** builder-shared.ts and the modules it re-exports, as one text. */
-const sharedChromeSource = (): string => [BUILDER_SOURCES[0]!, ...SHARED_SOURCES].map((path) => readFileSync(path, "utf8")).join("\n");
+const sharedChromeSource = (): string =>
+  [BUILDER_SOURCES[0]!, ...SHARED_SOURCES].map((path) => readFileSync(path, "utf8")).join("\n");
 /**
  * The workspace surfaces, the palette and the editors: each prints the token
  * defaults on its own host and reads --db-* all over its styles, so a read the studio list does not
@@ -34,7 +52,9 @@ const SURFACE_SOURCES = [
   }),
   fileURLToPath(new URL("../form-engine/builder/web-component/try-it.ts", import.meta.url))
 ];
-const PDF_MODE_SOURCE = fileURLToPath(new URL("../form-engine/builder/pdf-designer/pdf-builder-mode.ts", import.meta.url));
+const PDF_MODE_SOURCE = fileURLToPath(
+  new URL("../form-engine/builder/pdf-designer/pdf-builder-mode.ts", import.meta.url)
+);
 /** The Move to... dialog, a chunk of its own that brings its own few rules. */
 const MOVE_UI_SOURCE = fileURLToPath(new URL("../form-engine/builder/drag-drop/move-ui.ts", import.meta.url));
 /**
@@ -43,8 +63,8 @@ const MOVE_UI_SOURCE = fileURLToPath(new URL("../form-engine/builder/drag-drop/m
  * renderer's shadow.
  */
 const JOURNEY_SOURCES = [
-    ...["journey-builder-mode.ts", "journey-designer-panels.ts", "journey-preview.ts", "journey-authoring.ts"].map((name) =>
-    fileURLToPath(new URL(`../form-engine/builder/journey-designer/${name}`, import.meta.url))
+  ...["journey-builder-mode.ts", "journey-designer-panels.ts", "journey-preview.ts", "journey-authoring.ts"].map(
+    (name) => fileURLToPath(new URL(`../form-engine/builder/journey-designer/${name}`, import.meta.url))
   ),
   // The journey flow map: its surface, bar and SVG, a chunk of its own.
   fileURLToPath(new URL("../form-engine/builder/journey-map/journey-map-styles.ts", import.meta.url))
@@ -54,20 +74,36 @@ const JOURNEY_SOURCES = [
  * The shell's own layout values and the values the canvas and the shell exchange: set by
  * the shell or a host's layout, read by the panels, never a theme's to set, so not studio tokens.
  */
-const SHELL_LAYOUT_VARS = new Set<string>(["db-gap", "db-strip-w", "db-side-w", "db-props-w", "db-shell-top", "db-sheet-w", "db-sheet-bg", "db-canvas-gap", "db-density-control-h",
+const SHELL_LAYOUT_VARS = new Set<string>([
+  "db-gap",
+  "db-strip-w",
+  "db-side-w",
+  "db-props-w",
+  "db-shell-top",
+  "db-sheet-w",
+  "db-sheet-bg",
+  "db-canvas-gap",
+  "db-density-control-h",
   // The phone tier: the bottom bar's height, the safe area under it, a sheet's height, the drawer's width.
-  "db-bottom-bar-h", "db-safe-bottom", "db-sheet-h", "db-drawer-w",
+  "db-bottom-bar-h",
+  "db-safe-bottom",
+  "db-sheet-h",
+  "db-drawer-w",
   // The shell's own box width in px: what the bar popovers size to, set by the width observer.
   "db-shell-w",
   // Where a modal dialog sits (modal-place.ts): the builder's box as insets from the window and a size, written on each dialog as it opens.
-  "db-modal-inset", "db-modal-w", "db-modal-h",
+  "db-modal-inset",
+  "db-modal-w",
+  "db-modal-h",
   // A coarse pointer hides the panels' keyboard hints: the shell sets it on the wrap, the formula editor's footer reads it.
   "db-hint-display",
   // The bar's tool size (38px; 32 in the Short tier, 44 for a coarse pointer): the shell sets it on the bar, the bar's buttons and a host's leading controls read it.
-  "db-bar-tool"]);
+  "db-bar-tool"
+]);
 
 /** The flow map's picture text, drawn at the sizes its layout measures. */
-const MAP_PICTURE_TEXT = /\.jm-(label__text|node__(number|title|meta|note)|more__text|stub__text|badge|terminal__text)\b/;
+const MAP_PICTURE_TEXT =
+  /\.jm-(label__text|node__(number|title|meta|note)|more__text|stub__text|badge|terminal__text)\b/;
 
 /** `text` without the rules that style only the flow map's picture text. */
 function withoutMapPictureText(text: string): string {
@@ -132,15 +168,32 @@ describe("the builder's geometry tokens", () => {
     // one of the shell's own layout values (never a theme's), so nothing resolves to nothing.
     const declared = new Set(STUDIO_TOKENS.map((entry) => entry.name));
     const read = new Set<string>();
-    for (const path of [...BUILDER_SOURCES, ...SHARED_SOURCES, PDF_MODE_SOURCE, ...JOURNEY_SOURCES, MOVE_UI_SOURCE, ...SURFACE_SOURCES]) {
+    for (const path of [
+      ...BUILDER_SOURCES,
+      ...SHARED_SOURCES,
+      PDF_MODE_SOURCE,
+      ...JOURNEY_SOURCES,
+      MOVE_UI_SOURCE,
+      ...SURFACE_SOURCES
+    ]) {
       for (const match of readFileSync(path, "utf8").matchAll(/var\(--(db-[a-z0-9-]+)/g)) read.add(match[1]!);
     }
     const undeclared = [...read].filter((name) => !declared.has(name) && !SHELL_LAYOUT_VARS.has(name)).sort();
     expect(undeclared).toEqual([]);
     // The public tier is the documented contract: a host's Save reads two of these.
-    expect(PUBLIC_STUDIO_TOKENS).toEqual(["db-accent", "db-accent-hover", "db-accent-ink", "db-accent-text", "db-accent-soft", "db-font", "db-font-mono"]);
+    expect(PUBLIC_STUDIO_TOKENS).toEqual([
+      "db-accent",
+      "db-accent-hover",
+      "db-accent-ink",
+      "db-accent-text",
+      "db-accent-soft",
+      "db-font",
+      "db-font-mono"
+    ]);
     // No builder text below the 11px floor.
-    for (const entry of STUDIO_TOKENS.filter((candidate) => /^db-text-/.test(candidate.name) && /px$/.test(candidate.value))) {
+    for (const entry of STUDIO_TOKENS.filter(
+      (candidate) => /^db-text-/.test(candidate.name) && /px$/.test(candidate.value)
+    )) {
       expect(parseInt(entry.value, 10), entry.name).toBeGreaterThanOrEqual(11);
     }
   });
@@ -151,7 +204,13 @@ describe("the builder's geometry tokens", () => {
    * same for the headings' caps and tracking.
    */
   it("reads borders and headings through the detail tokens, not the base literals", () => {
-    for (const text of [panelSource, wrapperSource, readFileSync(BUILDER_SOURCES[2]!, "utf8"), readFileSync(PDF_MODE_SOURCE, "utf8"), ...JOURNEY_SOURCES.map((path) => readFileSync(path, "utf8"))]) {
+    for (const text of [
+      panelSource,
+      wrapperSource,
+      readFileSync(BUILDER_SOURCES[2]!, "utf8"),
+      readFileSync(PDF_MODE_SOURCE, "utf8"),
+      ...JOURNEY_SOURCES.map((path) => readFileSync(path, "utf8"))
+    ]) {
       expect(text).not.toMatch(/solid var\(--db-border[,)]/);
       expect(text).not.toMatch(/text-transform: uppercase;/);
       expect(text).not.toMatch(/letter-spacing: \.04em;/);
@@ -172,7 +231,8 @@ describe("the builder's geometry tokens", () => {
 
   /** The default look's pair clears the text floor too: its ink is on 12px labels as well. */
   it("declares an accent and ink that read at 4.5:1 in the default look", () => {
-    const sixDigits = (hex: string) => (hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex);
+    const sixDigits = (hex: string) =>
+      hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;
     const text = studioTokenDeclarations();
     const accent = /--db-accent: (#[0-9a-f]{6});/.exec(text)?.[1];
     const ink = /--db-accent-ink: (#[0-9a-f]{3}|#[0-9a-f]{6});/.exec(text)?.[1];
@@ -187,7 +247,13 @@ describe("the builder's geometry tokens", () => {
    * outlines (2px solid, 1px dashed on the accent) are feedback, not chrome, and stay literal.
    */
   it("leaves no literal border width, control corner or mono stack in the builder's chrome", () => {
-    for (const text of [panelSource, wrapperSource, readFileSync(BUILDER_SOURCES[2]!, "utf8"), readFileSync(PDF_MODE_SOURCE, "utf8"), ...JOURNEY_SOURCES.map((path) => readFileSync(path, "utf8"))]) {
+    for (const text of [
+      panelSource,
+      wrapperSource,
+      readFileSync(BUILDER_SOURCES[2]!, "utf8"),
+      readFileSync(PDF_MODE_SOURCE, "utf8"),
+      ...JOURNEY_SOURCES.map((path) => readFileSync(path, "utf8"))
+    ]) {
       // Borders only: `outline: 1px dashed` is the hover feedback and stays.
       expect(text).not.toMatch(/border[A-Za-z-]*: "?1px (solid|dashed) var\(--db-/);
       expect(text).not.toMatch(/border-radius: [678]px/);
@@ -208,7 +274,15 @@ describe("the shell's size tiers", () => {
     const styles = wrapperSource.slice(wrapperSource.indexOf("function wrapperStyles"));
     const firstTier = Math.min(styles.indexOf("@container db-shell"), styles.indexOf("@media (pointer: coarse)"));
     expect(firstTier).toBeGreaterThan(0);
-    for (const base of [".bar-btn {", ".strip-btn {", ".workspace-tabs {", ".workspace-tab {", ".workspace-menu {", ".document-face {", ".strip, .add-rail {"]) {
+    for (const base of [
+      ".bar-btn {",
+      ".strip-btn {",
+      ".workspace-tabs {",
+      ".workspace-tab {",
+      ".workspace-menu {",
+      ".document-face {",
+      ".strip, .add-rail {"
+    ]) {
       const at = styles.indexOf(`    ${base}`);
       expect(at, base).toBeGreaterThan(0);
       expect(at, base).toBeLessThan(firstTier);
@@ -229,7 +303,9 @@ describe("the shell's drawn marks", () => {
       expect(at, selector).toBeGreaterThan(-1);
       return wrapperSource.slice(at, wrapperSource.indexOf("}", at));
     };
-    expect(rule("button.document-face::after")).toMatch(/content: "";[\s\S]*border-inline-end: 1\.5px solid currentColor/);
+    expect(rule("button.document-face::after")).toMatch(
+      /content: "";[\s\S]*border-inline-end: 1\.5px solid currentColor/
+    );
   });
 });
 
@@ -247,7 +323,9 @@ describe("the studio look's dark palette", () => {
       expect(["colour", "elevation"], name).toContain(entry!.group);
     }
     // Every colour the light look sets, the dark look sets too: no light value can show through.
-    for (const entry of STUDIO_TOKENS.filter((candidate) => candidate.group === "colour" || candidate.group === "elevation")) {
+    for (const entry of STUDIO_TOKENS.filter(
+      (candidate) => candidate.group === "colour" || candidate.group === "elevation"
+    )) {
       expect(dark[entry.name], entry.name).toBeDefined();
       expect(dark[entry.name], entry.name).not.toBe(light[entry.name]);
     }
@@ -272,9 +350,19 @@ describe("the studio look's dark palette", () => {
   /** The light look's floors, measured on the dark surface and its neighbours. */
   it("clears the studio floors on the dark surface", () => {
     const surface = dark["db-surface"]!;
-    const floor = (name: string, on: string, ratio: number) => expect(contrast(dark[name]!, on), `${name} on ${on}`).toBeGreaterThanOrEqual(ratio);
+    const floor = (name: string, on: string, ratio: number) =>
+      expect(contrast(dark[name]!, on), `${name} on ${on}`).toBeGreaterThanOrEqual(ratio);
     // Surfaces a step apart an HDR display cannot flatten.
-    for (const name of ["db-backdrop", "db-surface-sunken", "db-surface-hover", "db-accent-soft", "db-danger-soft", "db-warn-soft", "db-ok-soft"]) floor(name, surface, 1.15);
+    for (const name of [
+      "db-backdrop",
+      "db-surface-sunken",
+      "db-surface-hover",
+      "db-accent-soft",
+      "db-danger-soft",
+      "db-warn-soft",
+      "db-ok-soft"
+    ])
+      floor(name, surface, 1.15);
     // Lines: card outlines on the card and the backdrop, input lines, dividers.
     floor("db-line-card", surface, 2);
     floor("db-line-card", dark["db-backdrop"]!, 2);
@@ -282,8 +370,10 @@ describe("the studio look's dark palette", () => {
     floor("db-line-divider", surface, 1.5);
     for (const name of ["db-danger-line", "db-warn-line", "db-ok-line"]) floor(name, surface, 3);
     // Text on the surface, the wells and the backdrop.
-    for (const name of ["db-ink", "db-ink-muted", "db-ink-subtle", "db-accent-text", "db-danger", "db-warn", "db-ok"]) floor(name, surface, 4.5);
-    for (const name of ["db-ink", "db-ink-muted", "db-ink-subtle", "db-code-string", "db-code-literal"]) floor(name, dark["db-surface-sunken"]!, 4.5);
+    for (const name of ["db-ink", "db-ink-muted", "db-ink-subtle", "db-accent-text", "db-danger", "db-warn", "db-ok"])
+      floor(name, surface, 4.5);
+    for (const name of ["db-ink", "db-ink-muted", "db-ink-subtle", "db-code-string", "db-code-literal"])
+      floor(name, dark["db-surface-sunken"]!, 4.5);
     floor("db-ink", dark["db-surface-hover"]!, 4.5);
     floor("db-ink-muted", dark["db-backdrop"]!, 4.5);
     // Fills and what sits on them.

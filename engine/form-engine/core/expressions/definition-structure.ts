@@ -38,9 +38,20 @@
  * for the sandbox program. Pure: the same definition, `types` and parser answer the same bytes on
  * every host, and the definition handed in is never changed.
  */
-import { kernelIsPlainRecord, kernelMaxComponentDepth, kernelRegexNestingMax, kernelRegexPatternMax, kernelRegexTooDeep } from "./compile.js";
+import {
+  kernelIsPlainRecord,
+  kernelMaxComponentDepth,
+  kernelRegexNestingMax,
+  kernelRegexPatternMax,
+  kernelRegexTooDeep
+} from "./compile.js";
 import { kernelAnswerBounds } from "../schema/answer-kinds.js";
-import { kernelContainerBase, kernelIsEngineType, kernelIsKindBase, kernelKindBase } from "../schema/component-kinds.js";
+import {
+  kernelContainerBase,
+  kernelIsEngineType,
+  kernelIsKindBase,
+  kernelKindBase
+} from "../schema/component-kinds.js";
 
 /** One finding about a definition's structure; see the module comment. */
 export interface DefinitionProblem {
@@ -222,7 +233,20 @@ export function kernelStructureNodeKeys(): string[] {
 export function kernelStructureDefinitionKeys(): string[] {
   // `tests` holds the form's own scenarios: the test op reads them, so they are read.
   // `kinds` maps a plugin's or a binding's types to their base engine types (`component-kinds.ts`).
-  return ["id", "version", "schemaVersion", "metadata", "root", "localization", "accessibility", "pdf", "journey", "translations", "tests", "kinds"];
+  return [
+    "id",
+    "version",
+    "schemaVersion",
+    "metadata",
+    "root",
+    "localization",
+    "accessibility",
+    "pdf",
+    "journey",
+    "translations",
+    "tests",
+    "kinds"
+  ];
 }
 
 /** Whether a request's `types` is a list a host may send: at most 4,096 strings of at most 128 characters. */
@@ -277,13 +301,21 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "component.key.unknown":
       return "A component has a key this version does not read.";
     case "component.id.invalid":
-      return "A component id starts with a letter and uses letters, digits, _ or - only (at most " + kernelStructureNameMax() + " characters).";
+      return (
+        "A component id starts with a letter and uses letters, digits, _ or - only (at most " +
+        kernelStructureNameMax() +
+        " characters)."
+      );
     case "component.id.duplicate":
       return "Another component already has this id.";
     case "component.id.prototypeName":
       return "This id is also a name every object has; some hosts read it wrongly.";
     case "component.id.reserved":
-      return '"' + word + '" cannot be a component id: it is a reserved word (component, host, row, ancestor, constructor and prototype are).';
+      return (
+        '"' +
+        word +
+        '" cannot be a component id: it is a reserved word (component, host, row, ancestor, constructor and prototype are).'
+      );
     case "component.limits.inverted":
       return "The minimum is above the maximum, so the form ignores both; swap them or remove one.";
     case "component.type.invalid":
@@ -291,7 +323,11 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "component.type.unknown":
       return "This host cannot draw a component of this type.";
     case "component.dataKey.invalid":
-      return "A data key uses letters, digits, _ or - only, not digits alone (at most " + kernelStructureNameMax() + " characters).";
+      return (
+        "A data key uses letters, digits, _ or - only, not digits alone (at most " +
+        kernelStructureNameMax() +
+        " characters)."
+      );
     case "component.dataKey.prototype":
       return "The name __proto__ is not allowed as a data key or a path.";
     case "component.dataKey.prototypeName":
@@ -303,7 +339,11 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "component.pattern.tooLong":
       return "A pattern may be at most " + cap + " characters.";
     case "component.tab.id.invalid":
-      return "A tab needs an id that starts with a letter and uses letters, digits, _ or - only (at most " + kernelStructureNameMax() + " characters): its content and its caption's translations are kept under it.";
+      return (
+        "A tab needs an id that starts with a letter and uses letters, digits, _ or - only (at most " +
+        kernelStructureNameMax() +
+        " characters): its content and its caption's translations are kept under it."
+      );
     case "component.tab.id.prototype":
       return "A tab id cannot be a name every object has, such as constructor or toString: the tab's content could not be found under it.";
     case "component.tab.id.duplicate":
@@ -319,7 +359,11 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "formula.tooDeep":
       return "A formula or rule may nest at most " + cap + " levels deep.";
     case "component.dataGrid.bounds":
-      return "A data grid's minimum rows, maximum rows and rows to start with are whole numbers from 0 to " + cap + ", the minimum no more than the maximum.";
+      return (
+        "A data grid's minimum rows, maximum rows and rows to start with are whole numbers from 0 to " +
+        cap +
+        ", the minimum no more than the maximum."
+      );
     case "component.dataGrid.boundsRule":
       return "A minimum or maximum rows formula is read on a data grid only; on this component it does nothing.";
     case "component.dataPath.duplicate":
@@ -351,9 +395,17 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "journey.id.duplicate":
       return "Two journeys have the same id.";
     case "journey.id.reserved":
-      return '"' + word + '" cannot be a journey id: it is a reserved name, and texts kept under it could not be translated (__proto__, constructor and prototype are).';
+      return (
+        '"' +
+        word +
+        '" cannot be a journey id: it is a reserved name, and texts kept under it could not be translated (__proto__, constructor and prototype are).'
+      );
     case "journey.page.id.reserved":
-      return '"' + word + '" cannot be a page id: it is a reserved name, and texts kept under it could not be translated (__proto__, constructor and prototype are).';
+      return (
+        '"' +
+        word +
+        '" cannot be a page id: it is a reserved name, and texts kept under it could not be translated (__proto__, constructor and prototype are).'
+      );
     case "journey.page.duplicateId":
       return "Two pages of one journey have the same id.";
     case "journey.page.when":
@@ -379,7 +431,11 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "pdf.layout.duplicateId":
       return "Two PDF layouts have the same id.";
     case "pdf.layout.id.reserved":
-      return '"' + word + '" cannot be a PDF layout id: it is a reserved name, and texts kept under it could not be translated (__proto__, constructor and prototype are).';
+      return (
+        '"' +
+        word +
+        '" cannot be a PDF layout id: it is a reserved name, and texts kept under it could not be translated (__proto__, constructor and prototype are).'
+      );
     case "pdf.layout.idTooLong":
       return "A PDF layout id may be at most " + cap + " characters.";
     case "pdf.defaultLayoutId.unknown":
@@ -397,7 +453,7 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
     case "kinds.base.invalid":
       return "A type in the kinds map needs as its base an engine component type that holds an answer (a field such as text, number, date, select or checkbox) or a plain container (fieldset, panel or tabs).";
     case "validateOn.invalid":
-      return "validateOn is \"submit\" or \"commitAfterError\"; any other value is read as \"commitAfterError\".";
+      return 'validateOn is "submit" or "commitAfterError"; any other value is read as "commitAfterError".';
     case "definition.problemsTruncated":
       return "More problems were found than are listed.";
     default:
@@ -406,7 +462,12 @@ export function kernelStructureMessage(code: string, limit: number | undefined, 
 }
 
 /** The keeper of the two lists and the counts of problems left out of them. */
-export function kernelStructureNewLog(): { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number } {
+export function kernelStructureNewLog(): {
+  structure: DefinitionProblem[];
+  warnings: DefinitionProblem[];
+  leftOut: number;
+  leftOutWarnings: number;
+} {
   return { structure: [], warnings: [], leftOut: 0, leftOutWarnings: 0 };
 }
 
@@ -445,7 +506,11 @@ export function kernelStructureAdd(
     }
     return;
   }
-  const problem: DefinitionProblem = { code, where: kernelStructureCut(typeof where === "string" ? where : where(), kernelStructureWhereMax()), message: kernelStructureMessage(code, limit, word) };
+  const problem: DefinitionProblem = {
+    code,
+    where: kernelStructureCut(typeof where === "string" ? where : where(), kernelStructureWhereMax()),
+    message: kernelStructureMessage(code, limit, word)
+  };
   if (limit !== undefined) {
     problem.limit = limit;
   }
@@ -453,7 +518,12 @@ export function kernelStructureAdd(
 }
 
 /** Fills in the truncation markers: "N more problems were left out". */
-export function kernelStructureFinish(log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }): void {
+export function kernelStructureFinish(log: {
+  structure: DefinitionProblem[];
+  warnings: DefinitionProblem[];
+  leftOut: number;
+  leftOutWarnings: number;
+}): void {
   const lists = [log.structure, log.warnings];
   const counts = [log.leftOut, log.leftOutWarnings];
   for (let l = 0; l < 2; l += 1) {
@@ -533,7 +603,12 @@ export function kernelStructureLimitsInverted(type: unknown, configuration: Reco
 
 /** Whether `key` may be a data key: the path-segment grammar, not digits alone, at most 128 characters. Mirrors `isValidDataKey`. */
 export function kernelStructureIsDataKey(key: unknown): boolean {
-  return typeof key === "string" && key.length <= kernelStructureNameMax() && /^[A-Za-z0-9_-]+$/.test(key) && !/^\d+$/.test(key);
+  return (
+    typeof key === "string" &&
+    key.length <= kernelStructureNameMax() &&
+    /^[A-Za-z0-9_-]+$/.test(key) &&
+    !/^\d+$/.test(key)
+  );
 }
 
 /** Whether a field's `pattern` compiles as the run compiles it (unicode; the source alone, then anchored). */
@@ -631,7 +706,12 @@ export function kernelStructureOwn(record: Record<string, unknown>, key: string)
  * the answer.
  */
 export function kernelStructureLabel(value: unknown, position: number): string {
-  if (kernelIsPlainRecord(value) && typeof value.id === "string" && value.id.length <= 64 && /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(value.id)) {
+  if (
+    kernelIsPlainRecord(value) &&
+    typeof value.id === "string" &&
+    value.id.length <= 64 &&
+    /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(value.id)
+  ) {
     return value.id;
   }
   return "#" + position;
@@ -673,7 +753,13 @@ export function kernelStructureCollect(root: unknown, max: number): StructureEnt
   }
   open(0);
   while (frames.length > 0) {
-    const frame = frames[frames.length - 1] as { owner: number; slots: string[]; k: number; list: unknown[] | undefined; i: number };
+    const frame = frames[frames.length - 1] as {
+      owner: number;
+      slots: string[];
+      k: number;
+      list: unknown[] | undefined;
+      i: number;
+    };
     if (frame.list === undefined || frame.i >= frame.list.length) {
       // Next slot whose value is a list.
       frame.list = undefined;
@@ -714,7 +800,11 @@ export function kernelStructureWhere(entries: StructureEntries, index: number): 
   const steps: string[] = [];
   let at = index;
   while (at > 0) {
-    steps.push(kernelStructureSlotLabel(entries.slot[at] as string) + " > " + kernelStructureLabel(entries.nodes[at], entries.position[at] as number));
+    steps.push(
+      kernelStructureSlotLabel(entries.slot[at] as string) +
+        " > " +
+        kernelStructureLabel(entries.nodes[at], entries.position[at] as number)
+    );
     at = entries.parent[at] as number;
   }
   let text = "root";
@@ -735,7 +825,13 @@ export function kernelStructureCountTree(root: unknown, budget: number): number 
     return 0;
   }
   count = 1;
-  const frames: Array<{ slots: string[]; children: Record<string, unknown>; k: number; list: unknown[] | undefined; i: number }> = [];
+  const frames: Array<{
+    slots: string[];
+    children: Record<string, unknown>;
+    k: number;
+    list: unknown[] | undefined;
+    i: number;
+  }> = [];
   function open(node: Record<string, unknown>): void {
     if (kernelIsPlainRecord(node.children)) {
       frames.push({ slots: Object.keys(node.children), children: node.children, k: 0, list: undefined, i: 0 });
@@ -743,7 +839,13 @@ export function kernelStructureCountTree(root: unknown, budget: number): number 
   }
   open(root);
   while (frames.length > 0 && count <= budget) {
-    const frame = frames[frames.length - 1] as { slots: string[]; children: Record<string, unknown>; k: number; list: unknown[] | undefined; i: number };
+    const frame = frames[frames.length - 1] as {
+      slots: string[];
+      children: Record<string, unknown>;
+      k: number;
+      list: unknown[] | undefined;
+      i: number;
+    };
     if (frame.list === undefined || frame.i >= frame.list.length) {
       frame.list = undefined;
       while (frame.k < frame.slots.length && frame.list === undefined) {
@@ -817,7 +919,13 @@ export function kernelStructureSizeGate(
       optionsTotal += length;
       if (length > limits.optionsPerComponent) {
         exceeded = true;
-        kernelStructureAdd(log, "R", "option.tooMany", () => kernelStructureWhere(entries, e), limits.optionsPerComponent);
+        kernelStructureAdd(
+          log,
+          "R",
+          "option.tooMany",
+          () => kernelStructureWhere(entries, e),
+          limits.optionsPerComponent
+        );
       }
     }
   }
@@ -863,7 +971,11 @@ export function kernelStructureSizeGate(
     kernelStructureAdd(log, "R", "option.total.tooMany", "definition", limits.optionsTotal);
   }
   const localization = definition.localization;
-  if (kernelIsPlainRecord(localization) && Array.isArray(localization.supportedLocales) && localization.supportedLocales.length > limits.locales) {
+  if (
+    kernelIsPlainRecord(localization) &&
+    Array.isArray(localization.supportedLocales) &&
+    localization.supportedLocales.length > limits.locales
+  ) {
     exceeded = true;
     kernelStructureAdd(log, "R", "localization.tooMany", "localization", limits.locales);
   }
@@ -882,7 +994,13 @@ export function kernelStructureSizeGate(
           const page: unknown = journey.pages[p];
           if (kernelIsPlainRecord(page) && Array.isArray(page.routes) && page.routes.length > limits.routesPerPage) {
             exceeded = true;
-            kernelStructureAdd(log, "R", "journey.route.tooMany", "journey:" + kernelStructureLabel(journey, j) + ":page:" + kernelStructureLabel(page, p), limits.routesPerPage);
+            kernelStructureAdd(
+              log,
+              "R",
+              "journey.route.tooMany",
+              "journey:" + kernelStructureLabel(journey, j) + ":page:" + kernelStructureLabel(page, p),
+              limits.routesPerPage
+            );
           }
         }
       }
@@ -901,7 +1019,10 @@ export function kernelStructureSizeGate(
 }
 
 /** Rules 1 to 8 for the definition itself: ids, versions, sections, unknown and prototype keys. */
-export function kernelStructureEnvelope(definition: Record<string, unknown>, log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }): void {
+export function kernelStructureEnvelope(
+  definition: Record<string, unknown>,
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }
+): void {
   const max = kernelStructureNameMax();
   if (typeof definition.id !== "string" || definition.id === "" || definition.id.length > max) {
     kernelStructureAdd(log, "R", "definition.id.invalid", "definition.id");
@@ -919,7 +1040,8 @@ export function kernelStructureEnvelope(definition: Record<string, unknown>, log
   if (kernelIsPlainRecord(root) && root.type !== "form") {
     kernelStructureAdd(log, "R", "definition.root.type", "root");
   }
-  const validateOn = kernelIsPlainRecord(root) && kernelIsPlainRecord(root.configuration) ? root.configuration.validateOn : undefined;
+  const validateOn =
+    kernelIsPlainRecord(root) && kernelIsPlainRecord(root.configuration) ? root.configuration.validateOn : undefined;
   if (validateOn !== undefined && validateOn !== null && validateOn !== "submit" && validateOn !== "commitAfterError") {
     kernelStructureAdd(log, "W", "validateOn.invalid", "root.configuration.validateOn");
   }
@@ -1186,7 +1308,14 @@ export function kernelStructureNodes(
     const id = node.id;
     // A reserved word is named before the grammar is read: it has the shape, and the message says which word it is.
     if (kernelStructureIsReservedComponentId(id)) {
-      kernelStructureAdd(log, "R", "component.id.reserved", () => kernelStructureWhere(entries, e), undefined, id as string);
+      kernelStructureAdd(
+        log,
+        "R",
+        "component.id.reserved",
+        () => kernelStructureWhere(entries, e),
+        undefined,
+        id as string
+      );
     } else if (!kernelStructureIsComponentId(id)) {
       kernelStructureAdd(log, "R", "component.id.invalid", () => kernelStructureWhere(entries, e));
     } else if (kernelStructureIsProtoName(id)) {
@@ -1235,7 +1364,13 @@ export function kernelStructureNodes(
     // A data grid's row bounds: whole numbers within the cap, the minimum no more than
     // the maximum. A warning: the form reads an unusable bound as its default and runs.
     if (type === "dataGrid" && configuration !== undefined && !kernelStructureGridBoundsUsable(configuration)) {
-      kernelStructureAdd(log, "W", "component.dataGrid.bounds", () => kernelStructureWhere(entries, e), kernelStructureGridRowsCap());
+      kernelStructureAdd(
+        log,
+        "W",
+        "component.dataGrid.bounds",
+        () => kernelStructureWhere(entries, e),
+        kernelStructureGridRowsCap()
+      );
     }
     // A row-bound formula (`rules.minRows` / `rules.maxRows`) is read on a data grid
     // only; on any other component nothing evaluates it. A warning: the form runs as written.
@@ -1256,7 +1391,13 @@ export function kernelStructureNodes(
     } else if (typeof patternText === "string" && kernelRegexTooDeep(patternText)) {
       // Groups nested past the cap: the engine's compile of a pattern recurses once per group,
       // so the run never compiles this one, and it is refused here before anything does.
-      kernelStructureAdd(log, "R", "component.pattern.tooDeep", () => kernelStructureWhere(entries, e), kernelRegexNestingMax());
+      kernelStructureAdd(
+        log,
+        "R",
+        "component.pattern.tooDeep",
+        () => kernelStructureWhere(entries, e),
+        kernelRegexNestingMax()
+      );
     } else if (typeof patternText === "string" && patternText !== "" && !kernelStructurePatternCompiles(patternText)) {
       // A pattern that does not compile (an inline flag such as `(?i)`, an unbalanced bracket):
       // no answer can be shown to match it, so under the default policy the run, in the browser
@@ -1265,7 +1406,11 @@ export function kernelStructureNodes(
     }
 
     // Limits that contradict each other: the run ignores the pair, so the field has neither.
-    if (e > 0 && configuration !== undefined && kernelStructureLimitsInverted(kernelKindBase(String(type), kinds), configuration)) {
+    if (
+      e > 0 &&
+      configuration !== undefined &&
+      kernelStructureLimitsInverted(kernelKindBase(String(type), kinds), configuration)
+    ) {
       kernelStructureAdd(log, "W", "component.limits.inverted", () => kernelStructureWhere(entries, e));
     }
 
@@ -1284,7 +1429,9 @@ export function kernelStructureNodes(
             !kernelIsPlainRecord(option) ||
             typeof option.value !== "string" ||
             (option.label !== undefined && typeof option.label !== "string" && !kernelIsPlainRecord(option.label)) ||
-            (option.description !== undefined && typeof option.description !== "string" && !kernelIsPlainRecord(option.description))
+            (option.description !== undefined &&
+              typeof option.description !== "string" &&
+              !kernelIsPlainRecord(option.description))
           ) {
             badEntry = true;
             continue;
@@ -1309,7 +1456,10 @@ export function kernelStructureNodes(
 
     // A tabs container's tabs: each id the slot its content lives in, so one a reader cannot key
     // its slots by, or one two tabs share, loses content.
-    const tabList = configuration === undefined || typeof type !== "string" || kernelContainerBase(type, kinds) !== "tabs" ? undefined : kernelStructureOwn(configuration, "tabs");
+    const tabList =
+      configuration === undefined || typeof type !== "string" || kernelContainerBase(type, kinds) !== "tabs"
+        ? undefined
+        : kernelStructureOwn(configuration, "tabs");
     if (Array.isArray(tabList)) {
       kernelStructureTabs(tabList, log, () => kernelStructureWhere(entries, e));
     }
@@ -1332,7 +1482,11 @@ export function kernelStructureNodes(
       // Where a repeating section's entries live: its collection path as written, else its id.
       if (kernelIsPlainRecord(node.collection)) {
         const configured = collectionPath !== undefined && collectionPath.length > 0 ? collectionPath : id;
-        if (configured.length > 0 && configured.length <= pathMax && (configured === id || kernelStructureSpendPath(log, pathBudget, configured.length))) {
+        if (
+          configured.length > 0 &&
+          configured.length <= pathMax &&
+          (configured === id || kernelStructureSpendPath(log, pathBudget, configured.length))
+        ) {
           const place = kernelStructurePlaceAt(placeRoot, configured, true);
           const claim = { place, kind: "array", entry: e };
           slots.push(claim);
@@ -1347,11 +1501,19 @@ export function kernelStructureNodes(
       continue;
     }
     // The segment is the data key when it fits the grammar (any length, as the engine reads it), else the id.
-    const segment = typeof dataKey === "string" && dataKey.length <= pathMax && /^[A-Za-z0-9_-]+$/.test(dataKey) && !/^\d+$/.test(dataKey) ? dataKey : id;
+    const segment =
+      typeof dataKey === "string" &&
+      dataKey.length <= pathMax &&
+      /^[A-Za-z0-9_-]+$/.test(dataKey) &&
+      !/^\d+$/.test(dataKey)
+        ? dataKey
+        : id;
     if (segment === "" || segment.length > pathMax) {
       continue;
     }
-    const own = atRoot ? kernelStructurePlaceChild(placeRoot, "", segment) : kernelStructurePlaceChild(prefix, ".", segment);
+    const own = atRoot
+      ? kernelStructurePlaceChild(placeRoot, "", segment)
+      : kernelStructurePlaceChild(prefix, ".", segment);
     const kind = scopes ? "object" : "value";
     const claim = { place: own, kind, entry: e };
     slots.push(claim);
@@ -1378,7 +1540,9 @@ export function kernelStructureNodes(
         }
         earlierValue = earlierValue || kind !== "object";
       }
-      kernelStructureAdd(log, "R", "component.dataPath.duplicate", () => kernelStructureWhere(entries, (claims[clash < 0 ? 1 : clash] as { entry: number }).entry));
+      kernelStructureAdd(log, "R", "component.dataPath.duplicate", () =>
+        kernelStructureWhere(entries, (claims[clash < 0 ? 1 : clash] as { entry: number }).entry)
+      );
     }
   }
   // Rule 23: a place nested under the nearest place above it that cannot hold it.
@@ -1408,7 +1572,10 @@ export function kernelStructureNodes(
 }
 
 /** Rules 28 and 29: the localization section. */
-export function kernelStructureLocalization(definition: Record<string, unknown>, log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }): void {
+export function kernelStructureLocalization(
+  definition: Record<string, unknown>,
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }
+): void {
   const section = definition.localization;
   if (section === undefined || section === null) {
     return;
@@ -1418,7 +1585,11 @@ export function kernelStructureLocalization(definition: Record<string, unknown>,
     return;
   }
   function goodCode(code: unknown): boolean {
-    return typeof code === "string" && code.length <= kernelStructureLocaleMax() && /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(code);
+    return (
+      typeof code === "string" &&
+      code.length <= kernelStructureLocaleMax() &&
+      /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(code)
+    );
   }
   const codes: string[] = [];
   const supported = section.supportedLocales;
@@ -1471,7 +1642,10 @@ export function kernelStructureLocalization(definition: Record<string, unknown>,
  * counts them as known: such a type is drawn as its base, and validated as it when the base
  * holds an answer.
  */
-export function kernelStructureKinds(definition: Record<string, unknown>, log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }): string[] {
+export function kernelStructureKinds(
+  definition: Record<string, unknown>,
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }
+): string[] {
   const section = definition.kinds;
   const usable: string[] = [];
   if (section === undefined || section === null) {
@@ -1570,7 +1744,14 @@ export function kernelStructureJourneys(
         continue;
       }
       if (kernelStructureIsUnkeyableName(page.id)) {
-        kernelStructureAdd(log, "R", "journey.page.id.reserved", holder + ":page:" + kernelStructureLabel(page, p), undefined, page.id);
+        kernelStructureAdd(
+          log,
+          "R",
+          "journey.page.id.reserved",
+          holder + ":page:" + kernelStructureLabel(page, p),
+          undefined,
+          page.id
+        );
       }
       if (Object.prototype.hasOwnProperty.call(pageIndex, page.id)) {
         kernelStructureAdd(log, "R", "journey.page.duplicateId", holder + ":page:" + kernelStructureLabel(page, p));
@@ -1618,7 +1799,10 @@ export function kernelStructureJourneys(
 }
 
 /** Rules 37 to 39: the PDF configuration's envelope (the rest is the PDF program's). */
-export function kernelStructurePdf(definition: Record<string, unknown>, log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }): void {
+export function kernelStructurePdf(
+  definition: Record<string, unknown>,
+  log: { structure: DefinitionProblem[]; warnings: DefinitionProblem[]; leftOut: number; leftOutWarnings: number }
+): void {
   const section = definition.pdf;
   if (section === undefined || section === null) {
     return;
@@ -1651,7 +1835,8 @@ export function kernelStructurePdf(definition: Record<string, unknown>, log: { s
           sound = sound && kernelIsPlainRecord(root) && typeof root.id === "string" && typeof root.type === "string";
         } else if (layout.kind === "template") {
           const template = layout.template;
-          sound = sound && kernelIsPlainRecord(template) && typeof template.storage === "string" && template.storage !== "";
+          sound =
+            sound && kernelIsPlainRecord(template) && typeof template.storage === "string" && template.storage !== "";
         } else {
           sound = false;
         }
@@ -1675,7 +1860,11 @@ export function kernelStructurePdf(definition: Record<string, unknown>, log: { s
     }
   }
   const fallback = section.defaultLayoutId;
-  if (fallback !== undefined && fallback !== null && (typeof fallback !== "string" || !Object.prototype.hasOwnProperty.call(names, fallback))) {
+  if (
+    fallback !== undefined &&
+    fallback !== null &&
+    (typeof fallback !== "string" || !Object.prototype.hasOwnProperty.call(names, fallback))
+  ) {
     kernelStructureAdd(log, "W", "pdf.defaultLayoutId.unknown", "pdf");
   }
 }
@@ -1731,10 +1920,12 @@ export function kernelStructureChromeIds(
   const keyed: boolean[] = [];
   for (let f = 0; f < found.length; f += 1) {
     const id = (found[f] as { id: unknown }).id;
-    const usable = typeof id === "string" && id !== "" && id !== "__proto__" && id !== "constructor" && id !== "prototype";
+    const usable =
+      typeof id === "string" && id !== "" && id !== "__proto__" && id !== "constructor" && id !== "prototype";
     keyed.push(usable);
     if (usable) {
-      counts[id as string] = (Object.prototype.hasOwnProperty.call(counts, id as string) ? (counts[id as string] as number) : 0) + 1;
+      counts[id as string] =
+        (Object.prototype.hasOwnProperty.call(counts, id as string) ? (counts[id as string] as number) : 0) + 1;
     }
   }
   for (let f = 0; f < found.length; f += 1) {
@@ -1798,14 +1989,21 @@ export function kernelStructureCheck(
   kernelStructureEnvelope(definition, log);
   // A type the definition's `kinds` map gives a base is drawn as that base: known to the host.
   const mapped = kernelStructureKinds(definition, log);
-  const found = kernelStructureNodes(entries, types !== undefined && mapped.length > 0 ? types.concat(mapped) : types, log, definition.kinds);
+  const found = kernelStructureNodes(
+    entries,
+    types !== undefined && mapped.length > 0 ? types.concat(mapped) : types,
+    log,
+    definition.kinds
+  );
   kernelStructureLocalization(definition, log);
   kernelStructureChromeIds(definition, log);
   const shape =
     typeof isJourney === "function"
       ? isJourney
       : function (value: unknown): boolean {
-          return kernelIsPlainRecord(value) && typeof value.id === "string" && value.id !== "" && Array.isArray(value.pages);
+          return (
+            kernelIsPlainRecord(value) && typeof value.id === "string" && value.id !== "" && Array.isArray(value.pages)
+          );
         };
   const root = definition.root;
   kernelStructureJourneys(definition, found.ids, kernelIsPlainRecord(root) ? root.id : undefined, shape, log);

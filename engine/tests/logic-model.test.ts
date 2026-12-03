@@ -19,8 +19,17 @@ import type { LogicRule, LogicToken } from "../form-engine/builder/logic/logic-t
 
 const path = (p: string): Expression => ({ kind: "path", path: p });
 const lit = (value: string | number | boolean | null): Expression => ({ kind: "literal", value });
-const eq = (p: string, value: string | number | boolean | null): Expression => ({ kind: "binary", operator: "eq", left: path(p), right: lit(value) });
-const cmp = (operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte", p: string, value: string | number | boolean | null): Expression => ({
+const eq = (p: string, value: string | number | boolean | null): Expression => ({
+  kind: "binary",
+  operator: "eq",
+  left: path(p),
+  right: lit(value)
+});
+const cmp = (
+  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte",
+  p: string,
+  value: string | number | boolean | null
+): Expression => ({
   kind: "binary",
   operator,
   left: path(p),
@@ -30,8 +39,19 @@ const and = (left: Expression, right: Expression): Expression => ({ kind: "logic
 const or = (left: Expression, right: Expression): Expression => ({ kind: "logical", operator: "or", left, right });
 const not = (operand: Expression): Expression => ({ kind: "unary", operator: "not", operand });
 
-function field(id: string, label: string, extra: Partial<ComponentNode> & { configuration?: Record<string, unknown> } = {}): ComponentNode {
-  return { id, type: extra.type ?? "text", configuration: { label, ...(extra.configuration ?? {}) }, ...(extra.rules ? { rules: extra.rules } : {}), ...(extra.children ? { children: extra.children } : {}), ...(extra.collection ? { collection: extra.collection } : {}) };
+function field(
+  id: string,
+  label: string,
+  extra: Partial<ComponentNode> & { configuration?: Record<string, unknown> } = {}
+): ComponentNode {
+  return {
+    id,
+    type: extra.type ?? "text",
+    configuration: { label, ...(extra.configuration ?? {}) },
+    ...(extra.rules ? { rules: extra.rules } : {}),
+    ...(extra.children ? { children: extra.children } : {}),
+    ...(extra.collection ? { collection: extra.collection } : {})
+  };
 }
 
 function form(children: ComponentNode[]): ComponentNode {
@@ -63,7 +83,9 @@ function businessForm(): ComponentNode {
     }),
     field("employees", "Number of employees", { type: "number" }),
     field("consent", "Consent", { type: "checkbox" }),
-    field("email", "Email", { rules: { requiredWhen: "not(consent)", enabledWhen: "consent", readonlyWhen: "employees >= 100" } }),
+    field("email", "Email", {
+      rules: { requiredWhen: "not(consent)", enabledWhen: "consent", readonlyWhen: "employees >= 100" }
+    }),
     field("fee", "Fee", {
       type: "number",
       rules: { value: "employees * 10 + 5", defaultValue: "0" }
@@ -98,9 +120,13 @@ describe("rule sentences", () => {
   });
 
   it("words require, enable, read-only, calculate, default and filter rules", () => {
-    expect(text(ruleById(model.rules, "form:email:requiredWhen").sentence)).toBe("Require Email when Consent is not ticked");
+    expect(text(ruleById(model.rules, "form:email:requiredWhen").sentence)).toBe(
+      "Require Email when Consent is not ticked"
+    );
     expect(text(ruleById(model.rules, "form:email:enabledWhen").sentence)).toBe("Enable Email when Consent is ticked");
-    expect(text(ruleById(model.rules, "form:email:readonlyWhen").sentence)).toBe("Make Email read-only when Number of employees is at least 100");
+    expect(text(ruleById(model.rules, "form:email:readonlyWhen").sentence)).toBe(
+      "Make Email read-only when Number of employees is at least 100"
+    );
     const calculate = ruleById(model.rules, "form:fee:value");
     expect(calculate.kind).toBe("calculate");
     expect(calculate.filter).toBe("calculate");
@@ -131,7 +157,9 @@ describe("rule sentences", () => {
     expect(sentence(cmp("lt", "employees", 10))).toBe("Number of employees is less than 10");
     expect(sentence(cmp("lte", "employees", 10))).toBe("Number of employees is at most 10");
     expect(sentence(cmp("neq", "structure", "sole"))).toBe("Business structure is not Sole proprietorship");
-    expect(sentence(and(path("consent"), cmp("eq", "employees", null)))).toBe("Consent is ticked and Number of employees is empty");
+    expect(sentence(and(path("consent"), cmp("eq", "employees", null)))).toBe(
+      "Consent is ticked and Number of employees is empty"
+    );
     expect(sentence(and(cmp("neq", "structure", "sole"), cmp("neq", "structure", "corp")))).toBe(
       "Business structure is not Sole proprietorship or Corporation"
     );
@@ -146,14 +174,18 @@ describe("rule sentences", () => {
       { kind: "value", text: "@gov" },
       { kind: "word", text: ")" }
     ]);
-    expect(conditionSentence({ kind: "nope" } as unknown as Expression, { root })).toEqual([{ kind: "expression", text: "a custom condition" }]);
+    expect(conditionSentence({ kind: "nope" } as unknown as Expression, { root })).toEqual([
+      { kind: "expression", text: "a custom condition" }
+    ]);
     expect(conditionSentence(undefined, { root })).toEqual([]);
   });
 
   it("prints a call to a plugin function as its formula, like a built-in", () => {
     const root = businessForm();
     // A condition calling a function the sentences do not know (a plugin's): the printed formula.
-    expect(text(conditionSentence({ kind: "call", name: "isPrime", args: [path("employees")] }, { root }))).toBe("isPrime(Number of employees)");
+    expect(text(conditionSentence({ kind: "call", name: "isPrime", args: [path("employees")] }, { root }))).toBe(
+      "isPrime(Number of employees)"
+    );
   });
 
   it("names options and fields for the locale", () => {
@@ -163,7 +195,13 @@ describe("rule sentences", () => {
       locale: "fr",
       catalog: { fr: { "cond.eq": "{field} est {value}" } },
       // The French is the form's translations, by the option's value.
-      translations: { fr: { components: { structure: { options: { corp: { label: { text: "Société", source: sourceHash("Corporation") } } } } } } },
+      translations: {
+        fr: {
+          components: {
+            structure: { options: { corp: { label: { text: "Société", source: sourceHash("Corporation") } } } }
+          }
+        }
+      },
       labelOf: (id) => (id === "structure" ? "Structure" : undefined)
     });
     expect(text(tokens)).toBe("Structure est Société");
@@ -216,7 +254,7 @@ describe("a compared value worded by its type", () => {
     expect(sentence("adult")).toBe("Show Adult when Age is at least 18");
   });
 
-  it("reads only a real null as empty; the text \"null\" is that text", () => {
+  it('reads only a real null as empty; the text "null" is that text', () => {
     expect(sentence("null_real")).toBe("Show Null real when Status is empty");
     expect(sentence("null_text")).toBe("Show Null text when Status is null");
   });
@@ -236,7 +274,9 @@ describe("a compared value worded by its type", () => {
       ["form:flagged:requiredWhen"]
     ]);
     expect(found.every((entry) => entry.severity === "warning")).toBe(true);
-    expect(found[0]!.message).toBe('Num\'s visibility rule compares Tier with 2, which is not text, but Tier stores its options as text, so the two are never equal. Write "2" to compare with an option.');
+    expect(found[0]!.message).toBe(
+      'Num\'s visibility rule compares Tier with 2, which is not text, but Tier stores its options as text, so the two are never equal. Write "2" to compare with an option.'
+    );
     // Each value a rule compares is named once.
     expect(found[2]!.message).toContain(" with 1, ");
     expect(found[3]!.message).toContain(" with 2, ");
@@ -251,10 +291,11 @@ describe("a compared value worded by its type", () => {
         field("note", "Note", { rules: { visibleWhen: "not(tier = 1)" } })
       ])
     );
-    expect(nested.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text").map((entry) => entry.ruleIds[0])).toEqual([
-      "form:fee:value",
-      "form:note:visibleWhen"
-    ]);
+    expect(
+      nested.diagnostics
+        .filter((entry) => entry.code === "choice-compared-with-non-text")
+        .map((entry) => entry.ruleIds[0])
+    ).toEqual(["form:fee:value", "form:note:visibleWhen"]);
   });
 });
 
@@ -273,14 +314,24 @@ describe("a comparison worded and warned as a choice only for a single-choice an
     field("c", "C", { rules: { visibleWhen: "count = 2" } }),
     field("d", "D", { rules: { visibleWhen: "pick = 2" } })
   ]);
-  const definition = { id: "f", version: "1.0.0", schemaVersion: "1.0.0", kinds: { "tier-picker": "radio" }, root } as unknown as FormDefinition;
+  const definition = {
+    id: "f",
+    version: "1.0.0",
+    schemaVersion: "1.0.0",
+    kinds: { "tier-picker": "radio" },
+    root
+  } as unknown as FormDefinition;
   const model = buildLogicModel(root, { definition });
   const sentence = (id: string): string => text(ruleById(model.rules, `form:${id}:visibleWhen`).sentence);
 
   it("says nothing of a checkbox group, a lone checkbox or a number that carry options", () => {
     expect(sentence("a")).toBe("Show A when Tags is 2");
     expect(sentence("c")).toBe("Show C when Count is 2");
-    expect(model.diagnostics.filter((entry) => entry.code === "choice-compared-with-non-text").map((entry) => entry.ruleIds[0])).toEqual(["form:d:visibleWhen"]);
+    expect(
+      model.diagnostics
+        .filter((entry) => entry.code === "choice-compared-with-non-text")
+        .map((entry) => entry.ruleIds[0])
+    ).toEqual(["form:d:visibleWhen"]);
   });
 
   it("reads a custom type through the definition's kinds", () => {
@@ -316,13 +367,25 @@ describe("a data grid's row-bound formulas", () => {
 
 describe("expressionText", () => {
   it("writes the formula the printer spells, with the parentheses a reader needs", () => {
-    const sub: Expression = { kind: "arithmetic", operator: "subtract", left: path("a"), right: { kind: "arithmetic", operator: "subtract", left: path("b"), right: path("c") } };
+    const sub: Expression = {
+      kind: "arithmetic",
+      operator: "subtract",
+      left: path("a"),
+      right: { kind: "arithmetic", operator: "subtract", left: path("b"), right: path("c") }
+    };
     expect(expressionText(sub)).toBe("a - (b - c)");
-    const mul: Expression = { kind: "arithmetic", operator: "multiply", left: { kind: "arithmetic", operator: "add", left: path("a"), right: lit(1) }, right: lit(2) };
+    const mul: Expression = {
+      kind: "arithmetic",
+      operator: "multiply",
+      left: { kind: "arithmetic", operator: "add", left: path("a"), right: lit(1) },
+      right: lit(2)
+    };
     expect(expressionText(mul)).toBe("(a + 1) * 2");
     expect(expressionText({ kind: "call", name: "sum", args: [path("a"), path("b")] })).toBe("sum(a, b)");
     expect(expressionText(not(and(path("a"), path("b"))))).toBe("not(a and b)");
-    expect(expressionText(cmp("gt", "employees", 10), (p) => (p === "employees" ? "Employees" : undefined))).toBe("Employees > 10");
+    expect(expressionText(cmp("gt", "employees", 10), (p) => (p === "employees" ? "Employees" : undefined))).toBe(
+      "Employees > 10"
+    );
   });
 });
 
@@ -334,8 +397,16 @@ describe("formula rules", () => {
     field("employees", "Number of employees", { type: "number" }),
     field("agent", "Registered agent", { rules: { visibleWhen: 'structure in ("partnership", "corp")' } }),
     field("bn", "Business number", { rules: { requiredWhen: { formula: "employees > 0", run: "browser" } } }),
-    field("fee", "Fee", { type: "number", rules: { value: 'if employees > 10 and structure = "corp" then 250 else if structure = "partnership" then 180 else 120' } }),
-    field("score", "Eligibility score", { type: "number", rules: { value: { formula: "employees * 2", run: "server-secret" } } }),
+    field("fee", "Fee", {
+      type: "number",
+      rules: {
+        value: 'if employees > 10 and structure = "corp" then 250 else if structure = "partnership" then 180 else 120'
+      }
+    }),
+    field("score", "Eligibility score", {
+      type: "number",
+      rules: { value: { formula: "employees * 2", run: "server-secret" } }
+    }),
     field("notes", "Notes", { rules: { visibleWhen: "not(employees > 10)" } }),
     field("note2", "Second notes", { rules: { visibleWhen: { formula: "not(employees > 10)", run: "server" } } }),
     field("broken", "Broken", { rules: { visibleWhen: "employees >" } }),
@@ -367,11 +438,22 @@ describe("formula rules", () => {
     expect(text(fee.sentence)).toBe(
       "Calculate Fee as 250 when Number of employees is more than 10 and Business structure is Corporation; 180 when Business structure is Partnership; otherwise 120"
     );
-    expect(fee.sentence.filter((token) => token.kind === "value").map((token) => token.text)).toEqual(["250", "10", "Corporation", "180", "Partnership", "120"]);
+    expect(fee.sentence.filter((token) => token.kind === "value").map((token) => token.text)).toEqual([
+      "250",
+      "10",
+      "Corporation",
+      "180",
+      "Partnership",
+      "120"
+    ]);
     expect(fee.reads).toEqual(["employees", "structure"]);
-    expect(fee.formula).toBe('if employees > 10 and structure = "corp" then 250 else if structure = "partnership" then 180 else 120');
+    expect(fee.formula).toBe(
+      'if employees > 10 and structure = "corp" then 250 else if structure = "partnership" then 180 else 120'
+    );
     const one: Expression = { kind: "if", cases: [{ when: path("consent"), then: lit(1) }], else: lit(0) };
-    expect(text(formRuleSentence(root, { componentId: "fee", ruleKey: "value", expression: one }))).toBe("Calculate Fee as 1 when consent is ticked, otherwise 0");
+    expect(text(formRuleSentence(root, { componentId: "fee", ruleKey: "value", expression: one }))).toBe(
+      "Calculate Fee as 1 when consent is ticked, otherwise 0"
+    );
   });
 
   it("words a secret rule as a formula the server keeps", () => {
@@ -387,7 +469,9 @@ describe("formula rules", () => {
     expect(notes.filter).toBe("show");
     expect(text(notes.sentence)).toBe("Hide Notes when Number of employees is more than 10");
     expect(notes.formula).toBe("not(employees > 10)");
-    expect(text(ruleById(buildLogicModel(businessForm()).rules, "form:email:requiredWhen").sentence)).toBe("Require Email when Consent is not ticked");
+    expect(text(ruleById(buildLogicModel(businessForm()).rules, "form:email:requiredWhen").sentence)).toBe(
+      "Require Email when Consent is not ticked"
+    );
   });
 
   it("lists a formula that does not parse with its text and a finding", () => {
@@ -419,7 +503,8 @@ describe("formula rules", () => {
       {
         code: "rule.secret-reads-browser-hidden",
         severity: "warning",
-        message: "Total's secret calculation reads Amount, which a browser-only rule may hide: the server reads what the browser kept or dropped.",
+        message:
+          "Total's secret calculation reads Amount, which a browser-only rule may hide: the server reads what the browser kept or dropped.",
         ruleIds: ["form:total:value"]
       }
     ]);
@@ -468,10 +553,27 @@ describe("formula rules", () => {
 
   it("words a working rule the way the list would, the target unnamed until chosen", () => {
     const words = createLogicWords(root);
-    expect(text(words.ruleSentence({ componentId: "agent", ruleKey: "visibleWhen", expression: not(cmp("gt", "employees", 3)) }))).toBe("Hide Registered agent when Number of employees is more than 3");
-    expect(text(words.ruleSentence({ ruleKey: "requiredWhen", expression: path("structure") }))).toBe("Require … when Business structure is ticked");
-    expect(text(words.ruleSentence({ componentId: "fee", ruleKey: "value", expression: undefined, text: "employees *" }))).toBe("Calculate Fee as employees *");
-    expect(text(words.ruleSentence({ componentId: "fee", ruleKey: "value", expression: path("employees"), run: "server-secret" }))).toBe("Calculate Fee as a formula the server keeps");
+    expect(
+      text(
+        words.ruleSentence({ componentId: "agent", ruleKey: "visibleWhen", expression: not(cmp("gt", "employees", 3)) })
+      )
+    ).toBe("Hide Registered agent when Number of employees is more than 3");
+    expect(text(words.ruleSentence({ ruleKey: "requiredWhen", expression: path("structure") }))).toBe(
+      "Require … when Business structure is ticked"
+    );
+    expect(
+      text(words.ruleSentence({ componentId: "fee", ruleKey: "value", expression: undefined, text: "employees *" }))
+    ).toBe("Calculate Fee as employees *");
+    expect(
+      text(
+        words.ruleSentence({
+          componentId: "fee",
+          ruleKey: "value",
+          expression: path("employees"),
+          run: "server-secret"
+        })
+      )
+    ).toBe("Calculate Fee as a formula the server keeps");
     expect(text(words.conditionSentence(eq("structure", "corp")))).toBe("Business structure is Corporation");
     expect(words.labelOf("fee")).toBe("Fee");
   });
@@ -517,7 +619,12 @@ function stepsForm(): ComponentNode {
             type: "step",
             configuration: { label: "Review" },
             rules: { navigationGating: "confirm" },
-            children: { default: [field("staff", "Staff", { type: "number" }), field("confirm", "I confirm", { type: "checkbox" })] }
+            children: {
+              default: [
+                field("staff", "Staff", { type: "number" }),
+                field("confirm", "I confirm", { type: "checkbox" })
+              ]
+            }
           }
         ]
       }
@@ -529,11 +636,23 @@ describe("grouping, counts and the steps strip", () => {
   const model = buildLogicModel(stepsForm());
 
   it("groups a rule under the step its target is on", () => {
-    expect(ruleById(model.rules, "form:name:requiredWhen").group).toEqual({ id: "step:step1", label: "About you", kind: "step" });
+    expect(ruleById(model.rules, "form:name:requiredWhen").group).toEqual({
+      id: "step:step1",
+      label: "About you",
+      kind: "step"
+    });
     expect(ruleById(model.rules, "form:revenue:visibleWhen").group.id).toBe("step:step2");
     expect(ruleById(model.rules, "form:sector:requiredWhen").group.id).toBe("step:step2");
-    expect(ruleById(model.rules, "form:intro_ack:requiredWhen").group).toEqual({ id: "form", label: "This form", kind: "form" });
-    expect(ruleById(model.rules, "form:step2:visibleWhen").group).toEqual({ id: "steps", label: "Steps", kind: "steps" });
+    expect(ruleById(model.rules, "form:intro_ack:requiredWhen").group).toEqual({
+      id: "form",
+      label: "This form",
+      kind: "form"
+    });
+    expect(ruleById(model.rules, "form:step2:visibleWhen").group).toEqual({
+      id: "steps",
+      label: "Steps",
+      kind: "steps"
+    });
     expect(ruleById(model.rules, "form:step3:navigationGating").group.id).toBe("steps");
   });
 
@@ -544,7 +663,10 @@ describe("grouping, counts and the steps strip", () => {
   it("counts the rules per filter", () => {
     expect(model.counts).toEqual({ all: 6, show: 1, require: 3, calculate: 0, steps: 2, journeys: 0, pdf: 0 });
     expect(rulesForFilter(model, "all")).toHaveLength(6);
-    expect(rulesForFilter(model, "steps").map((rule) => rule.id)).toEqual(["form:step2:visibleWhen", "form:step3:navigationGating"]);
+    expect(rulesForFilter(model, "steps").map((rule) => rule.id)).toEqual([
+      "form:step2:visibleWhen",
+      "form:step3:navigationGating"
+    ]);
   });
 
   it("draws the steps strip from the first steps container", () => {
@@ -558,7 +680,11 @@ describe("grouping, counts and the steps strip", () => {
   it("finds a rule reading a field on a later step", () => {
     const later = model.diagnostics.filter((diagnostic) => diagnostic.code === "reads-later-step");
     expect(later).toEqual([
-      { code: "reads-later-step", message: "Revenue's rule reads Staff, which is on a later step.", ruleIds: ["form:revenue:visibleWhen"] }
+      {
+        code: "reads-later-step",
+        message: "Revenue's rule reads Staff, which is on a later step.",
+        ruleIds: ["form:revenue:visibleWhen"]
+      }
     ]);
   });
 
@@ -589,7 +715,8 @@ describe("path resolution", () => {
     field("group_box", "Box", { type: "fieldset", children: { default: [] } }),
     field("watcher", "Watcher", {
       rules: {
-        visibleWhen: "billing_street and billing.street and (address.city and ghost) and (row.sku and `order.items[0].sku` and group_box)"
+        visibleWhen:
+          "billing_street and billing.street and (address.city and ghost) and (row.sku and `order.items[0].sku` and group_box)"
       }
     })
   ]);
@@ -610,13 +737,28 @@ describe("path resolution", () => {
   });
 
   it("lists the form-scoped reads, scoped paths left out", () => {
-    expect(rule.reads).toEqual(["billing_street", "billing.street", "address.city", "ghost", "order.items[0].sku", "group_box"]);
+    expect(rule.reads).toEqual([
+      "billing_street",
+      "billing.street",
+      "address.city",
+      "ghost",
+      "order.items[0].sku",
+      "group_box"
+    ]);
   });
 
   it("reports reads of paths no field stores", () => {
     expect(model.diagnostics.filter((diagnostic) => diagnostic.code === "reads-missing-field")).toEqual([
-      { code: "reads-missing-field", message: "Watcher's rule reads ghost, which no field in the form stores.", ruleIds: [rule.id] },
-      { code: "reads-missing-field", message: "Watcher's rule reads group_box, which no field in the form stores.", ruleIds: [rule.id] }
+      {
+        code: "reads-missing-field",
+        message: "Watcher's rule reads ghost, which no field in the form stores.",
+        ruleIds: [rule.id]
+      },
+      {
+        code: "reads-missing-field",
+        message: "Watcher's rule reads group_box, which no field in the form stores.",
+        ruleIds: [rule.id]
+      }
     ]);
   });
 });
@@ -639,7 +781,11 @@ describe("journeys and variants", () => {
               id: "start",
               title: "Start",
               components: ["structure", "employees"],
-              routes: [{ when: 'structure = "corp"', to: "corp_details" }, { to: "people" }, { when: "consent", to: "$end" }]
+              routes: [
+                { when: 'structure = "corp"', to: "corp_details" },
+                { to: "people" },
+                { when: "consent", to: "$end" }
+              ]
             },
             { id: "corp_details", components: ["agent"] },
             { id: "people", title: "People", components: ["employees"] },
@@ -664,7 +810,13 @@ describe("journeys and variants", () => {
   it("words routes by their target page, and one with no condition as going there always", () => {
     const route = ruleById(model.rules, "journeys:apply:start:route:0");
     expect(route.kind).toBe("route");
-    expect(route.source).toEqual({ mode: "journeys", journeyId: "apply", pageId: "start", routeIndex: 0, routeCount: 3 });
+    expect(route.source).toEqual({
+      mode: "journeys",
+      journeyId: "apply",
+      pageId: "start",
+      routeIndex: 0,
+      routeCount: 3
+    });
     expect(text(route.sentence)).toBe("Go to Registered agent when Business structure is Corporation");
     const end = ruleById(model.rules, "journeys:apply:start:route:2");
     expect(end.target).toEqual({ id: "$end", label: "the end", type: "journey-end" });
@@ -683,8 +835,13 @@ describe("journeys and variants", () => {
   });
 
   it("takes the journeys from the options when it is given them, so the Journeys mode's own are listed", () => {
-    const live = buildLogicModel(root, { definition, journeys: [{ id: "x", pages: [{ id: "a", components: ["structure"], routes: [{ to: "$end" }] }] }] });
-    expect(live.rules.filter((rule) => rule.filter === "journeys").map((rule) => rule.id)).toEqual(["journeys:x:a:route:0"]);
+    const live = buildLogicModel(root, {
+      definition,
+      journeys: [{ id: "x", pages: [{ id: "a", components: ["structure"], routes: [{ to: "$end" }] }] }]
+    });
+    expect(live.rules.filter((rule) => rule.filter === "journeys").map((rule) => rule.id)).toEqual([
+      "journeys:x:a:route:0"
+    ]);
   });
 
   it("summarises each journey's steps for the editor's pickers: order, exits, the first of each id, the routes with no condition", () => {
@@ -719,7 +876,23 @@ describe("journeys and variants", () => {
   });
 
   it("words a route's condition that does not parse as its text, and reads a blank text as always", () => {
-    const model2 = buildLogicModel(root, { journeys: [{ id: "x", pages: [{ id: "a", components: ["structure"], routes: [{ when: "structure = ", to: "$end" }, { when: "  ", to: "$end" }] }] }] });
+    const model2 = buildLogicModel(root, {
+      journeys: [
+        {
+          id: "x",
+          pages: [
+            {
+              id: "a",
+              components: ["structure"],
+              routes: [
+                { when: "structure = ", to: "$end" },
+                { when: "  ", to: "$end" }
+              ]
+            }
+          ]
+        }
+      ]
+    });
     expect(text(ruleById(model2.rules, "journeys:x:a:route:0").sentence)).toBe("Go to the end when structure =");
     expect(text(ruleById(model2.rules, "journeys:x:a:route:1").sentence)).toBe("Go to the end always");
   });
@@ -735,9 +908,24 @@ describe("PDF layouts", () => {
   const definition = definitionWith(root, {
     pdf: {
       layouts: [
-        { id: "large", kind: "generated", name: "Large print", when: "consent", root: { id: "doc", type: "pdf-document", configuration: {}, children: { body: [] } } },
-        { id: "plain", kind: "generated", root: { id: "doc2", type: "pdf-document", configuration: {}, children: { body: [] } } },
-        { id: "corp", kind: "generated", when: 'structure = "corp"', root: { id: "doc3", type: "pdf-document", configuration: {}, children: { body: [] } } }
+        {
+          id: "large",
+          kind: "generated",
+          name: "Large print",
+          when: "consent",
+          root: { id: "doc", type: "pdf-document", configuration: {}, children: { body: [] } }
+        },
+        {
+          id: "plain",
+          kind: "generated",
+          root: { id: "doc2", type: "pdf-document", configuration: {}, children: { body: [] } }
+        },
+        {
+          id: "corp",
+          kind: "generated",
+          when: 'structure = "corp"',
+          root: { id: "doc3", type: "pdf-document", configuration: {}, children: { body: [] } }
+        }
       ]
     }
   });
@@ -752,7 +940,9 @@ describe("PDF layouts", () => {
     expect(large.group).toEqual({ id: "outputs", label: "PDF layouts", kind: "outputs" });
     expect(text(large.sentence)).toBe("Print PDF layout Large print when Consent is ticked");
     expect(large.sentence[1]).toEqual({ kind: "document", text: "Large print" });
-    expect(text(ruleById(model.rules, "pdf:corp:when").sentence)).toBe("Print PDF layout corp when Business structure is Corporation");
+    expect(text(ruleById(model.rules, "pdf:corp:when").sentence)).toBe(
+      "Print PDF layout corp when Business structure is Corporation"
+    );
     expect(model.counts.pdf).toBe(2);
     expect(rulesForFilter(model, "pdf")).toHaveLength(2);
     expect(model.groups.map((group) => group.id)).toEqual(["form", "outputs"]);
@@ -771,14 +961,22 @@ describe("visibility cycles", () => {
       ])
     );
     expect(model.diagnostics).toEqual([
-      { code: "visibility-cycle", message: "Alpha and Beta hide each other, so the form cannot settle.", ruleIds: ["form:a:visibleWhen", "form:b:visibleWhen"] }
+      {
+        code: "visibility-cycle",
+        message: "Alpha and Beta hide each other, so the form cannot settle.",
+        ruleIds: ["form:a:visibleWhen", "form:b:visibleWhen"]
+      }
     ]);
   });
 
   it("finds a cycle through a container whose visibility folds into its fields", () => {
     const model = buildLogicModel(
       form([
-        field("section", "Section", { type: "fieldset", rules: { visibleWhen: "outside" }, children: { default: [field("inside", "Inside")] } }),
+        field("section", "Section", {
+          type: "fieldset",
+          rules: { visibleWhen: "outside" },
+          children: { default: [field("inside", "Inside")] }
+        }),
         field("outside", "Outside", { rules: { visibleWhen: "inside" } })
       ])
     );
@@ -795,7 +993,11 @@ describe("visibility cycles", () => {
   it("finds a field hidden by its own answer, and lists three in a ring once", () => {
     const self = buildLogicModel(form([field("x", "Ex", { rules: { visibleWhen: 'x = "y"' } })]));
     expect(self.diagnostics).toEqual([
-      { code: "visibility-cycle", message: "Ex is hidden by an answer it hides, so the form cannot settle.", ruleIds: ["form:x:visibleWhen"] }
+      {
+        code: "visibility-cycle",
+        message: "Ex is hidden by an answer it hides, so the form cannot settle.",
+        ruleIds: ["form:x:visibleWhen"]
+      }
     ]);
     const ring = buildLogicModel(
       form([
@@ -813,16 +1015,32 @@ describe("visibility cycles", () => {
   });
 
   it("draws a rename note beside the rule it names while the rule still holds that text", () => {
-    const root = form([field("amount", "Amount", { type: "number" }), field("b", "B", { rules: { visibleWhen: "amount = " } })]);
+    const root = form([
+      field("amount", "Amount", { type: "number" }),
+      field("b", "B", { rules: { visibleWhen: "amount = " } })
+    ]);
     const note = { componentId: "b", rule: "visibleWhen", from: "amount", to: "total", formula: "amount = " };
     const model = buildLogicModel(root, { renameNotes: [note] });
     const finding = model.diagnostics.find((diagnostic) => diagnostic.code === "rename-unparsed");
     expect(finding?.ruleIds).toEqual(["form:b:visibleWhen"]);
-    expect(finding?.message).toBe("B's visibility rule still names amount, which is now total, but it does not parse, so it was left as written.");
+    expect(finding?.message).toBe(
+      "B's visibility rule still names amount, which is now total, but it does not parse, so it was left as written."
+    );
     // Text the author has since changed is no longer the note's.
-    const edited = form([field("amount", "Amount", { type: "number" }), field("b", "B", { rules: { visibleWhen: "amount = 1" } })]);
-    expect(buildLogicModel(edited, { renameNotes: [note] }).diagnostics.some((diagnostic) => diagnostic.code === "rename-unparsed")).toBe(false);
-    const worded = buildLogicModel(root, { renameNotes: [note], locale: "xx", catalog: { xx: { "logic.diag.renameUnparsed": "[xx] {target} {from} {to}" } } });
+    const edited = form([
+      field("amount", "Amount", { type: "number" }),
+      field("b", "B", { rules: { visibleWhen: "amount = 1" } })
+    ]);
+    expect(
+      buildLogicModel(edited, { renameNotes: [note] }).diagnostics.some(
+        (diagnostic) => diagnostic.code === "rename-unparsed"
+      )
+    ).toBe(false);
+    const worded = buildLogicModel(root, {
+      renameNotes: [note],
+      locale: "xx",
+      catalog: { xx: { "logic.diag.renameUnparsed": "[xx] {target} {from} {to}" } }
+    });
     expect(worded.diagnostics.map((diagnostic) => diagnostic.message)).toContain("[xx] B amount total");
   });
 });
@@ -834,7 +1052,16 @@ describe("withNodeCopy (Try it copies the spine, not the tree)", () => {
     children: {
       content: [
         { id: "a", type: "text" },
-        { id: "box", type: "container", children: { content: [{ id: "b", type: "text" }, { id: "c", type: "text" }] } }
+        {
+          id: "box",
+          type: "container",
+          children: {
+            content: [
+              { id: "b", type: "text" },
+              { id: "c", type: "text" }
+            ]
+          }
+        }
       ]
     }
   } as unknown as ComponentNode;
@@ -878,23 +1105,33 @@ describe("the authored kind of a visibleWhen over not(...)", () => {
   });
 });
 
-
 describe("a Validate rule", () => {
   const tree = form([
     field("start", "Start", { type: "date" }),
-    field("end", "End", { type: "date", configuration: { messages: { rule: "After the start, please." } }, rules: { validWhen: "end >= start" } })
+    field("end", "End", {
+      type: "date",
+      configuration: { messages: { rule: "After the start, please." } },
+      rules: { validWhen: "end >= start" }
+    })
   ]);
 
   it("lists rules.validWhen as a validate rule under Required, with its sentence and message", () => {
     const model = buildLogicModel(tree);
     const rule = ruleById(model.rules, "form:end:validWhen");
-    expect(rule).toMatchObject({ kind: "validate", filter: "require", ruleKey: "validWhen", editable: true, formula: "end >= start", message: "After the start, please." });
+    expect(rule).toMatchObject({
+      kind: "validate",
+      filter: "require",
+      ruleKey: "validWhen",
+      editable: true,
+      formula: "end >= start",
+      message: "After the start, please."
+    });
     expect(text(rule.sentence)).toBe("Accept End only when End >= Start");
     expect(rulesForFilter(model, "require").map((entry) => entry.id)).toEqual(["form:end:validWhen"]);
   });
 
   it("lists it after a requiredWhen on the same field, in the inspector's order", () => {
-    const both = form([field("x", "X", { rules: { validWhen: "x != \"a\"", requiredWhen: "true" } })]);
+    const both = form([field("x", "X", { rules: { validWhen: 'x != "a"', requiredWhen: "true" } })]);
     expect(buildLogicModel(both).rules.map((rule) => rule.ruleKey)).toEqual(["requiredWhen", "validWhen"]);
   });
 });
@@ -917,12 +1154,18 @@ describe("a rule calling a host's plugin function", () => {
     expect(text(notes.sentence)).toBe("Show Notes when isPrime(Employees)");
     expect(ruleById(model.rules, "form:memo:visibleWhen").kind).toBe("hide");
     expect(model.diagnostics.filter((entry) => entry.code === "formula-invalid")).toEqual([]);
-    expect(model.diagnostics.map((entry) => entry.code)).toEqual(expect.arrayContaining(["visibility-cycle", "reads-missing-field"]));
+    expect(model.diagnostics.map((entry) => entry.code)).toEqual(
+      expect.arrayContaining(["visibility-cycle", "reads-missing-field"])
+    );
   });
 
   it("still calls an unknown name invalid without them", () => {
     const model = buildLogicModel(root);
     expect(ruleById(model.rules, "form:notes:visibleWhen").expression).toBeUndefined();
-    expect(model.diagnostics.some((entry) => entry.code === "formula-invalid" && entry.ruleIds.includes("form:notes:visibleWhen"))).toBe(true);
+    expect(
+      model.diagnostics.some(
+        (entry) => entry.code === "formula-invalid" && entry.ruleIds.includes("form:notes:visibleWhen")
+      )
+    ).toBe(true);
   });
 });

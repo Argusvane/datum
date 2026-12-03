@@ -20,7 +20,16 @@ import type { ToolBody } from "../lazy-tool.js";
 import { cleanText, cutString } from "../result-caps.js";
 import { LABEL_CAP } from "./outline.js";
 import type { BuilderSaveOutcome } from "../../builder/web-component/default-builder-element.js";
-import { SENTINEL_TOOLS, draftRefusal, languagesDraftRefusal, pendingDraftRefusal, promptRefusal, type BuilderCallScope, type BuilderMemory, type BuilderToolsShared } from "./context.js";
+import {
+  SENTINEL_TOOLS,
+  draftRefusal,
+  languagesDraftRefusal,
+  pendingDraftRefusal,
+  promptRefusal,
+  type BuilderCallScope,
+  type BuilderMemory,
+  type BuilderToolsShared
+} from "./context.js";
 import type { BuilderToolHost } from "./host.js";
 import type { SaveResult, ToolFields } from "./types.js";
 
@@ -44,19 +53,38 @@ export function saveBusy(memory: BuilderMemory, available: { label: string; busy
 }
 
 function noUi(): ToolRefusal {
-  return new ToolRefusal("no-ui", "This builder has no page to save from.", "This builder runs without its page; saving is the person's action. Tell the person.", {});
+  return new ToolRefusal(
+    "no-ui",
+    "This builder has no page to save from.",
+    "This builder runs without its page; saving is the person's action. Tell the person.",
+    {}
+  );
 }
 
 function noSave(): ToolRefusal {
-  return new ToolRefusal("no-save", "This builder has no Save.", "This builder has no Save; the person keeps the form with Download or their site's own save.", {});
+  return new ToolRefusal(
+    "no-save",
+    "This builder has no Save.",
+    "This builder has no Save; the person keeps the form with Download or their site's own save.",
+    {}
+  );
 }
 
 function busy(): ToolRefusal {
-  return new ToolRefusal("busy", "A save is already running.", `Wait for it to finish; ${SENTINEL_TOOLS.describeBuilder} shows ui.save.busy. Do not call save again until it is false.`, { because: "saving" });
+  return new ToolRefusal(
+    "busy",
+    "A save is already running.",
+    `Wait for it to finish; ${SENTINEL_TOOLS.describeBuilder} shows ui.save.busy. Do not call save again until it is false.`,
+    { because: "saving" }
+  );
 }
 
 /** The shell held the save for something the pre-check did not see (a race): refused as the person's own unanswered edit. */
-function heldRefusal(scope: BuilderCallScope, host: BuilderToolHost, outcome: Extract<BuilderSaveOutcome, { status: "held" }>): ToolRefusal {
+function heldRefusal(
+  scope: BuilderCallScope,
+  host: BuilderToolHost,
+  outcome: Extract<BuilderSaveOutcome, { status: "held" }>
+): ToolRefusal {
   const ui = host.ui;
   const active = ui?.activeController?.() ?? scope.controller;
   if (outcome.reason === "prompt") {
@@ -69,7 +97,11 @@ function heldRefusal(scope: BuilderCallScope, host: BuilderToolHost, outcome: Ex
     const subject = outcome.componentId ?? active.leaveGuardSubject() ?? ui?.leaveGuardSubject?.() ?? "tests-panel";
     return subject === "languages-texts" ? languagesDraftRefusal(ui?.languagesPending?.()) : draftRefusal(subject);
   }
-  return pendingDraftRefusal(active) ?? pendingDraftRefusal(scope.controller) ?? draftRefusal(outcome.componentId ?? scope.controller.rootId());
+  return (
+    pendingDraftRefusal(active) ??
+    pendingDraftRefusal(scope.controller) ??
+    draftRefusal(outcome.componentId ?? scope.controller.rootId())
+  );
 }
 
 /** The `save` body over one catalogue's shared helpers. */
@@ -95,14 +127,24 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
       }
       const last = memory.lastSave;
       if (last !== undefined && last.revision === ctx.revision() && input.again !== true) {
-        throw new ToolRefusal("already-saved", "The form has not changed since you saved it.", "Tell the person it is saved. Save again only if they ask, with again: true.", {
-          savedAt: last.at,
-          revision: last.revision
-        });
+        throw new ToolRefusal(
+          "already-saved",
+          "The form has not changed since you saved it.",
+          "Tell the person it is saved. Save again only if they ask, with again: true.",
+          {
+            savedAt: last.at,
+            revision: last.revision
+          }
+        );
       }
       // A call that was cancelled while it waited saves nothing.
       if (ctx.signal.aborted) {
-        throw new ToolRefusal("cancelled", "The call was cancelled before anything was saved.", "The call was cancelled; nothing was saved. Ask the person before calling save again.", {});
+        throw new ToolRefusal(
+          "cancelled",
+          "The call was cancelled before anything was saved.",
+          "The call was cancelled; nothing was saved. Ask the person before calling save again.",
+          {}
+        );
       }
       // check_form's count at save time; a save does not stop for problems.
       const problems = shared.findings(scope).length;
@@ -119,12 +161,14 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
         throw error;
       }
       // The mark stays until the site's own promise settles, even when the call timed out.
-      const settled = pending.then(
-        () => undefined,
-        () => undefined
-      ).then(() => {
-        memory.saving = false;
-      });
+      const settled = pending
+        .then(
+          () => undefined,
+          () => undefined
+        )
+        .then(() => {
+          memory.saving = false;
+        });
       void settled;
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -133,10 +177,15 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
         });
         const first = await Promise.race([pending, expiry]);
         if (first === "timeout") {
-          throw new ToolRefusal("timeout", `The call did not finish within ${SAVE_BUDGET_MS} ms.`, `The site is still saving. Call ${SENTINEL_TOOLS.describeBuilder}; ui.save.busy says when it is done.`, {
-            afterMs: SAVE_BUDGET_MS,
-            stillRunning: true
-          });
+          throw new ToolRefusal(
+            "timeout",
+            `The call did not finish within ${SAVE_BUDGET_MS} ms.`,
+            `The site is still saving. Call ${SENTINEL_TOOLS.describeBuilder}; ui.save.busy says when it is done.`,
+            {
+              afterMs: SAVE_BUDGET_MS,
+              stillRunning: true
+            }
+          );
         }
         // Answered in time: the mark goes now, not a tick later with the settle chain.
         memory.saving = false;
@@ -154,9 +203,14 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
         case "held":
           throw heldRefusal(scope, host, outcome);
         case "failed":
-          throw new ToolRefusal("save-failed", "The site did not save the form.", "Tell the person the save failed and what the site said; do not retry unless they ask.", {
-            message: cleanText(outcome.message, FAILED_MESSAGE_CAP)
-          });
+          throw new ToolRefusal(
+            "save-failed",
+            "The site did not save the form.",
+            "Tell the person the save failed and what the site said; do not retry unless they ask.",
+            {
+              message: cleanText(outcome.message, FAILED_MESSAGE_CAP)
+            }
+          );
         default:
           break;
       }
@@ -172,7 +226,12 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
         savedAt,
         undoable: false,
         ...(changes !== undefined && (changes.removed.length > 0 || changes.renamed.length > 0)
-          ? { localeChanges: { removed: [...changes.removed], renamed: changes.renamed.map((entry) => ({ from: entry.from, to: entry.to })) } }
+          ? {
+              localeChanges: {
+                removed: [...changes.removed],
+                renamed: changes.renamed.map((entry) => ({ from: entry.from, to: entry.to }))
+              }
+            }
           : {}),
         problems,
         dirtyAfter: ui.dirty()

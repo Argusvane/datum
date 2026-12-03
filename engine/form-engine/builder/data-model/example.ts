@@ -25,7 +25,9 @@ function exampleOf(node: DataModelNode): unknown {
     case "boolean":
       return false;
     case "object":
-      return Object.fromEntries((node.children ?? []).map((child) => [child.key, node.format === "flags" ? false : exampleOf(child)]));
+      return Object.fromEntries(
+        (node.children ?? []).map((child) => [child.key, node.format === "flags" ? false : exampleOf(child)])
+      );
     case "array":
       return node.items ? [exampleOf(node.items)] : [];
     case "file":

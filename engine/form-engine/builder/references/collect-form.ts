@@ -27,7 +27,8 @@ export function formNodeAt(root: ComponentNode, path: readonly PathSegment[]): C
 
 /** Every reference of the form's tree under `root`, appended to `out`. */
 export function collectFormReferences(root: ComponentNode, out: Reference[] = []): Reference[] {
-  const print = isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;
+  const print =
+    isRecord(root.configuration) && isRecord(root.configuration.print) ? root.configuration.print : undefined;
   if (print) {
     for (const { band, slot } of PRINT_SLOTS) {
       const region = print[band];
@@ -35,7 +36,12 @@ export function collectFormReferences(root: ComponentNode, out: Reference[] = []
       if (typeof text === "string") {
         out.push({
           kind: "print-slot",
-          site: { document: "form", path: ["configuration", "print", band, slot], nodeId: root.id, property: `print.${band}.${slot}` },
+          site: {
+            document: "form",
+            path: ["configuration", "print", band, slot],
+            nodeId: root.id,
+            property: `print.${band}.${slot}`
+          },
           target: { type: "template", text }
         });
       }
@@ -44,14 +50,22 @@ export function collectFormReferences(root: ComponentNode, out: Reference[] = []
   const visit = (node: ComponentNode, path: readonly PathSegment[]): void => {
     if (isRecord(node.rules)) {
       for (const [rule, source] of Object.entries(node.rules)) {
-        out.push({ kind: "rule", site: { document: "form", path: [...path, "rules", rule], nodeId: node.id, property: rule }, target: { type: "formula", source } });
+        out.push({
+          kind: "rule",
+          site: { document: "form", path: [...path, "rules", rule], nodeId: node.id, property: rule },
+          target: { type: "formula", source }
+        });
       }
     }
     const fields = node.collection?.itemFields;
     if (Array.isArray(fields)) {
       fields.forEach((id, index) => {
         if (typeof id === "string") {
-          out.push({ kind: "row-field", site: { document: "form", path: [...path, "collection", "itemFields", index], nodeId: node.id }, target: { type: "component", id } });
+          out.push({
+            kind: "row-field",
+            site: { document: "form", path: [...path, "collection", "itemFields", index], nodeId: node.id },
+            target: { type: "component", id }
+          });
         }
       });
     }

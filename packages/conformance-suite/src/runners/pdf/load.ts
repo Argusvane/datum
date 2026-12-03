@@ -20,7 +20,10 @@ export function defaultPdfProgramPath(): string | undefined {
   } catch {
     // not installed beside the suite
   }
-  candidates.push(resolve(process.cwd(), "packages", "pdf-kernel", "dist", "datum-pdf.program.js"), resolve(process.cwd(), "..", "pdf-kernel", "dist", "datum-pdf.program.js"));
+  candidates.push(
+    resolve(process.cwd(), "packages", "pdf-kernel", "dist", "datum-pdf.program.js"),
+    resolve(process.cwd(), "..", "pdf-kernel", "dist", "datum-pdf.program.js")
+  );
   return candidates.find((path) => existsSync(path));
 }
 
@@ -28,7 +31,9 @@ export function defaultPdfProgramPath(): string | undefined {
 export function loadPdfProgramFile(path: string | undefined): PdfProgramInput {
   const chosen = path ?? defaultPdfProgramPath();
   if (chosen === undefined) {
-    throw new PdfProgramLoadError("no PDF program: give --pdf-program <datum-pdf.program.js> (the default, packages/pdf-kernel/dist/datum-pdf.program.js, is not built here)");
+    throw new PdfProgramLoadError(
+      "no PDF program: give --pdf-program <datum-pdf.program.js> (the default, packages/pdf-kernel/dist/datum-pdf.program.js, is not built here)"
+    );
   }
   let text: string;
   try {
@@ -37,7 +42,9 @@ export function loadPdfProgramFile(path: string | undefined): PdfProgramInput {
     }
     text = readFileSync(chosen, "utf8");
   } catch (error) {
-    throw new PdfProgramLoadError(`cannot read the PDF program ${chosen}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new PdfProgramLoadError(
+      `cannot read the PDF program ${chosen}: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   if (!/__datum_pdf/.test(text)) {
     throw new PdfProgramLoadError(`${chosen} is not a PDF program (no __datum_pdf entry point)`);

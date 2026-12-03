@@ -62,7 +62,9 @@ describe("a direct write that changes nothing", () => {
     ctrl.undo();
     expect(ctrl.getProperty("full_name", "label")).toBe("Full name");
     ctrl.undo();
-    expect(ctrl.snapshot().children?.content?.[3]?.children?.content?.[0]?.rules).toEqual({ requiredWhen: 'topic = "other"' });
+    expect(ctrl.snapshot().children?.content?.[3]?.children?.content?.[0]?.rules).toEqual({
+      requiredWhen: 'topic = "other"'
+    });
     ctrl.undo();
     ctrl.undo();
     expect(ctrl.getProperty("email", "label")).toBe("Email");

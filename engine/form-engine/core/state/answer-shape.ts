@@ -13,7 +13,15 @@ import { isPlainObject } from "../util/values.js";
  * checkbox group, a file field and a collection hold a list or a record, and a plugin's type is
  * the plugin's to judge, so neither is listed.
  */
-export const SCALAR_ANSWER_TYPES: ReadonlySet<string> = new Set(["text", "textarea", "number", "date", "select", "radio", "checkbox"]);
+export const SCALAR_ANSWER_TYPES: ReadonlySet<string> = new Set([
+  "text",
+  "textarea",
+  "number",
+  "date",
+  "select",
+  "radio",
+  "checkbox"
+]);
 
 /**
  * Whether a value is one a single-valued control can hold and draw: a string, a number or a

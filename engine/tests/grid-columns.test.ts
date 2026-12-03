@@ -59,17 +59,15 @@ describe("grid columns", () => {
   it("reports nothing to do when every slot is a declared column", () => {
     // Including when some declared columns have no key yet — materializing them is not an edit
     // worth an undo entry.
-    expect(
-      foldGridChildrenIntoColumns({ column_1: [field("a")] }, ["column_1", "column_2"])
-    ).toBeUndefined();
+    expect(foldGridChildrenIntoColumns({ column_1: [field("a")] }, ["column_1", "column_2"])).toBeUndefined();
     expect(foldGridChildrenIntoColumns(undefined, ["column_1"])).toBeUndefined();
     expect(foldGridChildrenIntoColumns({ column_1: [] }, [])).toBeUndefined();
   });
 
   it("drops an empty stray slot's key without moving anything", () => {
-    expect(
-      foldGridChildrenIntoColumns({ column_1: [field("a")], column_2: [] }, ["column_1"])
-    ).toEqual({ column_1: [field("a")] });
+    expect(foldGridChildrenIntoColumns({ column_1: [field("a")], column_2: [] }, ["column_1"])).toEqual({
+      column_1: [field("a")]
+    });
   });
 });
 

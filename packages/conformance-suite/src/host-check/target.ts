@@ -115,18 +115,23 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
       // never-5xx rule's "a JSON route answers JSON" half applies, and an empty one would switch that
       // half off for every reply without a word; the Spring host cannot mount them at the root anyway
       // (WebSettings.normalise turns a blank path into the default). A usage error instead.
-      throw new TargetError(`datum.tck.${key} must not be empty: give the path the host mounts it under (default ${fallback})`);
+      throw new TargetError(
+        `datum.tck.${key} must not be empty: give the path the host mounts it under (default ${fallback})`
+      );
     }
-    if (value !== "" && !value.startsWith("/")) throw new TargetError(`datum.tck.${key} must start with "/" (${JSON.stringify(value)})`);
+    if (value !== "" && !value.startsWith("/"))
+      throw new TargetError(`datum.tck.${key} must start with "/" (${JSON.stringify(value)})`);
     return value;
   };
   const timeoutText = get("timeout");
   let timeoutMs = DEFAULT_TIMEOUT_MS;
   if (timeoutText !== undefined) {
-    if (!/^\d+$/.test(timeoutText.trim()) || Number(timeoutText) <= 0) throw new TargetError(`--timeout takes milliseconds > 0, not ${JSON.stringify(timeoutText)}`);
+    if (!/^\d+$/.test(timeoutText.trim()) || Number(timeoutText) <= 0)
+      throw new TargetError(`--timeout takes milliseconds > 0, not ${JSON.stringify(timeoutText)}`);
     timeoutMs = Number(timeoutText);
   }
-  const blankIsUnset = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value.trim());
+  const blankIsUnset = (value: string | undefined): string | undefined =>
+    value === undefined || value.trim() === "" ? undefined : value.trim();
   return {
     baseUrl: base,
     apiPath: path("api-path", "/api", false),
@@ -152,7 +157,9 @@ export function csrfOf(value: string | undefined): CsrfRecipe | undefined {
   if (value === undefined || value.trim() === "") return undefined;
   const match = /^cookie:([^:\s;=,]+):([^:\s]+)$/.exec(value.trim());
   if (match === null || !HEADER_NAME.test(match[2] as string) || !HEADER_NAME.test(match[1] as string)) {
-    throw new TargetError(`--csrf takes cookie:<cookie-name>:<header-name> (e.g. cookie:XSRF-TOKEN:X-XSRF-TOKEN), not ${JSON.stringify(value)}`);
+    throw new TargetError(
+      `--csrf takes cookie:<cookie-name>:<header-name> (e.g. cookie:XSRF-TOKEN:X-XSRF-TOKEN), not ${JSON.stringify(value)}`
+    );
   }
   return { cookie: match[1] as string, header: match[2] as string };
 }

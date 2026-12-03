@@ -6,11 +6,32 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { dataKeyProblemOf, isValidDataKey } from "../form-engine/core/tree/data-scope.js";
 
 const DEFS: ComponentDefinition[] = [
-  { type: "form", version: "1.0.0", createDefault: () => ({ id: "form", type: "form", configuration: {} }), capabilities: [], children: { slots: [{ id: "content", multiple: true }] } },
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }), capabilities: standardFieldCapabilities() }
+  {
+    type: "form",
+    version: "1.0.0",
+    createDefault: () => ({ id: "form", type: "form", configuration: {} }),
+    capabilities: [],
+    children: { slots: [{ id: "content", multiple: true }] }
+  },
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: { label: "Text" } }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
-const root = (): ComponentNode => ({ id: "root", type: "form", configuration: {}, children: { content: [{ id: "a", type: "text", configuration: { label: "a" } }] } });
-const make = () => new BuilderController({ initialRoot: root(), componentDefinitions: DEFS, identity: { id: "form-1", version: "1.0.0", schemaVersion: "1" } });
+const root = (): ComponentNode => ({
+  id: "root",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "a", type: "text", configuration: { label: "a" } }] }
+});
+const make = () =>
+  new BuilderController({
+    initialRoot: root(),
+    componentDefinitions: DEFS,
+    identity: { id: "form-1", version: "1.0.0", schemaVersion: "1" }
+  });
 
 describe("the Identity section keeps within what Open takes", () => {
   it("refuses a version over 64 characters and an id over 128, naming the box", () => {

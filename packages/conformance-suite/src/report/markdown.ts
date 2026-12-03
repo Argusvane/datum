@@ -31,7 +31,9 @@ function row(result: VectorResult): string {
 export function renderMarkdown(report: Report): string {
   const lines: string[] = [];
   lines.push(`# Datum security check: ${report.verdict}`);
-  lines.push(`Suite ${report.suite.version} (vector set ${report.suite.vectorSet}) | ${report.run.startedAt} | ${duration(report.run.durationMs)}`);
+  lines.push(
+    `Suite ${report.suite.version} (vector set ${report.suite.vectorSet}) | ${report.run.startedAt} | ${duration(report.run.durationMs)}`
+  );
   if (report.program !== undefined) {
     const program = report.program;
     const status = program.abiOk ? "OK" : "STALE";
@@ -75,7 +77,10 @@ export function renderMarkdown(report: Report): string {
   }
   lines.push("");
 
-  const header = ["| ID | Sev | Attacker | Runner | Status | Expected | Observed | ms |", "|---|---|---|---|---|---|---|---|"];
+  const header = [
+    "| ID | Sev | Attacker | Runner | Status | Expected | Observed | ms |",
+    "|---|---|---|---|---|---|---|---|"
+  ];
 
   const failures = report.results.filter((result) => result.status === "FAIL" && result.gate === "enforced");
   lines.push("## Failures (enforced)");
@@ -86,14 +91,19 @@ export function renderMarkdown(report: Report): string {
   }
   lines.push("");
 
-  const warnings = report.results.filter((result) => result.status === "WARN" || result.status === "XPASS" || (result.status === "FAIL" && result.gate !== "enforced"));
+  const warnings = report.results.filter(
+    (result) =>
+      result.status === "WARN" || result.status === "XPASS" || (result.status === "FAIL" && result.gate !== "enforced")
+  );
   lines.push("## Warnings and promotions (WARN, XPASS)");
   if (warnings.length === 0) {
     lines.push("None.");
   } else {
     lines.push(...header, ...warnings.map((result) => row(result)));
     for (const result of warnings.filter((entry) => entry.status === "XPASS")) {
-      lines.push(`- ${result.id} passes although it is blocked by ${result.blockedBy ?? "an open item"}: promote it to enforced.`);
+      lines.push(
+        `- ${result.id} passes although it is blocked by ${result.blockedBy ?? "an open item"}: promote it to enforced.`
+      );
     }
   }
   lines.push("");
@@ -119,7 +129,9 @@ export function renderMarkdown(report: Report): string {
     for (const result of members) {
       lines.push(row(result));
       for (const variant of result.variants ?? []) {
-        lines.push(`| ↳ ${variant.id} | | | | ${variant.status} | ${cell(variant.expected)} | ${cell(variant.observed === null ? (variant.notes ?? "") : summarizeObservation(variant.observed))} | |`);
+        lines.push(
+          `| ↳ ${variant.id} | | | | ${variant.status} | ${cell(variant.expected)} | ${cell(variant.observed === null ? (variant.notes ?? "") : summarizeObservation(variant.observed))} | |`
+        );
       }
     }
     lines.push("");
@@ -127,7 +139,9 @@ export function renderMarkdown(report: Report): string {
 
   lines.push("## Environment");
   lines.push("```");
-  lines.push(`node ${report.environment.node} on ${report.environment.platform}/${report.environment.arch}${report.environment.ci ? " (CI)" : ""}`);
+  lines.push(
+    `node ${report.environment.node} on ${report.environment.platform}/${report.environment.arch}${report.environment.ci ? " (CI)" : ""}`
+  );
   lines.push(`engine ABI ${report.environment.engine.abi}, commit ${report.environment.engine.commit ?? "unknown"}`);
   lines.push(`quickjs ${report.environment.quickjs.package} (${report.environment.quickjs.variant})`);
   lines.push("```");

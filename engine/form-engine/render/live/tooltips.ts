@@ -19,7 +19,13 @@
  * the help, not the field, so a label's forwarding of the click to its control is cancelled.
  */
 import { html, type TemplateResult } from "./lit.js";
-import { TOOLTIP_ATTRIBUTE, TOOLTIP_DISMISSED_ATTRIBUTE, TOOLTIP_MARK_ATTRIBUTE, tooltipIdOf, type FieldState } from "./contract.js";
+import {
+  TOOLTIP_ATTRIBUTE,
+  TOOLTIP_DISMISSED_ATTRIBUTE,
+  TOOLTIP_MARK_ATTRIBUTE,
+  tooltipIdOf,
+  type FieldState
+} from "./contract.js";
 import type { LiveContext, LiveFeature } from "./mount.js";
 
 const TOOLTIP_SELECTOR = `[${TOOLTIP_ATTRIBUTE}]`;
@@ -72,7 +78,14 @@ export function createTooltipsFeature(): LiveFeature {
         const key = event as KeyboardEvent;
         const target = key.target;
         const mark = target instanceof Element ? target.closest(MARK_SELECTOR) : null;
-        if (!mark || (key.key !== "Enter" && key.key !== " ") || key.altKey || key.ctrlKey || key.metaKey || key.shiftKey) {
+        if (
+          !mark ||
+          (key.key !== "Enter" && key.key !== " ") ||
+          key.altKey ||
+          key.ctrlKey ||
+          key.metaKey ||
+          key.shiftKey
+        ) {
           return;
         }
         key.preventDefault();
@@ -101,13 +114,23 @@ export function createTooltipsFeature(): LiveFeature {
        * consumed only when one was, so a dialog around the form closes on the next Escape.
        */
       const onEscape = (event: KeyboardEvent): void => {
-        if (event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !live.mounted()) {
+        if (
+          event.key !== "Escape" ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          !live.mounted()
+        ) {
           return;
         }
         const focused = root.activeElement;
         let dismissed = false;
         for (const tooltip of Array.from(root.querySelectorAll<HTMLElement>(TOOLTIP_SELECTOR))) {
-          if (!tooltip.hasAttribute(TOOLTIP_DISMISSED_ATTRIBUTE) && (hovered(tooltip) || (focused !== null && tooltip.contains(focused)))) {
+          if (
+            !tooltip.hasAttribute(TOOLTIP_DISMISSED_ATTRIBUTE) &&
+            (hovered(tooltip) || (focused !== null && tooltip.contains(focused)))
+          ) {
             tooltip.setAttribute(TOOLTIP_DISMISSED_ATTRIBUTE, "");
             dismissed = true;
           }

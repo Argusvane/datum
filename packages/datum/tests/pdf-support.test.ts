@@ -65,20 +65,31 @@ describe("createPdfSupport", () => {
   it("fetches a theme's faces beside the bundle only for the families a document names, once", async () => {
     const { calls, fetch } = fetchStub();
     vi.stubGlobal("fetch", fetch);
-    const support = await createPdfSupport({ bundleUrl: "https://host.example/datum/", fontsUrl: "https://host.example/datum/fonts/" });
+    const support = await createPdfSupport({
+      bundleUrl: "https://host.example/datum/",
+      fontsUrl: "https://host.example/datum/fonts/"
+    });
     const faces = ACME_PDF_THEME.assets!.fonts!;
     // The pack alone: nothing of the theme is fetched.
     const dejavu = await support.fonts!.resolve({ families: ["sans-serif"], scripts: ["Latn"], faces });
     expect(dejavu.map((resource) => resource.id)).toEqual(["dejavu-sans", "dejavu-sans-bold"]);
     expect(calls.filter((url) => url.includes("acme-fonts"))).toEqual([]);
     // A document in Acme Sans: its faces, then the pack for the scripts they lack.
-    const acme = await support.fonts!.resolve({ families: ["Acme Sans", "sans-serif"], scripts: ["Latn", "Cyrl"], faces });
+    const acme = await support.fonts!.resolve({
+      families: ["Acme Sans", "sans-serif"],
+      scripts: ["Latn", "Cyrl"],
+      faces
+    });
     const acmeFaces = faces.filter((face) => face.family === "Acme Sans");
-    expect(acme.slice(0, acmeFaces.length).map((resource) => [resource.id, resource.family, resource.weight, resource.style])).toEqual(
+    expect(
+      acme.slice(0, acmeFaces.length).map((resource) => [resource.id, resource.family, resource.weight, resource.style])
+    ).toEqual(
       acmeFaces.map((face) => [`https://host.example/datum/${face.file}`, face.family, face.weight, face.style])
     );
     expect(acme.map((resource) => resource.id)).toContain("dejavu-sans");
-    expect(calls.filter((url) => url.includes("acme-fonts")).sort()).toEqual(acmeFaces.map((face) => `https://host.example/datum/${face.file}`).sort());
+    expect(calls.filter((url) => url.includes("acme-fonts")).sort()).toEqual(
+      acmeFaces.map((face) => `https://host.example/datum/${face.file}`).sort()
+    );
     // Asked again, the files are not fetched twice.
     const before = calls.length;
     await support.fonts!.resolve({ families: ["Acme Sans"], scripts: ["Latn"], faces });
@@ -91,10 +102,26 @@ describe("createPdfSupport", () => {
   it("converts a WOFF 1.0 face to the sfnt the kernel embeds", async () => {
     const { fetch } = fetchStub();
     vi.stubGlobal("fetch", fetch);
-    const support = await createPdfSupport({ bundleUrl: "https://host.example/datum/", fontsUrl: "https://host.example/datum/fonts/" });
+    const support = await createPdfSupport({
+      bundleUrl: "https://host.example/datum/",
+      fontsUrl: "https://host.example/datum/fonts/"
+    });
     const warnings: unknown[] = [];
-    const faces = [{ family: "Acme Web", weight: 400, style: "normal" as const, file: "acme-fonts/web/acme-web-400.woff", coverage: ["Latn"] }];
-    const resolved = await support.fonts!.resolve({ families: ["Acme Web"], scripts: ["Latn"], faces, warn: (warning) => warnings.push(warning) });
+    const faces = [
+      {
+        family: "Acme Web",
+        weight: 400,
+        style: "normal" as const,
+        file: "acme-fonts/web/acme-web-400.woff",
+        coverage: ["Latn"]
+      }
+    ];
+    const resolved = await support.fonts!.resolve({
+      families: ["Acme Web"],
+      scripts: ["Latn"],
+      faces,
+      warn: (warning) => warnings.push(warning)
+    });
     expect(warnings).toEqual([]);
     const web = resolved.find((resource) => resource.family === "Acme Web");
     expect(web?.id).toBe("https://host.example/datum/acme-fonts/web/acme-web-400.woff");
@@ -110,14 +137,26 @@ describe("createPdfSupport", () => {
     });
     const faces = ACME_PDF_THEME.assets!.fonts!.filter((face) => face.family === "Acme Display");
     const acmeWarnings: Array<{ code: string }> = [];
-    const acme = await support.fonts!.resolve({ families: ["Acme Display"], scripts: ["Latn"], faces, themeId: "acme", warn: (warning) => acmeWarnings.push(warning) });
+    const acme = await support.fonts!.resolve({
+      families: ["Acme Display"],
+      scripts: ["Latn"],
+      faces,
+      themeId: "acme",
+      warn: (warning) => acmeWarnings.push(warning)
+    });
     expect(acmeWarnings).toEqual([]);
     expect(acme.map((resource) => resource.id)).toContain(`https://cdn.example/acme/${faces[0]!.file}`);
     expect(calls).toContain(`https://cdn.example/acme/${faces[0]!.file}`);
 
     const otherWarnings: Array<{ code: string; message: string }> = [];
     const before = calls.length;
-    const other = await support.fonts!.resolve({ families: ["Acme Display"], scripts: ["Latn"], faces, themeId: "beta", warn: (warning) => otherWarnings.push(warning) });
+    const other = await support.fonts!.resolve({
+      families: ["Acme Display"],
+      scripts: ["Latn"],
+      faces,
+      themeId: "beta",
+      warn: (warning) => otherWarnings.push(warning)
+    });
     expect(other.some((resource) => resource.family === "Acme Display")).toBe(false);
     expect(otherWarnings.map((warning) => warning.code)).toEqual(["font.faceFailed"]);
     expect(otherWarnings[0]!.message).toContain('"beta"');

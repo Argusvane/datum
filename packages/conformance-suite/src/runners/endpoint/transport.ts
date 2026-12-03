@@ -47,7 +47,11 @@ export class TransportFailure extends Error {
     message: string,
     public readonly timedOut: boolean,
     public readonly phase: "request" | "response",
-    public readonly waited: { sent: boolean; ms: number; connectMs: number | null } = { sent: false, ms: 0, connectMs: null }
+    public readonly waited: { sent: boolean; ms: number; connectMs: number | null } = {
+      sent: false,
+      ms: 0,
+      connectMs: null
+    }
   ) {
     super(message);
     this.name = "TransportFailure";
@@ -81,7 +85,12 @@ export function exchangeOverHttp(request: TransportRequest): Promise<TransportRe
   if (send === undefined) {
     return Promise.reject(new TransportFailure(`unsupported protocol ${url.protocol}`, false, "request"));
   }
-  const body = request.body === undefined ? undefined : typeof request.body === "string" ? Buffer.from(request.body, "utf8") : Buffer.from(request.body.buffer, request.body.byteOffset, request.body.byteLength);
+  const body =
+    request.body === undefined
+      ? undefined
+      : typeof request.body === "string"
+        ? Buffer.from(request.body, "utf8")
+        : Buffer.from(request.body.buffer, request.body.byteOffset, request.body.byteLength);
   const headers: Record<string, string> = {};
   for (const [name, value] of Object.entries(request.headers)) {
     headers[name.toLowerCase()] = value;
@@ -122,10 +131,19 @@ export function exchangeOverHttp(request: TransportRequest): Promise<TransportRe
       ms: Math.max(0, performance.now() - startedAt()),
       connectMs: writeStart === undefined ? null : writeStart - queued
     });
-    const failure = (message: string, timedOut: boolean, phase: "request" | "response"): { ok: false; error: TransportFailure } => ({ ok: false, error: new TransportFailure(message, timedOut, phase, waited()) });
+    const failure = (
+      message: string,
+      timedOut: boolean,
+      phase: "request" | "response"
+    ): { ok: false; error: TransportFailure } => ({
+      ok: false,
+      error: new TransportFailure(message, timedOut, phase, waited())
+    });
 
     const timer = setTimeout(() => {
-      finish(failure(`no answer within ${request.timeoutMs} ms`, true, response === undefined ? "request" : "response"));
+      finish(
+        failure(`no answer within ${request.timeoutMs} ms`, true, response === undefined ? "request" : "response")
+      );
     }, request.timeoutMs);
 
     const agent = proxyAgentFor(url.protocol);
@@ -198,7 +216,9 @@ export function exchangeOverHttp(request: TransportRequest): Promise<TransportRe
         total += chunk.length;
       });
       incoming.on("end", done);
-      incoming.on("aborted", () => finish(failure("the connection closed before the answer was complete", false, "response")));
+      incoming.on("aborted", () =>
+        finish(failure("the connection closed before the answer was complete", false, "response"))
+      );
       incoming.on("error", (error) => finish(failure(describe(error), false, "response")));
       incoming.on("close", () => {
         if (!incoming.complete) {
@@ -230,7 +250,9 @@ function proxyAgentFor(protocol: string): HttpAgent | undefined {
   if (flag === undefined || flag === "" || flag === "0" || flag === "false") {
     return undefined;
   }
-  const options = { keepAlive: false, maxSockets: 1, proxyEnv: process.env } as ConstructorParameters<typeof HttpAgent>[0];
+  const options = { keepAlive: false, maxSockets: 1, proxyEnv: process.env } as ConstructorParameters<
+    typeof HttpAgent
+  >[0];
   return protocol === "https:" ? new HttpsAgent(options) : new HttpAgent(options);
 }
 

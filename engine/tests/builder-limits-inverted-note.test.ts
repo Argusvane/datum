@@ -24,9 +24,24 @@ describe("limits that contradict each other", () => {
       { id: "name", type: "text", configuration: { label: "Name", minLength: 5, maxLength: 3 } },
       { id: "fine", type: "number", configuration: { label: "Fine", min: 1, max: 2 } }
     ]);
-    expect(ctrl.notesOf("age")).toContainEqual({ target: "max", message: LIMITS, severity: "warning", code: "component.limits.inverted" });
-    expect(ctrl.notesOf("when")).toContainEqual({ target: "max", message: LIMITS, severity: "warning", code: "component.limits.inverted" });
-    expect(ctrl.notesOf("name")).toContainEqual({ target: "maxLength", message: LIMITS, severity: "warning", code: "component.limits.inverted" });
+    expect(ctrl.notesOf("age")).toContainEqual({
+      target: "max",
+      message: LIMITS,
+      severity: "warning",
+      code: "component.limits.inverted"
+    });
+    expect(ctrl.notesOf("when")).toContainEqual({
+      target: "max",
+      message: LIMITS,
+      severity: "warning",
+      code: "component.limits.inverted"
+    });
+    expect(ctrl.notesOf("name")).toContainEqual({
+      target: "maxLength",
+      message: LIMITS,
+      severity: "warning",
+      code: "component.limits.inverted"
+    });
     expect(ctrl.notesOf("fine")).toEqual([]);
     expect(ctrl.problemsOf("age")).toEqual([]);
     expect(ctrl.problemsOf("name")).toEqual([]);

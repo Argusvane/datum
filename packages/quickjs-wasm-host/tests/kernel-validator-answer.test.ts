@@ -11,14 +11,27 @@ import { QuickJsWasmHostAdapter } from "../src/index.js";
  */
 
 const ABI = new JsonWasmAbi();
-const root = { id: "form", type: "form", configuration: {}, children: { content: [{ id: "flag", type: "text", configuration: {} }] } } as unknown as ComponentNode;
-const ctx = (values: Record<string, unknown> = {}): string => JSON.stringify({ formId: "f", values, locale: "en", form: root });
-const plugin = (body: string, pre = "") => [{ id: "p", version: "1", source: `(function(){ ${pre} return { validators: [ (c) => { ${body} } ] }; })()` }];
+const root = {
+  id: "form",
+  type: "form",
+  configuration: {},
+  children: { content: [{ id: "flag", type: "text", configuration: {} }] }
+} as unknown as ComponentNode;
+const ctx = (values: Record<string, unknown> = {}): string =>
+  JSON.stringify({ formId: "f", values, locale: "en", form: root });
+const plugin = (body: string, pre = "") => [
+  { id: "p", version: "1", source: `(function(){ ${pre} return { validators: [ (c) => { ${body} } ] }; })()` }
+];
 
 describe("a validator's answer in the sandbox", () => {
   it("cyclic parameters are an unusable answer, and the next run still answers", async () => {
     const adapter = new QuickJsWasmHostAdapter({ maxEvalMs: 5000 });
-    const instance = await adapter.instantiate(plugin("if (!c.values.flag) { return { errors: [] }; } var p = {}; p.self = p; return { errors: [{ code: 'x', parameters: p }] };"), ABI);
+    const instance = await adapter.instantiate(
+      plugin(
+        "if (!c.values.flag) { return { errors: [] }; } var p = {}; p.self = p; return { errors: [{ code: 'x', parameters: p }] };"
+      ),
+      ABI
+    );
     try {
       let failure: unknown;
       try {
@@ -42,7 +55,13 @@ describe("a validator's answer in the sandbox", () => {
       class E extends Array { static get [Symbol.species]() { return Evil; } }
     `;
     const adapter = new QuickJsWasmHostAdapter({ maxEvalMs: 5000 });
-    const instance = await adapter.instantiate(plugin("var list = new E(); list.push({ code: 'plugin.ok', severity: 'warning' }); return { errors: list };", pre), ABI);
+    const instance = await adapter.instantiate(
+      plugin(
+        "var list = new E(); list.push({ code: 'plugin.ok', severity: 'warning' }); return { errors: list };",
+        pre
+      ),
+      ABI
+    );
     try {
       expect(JSON.parse(String(instance.run(ctx({})))).errors).toEqual([{ code: "plugin.ok", severity: "warning" }]);
     } finally {

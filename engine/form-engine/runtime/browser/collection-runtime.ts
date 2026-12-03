@@ -50,7 +50,11 @@ export class CollectionRuntime {
    * refreshed from the answers, a row grown by a write past the end) unless `freshKeys` says
    * the rows are new ones (a draft or a whole list put in), which are all keyed again.
    */
-  public setRows(collectionPath: string, rows: ReadonlyArray<Record<string, unknown>>, options: { freshKeys?: boolean } = {}): void {
+  public setRows(
+    collectionPath: string,
+    rows: ReadonlyArray<Record<string, unknown>>,
+    options: { freshKeys?: boolean } = {}
+  ): void {
     this.rows.set(
       collectionPath,
       rows.map((row) => structuredClone(row))
@@ -63,12 +67,7 @@ export class CollectionRuntime {
   }
 
   /** Sets a single field on a row, growing the collection with empty rows if needed. */
-  public setRowField(
-    collectionPath: string,
-    rowIndex: number,
-    fieldId: string,
-    value: unknown
-  ): void {
+  public setRowField(collectionPath: string, rowIndex: number, fieldId: string, value: unknown): void {
     const current = this.rows.get(collectionPath) ?? [];
     const keys = this.keysOf(collectionPath);
     while (current.length <= rowIndex) {
@@ -102,12 +101,7 @@ export class CollectionRuntime {
 
   public reorderRow(collectionPath: string, fromIndex: number, toIndex: number): void {
     const current = this.rows.get(collectionPath) ?? [];
-    if (
-      fromIndex < 0 ||
-      fromIndex >= current.length ||
-      toIndex < 0 ||
-      toIndex >= current.length
-    ) {
+    if (fromIndex < 0 || fromIndex >= current.length || toIndex < 0 || toIndex >= current.length) {
       throw new Error(`Row reorder indexes out of bounds: ${fromIndex} -> ${toIndex}`);
     }
 
@@ -138,11 +132,7 @@ export class CollectionRuntime {
     };
   }
 
-  public static buildItemPath(
-    collectionPath: string,
-    rowIndex: number,
-    fieldId: string
-  ): string {
+  public static buildItemPath(collectionPath: string, rowIndex: number, fieldId: string): string {
     return `${collectionPath}[${rowIndex}].${fieldId}`;
   }
 }

@@ -5,7 +5,17 @@
  * `inspect` does when asked so a server can read the record a PDF was rendered
  * from. One reader for both: the same names, the same digests.
  */
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFStream, PDFString, decodePDFRawStream } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFRawStream,
+  PDFStream,
+  PDFString,
+  decodePDFRawStream
+} from "@cantoo/pdf-lib";
 import { bytesToBase64, type PdfEmbeddedFileInfo, type PdfWarning } from "@argusvane/datum-engine/render";
 
 import { sha256 } from "./util/sha256.js";
@@ -27,7 +37,11 @@ function nameOf(dict: PDFDict, key: string): string | undefined {
   return value instanceof PDFName ? value.decodeText() : undefined;
 }
 
-export function readEmbeddedFiles(pdf: PDFDocument, warnings: PdfWarning[], options: ReadEmbeddedFilesOptions): PdfEmbeddedFileInfo[] {
+export function readEmbeddedFiles(
+  pdf: PDFDocument,
+  warnings: PdfWarning[],
+  options: ReadEmbeddedFilesOptions
+): PdfEmbeddedFileInfo[] {
   const out: PdfEmbeddedFileInfo[] = [];
   const names = pdf.catalog.lookupMaybe(PDFName.of("Names"), PDFDict);
   const root = names?.lookupMaybe(PDFName.of("EmbeddedFiles"), PDFDict);
@@ -58,7 +72,10 @@ export function readEmbeddedFiles(pdf: PDFDocument, warnings: PdfWarning[], opti
       if (!spec) {
         continue;
       }
-      const name = textOf(spec, "UF") ?? textOf(spec, "F") ?? (key instanceof PDFString || key instanceof PDFHexString ? key.decodeText() : `attachment ${out.length + 1}`);
+      const name =
+        textOf(spec, "UF") ??
+        textOf(spec, "F") ??
+        (key instanceof PDFString || key instanceof PDFHexString ? key.decodeText() : `attachment ${out.length + 1}`);
       const ef = spec.lookupMaybe(PDFName.of("EF"), PDFDict);
       const stream = ef?.lookupMaybe(PDFName.of("UF"), PDFStream) ?? ef?.lookupMaybe(PDFName.of("F"), PDFStream);
       if (!stream) {
@@ -69,7 +86,10 @@ export function readEmbeddedFiles(pdf: PDFDocument, warnings: PdfWarning[], opti
       try {
         bytes = stream instanceof PDFRawStream ? decodePDFRawStream(stream).decode() : stream.getContents();
       } catch (error) {
-        warnings.push({ code: "signature.attachment", message: `The embedded file "${name}" could not be decoded: ${error instanceof Error ? error.message : String(error)}` });
+        warnings.push({
+          code: "signature.attachment",
+          message: `The embedded file "${name}" could not be decoded: ${error instanceof Error ? error.message : String(error)}`
+        });
         continue;
       }
       const relationship = nameOf(spec, "AFRelationship");

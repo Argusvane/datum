@@ -20,7 +20,12 @@ import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { journeyLeadingSegment } from "../../core/journey/journey-shared.js";
-import { addressOf, type FormTranslations, type TextSources, resolveText } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  type FormTranslations,
+  type TextSources,
+  resolveText
+} from "../../core/localization/translations.js";
 import { PDF_TEMPLATE_COMPONENT_TYPE } from "../../render/pdf/pdf-template-constants.js";
 import {
   PDF_DOCUMENT_COMPONENT_TYPE,
@@ -36,7 +41,12 @@ import type { BuilderController } from "../controller/builder-controller.js";
 import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js";
 import { renameInRuleSource, renamePlaceholderPaths, type ValuePathMoves } from "../formula/rename.js";
 import { eachPdfTreeNode, pdfNodeSites } from "../references/collect-pdf.js";
-import { renameBinding, renameInExpressionTree, renamePdfReferences, type PdfRenameUnparsed } from "../references/rewrite-pdf.js";
+import {
+  renameBinding,
+  renameInExpressionTree,
+  renamePdfReferences,
+  type PdfRenameUnparsed
+} from "../references/rewrite-pdf.js";
 
 export type { PdfRenameUnparsed } from "../references/rewrite-pdf.js";
 import { conditionInWords } from "../property-editor/condition-words.js";
@@ -44,7 +54,12 @@ import { ruleExpression } from "../property-editor/rule-source.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import type { RuleDescriptor } from "../property-editor/rules-model.js";
 import { buildNestedTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
-import { builderText, type BuilderTextCatalog, type BuilderTextKey, type BuilderTextOptions } from "../logic/builder-texts.js";
+import {
+  builderText,
+  type BuilderTextCatalog,
+  type BuilderTextKey,
+  type BuilderTextOptions
+} from "../logic/builder-texts.js";
 import { effectivePdfDefaultLayoutId, pdfLayoutLabel, pdfLayoutsOf } from "./layout-catalog.js";
 import { isRecord } from "../../core/util/values.js";
 
@@ -114,7 +129,12 @@ function componentLabel(node: ComponentNode, context: PdfLayoutConditionContext)
   if (typeof label !== "string" || label.trim() === "") {
     return undefined;
   }
-  const resolved = resolveText(label, addressOf.component(node.id, "label"), context.locale ?? "en", sourcesOf(context));
+  const resolved = resolveText(
+    label,
+    addressOf.component(node.id, "label"),
+    context.locale ?? "en",
+    sourcesOf(context)
+  );
   return resolved.trim() === "" ? undefined : resolved;
 }
 
@@ -132,12 +152,17 @@ function labelWithId(label: string | undefined, id: string, text: BuilderTextOpt
  */
 export function pdfConditionFieldOptions(context: PdfLayoutConditionContext): InspectorChoice[] {
   const holds = context.isValueless ? { isValueless: context.isValueless } : {};
-  const view = buildNestedTreeView(context.formRoot, undefined, context.locale ?? "en", (node) => componentLabel(node, context));
+  const view = buildNestedTreeView(context.formRoot, undefined, context.locale ?? "en", (node) =>
+    componentLabel(node, context)
+  );
   const out: InspectorChoice[] = [];
   const visit = (entry: NestedTreeNodeView, inEntries: boolean): void => {
     const entries = inEntries || collectionPathOf(entry.node) !== undefined;
     if (entry.depth > 0 && !entries && holdsData(entry.node, holds) && !isDataScopeContainer(entry.node)) {
-      out.push({ value: entry.id, label: labelWithId(componentLabel(entry.node, context), entry.id, wordsOf(context)) });
+      out.push({
+        value: entry.id,
+        label: labelWithId(componentLabel(entry.node, context), entry.id, wordsOf(context))
+      });
     }
     for (const slot of entry.slots) {
       for (const child of slot.children) {
@@ -234,12 +259,20 @@ function alwaysHolds(when: unknown): boolean {
  * default with a condition of its own; and conditions with no declared default. At most one
  * finding per code and layout.
  */
-export function pdfLayoutConditionFindings(context: PdfLayoutConditionContext, configuration: PdfConfiguration | undefined): PdfLayoutFinding[] {
+export function pdfLayoutConditionFindings(
+  context: PdfLayoutConditionContext,
+  configuration: PdfConfiguration | undefined
+): PdfLayoutFinding[] {
   const layouts = pdfLayoutsOf(configuration);
   const out: PdfLayoutFinding[] = [];
   const index = indexForm(context.formRoot);
   const text = wordsOf(context);
-  const nameOf = (layout: PdfLayoutDocument): string => builderText("pdf.layout.quoted", { name: pdfLayoutLabel(layout, context.locale ?? "en", sourcesOf(context)) }, text);
+  const nameOf = (layout: PdfLayoutDocument): string =>
+    builderText(
+      "pdf.layout.quoted",
+      { name: pdfLayoutLabel(layout, context.locale ?? "en", sourcesOf(context)) },
+      text
+    );
   const conditional = layouts.filter((layout) => readPdfLayoutCondition(layout) !== undefined);
   if (conditional.length === 0) {
     return out;
@@ -264,16 +297,16 @@ export function pdfLayoutConditionFindings(context: PdfLayoutConditionContext, c
     } else {
       for (const path of extractDependencies(condition.expression)) {
         if (isScopedExpressionPath(path)) {
-          report(
-            "pdf-layout.condition.scope",
-            layout,
-            builderText("pdf.finding.scope", { name, path }, text)
-          );
+          report("pdf-layout.condition.scope", layout, builderText("pdf.finding.scope", { name, path }, text));
           continue;
         }
         const componentId = componentOfPath(index, path);
         if (componentId === undefined) {
-          report("pdf-layout.condition.unknown-field", layout, builderText("pdf.finding.unknownField", { name, path }, text));
+          report(
+            "pdf-layout.condition.unknown-field",
+            layout,
+            builderText("pdf.finding.unknownField", { name, path }, text)
+          );
           continue;
         }
         // Entries travel as instance keys (applicants[0].name), so a field of each entry has no
@@ -305,7 +338,11 @@ export function pdfLayoutConditionFindings(context: PdfLayoutConditionContext, c
           {
             name,
             earlier: nameOf(earlier),
-            holds: builderText(alwaysHolds(earlier.when) ? "pdf.finding.holds.always" : "pdf.finding.holds.same", undefined, text)
+            holds: builderText(
+              alwaysHolds(earlier.when) ? "pdf.finding.holds.always" : "pdf.finding.holds.same",
+              undefined,
+              text
+            )
           },
           text
         )
@@ -319,7 +356,11 @@ export function pdfLayoutConditionFindings(context: PdfLayoutConditionContext, c
       report(
         "pdf-layout.condition.template-source",
         layout,
-        builderText("pdf.finding.template", { name: nameOf(layout), storage: layout.template.storage, pdfName: layout.template.name }, text)
+        builderText(
+          "pdf.finding.template",
+          { name: nameOf(layout), storage: layout.template.storage, pdfName: layout.template.name },
+          text
+        )
       );
     }
   }
@@ -376,7 +417,9 @@ function conditionWords(layout: PdfLayoutDocument, context: PdfLayoutConditionCo
     const node = componentId !== undefined ? index.nodes.get(componentId)?.node : undefined;
     return node && componentId === path ? componentLabel(node, context) : undefined;
   });
-  return words !== undefined ? builderText("pdf.condition.when", { words }, text) : builderText("pdf.condition.custom", undefined, text);
+  return words !== undefined
+    ? builderText("pdf.condition.when", { words }, text)
+    : builderText("pdf.condition.custom", undefined, text);
 }
 
 /**
@@ -385,20 +428,33 @@ function conditionWords(layout: PdfLayoutDocument, context: PdfLayoutConditionCo
  * Otherwise: Standard." — or, with no condition anywhere, what a download that names no
  * layout prints.
  */
-export function pdfLayoutOrderInWords(context: PdfLayoutConditionContext, configuration: PdfConfiguration | undefined): string {
+export function pdfLayoutOrderInWords(
+  context: PdfLayoutConditionContext,
+  configuration: PdfConfiguration | undefined
+): string {
   const layouts = pdfLayoutsOf(configuration);
   const locale = context.locale ?? "en";
   const text = wordsOf(context);
   const defaultId = effectivePdfDefaultLayoutId(configuration);
   const fallback = layouts.find((layout) => layout.id === defaultId);
-  const fallbackName = fallback ? pdfLayoutLabel(fallback, locale, sourcesOf(context)) : builderText("pdf.layout.fromForm", undefined, text);
+  const fallbackName = fallback
+    ? pdfLayoutLabel(fallback, locale, sourcesOf(context))
+    : builderText("pdf.layout.fromForm", undefined, text);
   const conditional = layouts.filter((layout) => readPdfLayoutCondition(layout) !== undefined);
   if (conditional.length === 0) {
     return builderText("pdf.order.none", { name: fallbackName }, text);
   }
   const index = indexForm(context.formRoot);
   const steps = conditional.map((layout, at) =>
-    builderText("pdf.order.step", { index: at + 1, name: pdfLayoutLabel(layout, locale, sourcesOf(context)), condition: conditionWords(layout, context, index) }, text)
+    builderText(
+      "pdf.order.step",
+      {
+        index: at + 1,
+        name: pdfLayoutLabel(layout, locale, sourcesOf(context)),
+        condition: conditionWords(layout, context, index)
+      },
+      text
+    )
   );
   return builderText("pdf.order.chosen", { steps: steps.join(" "), name: fallbackName }, text);
 }
@@ -408,7 +464,11 @@ export function pdfLayoutOrderInWords(context: PdfLayoutConditionContext, config
  * layout stands — "Its condition is tried 2nd of 3; when none holds, Standard prints." Read on
  * every paint, so it follows a move, a new default and other layouts' conditions.
  */
-export function pdfLayoutRulesNote(context: PdfLayoutConditionContext, configuration: PdfConfiguration | undefined, layoutId: string | undefined): string {
+export function pdfLayoutRulesNote(
+  context: PdfLayoutConditionContext,
+  configuration: PdfConfiguration | undefined,
+  layoutId: string | undefined
+): string {
   const text = wordsOf(context);
   const reads = builderText("pdf.rulesNote.reads", undefined, text);
   const layouts = pdfLayoutsOf(configuration);
@@ -419,7 +479,9 @@ export function pdfLayoutRulesNote(context: PdfLayoutConditionContext, configura
   const locale = context.locale ?? "en";
   const defaultId = effectivePdfDefaultLayoutId(configuration);
   const fallback = layouts.find((entry) => entry.id === defaultId);
-  const fallbackName = fallback ? pdfLayoutLabel(fallback, locale, sourcesOf(context)) : builderText("pdf.layout.fromForm", undefined, text);
+  const fallbackName = fallback
+    ? pdfLayoutLabel(fallback, locale, sourcesOf(context))
+    : builderText("pdf.layout.fromForm", undefined, text);
   const conditional = layouts.filter((entry) => readPdfLayoutCondition(entry) !== undefined);
   const place = conditional.indexOf(layout);
   const isDefault = layout.id === defaultId;
@@ -430,7 +492,11 @@ export function pdfLayoutRulesNote(context: PdfLayoutConditionContext, configura
       ? builderText("pdf.rulesNote.tried.default", tried, text)
       : builderText("pdf.rulesNote.tried", { ...tried, fallback: fallbackName }, text);
   } else if (isDefault) {
-    where = builderText(conditional.length > 0 ? "pdf.rulesNote.defaultConditional" : "pdf.rulesNote.default", undefined, text);
+    where = builderText(
+      conditional.length > 0 ? "pdf.rulesNote.defaultConditional" : "pdf.rulesNote.default",
+      undefined,
+      text
+    );
   } else {
     where = builderText("pdf.rulesNote.byId", { fallback: fallbackName }, text);
   }
@@ -442,7 +508,11 @@ export function pdfLayoutRulesNote(context: PdfLayoutConditionContext, configura
  * has it, say, so findings and words follow the author's typing before a Save. `undefined` or
  * `null` takes the condition away. The configuration itself when nothing changes.
  */
-export function withPdfLayoutCondition(configuration: PdfConfiguration, layoutId: string, when: unknown): PdfConfiguration {
+export function withPdfLayoutCondition(
+  configuration: PdfConfiguration,
+  layoutId: string,
+  when: unknown
+): PdfConfiguration {
   const layouts = pdfLayoutsOf(configuration);
   const at = layouts.findIndex((layout) => layout.id === layoutId);
   const layout = layouts[at];
@@ -513,7 +583,11 @@ export interface TreeRenameOptions {
 }
 
 /** Writes `writes` into `controller`'s tree as {@link TreeRenameOptions} says. Whether anything was written. */
-export function writeTreeRename(controller: BuilderController, writes: TreeRenameWrites, options: TreeRenameOptions = {}): boolean {
+export function writeTreeRename(
+  controller: BuilderController,
+  writes: TreeRenameWrites,
+  options: TreeRenameOptions = {}
+): boolean {
   if (writes.committed.length > 0) {
     controller.setProperties(writes.committed, options.unrecorded ? { unrecorded: true } : {});
   }
@@ -532,7 +606,13 @@ export function writeTreeRename(controller: BuilderController, writes: TreeRenam
  * renamed too rather than overwritten. The layout's other drafted edits stay as they were.
  * Whether anything was rewritten.
  */
-export function followRenameInLayoutTree(controller: BuilderController, from: string, to: string, dataPath?: ValuePathMoves, options: TreeRenameOptions = {}): boolean {
+export function followRenameInLayoutTree(
+  controller: BuilderController,
+  from: string,
+  to: string,
+  dataPath?: ValuePathMoves,
+  options: TreeRenameOptions = {}
+): boolean {
   const writes: TreeRenameWrites = { committed: [], drafted: [] };
   // The places the reference index reads a generated layout's nodes at, each followed by its kind's rule.
   eachPdfTreeNode(controller.snapshot() as unknown as Record<string, unknown>, [], (record) => {
@@ -593,7 +673,14 @@ export function followBindingProperty(
   writes?: TreeRenameWrites,
   formIds?: ReadonlySet<string>
 ): boolean {
-  return followStringProperty(controller, node, property, (value) => renameBinding(value, from, to, dataPath, key, formIds), writes, key);
+  return followStringProperty(
+    controller,
+    node,
+    property,
+    (value) => renameBinding(value, from, to, dataPath, key, formIds),
+    writes,
+    key
+  );
 }
 
 /**
@@ -612,7 +699,9 @@ export function followStringProperty(
   key: string = property
 ): boolean {
   const config = isRecord(node.configuration) ? node.configuration : {};
-  const stored = property.includes(".") ? property.split(".").reduce<unknown>((value, part) => (isRecord(value) ? value[part] : undefined), config) : config[key];
+  const stored = property.includes(".")
+    ? property.split(".").reduce<unknown>((value, part) => (isRecord(value) ? value[part] : undefined), config)
+    : config[key];
   const committed = typeof stored === "string" ? stored : undefined;
   const draftValue = controller.hasPendingChanges(node.id) ? controller.draftProperty(node.id, property) : committed;
   const drafted = typeof draftValue === "string" ? draftValue : undefined;

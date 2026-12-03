@@ -20,14 +20,22 @@
  *
  * Titles, descriptions and schemas are the documented strings byte for byte; nothing in them is built from the form.
  */
-import { kernelStructureLimits, kernelStructureNameMax, kernelStructureVersionMax } from "../../core/expressions/definition-structure.js";
+import {
+  kernelStructureLimits,
+  kernelStructureNameMax,
+  kernelStructureVersionMax
+} from "../../core/expressions/definition-structure.js";
 import type { FormulaPathRef } from "../../core/expressions/formula-types.js";
 import { componentIdProblem, isValidComponentId } from "../../core/tree/component-id.js";
 import { dataKeyProblemOf } from "../../core/tree/data-scope.js";
 import { readFormChromePart } from "../../core/schema/form-chrome.js";
 import { newlyRepeatedChromeId } from "../../builder/controller/translation-rules.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import type { BuilderMoveTarget, BuilderMoveToResult, InsertComponentsResult } from "../../builder/controller/builder-controller.js";
+import type {
+  BuilderMoveTarget,
+  BuilderMoveToResult,
+  InsertComponentsResult
+} from "../../builder/controller/builder-controller.js";
 import { dependentLines, type Dependent } from "../../builder/controller/dependents.js";
 import { applyBlockers } from "../../builder/property-editor/inspector-model.js";
 import { canAcceptInSlot, canLeaveSlot } from "../../builder/tree-editor/slot-constraints.js";
@@ -55,7 +63,24 @@ import { isRootPrintPath, rootPrintControl, rootPrintValueProblem } from "./prin
 import { planFromData, usesFromData, type FromDataPlan } from "./from-data.js";
 import type { BuilderToolHost } from "./host.js";
 import { dataPathsOf, labelsOf } from "./outline.js";
-import { TAB_LIST_EXPECTED, badInput, isRecord, isUsableTabList, kindValue, normaliseOptions, type KindedValue, parsePropertyPath, pathKind, type ParsedPath, prototypeKeyIn, prototypeRefusal, readPath, sameValue, tooLarge, writePath } from "./properties.js";
+import {
+  TAB_LIST_EXPECTED,
+  badInput,
+  isRecord,
+  isUsableTabList,
+  kindValue,
+  normaliseOptions,
+  type KindedValue,
+  parsePropertyPath,
+  pathKind,
+  type ParsedPath,
+  prototypeKeyIn,
+  prototypeRefusal,
+  readPath,
+  sameValue,
+  tooLarge,
+  writePath
+} from "./properties.js";
 import { builderHandleProperty } from "./reads.js";
 import type {
   AddComponentsResult,
@@ -91,11 +116,21 @@ const MOVE_TARGETS_CAP = 50;
 /** `fromData` and `readAs` on `add_components` and `replace_form`. */
 const FROM_DATA_DESCRIPTION =
   'Instead of components: a JSON sample of the answers this form should collect (an object, e.g. {"name": "Ada", "items": [{"sku": "A1", "qty": 2}]}) or a JSON Schema, as an object or as JSON text. A field is generated for every place, under the matching container.';
-const READ_AS_DESCRIPTION = "With fromData: how to read it. auto (default) decides by the $schema, type or properties keywords.";
-const FROM_DATA_NEXT = ["Review the generated labels, required flags and options with get_form, then adjust with set_properties.", "Run check_form before you say the form is done."];
+const READ_AS_DESCRIPTION =
+  "With fromData: how to read it. auto (default) decides by the $schema, type or properties keywords.";
+const FROM_DATA_NEXT = [
+  "Review the generated labels, required flags and options with get_form, then adjust with set_properties.",
+  "Run check_form before you say the form is done."
+];
 const FROM_DATA_NOTHING = "The form already has a field for every place in the data; nothing was added.";
 /** The form root's settings that hold a whole object (never text or a number). */
-const ROOT_OBJECT_SETTINGS: ReadonlySet<string> = new Set(["chrome", "messages", "print", "print.header", "print.footer"]);
+const ROOT_OBJECT_SETTINGS: ReadonlySet<string> = new Set([
+  "chrome",
+  "messages",
+  "print",
+  "print.header",
+  "print.footer"
+]);
 
 // When the plan is empty because the missing places were skipped, not because the form holds them.
 const FROM_DATA_NOTHING_SKIPPED = "Nothing was added: the places the form lacks were skipped; see dataModel.skipped.";
@@ -104,7 +139,8 @@ const FROM_DATA_NOTHING_REPLACE = "The data describes no place a field can hold;
 const EXPECTED_REVISION = {
   type: "integer",
   minimum: 1,
-  description: "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
+  description:
+    "Optional. The revision from your last result; the call is refused with code 'stale' if the form changed since, so you can re-read before writing."
 };
 
 /** The root configuration key the author owns (`readAgentToolsSetting` reads it; set_properties refuses it). */
@@ -115,7 +151,8 @@ const IDENTITY_FIELDS = ["id", "version", "schemaVersion"] as const;
 type IdentityField = (typeof IDENTITY_FIELDS)[number];
 
 /** What a refusal over the author's switch tells the model to relay; `history` says the same when a step moved the key. */
-export const AUTHOR_SWITCH_HINT = "Whether assistants may fill this form is the author's choice in Form settings; tell the person.";
+export const AUTHOR_SWITCH_HINT =
+  "Whether assistants may fill this form is the author's choice in Form settings; tell the person.";
 
 /**
  * `protected-setting`: `by: "host"` for a
@@ -131,7 +168,12 @@ function protectedRefusal(propertyPath: string, by: "host" | "author"): ToolRefu
       { propertyPath, by }
     );
   }
-  return new ToolRefusal("protected-setting", `${propertyPath} is managed by the site; nothing was written.`, "The site manages this setting; tell the person.", { propertyPath, by });
+  return new ToolRefusal(
+    "protected-setting",
+    `${propertyPath} is managed by the site; nothing was written.`,
+    "The site manages this setting; tell the person.",
+    { propertyPath, by }
+  );
 }
 
 /**
@@ -148,7 +190,10 @@ function managedPathIn(managed: readonly string[], nodes: readonly ComponentNode
   while (stack.length > 0) {
     const node = stack.pop() as ComponentNode;
     for (const path of managed) {
-      const value = path === "rules" || path.startsWith("rules.") ? readPath({ rules: node.rules }, path) : readPath(node.configuration, path);
+      const value =
+        path === "rules" || path.startsWith("rules.")
+          ? readPath({ rules: node.rules }, path)
+          : readPath(node.configuration, path);
       if (value !== undefined) {
         return path;
       }
@@ -165,7 +210,9 @@ function partCount(part: unknown): number {
   if (!isRecord(part)) {
     return 1;
   }
-  return part.type === "group" && Array.isArray(part.parts) ? 1 + part.parts.reduce<number>((sum, inner) => sum + partCount(inner), 0) : 1;
+  return part.type === "group" && Array.isArray(part.parts)
+    ? 1 + part.parts.reduce<number>((sum, inner) => sum + partCount(inner), 0)
+    : 1;
 }
 
 /** The same count of what the renderer's reader keeps of one authored part. */
@@ -196,7 +243,12 @@ function stringOf(value: unknown): string | undefined {
 /** `cancelled` when the caller's signal fired before the controller call: nothing was changed. */
 function checkSignal(ctx: Ctx): void {
   if (ctx.signal.aborted) {
-    throw new ToolRefusal("cancelled", "The call was cancelled before anything changed.", "The call was cancelled; call describe_builder before retrying.", {});
+    throw new ToolRefusal(
+      "cancelled",
+      "The call was cancelled before anything changed.",
+      "The call was cancelled; call describe_builder before retrying.",
+      {}
+    );
   }
 }
 
@@ -211,7 +263,12 @@ function rootRefusal(scope: BuilderCallScope, verb: string): ToolRefusal {
 }
 
 function fixedRefusal(componentId: string): ToolRefusal {
-  return new ToolRefusal("fixed-component", `"${componentId}" is fixed by the host.`, "This component is fixed by the host (a PDF template field); change its properties instead.", { componentId });
+  return new ToolRefusal(
+    "fixed-component",
+    `"${componentId}" is fixed by the host.`,
+    "This component is fixed by the host (a PDF template field); change its properties instead.",
+    { componentId }
+  );
 }
 
 function internalRefusal(message: string): ToolRefusal {
@@ -231,18 +288,28 @@ interface PlacedEntry {
  * editor's thrown sentences name no ids, so a write of one entry stands for itself and a write
  * of several cannot be told apart (the generic mapping then).
  */
-function slotSubject(message: string, placed: readonly PlacedEntry[]): { parentId: string; slotId?: string | undefined; child: ComponentNode; reason: string } | undefined {
+function slotSubject(
+  message: string,
+  placed: readonly PlacedEntry[]
+): { parentId: string; slotId?: string | undefined; child: ComponentNode; reason: string } | undefined {
   const named = /^"?([^\s":]+)"? cannot go in "?([^\s":]+)"?: (.+)$/.exec(message);
   if (named !== null) {
     for (const entry of placed) {
       const child = subtreeNodes(entry.node).find((node) => node.id === named[1]);
       if (child !== undefined) {
-        return { parentId: named[2] as string, ...(child === entry.node ? { slotId: entry.slotId } : {}), child, reason: named[3] as string };
+        return {
+          parentId: named[2] as string,
+          ...(child === entry.node ? { slotId: entry.slotId } : {}),
+          child,
+          reason: named[3] as string
+        };
       }
     }
   }
   const only = placed.length === 1 ? placed[0] : undefined;
-  return only !== undefined ? { parentId: only.parentId, slotId: only.slotId, child: only.node, reason: message } : undefined;
+  return only !== undefined
+    ? { parentId: only.parentId, slotId: only.slotId, child: only.node, reason: message }
+    : undefined;
 }
 
 /**
@@ -253,27 +320,58 @@ function slotSubject(message: string, placed: readonly PlacedEntry[]): { parentI
  */
 function controllerRefusal(scope: BuilderCallScope, message: string, placed: readonly PlacedEntry[] = []): ToolRefusal {
   if (/cannot be a component id/.test(message)) {
-    return new ToolRefusal("invalid-id", message, "Use a letter, then letters, digits, _ or -, at most 128 characters; or omit id to have one generated.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "" });
+    return new ToolRefusal(
+      "invalid-id",
+      message,
+      "Use a letter, then letters, digits, _ or -, at most 128 characters; or omit id to have one generated.",
+      { id: /"([^"]*)"/.exec(message)?.[1] ?? "" }
+    );
   }
   if (/(page-only field|page) of a journey/.test(message)) {
-    return new ToolRefusal("duplicate-id", message, /page of a journey/.test(message) ? "A journey page owns this id; pick another." : "A journey page-only field owns this id; pick another.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "", claimed: true });
+    return new ToolRefusal(
+      "duplicate-id",
+      message,
+      /page of a journey/.test(message)
+        ? "A journey page owns this id; pick another."
+        : "A journey page-only field owns this id; pick another.",
+      { id: /"([^"]*)"/.exec(message)?.[1] ?? "", claimed: true }
+    );
   }
   if (/is already used|already exists/.test(message)) {
-    return new ToolRefusal("duplicate-id", message, "Pick another id or omit it.", { id: /"([^"]*)"/.exec(message)?.[1] ?? "" });
+    return new ToolRefusal("duplicate-id", message, "Pick another id or omit it.", {
+      id: /"([^"]*)"/.exec(message)?.[1] ?? ""
+    });
   }
   if (/cannot go in|does not take children|is not allowed in slot|does not allow multiple|reached max/.test(message)) {
     const subject = slotSubject(message, placed);
     if (subject !== undefined) {
       return slotRefusal(scope, subject.parentId, subject.slotId, subject.child, subject.reason.replace(/\.$/, ""));
     }
-    return new ToolRefusal("slot-refused", message, "Call list_component_types to see which slots take the component, or get_component for where it may go.", { reason: message, accepting: [] });
+    return new ToolRefusal(
+      "slot-refused",
+      message,
+      "Call list_component_types to see which slots take the component, or get_component for where it may go.",
+      { reason: message, accepting: [] }
+    );
   }
   if (/would store their answers in one place|cannot be stored at/.test(message)) {
-    return new ToolRefusal("data-path-conflict", message, "Change dataKey on one of the components named, or move it to another container.", {
-      problems: scope.controller.dataKeyProblems().map((problem) => ({ ...problem, componentIds: [...problem.componentIds] }))
-    });
+    return new ToolRefusal(
+      "data-path-conflict",
+      message,
+      "Change dataKey on one of the components named, or move it to another container.",
+      {
+        problems: scope.controller
+          .dataKeyProblems()
+          .map((problem) => ({ ...problem, componentIds: [...problem.componentIds] }))
+      }
+    );
   }
-  return new ToolRefusal("refused", message, "Read message; it names the component and the reason. Call get_form if unsure.", { message });
+  return new ToolRefusal(
+    "refused",
+    message,
+    "Read message; it names the component and the reason. Call get_form if unsure.",
+    { message }
+  );
 }
 
 /** `problemsOf` for each id plus the data-place problems that name one (`problems`). */
@@ -283,12 +381,21 @@ function componentProblems(scope: BuilderCallScope, ids: readonly string[]): Com
   const out: ComponentProblem[] = [];
   for (const id of ids) {
     for (const problem of controller.problemsOf(id)) {
-      out.push({ componentId: id, target: problem.target, message: problem.message, severity: "error", source: problem.target === "dataKey" ? "data-key" : "builder" });
+      out.push({
+        componentId: id,
+        target: problem.target,
+        message: problem.message,
+        severity: "error",
+        source: problem.target === "dataKey" ? "data-key" : "builder"
+      });
     }
   }
   for (const problem of controller.dataKeyProblems()) {
     for (const componentId of problem.componentIds) {
-      if (wanted.has(componentId) && !out.some((known) => known.componentId === componentId && known.target === "dataKey")) {
+      if (
+        wanted.has(componentId) &&
+        !out.some((known) => known.componentId === componentId && known.target === "dataKey")
+      ) {
         out.push({ componentId, target: "dataKey", message: problem.message, severity: "error", source: "data-key" });
       }
     }
@@ -331,7 +438,9 @@ function testsNext(affected: readonly TestAffected[]): string[] {
     return [];
   }
   const ids = affected.map((test) => test.id);
-  return [`${ids.join(", ")} still ${ids.length === 1 ? "mentions" : "mention"} removed ids: rewrite ${ids.length === 1 ? "it" : "them"} with write_test or remove ${ids.length === 1 ? "it" : "them"} with remove_test.`];
+  return [
+    `${ids.join(", ")} still ${ids.length === 1 ? "mentions" : "mention"} removed ids: rewrite ${ids.length === 1 ? "it" : "them"} with write_test or remove ${ids.length === 1 ? "it" : "them"} with remove_test.`
+  ];
 }
 
 /** The result fields of a planned add or replace (a dry run reports where things would land). */
@@ -358,7 +467,12 @@ function addSpecSchema(): Record<string, unknown> {
         description:
           "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, data-grid, button-group, button, html, image, …)."
       },
-      id: { type: "string", maxLength: 128, description: "Stable id: a letter, then letters, digits, _ or -; unique in the form. Leave it out to have one generated from the type." },
+      id: {
+        type: "string",
+        maxLength: 128,
+        description:
+          "Stable id: a letter, then letters, digits, _ or -; unique in the form. Leave it out to have one generated from the type."
+      },
       label: { type: "string", description: "The label the person sees. Give one for every field." },
       description: { type: "string", description: "Help text under the label." },
       required: { type: "boolean", description: "Fields only." },
@@ -367,15 +481,18 @@ function addSpecSchema(): Record<string, unknown> {
       options: {
         type: "array",
         items: { description: '"Sales" or { "value": "sales", "label": "Sales" }' },
-        description: "For select, radio, checkboxes: strings or { value, label } pairs. Values derived from strings are reported in warnings."
+        description:
+          "For select, radio, checkboxes: strings or { value, label } pairs. Values derived from strings are reported in warnings."
       },
       configuration: {
         type: "object",
-        description: "Any other property, by the names get_component or list_component_types (detail full) show: rows, min, max, pattern, keyboard, action, tabs, columns, data.sourceId, …"
+        description:
+          "Any other property, by the names get_component or list_component_types (detail full) show: rows, min, max, pattern, keyboard, action, tabs, columns, data.sourceId, …"
       },
       rules: {
         type: "object",
-        description: "FEEL text per rule key. Field ids are bare names; and/or/not(); = compares; strings in double quotes.",
+        description:
+          "FEEL text per rule key. Field ids are bare names; and/or/not(); = compares; strings in double quotes.",
         properties: {
           visibleWhen: { type: "string" },
           requiredWhen: { type: "string" },
@@ -388,12 +505,34 @@ function addSpecSchema(): Record<string, unknown> {
           maxRows: { type: "string", description: "data-grid only." }
         }
       },
-      collection: { type: "object", description: "Row binding for repeating containers: { collectionPath?, itemFields?, operations? }." },
-      children: { type: "array", items: { type: "object" }, description: "For containers: entries of this same shape, placed in the container's default slot (content, or its first slot)." },
-      slots: { type: "object", description: "For tabs and grid: slot id (a tab id, column_1, …) to an array of entries of this same shape." },
-      parentId: { type: "string", description: "Top-level entries only: the container to add into. Leave it out for the form root." },
-      slotId: { type: "string", description: "Top-level entries only: the parent's slot; leave it out for its default slot." },
-      index: { type: "integer", minimum: 0, description: "Top-level entries only: position among the parent's children; leave it out to append (before an untouched Submit button at the end)." }
+      collection: {
+        type: "object",
+        description: "Row binding for repeating containers: { collectionPath?, itemFields?, operations? }."
+      },
+      children: {
+        type: "array",
+        items: { type: "object" },
+        description:
+          "For containers: entries of this same shape, placed in the container's default slot (content, or its first slot)."
+      },
+      slots: {
+        type: "object",
+        description: "For tabs and grid: slot id (a tab id, column_1, …) to an array of entries of this same shape."
+      },
+      parentId: {
+        type: "string",
+        description: "Top-level entries only: the container to add into. Leave it out for the form root."
+      },
+      slotId: {
+        type: "string",
+        description: "Top-level entries only: the parent's slot; leave it out for its default slot."
+      },
+      index: {
+        type: "integer",
+        minimum: 0,
+        description:
+          "Top-level entries only: position among the parent's children; leave it out to append (before an untouched Submit button at the end)."
+      }
     }
   };
 }
@@ -425,7 +564,8 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
   const host = shared.host;
 
   /** The paths the site manages, as set_properties reads them. */
-  const managedPaths = (): string[] => (host.ui?.managedSettings?.() ?? []).map((path) => String(path).trim()).filter((path) => path !== "");
+  const managedPaths = (): string[] =>
+    (host.ui?.managedSettings?.() ?? []).map((path) => String(path).trim()).filter((path) => path !== "");
 
   /** Throws set_properties' refusal when `nodes` set a path the site manages ({@link managedPathIn}). */
   const refuseManaged = (nodes: readonly ComponentNode[]): void => {
@@ -443,7 +583,12 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
   };
 
   /** A write the controller refused (its onResult said no): the strip's error cleared, the mapped refusal thrown. */
-  const refusedByController = (scope: BuilderCallScope, message: string | undefined, fallback: string, placed: readonly PlacedEntry[]): never => {
+  const refusedByController = (
+    scope: BuilderCallScope,
+    message: string | undefined,
+    fallback: string,
+    placed: readonly PlacedEntry[]
+  ): never => {
     scope.controller.dropError = undefined;
     throw controllerRefusal(scope, message ?? fallback, placed);
   };
@@ -460,7 +605,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
   const yieldForRequest = (scope: BuilderCallScope, kind: "tree" | "remove", vanishing?: ReadonlySet<string>): void => {
     const controller = scope.controller;
     const root = controller.rootId();
-    if (controller.unsavedChangesPrompt() === undefined && controller.selectedComponentId() === root && controller.hasPendingChanges(root)) {
+    if (
+      controller.unsavedChangesPrompt() === undefined &&
+      controller.selectedComponentId() === root &&
+      controller.hasPendingChanges(root)
+    ) {
       throw draftRefusal(root);
     }
     shared.yieldToPerson(scope, kind, vanishing !== undefined ? { vanishing } : {});
@@ -483,11 +632,23 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     checkSignal(ctx);
     const dryRun = input.dryRun === true;
     if (data.empty) {
-      const result: ToolFields<AddComponentsResult> = { ...dataFields(data, dryRun), next: [], ...shared.payload(scope, 0) };
-      return { ...result, note: [data.report.skipped.length > 0 ? FROM_DATA_NOTHING_SKIPPED : FROM_DATA_NOTHING], warnings: data.plan.warnings } as unknown as Record<string, unknown>;
+      const result: ToolFields<AddComponentsResult> = {
+        ...dataFields(data, dryRun),
+        next: [],
+        ...shared.payload(scope, 0)
+      };
+      return {
+        ...result,
+        note: [data.report.skipped.length > 0 ? FROM_DATA_NOTHING_SKIPPED : FROM_DATA_NOTHING],
+        warnings: data.plan.warnings
+      } as unknown as Record<string, unknown>;
     }
     if (dryRun) {
-      const result: ToolFields<AddComponentsResult> = { ...dataFields(data, true), next: [...FROM_DATA_NEXT], ...shared.payload(scope, 0) };
+      const result: ToolFields<AddComponentsResult> = {
+        ...dataFields(data, true),
+        next: [...FROM_DATA_NEXT],
+        ...shared.payload(scope, 0)
+      };
       return { ...result, warnings: data.plan.warnings } as unknown as Record<string, unknown>;
     }
     yieldForRequest(scope, "tree");
@@ -507,7 +668,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         scope,
         outcome?.error,
         "The components could not be added.",
-        data.plan.entries.map((entry) => ({ node: entry.node, parentId: entry.parentId ?? controller.rootId(), slotId: entry.slotId }))
+        data.plan.entries.map((entry) => ({
+          node: entry.node,
+          parentId: entry.parentId ?? controller.rootId(),
+          slotId: entry.slotId
+        }))
       );
     }
     scope.cache.clear();
@@ -549,13 +714,22 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         expectedRevision: { ...EXPECTED_REVISION },
         components: {
           type: "array",
-          description: "Give this or fromData. Components to add, in order: at least one, at most 500 top-level and 2 000 counting nested ones. Nest with children (default slot) or slots (named slots).",
+          description:
+            "Give this or fromData. Components to add, in order: at least one, at most 500 top-level and 2 000 counting nested ones. Nest with children (default slot) or slots (named slots).",
           items: addSpecSchema()
         },
         fromData: { description: FROM_DATA_DESCRIPTION },
         readAs: { type: "string", enum: ["auto", "sample", "schema"], description: READ_AS_DESCRIPTION },
-        select: { type: "string", enum: ["first", "none"], description: "Whether the person's selection moves to the first added component (default first)." },
-        dryRun: { type: "boolean", description: "Check ids, placement, data paths, formulas and limits; change nothing; return the ids that would be used." }
+        select: {
+          type: "string",
+          enum: ["first", "none"],
+          description: "Whether the person's selection moves to the first added component (default first)."
+        },
+        dryRun: {
+          type: "boolean",
+          description:
+            "Check ids, placement, data paths, formulas and limits; change nothing; return the ids that would be used."
+        }
       }
     },
     annotations: {},
@@ -572,9 +746,16 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       }
       const plan = planComponents(shared, scope, components, { kind: "add" });
       refuseManaged(plan.entries.map((entry) => entry.node));
-      const next = ["Set more properties or rules with set_properties using these ids.", "Run check_form when you are done."];
+      const next = [
+        "Set more properties or rules with set_properties using these ids.",
+        "Run check_form when you are done."
+      ];
       if (input.dryRun === true) {
-        const result: ToolFields<AddComponentsResult> = { ...plannedFields(plan, true), next, ...shared.payload(scope, 0) };
+        const result: ToolFields<AddComponentsResult> = {
+          ...plannedFields(plan, true),
+          next,
+          ...shared.payload(scope, 0)
+        };
         return { ...result, warnings: plan.warnings } as unknown as Record<string, unknown>;
       }
       yieldForRequest(scope, "tree");
@@ -594,7 +775,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           scope,
           outcome?.error,
           "The components could not be added.",
-          plan.entries.map((entry) => ({ node: entry.node, parentId: entry.parentId ?? controller.rootId(), slotId: entry.slotId }))
+          plan.entries.map((entry) => ({
+            node: entry.node,
+            parentId: entry.parentId ?? controller.rootId(),
+            slotId: entry.slotId
+          }))
         );
       }
       scope.cache.clear();
@@ -629,12 +814,17 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         expectedRevision: { ...EXPECTED_REVISION },
         components: {
           type: "array",
-          description: "Give this or fromData. The new contents, same shape as add_components entries (parentId, slotId and index are ignored here). An empty array empties the slot.",
+          description:
+            "Give this or fromData. The new contents, same shape as add_components entries (parentId, slotId and index are ignored here). An empty array empties the slot.",
           items: replaceSpecSchema()
         },
         fromData: { description: FROM_DATA_DESCRIPTION },
         readAs: { type: "string", enum: ["auto", "sample", "schema"], description: READ_AS_DESCRIPTION },
-        keep: { type: "array", items: { type: "string" }, description: "Ids of existing top-level components to keep; they stay after the new ones (at most 100)." },
+        keep: {
+          type: "array",
+          items: { type: "string" },
+          description: "Ids of existing top-level components to keep; they stay after the new ones (at most 100)."
+        },
         slotId: { type: "string", description: "Which root slot to replace (default content)." },
         dryRun: { type: "boolean", description: "Check and report without writing." }
       }
@@ -646,7 +836,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const controller = scope.controller;
       const fromData = usesFromData(input);
       // The kit load is the one await; the tree is read after it, so a plan and the lists below see one tree.
-      const data = fromData && (stringOf(input.slotId) ?? "content") === "content" ? await planFromData(shared, scope, input, "replace") : undefined;
+      const data =
+        fromData && (stringOf(input.slotId) ?? "content") === "content"
+          ? await planFromData(shared, scope, input, "replace")
+          : undefined;
       if (fromData) {
         checkSignal(ctx);
       }
@@ -680,7 +873,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         data.keep.forEach((id) => keep.add(id));
       }
       const components = Array.isArray(input.components) ? input.components : [];
-      const plan = data !== undefined ? data.plan : planComponents(shared, scope, components, { kind: "replace", slotId, keep: [...keep] });
+      const plan =
+        data !== undefined
+          ? data.plan
+          : planComponents(shared, scope, components, { kind: "replace", slotId, keep: [...keep] });
       if (data !== undefined && keepRaw.length > 0) {
         plan.warnings.push("ignored-keep: keep is not read with fromData; the form's closing buttons stay.");
       }
@@ -704,7 +900,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       for (const child of removedTop) {
         for (const dependent of controller.dependentsOf(child.id)) {
           // A test is reported under testsAffected, never edited.
-          if (dependent.kind !== "test" && (dependent.kind !== "rule" || !removedSet.has(dependent.componentId)) && !outsideReferences.some((known) => sameValue(known, dependent))) {
+          if (
+            dependent.kind !== "test" &&
+            (dependent.kind !== "rule" || !removedSet.has(dependent.componentId)) &&
+            !outsideReferences.some((known) => sameValue(known, dependent))
+          ) {
             outsideReferences.push(structuredClone(dependent));
           }
         }
@@ -717,9 +917,14 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         testsAffected,
         outsideReferences
       };
-      const next = data !== undefined ? [...FROM_DATA_NEXT] : ["Run check_form.", ...testsNext(testsAffected)].slice(0, 2);
-      const withData = (fields: Omit<ToolFields<AddComponentsResult>, "undo" | "next">): Omit<ToolFields<AddComponentsResult>, "undo" | "next"> =>
-        data !== undefined ? { ...fields, changed: fields.dryRun ? false : !data.empty, dataModel: structuredClone(data.report) } : fields;
+      const next =
+        data !== undefined ? [...FROM_DATA_NEXT] : ["Run check_form.", ...testsNext(testsAffected)].slice(0, 2);
+      const withData = (
+        fields: Omit<ToolFields<AddComponentsResult>, "undo" | "next">
+      ): Omit<ToolFields<AddComponentsResult>, "undo" | "next"> =>
+        data !== undefined
+          ? { ...fields, changed: fields.dryRun ? false : !data.empty, dataModel: structuredClone(data.report) }
+          : fields;
       if (data !== undefined && data.empty) {
         // Data that describes no place would only empty the form: left as it is.
         const result: ToolFields<ReplaceFormResult> = {
@@ -732,10 +937,18 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           next: [],
           ...shared.payload(scope, 0)
         };
-        return { ...result, note: [FROM_DATA_NOTHING_REPLACE], warnings: plan.warnings } as unknown as Record<string, unknown>;
+        return { ...result, note: [FROM_DATA_NOTHING_REPLACE], warnings: plan.warnings } as unknown as Record<
+          string,
+          unknown
+        >;
       }
       if (input.dryRun === true) {
-        const result: ToolFields<ReplaceFormResult> = { ...withData(plannedFields(plan, true)), ...extra, next, ...shared.payload(scope, 0) };
+        const result: ToolFields<ReplaceFormResult> = {
+          ...withData(plannedFields(plan, true)),
+          ...extra,
+          next,
+          ...shared.payload(scope, 0)
+        };
         return { ...result, warnings: plan.warnings } as unknown as Record<string, unknown>;
       }
       shared.yieldToPerson(scope, "replace");
@@ -818,7 +1031,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             }
           }
         },
-        partial: { type: "boolean", description: "Write the edits that pass even if some fail (a formula that does not parse and a wrong-typed value are returned in skipped). Default false: all or nothing." }
+        partial: {
+          type: "boolean",
+          description:
+            "Write the edits that pass even if some fail (a formula that does not parse and a wrong-typed value are returned in skipped). Default false: all or nothing."
+        }
       }
     },
     annotations: {},
@@ -834,7 +1051,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         throw tooLarge("edits", MAX_EDITS, raw.length);
       }
       // Shape first (bad-input, too-large), then the ids (unknown-component), before any other check.
-      const missing = raw.flatMap((edit, index) => (isRecord(edit) && !Object.prototype.hasOwnProperty.call(edit, "value") ? [{ key: `edits[${index}].value`, expected: "a value (null removes a rule or clears a property)" }] : []));
+      const missing = raw.flatMap((edit, index) =>
+        isRecord(edit) && !Object.prototype.hasOwnProperty.call(edit, "value")
+          ? [{ key: `edits[${index}].value`, expected: "a value (null removes a rule or clears a property)" }]
+          : []
+      );
       if (missing.length > 0) {
         throw badInput(missing);
       }
@@ -846,17 +1067,24 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw badInput([{ key: `edits[${index}].value`, expected: "a JSON value" }]);
         }
         if (bytes > MAX_EDIT_VALUE_BYTES) {
-          throw new ToolRefusal("too-large", `edits[${index}].value is ${bytes} bytes, over the ${MAX_EDIT_VALUE_BYTES} byte limit.`, `Send a smaller value (at most ${MAX_EDIT_VALUE_BYTES} bytes for edits[${index}].value).`, {
-            what: "input",
-            limit: MAX_EDIT_VALUE_BYTES,
-            got: bytes,
-            key: `edits[${index}].value`
-          });
+          throw new ToolRefusal(
+            "too-large",
+            `edits[${index}].value is ${bytes} bytes, over the ${MAX_EDIT_VALUE_BYTES} byte limit.`,
+            `Send a smaller value (at most ${MAX_EDIT_VALUE_BYTES} bytes for edits[${index}].value).`,
+            {
+              what: "input",
+              limit: MAX_EDIT_VALUE_BYTES,
+              got: bytes,
+              key: `edits[${index}].value`
+            }
+          );
         }
         // Past the levels the builder opens the value cannot even be copied (the copy recurses):
         // refused here, as the form it would make is.
         if (nestsPast((edit as Record<string, unknown>).value)) {
-          throw structureRefusal(`The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in edits[${index}].value), so it cannot be opened.`);
+          throw structureRefusal(
+            `The form nests more than ${NESTING_MAX} levels deep (rules, settings and components together; here in edits[${index}].value), so it cannot be opened.`
+          );
         }
       });
       const committed = controller.snapshot();
@@ -867,12 +1095,19 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const identityOf = (record: Record<string, unknown>, key: string): { field: IdentityField; value: string } => {
         const field = typeof record.propertyPath === "string" ? record.propertyPath.trim() : "";
         if (!(IDENTITY_FIELDS as readonly string[]).includes(field)) {
-          throw badInput([{ key: `${key}.propertyPath`, expected: "id, version or schemaVersion (target 'identity' changes the form itself)" }]);
+          throw badInput([
+            {
+              key: `${key}.propertyPath`,
+              expected: "id, version or schemaVersion (target 'identity' changes the form itself)"
+            }
+          ]);
         }
         const limit = field === "id" ? kernelStructureNameMax() : kernelStructureVersionMax();
         const text = typeof record.value === "string" ? record.value.trim() : "";
         if (text === "" || text.length > limit) {
-          throw badInput([{ key: `${key}.value`, expected: `a text of 1 to ${limit} characters (identity cannot be cleared)` }]);
+          throw badInput([
+            { key: `${key}.value`, expected: `a text of 1 to ${limit} characters (identity cannot be cleared)` }
+          ]);
         }
         return { field: field as IdentityField, value: text };
       };
@@ -880,7 +1115,8 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         const record = edit as Record<string, unknown>;
         const key = `edits[${index}]`;
         const identity = record.target === "identity" ? identityOf(record, key) : undefined;
-        const path = identity === undefined ? parsePropertyPath(record.propertyPath as string, record.target, key) : undefined;
+        const path =
+          identity === undefined ? parsePropertyPath(record.propertyPath as string, record.target, key) : undefined;
         // Path hygiene reaches into the value too: an own
         // `__proto__` key in a configuration object or a `{ formula, run }` rule is refused.
         const prototype = prototypeKeyIn(record.value, `${key}.value`);
@@ -894,7 +1130,12 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           throw shared.unknownComponent(scope, edit.componentId);
         }
         if (edit.identity !== undefined && edit.componentId !== rootId) {
-          throw badInput([{ key: `${edit.key}.componentId`, expected: `the form root "${rootId}" (target 'identity' changes the form itself)` }]);
+          throw badInput([
+            {
+              key: `${edit.key}.componentId`,
+              expected: `the form root "${rootId}" (target 'identity' changes the form itself)`
+            }
+          ]);
         }
       }
 
@@ -910,9 +1151,19 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         if (!partial) {
           throw protectedRefusal(protectedPath, by);
         }
-        skipped.push({ componentId, propertyPath: spelled, code: "protected-setting", details: { propertyPath: protectedPath, by } });
+        skipped.push({
+          componentId,
+          propertyPath: spelled,
+          code: "protected-setting",
+          details: { propertyPath: protectedPath, by }
+        });
       };
-      const protectedPathOf = (componentId: string, full: string, target: "configuration" | "rules", value: unknown): { path: string; by: "host" | "author" } | undefined => {
+      const protectedPathOf = (
+        componentId: string,
+        full: string,
+        target: "configuration" | "rules",
+        value: unknown
+      ): { path: string; by: "host" | "author" } | undefined => {
         const node = findNode(committed, componentId) as ComponentNode;
         const base = target === "rules" ? { rules: node.rules } : node.configuration;
         for (const path of managed) {
@@ -930,7 +1181,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         }
         // The author's switch: after the host's check, so a host that lists
         // agentTools as managed answers by "host". Only the root's configuration reaches the key.
-        if (componentId === rootId && target === "configuration" && (full === AGENT_TOOLS_KEY || full.startsWith(`${AGENT_TOOLS_KEY}.`))) {
+        if (
+          componentId === rootId &&
+          target === "configuration" &&
+          (full === AGENT_TOOLS_KEY || full.startsWith(`${AGENT_TOOLS_KEY}.`))
+        ) {
           return { path: AGENT_TOOLS_KEY, by: "author" };
         }
         return undefined;
@@ -991,17 +1246,42 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         if (editPath.target === "rules") {
           const ruleKey = editPath.path;
           const value = edit.value;
-          if (value !== null && typeof value !== "string" && !(isRecord(value) && typeof value.formula === "string" && (value.run === undefined || ["both", "browser", "server", "server-secret"].includes(value.run as string)))) {
-            throw badInput([{ key: `${edit.key}.value`, expected: 'FEEL text, { "formula": "...", "run": "both" }, or null to remove the rule' }]);
+          if (
+            value !== null &&
+            typeof value !== "string" &&
+            !(
+              isRecord(value) &&
+              typeof value.formula === "string" &&
+              (value.run === undefined || ["both", "browser", "server", "server-secret"].includes(value.run as string))
+            )
+          ) {
+            throw badInput([
+              {
+                key: `${edit.key}.value`,
+                expected: 'FEEL text, { "formula": "...", "run": "both" }, or null to remove the rule'
+              }
+            ]);
           }
           const removes = value === null || (typeof value === "string" && value.trim() === "");
-          const stored = removes ? undefined : isRecord(value) ? { formula: value.formula, ...(value.run !== undefined ? { run: value.run } : {}) } : value;
+          const stored = removes
+            ? undefined
+            : isRecord(value)
+              ? { formula: value.formula, ...(value.run !== undefined ? { run: value.run } : {}) }
+              : value;
           const found: FormulaProblem[] = [];
           if (stored !== undefined) {
-            const check = shared.formulas.parseRule(scope, { componentId: edit.componentId, key: ruleKey, source: stored });
+            const check = shared.formulas.parseRule(scope, {
+              componentId: edit.componentId,
+              key: ruleKey,
+              source: stored
+            });
             if (!check.ok) {
               if (partial) {
-                skipped.push({ componentId: edit.componentId, propertyPath: `rules.${ruleKey}`, problem: check.problem });
+                skipped.push({
+                  componentId: edit.componentId,
+                  propertyPath: `rules.${ruleKey}`,
+                  problem: check.problem
+                });
               } else {
                 formulaProblems.push(check.problem);
               }
@@ -1009,26 +1289,57 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             }
             if (!check.blank) {
               found.push(
-                ...shared.formulas.unknownFields(scope, { componentId: edit.componentId, key: ruleKey, formula: check.formula, paths: check.paths as readonly FormulaPathRef[] }),
-                ...(shared.formulas.lintRule(scope, { componentId: edit.componentId, key: ruleKey, formula: check.formula, parsed: check.parsed }) ?? [])
+                ...shared.formulas.unknownFields(scope, {
+                  componentId: edit.componentId,
+                  key: ruleKey,
+                  formula: check.formula,
+                  paths: check.paths as readonly FormulaPathRef[]
+                }),
+                ...(shared.formulas.lintRule(scope, {
+                  componentId: edit.componentId,
+                  key: ruleKey,
+                  formula: check.formula,
+                  parsed: check.parsed
+                }) ?? [])
               );
             }
           }
-          propose({ slot: `${edit.componentId}\u0000rules\u0000${ruleKey}`, key: edit.key, componentId: edit.componentId, target: "rules", path: ruleKey, value: stored, lints: found });
+          propose({
+            slot: `${edit.componentId}\u0000rules\u0000${ruleKey}`,
+            key: edit.key,
+            componentId: edit.componentId,
+            target: "rules",
+            path: ruleKey,
+            value: stored,
+            lints: found
+          });
           continue;
         }
         const path = editPath.path;
         const printSetting = edit.componentId === rootId && isRootPrintPath(path);
         const printKind = printSetting ? rootPrintControl(path) : undefined;
-        const kind = printSetting ? (printKind !== undefined ? { known: true, kind: printKind } : { known: true }) : pathKind(controller, edit.componentId, committedNode.type, editPath.segments);
+        const kind = printSetting
+          ? printKind !== undefined
+            ? { known: true, kind: printKind }
+            : { known: true }
+          : pathKind(controller, edit.componentId, committedNode.type, editPath.segments);
         if (!kind.known) {
-          warnings.push(`unknown-property: ${committedNode.type} has no inspector property named ${path}; written anyway.`);
+          warnings.push(
+            `unknown-property: ${committedNode.type} has no inspector property named ${path}; written anyway.`
+          );
         }
         let kinded: KindedValue;
         try {
           // The root's chrome, messages and print are whole settings objects, read as such by every consumer.
-          if (edit.componentId === rootId && ROOT_OBJECT_SETTINGS.has(path) && edit.value !== null && !isRecord(edit.value)) {
-            throw badInput([{ key: `${edit.key}.value`, expected: `a JSON object (${path} is a settings object; null clears it)` }]);
+          if (
+            edit.componentId === rootId &&
+            ROOT_OBJECT_SETTINGS.has(path) &&
+            edit.value !== null &&
+            !isRecord(edit.value)
+          ) {
+            throw badInput([
+              { key: `${edit.key}.value`, expected: `a JSON object (${path} is a settings object; null clears it)` }
+            ]);
           }
           const printProblem = printSetting ? rootPrintValueProblem(path, edit.value) : undefined;
           if (printProblem !== undefined) {
@@ -1036,20 +1347,35 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           }
           if (kind.scalarHead !== undefined) {
             const head = kind.scalarPath ?? (editPath.segments[0] as string);
-            throw badInput([{ key: `${edit.key}.propertyPath`, expected: `${head} takes a ${kind.scalarHead}; write it at ${head}` }]);
+            throw badInput([
+              { key: `${edit.key}.propertyPath`, expected: `${head} takes a ${kind.scalarHead}; write it at ${head}` }
+            ]);
           }
           kinded = kindValue(edit.value, kind.kind, { componentId: edit.componentId, path, key: `${edit.key}.value` });
         } catch (error) {
           // Under `partial` a value of the wrong shape is left out and listed, like a formula that failed.
           if (partial && error instanceof ToolRefusal && error.code === "bad-input") {
             const problems = (error.details?.problems ?? []) as Array<{ key: string; expected: string }>;
-            skipped.push({ componentId: edit.componentId, propertyPath: path, code: "bad-input", details: { problems } });
+            skipped.push({
+              componentId: edit.componentId,
+              propertyPath: path,
+              code: "bad-input",
+              details: { problems }
+            });
             continue;
           }
           throw error;
         }
         kinded.warnings.forEach((warning) => warnings.push(warning));
-        propose({ slot: `${edit.componentId}\u0000configuration\u0000${path}`, key: edit.key, componentId: edit.componentId, target: "configuration", path, value: kinded.value === null ? undefined : kinded.value, lints: [] });
+        propose({
+          slot: `${edit.componentId}\u0000configuration\u0000${path}`,
+          key: edit.key,
+          componentId: edit.componentId,
+          target: "configuration",
+          path,
+          value: kinded.value === null ? undefined : kinded.value,
+          lints: []
+        });
       }
 
       // Each surviving edit judged against what the edits before it leave (a path one edit
@@ -1072,7 +1398,9 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
             continue;
           }
           const node = nodeOf(candidate.componentId);
-          const rules: Record<string, unknown> = isRecord(node.rules) ? { ...(node.rules as Record<string, unknown>) } : {};
+          const rules: Record<string, unknown> = isRecord(node.rules)
+            ? { ...(node.rules as Record<string, unknown>) }
+            : {};
           if (value === undefined) {
             delete rules[candidate.path];
           } else {
@@ -1083,7 +1411,9 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           } else {
             delete node.rules;
           }
-          const previousRaw = isRecord(committedNode.rules) ? (committedNode.rules as Record<string, unknown>)[candidate.path] : undefined;
+          const previousRaw = isRecord(committedNode.rules)
+            ? (committedNode.rules as Record<string, unknown>)[candidate.path]
+            : undefined;
           written.push({
             componentId: candidate.componentId,
             propertyPath: `rules.${candidate.path}`,
@@ -1100,7 +1430,12 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         const node = nodeOf(candidate.componentId);
         const configuration = isRecord(node.configuration) ? (node.configuration as Record<string, unknown>) : {};
         node.configuration = configuration;
-        writePath(configuration, candidate.path, value === undefined ? undefined : structuredClone(value), `${candidate.key}.propertyPath`);
+        writePath(
+          configuration,
+          candidate.path,
+          value === undefined ? undefined : structuredClone(value),
+          `${candidate.key}.propertyPath`
+        );
         if (candidate.path === "dataKey") {
           keyEdits.push({ componentId: candidate.componentId, value });
         }
@@ -1137,21 +1472,46 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       for (const [id, node] of wouldBe) {
         const tabs = isRecord(node.configuration) ? node.configuration.tabs : undefined;
         const before = readPath(findNode(committed, id)?.configuration, "tabs");
-        if (node.type !== TABS_COMPONENT_TYPE || tabs === undefined || sameValue(tabs, before) || isUsableTabList(tabs)) {
+        if (
+          node.type !== TABS_COMPONENT_TYPE ||
+          tabs === undefined ||
+          sameValue(tabs, before) ||
+          isUsableTabList(tabs)
+        ) {
           continue;
         }
-        const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && (candidate.path === "tabs" || candidate.path.startsWith("tabs."))).at(-1);
+        const last = candidates
+          .filter(
+            (candidate) =>
+              candidate.componentId === id &&
+              candidate.target === "configuration" &&
+              (candidate.path === "tabs" || candidate.path.startsWith("tabs."))
+          )
+          .at(-1);
         throw badInput([{ key: `${last?.key ?? "edits"}.value`, expected: TAB_LIST_EXPECTED }]);
       }
       // A write to one option (`options.2`, `options.0.value`) leaves a list the whole-list write
       // would have normalised: judged as that list, it must already be the options the runtime
       // reads, since a text entry would need a value derived for it.
       for (const [id, node] of wouldBe) {
-        const last = candidates.filter((candidate) => candidate.componentId === id && candidate.target === "configuration" && candidate.path.startsWith("options.")).at(-1);
+        const last = candidates
+          .filter(
+            (candidate) =>
+              candidate.componentId === id &&
+              candidate.target === "configuration" &&
+              candidate.path.startsWith("options.")
+          )
+          .at(-1);
         if (last === undefined) {
           continue;
         }
-        const refusal = badInput([{ key: `${last.key}.value`, expected: 'an option written as { "value": "...", "label": "..." } (or a text value or label inside one); write the whole list at options to give options as text' }]);
+        const refusal = badInput([
+          {
+            key: `${last.key}.value`,
+            expected:
+              'an option written as { "value": "...", "label": "..." } (or a text value or label inside one); write the whole list at options to give options as text'
+          }
+        ]);
         let normalised;
         try {
           normalised = normaliseOptions(readPath(node.configuration, "options"), `${last.key}.value`);
@@ -1173,21 +1533,35 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         let regionProblem = false;
         for (const region of ["header", "footer"] as const) {
           const after = readPath(rootAfter.configuration, `chrome.${region}`);
-          const problem = sameValue(after, readPath(committed.configuration, `chrome.${region}`)) ? undefined : chromeRegionProblem(after);
+          const problem = sameValue(after, readPath(committed.configuration, `chrome.${region}`))
+            ? undefined
+            : chromeRegionProblem(after);
           if (problem !== undefined) {
             regionProblem = true;
             failures.push(blockedRefusal(rootId, `chrome.${region}`, problem));
           }
         }
         // A part id is the key of its translations: an id the header and footer already share is not made worse by a write that leaves it alone, but any repeated id the committed chrome did not have is refused, whether or not another was already shared.
-        const repeated = regionProblem ? undefined : newlyRepeatedChromeId(committed.configuration, rootAfter.configuration);
+        const repeated = regionProblem
+          ? undefined
+          : newlyRepeatedChromeId(committed.configuration, rootAfter.configuration);
         if (repeated !== undefined) {
-          failures.push(blockedRefusal(rootId, "chrome", `The part id "${repeated}" is used twice; every header and footer part needs an id of its own, unique across both.`));
+          failures.push(
+            blockedRefusal(
+              rootId,
+              "chrome",
+              `The part id "${repeated}" is used twice; every header and footer part needs an id of its own, unique across both.`
+            )
+          );
         }
       }
       // The inspector's Apply would refuse it (a blocker this write adds), or the key itself.
       blockers: for (const [id, node] of wouldBe) {
-        const before = new Set(applyBlockers(findNode(committed, id) as ComponentNode, scope.words.options()).map((blocker) => blocker.fieldId));
+        const before = new Set(
+          applyBlockers(findNode(committed, id) as ComponentNode, scope.words.options()).map(
+            (blocker) => blocker.fieldId
+          )
+        );
         for (const blocker of applyBlockers(node, scope.words.options())) {
           if (!before.has(blocker.fieldId)) {
             failures.push(blockedRefusal(id, blocker.fieldId, blocker.message));
@@ -1219,9 +1593,21 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const next = ["Run check_form when you are done."];
       // The identity fields the call changes (a value equal to the form's own is no write).
       const identityBefore = controller.identity();
-      const identityFields = IDENTITY_FIELDS.filter((field) => identityGiven[field] !== undefined && identityBefore !== undefined && identityGiven[field] !== identityBefore[field]);
+      const identityFields = IDENTITY_FIELDS.filter(
+        (field) =>
+          identityGiven[field] !== undefined &&
+          identityBefore !== undefined &&
+          identityGiven[field] !== identityBefore[field]
+      );
       if (writes.length === 0 && identityFields.length === 0) {
-        const result: ToolFields<SetPropertiesResult> = { written: [], skipped, lints, problems: [], next, ...shared.payload(scope, 0) };
+        const result: ToolFields<SetPropertiesResult> = {
+          written: [],
+          skipped,
+          lints,
+          problems: [],
+          next,
+          ...shared.payload(scope, 0)
+        };
         return { ...result, warnings } as unknown as Record<string, unknown>;
       }
       const touched = [...new Set(writes.map((edit) => edit.componentId))];
@@ -1235,7 +1621,14 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       checkSignal(ctx);
       const { steps } = shared.write(scope, () => {
         if (writes.length > 0) {
-          controller.setProperties(writes.map((edit) => ({ componentId: edit.componentId, propertyPath: edit.propertyPath, value: edit.value, ...(edit.target !== undefined ? { target: edit.target } : {}) })));
+          controller.setProperties(
+            writes.map((edit) => ({
+              componentId: edit.componentId,
+              propertyPath: edit.propertyPath,
+              value: edit.value,
+              ...(edit.target !== undefined ? { target: edit.target } : {})
+            }))
+          );
         }
         // After the configuration edits of the same call; the fingerprint moves the revision.
         if (identityFields.length > 0 && identityBefore !== undefined) {
@@ -1253,25 +1646,48 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           first !== undefined
             ? identityFields.length > 0
               ? scope.words.text("agent.did.setAndIdentity", {
-                  set: scope.words.plural("agent.did.set", written.length, { count: written.length, label: labelOf(scope, first) }),
+                  set: scope.words.plural("agent.did.set", written.length, {
+                    count: written.length,
+                    label: labelOf(scope, first)
+                  }),
                   identity: scope.words.text("agent.did.identity")
                 })
-              : scope.words.plural("agent.did.set", written.length, { count: written.length, label: labelOf(scope, first) })
+              : scope.words.plural("agent.did.set", written.length, {
+                  count: written.length,
+                  label: labelOf(scope, first)
+                })
             : scope.words.text("agent.did.identity"),
         undoSteps: steps,
         ...(journaled ? { journaled: { call: scope.call } } : {})
       });
       const payload = shared.payload(scope, steps, shown);
-      const result: ToolFields<SetPropertiesResult> = { written, skipped, lints, problems: componentProblems(scope, touched), next, ...payload };
+      const result: ToolFields<SetPropertiesResult> = {
+        written,
+        skipped,
+        lints,
+        problems: componentProblems(scope, touched),
+        next,
+        ...payload
+      };
       if (journaled && identityBefore !== undefined) {
         // On no controller history: the outside journal takes it back (Undo all, Stop, the notice's Undo).
         shared.journal.record(scope, { kind: "identity", before: identityBefore });
-        const change: IdentityChange = { before: { ...identityBefore }, after: { ...(controller.identity() as typeof identityBefore) } };
+        const change: IdentityChange = {
+          before: { ...identityBefore },
+          after: { ...(controller.identity() as typeof identityBefore) }
+        };
         result.identity = change;
         result.undo = { ...payload.undo, journaled: true };
         result.reverse = {
           tool: "set_properties",
-          input: { edits: identityFields.map((field) => ({ componentId: rootId, target: "identity", propertyPath: field, value: identityBefore[field] })) }
+          input: {
+            edits: identityFields.map((field) => ({
+              componentId: rootId,
+              target: "identity",
+              propertyPath: field,
+              value: identityBefore[field]
+            }))
+          }
         };
       }
       const note = journaled ? ["The identity change is not on the undo history; Undo all restores it."] : [];
@@ -1296,7 +1712,11 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         builder: builderHandleProperty(),
         expectedRevision: { ...EXPECTED_REVISION },
         componentId: { type: "string", description: "The component's current id (from get_form)." },
-        newId: { type: "string", maxLength: 128, description: "A letter, then letters, digits, _ or -; unique in the form." }
+        newId: {
+          type: "string",
+          maxLength: 128,
+          description: "A letter, then letters, digits, _ or -; unique in the form."
+        }
       }
     },
     annotations: { untrustedContentHint: true },
@@ -1318,17 +1738,32 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       }
       const collectionPathFollowed = node.collection?.collectionPath === componentId;
       const unchanged = (): Record<string, unknown> => {
-        const result: ToolFields<RenameComponentResult> = { from: componentId, to: componentId, rulesRewritten: [], unparsed: [], collectionPathFollowed: false, testsFollow: "none", ...shared.payload(scope, 0) };
+        const result: ToolFields<RenameComponentResult> = {
+          from: componentId,
+          to: componentId,
+          rulesRewritten: [],
+          unparsed: [],
+          collectionPathFollowed: false,
+          testsFollow: "none",
+          ...shared.payload(scope, 0)
+        };
         return result as unknown as Record<string, unknown>;
       };
       if (newId === componentId) {
         return unchanged();
       }
       if (!isValidComponentId(newId)) {
-        throw new ToolRefusal("invalid-id", componentIdProblem(newId)!, "Use a letter, then letters, digits, _ or -, at most 128 characters, and not a reserved word.", { id: newId });
+        throw new ToolRefusal(
+          "invalid-id",
+          componentIdProblem(newId)!,
+          "Use a letter, then letters, digits, _ or -, at most 128 characters, and not a reserved word.",
+          { id: newId }
+        );
       }
       if (findNode(committed, newId) !== undefined) {
-        throw new ToolRefusal("duplicate-id", `ID "${newId}" already exists.`, "Pick another id or omit it.", { id: newId });
+        throw new ToolRefusal("duplicate-id", `ID "${newId}" already exists.`, "Pick another id or omit it.", {
+          id: newId
+        });
       }
       const claimed = controller.claimedIdError(newId);
       if (claimed !== undefined) {
@@ -1340,7 +1775,9 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         testsFollow = "unavailable";
       } else {
         const path = dataPathsOf(scope).get(componentId);
-        if (shared.refs.testsMentioning(controller.tests(), [componentId], path !== undefined ? [path] : []).length > 0) {
+        if (
+          shared.refs.testsMentioning(controller.tests(), [componentId], path !== undefined ? [path] : []).length > 0
+        ) {
           testsFollow = "queued";
         }
       }
@@ -1380,7 +1817,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         testsFollow,
         ...shared.payload(scope, steps, shown)
       };
-      const warnings = testsFollow === "queued" ? ["tests-follow: test sources are rewritten a moment later; list_tests may show the old id for one tick."] : [];
+      const warnings =
+        testsFollow === "queued"
+          ? ["tests-follow: test sources are rewritten a moment later; list_tests may show the old id for one tick."]
+          : [];
       return { ...result, ...(warnings.length > 0 ? { warnings } : {}) } as unknown as Record<string, unknown>;
     }
   };
@@ -1388,7 +1828,13 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
   // ---- move_component ---------------------------------------------------------------------
 
   const targetRef = (target: BuilderMoveTarget): MoveTargetRef => {
-    const ref: MoveTargetRef = { parentId: target.parentId, slotId: target.slotId, label: target.label, depth: target.depth, siblings: target.siblings.length };
+    const ref: MoveTargetRef = {
+      parentId: target.parentId,
+      slotId: target.slotId,
+      label: target.label,
+      depth: target.depth,
+      siblings: target.siblings.length
+    };
     if (target.pageId !== undefined) {
       ref.pageId = target.pageId;
     }
@@ -1401,13 +1847,24 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     return ref;
   };
 
-  const moveRefusal = (componentId: string, container: string, reason: "inside-itself" | "slot" | "missing" | "data-path", message: string, targets: readonly BuilderMoveTarget[]): ToolRefusal => {
+  const moveRefusal = (
+    componentId: string,
+    container: string,
+    reason: "inside-itself" | "slot" | "missing" | "data-path",
+    message: string,
+    targets: readonly BuilderMoveTarget[]
+  ): ToolRefusal => {
     const sentence = message.charAt(0).toLowerCase() + message.slice(1).replace(/\.$/, "");
-    return new ToolRefusal("move-refused", `"${componentId}" cannot go in "${container}": ${sentence}.`, "Pick one of details.targets.", {
-      reason,
-      message,
-      targets: targets.slice(0, MOVE_TARGETS_CAP).map(targetRef)
-    });
+    return new ToolRefusal(
+      "move-refused",
+      `"${componentId}" cannot go in "${container}": ${sentence}.`,
+      "Pick one of details.targets.",
+      {
+        reason,
+        message,
+        targets: targets.slice(0, MOVE_TARGETS_CAP).map(targetRef)
+      }
+    );
   };
 
   /**
@@ -1452,9 +1909,20 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         builder: builderHandleProperty(),
         expectedRevision: { ...EXPECTED_REVISION },
         componentId: { type: "string", description: "The component to move (from get_form)." },
-        parentId: { type: "string", description: "The destination container (the root id for the top level, or a journey page id). Leave it out to stay in the current container." },
-        slotId: { type: "string", description: "The destination slot; leave it out for the container's first legal slot." },
-        index: { type: "integer", minimum: 0, description: "Final position among the other children; leave it out to append." },
+        parentId: {
+          type: "string",
+          description:
+            "The destination container (the root id for the top level, or a journey page id). Leave it out to stay in the current container."
+        },
+        slotId: {
+          type: "string",
+          description: "The destination slot; leave it out for the container's first legal slot."
+        },
+        index: {
+          type: "integer",
+          minimum: 0,
+          description: "Final position among the other children; leave it out to append."
+        },
         after: { type: "string", description: "Instead of index: land right after this sibling id in the destination." }
       }
     },
@@ -1483,14 +1951,22 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const from = controller.parentOf(componentId) as { parentId: string; slotId: string; index: number };
       const parentArg = stringOf(input.parentId);
       const container = parentArg ?? from.parentId;
-      const byPage = (id: string): ComponentNode | undefined => subtreeNodes(committed).find((node) => isRecord(node.configuration) && node.configuration.pageId === id);
+      const byPage = (id: string): ComponentNode | undefined =>
+        subtreeNodes(committed).find((node) => isRecord(node.configuration) && node.configuration.pageId === id);
       const containerNode = findNode(committed, container) ?? byPage(container);
       if (containerNode === undefined) {
         throw shared.unknownComponent(scope, container);
       }
       const targets = controller.moveTargets(componentId);
-      const matching = targets.filter((target) => (target.parentId === containerNode.id || target.pageId === container) && (slotId === undefined || target.slotId === slotId));
-      const target = slotId === undefined && containerNode.id === from.parentId ? (matching.find((entry) => entry.slotId === from.slotId) ?? matching[0]) : matching[0];
+      const matching = targets.filter(
+        (target) =>
+          (target.parentId === containerNode.id || target.pageId === container) &&
+          (slotId === undefined || target.slotId === slotId)
+      );
+      const target =
+        slotId === undefined && containerNode.id === from.parentId
+          ? (matching.find((entry) => entry.slotId === from.slotId) ?? matching[0])
+          : matching[0];
       if (target === undefined) {
         // Why not: the component itself (or something inside it), a slot the container lacks,
         // a slot that refuses it, else a data place two components would share.
@@ -1499,25 +1975,53 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         }
         const slots = slotIdsOf(scope, containerNode);
         if (slotId !== undefined && slots.length > 0 && !slots.includes(slotId)) {
-          throw moveRefusal(componentId, container, "missing", `A ${containerNode.type} component has no slot ${slotId}`, targets);
+          throw moveRefusal(
+            componentId,
+            container,
+            "missing",
+            `A ${containerNode.type} component has no slot ${slotId}`,
+            targets
+          );
         }
         const slot = slotId ?? defaultSlotOf(scope, containerNode, moving.type);
-        const acceptance = canAcceptInSlot(containerNode, moving, slot, slotChildren(containerNode, slot)?.length ?? 0, slotResolver(scope));
+        const acceptance = canAcceptInSlot(
+          containerNode,
+          moving,
+          slot,
+          slotChildren(containerNode, slot)?.length ?? 0,
+          slotResolver(scope)
+        );
         if (!acceptance.ok) {
           throw moveRefusal(componentId, container, "slot", acceptance.reason ?? "Not allowed there", targets);
         }
         // The slot it would leave keeps its `min`.
         const fromNode = findNode(committed, from.parentId);
-        const leaving = fromNode !== undefined && (containerNode.id !== from.parentId || slot !== from.slotId) ? canLeaveSlot(fromNode, from.slotId, slotChildren(fromNode, from.slotId)?.length ?? 0, slotResolver(scope)) : { ok: true };
+        const leaving =
+          fromNode !== undefined && (containerNode.id !== from.parentId || slot !== from.slotId)
+            ? canLeaveSlot(fromNode, from.slotId, slotChildren(fromNode, from.slotId)?.length ?? 0, slotResolver(scope))
+            : { ok: true };
         if (!leaving.ok) {
           throw moveRefusal(componentId, container, "slot", leaving.reason ?? "Not allowed to leave its slot", targets);
         }
         // A destination too deep for the subtree is not offered either, and is named as such.
-        const nestedThere = moveProblem(scope, componentId, from, containerNode.id, slot, slotChildren(containerNode, slot)?.length ?? 0);
+        const nestedThere = moveProblem(
+          scope,
+          componentId,
+          from,
+          containerNode.id,
+          slot,
+          slotChildren(containerNode, slot)?.length ?? 0
+        );
         if (nestedThere !== undefined) {
           throw structureRefusal(nestedThere);
         }
-        throw moveRefusal(componentId, container, "data-path", "Two components would store their answers in one place there", targets);
+        throw moveRefusal(
+          componentId,
+          container,
+          "data-path",
+          "Two components would store their answers in one place there",
+          targets
+        );
       }
       const siblings = target.siblings;
       let finalIndex: number;
@@ -1527,7 +2031,9 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
           if (findNode(committed, after) === undefined) {
             throw shared.unknownComponent(scope, after);
           }
-          throw badInput([{ key: "after", expected: `a component in the destination slot (${target.parentId}.${target.slotId})` }]);
+          throw badInput([
+            { key: "after", expected: `a component in the destination slot (${target.parentId}.${target.slotId})` }
+          ]);
         }
         finalIndex = at + 1;
       } else if (index !== undefined) {
@@ -1540,7 +2046,13 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       }
       if (target.current === finalIndex) {
         // Already there: nothing to do, no step.
-        const result: ToolFields<MoveComponentResult> = { componentId, from: { ...from }, to: { ...from }, leftEmpty: [], ...shared.payload(scope, 0) };
+        const result: ToolFields<MoveComponentResult> = {
+          componentId,
+          from: { ...from },
+          to: { ...from },
+          leftEmpty: [],
+          ...shared.payload(scope, 0)
+        };
         return result as unknown as Record<string, unknown>;
       }
       const nested = moveProblem(scope, componentId, from, target.parentId, target.slotId, finalIndex);
@@ -1558,12 +2070,33 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       if (outcome === undefined || !outcome.moved) {
         const message = controller.dropError ?? "The move was refused.";
         controller.dropError = undefined;
-        throw moveRefusal(componentId, container, /store/.test(message) ? "data-path" : "slot", message, controller.moveTargets(componentId));
+        throw moveRefusal(
+          componentId,
+          container,
+          /store/.test(message) ? "data-path" : "slot",
+          message,
+          controller.moveTargets(componentId)
+        );
       }
       scope.cache.clear();
-      const to = controller.parentOf(componentId) ?? { parentId: target.parentId, slotId: target.slotId, index: finalIndex };
-      const shown = shared.show(scope, { select: componentId, ids: [componentId], announce: scope.words.text("agent.did.move", { label: labelOf(scope, componentId) }), undoSteps: steps });
-      const result: ToolFields<MoveComponentResult> = { componentId, from: { ...from }, to: { ...to }, leftEmpty: [...outcome.result.leftEmpty], ...shared.payload(scope, steps, shown) };
+      const to = controller.parentOf(componentId) ?? {
+        parentId: target.parentId,
+        slotId: target.slotId,
+        index: finalIndex
+      };
+      const shown = shared.show(scope, {
+        select: componentId,
+        ids: [componentId],
+        announce: scope.words.text("agent.did.move", { label: labelOf(scope, componentId) }),
+        undoSteps: steps
+      });
+      const result: ToolFields<MoveComponentResult> = {
+        componentId,
+        from: { ...from },
+        to: { ...to },
+        leftEmpty: [...outcome.result.leftEmpty],
+        ...shared.payload(scope, steps, shown)
+      };
       return result as unknown as Record<string, unknown>;
     }
   };
@@ -1581,10 +2114,15 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       properties: {
         builder: builderHandleProperty(),
         expectedRevision: { ...EXPECTED_REVISION },
-        componentIds: { type: "array", items: { type: "string" }, description: "Ids to remove: at least one, at most 500; ids inside another listed id are folded." },
+        componentIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "Ids to remove: at least one, at most 500; ids inside another listed id are folded."
+        },
         removeReferences: {
           type: "boolean",
-          description: "Also clear rules in other components and journey or PDF references that read these ids (default false). One undo step per component then."
+          description:
+            "Also clear rules in other components and journey or PDF references that read these ids (default false). One undo step per component then."
         }
       }
     },
@@ -1632,9 +2170,18 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       // A test is no reason to refuse: it is reported under testsAffected and never edited.
       const dependents: Array<{ componentId: string; items: Dependent[]; lines: string[] }> = [];
       for (const id of tops) {
-        const items = controller.dependentsOf(id).filter((dependent) => dependent.kind !== "test" && (dependent.kind !== "rule" || !removedSet.has(dependent.componentId)));
+        const items = controller
+          .dependentsOf(id)
+          .filter(
+            (dependent) =>
+              dependent.kind !== "test" && (dependent.kind !== "rule" || !removedSet.has(dependent.componentId))
+          );
         if (items.length > 0) {
-          dependents.push({ componentId: id, items: items.map((item) => structuredClone(item)), lines: dependentLines(items, scope.words.options()) });
+          dependents.push({
+            componentId: id,
+            items: items.map((item) => structuredClone(item)),
+            lines: dependentLines(items, scope.words.options())
+          });
         }
       }
       if (dependents.length > 0 && !removeReferences) {
@@ -1743,8 +2290,16 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
       const limit = kernelStructureLimits().components;
       const total = subtreeIds(committed).length + subtreeIds(original).length;
       if (total > limit) {
-        const refusal = structureRefusal(`The form would hold ${total} components; at most ${limit}.`, { name: "components", max: limit });
-        throw new ToolRefusal("structure-limit", `The copy would bring the form to ${total} components, over the ${limit} the server takes.`, refusal.hint, refusal.details);
+        const refusal = structureRefusal(`The form would hold ${total} components; at most ${limit}.`, {
+          name: "components",
+          max: limit
+        });
+        throw new ToolRefusal(
+          "structure-limit",
+          `The copy would bring the form to ${total} components, over the ${limit} the server takes.`,
+          refusal.hint,
+          refusal.details
+        );
       }
       yieldForRequest(scope, "tree");
       checkSignal(ctx);
@@ -1754,7 +2309,10 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         const message = controller.dropError ?? "The component could not be copied.";
         controller.dropError = undefined;
         const place = controller.parentOf(componentId);
-        if (place !== undefined && /cannot go in|does not allow multiple|reached max|is not allowed in slot|does not take children/.test(message)) {
+        if (
+          place !== undefined &&
+          /cannot go in|does not allow multiple|reached max|is not allowed in slot|does not take children/.test(message)
+        ) {
           throw slotRefusal(scope, place.parentId, place.slotId, original, message);
         }
         throw controllerRefusal(scope, message);
@@ -1786,10 +2344,24 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
         announce: scope.words.text("agent.did.duplicate", { label: labelOf(scope, componentId) }),
         undoSteps: steps
       });
-      const result: ToolFields<DuplicateComponentResult> = { from: componentId, id: copy.id, ids, dataKeysDropped, ...shared.payload(scope, steps, shown) };
+      const result: ToolFields<DuplicateComponentResult> = {
+        from: componentId,
+        id: copy.id,
+        ids,
+        dataKeysDropped,
+        ...shared.payload(scope, steps, shown)
+      };
       return result as unknown as Record<string, unknown>;
     }
   };
 
-  return [addComponents, replaceForm, setProperties, renameComponent, moveComponent, removeComponents, duplicateComponent];
+  return [
+    addComponents,
+    replaceForm,
+    setProperties,
+    renameComponent,
+    moveComponent,
+    removeComponents,
+    duplicateComponent
+  ];
 }

@@ -2,7 +2,19 @@ import { randomUUID } from "node:crypto";
 
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
 import { check, expectCode, expectEqual, expectMatches, expectSet, expectStatus, textAt } from "../expect.js";
-import { checked, codes, controlValues, delivered, envelope, envelopeOf, golden, goldenErrors, VERSION, wrapped, type Control } from "../fixtures.js";
+import {
+  checked,
+  codes,
+  controlValues,
+  delivered,
+  envelope,
+  envelopeOf,
+  golden,
+  goldenErrors,
+  VERSION,
+  wrapped,
+  type Control
+} from "../fixtures.js";
 import { asBoolean, asString, has, isRecord, path } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
 import type { Reply } from "../http.js";
@@ -19,16 +31,24 @@ import type { Reply } from "../http.js";
  * a journey scope, a page check with no page). The host serves the fixture form at version 1 and
  * allows at least 20 submissions a minute from one address.
  */
-const submit = (context: CaseContext, body: string): Promise<Reply> => context.http.postJson(context.api("/submissions"), body);
+const submit = (context: CaseContext, body: string): Promise<Reply> =>
+  context.http.postJson(context.api("/submissions"), body);
 
 /** `field` is left out when a finding names none, never `null`. */
 function checkFieldIsLeftOut(entry: Record<string, unknown>): void {
-  check(!(has(entry, "field") && entry["field"] === null), () => `field is left out, not null: ${JSON.stringify(entry)}`);
+  check(
+    !(has(entry, "field") && entry["field"] === null),
+    () => `field is left out, not null: ${JSON.stringify(entry)}`
+  );
 }
 
 function checkKeys(entry: Record<string, unknown>, allowed: readonly string[], what: string): void {
   const extra = Object.keys(entry).filter((key) => !allowed.includes(key));
-  check(extra.length === 0, () => `${what} holds ${extra.map((key) => JSON.stringify(key)).join(", ")} beside ${allowed.join(", ")}: ${JSON.stringify(entry)}`);
+  check(
+    extra.length === 0,
+    () =>
+      `${what} holds ${extra.map((key) => JSON.stringify(key)).join(", ")} beside ${allowed.join(", ")}: ${JSON.stringify(entry)}`
+  );
 }
 
 /**
@@ -44,7 +64,10 @@ function checkVerdictShape(verdict: unknown): void {
   for (const error of errors as unknown[]) {
     check(isRecord(error), () => `an errors entry that is not an object: ${JSON.stringify(error)}`);
     checkKeys(error as Record<string, unknown>, ["field", "code", "message"], "an errors entry");
-    check(typeof (error as Record<string, unknown>)["code"] === "string", () => `an errors entry with no code: ${JSON.stringify(error)}`);
+    check(
+      typeof (error as Record<string, unknown>)["code"] === "string",
+      () => `an errors entry with no code: ${JSON.stringify(error)}`
+    );
     checkFieldIsLeftOut(error as Record<string, unknown>);
   }
   if (has(verdict, "notes")) {
@@ -55,12 +78,18 @@ function checkVerdictShape(verdict: unknown): void {
       check(isRecord(note), () => `a notes entry that is not an object: ${JSON.stringify(note)}`);
       checkKeys(note as Record<string, unknown>, ["field", "code", "severity", "message"], "a notes entry");
       const severity = asString((note as Record<string, unknown>)["severity"]);
-      check(severity === "warning" || severity === "info", () => `a note's severity is warning or info, got ${JSON.stringify(severity)}: ${JSON.stringify(note)}`);
+      check(
+        severity === "warning" || severity === "info",
+        () => `a note's severity is warning or info, got ${JSON.stringify(severity)}: ${JSON.stringify(note)}`
+      );
       checkFieldIsLeftOut(note as Record<string, unknown>);
     }
   }
   if (asBoolean(path(verdict, "accepted"))) {
-    check((errors as unknown[]).length === 0, () => `an accepted verdict has no blocking error: ${JSON.stringify(verdict)}`);
+    check(
+      (errors as unknown[]).length === 0,
+      () => `an accepted verdict has no blocking error: ${JSON.stringify(verdict)}`
+    );
   }
 }
 
@@ -73,11 +102,15 @@ export const SUBMISSIONS: CapabilityModule = {
       capability: "submissions",
       order: 1101,
       oracle: "SubmissionsContract#theGoldenValidDocumentIsAcceptedWithADigestAndAReceipt",
-      expects: "POST <api>/submissions {document: CTL-01, submissionKey} -> 200 JSON, status accepted, a 64-hex digest and an id; the bare CTL-01 document, or {document} with no key -> 400 bad_document",
+      expects:
+        "POST <api>/submissions {document: CTL-01, submissionKey} -> 200 JSON, status accepted, a 64-hex digest and an id; the bare CTL-01 document, or {document} with no key -> 400 bad_document",
       async run(context) {
         const reply = await submit(context, delivered(envelope("CTL-01")));
         expectStatus(reply, 200);
-        check(reply.mediaType().endsWith("json"), () => `the media type ${JSON.stringify(reply.mediaType())} does not end with json`);
+        check(
+          reply.mediaType().endsWith("json"),
+          () => `the media type ${JSON.stringify(reply.mediaType())} does not end with json`
+        );
         const body = reply.json();
         expectEqual(textAt(body, "status"), "accepted", "status");
         const digest = textAt(body, "digest");
@@ -98,7 +131,8 @@ export const SUBMISSIONS: CapabilityModule = {
       capability: "submissions",
       order: 1102,
       oracle: "SubmissionsContract#theGoldenInvalidDocumentsAreRefusedWithTheKernelsErrors",
-      expects: "POST <api>/submissions {document: CTL-02 | CTL-03 | CTL-04} -> 422 each, with exactly the golden code@field set (required@name, maxLength@name, pattern@code)",
+      expects:
+        "POST <api>/submissions {document: CTL-02 | CTL-03 | CTL-04} -> 422 each, with exactly the golden code@field set (required@name, maxLength@name, pattern@code)",
       async run(context) {
         for (const control of ["CTL-02", "CTL-03", "CTL-04"] as const) {
           const reply = await submit(context, delivered(envelope(control)));
@@ -112,18 +146,29 @@ export const SUBMISSIONS: CapabilityModule = {
       capability: "submissions",
       order: 1103,
       oracle: "SubmissionsContract#aJourneyCheckAnswersTheSuitesVerdict",
-      expects: "POST <api>/submissions/validate {document (journey main), scope: journey} for CTL-01 and CTL-02 -> 200, accepted as the golden file says; CTL-02's errors hold required@name; the verdict is {accepted, errors, notes?} only: errors blocking, entries {field?, code, message?} with no severity and no null field, notes (when any) {field?, code, severity, message?}",
+      expects:
+        "POST <api>/submissions/validate {document (journey main), scope: journey} for CTL-01 and CTL-02 -> 200, accepted as the golden file says; CTL-02's errors hold required@name; the verdict is {accepted, errors, notes?} only: errors blocking, entries {field?, code, message?} with no severity and no null field, notes (when any) {field?, code, severity, message?}",
       async run(context) {
         for (const control of ["CTL-01", "CTL-02"] as const satisfies readonly Control[]) {
           const document = envelope(control);
           (document["submission"] as Record<string, unknown>)["journey"] = { id: "main" };
-          const reply = await context.http.postJson(context.api("/submissions/validate"), JSON.stringify({ document, scope: "journey" }));
+          const reply = await context.http.postJson(
+            context.api("/submissions/validate"),
+            JSON.stringify({ document, scope: "journey" })
+          );
           expectStatus(reply, 200, control);
           const verdict = reply.json();
-          expectEqual(asBoolean(path(verdict, "accepted")), asBoolean(path(golden(), "controls", control, "accepted")), `${control} accepted`);
+          expectEqual(
+            asBoolean(path(verdict, "accepted")),
+            asBoolean(path(golden(), "controls", control, "accepted")),
+            `${control} accepted`
+          );
           if (control === "CTL-02") {
             const found = codes(path(verdict, "errors"));
-            check(found.includes("required@name"), () => `${control}: errors [${found.join(", ")}] do not contain required@name`);
+            check(
+              found.includes("required@name"),
+              () => `${control}: errors [${found.join(", ")}] do not contain required@name`
+            );
           }
           checkVerdictShape(verdict);
         }
@@ -134,7 +179,8 @@ export const SUBMISSIONS: CapabilityModule = {
       capability: "submissions",
       order: 1104,
       oracle: "SubmissionsContract#aStaleVersionTheWrongTypeAndAHugeBodyAreRefusedBeforeTheKernelIsAsked",
-      expects: "version 0 -> 409 form.outdated; Content-Type text/plain -> 415 unsupported_media_type; a body of 1 MiB + 16 bytes of padding -> 413 bad_document",
+      expects:
+        "version 0 -> 409 form.outdated; Content-Type text/plain -> 415 unsupported_media_type; a body of 1 MiB + 16 bytes of padding -> 413 bad_document",
       async run(context) {
         const stale = await submit(context, delivered(envelopeOf("0", controlValues("CTL-01"))));
         expectStatus(stale, 409, "a stale version");
@@ -154,14 +200,16 @@ export const SUBMISSIONS: CapabilityModule = {
       capability: "submissions",
       order: 1105,
       oracle: "SubmissionsContract#notJsonIs400AndAnUnknownFormIs404",
-      expects: 'a body cut off after {"document": -> 400 bad_document; CTL-01 naming the form datum-tck-no-such-form -> 404 form.notFound',
+      expects:
+        'a body cut off after {"document": -> 400 bad_document; CTL-01 naming the form datum-tck-no-such-form -> 404 form.notFound',
       async run(context) {
         const notJson = await submit(context, '{"document":');
         expectStatus(notJson, 400, "not JSON");
         expectCode(notJson, "bad_document", "not JSON");
 
         const unknown = envelope("CTL-01");
-        ((unknown["versionContext"] as Record<string, unknown>)["form"] as Record<string, unknown>)["id"] = "datum-tck-no-such-form";
+        ((unknown["versionContext"] as Record<string, unknown>)["form"] as Record<string, unknown>)["id"] =
+          "datum-tck-no-such-form";
         const missing = await submit(context, delivered(unknown));
         expectStatus(missing, 404, "an unknown form");
         expectCode(missing, "form.notFound", "an unknown form");
@@ -198,7 +246,10 @@ export const SUBMISSIONS: CapabilityModule = {
         const other = await submit(context, delivered(envelopeOf(VERSION, values)));
         expectStatus(other, 200, "the same answers under another key");
         expectEqual(asBoolean(path(other.json(), "handled"), true), false, "the other attempt's handled");
-        check(textAt(other.json(), "id") !== textAt(firstBody, "id"), "the other attempt was answered with the first record");
+        check(
+          textAt(other.json(), "id") !== textAt(firstBody, "id"),
+          "the other attempt was answered with the first record"
+        );
 
         // The first key with another document: refused, never answered with the first receipt.
         const changed = { ...values, name: `${String(values["name"])} again` };
@@ -235,9 +286,15 @@ export const SUBMISSIONS: CapabilityModule = {
         const unknownScope = await context.http.postJson(url, JSON.stringify({ document, scope: "all" }));
         expectStatus(unknownScope, 400, "another scope");
 
-        const pageBesideJourney = await context.http.postJson(url, JSON.stringify({ document, scope: "journey", pageId: "p1" }));
+        const pageBesideJourney = await context.http.postJson(
+          url,
+          JSON.stringify({ document, scope: "journey", pageId: "p1" })
+        );
         expectStatus(pageBesideJourney, 400, "pageId with scope journey");
-        check(!has(pageBesideJourney.json(), "accepted"), () => `a refused request is no verdict: ${pageBesideJourney.describe()}`);
+        check(
+          !has(pageBesideJourney.json(), "accepted"),
+          () => `a refused request is no verdict: ${pageBesideJourney.describe()}`
+        );
 
         const pageWithoutId = await context.http.postJson(url, checked(document, "page"));
         expectStatus(pageWithoutId, 400, "scope page with no pageId");

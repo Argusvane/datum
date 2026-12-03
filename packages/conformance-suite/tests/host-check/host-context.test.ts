@@ -23,7 +23,10 @@ async function host(options: MockHostOptions = {}): Promise<MockHost> {
 async function check(argv: string[]): Promise<{ code: number; out: string; err: string }> {
   let out = "";
   let err = "";
-  const code = await runHostCheckCli(argv, { stdout: (text) => void (out += text), stderr: (text) => void (err += text) });
+  const code = await runHostCheckCli(argv, {
+    stdout: (text) => void (out += text),
+    stderr: (text) => void (err += text)
+  });
   return { code, out, err };
 }
 
@@ -40,13 +43,20 @@ describe("host-context (HCX-01..04)", () => {
     expect(result.code, result.out + result.err).toBe(0);
     expect(result.out).toContain("4 passed, 0 failed");
     // The role rides only the test header, on the check, the delivery and the dry run alike.
-    const roles = good.seen.filter((entry) => entry.method === "POST" && entry.headers["content-type"] === "application/json").map((entry) => `${entry.target} ${String(entry.headers["x-datum-test-role"])}`);
+    const roles = good.seen
+      .filter((entry) => entry.method === "POST" && entry.headers["content-type"] === "application/json")
+      .map((entry) => `${entry.target} ${String(entry.headers["x-datum-test-role"])}`);
     expect(roles).toContain("/api/submissions/validate admin");
     expect(roles).toContain("/api/submissions admin");
     expect(roles).toContain("/api/submissions/test undefined");
     expect(roles).toContain("/api/submissions/test user");
     // The page check names the fixture's page.
-    const pageChecks = good.seen.filter((entry) => entry.target === "/api/submissions/validate" && entry.headers["content-type"] === "application/json").map(bodyOf).filter((body) => body["scope"] === "page");
+    const pageChecks = good.seen
+      .filter(
+        (entry) => entry.target === "/api/submissions/validate" && entry.headers["content-type"] === "application/json"
+      )
+      .map(bodyOf)
+      .filter((body) => body["scope"] === "page");
     expect(pageChecks).toEqual([expect.objectContaining({ pageId: "p1" })]);
   });
 
@@ -54,7 +64,12 @@ describe("host-context (HCX-01..04)", () => {
     const good = await host();
     const result = await check(["--endpoint", good.url, "--capabilities", "submissions-test"]);
     expect(result.code, result.out).toBe(0);
-    expect(good.seen.some((entry) => entry.target.includes("datum-host-context") || String(entry.headers["x-datum-test-role"] ?? "") !== "")).toBe(false);
+    expect(
+      good.seen.some(
+        (entry) =>
+          entry.target.includes("datum-host-context") || String(entry.headers["x-datum-test-role"] ?? "") !== ""
+      )
+    ).toBe(false);
   });
 
   it("fails HCX-01 against a host that ignores the role header (no context for everyone)", async () => {
@@ -87,7 +102,12 @@ describe("host-context (HCX-01..04)", () => {
   it("fails HCX-03 against a host that reads no context as a role", async () => {
     const lenient = await host({
       fault: (request) => {
-        if (request.method === "POST" && request.headers["content-type"] === "application/json" && request.headers["x-datum-test-role"] === undefined) request.headers["x-datum-test-role"] = "admin";
+        if (
+          request.method === "POST" &&
+          request.headers["content-type"] === "application/json" &&
+          request.headers["x-datum-test-role"] === undefined
+        )
+          request.headers["x-datum-test-role"] = "admin";
         return false;
       }
     });

@@ -19,7 +19,10 @@ function definition(formulaErrors?: string): FormDefinition {
   } as unknown as FormDefinition;
 }
 
-async function patternErrors(form: FormDefinition, config: Parameters<typeof createFormRuntime>[1] = {}): Promise<unknown[]> {
+async function patternErrors(
+  form: FormDefinition,
+  config: Parameters<typeof createFormRuntime>[1] = {}
+): Promise<unknown[]> {
   const runtime = createFormRuntime(form, config);
   runtime.setValue("code", "abc");
   const errors = await runtime.validate();
@@ -33,7 +36,9 @@ describe("the field-constraints stage of a runtime the factory builds", () => {
 
   it("follows the host's formulaErrors word over the form's", async () => {
     expect(await patternErrors(definition(), { formulaErrors: "warn" })).toEqual([]);
-    expect(await patternErrors(definition("warn"), { formulaErrors: "fail" })).toEqual([expect.objectContaining({ invalid: true })]);
+    expect(await patternErrors(definition("warn"), { formulaErrors: "fail" })).toEqual([
+      expect.objectContaining({ invalid: true })
+    ]);
   });
 
   it("follows the form's own word when the host gives none", async () => {

@@ -9,8 +9,14 @@ import { afterAll, describe, expect, it } from "vitest";
 
 // @ts-expect-error plain .mjs script without typings
 import { renderLicenceFile } from "../scripts/notices-lib.mjs";
-// @ts-expect-error plain .mjs script without typings
-import { ALLOWED_PRIVATE_IMPORTS, dryRunPack, filesOf, packProblems, sizeReport } from "../../../scripts/npm/pack-check.mjs";
+import {
+  ALLOWED_PRIVATE_IMPORTS,
+  dryRunPack,
+  filesOf,
+  packProblems,
+  sizeReport
+  // @ts-expect-error plain .mjs script without typings
+} from "../../../scripts/npm/pack-check.mjs";
 // @ts-expect-error plain .mjs script without typings
 import { noticeText, entryTargets } from "../../../scripts/npm/prepack.mjs";
 // @ts-expect-error plain .mjs script without typings
@@ -48,7 +54,15 @@ const MANIFEST = {
 /** A package folder holding `files` (path -> text) and the manifest, as `{ folder, files }` for packProblems. */
 function pack(files: Record<string, string>, manifest: Record<string, unknown> = MANIFEST) {
   const folder = mkdtempSync(join(scratch, "pkg-"));
-  const all: Record<string, string> = { "package.json": JSON.stringify(manifest), LICENSE: "MIT", NOTICE: "notice", "README.md": "# readme", "dist/index.js": "export {};", "dist/index.d.ts": "export {};", ...files };
+  const all: Record<string, string> = {
+    "package.json": JSON.stringify(manifest),
+    LICENSE: "MIT",
+    NOTICE: "notice",
+    "README.md": "# readme",
+    "dist/index.js": "export {};",
+    "dist/index.d.ts": "export {};",
+    ...files
+  };
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), text);
@@ -75,9 +89,21 @@ describe("pack-check: what a tarball must and must not hold", () => {
   });
 
   it("refuses TypeScript source, tests, source maps and dependency folders, and lets a declaration file through", () => {
-    const problems = problemsOf({ "dist/leak.ts": "x", "dist/a.test.js": "x", "dist/index.js.map": "{}", "dist/node_modules/x/index.js": "x", "src/index.ts": "x" });
+    const problems = problemsOf({
+      "dist/leak.ts": "x",
+      "dist/a.test.js": "x",
+      "dist/index.js.map": "{}",
+      "dist/node_modules/x/index.js": "x",
+      "src/index.ts": "x"
+    });
     const text = problems.join("\n");
-    for (const path of ["dist/leak.ts", "dist/a.test.js", "dist/index.js.map", "dist/node_modules/x/index.js", "src/index.ts"]) {
+    for (const path of [
+      "dist/leak.ts",
+      "dist/a.test.js",
+      "dist/index.js.map",
+      "dist/node_modules/x/index.js",
+      "src/index.ts"
+    ]) {
       expect(text, path).toContain(path);
     }
     expect(text).not.toContain("dist/index.d.ts");
@@ -108,10 +134,18 @@ describe("pack-check: what a tarball must and must not hold", () => {
   });
 
   it("refuses a file that imports a package that is not published, bundled or declaration, except the guarded worker import", () => {
-    expect(problemsOf({ "dist/a.js": 'import { x } from "@argusvane/datum-engine";' }).join("\n")).toContain("dist/a.js");
-    expect(problemsOf({ "dist/b.d.ts": 'export * from "@argusvane/datum-pdf-kernel/quickjs";' }).join("\n")).toContain("dist/b.d.ts");
-    expect(problemsOf({ "dist/c.js": 'const m = await import("@argusvane/datum-submissions");' }).join("\n")).toContain("dist/c.js");
-    expect(problemsOf({ "dist/d.js": 'import{x}from"@argusvane/datum-quickjs-wasm-host";' }).join("\n")).toContain("dist/d.js");
+    expect(problemsOf({ "dist/a.js": 'import { x } from "@argusvane/datum-engine";' }).join("\n")).toContain(
+      "dist/a.js"
+    );
+    expect(problemsOf({ "dist/b.d.ts": 'export * from "@argusvane/datum-pdf-kernel/quickjs";' }).join("\n")).toContain(
+      "dist/b.d.ts"
+    );
+    expect(problemsOf({ "dist/c.js": 'const m = await import("@argusvane/datum-submissions");' }).join("\n")).toContain(
+      "dist/c.js"
+    );
+    expect(problemsOf({ "dist/d.js": 'import{x}from"@argusvane/datum-quickjs-wasm-host";' }).join("\n")).toContain(
+      "dist/d.js"
+    );
     expect(ALLOWED_PRIVATE_IMPORTS).toEqual(["@argusvane/datum-quickjs-wasm-host/worker"]);
     expect(problemsOf({ "dist/e.js": 'import("@argusvane/datum-quickjs-wasm-host/worker")' })).toEqual([]);
     // Prose that names the package is not an import.
@@ -119,7 +153,14 @@ describe("pack-check: what a tarball must and must not hold", () => {
   });
 
   it("reports sizes: totals and the largest entries", () => {
-    const report = sizeReport("@argusvane/example", [{ path: "dist/a.js", size: 3 * 1024 * 1024 }, { path: "README.md", size: 100 }], 1024 * 1024);
+    const report = sizeReport(
+      "@argusvane/example",
+      [
+        { path: "dist/a.js", size: 3 * 1024 * 1024 },
+        { path: "README.md", size: 100 }
+      ],
+      1024 * 1024
+    );
     expect(report).toContain("2 files, 1.00 MB packed, 3.00 MB unpacked");
     expect(report).toContain("dist/");
   });
@@ -130,8 +171,23 @@ describe("prepack: the NOTICE", () => {
     const folder = mkdtempSync(join(scratch, "notice-"));
     mkdirSync(join(folder, "dist", "fonts"), { recursive: true });
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "@argusvane/example" }));
-    const packages = new Map([["lit-html@3.3.3", { name: "lit-html", version: "3.3.3", license: "BSD-3-Clause", homepage: "", texts: [{ file: "LICENSE", text: "BSD" }], scopes: new Set(["core"]) }]]);
-    writeFileSync(join(folder, "dist", "datum-form.LICENSE.txt"), renderLicenceFile({ bundle: "datum-form", covers: "x", packages }));
+    const packages = new Map([
+      [
+        "lit-html@3.3.3",
+        {
+          name: "lit-html",
+          version: "3.3.3",
+          license: "BSD-3-Clause",
+          homepage: "",
+          texts: [{ file: "LICENSE", text: "BSD" }],
+          scopes: new Set(["core"])
+        }
+      ]
+    ]);
+    writeFileSync(
+      join(folder, "dist", "datum-form.LICENSE.txt"),
+      renderLicenceFile({ bundle: "datum-form", covers: "x", packages })
+    );
     writeFileSync(join(folder, "dist", "fonts", "LICENSE"), "fonts");
     const notice = noticeText(folder) as string;
     expect(notice).toContain("Copyright (c) 2026 Argusvane. Licensed under the MIT License (see LICENSE).");
@@ -147,22 +203,41 @@ describe("prepack: the NOTICE", () => {
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "@argusvane/example" }));
     writeFileSync(join(folder, "dist", "pdfjs", "standard_fonts", "LICENSE_LIBERATION"), "GPL 2 with the exception");
     writeFileSync(join(folder, "dist", "pdfjs", "standard_fonts", "LICENSE_FOXIT"), "foxit");
-    writeFileSync(join(folder, "dist", "a.LICENSE.txt"), renderLicenceFile({ bundle: "a", covers: "x", packages: new Map() }));
+    writeFileSync(
+      join(folder, "dist", "a.LICENSE.txt"),
+      renderLicenceFile({ bundle: "a", covers: "x", packages: new Map() })
+    );
     const notice = noticeText(folder) as string;
     expect(notice).toContain("dist/pdfjs/standard_fonts/LICENSE_LIBERATION");
-    expect(notice).toContain("The four Liberation Sans faces in dist/pdfjs/standard_fonts/ are pdf.js's standard fonts, copied unmodified");
+    expect(notice).toContain(
+      "The four Liberation Sans faces in dist/pdfjs/standard_fonts/ are pdf.js's standard fonts, copied unmodified"
+    );
     expect(notice).toContain("GNU General\nPublic License, version 2, with the Liberation font exception");
     // A package that does not ship the faces says nothing about them.
     const bare = mkdtempSync(join(scratch, "notice-bare-"));
     mkdirSync(join(bare, "dist", "fonts"), { recursive: true });
     writeFileSync(join(bare, "package.json"), JSON.stringify({ name: "@argusvane/example" }));
     writeFileSync(join(bare, "dist", "fonts", "LICENSE"), "fonts");
-    writeFileSync(join(bare, "dist", "a.LICENSE.txt"), renderLicenceFile({ bundle: "a", covers: "x", packages: new Map() }));
+    writeFileSync(
+      join(bare, "dist", "a.LICENSE.txt"),
+      renderLicenceFile({ bundle: "a", covers: "x", packages: new Map() })
+    );
     expect(noticeText(bare) as string).not.toContain("Liberation");
   });
 
   it("names every file the manifest points at, `main`, `types`, `bin` and `exports`, without patterns", () => {
-    expect(entryTargets({ main: "./a.js", types: "./a.d.ts", bin: { x: "./bin/x.mjs" }, exports: { ".": { types: "./a.d.ts", import: "./a.js" }, "./dist/*": "./dist/*", "./package.json": "./package.json" } })).toEqual(["a.d.ts", "a.js", "bin/x.mjs", "package.json"]);
+    expect(
+      entryTargets({
+        main: "./a.js",
+        types: "./a.d.ts",
+        bin: { x: "./bin/x.mjs" },
+        exports: {
+          ".": { types: "./a.d.ts", import: "./a.js" },
+          "./dist/*": "./dist/*",
+          "./package.json": "./package.json"
+        }
+      })
+    ).toEqual(["a.d.ts", "a.js", "bin/x.mjs", "package.json"]);
   });
 });
 
@@ -181,7 +256,19 @@ describe("release assets: the archives carry the licence texts", () => {
   writeFileSync(join(packageRoot, "dist", "a.js.map"), "{}");
   writeFileSync(join(packageRoot, "dist", "a.d.ts"), "export {};");
   writeFileSync(join(packageRoot, "dist", "types", "t.d.ts"), "export {};");
-  const packages = new Map([["lit-html@3.3.3", { name: "lit-html", version: "3.3.3", license: "BSD-3-Clause", homepage: "", texts: [{ file: "LICENSE", text: "BSD" }], scopes: new Set(["core"]) }]]);
+  const packages = new Map([
+    [
+      "lit-html@3.3.3",
+      {
+        name: "lit-html",
+        version: "3.3.3",
+        license: "BSD-3-Clause",
+        homepage: "",
+        texts: [{ file: "LICENSE", text: "BSD" }],
+        scopes: new Set(["core"])
+      }
+    ]
+  ]);
   writeFileSync(join(packageRoot, "dist", "a.LICENSE.txt"), renderLicenceFile({ bundle: "a", covers: "x", packages }));
 
   const listing = (archive: string): string[] =>
@@ -189,7 +276,8 @@ describe("release assets: the archives carry the licence texts", () => {
       .split("\n")
       .filter(Boolean)
       .map((name) => name.replace(/^\.\//, ""));
-  const contents = (archive: string, file: string): string => execFileSync("tar", ["-xzOf", archive, file], { encoding: "utf8" });
+  const contents = (archive: string, file: string): string =>
+    execFileSync("tar", ["-xzOf", archive, file], { encoding: "utf8" });
 
   // The files a NOTICE names: the last part of each package line after its "): ", and each indented asset path.
   const namedBy = (notice: string): string[] =>
@@ -250,8 +338,13 @@ describe("build-types: no private package left in a declaration", () => {
   }
 
   it("rewrites a private specifier to the relative path of the declaration emitted for it", () => {
-    const text = 'import type { A } from "@argusvane/datum-engine";\nexport * from "@argusvane/datum-engine/render";\ntype T = import("@argusvane/datum-engine").B;\n';
-    const { text: out, left, missing } = rewriteSpecifiers(text, join(types, "packages", "datum", "src", "form.d.ts"), emitted);
+    const text =
+      'import type { A } from "@argusvane/datum-engine";\nexport * from "@argusvane/datum-engine/render";\ntype T = import("@argusvane/datum-engine").B;\n';
+    const {
+      text: out,
+      left,
+      missing
+    } = rewriteSpecifiers(text, join(types, "packages", "datum", "src", "form.d.ts"), emitted);
     expect(out).toContain('from "../../../engine/form-engine/index.js"');
     expect(out).toContain('export * from "../../../engine/form-engine/render/index.js"');
     expect(out).toContain('import("../../../engine/form-engine/index.js").B');
@@ -265,10 +358,10 @@ describe("build-types: no private package left in a declaration", () => {
       'import type { Server } from "node:http";',
       'import type { TemplateResult } from "lit-html/directives/ref.js";',
       "/**",
-      " * import { plugins } from \"@argusvane/datum\";",
+      ' * import { plugins } from "@argusvane/datum";',
       " */",
       '// export { x } from "@acme/example";',
-      "/* it reads from \"the browser\" */"
+      '/* it reads from "the browser" */'
     ].join("\n");
     const { text: out, left } = rewriteSpecifiers(text, join(types, "x.d.ts"), emitted);
     expect(out).toBe(text);
@@ -292,38 +385,68 @@ describe("build-types: no private package left in a declaration", () => {
   });
 
   it("reports a private specifier no declaration was emitted for", () => {
-    const { missing } = rewriteSpecifiers('export * from "@argusvane/datum-engine";', join(types, "x.d.ts"), new Map([["@argusvane/datum-engine", join(scratch, "absent.d.ts")]]));
+    const { missing } = rewriteSpecifiers(
+      'export * from "@argusvane/datum-engine";',
+      join(types, "x.d.ts"),
+      new Map([["@argusvane/datum-engine", join(scratch, "absent.d.ts")]])
+    );
     expect([...missing][0]).toContain("@argusvane/datum-engine");
   });
 });
 
 // The real tarball of this package: needs a built dist (npm run build), which the CI job makes after
 // its tests; `npm run pack:check` runs the same check there.
-describe.skipIf(!existsSync(join(packageRoot, "dist", "datum-form.js")))("@argusvane/datum: the files npm would pack", () => {
-  it("carries the bundles, the types, the licence texts and the notices, and nothing it must not", () => {
-    execFileSync(process.execPath, [join(packageRoot, "..", "..", "scripts", "npm", "prepack.mjs")], { cwd: packageRoot });
-    const info = dryRunPack(packageRoot) as { files: Array<{ path: string; size: number }>; size: number; unpackedSize: number };
-    const paths = new Set(info.files.map((file) => file.path));
-    for (const path of ["package.json", "LICENSE", "NOTICE", "README.md", "dist/datum-form.js", "dist/datum-builder.js", "dist/datum-engine.js", "dist/datum-webauthn.js", "dist/datum-webauthn.LICENSE.txt", "dist/datum-form.LICENSE.txt", "dist/datum-builder.LICENSE.txt", "dist/fonts/LICENSE", "dist/pdfjs/LICENSE", "dist/types/packages/datum/src/form.d.ts"]) {
-      expect(paths.has(path), path).toBe(true);
-    }
-    expect(packProblems(packageRoot, info.files)).toEqual([]);
-    expect([...paths].filter((path) => path.startsWith("src/") || path.startsWith("fonts/") || path.startsWith("tests/"))).toEqual([]);
-    // About 11 MB packed with the PDF module's fonts and pdf.js's data: a jump past these budgets is a decision.
-    expect(info.size).toBeLessThan(14 * 1024 * 1024);
-    expect(info.unpackedSize).toBeLessThan(36 * 1024 * 1024);
-    console.log(sizeReport("@argusvane/datum", info.files, info.size));
-  }, 120_000);
+describe.skipIf(!existsSync(join(packageRoot, "dist", "datum-form.js")))(
+  "@argusvane/datum: the files npm would pack",
+  () => {
+    it("carries the bundles, the types, the licence texts and the notices, and nothing it must not", () => {
+      execFileSync(process.execPath, [join(packageRoot, "..", "..", "scripts", "npm", "prepack.mjs")], {
+        cwd: packageRoot
+      });
+      const info = dryRunPack(packageRoot) as {
+        files: Array<{ path: string; size: number }>;
+        size: number;
+        unpackedSize: number;
+      };
+      const paths = new Set(info.files.map((file) => file.path));
+      for (const path of [
+        "package.json",
+        "LICENSE",
+        "NOTICE",
+        "README.md",
+        "dist/datum-form.js",
+        "dist/datum-builder.js",
+        "dist/datum-engine.js",
+        "dist/datum-webauthn.js",
+        "dist/datum-webauthn.LICENSE.txt",
+        "dist/datum-form.LICENSE.txt",
+        "dist/datum-builder.LICENSE.txt",
+        "dist/fonts/LICENSE",
+        "dist/pdfjs/LICENSE",
+        "dist/types/packages/datum/src/form.d.ts"
+      ]) {
+        expect(paths.has(path), path).toBe(true);
+      }
+      expect(packProblems(packageRoot, info.files)).toEqual([]);
+      expect(
+        [...paths].filter((path) => path.startsWith("src/") || path.startsWith("fonts/") || path.startsWith("tests/"))
+      ).toEqual([]);
+      // About 11 MB packed with the PDF module's fonts and pdf.js's data: a jump past these budgets is a decision.
+      expect(info.size).toBeLessThan(14 * 1024 * 1024);
+      expect(info.unpackedSize).toBeLessThan(36 * 1024 * 1024);
+      console.log(sizeReport("@argusvane/datum", info.files, info.size));
+    }, 120_000);
 
-  it("the manifest's exports all name built files", () => {
-    const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-    expect(manifest.private).toBe(false);
-    expect(manifest.dependencies).toBeUndefined();
-    for (const target of entryTargets(manifest)) {
-      expect(existsSync(join(packageRoot, target)), target).toBe(true);
-    }
-  });
-});
+    it("the manifest's exports all name built files", () => {
+      const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
+      expect(manifest.private).toBe(false);
+      expect(manifest.dependencies).toBeUndefined();
+      for (const target of entryTargets(manifest)) {
+        expect(existsSync(join(packageRoot, target)), target).toBe(true);
+      }
+    });
+  }
+);
 
 describe("release pack: the folder it writes into and the INTEGRITY file", () => {
   const scratch = () => mkdtempSync(join(tmpdir(), "release-pack-"));
@@ -355,9 +478,16 @@ describe("release pack: the folder it writes into and the INTEGRITY file", () =>
   it("writes one '<integrity>  <file>' line per tarball, in order, that the publish job's awk reads back", () => {
     const text: string = integrityText(expected, ["sha512-AAA=", "sha512-BBB="]);
     expect(text).toBe("sha512-AAA=  argusvane-datum-0.1.0.tgz\nsha512-BBB=  datum-host-check-0.1.0.tgz\n");
-    const workflow = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".github", "workflows", "release-npm.yml"), "utf8");
+    const workflow = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".github", "workflows", "release-npm.yml"),
+      "utf8"
+    );
     expect(workflow).toContain("awk -v file=\"$file\" '$2 == file { print $1 }' INTEGRITY");
-    const lookup = (file: string) => text.split("\n").map((line) => line.split(/\s+/)).find((fields) => fields[1] === file)?.[0];
+    const lookup = (file: string) =>
+      text
+        .split("\n")
+        .map((line) => line.split(/\s+/))
+        .find((fields) => fields[1] === file)?.[0];
     expect(lookup("datum-host-check-0.1.0.tgz")).toBe("sha512-BBB=");
   });
 });

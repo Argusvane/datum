@@ -16,13 +16,16 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const canvas = (element: DatumFormBuilderElement): ShadowRoot => shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
+const canvas = (element: DatumFormBuilderElement): ShadowRoot =>
+  shell(element).querySelector("datum-builder-canvas")!.shadowRoot!;
 
 async function mount(): Promise<DatumFormBuilderElement> {
   const element = document.createElement("datum-form-builder");
   element.definition = sampleDefinition();
   document.body.append(element);
-  await until(() => shell(element)?.querySelector("[data-document-face]") && canvas(element)?.querySelector(".canvas-page"));
+  await until(
+    () => shell(element)?.querySelector("[data-document-face]") && canvas(element)?.querySelector(".canvas-page")
+  );
   return element;
 }
 
@@ -39,7 +42,9 @@ describe("the bar's document label", () => {
     // The language is no longer beside it: the switcher is in the Settings panel.
     expect(centre.querySelector("[data-locale-select]")).toBeNull();
     expect(shell(element).querySelector('[data-shell="bar"] [data-locale-select]')).toBeNull();
-    const select = shell(element).querySelector<HTMLElement>("[data-settings-panel] [data-settings-language] [data-locale-select]");
+    const select = shell(element).querySelector<HTMLElement>(
+      "[data-settings-panel] [data-settings-language] [data-locale-select]"
+    );
     expect(select).not.toBeNull();
     expect(select!.getAttribute("label")).toBe("Show the form in");
     for (const gone of ["[data-overflow]", "[data-document-add]", "[data-document-list]", "[data-document-picker]"]) {
@@ -52,7 +57,9 @@ describe("the strip in Form", () => {
   it("leaves the Components tab to the designers and shows hidden components unless View's switch turns them off", async () => {
     const element = await mount();
     const root = shell(element);
-    expect(root.querySelector('[data-strip] [data-panel="components"]')!.hasAttribute("data-out-of-workspace")).toBe(true);
+    expect(root.querySelector('[data-strip] [data-panel="components"]')!.hasAttribute("data-out-of-workspace")).toBe(
+      true
+    );
     // Back on the View panel, and on by default.
     expect(root.querySelector("[data-strip-card] [data-show-hidden]")).toBeNull();
     const toggle = root.querySelector<HTMLInputElement>("[data-view-panel] [data-show-hidden]")!;
@@ -79,7 +86,9 @@ describe("the Journeys and PDF overviews", () => {
     const builder = element.builder!;
     builder.panel = "outline";
     builder.setWorkspace("pdf");
-    await until(() => shell(element).querySelector("datum-builder-overview")?.shadowRoot?.querySelector('[data-overview-add="pdf"]'));
+    await until(() =>
+      shell(element).querySelector("datum-builder-overview")?.shadowRoot?.querySelector('[data-overview-add="pdf"]')
+    );
     expect(shell(element).querySelector("[data-shell=wrap]")!.hasAttribute("data-overview")).toBe(true);
     expect(builder.panel).toBeUndefined();
 
@@ -129,7 +138,8 @@ describe("the canvas's zoom", () => {
     const root = canvas(element);
     const surface = root.querySelector<HTMLElement>(".canvas-surface")!;
     const level = (): string => root.querySelector("[data-canvas-zoom-level]")!.textContent!;
-    const go = (where: string): void => root.querySelector<HTMLButtonElement>(`[data-canvas-zoom-go="${where}"]`)!.click();
+    const go = (where: string): void =>
+      root.querySelector<HTMLButtonElement>(`[data-canvas-zoom-go="${where}"]`)!.click();
 
     expect(level()).toBe("100%");
     go("out");
@@ -201,7 +211,9 @@ describe("the Settings panel's data sources", () => {
       { value: "us", label: "United States" }
     ]);
     row().querySelector<HTMLButtonElement>("[data-source-edit]")!.click();
-    expect(JSON.parse(row().querySelector<HTMLTextAreaElement>("[data-source-text]")!.value)[0].label.locales.fr).toBe("Canada (fr)");
+    expect(JSON.parse(row().querySelector<HTMLTextAreaElement>("[data-source-text]")!.value)[0].label.locales.fr).toBe(
+      "Canada (fr)"
+    );
   });
 
   it("says why a list cannot be read, and keeps the box open", async () => {
@@ -319,9 +331,15 @@ describe("Try it's panel", () => {
     // The page's checks in hand: named once ready.
     expect(panel.querySelector("[data-try-wasm-status]")!.textContent).toBe("Ready: Test sandbox.");
     server().click();
-    await until(() => [...panel.querySelectorAll(".try-subtitle")].some((title) => title.textContent === "On the server") && !panel.textContent!.includes("Checking…"));
+    await until(
+      () =>
+        [...panel.querySelectorAll(".try-subtitle")].some((title) => title.textContent === "On the server") &&
+        !panel.textContent!.includes("Checking…")
+    );
     expect(asked).toEqual({});
-    expect([...panel.querySelectorAll<HTMLElement>(".try-problem")].map((entry) => entry.dataset.tryGoto)).toContain("country");
+    expect([...panel.querySelectorAll<HTMLElement>(".try-problem")].map((entry) => entry.dataset.tryGoto)).toContain(
+      "country"
+    );
   });
 });
 
@@ -332,7 +350,18 @@ describe("a mode's bar actions", () => {
       ...sampleDefinition(),
       pdf: {
         defaultLayoutId: "letter",
-        layouts: [{ id: "letter", kind: "generated", root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } } }]
+        layouts: [
+          {
+            id: "letter",
+            kind: "generated",
+            root: {
+              id: "document",
+              type: "pdf-document",
+              configuration: {},
+              children: { body: [], header: [], footer: [] }
+            }
+          }
+        ]
       }
     } as ReturnType<typeof sampleDefinition>;
     document.body.append(element);
@@ -343,7 +372,9 @@ describe("a mode's bar actions", () => {
     expect(group.classList.contains("bar-group")).toBe(true);
     // The top bar is navigation: the PDF mode has no views switch, so nothing of its is there.
     expect(group.querySelectorAll("button").length).toBe(0);
-    const bar = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLElement>("[data-canvas-bar]")!;
+    const bar = shell(element)
+      .querySelector("datum-builder-canvas")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-canvas-bar]")!;
     const preview = bar.querySelector<HTMLElement>("[data-preview-pdf]")!;
     expect(preview.classList.contains("canvas-try")).toBe(true);
     expect(preview.nextElementSibling).toBe(bar.querySelector("[data-try-it]"));

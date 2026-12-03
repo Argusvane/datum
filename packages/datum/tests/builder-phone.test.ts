@@ -18,26 +18,51 @@ afterEach(() => {
 });
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T => shell(element).querySelector<T>(selector)!;
+const q = <T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement, selector: string): T =>
+  shell(element).querySelector<T>(selector)!;
 const wrap = (element: DatumFormBuilderElement): HTMLElement => q(element, "[data-shell=wrap]");
-const canvasEl = (element: DatumFormBuilderElement) => q(element, "datum-builder-canvas") as HTMLElement & { previewing: boolean };
+const canvasEl = (element: DatumFormBuilderElement) =>
+  q(element, "datum-builder-canvas") as HTMLElement & { previewing: boolean };
 const canvas = (element: DatumFormBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const properties = (element: DatumFormBuilderElement) => q(element, "datum-builder-properties") as HTMLElement & { collapsed: boolean };
-const form = (element: DatumFormBuilderElement): ShadowRoot => canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
+const properties = (element: DatumFormBuilderElement) =>
+  q(element, "datum-builder-properties") as HTMLElement & { collapsed: boolean };
+const form = (element: DatumFormBuilderElement): ShadowRoot =>
+  canvas(element).querySelector<HTMLElement>("datum-form-renderer[data-preview]")!.shadowRoot!;
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const press = (target: HTMLElement, key: string): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
 };
 /** The bottom bar's items on show, in the order the phone lays them out. */
 const bottomBar = (element: DatumFormBuilderElement): string[] =>
-  [...shell(element).querySelectorAll<HTMLElement>("[data-rail-more], [data-strip] [data-panel], [data-bottom-try], [data-bottom-results], [data-bottom-more]")]
-    .filter((item) => !item.hidden && !item.hasAttribute("data-out-of-workspace") && !item.hasAttribute("data-bottom-overflow") && item.style.order !== "")
+  [
+    ...shell(element).querySelectorAll<HTMLElement>(
+      "[data-rail-more], [data-strip] [data-panel], [data-bottom-try], [data-bottom-results], [data-bottom-more]"
+    )
+  ]
+    .filter(
+      (item) =>
+        !item.hidden &&
+        !item.hasAttribute("data-out-of-workspace") &&
+        !item.hasAttribute("data-bottom-overflow") &&
+        item.style.order !== ""
+    )
     .sort((a, b) => Number(a.style.order) - Number(b.style.order))
-    .map((item) => item.dataset.panel ?? (item.dataset.railMore !== undefined ? "add" : item.dataset.bottomTry !== undefined ? "try" : item.dataset.bottomResults !== undefined ? "results" : "more"));
+    .map(
+      (item) =>
+        item.dataset.panel ??
+        (item.dataset.railMore !== undefined
+          ? "add"
+          : item.dataset.bottomTry !== undefined
+            ? "try"
+            : item.dataset.bottomResults !== undefined
+              ? "results"
+              : "more")
+    );
 
 /** Pretends the shell's wrap is `width` px wide, the way a real layout would, and tells the shell. */
 function resizeTo(element: DatumFormBuilderElement, width: number): void {
-  wrap(element).getBoundingClientRect = () => ({ width, height: 844, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 844, toJSON: () => ({}) }) as DOMRect;
+  wrap(element).getBoundingClientRect = () =>
+    ({ width, height: 844, x: 0, y: 0, top: 0, left: 0, right: width, bottom: 844, toJSON: () => ({}) }) as DOMRect;
   window.dispatchEvent(new Event("resize"));
 }
 
@@ -98,7 +123,9 @@ describe("the phone tier", () => {
     // The rail's button says what it shows here, and is the rail's one Tab stop.
     expect(q(element, "[data-rail-more]").getAttribute("aria-label")).toBe("Add a component");
     expect(q(element, "[data-rail-more]").tabIndex).toBe(0);
-    expect([...shell(element).querySelectorAll<HTMLElement>("[data-rail-add]")].every((button) => button.tabIndex === -1)).toBe(true);
+    expect(
+      [...shell(element).querySelectorAll<HTMLElement>("[data-rail-add]")].every((button) => button.tabIndex === -1)
+    ).toBe(true);
 
     element.builder!.setWorkspace("logic");
     expect(bottomBar(element)).toEqual(["outline", "variables", "settings", "tests"]);
@@ -121,7 +148,13 @@ describe("the phone tier", () => {
     expect(wrap(element).dataset.sheet).toBe("more");
     expect(more.getAttribute("aria-expanded")).toBe("true");
     const rows = [...shell(element).querySelectorAll<HTMLElement>("[data-more-list] [data-more-go]")];
-    expect(rows.map((row) => row.textContent?.trim())).toEqual(["Form settings", "Header and footer", "View", "Settings", "Tests"]);
+    expect(rows.map((row) => row.textContent?.trim())).toEqual([
+      "Form settings",
+      "Header and footer",
+      "View",
+      "Settings",
+      "Tests"
+    ]);
     expect(q(element, "[data-shell=bar]").hasAttribute("inert")).toBe(true);
 
     rows[2]!.click();
@@ -147,7 +180,7 @@ describe("the phone tier", () => {
 
   it("makes a sheet tall from its handle and closes it from its close button", async () => {
     const element = await mount();
-    q(element, "[data-strip] [data-panel=\"outline\"]").click();
+    q(element, '[data-strip] [data-panel="outline"]').click();
     expect(wrap(element).dataset.sheet).toBe("side");
     const grab = q(element, "[data-sheet-grab]");
     expect(grab.getAttribute("aria-expanded")).toBe("false");
@@ -158,7 +191,7 @@ describe("the phone tier", () => {
     expect(element.builder!.panel).toBeUndefined();
     expect(wrap(element).hasAttribute("data-sheet-tall")).toBe(false);
     // The height is remembered for the panel, for this page.
-    q(element, "[data-strip] [data-panel=\"outline\"]").click();
+    q(element, '[data-strip] [data-panel="outline"]').click();
     expect(wrap(element).hasAttribute("data-sheet-tall")).toBe(true);
   });
 
@@ -200,7 +233,7 @@ describe("the phone tier", () => {
 
   it("puts the Components and Outline sheets away once a component is picked", async () => {
     const element = await mount();
-    q(element, "[data-strip] [data-panel=\"outline\"]").click();
+    q(element, '[data-strip] [data-panel="outline"]').click();
     expect(element.builder!.panel).toBe("outline");
     element.builder!.activeController.select("country");
     expect(element.builder!.panel).toBeUndefined();
@@ -220,7 +253,17 @@ describe("the phone tier", () => {
     expect(menu.getAttribute("aria-expanded")).toBe("true");
     expect(q(element, "[data-menu-title]").textContent).toBe("Sample");
     const go = [...drawer.querySelectorAll<HTMLElement>("[data-menu-go]")].map((row) => row.dataset.menuGo);
-    expect(go).toEqual(expect.arrayContaining(["workspace:form", "workspace:logic", "try", "show-hidden", "file:save", "file:download", "search"]));
+    expect(go).toEqual(
+      expect.arrayContaining([
+        "workspace:form",
+        "workspace:logic",
+        "try",
+        "show-hidden",
+        "file:save",
+        "file:download",
+        "search"
+      ])
+    );
     expect(drawer.querySelector('[data-menu-go="workspace:form"]')!.getAttribute("aria-current")).toBe("true");
     expect(q(element, "[data-shell=bar]").hasAttribute("inert")).toBe(true);
     expect(q(element, ".body").hasAttribute("inert")).toBe(true);
@@ -302,13 +345,34 @@ describe("the phone tier", () => {
       id: "letter",
       kind: "generated",
       name: "Letter",
-      root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [{ id: "letter-field", type: "pdf-field", configuration: { componentId: "fullName" } }], header: [], footer: [] } }
+      root: {
+        id: "document",
+        type: "pdf-document",
+        configuration: {},
+        children: {
+          body: [{ id: "letter-field", type: "pdf-field", configuration: { componentId: "fullName" } }],
+          header: [],
+          footer: []
+        }
+      }
     };
     const provider = {
       id: "fake",
       abiVersion: "1.0.0",
-      render: async () => ({ bytes: new TextEncoder().encode("%PDF-fake"), pageCount: 1, pages: [], warnings: [], providerId: "fake" }),
-      inspect: async () => ({ pageCount: 1, pages: [{ index: 1, width: 612, height: 792 }], fields: [], hasXfa: false, encrypted: false })
+      render: async () => ({
+        bytes: new TextEncoder().encode("%PDF-fake"),
+        pageCount: 1,
+        pages: [],
+        warnings: [],
+        providerId: "fake"
+      }),
+      inspect: async () => ({
+        pageCount: 1,
+        pages: [{ index: 1, width: 612, height: 792 }],
+        fields: [],
+        hasXfa: false,
+        encrypted: false
+      })
     } as unknown as PdfRenderProvider;
     const element = await mount((builder) => {
       builder.definition = { ...sampleDefinition(), pdf: { layouts: [layout] } } as FormDefinition;
@@ -339,16 +403,21 @@ describe("the phone tier", () => {
     });
     const openTests = async (): Promise<HTMLElement> => {
       q(element, "[data-bottom-more]").click();
-      const row = [...shell(element).querySelectorAll<HTMLElement>("[data-more-list] [data-more-go]")].find((candidate) => candidate.textContent?.trim() === "Tests")!;
+      const row = [...shell(element).querySelectorAll<HTMLElement>("[data-more-list] [data-more-go]")].find(
+        (candidate) => candidate.textContent?.trim() === "Tests"
+      )!;
       row.click();
       expect(element.builder!.panel).toBe("tests");
-      const panel = q(element, "datum-builder-tests-panel") as HTMLElement & { testsEditorLoader?: () => Promise<never> };
+      const panel = q(element, "datum-builder-tests-panel") as HTMLElement & {
+        testsEditorLoader?: () => Promise<never>;
+      };
       // jsdom has no layout for CodeMirror: the panel's plain box takes the source.
       panel.testsEditorLoader = () => Promise.reject(new Error("the box, not CodeMirror"));
       await until(() => panel.shadowRoot?.querySelector("[data-tests-entry], [data-tests-record]"));
       return panel;
     };
-    const record = (panel: HTMLElement): HTMLElement => panel.shadowRoot!.querySelector<HTMLElement>("[data-tests-record]")!;
+    const record = (panel: HTMLElement): HTMLElement =>
+      panel.shadowRoot!.querySelector<HTMLElement>("[data-tests-record]")!;
 
     let panel = await openTests();
     panel.shadowRoot!.querySelector<HTMLElement>('[data-tests-entry="test-1"]')!.click();
@@ -368,9 +437,13 @@ describe("the phone tier", () => {
     expect((panel as HTMLElement & { recording?: boolean }).recording).toBe(true);
 
     // An answer on the canvas's runtime, left, is a recorded line.
-    const runtime = (canvasEl(element) as unknown as { previewRuntime(): { setValue(id: string, value: unknown): void } | undefined }).previewRuntime();
+    const runtime = (
+      canvasEl(element) as unknown as { previewRuntime(): { setValue(id: string, value: unknown): void } | undefined }
+    ).previewRuntime();
     runtime!.setValue("fullName", "Ada Lovelace");
-    form(element).querySelector<HTMLElement>('[data-component-id="fullName"] input')!.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    form(element)
+      .querySelector<HTMLElement>('[data-component-id="fullName"] input')!
+      .dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
     await settle();
 
     panel = await openTests();
@@ -385,10 +458,14 @@ describe("the phone tier", () => {
 
   it("dims the bars while a surface's own editor is up as a sheet", async () => {
     const element = await mount();
-    canvasEl(element).dispatchEvent(new CustomEvent("builder-sheet-change", { detail: { open: true }, bubbles: true, composed: true }));
+    canvasEl(element).dispatchEvent(
+      new CustomEvent("builder-sheet-change", { detail: { open: true }, bubbles: true, composed: true })
+    );
     expect(wrap(element).dataset.sheet).toBe("surface");
     expect(q(element, "[data-rails]").hasAttribute("inert")).toBe(true);
-    canvasEl(element).dispatchEvent(new CustomEvent("builder-sheet-change", { detail: { open: false }, bubbles: true, composed: true }));
+    canvasEl(element).dispatchEvent(
+      new CustomEvent("builder-sheet-change", { detail: { open: false }, bubbles: true, composed: true })
+    );
     expect(wrap(element).dataset.sheet).toBeUndefined();
     expect(q(element, "[data-rails]").hasAttribute("inert")).toBe(false);
   });

@@ -32,13 +32,34 @@ const NAME = { id: "name", type: "text", configuration: { label: "Name", require
 describe("Datum chrome parts", () => {
   const chrome = {
     header: [
-      { id: "logo", type: "image", src: "https://example.org/logo.png", alt: "Acme", href: "https://example.org", width: 120, height: 40 },
+      {
+        id: "logo",
+        type: "image",
+        src: "https://example.org/logo.png",
+        alt: "Acme",
+        href: "https://example.org",
+        width: 120,
+        height: 40
+      },
       { id: "hello", type: "heading", text: "Welcome", level: 3 },
       { id: "para", type: "text", text: "Fill this in." },
-      { id: "rich", type: "html", html: '<p>See <a href="https://example.org/help">help</a><script>alert(1)</script></p>' },
+      {
+        id: "rich",
+        type: "html",
+        html: '<p>See <a href="https://example.org/help">help</a><script>alert(1)</script></p>'
+      },
       { id: "title", type: "form-title", level: 2 },
       { id: "about", type: "form-description" },
-      { id: "bar", type: "group", justify: "end", verticalAlign: "start", parts: [{ id: "g1", type: "heading", text: "Left" }, { id: "g2", type: "text", text: "Right" }] },
+      {
+        id: "bar",
+        type: "group",
+        justify: "end",
+        verticalAlign: "start",
+        parts: [
+          { id: "g1", type: "heading", text: "Left" },
+          { id: "g2", type: "text", text: "Right" }
+        ]
+      },
       { id: "lang", type: "language-switcher" }
     ],
     footer: [{ id: "fine", type: "text", text: "Fine print", align: "end" }]
@@ -74,8 +95,21 @@ describe("Datum chrome parts", () => {
 
   it("draws the form's title as a caption, not a second heading, over a journey page's own", () => {
     const host = document.createElement("div");
-    const state = { part: "form-title", region: "header", locale: "en", dir: "ltr", busy: undefined, words: (key: string) => key, text: "Intake", level: 1, content: undefined } as never;
-    render((datumChrome["form-title"] as ChromeAdapter).template({ ...(state as object), caption: true } as never), host);
+    const state = {
+      part: "form-title",
+      region: "header",
+      locale: "en",
+      dir: "ltr",
+      busy: undefined,
+      words: (key: string) => key,
+      text: "Intake",
+      level: 1,
+      content: undefined
+    } as never;
+    render(
+      (datumChrome["form-title"] as ChromeAdapter).template({ ...(state as object), caption: true } as never),
+      host
+    );
     expect(host.querySelector("h1")).toBeNull();
     expect(host.querySelector("p.datum-form__chrome-title.datum-form__journey-title")?.textContent).toBe("Intake");
     render((datumChrome["form-title"] as ChromeAdapter).template(state), host);
@@ -84,7 +118,12 @@ describe("Datum chrome parts", () => {
   });
 
   it("draws a picture with no link or size, and none for an unsafe address", async () => {
-    const parts = { header: [{ id: "a", type: "image", src: "https://example.org/a.png" }, { id: "b", type: "image", src: "javascript:alert(1)" }] };
+    const parts = {
+      header: [
+        { id: "a", type: "image", src: "https://example.org/a.png" },
+        { id: "b", type: "image", src: "javascript:alert(1)" }
+      ]
+    };
     const def = definitionOf([NAME], {}, { chrome: parts });
     const m = await mounted(def, { features: [chromeFeature()] });
     const images = m.root.querySelectorAll("img");
@@ -131,7 +170,10 @@ describe("Datum language links", () => {
   });
 
   it("switches the language from a link, and leaves the page where it is", async () => {
-    const m = await mounted(def, { features: [chromeFeature()], binding: partsBinding({ languageLinks: { current: "text" } }) });
+    const m = await mounted(def, {
+      features: [chromeFeature()],
+      binding: partsBinding({ languageLinks: { current: "text" } })
+    });
     const link = one(m.root, "a[data-locale-switch='fr-CA']");
     const click = new MouseEvent("click", { bubbles: true, cancelable: true, composed: true });
     link.dispatchEvent(click);
@@ -173,7 +215,10 @@ describe("Datum error summary", () => {
   });
 
   it("numbers the problems where the form's controls ask, and sets the heading level", async () => {
-    const m = await mounted(def, { features: [createSummaryFeature()], parts: { summary: { list: "ordered", headingLevel: 3 } } });
+    const m = await mounted(def, {
+      features: [createSummaryFeature()],
+      parts: { summary: { list: "ordered", headingLevel: 3 } }
+    });
     await m.runtime.validate();
     await settled(m.form);
     const box = one(m.root, ".datum-form__summary");
@@ -226,8 +271,12 @@ describe("Datum receipt, status line and required note", () => {
     expect(copies[1]?.hasAttribute("role")).toBe(false);
     // The first copy is above the fields, the echo below them.
     const form = one(m.root, "form");
-    expect(Array.from(form.children).indexOf(copies[0] as Element)).toBeLessThan(Array.from(form.children).indexOf(one(m.root, ".datum-live-field")));
-    expect(Array.from(form.children).indexOf(copies[1] as Element)).toBeGreaterThan(Array.from(form.children).indexOf(one(m.root, ".datum-live-field")));
+    expect(Array.from(form.children).indexOf(copies[0] as Element)).toBeLessThan(
+      Array.from(form.children).indexOf(one(m.root, ".datum-live-field"))
+    );
+    expect(Array.from(form.children).indexOf(copies[1] as Element)).toBeGreaterThan(
+      Array.from(form.children).indexOf(one(m.root, ".datum-live-field"))
+    );
   });
 
   it("is an alert for an error receipt on the draw that first shows it, and a status after", async () => {
@@ -249,15 +298,21 @@ describe("Datum receipt, status line and required note", () => {
   });
 
   it("draws nothing for no notice, an unusable one, or an end the notice does not go to", async () => {
-    const m = await mounted(def, { features: [createFormNoticesFeature({ notice: () => ({ placement: ["bottom"], message: { default: "Hi" } }) })] });
+    const m = await mounted(def, {
+      features: [createFormNoticesFeature({ notice: () => ({ placement: ["bottom"], message: { default: "Hi" } }) })]
+    });
     const notices = m.root.querySelectorAll(".datum-form__notice");
     expect(notices).toHaveLength(1);
     const form = one(m.root, "form");
-    expect(Array.from(form.children).indexOf(notices[0] as Element)).toBeGreaterThan(Array.from(form.children).indexOf(one(m.root, ".datum-live-field")));
+    expect(Array.from(form.children).indexOf(notices[0] as Element)).toBeGreaterThan(
+      Array.from(form.children).indexOf(one(m.root, ".datum-live-field"))
+    );
   });
 
   it("says a submission is in flight, and dims the form meanwhile", async () => {
-    const m = await mounted(def, { features: [createFormNoticesFeature({ submittingPlacement: () => ["top", "bottom"] })] });
+    const m = await mounted(def, {
+      features: [createFormNoticesFeature({ submittingPlacement: () => ["top", "bottom"] })]
+    });
     expect(m.root.querySelector(".datum-form__status")).toBeNull();
     m.live().setBusy("submitting", true);
     await settled(m.form);
@@ -274,27 +329,40 @@ describe("Datum receipt, status line and required note", () => {
   });
 
   it("draws the required note only when worded and a drawn field is required", async () => {
-    const m = await mounted(def, { features: [createFormNoticesFeature()], texts: { requiredNote: "Fields marked * are required" } });
+    const m = await mounted(def, {
+      features: [createFormNoticesFeature()],
+      texts: { requiredNote: "Fields marked * are required" }
+    });
     expect(one(m.root, ".datum-form__required-note").textContent?.trim()).toBe("Fields marked * are required");
     unmountAll();
     const unworded = await mounted(def, { features: [createFormNoticesFeature()] });
     expect(unworded.root.querySelector(".datum-form__required-note")).toBeNull();
     unmountAll();
-    const noneRequired = await mounted(definitionOf([{ id: "x", type: "text", configuration: { label: "X" } }]), { features: [createFormNoticesFeature()], texts: { requiredNote: "Fields marked * are required" } });
+    const noneRequired = await mounted(definitionOf([{ id: "x", type: "text", configuration: { label: "X" } }]), {
+      features: [createFormNoticesFeature()],
+      texts: { requiredNote: "Fields marked * are required" }
+    });
     expect(noneRequired.root.querySelector(".datum-form__required-note")).toBeNull();
   });
 
   it("lets a binding draw the receipt, the status and the note its own way, and falls back when its hook throws", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const binding = partsBinding({}, {
-      notice: (state) => lit.html`<aside class="ds-notice" data-kind=${state.kind}>${state.title}</aside>`,
-      requiredNote: (state) => lit.html`<p class="ds-note">${state.note}</p>`,
-      status: () => {
-        throw new Error("boom");
+    const binding = partsBinding(
+      {},
+      {
+        notice: (state) => lit.html`<aside class="ds-notice" data-kind=${state.kind}>${state.title}</aside>`,
+        requiredNote: (state) => lit.html`<p class="ds-note">${state.note}</p>`,
+        status: () => {
+          throw new Error("boom");
+        }
       }
+    );
+    const m = await mounted(def, {
+      binding,
+      texts: { requiredNote: "Required marked *" },
+      features: [createFormNoticesFeature({ notice: () => receipt })]
     });
-    const m = await mounted(def, { binding, texts: { requiredNote: "Required marked *" }, features: [createFormNoticesFeature({ notice: () => receipt })] });
     expect(one(m.root, "aside.ds-notice").dataset.kind).toBe("success");
     expect(m.root.querySelector(".datum-form__notice")).toBeNull();
     expect(one(m.root, "p.ds-note").textContent).toBe("Required marked *");

@@ -21,7 +21,10 @@ async function stored(t, test) {
 
 /** A person's pick: press the picker, the browser's chooser answers with `file`. */
 async function pick(t, file) {
-  const [chooser] = await Promise.all([t.page.waitForEvent("filechooser"), t.page.locator(`${RECEIPT} input[type=file]`).click()]);
+  const [chooser] = await Promise.all([
+    t.page.waitForEvent("filechooser"),
+    t.page.locator(`${RECEIPT} input[type=file]`).click()
+  ]);
   await chooser.setFiles(file);
   await stored(t, (value) => value?.name === file.name);
 }
@@ -71,7 +74,13 @@ function drag(t, type, file) {
   );
 }
 
-const HELD = { storage: "base64", name: "held.txt", type: "text/plain", size: 4, data: Buffer.from("held").toString("base64") };
+const HELD = {
+  storage: "base64",
+  name: "held.txt",
+  type: "text/plain",
+  size: 4,
+  data: Buffer.from("held").toString("base64")
+};
 
 const pickScenario = {
   id: "files-pick",
@@ -81,13 +90,29 @@ const pickScenario = {
     await t.load("single");
     await pick(t, NOTE);
     const value = await receipt(t);
-    t.check("FIL-01: the picked file is stored with its name, type and size", value?.name === "note.txt" && value?.type === "text/plain" && value?.size === 11, value);
-    t.check("FIL-01: its bytes are embedded", value?.storage === "base64" && value?.data === Buffer.from("hello world").toString("base64"), value);
-    t.equal((await rows(t)).names.map((n) => n.startsWith("note.txt")), [true], "FIL-01: the field lists the file");
+    t.check(
+      "FIL-01: the picked file is stored with its name, type and size",
+      value?.name === "note.txt" && value?.type === "text/plain" && value?.size === 11,
+      value
+    );
+    t.check(
+      "FIL-01: its bytes are embedded",
+      value?.storage === "base64" && value?.data === Buffer.from("hello world").toString("base64"),
+      value
+    );
+    t.equal(
+      (await rows(t)).names.map((n) => n.startsWith("note.txt")),
+      [true],
+      "FIL-01: the field lists the file"
+    );
     await t.expectFocus({ valuePath: "receipt", type: "file" }, "FIL-01: focus stays on the picker after a pick");
     await t.page.waitForTimeout(150);
     const said = await t.announcements();
-    t.check("FIL-01: the pick is announced (a live region says which file was added)", said.some((a) => a.text.includes("note.txt")), said);
+    t.check(
+      "FIL-01: the pick is announced (a live region says which file was added)",
+      said.some((a) => a.text.includes("note.txt")),
+      said
+    );
     await t.shared("file picked");
 
     // A single-file field holds one: the next pick replaces it.
@@ -111,7 +136,11 @@ const removeScenario = {
     t.equal((await rows(t)).names, [], "FIL-02: the row is gone");
     await t.page.waitForTimeout(100);
     const gone = await t.announcements();
-    t.check("FIL-02: the removal is announced politely with the file's name", gone.length === 1 && gone[0].politeness === "polite" && gone[0].text.includes("second.pdf"), gone);
+    t.check(
+      "FIL-02: the removal is announced politely with the file's name",
+      gone.length === 1 && gone[0].politeness === "polite" && gone[0].text.includes("second.pdf"),
+      gone
+    );
     const active = await t.active();
     t.check("FIL-02: focus stays in the field after the Remove button goes", active?.valuePath === "receipt", active);
     await t.shared("file removed");
@@ -128,7 +157,11 @@ const dropScenario = {
     t.check("FIL-03: a file dragged over the field is let through (default prevented)", over === true);
     t.equal((await rows(t)).dragging, true, "FIL-03: the field is marked while a file is dragged over it");
     await drag(t, "drop", { name: "dropped.txt", body: "dropped bytes" });
-    t.check("FIL-03: dropping stores the file", await stored(t, (v) => v?.name === "dropped.txt" && v?.data === Buffer.from("dropped bytes").toString("base64")), await receipt(t));
+    t.check(
+      "FIL-03: dropping stores the file",
+      await stored(t, (v) => v?.name === "dropped.txt" && v?.data === Buffer.from("dropped bytes").toString("base64")),
+      await receipt(t)
+    );
     t.equal((await rows(t)).dragging, false, "FIL-03: the mark is gone once the file lands");
     await t.shared("file dropped");
 
@@ -139,7 +172,11 @@ const dropScenario = {
 
     await t.load("single", { mode: "disabled", preset: { receipt: HELD } });
     const disabled = await rows(t);
-    t.check("FIL-03: a disabled field's picker is disabled and it offers no removal", disabled.pickerDisabled === true && disabled.removes === 0, disabled);
+    t.check(
+      "FIL-03: a disabled field's picker is disabled and it offers no removal",
+      disabled.pickerDisabled === true && disabled.removes === 0,
+      disabled
+    );
     await drag(t, "drop", { name: "late.txt", body: "late" });
     await t.page.waitForTimeout(150);
     t.equal((await receipt(t))?.name, "held.txt", "FIL-03: a drop on a disabled field stores nothing");
@@ -151,17 +188,39 @@ const downloadScenario = {
   title: "A stored file is given back as a download, also by a read-only field",
   features: ["FIL-04"],
   async run(t) {
-    await t.load("single", { preset: { receipt: { ...HELD, name: "dropped.txt", data: Buffer.from("dropped bytes").toString("base64"), size: 13 } } });
-    const [download] = await Promise.all([t.page.waitForEvent("download"), t.page.locator(`${RECEIPT} button[title^="Download"]`).click()]);
+    await t.load("single", {
+      preset: {
+        receipt: { ...HELD, name: "dropped.txt", data: Buffer.from("dropped bytes").toString("base64"), size: 13 }
+      }
+    });
+    const [download] = await Promise.all([
+      t.page.waitForEvent("download"),
+      t.page.locator(`${RECEIPT} button[title^="Download"]`).click()
+    ]);
     t.equal(download.suggestedFilename(), "dropped.txt", "FIL-04: the download carries the file's name");
-    t.equal(await (await import("node:fs/promises")).readFile(await download.path(), "utf8"), "dropped bytes", "FIL-04: and its bytes");
+    t.equal(
+      await (await import("node:fs/promises")).readFile(await download.path(), "utf8"),
+      "dropped bytes",
+      "FIL-04: and its bytes"
+    );
     await t.drawn();
 
     await t.load("single", { mode: "readonly", preset: { receipt: HELD } });
     const readonly = await rows(t);
-    t.check("FIL-04: a read-only field lists its file and offers no picker or removal", readonly.names.length === 1 && !readonly.picker && readonly.removes === 0, readonly);
-    const [kept] = await Promise.all([t.page.waitForEvent("download"), t.page.locator(`${RECEIPT} button[title^="Download"]`).click()]);
-    t.equal(kept.suggestedFilename(), "held.txt", "FIL-04: a read-only field still gives its file back (a download writes nothing)");
+    t.check(
+      "FIL-04: a read-only field lists its file and offers no picker or removal",
+      readonly.names.length === 1 && !readonly.picker && readonly.removes === 0,
+      readonly
+    );
+    const [kept] = await Promise.all([
+      t.page.waitForEvent("download"),
+      t.page.locator(`${RECEIPT} button[title^="Download"]`).click()
+    ]);
+    t.equal(
+      kept.suggestedFilename(),
+      "held.txt",
+      "FIL-04: a read-only field still gives its file back (a download writes nothing)"
+    );
     t.equal((await receipt(t))?.name, "held.txt", "FIL-04: and the answer is unchanged");
   }
 };

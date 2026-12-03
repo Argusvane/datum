@@ -14,10 +14,7 @@ if (!existsSync(inputPath)) {
 const input = JSON.parse(readFileSync(inputPath, "utf8"));
 const report = evaluateReleaseGates(input);
 
-writeFileSync(
-  join(process.cwd(), "gate-report.json"),
-  `${JSON.stringify(report, null, 2)}\n`
-);
+writeFileSync(join(process.cwd(), "gate-report.json"), `${JSON.stringify(report, null, 2)}\n`);
 
 for (const check of report.checks) {
   const status = check.passed ? "PASS" : "FAIL";

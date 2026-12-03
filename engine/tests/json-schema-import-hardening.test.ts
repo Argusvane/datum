@@ -19,7 +19,9 @@ function topLevelNames(schema: unknown): string[] {
 
 describe("a __proto__ property in an imported JSON Schema", () => {
   it("is kept and renamed at the top level", () => {
-    const names = topLevelNames(JSON.parse('{"type":"object","properties":{"__proto__":{"type":"string"},"a":{"type":"string"}}}'));
+    const names = topLevelNames(
+      JSON.parse('{"type":"object","properties":{"__proto__":{"type":"string"},"a":{"type":"string"}}}')
+    );
     expect(names).toEqual(["__proto___key", "a"]);
   });
 
@@ -76,7 +78,8 @@ describe("an imported JSON Schema's allOf expansion is bounded", () => {
   });
 
   it("stops a deeply nested allOf with the too-deep note, not a stack overflow", () => {
-    const text = '{"type":"object","properties":{"a":' + '{"allOf":['.repeat(20_000) + "{}" + "]}".repeat(20_000) + "}}";
+    const text =
+      '{"type":"object","properties":{"a":' + '{"allOf":['.repeat(20_000) + "{}" + "]}".repeat(20_000) + "}}";
     const read = readDataModelInput(text, "schema");
     expect(read.ok).toBe(true);
     const child = read.ok ? read.model.root.children?.[0] : undefined;
@@ -103,7 +106,7 @@ describe("an imported JSON Schema's allOf expansion is bounded", () => {
     };
     const read = readDataModelInput(JSON.stringify(schema), "auto");
     expect(read.ok).toBe(true);
-    const children = read.ok ? read.model.root.children ?? [] : [];
+    const children = read.ok ? (read.model.root.children ?? []) : [];
     const shape = children.map((child) => ({
       key: child.key,
       kind: child.kind,
@@ -157,7 +160,7 @@ describe("an imported JSON Schema's fold stays prompt when its values are large"
     const started = performance.now();
     const read = readDataModelInput(text, "schema");
     expect(performance.now() - started).toBeLessThan(1000);
-    const notes = read.ok ? read.model.root.children?.[0]?.notes ?? [] : [];
+    const notes = read.ok ? (read.model.root.children?.[0]?.notes ?? []) : [];
     expect(notes.map((note) => note.code)).toEqual(["parts-disagree"]);
     expect(notes[0]!.message.length).toBeLessThan(400);
   });
@@ -165,7 +168,12 @@ describe("an imported JSON Schema's fold stays prompt when its values are large"
 
 describe("keys for many names that convert to the same one", () => {
   /** `count` distinct names of CJK characters, none of which a key may hold. */
-  const cjkNames = (count: number) => Array.from({ length: count }, (_, index) => String.fromCodePoint(0x4e00 + (index % 20_000)) + String.fromCodePoint(0x4e00 + Math.floor(index / 20_000)));
+  const cjkNames = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) =>
+        String.fromCodePoint(0x4e00 + (index % 20_000)) + String.fromCodePoint(0x4e00 + Math.floor(index / 20_000))
+    );
 
   it("are numbered in one pass, as before", () => {
     const names = cjkNames(10_000);
@@ -177,7 +185,9 @@ describe("keys for many names that convert to the same one", () => {
   });
 
   it("still skip a usable name, and a made key, that a later number would take", () => {
-    const keys = assignKeys(["名", "field_2", "姓", "a b", "a_b", "名前", "a-b c", "a_b_2", "!"]).map((entry) => entry.key);
+    const keys = assignKeys(["名", "field_2", "姓", "a b", "a_b", "名前", "a-b c", "a_b_2", "!"]).map(
+      (entry) => entry.key
+    );
     expect(keys).toEqual(["field", "field_2", "field_3", "a_b_3", "a_b", "field_4", "a-b_c", "a_b_2", "field_5"]);
   });
 
@@ -187,7 +197,10 @@ describe("keys for many names that convert to the same one", () => {
     const read = readDataModelInput(sample, "sample");
     expect(performance.now() - started).toBeLessThan(1000);
     expect(read.ok === false && read.error).toMatch(/10,000/);
-    const schema = JSON.stringify({ type: "object", properties: Object.fromEntries(cjkNames(12_000).map((name) => [name, {}])) });
+    const schema = JSON.stringify({
+      type: "object",
+      properties: Object.fromEntries(cjkNames(12_000).map((name) => [name, {}]))
+    });
     const schemaStarted = performance.now();
     const schemaRead = readDataModelInput(schema, "schema");
     expect(performance.now() - schemaStarted).toBeLessThan(1000);

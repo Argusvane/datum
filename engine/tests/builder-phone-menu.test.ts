@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { phoneMenuButtonName, phoneMenuRowHtml, phoneMenuSectionsHtml } from "../form-engine/builder/web-component/phone-menu.js";
+import {
+  phoneMenuButtonName,
+  phoneMenuRowHtml,
+  phoneMenuSectionsHtml
+} from "../form-engine/builder/web-component/phone-menu.js";
 
 /** The phone tier's menu drawer: what its rows say to a screen reader and draw. */
 describe("the phone's menu drawer rows", () => {
@@ -18,7 +22,12 @@ describe("the phone's menu drawer rows", () => {
   });
 
   it("draws a switch as role switch with its state, and escapes what it is given", () => {
-    const row = phoneMenuRowHtml({ go: "show-hidden", label: "Show <hidden>", checked: false, attributes: { "data-menu-document": 'a"b' } });
+    const row = phoneMenuRowHtml({
+      go: "show-hidden",
+      label: "Show <hidden>",
+      checked: false,
+      attributes: { "data-menu-document": 'a"b' }
+    });
     expect(row).toContain('role="switch" aria-checked="false"');
     expect(row).toContain("Show &lt;hidden&gt;");
     expect(row).toContain('data-menu-document="a&quot;b"');

@@ -76,7 +76,9 @@ const LAYOUTS: ComponentNode = group("root", "form", [
       ]
     }
   },
-  group("people", "panel", [field("personName"), field("personAge", "number")], { collection: { collectionPath: "people" } }),
+  group("people", "panel", [field("personName"), field("personAge", "number")], {
+    collection: { collectionPath: "people" }
+  }),
   field("secret", "text", { configuration: { label: "secret", hidden: true } }),
   field("total", "number", { rules: { value: "age + 1" } }),
   { id: "note", type: "html", configuration: { content: "<p>Thanks.</p>" } },
@@ -125,18 +127,36 @@ describe("journeyFromForm: sections", () => {
     const titleOrigins: Array<{ pageId: string; from: TextAddress }> = [];
     const pages = journeyPagesFromForm(LAYOUTS, { shape: "sections", titleOrigins });
     // A tab's caption lives under its container and tab id; a step's label is the step component's own.
-    expect(titleOrigins).toContainEqual({ pageId: pages[0]!.id, from: { kind: "components", owner: "tabs_1", path: ["tabs", "personal", "label"] } });
-    expect(titleOrigins.some((origin) => origin.pageId === pages[2]!.id && origin.from.kind === "components" && origin.from.path.join(".") === "label")).toBe(true);
+    expect(titleOrigins).toContainEqual({
+      pageId: pages[0]!.id,
+      from: { kind: "components", owner: "tabs_1", path: ["tabs", "personal", "label"] }
+    });
+    expect(
+      titleOrigins.some(
+        (origin) =>
+          origin.pageId === pages[2]!.id && origin.from.kind === "components" && origin.from.path.join(".") === "label"
+      )
+    ).toBe(true);
     // A page with no title of its own has no origin.
     expect(titleOrigins.some((origin) => origin.pageId === pages[4]!.id)).toBe(false);
     const one: Array<{ pageId: string; from: TextAddress }> = [];
-    const [page] = journeyPagesFromForm(SEED, { shape: "one-page", title: "Customer Intake", titleFrom: { kind: "form", path: ["title"] }, titleOrigins: one });
+    const [page] = journeyPagesFromForm(SEED, {
+      shape: "one-page",
+      title: "Customer Intake",
+      titleFrom: { kind: "form", path: ["title"] },
+      titleOrigins: one
+    });
     expect(one).toEqual([{ pageId: page!.id, from: { kind: "form", path: ["title"] } }]);
   });
 
   it("never gives a calculated field a page of its own: it rides with the next page, or the run it sits in", () => {
     const total = field("total", "number", { rules: { value: "1" } });
-    const between = group("root", "form", [group("g1", "panel", [field("a")]), total, group("g2", "panel", [field("b")]), button("submit")]);
+    const between = group("root", "form", [
+      group("g1", "panel", [field("a")]),
+      total,
+      group("g2", "panel", [field("b")]),
+      button("submit")
+    ]);
     const journey = journeyFromForm(between, { id: "j", shape: "sections" });
     expect(members(journey)).toEqual([["g1"], ["total", "g2", "submit"]]);
     expect(errors(between, journey)).toEqual([]);
@@ -145,17 +165,29 @@ describe("journeyFromForm: sections", () => {
   });
 
   it("lets a hidden step ride along rather than titling a page with its caption", () => {
-    const steps = (children: ComponentNode[]): ComponentNode => ({ id: "wizard", type: "steps", configuration: {}, children: { content: children } });
+    const steps = (children: ComponentNode[]): ComponentNode => ({
+      id: "wizard",
+      type: "steps",
+      configuration: {},
+      children: { content: children }
+    });
     const step = (id: string, label: string, content: ComponentNode[], hidden = false): ComponentNode =>
       group(id, "step", content, { configuration: { label, ...(hidden ? { hidden: true } : {}) } });
 
-    const last = group("root", "form", [steps([step("s1", "Step 1", [field("a")]), step("s2", "Secret", [field("w")], true)]), button("submit")]);
+    const last = group("root", "form", [
+      steps([step("s1", "Step 1", [field("a")]), step("s2", "Secret", [field("w")], true)]),
+      button("submit")
+    ]);
     const lastJourney = journeyFromForm(last, { id: "j", shape: "sections" });
     expect(lastJourney.pages).toEqual([{ id: "page-1", title: "Step 1", components: ["a", "s2", "submit"] }]);
     expect(errors(last, lastJourney)).toEqual([]);
 
     const middle = group("root", "form", [
-      steps([step("s1", "Step 1", [field("a")]), step("s2", "Secret", [field("w")], true), step("s3", "Step 3", [field("c")])]),
+      steps([
+        step("s1", "Step 1", [field("a")]),
+        step("s2", "Secret", [field("w")], true),
+        step("s3", "Step 3", [field("c")])
+      ]),
       button("submit")
     ]);
     expect(journeyPagesFromForm(middle, { shape: "sections" }).map((page) => [page.title, page.components])).toEqual([
@@ -215,8 +247,12 @@ describe("journeyFromForm: one page", () => {
     expect(journeyPagesFromForm(SEED, { shape: "questions-one-page", title: "Intake" })[0]?.title).toBe("Intake");
     // A blank title is none; the other shapes take their own titles or none.
     expect(journeyPagesFromForm(SEED, { shape: "one-page", title: "  " })[0]?.title).toBeUndefined();
-    expect(journeyPagesFromForm(SEED, { shape: "sections", title: "Intake" }).some((page) => page.title === "Intake")).toBe(false);
-    expect(journeyPagesFromForm(SEED, { shape: "questions", title: "Intake" }).some((page) => page.title === "Intake")).toBe(false);
+    expect(
+      journeyPagesFromForm(SEED, { shape: "sections", title: "Intake" }).some((page) => page.title === "Intake")
+    ).toBe(false);
+    expect(
+      journeyPagesFromForm(SEED, { shape: "questions", title: "Intake" }).some((page) => page.title === "Intake")
+    ).toBe(false);
     expect(isOnePageShape("one-page") && isOnePageShape("questions-one-page")).toBe(true);
     expect(isOnePageShape("sections") || isOnePageShape("questions")).toBe(false);
   });
@@ -258,13 +294,23 @@ describe("journeyFromForm: every question on one page", () => {
 
 describe("journeyFromForm: every shape", () => {
   it("never gives a page the id of a component of the form, or one taken", () => {
-    const clashing = group("root", "form", [field("page-1"), group("page-3", "fieldset", [field("inner")]), field("other")]);
+    const clashing = group("root", "form", [
+      field("page-1"),
+      group("page-3", "fieldset", [field("inner")]),
+      field("other")
+    ]);
     for (const shape of SHAPES) {
       const ids = journeyPagesFromForm(clashing, { shape, taken: ["page-2"] }).map((page) => page.id);
       expect(ids.some((id) => ["page-1", "page-2", "page-3", "inner", "other", "root"].includes(id))).toBe(false);
     }
-    expect(journeyPagesFromForm(clashing, { shape: "questions", taken: ["page-2"] }).map((page) => page.id)).toEqual(["page-4", "page-5", "page-6"]);
-    expect(journeyPagesFromForm(clashing, { shape: "questions-one-page", taken: ["page-2"] }).map((page) => page.id)).toEqual(["page-4"]);
+    expect(journeyPagesFromForm(clashing, { shape: "questions", taken: ["page-2"] }).map((page) => page.id)).toEqual([
+      "page-4",
+      "page-5",
+      "page-6"
+    ]);
+    expect(
+      journeyPagesFromForm(clashing, { shape: "questions-one-page", taken: ["page-2"] }).map((page) => page.id)
+    ).toEqual(["page-4"]);
   });
 
   it("asks every question of the form, with no error, on the seed and on tabs, steps and entries", () => {
@@ -295,7 +341,10 @@ describe("journeyFromForm: every shape", () => {
     const withBanner = group("root", "form", [field("banner", "gcds-notice"), field("name")]);
     const plain = journeyPagesFromForm(withBanner, { shape: "questions" });
     expect(members({ pages: plain })).toEqual([["banner"], ["name"]]);
-    const hosted = journeyPagesFromForm(withBanner, { shape: "questions", isValueless: (node) => node.type === "gcds-notice" });
+    const hosted = journeyPagesFromForm(withBanner, {
+      shape: "questions",
+      isValueless: (node) => node.type === "gcds-notice"
+    });
     expect(members({ pages: hosted })).toEqual([["banner", "name"]]);
   });
 });
@@ -304,7 +353,10 @@ describe("unassignedMembers", () => {
   it("lists what no page asks, in document order, a group none of whose contents is asked as the group", () => {
     const journey: Journey = {
       id: "partial",
-      pages: [{ id: "first", components: ["text_1", "subscribe"] }, { id: "last", components: ["satisfaction"] }]
+      pages: [
+        { id: "first", components: ["text_1", "subscribe"] },
+        { id: "last", components: ["satisfaction"] }
+      ]
     };
     expect(unassignedMembers(SEED, journey)).toEqual([
       "country",
@@ -322,7 +374,10 @@ describe("unassignedMembers", () => {
   it("leaves out hidden, calculated and valueless components, and groups that ask nothing", () => {
     const journey: Journey = { id: "few", pages: [{ id: "p", components: ["name", "email", "employer", "consent"] }] };
     expect(unassignedMembers(LAYOUTS, journey)).toEqual(["age", "people"]);
-    const info = group("root", "form", [group("about", "panel", [{ id: "blurb", type: "html", configuration: {} }]), field("name")]);
+    const info = group("root", "form", [
+      group("about", "panel", [{ id: "blurb", type: "html", configuration: {} }]),
+      field("name")
+    ]);
     expect(unassignedMembers(info, { id: "j", pages: [] })).toEqual(["name"]);
   });
 
@@ -330,9 +385,22 @@ describe("unassignedMembers", () => {
     const show = 'name = "x"';
     const root = group("root", "form", [
       field("name"),
-      field("reveal", "text", { configuration: { label: "reveal", hidden: true, required: true }, rules: { visibleWhen: show } }),
-      group("box", "fieldset", [field("boxed", "text", { configuration: { label: "boxed", hidden: true }, rules: { visibleWhen: show } })]),
-      field("case_no", "text", { configuration: { label: "case_no", hidden: true, required: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" } }),
+      field("reveal", "text", {
+        configuration: { label: "reveal", hidden: true, required: true },
+        rules: { visibleWhen: show }
+      }),
+      group("box", "fieldset", [
+        field("boxed", "text", { configuration: { label: "boxed", hidden: true }, rules: { visibleWhen: show } })
+      ]),
+      field("case_no", "text", {
+        configuration: {
+          label: "case_no",
+          hidden: true,
+          required: true,
+          hiddenRequiredBehavior: "required",
+          hiddenValidationBehavior: "validate"
+        }
+      }),
       field("secret", "text", { configuration: { label: "secret", hidden: true } })
     ]);
     const journey: Journey = { id: "j", pages: [{ id: "p", components: ["name"] }] };
@@ -368,20 +436,35 @@ describe("a button is never a question and never a page's title", () => {
   const seeded = (): ComponentNode => group("root", "form", [button("submit"), field("name"), field("email")]);
 
   it("keeps a Submit seeded first off page 1 in every shape: it rides with the last (or the one) page", () => {
-    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "questions" }) })).toEqual([["name"], ["email", "submit"]]);
-    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "sections" }) })).toEqual([["name", "email", "submit"]]);
-    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "one-page" }) })).toEqual([["name", "email", "submit"]]);
-    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "questions-one-page" }) })).toEqual([["name", "email", "submit"]]);
+    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "questions" }) })).toEqual([
+      ["name"],
+      ["email", "submit"]
+    ]);
+    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "sections" }) })).toEqual([
+      ["name", "email", "submit"]
+    ]);
+    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "one-page" }) })).toEqual([
+      ["name", "email", "submit"]
+    ]);
+    expect(members({ pages: journeyPagesFromForm(seeded(), { shape: "questions-one-page" }) })).toEqual([
+      ["name", "email", "submit"]
+    ]);
   });
 
   it("treats Download and Reset as buttons too, wherever they sit, and never makes a page of them beside questions", () => {
     const root = group("root", "form", [
       field("name"),
       { id: "dl", type: "button", configuration: { label: "Download", action: "download" } },
-      group("details", "panel", [field("city"), { id: "reset", type: "button", configuration: { label: "Reset", action: "reset" } }]),
+      group("details", "panel", [
+        field("city"),
+        { id: "reset", type: "button", configuration: { label: "Reset", action: "reset" } }
+      ]),
       button("submit")
     ]);
-    expect(members({ pages: journeyPagesFromForm(root, { shape: "questions" }) })).toEqual([["name"], ["city", "dl", "reset", "submit"]]);
+    expect(members({ pages: journeyPagesFromForm(root, { shape: "questions" }) })).toEqual([
+      ["name"],
+      ["city", "dl", "reset", "submit"]
+    ]);
     // Every component still sits on a page: nothing a client could skip.
     for (const shape of SHAPES) {
       const journey = journeyFromForm(root, { id: "j", shape });
@@ -401,7 +484,13 @@ describe("a button is never a question and never a page's title", () => {
   it("lends no title from a button at the head of a hand-made page, but still from the first question", () => {
     const root = seeded();
     const designer = createJourneyDesigner({ formRoot: () => root, locale: () => "en" });
-    const journey: Journey = { id: "j", pages: [{ id: "only", components: ["submit", "email"] }, { id: "last", components: ["submit"] }] };
+    const journey: Journey = {
+      id: "j",
+      pages: [
+        { id: "only", components: ["submit", "email"] },
+        { id: "last", components: ["submit"] }
+      ]
+    };
     const tree = designer.treeFromJourney(journey, { pageIds: new Map() });
     const form = indexJourneyForm(root, "en");
     // The button-only page has nothing to borrow, so it falls back to its id.

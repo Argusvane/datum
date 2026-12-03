@@ -14,8 +14,13 @@ import { presentationForm } from "./fixtures/presentation-form.js";
 // own stage and the sandbox do.
 function runtimeFor(formulaErrors: FormulaErrorPolicy | undefined): FormRuntime {
   const definition = presentationForm();
-  const details = (definition.journey as { journeys: Array<{ pages: Array<{ components: unknown[] }> }> }).journeys[0]!.pages[0]!;
-  (details.components as PresentationNode[]).push({ id: "nick", type: "text", configuration: { label: "Nick", pattern: "(" } } as PresentationNode);
+  const details = (definition.journey as { journeys: Array<{ pages: Array<{ components: unknown[] }> }> }).journeys[0]!
+    .pages[0]!;
+  (details.components as PresentationNode[]).push({
+    id: "nick",
+    type: "text",
+    configuration: { label: "Nick", pattern: "(" }
+  } as PresentationNode);
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
   const runtime = new FormRuntime(definition, {

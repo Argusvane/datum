@@ -2,8 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../../form-engine/builder/web-component/builder-panels.js";
-import { defineBuilderTestsPanel, TESTS_RUN_AS_I_EDIT_KEY } from "../../form-engine/builder/web-component/builder-tests-panel.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../../form-engine/builder/web-component/builder-panels.js";
+import {
+  defineBuilderTestsPanel,
+  TESTS_RUN_AS_I_EDIT_KEY
+} from "../../form-engine/builder/web-component/builder-tests-panel.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 
 /**
@@ -68,7 +75,12 @@ const FORM = {
       { id: "first", type: "text", configuration: { label: "First" } },
       { id: "last", type: "text", configuration: { label: "Last" } },
       { id: "subscribe", type: "checkbox", configuration: { label: "Subscribe" } },
-      { id: "newsletter", type: "text", configuration: { label: "Newsletter email" }, rules: { visibleWhen: "subscribe = true" } }
+      {
+        id: "newsletter",
+        type: "text",
+        configuration: { label: "Newsletter email" },
+        rules: { visibleWhen: "subscribe = true" }
+      }
     ]
   }
 } as ComponentNode;
@@ -98,7 +110,9 @@ function localDay(): string {
  * shell does with the canvas's `canvas-record-change` `ready` (the Try it chunk arrived after
  * Record started): the panel's `recordingReady`. Without it the panel falls back as before.
  */
-async function mount(options: { root?: ComponentNode; ready?: boolean } = {}): Promise<{ canvas: DatumBuilderCanvasElement; panel: Panel; shadow: ShadowRoot }> {
+async function mount(
+  options: { root?: ComponentNode; ready?: boolean } = {}
+): Promise<{ canvas: DatumBuilderCanvasElement; panel: Panel; shadow: ShadowRoot }> {
   localStorage.setItem(TESTS_RUN_AS_I_EDIT_KEY, "false");
   const root = options.root ?? FORM;
   const controller = new BuilderController({ initialRoot: root });
@@ -108,8 +122,15 @@ async function mount(options: { root?: ComponentNode; ready?: boolean } = {}): P
   document.body.append(canvas);
   const panel = document.createElement("datum-builder-tests-panel") as Panel;
   panel.testsEditorLoader = () => Promise.reject(new Error("the box, not CodeMirror"));
-  panel.definition = () => ({ id: "f", version: "1", schemaVersion: "1", root: controller.snapshot(), tests: controller.tests() });
-  panel.recordOnCanvas = (listener) => canvas.recordTry(listener as Parameters<DatumBuilderCanvasElement["recordTry"]>[0]);
+  panel.definition = () => ({
+    id: "f",
+    version: "1",
+    schemaVersion: "1",
+    root: controller.snapshot(),
+    tests: controller.tests()
+  });
+  panel.recordOnCanvas = (listener) =>
+    canvas.recordTry(listener as Parameters<DatumBuilderCanvasElement["recordTry"]>[0]);
   panel.assertSnapshot = () => canvas.assertSnapshot();
   panel.assertReady = () => canvas.assertReady;
   panel.controller = controller;
@@ -136,7 +157,9 @@ async function mount(options: { root?: ComponentNode; ready?: boolean } = {}): P
  * and once more on the next task when it is on nothing (a theme puts it back a task late).
  */
 async function leave(canvas: DatumBuilderCanvasElement): Promise<void> {
-  canvas.shadowRoot!.querySelector("[data-preview]")!.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+  canvas
+    .shadowRoot!.querySelector("[data-preview]")!
+    .dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -164,7 +187,10 @@ describe("Record over the real canvas", () => {
     const { canvas, shadow } = await mount();
     const renderer = canvas.shadowRoot!.querySelector<HTMLElement>("[data-preview]")!;
     let input: HTMLInputElement | null = null;
-    await until(() => (input = renderer.shadowRoot?.querySelector<HTMLInputElement>('[data-value-path="first"] input') ?? null), "the first input");
+    await until(
+      () => (input = renderer.shadowRoot?.querySelector<HTMLInputElement>('[data-value-path="first"] input') ?? null),
+      "the first input"
+    );
     const clicked = input!;
     clicked.focus();
     for (const typed of ["c", "ca", "cat", "cats"]) {
@@ -179,7 +205,9 @@ describe("Record over the real canvas", () => {
     (renderer.shadowRoot!.activeElement as HTMLInputElement).blur();
     await leave(canvas);
     await wait(200);
-    expect(shadow.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe('test "a"\n  set first = "x"\n  set first = "cats"\n');
+    expect(shadow.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe(
+      'test "a"\n  set first = "x"\n  set first = "cats"\n'
+    );
   });
 
   it("ticks the field a ticked checkbox showed in Assert this", async () => {
@@ -192,7 +220,9 @@ describe("Record over the real canvas", () => {
     // Pressing Assert this moves focus out of the form first.
     await leave(canvas);
     shadow.querySelector<HTMLElement>("[data-tests-assert-open]")!.click();
-    const picked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")].filter((box) => box.checked).map((box) => box.getAttribute("data-tests-assert-field"));
+    const picked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")]
+      .filter((box) => box.checked)
+      .map((box) => box.getAttribute("data-tests-assert-field"));
     expect(picked).toContain("newsletter");
     expect(shadow.querySelector("[data-tests-assert-insert]")!.hasAttribute("disabled")).toBe(false);
   });
@@ -203,7 +233,9 @@ describe("Record over the real canvas", () => {
     canvas.previewRuntime()!.setValue("subscribe", true);
     await leave(canvas);
     shadow.querySelector<HTMLElement>("[data-tests-assert-open]")!.click();
-    const picked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")].filter((box) => box.checked).map((box) => box.getAttribute("data-tests-assert-field"));
+    const picked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")]
+      .filter((box) => box.checked)
+      .map((box) => box.getAttribute("data-tests-assert-field"));
     // The panel had no snapshot when Record started (the Try it chunk was still on its way), so the
     // first one already holds the step: the field it names is ticked, never nothing.
     expect(picked).toEqual(["subscribe"]);
@@ -216,7 +248,9 @@ describe("Record over the real canvas", () => {
     canvas.previewRuntime()!.setValue("subscribe", true);
     await leave(canvas);
     shadow.querySelector<HTMLElement>("[data-tests-assert-open]")!.click();
-    const picked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")].filter((box) => box.checked).map((box) => box.getAttribute("data-tests-assert-field"));
+    const picked = [...shadow.querySelectorAll<HTMLInputElement>("[data-tests-assert-field]")]
+      .filter((box) => box.checked)
+      .map((box) => box.getAttribute("data-tests-assert-field"));
     // The form before the step was taken when the chunk landed, so the field the tick showed is what
     // moved (the tick itself is the recorded set line), as when Try it was already on.
     expect(picked).toEqual(["newsletter"]);
@@ -229,8 +263,13 @@ describe("Record runs on the day Try it lends the canvas", () => {
     const preview = canvas.previewRuntime()!;
     const day = localDay();
     expect(preview.today()).toBe(day);
-    await until(() => shadow.querySelector<HTMLTextAreaElement>("textarea")!.value.includes("given today"), "the given today line");
-    expect(shadow.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe(`test "a"\n  given today = @"${day}"\n  set first = "x"\n`);
+    await until(
+      () => shadow.querySelector<HTMLTextAreaElement>("textarea")!.value.includes("given today"),
+      "the given today line"
+    );
+    expect(shadow.querySelector<HTMLTextAreaElement>("textarea")!.value).toBe(
+      `test "a"\n  given today = @"${day}"\n  set first = "x"\n`
+    );
     expect(shadow.querySelector("[data-tests-record-no-day]")).toBeNull();
     // The rules on screen read the day the line names.
     preview.setValue("born", "1990-05-05");

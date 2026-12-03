@@ -16,7 +16,16 @@
 // workflow's publish job is the only place `npm publish` appears.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,11 +51,14 @@ export function checkVersions(version) {
     if (manifest.version !== version) problems.push(`${name} is at ${manifest.version}, the release is ${version}`);
     if (manifest.private !== false) problems.push(`${name} is not marked "private": false`);
     if (manifest.repository?.url !== REPOSITORY_URL) {
-      problems.push(`${name}'s repository.url is ${JSON.stringify(manifest.repository?.url)}, not ${REPOSITORY_URL}: provenance compares it with the repository case-sensitively`);
+      problems.push(
+        `${name}'s repository.url is ${JSON.stringify(manifest.repository?.url)}, not ${REPOSITORY_URL}: provenance compares it with the repository case-sensitively`
+      );
     }
   }
   for (const folder of STAY_PRIVATE) {
-    if (manifestOf(folder).private !== true) problems.push(`${folder} is not private: it ships inside the bundles and is never published on its own`);
+    if (manifestOf(folder).private !== true)
+      problems.push(`${folder} is not private: it ships inside the bundles and is never published on its own`);
   }
   return problems;
 }
@@ -73,7 +85,9 @@ export function clearPackFolder(target, expected) {
   const ours = new Set([...expected, ...PACK_FILES]);
   const foreign = readdirSync(target).filter((entry) => !ours.has(entry));
   if (foreign.length > 0) {
-    return [`${target} holds files pack does not write (${foreign.slice(0, 5).join(", ")}): name an empty or new folder`];
+    return [
+      `${target} holds files pack does not write (${foreign.slice(0, 5).join(", ")}): name an empty or new folder`
+    ];
   }
   for (const entry of readdirSync(target)) rmSync(join(target, entry), { force: true });
   return [];
@@ -98,7 +112,13 @@ function pack(out) {
   for (const { folder, name } of PUBLISHED) {
     const cwd = join(REPO, folder);
     execFileSync(process.execPath, [join(REPO, "scripts", "npm", "prepack.mjs")], { cwd, stdio: "inherit" });
-    const json = JSON.parse(execFileSync(npm, ["pack", "--ignore-scripts", "--json", "--pack-destination", target], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+    const json = JSON.parse(
+      execFileSync(npm, ["pack", "--ignore-scripts", "--json", "--pack-destination", target], {
+        cwd,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024 * 1024
+      })
+    );
     const tarball = join(target, json[0].filename);
     const { folder: unpacked, cleanup } = unpackTarball(tarball);
     try {
@@ -108,7 +128,8 @@ function pack(out) {
     } finally {
       cleanup();
     }
-    if (!expected.includes(json[0].filename)) problems.push(`${name}: npm pack wrote ${json[0].filename}, expected one of ${expected.join(", ")}`);
+    if (!expected.includes(json[0].filename))
+      problems.push(`${name}: npm pack wrote ${json[0].filename}, expected one of ${expected.join(", ")}`);
     names.push(json[0].filename);
     if (!json[0].integrity) problems.push(`${name}: npm pack reported no integrity for ${json[0].filename}`);
     integrities.push(json[0].integrity);
@@ -117,7 +138,17 @@ function pack(out) {
   // The registry reports the same digest for a published tarball (`npm view <name>@<version> dist.integrity`): the publish
   // job skips a version only when the registry holds this very tarball, not merely a package of that name and version.
   writeFileSync(join(target, "INTEGRITY"), integrityText(names, integrities));
-  writeFileSync(join(target, "SHA256SUMS"), `${names.map((file) => `${createHash("sha256").update(readFileSync(join(target, file))).digest("hex")}  ${file}`).join("\n")}\n`);
+  writeFileSync(
+    join(target, "SHA256SUMS"),
+    `${names
+      .map(
+        (file) =>
+          `${createHash("sha256")
+            .update(readFileSync(join(target, file)))
+            .digest("hex")}  ${file}`
+      )
+      .join("\n")}\n`
+  );
   return problems;
 }
 
@@ -129,7 +160,11 @@ function smoke(dir) {
   const problems = [];
   try {
     writeFileSync(join(app, "package.json"), JSON.stringify({ name: "smoke", private: true, type: "module" }));
-    execFileSync(npm, ["install", ...names.map((file) => join(target, file)), "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: app, stdio: "inherit" });
+    execFileSync(
+      npm,
+      ["install", ...names.map((file) => join(target, file)), "--no-audit", "--no-fund", "--ignore-scripts"],
+      { cwd: app, stdio: "inherit" }
+    );
     const bin = (command) => join(app, "node_modules", ".bin", command);
     const attempt = (what, run, expected) => {
       try {
@@ -161,17 +196,48 @@ function smoke(dir) {
       attempt(`${command} ${args.join(" ")} (.bin)`, () => exec(bin(command), args), expected);
       const files = binFiles(command);
       // Exactly one published package names the command: none means the install lost it, two would make `.bin` ambiguous.
-      if (files.length !== 1) problems.push(`${command}: expected one published package to declare it, found ${files.map((entry) => entry.name).join(", ") || "none"}`);
+      if (files.length !== 1)
+        problems.push(
+          `${command}: expected one published package to declare it, found ${files.map((entry) => entry.name).join(", ") || "none"}`
+        );
       for (const { name, file } of files) {
         attempt(`${name} bin of ${command} ${args.join(" ")}`, () => exec(process.execPath, [file, ...args]), expected);
       }
     }
-    attempt("@argusvane/datum/engine", () => exec(process.execPath, ["--input-type=module", "-e", 'const m = await import("@argusvane/datum/engine"); console.log(typeof m.createFormRuntime)']), /function/);
-    attempt("@argusvane/datum/package.json", () => exec(process.execPath, ["--input-type=module", "-e", 'const m = await import("@argusvane/datum/package.json", { with: { type: "json" } }); console.log(m.default.name)']), /@argusvane\/datum/);
-    for (const file of ["dist/datum-form.js", "dist/datum-builder.js", "dist/datum-form.LICENSE.txt", "dist/types/packages/datum/src/index.d.ts"]) {
-      if (!existsSync(join(app, "node_modules", "@argusvane", "datum", file))) problems.push(`@argusvane/datum: ${file} is missing from the install`);
+    attempt(
+      "@argusvane/datum/engine",
+      () =>
+        exec(process.execPath, [
+          "--input-type=module",
+          "-e",
+          'const m = await import("@argusvane/datum/engine"); console.log(typeof m.createFormRuntime)'
+        ]),
+      /function/
+    );
+    attempt(
+      "@argusvane/datum/package.json",
+      () =>
+        exec(process.execPath, [
+          "--input-type=module",
+          "-e",
+          'const m = await import("@argusvane/datum/package.json", { with: { type: "json" } }); console.log(m.default.name)'
+        ]),
+      /@argusvane\/datum/
+    );
+    for (const file of [
+      "dist/datum-form.js",
+      "dist/datum-builder.js",
+      "dist/datum-form.LICENSE.txt",
+      "dist/types/packages/datum/src/index.d.ts"
+    ]) {
+      if (!existsSync(join(app, "node_modules", "@argusvane", "datum", file)))
+        problems.push(`@argusvane/datum: ${file} is missing from the install`);
     }
-    if (readdirSync(join(app, "node_modules", "@argusvane")).some((entry) => ["datum-engine", "datum-pdf-kernel", "datum-quickjs-wasm-host", "datum-submissions"].includes(entry))) {
+    if (
+      readdirSync(join(app, "node_modules", "@argusvane")).some((entry) =>
+        ["datum-engine", "datum-pdf-kernel", "datum-quickjs-wasm-host", "datum-submissions"].includes(entry)
+      )
+    ) {
       problems.push("a private package was installed beside the published ones");
     }
   } finally {
@@ -195,7 +261,9 @@ function main() {
     process.exit(2);
   }
   if (problems.length > 0) {
-    console.error(`release ${command}: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n  ${problems.join("\n  ")}`);
+    console.error(
+      `release ${command}: ${problems.length} problem${problems.length === 1 ? "" : "s"}:\n  ${problems.join("\n  ")}`
+    );
     process.exit(1);
   }
   console.log(`release ${command}: ok`);

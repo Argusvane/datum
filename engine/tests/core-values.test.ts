@@ -2,7 +2,16 @@ import { runInNewContext } from "node:vm";
 
 import { describe, expect, it } from "vitest";
 
-import { asRecord, canonicalJson, isPlainObject, isPlainObjectOfAnyRealm, isRecord, sortKeysDeep, stableJson, stableJsonOrEmpty } from "../form-engine/core/util/values.js";
+import {
+  asRecord,
+  canonicalJson,
+  isPlainObject,
+  isPlainObjectOfAnyRealm,
+  isRecord,
+  sortKeysDeep,
+  stableJson,
+  stableJsonOrEmpty
+} from "../form-engine/core/util/values.js";
 
 class Thing {
   a = 1;
@@ -69,7 +78,14 @@ describe("isPlainObjectOfAnyRealm", () => {
 
   it("refuses a tagged object and never throws on a hostile proxy", () => {
     expect(isPlainObjectOfAnyRealm({ [Symbol.toStringTag]: "Thing" })).toBe(false);
-    const hostile = new Proxy({}, { getPrototypeOf: () => { throw new Error("no"); } });
+    const hostile = new Proxy(
+      {},
+      {
+        getPrototypeOf: () => {
+          throw new Error("no");
+        }
+      }
+    );
     expect(() => isPlainObject(hostile)).toThrow();
     expect(isPlainObjectOfAnyRealm(hostile)).toBe(false);
     for (const value of [new Thing(), new Date(0), new Map(), [], null, "x"]) {

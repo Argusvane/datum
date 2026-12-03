@@ -15,7 +15,8 @@ import { PDF_TEMPLATE_TEXT_EN } from "../../render/pdf/pdf-template-components.j
 export const PDF_EN = {
   ...PDF_COMPONENT_TEXT_EN,
   ...PDF_TEMPLATE_TEXT_EN,
-  "pdf.source.path.unknown": "The form saves nothing at {names}: nothing is printed for it here unless the page supplies it. Pick a path from the list, or Create form fields builds one.",
+  "pdf.source.path.unknown":
+    "The form saves nothing at {names}: nothing is printed for it here unless the page supplies it. Pick a path from the list, or Create form fields builds one.",
   "pdf.preview.label": "PDF preview",
   "pdf.preview.title": "PDF",
   "pdf.preview.titleOf": "{layout} · PDF",
@@ -47,11 +48,13 @@ export const PDF_EN = {
   "pdf.page.outOfRange.one": "The PDF has {count} page: an area on page {page} is not printed.",
   "pdf.page.outOfRange.other": "The PDF has {count} pages: an area on page {page} is not printed.",
   "pdf.area.field": "{label} (fillable field: {name})",
-  "pdf.field.unresolved": "{name} ({kind}): filled from \"{source}\", which the form no longer has",
-  "pdf.field.clash": "The PDF already has a field named \"{clash}\", so the area's field \"{name}\" would not be made: {fix}.",
+  "pdf.field.unresolved": '{name} ({kind}): filled from "{source}", which the form no longer has',
+  "pdf.field.clash":
+    'The PDF already has a field named "{clash}", so the area\'s field "{name}" would not be made: {fix}.',
   "pdf.field.clash.typeName": "type another field name",
   "pdf.field.clash.rename": "rename the area, or type a field name",
-  "pdf.attachment.name.path": "The attachment's file name cannot hold a / or a \\: type a name alone, such as answers.json.",
+  "pdf.attachment.name.path":
+    "The attachment's file name cannot hold a / or a \\: type a name alone, such as answers.json.",
   "pdf.add.label": "Add a layout",
   "pdf.add.custom": "Custom layout",
   "pdf.add.fromForm": "From the form",
@@ -75,10 +78,11 @@ export const PDF_EN = {
   "pdf.summary.map.mismatch.none": "No option mismatches.",
   "pdf.summary.noFillable": "This PDF has no fillable fields.",
   "pdf.add.noExecutor": "The PDF executor is not loaded: its fields are read once it is.",
-  "pdf.add.error.empty": "\"{name}\" is empty, so it is not a PDF.",
-  "pdf.add.error.large": "\"{name}\" is larger than {megabytes} MB, the most a layout embeds. Host the PDF and choose it from the list instead.",
-  "pdf.add.error.notPdf": "\"{name}\" is not a PDF: it does not start with %PDF-.",
-  "pdf.add.error.read": "\"{name}\" could not be read: {message}",
+  "pdf.add.error.empty": '"{name}" is empty, so it is not a PDF.',
+  "pdf.add.error.large":
+    '"{name}" is larger than {megabytes} MB, the most a layout embeds. Host the PDF and choose it from the list instead.',
+  "pdf.add.error.notPdf": '"{name}" is not a PDF: it does not start with %PDF-.',
+  "pdf.add.error.read": '"{name}" could not be read: {message}',
   "pdf.layout.derivedByAnswers": "derived from the form, chosen by the answers: the form has no layout",
   "pdf.layout.derived": "derived from the form",
   "pdf.layout.openNamed": "{name}, the open layout",
@@ -101,9 +105,13 @@ export const PDF_EN = {
   "pdf.skip.unknown": "The kind of this field could not be read.",
   "pdf.skip.readOnly": "The PDF marks this field read-only, so nobody fills it in.",
   "pdf.skip.none": "Nothing can be built for it.",
-  "pdf.source.componentMissing": "Filled from \"{id}\", which the form no longer has: nothing is printed here. Choose another component, or Create form fields builds one.",
-  "pdf.source.expression.unknown": "Filled from {names}, which the form no longer has: nothing is printed for it here. Choose another source, or Create form fields builds one.",
-  "pdf.fieldName.period": "\"{name}\" cannot name a PDF field: a period separates the parts of a field's path, and no part may be empty."
+  "pdf.source.componentMissing":
+    'Filled from "{id}", which the form no longer has: nothing is printed here. Choose another component, or Create form fields builds one.',
+  "pdf.source.expression.unknown":
+    "Filled from {names}, which the form no longer has: nothing is printed for it here. Choose another source, or Create form fields builds one.",
+  "pdf.fieldName.period":
+    '"{name}" cannot name a PDF field: a period separates the parts of a field\'s path, and no part may be empty.'
 } as const;
 
-export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } = /* @__PURE__ */ areaText(PDF_EN);
+export const { builderText, builderPlural, builderTemplateParts, formatListText, areaWords } =
+  /* @__PURE__ */ areaText(PDF_EN);

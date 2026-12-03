@@ -15,24 +15,46 @@ describe("kit:check checks step", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "kit-checks-"));
     // The package's one check: it leaves a marker file, so the test sees whether it ran.
-    writeFileSync(join(dir, "mark.mjs"), `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./ran", import.meta.url), process.argv.slice(2).join(" "));\n`);
+    writeFileSync(
+      join(dir, "mark.mjs"),
+      `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./ran", import.meta.url), process.argv.slice(2).join(" "));\n`
+    );
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   const pkg = () => ({ id: "demo", isDatum: false, dir, problems: [], config: { id: "demo", checks: ["mark.mjs"] } });
 
-  it.each(["firefox", "webkit"])("runs no package script under --browser %s and records the step as not run there", async (browser) => {
-    const { runCheck } = await load(join(KIT, "check.mjs"));
-    const lines: string[] = [];
-    const result = await runCheck(pkg(), { only: ["checks"], browser, port: PORT, log: (line: string) => lines.push(line) });
-    expect(existsSync(join(dir, "ran"))).toBe(false);
-    expect(result.exit).toBe(0);
-    expect(result.steps).toEqual([{ step: "checks", exit: 0, note: `not run in ${browser}: the package's own checks run in Chromium (kit:check with no --browser)` }]);
-  });
+  it.each(["firefox", "webkit"])(
+    "runs no package script under --browser %s and records the step as not run there",
+    async (browser) => {
+      const { runCheck } = await load(join(KIT, "check.mjs"));
+      const lines: string[] = [];
+      const result = await runCheck(pkg(), {
+        only: ["checks"],
+        browser,
+        port: PORT,
+        log: (line: string) => lines.push(line)
+      });
+      expect(existsSync(join(dir, "ran"))).toBe(false);
+      expect(result.exit).toBe(0);
+      expect(result.steps).toEqual([
+        {
+          step: "checks",
+          exit: 0,
+          note: `not run in ${browser}: the package's own checks run in Chromium (kit:check with no --browser)`
+        }
+      ]);
+    }
+  );
 
   it.each([undefined, "chromium"])("runs the package's scripts with --port under browser %s", async (browser) => {
     const { runCheck } = await load(join(KIT, "check.mjs"));
-    const result = await runCheck(pkg(), { only: ["checks"], ...(browser ? { browser } : {}), port: PORT, log: () => {} });
+    const result = await runCheck(pkg(), {
+      only: ["checks"],
+      ...(browser ? { browser } : {}),
+      port: PORT,
+      log: () => {}
+    });
     expect(existsSync(join(dir, "ran"))).toBe(true);
     expect(result.steps).toEqual([{ step: "checks", exit: 0, note: "1 script(s)" }]);
   });

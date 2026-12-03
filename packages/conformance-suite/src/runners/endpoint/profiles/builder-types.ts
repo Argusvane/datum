@@ -165,7 +165,10 @@ export interface BuilderRow {
   /** A non-JSON 4xx is the web server's answer, not a defect. */
   htmlOk?: boolean;
   /** Extra check on an accepted save (the read-back must match what was judged). Returns a problem text. */
-  after?: (ctx: BuilderCtx, outcome: { observation: Observation; response: HttpResponse }) => Promise<string | undefined>;
+  after?: (
+    ctx: BuilderCtx,
+    outcome: { observation: Observation; response: HttpResponse }
+  ) => Promise<string | undefined>;
   heavy?: boolean;
   skipNote?: string;
   profiles?: BuilderHostName[];

@@ -118,10 +118,12 @@ export function unlistedJourneysOf(configuration: JourneyConfiguration | undefin
  * names it).
  */
 export function journeyLabel(journey: Journey, locale: string, sources?: TextSources): string {
-  const name = typeof journey.name === "string" ? resolveText(journey.name, addressOf.journey(journey.id, "name"), locale, sources ?? {}) : "";
+  const name =
+    typeof journey.name === "string"
+      ? resolveText(journey.name, addressOf.journey(journey.id, "name"), locale, sources ?? {})
+      : "";
   return name.trim() !== "" ? name : journey.id;
 }
-
 
 /**
  * A journey id from a name a person typed, in the component-id grammar the id must follow:
@@ -195,7 +197,10 @@ export function effectiveDefaultJourneyId(configuration: JourneyConfiguration | 
  * The block with `changes` made, every other key where it was: a changed key keeps its place,
  * a new one goes last, and one set to `undefined` goes.
  */
-function patched(configuration: JourneyConfiguration | undefined, changes: Record<string, unknown>): JourneyConfiguration {
+function patched(
+  configuration: JourneyConfiguration | undefined,
+  changes: Record<string, unknown>
+): JourneyConfiguration {
   const base: Record<string, unknown> = isRecord(configuration) ? configuration : {};
   const out: Array<[string, unknown]> = [];
   const has = (key: string): boolean => Object.prototype.hasOwnProperty.call(changes, key);
@@ -266,7 +271,11 @@ export function declaredPageCount(configuration: JourneyConfiguration | undefine
  * open designer holds pages its journey does not declare yet (a tree that cannot be written as
  * it stands); the block's own count otherwise.
  */
-function requireRoom(configuration: JourneyConfiguration | undefined, journey: Journey, pagesHeld = declaredPageCount(configuration)): void {
+function requireRoom(
+  configuration: JourneyConfiguration | undefined,
+  journey: Journey,
+  pagesHeld = declaredPageCount(configuration)
+): void {
   const limits = kernelStructureLimits();
   if (declaredJourneys(configuration).length + 1 > limits.journeys) {
     throw new Error(kernelStructureMessage("journey.tooMany", limits.journeys));
@@ -284,9 +293,13 @@ function requireNewId(configuration: JourneyConfiguration | undefined, id: strin
     throw new Error(kernelStructureMessage("journey.id.reserved", undefined, id));
   }
   if (RESERVED_JOURNEY_IDS.includes(id)) {
-    throw new Error(`"${id}" cannot be a journey id: a host names ${id === "form" ? "the whole form" : "the default journey"} by it`);
+    throw new Error(
+      `"${id}" cannot be a journey id: a host names ${id === "form" ? "the whole form" : "the default journey"} by it`
+    );
   }
-  const clash = declaredJourneys(configuration).some((entry, index) => index !== exceptIndex && declaredId(entry) === id);
+  const clash = declaredJourneys(configuration).some(
+    (entry, index) => index !== exceptIndex && declaredId(entry) === id
+  );
   if (clash) {
     throw new Error(`A journey with the id "${id}" already exists`);
   }
@@ -303,7 +316,11 @@ function requireNewId(configuration: JourneyConfiguration | undefined, id: strin
  * journey leaves `opensAs` alone. Every journey saved into a form is one a client may submit
  * through, whatever `opensAs` says.
  */
-export function addJourney(configuration: JourneyConfiguration | undefined, journey: Journey, pagesHeld?: number): JourneyConfiguration {
+export function addJourney(
+  configuration: JourneyConfiguration | undefined,
+  journey: Journey,
+  pagesHeld?: number
+): JourneyConfiguration {
   requireUsable(journey);
   requireNewId(configuration, journey.id);
   requireRoom(configuration, journey, pagesHeld);
@@ -318,7 +335,11 @@ export function addJourney(configuration: JourneyConfiguration | undefined, jour
  * The listed journey `id` replaced by `journey`, in place. `journey.id` may differ: the new id must
  * follow the grammar and be free, and the default follows it when it pointed there.
  */
-export function replaceJourney(configuration: JourneyConfiguration | undefined, id: string, journey: Journey): JourneyConfiguration {
+export function replaceJourney(
+  configuration: JourneyConfiguration | undefined,
+  id: string,
+  journey: Journey
+): JourneyConfiguration {
   const index = requireListedIndex(configuration, id);
   requireUsable(journey);
   if (journey.id !== id) {
@@ -345,7 +366,10 @@ export function removeJourney(configuration: JourneyConfiguration | undefined, i
     return patched(configuration, { journeys, defaultJourneyId: undefined, opensAs: undefined });
   }
   // Only while another listed journey remains: with none, `opensAs` means nothing (an unlisted one is no journey).
-  const openedAs = configuration?.opensAs !== "form" && effectiveDefaultJourneyId(configuration) === id && journeysOf(configuration).length > 1;
+  const openedAs =
+    configuration?.opensAs !== "form" &&
+    effectiveDefaultJourneyId(configuration) === id &&
+    journeysOf(configuration).length > 1;
   return patched(configuration, {
     journeys,
     ...(configuration?.defaultJourneyId === id ? { defaultJourneyId: undefined } : {}),
@@ -377,7 +401,10 @@ export function chooseOpensAs(configuration: JourneyConfiguration | undefined, i
 }
 
 /** What the form opens as; `undefined` removes the key, which means a journey whenever there is one. */
-export function setOpensAs(configuration: JourneyConfiguration | undefined, opensAs: JourneyOpensAs | undefined): JourneyConfiguration {
+export function setOpensAs(
+  configuration: JourneyConfiguration | undefined,
+  opensAs: JourneyOpensAs | undefined
+): JourneyConfiguration {
   return patched(configuration, { opensAs });
 }
 
@@ -414,7 +441,10 @@ export function duplicateJourney(
   };
   requireNewId(configuration, copyId);
   requireRoom(configuration, copy, pagesHeld);
-  return { configuration: patched(configuration, { journeys: [...declaredJourneys(configuration), copy] }), journey: copy };
+  return {
+    configuration: patched(configuration, { journeys: [...declaredJourneys(configuration), copy] }),
+    journey: copy
+  };
 }
 
 /**
@@ -422,7 +452,9 @@ export function duplicateJourney(
  * declared and no other key — so a form that never had journeys gains no empty block; else the
  * block as it is, unknown keys and all.
  */
-export function canonicalJourneyConfiguration(configuration: JourneyConfiguration | undefined): JourneyConfiguration | undefined {
+export function canonicalJourneyConfiguration(
+  configuration: JourneyConfiguration | undefined
+): JourneyConfiguration | undefined {
   if (!isRecord(configuration)) {
     return undefined;
   }
@@ -451,7 +483,10 @@ export interface JourneyTextField {
  * {@link journeyTranslatableTexts} lists them, so a host's catalog and the Languages workspace
  * name the same texts the same way.
  */
-export const JOURNEY_TEXT_FIELDS: { readonly journey: readonly JourneyTextField[]; readonly page: readonly JourneyTextField[] } = {
+export const JOURNEY_TEXT_FIELDS: {
+  readonly journey: readonly JourneyTextField[];
+  readonly page: readonly JourneyTextField[];
+} = {
   journey: [
     {
       id: "name",
@@ -461,8 +496,18 @@ export const JOURNEY_TEXT_FIELDS: { readonly journey: readonly JourneyTextField[
       description: "journey.designer.ui.what-the-journey-picker-and-this-builder-s-list-ca"
     },
     { id: "texts-back", propertyPath: "texts.back", label: "journey.designer.ui.back-button", section: "Wording" },
-    { id: "texts-continue", propertyPath: "texts.continue", label: "journey.designer.ui.continue-button", section: "Wording" },
-    { id: "texts-submit", propertyPath: "texts.submit", label: "journey.designer.ui.submit-button-the-last-page", section: "Wording" },
+    {
+      id: "texts-continue",
+      propertyPath: "texts.continue",
+      label: "journey.designer.ui.continue-button",
+      section: "Wording"
+    },
+    {
+      id: "texts-submit",
+      propertyPath: "texts.submit",
+      label: "journey.designer.ui.submit-button-the-last-page",
+      section: "Wording"
+    },
     {
       id: "texts-pageOf",
       propertyPath: "texts.pageOf",
@@ -470,14 +515,40 @@ export const JOURNEY_TEXT_FIELDS: { readonly journey: readonly JourneyTextField[
       section: "Wording",
       description: "journey.designer.ui.write-n-and-total-where-the-numbers-go"
     },
-    { id: "texts-checking", propertyPath: "texts.checking", label: "journey.designer.ui.while-the-server-checks", section: "Wording" },
-    { id: "texts-serverUnavailable", propertyPath: "texts.serverUnavailable", label: "journey.designer.ui.when-the-server-cannot-be-reached", section: "Wording" }
+    {
+      id: "texts-checking",
+      propertyPath: "texts.checking",
+      label: "journey.designer.ui.while-the-server-checks",
+      section: "Wording"
+    },
+    {
+      id: "texts-serverUnavailable",
+      propertyPath: "texts.serverUnavailable",
+      label: "journey.designer.ui.when-the-server-cannot-be-reached",
+      section: "Wording"
+    }
   ],
   page: [
-    { id: "title", propertyPath: "title", label: "journey.designer.ui.title", section: "Step", description: "journey.designer.ui.the-page-s-heading-blank-its-first-question-s-labe" },
+    {
+      id: "title",
+      propertyPath: "title",
+      label: "journey.designer.ui.title",
+      section: "Step",
+      description: "journey.designer.ui.the-page-s-heading-blank-its-first-question-s-labe"
+    },
     { id: "description", propertyPath: "description", label: "journey.designer.ui.description", section: "Step" },
-    { id: "texts-continue", propertyPath: "texts.continue", label: "journey.designer.ui.continue-button", section: "Wording" },
-    { id: "texts-submit", propertyPath: "texts.submit", label: "journey.designer.ui.submit-button", section: "Wording" },
+    {
+      id: "texts-continue",
+      propertyPath: "texts.continue",
+      label: "journey.designer.ui.continue-button",
+      section: "Wording"
+    },
+    {
+      id: "texts-submit",
+      propertyPath: "texts.submit",
+      label: "journey.designer.ui.submit-button",
+      section: "Wording"
+    },
     { id: "texts-back", propertyPath: "texts.back", label: "journey.designer.ui.back-button", section: "Wording" }
   ]
 };
@@ -533,7 +604,12 @@ export interface JourneyTextRow {
  * under the group `group`. A page-only node is worded under its own id, as the renderer
  * resolves it (`components › <node id> › label`).
  */
-export function journeyLabelText(node: { id: string; configuration?: unknown }, group: string, groupLabel: string, text?: BuilderTextOptions): JourneyTextRow[] {
+export function journeyLabelText(
+  node: { id: string; configuration?: unknown },
+  group: string,
+  groupLabel: string,
+  text?: BuilderTextOptions
+): JourneyTextRow[] {
   return [
     {
       componentId: group,
@@ -563,7 +639,14 @@ export function journeyTranslatableTexts(
   fieldLabel?: (componentId: string) => string
 ): JourneyTextRow[] {
   const texts: JourneyTextRow[] = [];
-  const add = (fields: readonly JourneyTextField[], owner: unknown, group: string, groupLabel: string, journeyId: string, pageId?: string): void => {
+  const add = (
+    fields: readonly JourneyTextField[],
+    owner: unknown,
+    group: string,
+    groupLabel: string,
+    journeyId: string,
+    pageId?: string
+  ): void => {
     for (const field of fields) {
       texts.push({
         componentId: group,
@@ -579,9 +662,20 @@ export function journeyTranslatableTexts(
   for (const journey of journeys) {
     const name = journeyLabel(journey, locale, sources);
     const group = `journey.${journey.id}`;
-    add(JOURNEY_TEXT_FIELDS.journey, journey, group, builderText("journey.designer.grid.journey", { name }, text), journey.id);
+    add(
+      JOURNEY_TEXT_FIELDS.journey,
+      journey,
+      group,
+      builderText("journey.designer.grid.journey", { name }, text),
+      journey.id
+    );
     journey.pages.forEach((page, index) => {
-      const title = resolveText(defaultOf(page.title), addressOf.journeyPage(journey.id, page.id, "title"), locale, sources ?? {});
+      const title = resolveText(
+        defaultOf(page.title),
+        addressOf.journeyPage(journey.id, page.id, "title"),
+        locale,
+        sources ?? {}
+      );
       const shown = title.trim() !== "" ? title : page.id;
       const pageGroup = `${group}.${page.id}`;
       const pageLabel = builderText("journey.designer.grid.page", { name, number: index + 1, title: shown }, text);
@@ -595,7 +689,11 @@ export function journeyTranslatableTexts(
           componentId: pageGroup,
           componentLabel: pageLabel,
           propertyPath: `${REVIEW_LABELS_PATH}.${componentId}`,
-          label: builderText("journey.designer.grid.reviewRow", { field: fieldLabel?.(componentId) ?? componentId }, text),
+          label: builderText(
+            "journey.designer.grid.reviewRow",
+            { field: fieldLabel?.(componentId) ?? componentId },
+            text
+          ),
           section: "Wording",
           default: defaultOf((labels as Record<string, unknown>)[componentId]),
           // Built from the parts, not split from the property path: a component id is one segment whatever it holds.

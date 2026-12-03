@@ -1,9 +1,5 @@
 import type { ComponentNode } from "../../core/schema/types.js";
-import {
-  AddComponentCommand,
-  MoveComponentCommand,
-  TreeEditor
-} from "../tree-editor/tree-editor.js";
+import { AddComponentCommand, MoveComponentCommand, TreeEditor } from "../tree-editor/tree-editor.js";
 import type { ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
 
 export const BUILDER_DRAG_MIME_TYPE = "application/x-datum-builder-drag";
@@ -78,7 +74,12 @@ export function deserializeDragPayload(raw: string): BuilderDragPayload | undefi
   }
   try {
     const parsed = JSON.parse(raw) as Partial<BuilderDragPayload> | null;
-    if (parsed !== null && typeof parsed === "object" && parsed.kind === "existing-component" && typeof parsed.componentId === "string") {
+    if (
+      parsed !== null &&
+      typeof parsed === "object" &&
+      parsed.kind === "existing-component" &&
+      typeof parsed.componentId === "string"
+    ) {
       return {
         kind: parsed.kind,
         componentId: parsed.componentId,
@@ -120,10 +121,7 @@ export function dropEffectForPayload(payload: BuilderDragPayload): "copy" | "mov
   return payload.kind === "template-component" ? "copy" : "move";
 }
 
-export function writeDragPayload(
-  dataTransfer: DataTransferLike,
-  payload: BuilderDragPayload
-): void {
+export function writeDragPayload(dataTransfer: DataTransferLike, payload: BuilderDragPayload): void {
   dataTransfer.effectAllowed = dropEffectForPayload(payload);
   dataTransfer.setData(BUILDER_DRAG_MIME_TYPE, serializeDragPayload(payload));
 }
@@ -132,10 +130,7 @@ export function readDragPayload(dataTransfer: DataTransferLike): BuilderDragPayl
   return deserializeDragPayload(dataTransfer.getData(BUILDER_DRAG_MIME_TYPE));
 }
 
-export function toDropIntent(
-  payload: BuilderDragPayload,
-  target: DropLocation
-): BuilderDropIntent {
+export function toDropIntent(payload: BuilderDragPayload, target: DropLocation): BuilderDropIntent {
   if (payload.kind === "existing-component") {
     return {
       kind: "move-existing",

@@ -14,7 +14,13 @@ import type { FormTestProblemCode } from "../../core/form-tests/form-test-types.
 import type { JourneyDiagnostic } from "../../core/journey/journey-diagnostics.js";
 import type { CollectionBinding } from "../../core/schema/collection.js";
 import type { InlineOption } from "../../core/schema/inline-options.js";
-import type { BuilderLocaleOption, BuilderNote, BuilderProblem, BuilderRenameNote, FormIdentity } from "../../builder/controller/builder-controller.js";
+import type {
+  BuilderLocaleOption,
+  BuilderNote,
+  BuilderProblem,
+  BuilderRenameNote,
+  FormIdentity
+} from "../../builder/controller/builder-controller.js";
 import type { TrySubmissionSettings } from "../../builder/controller/try-submission.js";
 import type { Dependent } from "../../builder/controller/dependents.js";
 import type { InspectorControl } from "../../builder/property-editor/inspector-model.js";
@@ -23,7 +29,15 @@ import type { BuilderWorkspace } from "../../builder/web-component/default-build
 import type { PdfLayoutFinding } from "../../builder/pdf-designer/layout-conditions.js";
 import type { AgentOk } from "../tool-types.js";
 
-export type { BuilderFeature, BuilderWorkspace, CollectionBinding, Dependent, InlineOption, JourneyDiagnostic, PdfLayoutFinding };
+export type {
+  BuilderFeature,
+  BuilderWorkspace,
+  CollectionBinding,
+  Dependent,
+  InlineOption,
+  JourneyDiagnostic,
+  PdfLayoutFinding
+};
 
 /** What a tool body returns: the result's own fields, the envelope's stamps left to the registrar. */
 export type ToolFields<T> = Omit<T, "ok" | "tool" | "form" | "builder" | "revision">;
@@ -183,7 +197,8 @@ export interface UndoInfo {
 }
 
 /** The areas `check_form` runs. */
-export type Area = "id" | "dataKey" | "formula" | "lint" | "structure" | "content" | "rows" | "pdf" | "journey" | "tests";
+export type Area =
+  "id" | "dataKey" | "formula" | "lint" | "structure" | "content" | "rows" | "pdf" | "journey" | "tests";
 
 export interface Finding {
   severity: "error" | "warning";
@@ -357,7 +372,15 @@ export interface AddComponentsResult extends AgentOk, WritePayload {
   allIds: string[];
   /** Input position ("0", "0.children.2", "1.slots.tab_1.0") → generated id. */
   generatedIds: Record<string, string>;
-  added: Array<{ id: string; type: string; label: string; path?: string; parentId: string; slotId: string; index: number }>;
+  added: Array<{
+    id: string;
+    type: string;
+    label: string;
+    path?: string;
+    parentId: string;
+    slotId: string;
+    index: number;
+  }>;
   lints: FormulaProblem[];
   problems: ComponentProblem[];
   next: string[];
@@ -376,7 +399,13 @@ export interface ReplaceFormResult extends AddComponentsResult {
 }
 
 export interface SetPropertiesResult extends AgentOk, WritePayload {
-  written: Array<{ componentId: string; propertyPath: string; target: "configuration" | "rules"; previous: unknown; value: unknown }>;
+  written: Array<{
+    componentId: string;
+    propertyPath: string;
+    target: "configuration" | "rules";
+    previous: unknown;
+    value: unknown;
+  }>;
   skipped: SetPropertiesSkipped[];
   lints: FormulaProblem[];
   problems: ComponentProblem[];
@@ -394,8 +423,18 @@ export interface SetPropertiesResult extends AgentOk, WritePayload {
  */
 export type SetPropertiesSkipped =
   | { componentId: string; propertyPath: string; problem: FormulaProblem }
-  | { componentId: string; propertyPath: string; code: "protected-setting"; details: { propertyPath: string; by: "host" | "author" } }
-  | { componentId: string; propertyPath: string; code: "bad-input"; details: { problems: Array<{ key: string; expected: string }> } };
+  | {
+      componentId: string;
+      propertyPath: string;
+      code: "protected-setting";
+      details: { propertyPath: string; by: "host" | "author" };
+    }
+  | {
+      componentId: string;
+      propertyPath: string;
+      code: "bad-input";
+      details: { problems: Array<{ key: string; expected: string }> };
+    };
 
 /** The form's identity before and after a `set_properties { target: "identity" }` write. */
 export interface IdentityChange {
@@ -437,12 +476,18 @@ export interface DuplicateComponentResult extends AgentOk, WritePayload {
 }
 
 /** `"stopped"` is the part of a `binding` change held back while the person's Stop holds. */
-export type OpenNotDoneReason = "feature-off" | "hidden" | "not-available" | "not-tryable" | "tried-answers" | "no-ui" | "stopped";
+export type OpenNotDoneReason =
+  "feature-off" | "hidden" | "not-available" | "not-tryable" | "tried-answers" | "no-ui" | "stopped";
 
 export interface OpenResult extends AgentOk {
   /** `binding`: the preview binding now shown, when the call set one (`""` for the default look). */
   shown: { componentId?: string; workspace: string; panel: string | null; trying: boolean; binding?: string };
-  notDone?: Array<{ what: "componentId" | "workspace" | "panel" | "tryIt" | "binding"; reason: OpenNotDoneReason; message: string; triedPaths?: number }>;
+  notDone?: Array<{
+    what: "componentId" | "workspace" | "panel" | "tryIt" | "binding";
+    reason: OpenNotDoneReason;
+    message: string;
+    triedPaths?: number;
+  }>;
   triedAnswersCleared?: number;
   queued?: Array<"workspace">;
 }
@@ -520,7 +565,16 @@ export interface TestFailure {
 }
 
 export interface RunTestsResult extends AgentOk {
-  summary: { total: number; passed: number; failed: number; skipped: number; error: number; invalid: number; notRun: number; durationMs: number };
+  summary: {
+    total: number;
+    passed: number;
+    failed: number;
+    skipped: number;
+    error: number;
+    invalid: number;
+    notRun: number;
+    durationMs: number;
+  };
   results: Array<{
     id?: string;
     name?: string;
@@ -662,7 +716,12 @@ export interface TryItResult extends AgentOk, FoldedResult<TryItAction> {
     /** `null` with the try-it feature off. */
     trySubmission: TrySubmissionSettings | null;
     /** At most 100; `usedBy` at most 10. */
-    sources: Array<{ sourceId: string; state: "simulated" | "host" | "missing"; usedBy: string[]; simulatedOptions?: number }>;
+    sources: Array<{
+      sourceId: string;
+      state: "simulated" | "host" | "missing";
+      usedBy: string[];
+      simulatedOptions?: number;
+    }>;
   };
   // fill, edit_rows
   written?: Array<{ path: string; value: unknown; display?: string; matched?: "label" }>;
@@ -679,7 +738,13 @@ export interface TryItResult extends AgentOk, FoldedResult<TryItAction> {
   /** The person's WebAssembly checks; never turned on by a tool. */
   serverChecks?: "off" | "on" | "failed";
   // submit
-  submitted?: { outcome: "accepted" | "invalid" | "refused" | "failed"; standIn: true; reference?: string; message?: string; readOnlyNow?: true };
+  submitted?: {
+    outcome: "accepted" | "invalid" | "refused" | "failed";
+    standIn: true;
+    reference?: string;
+    message?: string;
+    readOnlyNow?: true;
+  };
   // navigate
   moved?: boolean;
   // clear
@@ -795,7 +860,12 @@ export interface DocumentsResult extends AgentOk, Partial<WritePayload>, FoldedR
   /** map_fields. */
   mapped?: number;
   /** create_form_fields. */
-  formFields?: { added: string[]; mapped: number; matched: number; skipped: Array<{ pdfField: string; reason: string }> };
+  formFields?: {
+    added: string[];
+    mapped: number;
+    matched: number;
+    skipped: Array<{ pdfField: string; reason: string }>;
+  };
   preview?: DocumentsPreview;
   /** map_fields, create_form_fields, a rename a built designer recorded. */
   elsewhere?: ElsewhereSteps;
@@ -810,7 +880,12 @@ export interface RemovePartResult extends AgentOk, WritePayload {
   id: string;
   name?: string;
   changed: true;
-  language?: { translationsRemoved: number; newDefault?: string; nowSingleLanguage?: true; notReached?: Array<"journeys" | "pdf"> };
+  language?: {
+    translationsRemoved: number;
+    newDefault?: string;
+    nowSingleLanguage?: true;
+    notReached?: Array<"journeys" | "pdf">;
+  };
   journey?: { pages: number; opensAs: "journey" | "form"; newDefault?: string };
   layout?: { layoutsLeft: number; newDefault?: string };
   /** language: one `history` undo; journey / layout: `restore_removed`, Undo all or the notice's Restore while the page stays open. */

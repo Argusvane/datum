@@ -10,7 +10,11 @@ import {
 import type { FormTranslations } from "../../form-engine/core/localization/translations.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { kernelFormTestOpCatalogs, kernelFormTestOpMessage, runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
+import {
+  kernelFormTestOpCatalogs,
+  kernelFormTestOpMessage,
+  runKernel
+} from "../../form-engine/validation/wasm/portable-kernel.js";
 
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
@@ -95,7 +99,9 @@ describe("cross-runtime deterministic parity", () => {
 });
 
 describe("the browser validator and the kernel word a message from the definition's map alike", () => {
-  const intake = JSON.parse(readFileSync(new URL("../fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+  const intake = JSON.parse(
+    readFileSync(new URL("../fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+  ) as FormDefinition;
   const translations = intake.translations as FormTranslations;
 
   /** The browser's wording: the field's catalog over its containers' over the form's, each worded for `locale` through the map. */
@@ -103,7 +109,14 @@ describe("the browser validator and the kernel word a message from the definitio
     const sources = { translations };
     let found: ValidationMessageCatalog | undefined;
     const walk = (node: ComponentNode, inherited: ValidationMessageCatalog | undefined): void => {
-      const layered = layerValidationMessages(readValidationMessages(node.configuration, { ownerId: node === intake.root ? undefined : node.id, locale, sources }), inherited);
+      const layered = layerValidationMessages(
+        readValidationMessages(node.configuration, {
+          ownerId: node === intake.root ? undefined : node.id,
+          locale,
+          sources
+        }),
+        inherited
+      );
       if (node.id === id) {
         found = layered;
       }
@@ -125,12 +138,21 @@ describe("the browser validator and the kernel word a message from the definitio
   ] as const) {
     it(`required on fullName in ${locale}`, async () => {
       const stage = createFieldConstraintsStage(intake.root);
-      const browserErrors = (await stage.validate({ formId: intake.id, values: {}, locale })).errors.filter((error) => error.componentId === "fullName");
-      const kernelErrors = runKernel({ formId: intake.id, form: intake.root, values: {}, locale, translations }, []).errors.filter((error) => error.componentId === "fullName");
+      const browserErrors = (await stage.validate({ formId: intake.id, values: {}, locale })).errors.filter(
+        (error) => error.componentId === "fullName"
+      );
+      const kernelErrors = runKernel(
+        { formId: intake.id, form: intake.root, values: {}, locale, translations },
+        []
+      ).errors.filter((error) => error.componentId === "fullName");
       expect(browserErrors.map((error) => error.code)).toEqual(["required"]);
       expect(kernelErrors.map((error) => error.code)).toEqual(["required"]);
       const browserWords = resolveValidationMessage(browserErrors[0]!, browserCatalog("fullName", locale), locale);
-      const kernelWords = kernelFormTestOpMessage(kernelErrors[0]! as never, kernelFormTestOpCatalogs(intake.root, locale, translations).fullName, locale);
+      const kernelWords = kernelFormTestOpMessage(
+        kernelErrors[0]! as never,
+        kernelFormTestOpCatalogs(intake.root, locale, translations).fullName,
+        locale
+      );
       expect(kernelWords).toBe(browserWords);
       expect(kernelWords).toBe(expected);
     });
@@ -145,8 +167,13 @@ describe("the browser validator and the kernel word a message from the definitio
     it(`a pattern's parameters.message on newsletterEmail in ${locale}`, async () => {
       const values = { fullName: "x", newsletterEmail: "nope" };
       const stage = createFieldConstraintsStage(intake.root);
-      const browserErrors = (await stage.validate({ formId: intake.id, values, locale, translations } as never)).errors.filter((error) => error.componentId === "newsletterEmail");
-      const kernelErrors = runKernel({ formId: intake.id, form: intake.root, values, locale, translations }, []).errors.filter((error) => error.componentId === "newsletterEmail");
+      const browserErrors = (
+        await stage.validate({ formId: intake.id, values, locale, translations } as never)
+      ).errors.filter((error) => error.componentId === "newsletterEmail");
+      const kernelErrors = runKernel(
+        { formId: intake.id, form: intake.root, values, locale, translations },
+        []
+      ).errors.filter((error) => error.componentId === "newsletterEmail");
       expect(browserErrors.map((error) => error.code)).toEqual(["pattern"]);
       expect(kernelErrors.map((error) => error.code)).toEqual(["pattern"]);
       expect(kernelErrors[0]?.parameters?.message).toBe(expected);

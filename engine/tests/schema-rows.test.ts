@@ -29,7 +29,13 @@ function form(): ComponentNode {
                 id: "applicant",
                 type: "step",
                 configuration: { label: "Applicant" },
-                children: { content: [text("name", "Full name", { configuration: { label: "Full name", required: true, maxLength: 120, minLength: 2 } })] }
+                children: {
+                  content: [
+                    text("name", "Full name", {
+                      configuration: { label: "Full name", required: true, maxLength: 120, minLength: 2 }
+                    })
+                  ]
+                }
               },
               {
                 id: "business",
@@ -83,7 +89,9 @@ describe("buildSchemaTable", () => {
 
   it("marks answers a rule shows and answers worked out", () => {
     const rows = buildSchemaTable(form()).rows;
-    expect(rows.find((row) => row.componentId === "agent")!.badges.map((badge) => badge.text)).toEqual(["Shown by a rule"]);
+    expect(rows.find((row) => row.componentId === "agent")!.badges.map((badge) => badge.text)).toEqual([
+      "Shown by a rule"
+    ]);
     const fee = rows.find((row) => row.componentId === "fee")!;
     expect(fee.required).toBe("calculated");
     expect(fee.badges.map((badge) => badge.kind)).toEqual(["calculated"]);
@@ -144,7 +152,13 @@ describe("buildSchemaTable", () => {
           {
             id: "services",
             type: "checkboxes",
-            configuration: { label: "Services", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }
+            configuration: {
+              label: "Services",
+              options: [
+                { value: "a", label: "A" },
+                { value: "b", label: "B" }
+              ]
+            }
           }
         ]
       }
@@ -167,7 +181,13 @@ describe("buildSchemaTable", () => {
           {
             id: "tags",
             type: "multiselect",
-            configuration: { label: "Tags", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }
+            configuration: {
+              label: "Tags",
+              options: [
+                { value: "a", label: "A" },
+                { value: "b", label: "B" }
+              ]
+            }
           },
           { id: "docs", type: "file", configuration: { label: "Documents", multiple: true } },
           text("name", "Name")

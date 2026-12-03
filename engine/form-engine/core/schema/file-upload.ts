@@ -81,9 +81,7 @@ export function isFileAttachment(value: unknown): value is FileAttachment {
 
 export function isBase64FileAttachment(value: unknown): value is Base64FileAttachment {
   return (
-    isFileAttachment(value) &&
-    value.storage === "base64" &&
-    typeof (value as { data?: unknown }).data === "string"
+    isFileAttachment(value) && value.storage === "base64" && typeof (value as { data?: unknown }).data === "string"
   );
 }
 
@@ -180,10 +178,7 @@ export function readFileUploadConfiguration(configuration: unknown): FileUploadC
  * name, a `type/*` token the start of the MIME type, and a full MIME token the type exactly —
  * the same reading browsers give the attribute. No tokens admits everything.
  */
-export function matchesAccept(
-  file: Pick<FileAttachment, "name" | "type">,
-  accept: readonly string[]
-): boolean {
+export function matchesAccept(file: Pick<FileAttachment, "name" | "type">, accept: readonly string[]): boolean {
   if (accept.length === 0) {
     return true;
   }
@@ -226,7 +221,10 @@ const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 const BASE64_CODES: number[] = Array.from(BASE64_ALPHABET, (char) => char.charCodeAt(0));
 
 /** Every pair of sextets as its two characters: two lookups per three bytes, no string made per call. */
-const BASE64_PAIRS: string[] = Array.from({ length: 4096 }, (_, n) => BASE64_ALPHABET[n >> 6]! + BASE64_ALPHABET[n & 63]!);
+const BASE64_PAIRS: string[] = Array.from(
+  { length: 4096 },
+  (_, n) => BASE64_ALPHABET[n >> 6]! + BASE64_ALPHABET[n & 63]!
+);
 
 /** Pairs joined at a time: 3 KiB of input to a 4 KiB flat string. */
 const BASE64_CHUNK_PAIRS = 2048;

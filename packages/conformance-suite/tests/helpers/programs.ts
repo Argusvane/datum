@@ -28,17 +28,32 @@ function mustReplace(text: string, pattern: RegExp | string, replacement: string
  * entry points non-writable and non-configurable (`__datum_publish`), so the function is swapped before it is published.
  */
 export function yesManProgramText(): string {
-  return mustReplace(builtProgramText(), "var __datum_run = function (serializedContext) {", "var __datum_run = function () { return '{\"errors\":[]}'; };\n  var __datum_run_real = function (serializedContext) {", "yes-man entry point");
+  return mustReplace(
+    builtProgramText(),
+    "var __datum_run = function (serializedContext) {",
+    "var __datum_run = function () { return '{\"errors\":[]}'; };\n  var __datum_run_real = function (serializedContext) {",
+    "yes-man entry point"
+  );
 }
 
 /** (2) The real program whose ABI answer says 0.9.0: a stale build. */
 export function staleAbiProgramText(): string {
-  return mustReplace(builtProgramText(), /(function kernelInspectAbi\(\)\s*\{\s*return )"\d+\.\d+\.\d+"/, '$1"0.9.0"', "ABI rewritten to 0.9.0");
+  return mustReplace(
+    builtProgramText(),
+    /(function kernelInspectAbi\(\)\s*\{\s*return )"\d+\.\d+\.\d+"/,
+    '$1"0.9.0"',
+    "ABI rewritten to 0.9.0"
+  );
 }
 
 /** (3) The real program without its Math.random / Date hardening. */
 export function noHardeningProgramText(): string {
-  return mustReplace(builtProgramText(), /\(function \(\) \{\s*Math\.random = [\s\S]*?globalThis\.Date = ThrowingDate;\s*\}\)\(\);/, "", "hardening removed");
+  return mustReplace(
+    builtProgramText(),
+    /\(function \(\) \{\s*Math\.random = [\s\S]*?globalThis\.Date = ThrowingDate;\s*\}\)\(\);/,
+    "",
+    "hardening removed"
+  );
 }
 
 /**
@@ -49,7 +64,12 @@ export function noHardeningProgramText(): string {
 export function wrapEntryPoint(program: string, entry: "__datum_run" | "__datum_inspect", wrapper: string): string {
   const pattern = new RegExp(`__datum_publish\\("${entry}", (.*)\\);$`, "m");
   const oneLine = wrapper.replace(/\s*\n\s*/g, " ");
-  return mustReplace(program, pattern, `__datum_publish("${entry}", (${oneLine.replace(/\$/g, "$$$$")})($1));`, `${entry} wrapped`);
+  return mustReplace(
+    program,
+    pattern,
+    `__datum_publish("${entry}", (${oneLine.replace(/\$/g, "$$$$")})($1));`,
+    `${entry} wrapped`
+  );
 }
 
 /**
@@ -63,7 +83,9 @@ export function mutantProgramText(replacements: Record<string, string>): string 
   const program = builtProgramText();
   const marker = "  var __datum_cache_chars = ";
   if (!program.includes(marker)) {
-    throw new Error("mutant program: the built program no longer has the line the replacements are placed before; update mutantProgramText");
+    throw new Error(
+      "mutant program: the built program no longer has the line the replacements are placed before; update mutantProgramText"
+    );
   }
   const declarations: string[] = [];
   for (const [name, expression] of Object.entries(replacements)) {
@@ -90,15 +112,23 @@ export const MUTANTS = {
     }),
   /** Any truthy answersFree frees a source ("true", 1, "yes"), not only the boolean true. */
   truthyAnswersFree: (): string =>
-    mutantProgramText({ kernelOptionSourceFree: "function (configuration) { var data = configuration && configuration.data; return !!(data && data.answersFree); }" }),
+    mutantProgramText({
+      kernelOptionSourceFree:
+        "function (configuration) { var data = configuration && configuration.data; return !!(data && data.answersFree); }"
+    }),
   /** The 32-level component cap is gone. */
   noDepthCap: (): string => mutantProgramText({ kernelComponentTooDeep: "function () { return undefined; }" }),
   /** server-secret rules are served in the public definition. */
-  secretsServed: (): string => mutantProgramText({ kernelStripSecretRules: "function (root) { return root; }", kernelPublicDefinition: "function (definition) { return definition; }" }),
+  secretsServed: (): string =>
+    mutantProgramText({
+      kernelStripSecretRules: "function (root) { return root; }",
+      kernelPublicDefinition: "function (definition) { return definition; }"
+    }),
   /** Any component sharing a storage key stands in for a sourced choice. */
   anySharerStandsAside: (): string => mutantProgramText({ kernelOptionIsPlainText: "function () { return true; }" }),
   /** The 10,000-character cap on whole-text formula functions is gone. */
   noTextCap: (): string => mutantProgramText({ kernelTextOverCap: "function () { return false; }" }),
   /** The outcome is plain JSON, not the canonical text. */
-  plainJson: (): string => mutantProgramText({ kernelStableStringify: "function (value) { return JSON.stringify(value); }" })
+  plainJson: (): string =>
+    mutantProgramText({ kernelStableStringify: "function (value) { return JSON.stringify(value); }" })
 } as const;

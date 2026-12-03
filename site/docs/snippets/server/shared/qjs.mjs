@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { WASI } from "node:wasi";
 
 // The file is checked before it is compiled: only the release this server names may run.
-const QJS_SHA256 = "d2939e98c808e8b9f4164cd0d7b0398cbc0121ddf52862bcd92157d923e461cc";  // v0.16.2
+const QJS_SHA256 = "d2939e98c808e8b9f4164cd0d7b0398cbc0121ddf52862bcd92157d923e461cc"; // v0.16.2
 const wasm = readFileSync(new URL("qjs-wasi.wasm", import.meta.url));
 if (createHash("sha256").update(wasm).digest("hex") !== QJS_SHA256) {
   throw new Error("qjs-wasi.wasm is not the release this server names");
@@ -19,9 +19,9 @@ if (createHash("sha256").update(wasm).digest("hex") !== QJS_SHA256) {
 
 const wasi = new WASI({
   version: "preview1",
-  args: ["qjs", "--std", ...process.argv.slice(2)],  // --std: the std module, which reads stdin
+  args: ["qjs", "--std", ...process.argv.slice(2)], // --std: the std module, which reads stdin
   preopens: { "/app": "." },
-  returnOnExit: true  // qjs's exit code comes back from start() below, and becomes this process's
+  returnOnExit: true // qjs's exit code comes back from start() below, and becomes this process's
 });
 const qjs = await WebAssembly.compile(wasm);
 const instance = await WebAssembly.instantiate(qjs, wasi.getImportObject());

@@ -4,36 +4,17 @@ import type { FormError } from "../../core/errors/form-error.js";
 import type { EffectiveNodeState } from "../../core/state/effective-state.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
 import type { StepsNavigationState } from "../../core/schema/steps.js";
-import type {
-  AccessibilityOptions,
-  TextDirection
-} from "../../core/accessibility/accessibility-semantics.js";
+import type { AccessibilityOptions, TextDirection } from "../../core/accessibility/accessibility-semantics.js";
 import type { DataSourceResolver } from "./component-options.js";
 import type { RenderMode, ErrorPresentationConfiguration } from "./render-contracts.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { FormTranslations } from "../../core/localization/translations.js";
-import {
-  resolveErrorPresentationPolicy,
-  type ErrorPresentationPolicy
-} from "./render-policy.js";
-import {
-  resolveFirstErrorFocusTarget,
-  type ErrorFocusTarget
-} from "./error-accessibility.js";
+import { resolveErrorPresentationPolicy, type ErrorPresentationPolicy } from "./render-policy.js";
+import { resolveFirstErrorFocusTarget, type ErrorFocusTarget } from "./error-accessibility.js";
 import { isRtlLocale } from "../../core/localization/localized-text.js";
-import {
-  buildContainerLayouts,
-  type ContainerDescriptor,
-  type RenderModelContext
-} from "./component-model.js";
-import {
-  buildInteractiveRenderModel,
-  type InteractiveRenderModel
-} from "../react/interactive-renderer.js";
-import {
-  buildReadonlyRenderModel,
-  type ReadonlyRenderModel
-} from "../readonly/readonly-renderer.js";
+import { buildContainerLayouts, type ContainerDescriptor, type RenderModelContext } from "./component-model.js";
+import { buildInteractiveRenderModel, type InteractiveRenderModel } from "../react/interactive-renderer.js";
+import { buildReadonlyRenderModel, type ReadonlyRenderModel } from "../readonly/readonly-renderer.js";
 import type { PdfRenderModel, PdfRenderModelOptions } from "../pdf/pdf-render-model.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import type { RenderJourneyMeta } from "./journey-render.js";
@@ -261,12 +242,13 @@ function buildMeta(
   return { meta, fieldErrors };
 }
 
-export async function buildRenderOutput(
-  request: RenderOrchestratorRequest
-): Promise<RenderOutput> {
+export async function buildRenderOutput(request: RenderOrchestratorRequest): Promise<RenderOutput> {
   // A journey page shows a form field's errors on the node of its own standing for it.
   const kit = request.journeyKit ?? defaultJourneyRenderKit();
-  const errors = kit.pageErrors(request.errors ?? [], request.mode === "interactive" ? request.journey?.hosts : undefined);
+  const errors = kit.pageErrors(
+    request.errors ?? [],
+    request.mode === "interactive" ? request.journey?.hosts : undefined
+  );
   const locale = request.state.locale;
   // A caller-supplied textDirection wins; otherwise it follows the state locale.
   const accessibilityOptions: AccessibilityOptions = {
@@ -315,7 +297,10 @@ export async function buildRenderOutput(
       // a cell error no row owns): the component, the tabs and steps to open and the control
       // all come from the error that line words, so the focus never mixes two errors.
       const first = meta.errorSummary.entries[0];
-      const target = request.componentTree && firstError !== undefined ? resolveFirstErrorFocusTarget([firstError], request.componentTree) : undefined;
+      const target =
+        request.componentTree && firstError !== undefined
+          ? resolveFirstErrorFocusTarget([firstError], request.componentTree)
+          : undefined;
       if (meta.firstErrorFocus !== undefined && first !== undefined && target !== undefined) {
         meta.firstErrorFocus = { ...target, targetPath: first.targetPath, targetComponentId: first.componentId };
       }
@@ -336,12 +321,7 @@ export async function buildRenderOutput(
   }
 
   if (request.mode === "readonly") {
-    const model = await buildReadonlyRenderModel(
-      request.root,
-      request.state,
-      request.resolver,
-      modelContext
-    );
+    const model = await buildReadonlyRenderModel(request.root, request.state, request.resolver, modelContext);
     return withSummary(model);
   }
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { readFormTranslations, readFormTranslationsReport, resolveText, sourceHash } from "../form-engine/core/localization/translations.js";
+import {
+  readFormTranslations,
+  readFormTranslationsReport,
+  resolveText,
+  sourceHash
+} from "../form-engine/core/localization/translations.js";
 import type { TextAddress } from "../form-engine/core/localization/translations.js";
 
 /**
@@ -15,7 +20,10 @@ describe("what the reader dropped", () => {
   it("reports nothing for a clean map, an absent one and the empty texts that mean no translation", () => {
     expect(readFormTranslationsReport(undefined).dropped).toEqual({ count: 0, first: [] });
     expect(readFormTranslationsReport(null).dropped).toEqual({ count: 0, first: [] });
-    expect(readFormTranslationsReport({ fr: { components: { a: { label: entry("Nom") } } } }).dropped).toEqual({ count: 0, first: [] });
+    expect(readFormTranslationsReport({ fr: { components: { a: { label: entry("Nom") } } } }).dropped).toEqual({
+      count: 0,
+      first: []
+    });
     const blank = { fr: { components: { a: { label: { text: "", source: "x" }, hint: {} } }, form: {} } };
     expect(readFormTranslationsReport(blank).dropped.count).toBe(0);
   });
@@ -32,15 +40,19 @@ describe("what the reader dropped", () => {
     const { translations, dropped } = readFormTranslationsReport(map);
     expect(translations).toEqual({ fr: { components: { a: { label: entry("Nom") } } } });
     expect(dropped.count).toBe(4);
-    expect(dropped.first).toEqual([["fr", "form", "title"], ["fr", "components", "a", "hint"], ["fr", "widgets"], ["constructor"]]);
+    expect(dropped.first).toEqual([
+      ["fr", "form", "title"],
+      ["fr", "components", "a", "hint"],
+      ["fr", "widgets"],
+      ["constructor"]
+    ]);
   });
 
   it("counts a locale, a kind and an owner that hold no record, and a map that is no record", () => {
-    expect(readFormTranslationsReport({ fr: "Nom", de: { components: "x", pdf: { l: 3, ok: { title: entry("T") } } } }).dropped.first).toEqual([
-      ["fr"],
-      ["de", "components"],
-      ["de", "pdf", "l"]
-    ]);
+    expect(
+      readFormTranslationsReport({ fr: "Nom", de: { components: "x", pdf: { l: 3, ok: { title: entry("T") } } } })
+        .dropped.first
+    ).toEqual([["fr"], ["de", "components"], ["de", "pdf", "l"]]);
     expect(readFormTranslationsReport("fr").dropped).toEqual({ count: 1, first: [[]] });
     expect(readFormTranslationsReport([entry("x")]).dropped).toEqual({ count: 1, first: [[]] });
   });
@@ -64,7 +76,11 @@ describe("what the reader dropped", () => {
 
 describe("locale keys read as the form declares them", () => {
   it("renames a key that differs only in case or in _ against - to the declared spelling", () => {
-    const map = { fr_ca: { components: { a: { label: entry("Nom") } } }, ES: { components: { a: { label: entry("Nombre") } } }, de: { components: { a: { label: entry("Name") } } } };
+    const map = {
+      fr_ca: { components: { a: { label: entry("Nom") } } },
+      ES: { components: { a: { label: entry("Nombre") } } },
+      de: { components: { a: { label: entry("Name") } } }
+    };
     const read = readFormTranslations(map, ["fr-CA", "es", "en"]);
     expect(Object.keys(read ?? {})).toEqual(["fr-CA", "es", "de"]);
     expect(read?.["fr-CA"]).toEqual(map.fr_ca);
@@ -86,21 +102,32 @@ describe("locale keys read as the form declares them", () => {
     };
     const { translations, dropped } = readFormTranslationsReport(map, ["fr-CA"]);
     expect(Object.keys(translations ?? {})).toEqual(["fr-CA"]);
-    expect(translations?.["fr-CA"]).toEqual({ components: { a: { label: entry("Nom"), hint: entry("Aide") }, b: { label: entry("B") } } });
+    expect(translations?.["fr-CA"]).toEqual({
+      components: { a: { label: entry("Nom"), hint: entry("Aide") }, b: { label: entry("B") } }
+    });
     // The two texts that lost their place are reported under the key each one sat in, since saving drops them.
     expect(dropped.count).toBe(2);
-    expect(dropped.first).toEqual([["fr_CA", "components", "a", "label"], ["fr-ca", "components", "a", "label"]]);
+    expect(dropped.first).toEqual([
+      ["fr_CA", "components", "a", "label"],
+      ["fr-ca", "components", "a", "label"]
+    ]);
   });
 
   it("names the key that lost, not the one that was kept", () => {
-    const map = { "fr-CA": { components: { a: { label: entry("Nom") } } }, "fr-ca": { components: { a: { label: entry("Autre") } } } };
+    const map = {
+      "fr-CA": { components: { a: { label: entry("Nom") } } },
+      "fr-ca": { components: { a: { label: entry("Autre") } } }
+    };
     const { translations, dropped } = readFormTranslationsReport(map, ["fr-CA"]);
     expect(translations?.["fr-CA"]).toEqual({ components: { a: { label: entry("Nom") } } });
     expect(dropped.first).toEqual([["fr-ca", "components", "a", "label"]]);
   });
 
   it("keeps a merged language's kinds in the order a form's map is written in", () => {
-    const map = { fr: { components: { a: { label: entry("Nom") } } }, FR: { form: { title: entry("Titre", "Title") } } };
+    const map = {
+      fr: { components: { a: { label: entry("Nom") } } },
+      FR: { form: { title: entry("Titre", "Title") } }
+    };
     const read = readFormTranslations(map, ["fr"]);
     expect(Object.keys(read?.fr ?? {})).toEqual(["form", "components"]);
   });
@@ -112,6 +139,8 @@ describe("locale keys read as the form declares them", () => {
   });
 
   it("does not report a key it renamed", () => {
-    expect(readFormTranslationsReport({ fr_ca: { components: { a: { label: entry("Nom") } } } }, ["fr-CA"]).dropped.count).toBe(0);
+    expect(
+      readFormTranslationsReport({ fr_ca: { components: { a: { label: entry("Nom") } } } }, ["fr-CA"]).dropped.count
+    ).toBe(0);
   });
 });

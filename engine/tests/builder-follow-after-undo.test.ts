@@ -21,7 +21,12 @@ const holder = (type: string): ComponentDefinition => ({
 const DEFS: ComponentDefinition[] = [
   holder("form"),
   holder("container"),
-  { type: "text", version: "1.0.0", createDefault: () => ({ id: "text", type: "text", configuration: {} }), capabilities: standardFieldCapabilities() }
+  {
+    type: "text",
+    version: "1.0.0",
+    createDefault: () => ({ id: "text", type: "text", configuration: {} }),
+    capabilities: standardFieldCapabilities()
+  }
 ];
 
 function make(): BuilderController {
@@ -32,7 +37,12 @@ function make(): BuilderController {
     children: {
       content: [
         { id: "fullName", type: "text", configuration: {} },
-        { id: "applicant", type: "container", configuration: {}, children: { content: [{ id: "email", type: "text", configuration: {} }] } }
+        {
+          id: "applicant",
+          type: "container",
+          configuration: {},
+          children: { content: [{ id: "email", type: "text", configuration: {} }] }
+        }
       ]
     }
   };
@@ -42,7 +52,10 @@ function make(): BuilderController {
 }
 
 const scenario = (ctrl: BuilderController): string | undefined => ctrl.tests()?.scenarios[0]?.source;
-const rewrite = (ctrl: BuilderController, to: string): (() => void) => () => ctrl.setTests({ scenarios: [{ id: "test-1", source: `test "one"\n  set ${to} = "Ada"\n` }] });
+const rewrite =
+  (ctrl: BuilderController, to: string): (() => void) =>
+  () =>
+    ctrl.setTests({ scenarios: [{ id: "test-1", source: `test "one"\n  set ${to} = "Ada"\n` }] });
 
 describe("a follow-up that lands after its step was undone", () => {
   it("of a rename: is dropped, keeps the Redo, and joins the step once a Redo makes it again", () => {
@@ -102,7 +115,9 @@ describe("a follow-up that lands after its step was undone", () => {
     expect(redone.dataMoved).toEqual(moves);
     expect(redone.renameStepped).toBeUndefined();
     expect(
-      ctrl.followRename(redone.dataMoved![0]!, () => ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set contact.email = "a@b.c"\n' }] }))
+      ctrl.followRename(redone.dataMoved![0]!, () =>
+        ctrl.setTests({ scenarios: [{ id: "test-1", source: 'test "one"\n  set contact.email = "a@b.c"\n' }] })
+      )
     ).toBe(true);
     ctrl.undo();
     expect(scenario(ctrl)).toContain("set applicant.email =");

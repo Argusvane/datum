@@ -69,7 +69,9 @@ describe("loadAgent", () => {
       (reason: unknown) => reason
     );
     expect(error).toBeInstanceOf(ChunkLoadError);
-    expect((error as ChunkLoadError).message).toContain("The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded");
+    expect((error as ChunkLoadError).message).toContain(
+      "The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded"
+    );
     expect(causeChain((error as ChunkLoadError).cause)).toContain("agent chunk gone");
     expect(loadedAgent()).toBeUndefined();
     expect(chunk.asked).toBe(1);
@@ -117,7 +119,9 @@ describe("loadBuilderAgent", () => {
       (reason: unknown) => reason
     );
     expect(error).toBeInstanceOf(ChunkLoadError);
-    expect((error as ChunkLoadError).message).toContain("The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded");
+    expect((error as ChunkLoadError).message).toContain(
+      "The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded"
+    );
     expect(causeChain((error as ChunkLoadError).cause)).toContain("builder agent chunk gone");
     expect(loadedBuilderAgent()).toBeUndefined();
     expect(chunk.builderAsked).toBe(1);

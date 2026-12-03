@@ -8,7 +8,12 @@ import {
   PDF_TEMPLATE_COMPONENT_TYPE as TYPE_FROM_DESIGNER_MODULE,
   type PdfTemplateText
 } from "../form-engine/render/pdf/pdf-template-components.js";
-import { PDF_AREA_COMPONENT_TYPE, PDF_TEMPLATE_AREAS_SLOT, PDF_TEMPLATE_COMPONENT_TYPE, PDF_WIDGET_COMPONENT_TYPE } from "../form-engine/render/pdf/pdf-template-constants.js";
+import {
+  PDF_AREA_COMPONENT_TYPE,
+  PDF_TEMPLATE_AREAS_SLOT,
+  PDF_TEMPLATE_COMPONENT_TYPE,
+  PDF_WIDGET_COMPONENT_TYPE
+} from "../form-engine/render/pdf/pdf-template-constants.js";
 import { PDF_TEMPLATE_ROOT_TYPE } from "../form-engine/builder/pdf-designer/layout-conditions.js";
 import type { PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
@@ -30,10 +35,18 @@ const FR: PdfTemplateText = (key, params) => {
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (params && name in params ? String(params[name]) : whole));
 };
 
-const rootOf = (texts?: PdfTemplateText) => pdfTemplateComponentDefinitions({ signatureFields: [], ...(texts ? { texts } : {}) }).find((definition) => definition.type === PDF_TEMPLATE_COMPONENT_TYPE);
-const widgetOf = (texts?: PdfTemplateText) => pdfTemplateComponentDefinitions({ ...(texts ? { texts } : {}) }).find((definition) => definition.type === PDF_WIDGET_COMPONENT_TYPE);
-const fieldOf = (root: ReturnType<typeof rootOf>, id: string) => root?.propertyEditor?.fields?.find((field) => field.id === id);
-const sectionOf = (root: ReturnType<typeof rootOf>, id: string) => root?.propertyEditor?.sections?.find((section) => section.id === id);
+const rootOf = (texts?: PdfTemplateText) =>
+  pdfTemplateComponentDefinitions({ signatureFields: [], ...(texts ? { texts } : {}) }).find(
+    (definition) => definition.type === PDF_TEMPLATE_COMPONENT_TYPE
+  );
+const widgetOf = (texts?: PdfTemplateText) =>
+  pdfTemplateComponentDefinitions({ ...(texts ? { texts } : {}) }).find(
+    (definition) => definition.type === PDF_WIDGET_COMPONENT_TYPE
+  );
+const fieldOf = (root: ReturnType<typeof rootOf>, id: string) =>
+  root?.propertyEditor?.fields?.find((field) => field.id === id);
+const sectionOf = (root: ReturnType<typeof rootOf>, id: string) =>
+  root?.propertyEditor?.sections?.find((section) => section.id === id);
 
 describe("the populated-form root's labels", () => {
   it("keeps the constants in the leaf module, re-exported from the designer's table", () => {
@@ -78,7 +91,9 @@ describe("the populated-form root's labels", () => {
     expect(sectionOf(widgetOf(FR), "mapping")?.title).toBe("Mapping");
     expect(fieldOf(widgetOf(FR), "source-value")?.label).toBe("Fixed value");
     expect(fieldOf(widgetOf(), "source-kind")?.label).toBe("Filled from");
-    const area = pdfTemplateComponentDefinitions({ texts: FR }).find((definition) => definition.type === PDF_AREA_COMPONENT_TYPE);
+    const area = pdfTemplateComponentDefinitions({ texts: FR }).find(
+      (definition) => definition.type === PDF_AREA_COMPONENT_TYPE
+    );
     expect(fieldOf(area, "rect-x")?.label).toBe("X (pt)");
     expect(fieldOf(area, "label")?.label).toBe("Name");
   });
@@ -98,11 +113,15 @@ describe("the template designer passes the host's catalog to the root", () => {
     configuration: { title: "Sample" },
     children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
   };
-  const host: BuilderTextCatalog = { fr: { "pdfTemplate.name": "Nom de la mise en page (hôte)", "pdfTemplate.pdfa.3b": "PDF/A-3b (hôte)" } };
+  const host: BuilderTextCatalog = {
+    fr: { "pdfTemplate.name": "Nom de la mise en page (hôte)", "pdfTemplate.pdfa.3b": "PDF/A-3b (hôte)" }
+  };
 
   it("reads the root's labels from the designer's locale and catalog, English without them", () => {
     const rootIn = (options: { locale?: string; textCatalog?: BuilderTextCatalog }) =>
-      createPdfTemplateDesigner({ layout, formRoot, ...options }).builderOptions.componentDefinitions?.find((definition) => definition.type === PDF_TEMPLATE_COMPONENT_TYPE);
+      createPdfTemplateDesigner({ layout, formRoot, ...options }).builderOptions.componentDefinitions?.find(
+        (definition) => definition.type === PDF_TEMPLATE_COMPONENT_TYPE
+      );
 
     const french = rootIn({ locale: "fr", textCatalog: host });
     expect(fieldOf(french, "name")?.label).toBe("Nom de la mise en page (hôte)");
@@ -111,6 +130,8 @@ describe("the template designer passes the host's catalog to the root", () => {
 
     const english = rootIn({ textCatalog: host });
     expect(fieldOf(english, "name")?.label).toBe("Layout name");
-    expect(fieldOf(english, "pdfa")?.choices?.find((choice) => choice.value === "3b")?.label).toBe("PDF/A-3b (attachments allowed)");
+    expect(fieldOf(english, "pdfa")?.choices?.find((choice) => choice.value === "3b")?.label).toBe(
+      "PDF/A-3b (attachments allowed)"
+    );
   });
 });

@@ -18,7 +18,13 @@ import {
   type QuickJsExecutionErrorCode
 } from "./program-host.js";
 import { HEAP_RECYCLE_BYTES, SandboxRecycler } from "./heap-recycle.js";
-import { FREEZE_INTRINSICS_SNIPPET, SANDBOX_ENTRY_POINTS, SANDBOX_PREPARED_CHARS, buildSandboxProgram, toSourcePlugin } from "./sandbox-program.js";
+import {
+  FREEZE_INTRINSICS_SNIPPET,
+  SANDBOX_ENTRY_POINTS,
+  SANDBOX_PREPARED_CHARS,
+  buildSandboxProgram,
+  toSourcePlugin
+} from "./sandbox-program.js";
 
 export { QuickJsExecutionError, type QuickJsExecutionErrorCode } from "./program-host.js";
 
@@ -142,10 +148,7 @@ export class QuickJsWasmHostAdapter implements WasmHostAdapter {
     this.freezeIntrinsics = options.freezeIntrinsics !== false;
   }
 
-  public async instantiate(
-    plugins: readonly WasmPluginModule[],
-    abi: WasmAbi
-  ): Promise<WasmValidatorInstance> {
+  public async instantiate(plugins: readonly WasmPluginModule[], abi: WasmAbi): Promise<WasmValidatorInstance> {
     const first = await this.instantiateSandbox(plugins);
     if (this.program !== undefined && this.checkProgramAbi) {
       // A program handed in as text may be a file left over from an older build: it answers for
@@ -194,7 +197,10 @@ export class QuickJsWasmHostAdapter implements WasmHostAdapter {
    * `preparedCache: false` sizes the program's prepared-definition cache to nothing, since a
    * sandbox that serves one call never sees a definition twice.
    */
-  public async instantiateSandbox(plugins: readonly WasmPluginModule[], options: { ownModule?: boolean; preparedCache?: boolean } = {}): Promise<SandboxInstance> {
+  public async instantiateSandbox(
+    plugins: readonly WasmPluginModule[],
+    options: { ownModule?: boolean; preparedCache?: boolean } = {}
+  ): Promise<SandboxInstance> {
     // The sandbox program carries its own hardening; the host's prelude would only repeat it.
     // Startup runs under its own budget; the per-run budget takes over once the sandbox is
     // ready (the host reads its limits on every evaluation, so the swap is one assignment).
@@ -212,7 +218,10 @@ export class QuickJsWasmHostAdapter implements WasmHostAdapter {
       // it keeps by the limit this host was given (a prepared definition is about seven times its
       // key in memory), so a small limit gets a small cache, never an out-of-memory run. The program
       // reads the number once as it starts (the cache is no global).
-      const cacheChars = options.preparedCache === false ? "0" : String(Math.min(SANDBOX_PREPARED_CHARS, Math.floor(this.memoryLimitBytes / 16)));
+      const cacheChars =
+        options.preparedCache === false
+          ? "0"
+          : String(Math.min(SANDBOX_PREPARED_CHARS, Math.floor(this.memoryLimitBytes / 16)));
       host.evaluate(`globalThis.__datum_cache_chars = ${cacheChars};`, "sandbox-cache-bound");
       host.evaluate(this.program ?? buildSandboxProgram(), "sandbox-program");
       // The entry points are taken hold of now, before the freeze and any plugin, and called by
@@ -326,7 +335,11 @@ export class QuickJsWasmHostAdapter implements WasmHostAdapter {
     try {
       sandbox.host.limits.maxEvalMs = this.maxStartupMs;
       const answer = JSON.parse(
-        sandbox.host.call("__datum_inspect", JSON.stringify({ abi: this.abiVersion, op: "inspect", definition }), Infinity)
+        sandbox.host.call(
+          "__datum_inspect",
+          JSON.stringify({ abi: this.abiVersion, op: "inspect", definition }),
+          Infinity
+        )
       ) as { ok?: boolean; rules?: { reads?: unknown[] }[] };
       if (answer.ok === true && Array.isArray(answer.rules)) {
         let reads = 0;
@@ -489,7 +502,10 @@ export class DefinitionBudgets {
     // runs on the base budget and the next one asks again.
     let answered = false;
     try {
-      const answer = JSON.parse(await ask(JSON.stringify({ abi: this.abiVersion, op: "inspect", definition }))) as { ok?: boolean; rules?: { reads?: unknown[] }[] };
+      const answer = JSON.parse(await ask(JSON.stringify({ abi: this.abiVersion, op: "inspect", definition }))) as {
+        ok?: boolean;
+        rules?: { reads?: unknown[] }[];
+      };
       if (answer.ok === true && Array.isArray(answer.rules)) {
         let reads = 0;
         for (const rule of answer.rules) {
@@ -539,7 +555,10 @@ export function hashedKey(text: string): string {
  * kilobyte of it on top of the budget the definition was given, at most {@link SCALED_CAP_MS}.
  */
 export function withRequestSize(definitionBudget: number, serializedContext: string): number {
-  return Math.min(SCALED_CAP_MS, definitionBudget + SCALED_MS_PER_REQUEST_KB * Math.floor(serializedContext.length / 1024));
+  return Math.min(
+    SCALED_CAP_MS,
+    definitionBudget + SCALED_MS_PER_REQUEST_KB * Math.floor(serializedContext.length / 1024)
+  );
 }
 
 /**
@@ -578,12 +597,24 @@ export function proveProgramAbi(answer: () => string, abiVersion: string): void 
     if (error instanceof QuickJsExecutionError && error.code === "interrupted") {
       throw error;
     }
-    throw new QuickJsExecutionError("abi_mismatch", `The sandbox program did not answer the ABI ${abiVersion} probe: ${error instanceof Error ? error.message : String(error)}`);
+    throw new QuickJsExecutionError(
+      "abi_mismatch",
+      `The sandbox program did not answer the ABI ${abiVersion} probe: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
-  const record = parsed !== null && typeof parsed === "object" ? (parsed as { ok?: unknown; error?: { code?: unknown; message?: unknown } }) : undefined;
+  const record =
+    parsed !== null && typeof parsed === "object"
+      ? (parsed as { ok?: unknown; error?: { code?: unknown; message?: unknown } })
+      : undefined;
   if (record?.ok !== true) {
-    const said = typeof record?.error?.code === "string" ? `${record.error.code}${typeof record.error.message === "string" ? `: ${record.error.message}` : ""}` : "an answer of another shape";
-    throw new QuickJsExecutionError("abi_mismatch", `The sandbox program does not speak ABI ${abiVersion} (${said}); rebuild it`);
+    const said =
+      typeof record?.error?.code === "string"
+        ? `${record.error.code}${typeof record.error.message === "string" ? `: ${record.error.message}` : ""}`
+        : "an answer of another shape";
+    throw new QuickJsExecutionError(
+      "abi_mismatch",
+      `The sandbox program does not speak ABI ${abiVersion} (${said}); rebuild it`
+    );
   }
 }
 

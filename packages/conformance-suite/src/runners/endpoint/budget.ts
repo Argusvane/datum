@@ -67,7 +67,12 @@ export class Budget {
    */
   public async onTooManyRequests(retryAfterSeconds: number | undefined, status = 429): Promise<true> {
     this.answers429 += 1;
-    if (!this.waitedOnce && retryAfterSeconds !== undefined && retryAfterSeconds >= 0 && retryAfterSeconds <= MAX_RETRY_AFTER_SECONDS) {
+    if (
+      !this.waitedOnce &&
+      retryAfterSeconds !== undefined &&
+      retryAfterSeconds >= 0 &&
+      retryAfterSeconds <= MAX_RETRY_AFTER_SECONDS
+    ) {
       this.waitedOnce = true;
       await this.sleepFn(retryAfterSeconds * 1000);
       return true;

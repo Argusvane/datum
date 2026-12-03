@@ -20,7 +20,12 @@ import { FORM_TESTS_CLOCK_FIXTURE, FORM_TESTS_FIXTURE } from "../form-tests/fixt
 // scaffolds on the browser's runtime where the form lets them pass.
 
 const SIGNATURES = formulaFunctionSignatures();
-const LAYOUT_ROOT = { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } };
+const LAYOUT_ROOT = {
+  id: "document",
+  type: "pdf-document",
+  configuration: {},
+  children: { body: [], header: [], footer: [] }
+};
 
 const OPTIONS = [{ value: "bronze" }, { value: "silver" }, { value: "gold" }];
 
@@ -42,23 +47,63 @@ const SCAFFOLD_FORM = {
           id: "needed",
           type: "text",
           configuration: { label: "Needed" },
-          rules: { requiredWhen: "flag = true", enabledWhen: "flag = true", readonlyWhen: "flag = true", validWhen: 'needed != "bad"' }
+          rules: {
+            requiredWhen: "flag = true",
+            enabledWhen: "flag = true",
+            readonlyWhen: "flag = true",
+            validWhen: 'needed != "bad"'
+          }
         },
         { id: "count", type: "number", configuration: { label: "Count" } },
         { id: "total", type: "number", configuration: { label: "Total" }, rules: { value: "count + 1" } },
         { id: "constant", type: "number", configuration: { label: "Constant" }, rules: { value: "7" } },
         { id: "tier", type: "select", configuration: { label: "Tier", options: OPTIONS } },
-        { id: "perk", type: "text", configuration: { label: "Perk" }, rules: { visibleWhen: 'tier in ("silver", "gold")' } },
-        { id: "plain", type: "text", configuration: { label: "Plain" }, rules: { visibleWhen: 'tier != "bronze" and tier != "silver"' } },
+        {
+          id: "perk",
+          type: "text",
+          configuration: { label: "Perk" },
+          rules: { visibleWhen: 'tier in ("silver", "gold")' }
+        },
+        {
+          id: "plain",
+          type: "text",
+          configuration: { label: "Plain" },
+          rules: { visibleWhen: 'tier != "bronze" and tier != "silver"' }
+        },
         { id: "score", type: "number", configuration: { label: "Score" } },
-        { id: "bonus", type: "text", configuration: { label: "Bonus" }, rules: { visibleWhen: "score between 3 and 5" } },
+        {
+          id: "bonus",
+          type: "text",
+          configuration: { label: "Bonus" },
+          rules: { visibleWhen: "score between 3 and 5" }
+        },
         { id: "big", type: "text", configuration: { label: "Big" }, rules: { visibleWhen: "score > 10" } },
         { id: "small", type: "text", configuration: { label: "Small" }, rules: { visibleWhen: "10 > score" } },
-        { id: "both", type: "text", configuration: { label: "Both" }, rules: { visibleWhen: "flag = true and score >= 1" } },
-        { id: "either", type: "text", configuration: { label: "Either" }, rules: { visibleWhen: "flag = true or score >= 1" } },
+        {
+          id: "both",
+          type: "text",
+          configuration: { label: "Both" },
+          rules: { visibleWhen: "flag = true and score >= 1" }
+        },
+        {
+          id: "either",
+          type: "text",
+          configuration: { label: "Either" },
+          rules: { visibleWhen: "flag = true or score >= 1" }
+        },
         { id: "odd", type: "text", configuration: { label: "Odd" }, rules: { visibleWhen: "len(count) > 2" } },
-        { id: "admin_note", type: "text", configuration: { label: "Admin note" }, rules: { visibleWhen: 'host.role = "admin"' } },
-        { id: "reference_id", type: "text", configuration: { label: "Reference", dataKey: "ref" }, rules: { visibleWhen: "flag = true" } },
+        {
+          id: "admin_note",
+          type: "text",
+          configuration: { label: "Admin note" },
+          rules: { visibleWhen: 'host.role = "admin"' }
+        },
+        {
+          id: "reference_id",
+          type: "text",
+          configuration: { label: "Reference", dataKey: "ref" },
+          rules: { visibleWhen: "flag = true" }
+        },
         {
           id: "kids",
           type: "dataGrid",
@@ -68,7 +113,12 @@ const SCAFFOLD_FORM = {
           children: {
             content: [
               { id: "kid_age", type: "number", configuration: { label: "Kid age" } },
-              { id: "kid_name", type: "text", configuration: { label: "Kid name" }, rules: { visibleWhen: "row.kid_age > 12" } }
+              {
+                id: "kid_name",
+                type: "text",
+                configuration: { label: "Kid name" },
+                rules: { visibleWhen: "row.kid_age > 12" }
+              }
             ]
           }
         },
@@ -87,8 +137,20 @@ const SCAFFOLD_FORM = {
           children: {
             content: [
               { id: "one", type: "step", configuration: { label: "One" }, children: { content: [] } },
-              { id: "two", type: "step", configuration: { label: "Two" }, rules: { visibleWhen: "flag = true" }, children: { content: [] } },
-              { id: "three", type: "step", configuration: { label: "Three" }, rules: { visibleWhen: "not(flag = true)" }, children: { content: [] } }
+              {
+                id: "two",
+                type: "step",
+                configuration: { label: "Two" },
+                rules: { visibleWhen: "flag = true" },
+                children: { content: [] }
+              },
+              {
+                id: "three",
+                type: "step",
+                configuration: { label: "Three" },
+                rules: { visibleWhen: "not(flag = true)" },
+                children: { content: [] }
+              }
             ]
           }
         }
@@ -101,7 +163,14 @@ const SCAFFOLD_FORM = {
         id: "main",
         validation: { continue: "page" },
         pages: [
-          { id: "start", components: ["flag", "score"], routes: [{ when: "flag = true", to: "extra" }, { when: "score > 100", to: "$end" }] },
+          {
+            id: "start",
+            components: ["flag", "score"],
+            routes: [
+              { when: "flag = true", to: "extra" },
+              { when: "score > 100", to: "$end" }
+            ]
+          },
           { id: "extra", components: ["shown"] },
           { id: "finish", components: ["total"] }
         ]
@@ -192,7 +261,17 @@ describe("scaffoldableKinds", () => {
         id: "form",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "a", type: "text", configuration: { label: "A" }, rules: { defaultValue: "start", filter: 'row.a != "x"' } }, { id: "b", type: "text", configuration: {} }] }
+        children: {
+          content: [
+            {
+              id: "a",
+              type: "text",
+              configuration: { label: "A" },
+              rules: { defaultValue: "start", filter: 'row.a != "x"' }
+            },
+            { id: "b", type: "text", configuration: {} }
+          ]
+        }
       }
     } as unknown as FormDefinition;
     const kinds = allRules(form).map((rule) => rule.kind);
@@ -239,9 +318,15 @@ describe.each(FORMS)("every rule of %s", (_label, form) => {
 
   it("is pinned by the entries it writes: a scaffold covers its own rule", () => {
     for (const rule of rules) {
-      const entries = asEntries(form, scaffold(form, rule.id).entries.map((entry) => entry.source));
+      const entries = asEntries(
+        form,
+        scaffold(form, rule.id).entries.map((entry) => entry.source)
+      );
       const pins = testsPinsOf(form.root, form, entries, SIGNATURES);
-      expect(pins.get(rule.id)?.map((pin) => pin.id), rule.id).toBeDefined();
+      expect(
+        pins.get(rule.id)?.map((pin) => pin.id),
+        rule.id
+      ).toBeDefined();
       expect(pins.get(rule.id)!.length, rule.id).toBeGreaterThan(0);
     }
   });
@@ -299,10 +384,19 @@ describe("the sources written for the fixture form", () => {
 
 describe("solving a condition", () => {
   const set = (form: FormDefinition, id: string): string[][] =>
-    sources(form, id).map((source) => source.split("\n").filter((line) => /^\s+(set|given|add|remove) /.test(line)).map((line) => line.trim()));
+    sources(form, id).map((source) =>
+      source
+        .split("\n")
+        .filter((line) => /^\s+(set|given|add|remove) /.test(line))
+        .map((line) => line.trim())
+    );
 
   it("picks a listed value for `in`, and an option outside the list for the other truth", () => {
-    expect(set(SCAFFOLD_FORM, "form:perk:visibleWhen")).toEqual([["given journey = none", 'set tier = "silver"'].slice(1), ['set tier = "bronze"']].map((lines, at) => (at === 0 ? ['given journey = none', ...lines] : ['given journey = none', ...lines])));
+    expect(set(SCAFFOLD_FORM, "form:perk:visibleWhen")).toEqual(
+      [["given journey = none", 'set tier = "silver"'].slice(1), ['set tier = "bronze"']].map((lines, at) =>
+        at === 0 ? ["given journey = none", ...lines] : ["given journey = none", ...lines]
+      )
+    );
   });
 
   it("keeps several comparisons of one field together (`not` of both, and `between`)", () => {
@@ -398,7 +492,9 @@ describe("solving a condition", () => {
     expect(odd.note).toBe("Some values could not be chosen from the rule; fill in the lines marked with a comment.");
     // A path compared with another path has no literal to choose.
     const confirm = scaffold(FORM_TESTS_FIXTURE, "form:confirm_email:validWhen");
-    expect(confirm.entries[0]!.source).toContain('set confirm_email = ""  # pick a value that makes "confirm_email = email" true');
+    expect(confirm.entries[0]!.source).toContain(
+      'set confirm_email = ""  # pick a value that makes "confirm_email = email" true'
+    );
     expect(confirm.note).toBeDefined();
     // A condition the scaffold solved says nothing.
     expect(scaffold(SCAFFOLD_FORM, "form:perk:visibleWhen").note).toBeUndefined();
@@ -422,7 +518,9 @@ describe("row limits", () => {
     expect(max.entries.map((entry) => entry.source)).toEqual([
       'test "Kids is accepted at the maximum of 3"\n  given journey = none\n  add row to kids\n  add row to kids\n  expect rows of kids = 3\n  check\n  expect no error on kids'
     ]);
-    expect(max.note).toBe("The form refuses a row past the maximum, so a test cannot reach the error; only the case at the limit is written.");
+    expect(max.note).toBe(
+      "The form refuses a row past the maximum, so a test cannot reach the error; only the case at the limit is written."
+    );
   });
 
   it("gives a limit that is one number answer a value, and the limit is that value", () => {
@@ -436,10 +534,17 @@ describe("row limits", () => {
 describe("the words", () => {
   it("follow a host's catalog for the names and the notes", () => {
     const rule = ruleOf(SCAFFOLD_FORM, "form:perk:visibleWhen");
-    const scaffolded = scaffoldTestsForRule(rule, SCAFFOLD_FORM.root, SCAFFOLD_FORM, createTestsNaming(SCAFFOLD_FORM.root, SCAFFOLD_FORM), SIGNATURES, {
-      locale: "fr",
-      catalog: { fr: { "tests.scaffold.name.show.holds": "{target} est affiche quand {condition}" } }
-    });
+    const scaffolded = scaffoldTestsForRule(
+      rule,
+      SCAFFOLD_FORM.root,
+      SCAFFOLD_FORM,
+      createTestsNaming(SCAFFOLD_FORM.root, SCAFFOLD_FORM),
+      SIGNATURES,
+      {
+        locale: "fr",
+        catalog: { fr: { "tests.scaffold.name.show.holds": "{target} est affiche quand {condition}" } }
+      }
+    );
     expect(scaffolded.entries[0]!.name).toMatch(/^Perk est affiche quand /);
     // The other name has no French entry and falls back to English.
     expect(scaffolded.entries[1]!.name).toMatch(/^Perk is hidden unless /);
@@ -457,7 +562,7 @@ describe("the words", () => {
         children: {
           content: [
             { id: "a", type: "text", configuration: { label: 'The "big" one' } },
-            { id: "b", type: "text", configuration: { label: 'Say "hi"' }, rules: { visibleWhen: "a = \"x\"" } }
+            { id: "b", type: "text", configuration: { label: 'Say "hi"' }, rules: { visibleWhen: 'a = "x"' } }
           ]
         }
       }
@@ -507,7 +612,10 @@ describe("running the scaffolds", () => {
     ];
     for (const id of passing) {
       expect(await statuses(SCAFFOLD_FORM, id), id).toEqual(expect.arrayContaining(["passed"]));
-      expect((await statuses(SCAFFOLD_FORM, id)).every((status) => status === "passed"), id).toBe(true);
+      expect(
+        (await statuses(SCAFFOLD_FORM, id)).every((status) => status === "passed"),
+        id
+      ).toBe(true);
     }
   });
 
@@ -528,7 +636,10 @@ describe("running the scaffolds", () => {
       "form:role_note:visibleWhen",
       "pdf:pets:when"
     ]) {
-      expect((await statuses(FORM_TESTS_FIXTURE, id)).every((status) => status === "passed"), id).toBe(true);
+      expect(
+        (await statuses(FORM_TESTS_FIXTURE, id)).every((status) => status === "passed"),
+        id
+      ).toBe(true);
     }
     expect(await statuses(FORM_TESTS_FIXTURE, "form:ref_number:validWhen")).toEqual(["skipped", "skipped"]);
   });
@@ -540,7 +651,9 @@ describe("running the scaffolds", () => {
   it("reaches the route once the pages before it are answered", async () => {
     const [source] = sources(FORM_TESTS_FIXTURE, "journeys:main:contact:route:0");
     // The author's part: the answers the first page needs, then Continue, above the scaffold's own.
-    const answered = source!.replace("  set stop_code", '  set applicant_name = "Ada"\n  set age = 30\n  continue\n  set stop_code').replace("  go to contact\n", "");
+    const answered = source!
+      .replace("  set stop_code", '  set applicant_name = "Ada"\n  set age = 30\n  continue\n  set stop_code')
+      .replace("  go to contact\n", "");
     expect((await run(FORM_TESTS_FIXTURE, [answered]))[0]!.status).toBe("passed");
   });
 
@@ -550,8 +663,14 @@ describe("running the scaffolds", () => {
     // fails (the path, worked out from the answers, already holds).
     const alone = (await run(FORM_TESTS_FIXTURE, [source!]))[0]!;
     expect(alone.status).toBe("failed");
-    expect(alone.steps.find((step) => step.status === "failed")).toMatchObject({ code: "expect.page", actual: "intro", expected: "review" });
-    const answered = source!.replace("  set wants_details", '  set applicant_name = "Ada"\n  set age = 30\n  continue\n  set wants_details').replace("  go to contact\n", "");
+    expect(alone.steps.find((step) => step.status === "failed")).toMatchObject({
+      code: "expect.page",
+      actual: "intro",
+      expected: "review"
+    });
+    const answered = source!
+      .replace("  set wants_details", '  set applicant_name = "Ada"\n  set age = 30\n  continue\n  set wants_details')
+      .replace("  go to contact\n", "");
     expect((await run(FORM_TESTS_FIXTURE, [answered]))[0]!.status).toBe("passed");
   });
 
@@ -596,10 +715,13 @@ describe("edge cases of the scaffold", () => {
       }
     }
   } as unknown as FormDefinition;
-  const statusesOf = async (id: string): Promise<string[]> => (await run(FIX_FORM, sources(FIX_FORM, id))).map((result) => result.status);
+  const statusesOf = async (id: string): Promise<string[]> =>
+    (await run(FIX_FORM, sources(FIX_FORM, id))).map((result) => result.status);
 
   it("checks a row's calculation at the row's path, against the value its answers give", async () => {
-    expect(sources(FIX_FORM, "form:line:value")).toEqual(['test "Line is calculated as row.qty * 2"\n  set items[0].qty = 2\n  expect items[0].line = 4']);
+    expect(sources(FIX_FORM, "form:line:value")).toEqual([
+      'test "Line is calculated as row.qty * 2"\n  set items[0].qty = 2\n  expect items[0].line = 4'
+    ]);
     expect(await statusesOf("form:line:value")).toEqual(["passed"]);
   });
 
@@ -644,6 +766,10 @@ describe("a calculated field whose id the Tests language reads as a word of its 
     expect(page[0]).toContain("\n  expect `page` = 7");
     expect(layout[0]).toContain("\n  expect `layout` = count + 1");
     expect(truth[0]).toContain("\n  expect `True` = count * 2");
-    expect((await run(WORD_FORM, [...page, ...layout, ...truth])).map((result) => result.status)).toEqual(["passed", "passed", "passed"]);
+    expect((await run(WORD_FORM, [...page, ...layout, ...truth])).map((result) => result.status)).toEqual([
+      "passed",
+      "passed",
+      "passed"
+    ]);
   });
 });

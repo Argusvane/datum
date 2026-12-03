@@ -6,7 +6,16 @@ import type { SummaryEntry, SummaryState } from "../form-engine/render/live/cont
 import { lit } from "../form-engine/render/live/lit.js";
 import { createSummaryFeature } from "../form-engine/render/live/summary.js";
 import { createTabsFeature } from "../form-engine/render/live/tabs.js";
-import { createBinding, definitionOf, inputOf, mounted, quiet, settled, unmountAll, wrapper } from "./live-chrome-harness.js";
+import {
+  createBinding,
+  definitionOf,
+  inputOf,
+  mounted,
+  quiet,
+  settled,
+  unmountAll,
+  wrapper
+} from "./live-chrome-harness.js";
 
 /*
  * The error summary and error focus (render/live/summary.ts): the lines come
@@ -23,7 +32,8 @@ const twoFields = () =>
   ]);
 
 const box = (root: ShadowRoot): HTMLElement | null => root.querySelector<HTMLElement>("[data-datum-summary]");
-const links = (root: ShadowRoot): HTMLAnchorElement[] => Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-datum-summary] a"));
+const links = (root: ShadowRoot): HTMLAnchorElement[] =>
+  Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-datum-summary] a"));
 
 describe("the summary", () => {
   it("lists one link per blocking error under a heading counted over them, each going to its control", async () => {
@@ -36,8 +46,14 @@ describe("the summary", () => {
     expect(box(m.root)).not.toBeNull();
     expect(box(m.root)?.querySelector("h2")?.textContent).toBe("2 errors");
     const anchors = links(m.root);
-    expect(anchors.map((a) => a.getAttribute("href"))).toEqual([`#${inputOf(m.root, "name").id}`, `#${inputOf(m.root, "email").id}`]);
-    expect(anchors.map((a) => a.textContent?.trim())).toEqual(["Name: This field is required", "Email: This field is required"]);
+    expect(anchors.map((a) => a.getAttribute("href"))).toEqual([
+      `#${inputOf(m.root, "name").id}`,
+      `#${inputOf(m.root, "email").id}`
+    ]);
+    expect(anchors.map((a) => a.textContent?.trim())).toEqual([
+      "Name: This field is required",
+      "Email: This field is required"
+    ]);
     // The box is the alert focus goes to; it labels itself by its heading.
     const alert = box(m.root)?.querySelector<HTMLElement>("[role=alert]");
     expect(alert?.getAttribute("tabindex")).toBe("-1");
@@ -55,18 +71,28 @@ describe("the summary", () => {
 
   it("is drawn at the bottom when the form says so, and not at all when the author turned it off or in a review", async () => {
     quiet();
-    const bottom = await mounted(twoFields(), { features: [createSummaryFeature()], errorPresentation: { showComponentErrors: true, showErrorSummary: true, errorSummaryPosition: "bottom" } });
+    const bottom = await mounted(twoFields(), {
+      features: [createSummaryFeature()],
+      errorPresentation: { showComponentErrors: true, showErrorSummary: true, errorSummaryPosition: "bottom" }
+    });
     await bottom.runtime.validate();
     await settled(bottom.form);
     const placed = box(bottom.root) as HTMLElement;
     // After the last field in document order (the default puts it before the first).
-    expect(wrapper(bottom.root, "email").compareDocumentPosition(placed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      wrapper(bottom.root, "email").compareDocumentPosition(placed) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     const top = await mounted(twoFields(), { features: [createSummaryFeature()] });
     await top.runtime.validate();
     await settled(top.form);
-    expect(wrapper(top.root, "name").compareDocumentPosition(box(top.root) as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(
+      wrapper(top.root, "name").compareDocumentPosition(box(top.root) as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy();
 
-    const off = await mounted(twoFields(), { features: [createSummaryFeature()], errorPresentation: { showComponentErrors: true, showErrorSummary: false } });
+    const off = await mounted(twoFields(), {
+      features: [createSummaryFeature()],
+      errorPresentation: { showComponentErrors: true, showErrorSummary: false }
+    });
     await off.runtime.validate();
     await settled(off.form);
     expect(box(off.root)).toBeNull();
@@ -104,7 +130,13 @@ describe("the summary", () => {
     const binding = createBinding(lit, {
       summary: (entries, state) => {
         seen = { entries, state };
-        return lit.html`<section class="ds-summary"><h2 id=${state.headingId}>${state.heading}</h2>${entries.map((entry) => lit.html`<a href=${entry.href} @click=${(event: Event) => { event.preventDefault(); entry.focus(); }}>${entry.text}</a>`)}</section>`;
+        return lit.html`<section class="ds-summary"><h2 id=${state.headingId}>${state.heading}</h2>${entries.map(
+          (entry) =>
+            lit.html`<a href=${entry.href} @click=${(event: Event) => {
+              event.preventDefault();
+              entry.focus();
+            }}>${entry.text}</a>`
+        )}</section>`;
       }
     });
     const m = await mounted(twoFields(), { binding, features: [createSummaryFeature()] });
@@ -169,7 +201,10 @@ describe("the summary", () => {
     const m = await mounted(twoFields(), { binding, features: [createSummaryFeature()] });
     await m.runtime.validate();
     await settled(m.form);
-    expect(links(m.root).map((a) => a.textContent?.trim())).toEqual(["This field is required", "This field is required"]);
+    expect(links(m.root).map((a) => a.textContent?.trim())).toEqual([
+      "This field is required",
+      "This field is required"
+    ]);
   });
 });
 
@@ -182,7 +217,10 @@ describe("error focus", () => {
     expect(summaryFirst.live().focusErrors()).toBe(true);
     expect(summaryFirst.root.activeElement).toBe(box(summaryFirst.root)?.querySelector("[role=alert]"));
 
-    const fieldFirst = await mounted(twoFields(), { binding: createBinding(lit, { errorFocus: "field" }), features: [createSummaryFeature()] });
+    const fieldFirst = await mounted(twoFields(), {
+      binding: createBinding(lit, { errorFocus: "field" }),
+      features: [createSummaryFeature()]
+    });
     await fieldFirst.runtime.validate();
     await settled(fieldFirst.form);
     expect(fieldFirst.live().focusErrors()).toBe(true);
@@ -217,10 +255,9 @@ describe("error focus", () => {
     expect(byHost.root.activeElement).toBe(inputOf(byHost.root, "name"));
 
     // The definition saying true changes nothing: the binding's own choice stands.
-    const on = definitionOf(
-      [{ id: "name", type: "text", configuration: { label: "Name", required: true } }],
-      { accessibility: { focusFirstError: true } }
-    );
+    const on = definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }], {
+      accessibility: { focusFirstError: true }
+    });
     const kept = await mounted(on, { binding, features: [createSummaryFeature()] });
     await kept.runtime.validate();
     await settled(kept.form);
@@ -234,7 +271,12 @@ describe("error focus", () => {
       {
         id: "t",
         type: "tabs",
-        configuration: { tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] },
+        configuration: {
+          tabs: [
+            { id: "one", label: "One" },
+            { id: "two", label: "Two" }
+          ]
+        },
         children: {
           one: [{ id: "a", type: "text", configuration: { label: "A" } }],
           two: [{ id: "b", type: "text", configuration: { label: "B", required: true } }]
@@ -260,7 +302,12 @@ describe("error focus", () => {
         {
           id: "t",
           type: "tabs",
-          configuration: { tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] },
+          configuration: {
+            tabs: [
+              { id: "one", label: "One" },
+              { id: "two", label: "Two" }
+            ]
+          },
           children: {
             one: [{ id: "a", type: "text", configuration: { label: "A" } }],
             two: [{ id: "b", type: "text", configuration: { label: "B", required: true } }]
@@ -275,7 +322,10 @@ describe("error focus", () => {
     expect(summaryFirst.root.querySelector<HTMLElement>("#t__tab-two")?.getAttribute("aria-selected")).toBe("true");
     expect(summaryFirst.root.activeElement).toBe(box(summaryFirst.root)?.querySelector("[role=alert]"));
 
-    const fieldFirst = await mounted(tabbed(), { binding: createBinding(lit, { errorFocus: "field" }), features: [createSummaryFeature(), createTabsFeature()] });
+    const fieldFirst = await mounted(tabbed(), {
+      binding: createBinding(lit, { errorFocus: "field" }),
+      features: [createSummaryFeature(), createTabsFeature()]
+    });
     await fieldFirst.runtime.validate();
     await settled(fieldFirst.form);
     fieldFirst.live().focusErrors();
@@ -288,7 +338,13 @@ describe("error focus", () => {
     const m = await mounted(twoFields(), { features: [createSummaryFeature()] });
     await m.runtime.validate();
     await settled(m.form);
-    m.runtime.events().publish({ id: "e1", type: FormEventType.SUBMISSION_FAILED, timestamp: Date.now(), source: "runtime", formId: "f" });
+    m.runtime.events().publish({
+      id: "e1",
+      type: FormEventType.SUBMISSION_FAILED,
+      timestamp: Date.now(),
+      source: "runtime",
+      formId: "f"
+    });
     await settled(m.form);
     expect(m.root.activeElement).toBe(box(m.root)?.querySelector("[role=alert]"));
   });
@@ -309,7 +365,8 @@ describe("error focus", () => {
     quiet();
     const tag = "x-late-summary";
     const binding = createBinding(lit, {
-      summary: (entries, state) => lit.html`<x-late-summary id="late"><span>${state.heading}</span>${entries.length}</x-late-summary>`
+      summary: (entries, state) =>
+        lit.html`<x-late-summary id="late"><span>${state.heading}</span>${entries.length}</x-late-summary>`
     });
     const m = await mounted(twoFields(), { binding, features: [createSummaryFeature()] });
     await m.runtime.validate();

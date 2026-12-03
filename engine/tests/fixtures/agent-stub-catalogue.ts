@@ -141,7 +141,8 @@ export function stubHost(id = "", overrides: Partial<StubHost> = {}): StubHost {
 const HANDLE_PROPERTY = {
   form: {
     type: "string",
-    description: "Which form, when the page has more than one: a handle from describe_form. Leave it out when there is one form."
+    description:
+      "Which form, when the page has more than one: a handle from describe_form. Leave it out when there is one form."
   }
 };
 
@@ -329,9 +330,14 @@ export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
       inputSchema: schema({ code: { type: "string", description: "The code to refuse with." } }),
       annotations: { readOnlyHint: true },
       execute: (input) => {
-        throw new ToolRefusal((input.code as string | undefined) ?? "unknown-field", "No field has that path.", "Use a path from describe_form.", {
-          ref: "x"
-        });
+        throw new ToolRefusal(
+          (input.code as string | undefined) ?? "unknown-field",
+          "No field has that path.",
+          "Use a path from describe_form.",
+          {
+            ref: "x"
+          }
+        );
       }
     },
     {
@@ -359,7 +365,9 @@ export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
       execute: async (_input, ctx) => {
         await tick();
         if (ctx.signal.aborted) {
-          throw new ToolRefusal("cancelled", "The call was cancelled.", "Call describe_form before retrying.", { stillRunning: true });
+          throw new ToolRefusal("cancelled", "The call was cancelled.", "Call describe_form before retrying.", {
+            stillRunning: true
+          });
         }
         return { aborted: false };
       }
@@ -421,7 +429,11 @@ export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
         if (host.link !== undefined) {
           host.link.emitAction({ tool: "submit", input: {}, outcome: { ok: true, code: "started" } });
         } else {
-          catalogue.emit("datum-agent-action", { tool: "submit", outcome: { ok: true, code: "started" }, trigger: "agent" });
+          catalogue.emit("datum-agent-action", {
+            tool: "submit",
+            outcome: { ok: true, code: "started" },
+            trigger: "agent"
+          });
         }
         await tick();
         return { submitted: true };
@@ -442,7 +454,11 @@ export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
       description: "A folded tool: 'list' reads, 'save' writes one value, 'hold' writes once the test releases it.",
       inputSchema: schema(
         {
-          action: { type: "string", enum: ["list", "save", "hold"], description: "list: read. save: write. hold: a slow write." },
+          action: {
+            type: "string",
+            enum: ["list", "save", "hold"],
+            description: "list: read. save: write. hold: a slow write."
+          },
           value: { type: "string", maxLength: 256, description: "save: the value to write." },
           ...EXPECTED_REVISION
         },
@@ -489,7 +505,10 @@ export function stubFormCatalogue(host: StubHost): AgentCatalogue<StubHost> {
           call.summary = summary;
         }
         host.hookCalls.push(call);
-        return { changes: { fieldsWritten: Object.keys(host.values).length, rowsAdded: 0, rowsRemoved: 0, pagesMoved: 0 }, undoable: 2 };
+        return {
+          changes: { fieldsWritten: Object.keys(host.values).length, rowsAdded: 0, rowsRemoved: 0, pagesMoved: 0 },
+          undoable: 2
+        };
       },
       undoAll() {
         host.hookCalls.push({ hook: "undoAll" });
@@ -532,7 +551,8 @@ export function stubBuilderCatalogue(host: StubHost): AgentCatalogue<StubHost> {
   const builderHandle = {
     builder: {
       type: "string",
-      description: "Which builder, when the page has more than one: a handle from describe_builder. Leave it out when there is one builder."
+      description:
+        "Which builder, when the page has more than one: a handle from describe_builder. Leave it out when there is one builder."
     }
   };
   const tools: AgentTool<Record<string, unknown>, StubHost>[] = [
@@ -550,13 +570,19 @@ export function stubBuilderCatalogue(host: StubHost): AgentCatalogue<StubHost> {
       description: "Writes properties.",
       inputSchema: {
         type: "object",
-        properties: { ...builderHandle, id: { type: "string", description: "The component id." }, ...EXPECTED_REVISION },
+        properties: {
+          ...builderHandle,
+          id: { type: "string", description: "The component id." },
+          ...EXPECTED_REVISION
+        },
         required: ["id"]
       },
       annotations: {},
       execute: (input) => {
         report?.({ paths: [input.id as string], by: "agent" });
-        return host.undoSteps !== undefined ? { changed: [input.id], undo: { steps: host.undoSteps } } : { changed: [input.id] };
+        return host.undoSteps !== undefined
+          ? { changed: [input.id], undo: { steps: host.undoSteps } }
+          : { changed: [input.id] };
       }
     }
   ];

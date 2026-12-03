@@ -58,11 +58,16 @@ async function mount(): Promise<DatumFormBuilderElement> {
 }
 
 const shell = (element: DatumFormBuilderElement): ShadowRoot => element.builder!.shadowRoot!;
-const panel = (element: DatumFormBuilderElement): HTMLElement => shell(element).querySelector("datum-builder-variables-panel") as HTMLElement;
+const panel = (element: DatumFormBuilderElement): HTMLElement =>
+  shell(element).querySelector("datum-builder-variables-panel") as HTMLElement;
 const groups = (element: DatumFormBuilderElement): string[] =>
-  [...panel(element).shadowRoot!.querySelectorAll<HTMLElement>("[data-variables-group]")].map((group) => group.dataset.variablesGroup!);
+  [...panel(element).shadowRoot!.querySelectorAll<HTMLElement>("[data-variables-group]")].map(
+    (group) => group.dataset.variablesGroup!
+  );
 const refs = (element: DatumFormBuilderElement, group: string): string[] =>
-  [...panel(element).shadowRoot!.querySelectorAll<HTMLElement>(`[data-variables-group="${group}"] [data-variable]`)].map((row) => row.dataset.variable!);
+  [
+    ...panel(element).shadowRoot!.querySelectorAll<HTMLElement>(`[data-variables-group="${group}"] [data-variable]`)
+  ].map((row) => row.dataset.variable!);
 
 function openVariables(element: DatumFormBuilderElement): void {
   element.builder!.panel = "variables";

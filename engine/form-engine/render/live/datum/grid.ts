@@ -14,7 +14,15 @@
  */
 import type { GridAdapter, GridColumn, GridRow, GridState } from "../contract.js";
 import { html, ifDefined, nothing, ref, type TemplateResult } from "../lit.js";
-import { classes, containerErrorView, legendMarkView, resolveContainerControls, styleProperty, type DatumContainerControls, type DatumContainerParts } from "./container-kit.js";
+import {
+  classes,
+  containerErrorView,
+  legendMarkView,
+  resolveContainerControls,
+  styleProperty,
+  type DatumContainerControls,
+  type DatumContainerParts
+} from "./container-kit.js";
 
 export interface DatumGridOptions {
   controls?: Partial<DatumContainerControls> | undefined;
@@ -28,10 +36,13 @@ export const rowNameId = (gridId: string, index: number): string => `${gridId}__
 /** A column heading's required or optional marker, announced (a table heading names its column). */
 function columnMark(s: GridState, column: GridColumn): TemplateResult | typeof nothing {
   const marker = s.words(column.required ? "required" : "optional");
-  return marker === "" ? nothing : html` <span class=${column.required ? "datum-form__required" : "datum-form__optional"}>${marker}</span>`;
+  return marker === ""
+    ? nothing
+    : html` <span class=${column.required ? "datum-form__required" : "datum-form__optional"}>${marker}</span>`;
 }
 
-const ACTION_CLASS = "datum-form__button datum-form__button--secondary datum-form__button--sm datum-form__datagrid-action";
+const ACTION_CLASS =
+  "datum-form__button datum-form__button--secondary datum-form__button--sm datum-form__datagrid-action";
 
 export function createDatumGridAdapter(options: DatumGridOptions = {}): GridAdapter {
   const inlineErrors = resolveContainerControls(options.controls).inlineErrors;
@@ -44,10 +55,18 @@ export function createDatumGridAdapter(options: DatumGridOptions = {}): GridAdap
       const rowActions = s.offers.remove || s.offers.reorder;
       const labelId = `${s.key}__group-label`;
       const hasLegend = s.legend !== undefined;
-      const described = [hasLegend ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter((id): id is string => id !== undefined);
+      const described = [hasLegend ? s.hintId : undefined, s.errors.length > 0 ? s.errorId : undefined].filter(
+        (id): id is string => id !== undefined
+      );
 
       /** A row's button where the grid offers it: disabled when it cannot be pressed now. */
-      const rowButton = (offered: boolean, press: (() => void) | undefined, caption: string, action: string, row: GridRow): TemplateResult | typeof nothing =>
+      const rowButton = (
+        offered: boolean,
+        press: (() => void) | undefined,
+        caption: string,
+        action: string,
+        row: GridRow
+      ): TemplateResult | typeof nothing =>
         offered
           ? html`<button
               type="button"
@@ -61,7 +80,8 @@ export function createDatumGridAdapter(options: DatumGridOptions = {}): GridAdap
           : nothing;
 
       const heads = s.columns.map(
-        (column) => html`<th scope="col" class="datum-form__datagrid-colhead" data-column-id=${column.id} ${ref(styleProperty("width", column.width))}>${column.label}${columnMark(s, column)}</th>`
+        (column) =>
+          html`<th scope="col" class="datum-form__datagrid-colhead" data-column-id=${column.id} ${ref(styleProperty("width", column.width))}>${column.label}${columnMark(s, column)}</th>`
       );
       const head = s.showHeader
         ? html`<thead class="datum-form__datagrid-head" part="datagrid-head"
@@ -73,15 +93,20 @@ export function createDatumGridAdapter(options: DatumGridOptions = {}): GridAdap
         const nameId = rowNameId(s.id, row.index);
         // Row numbers off: no header cell (a hidden one would still hold a column open); the name is
         // a visually hidden span in the first cell, the buttons' description.
-        const hiddenName = s.showRowNumbers ? nothing : html`<span id=${nameId} class="datum-form__datagrid-rowname">${row.label}</span>`;
+        const hiddenName = s.showRowNumbers
+          ? nothing
+          : html`<span id=${nameId} class="datum-form__datagrid-rowname">${row.label}</span>`;
         return html`<tr class="datum-form__datagrid-row" part="datagrid-row" data-row-index=${row.index}>
           ${s.showRowNumbers ? html`<th scope="row" id=${nameId} class="datum-form__datagrid-rownum" part="datagrid-rownum">${row.label}</th>` : nothing}
           ${row.cells.map(
-            (cell, at) => html`<td class="datum-form__datagrid-cell" part="datagrid-cell" data-column-id=${cell.columnId} ?data-cell-group=${cell.group === true}>${at === 0 ? hiddenName : nothing}${cell.content}</td>`
+            (cell, at) =>
+              html`<td class="datum-form__datagrid-cell" part="datagrid-cell" data-column-id=${cell.columnId} ?data-cell-group=${cell.group === true}>${at === 0 ? hiddenName : nothing}${cell.content}</td>`
           )}
-          ${rowActions
-            ? html`<td class="datum-form__datagrid-actions" part="datagrid-actions">${row.cells.length === 0 ? hiddenName : nothing}${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row)}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row)}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row)}</td>`
-            : nothing}
+          ${
+            rowActions
+              ? html`<td class="datum-form__datagrid-actions" part="datagrid-actions">${row.cells.length === 0 ? hiddenName : nothing}${rowButton(s.offers.reorder, row.moveUp, s.captions.moveUp, "up", row)}${rowButton(s.offers.reorder, row.moveDown, s.captions.moveDown, "down", row)}${rowButton(s.offers.remove, row.remove, s.captions.remove, "remove", row)}</td>`
+              : nothing
+          }
         </tr>`;
       });
 

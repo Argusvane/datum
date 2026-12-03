@@ -33,9 +33,7 @@ describe("component registry", () => {
     const registry = new ComponentRegistry();
     registry.register(def("text", "1.0.0"));
 
-    expect(() => registry.register(def("text", "1.0.0"))).toThrow(
-      /already registered/
-    );
+    expect(() => registry.register(def("text", "1.0.0"))).toThrow(/already registered/);
   });
 
   it("lists the latest definition of every type, in first-registered order", () => {

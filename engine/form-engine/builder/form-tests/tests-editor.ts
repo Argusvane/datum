@@ -29,19 +29,64 @@
  * side effect a bundler keeps.
  */
 import { keepRootStylesFirst } from "../../render/web-component/root-styles.js";
-import { acceptCompletion, autocompletion, completionStatus, snippet, startCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSection, type CompletionSource } from "@codemirror/autocomplete";
+import {
+  acceptCompletion,
+  autocompletion,
+  completionStatus,
+  snippet,
+  startCompletion,
+  type Completion,
+  type CompletionContext,
+  type CompletionResult,
+  type CompletionSection,
+  type CompletionSource
+} from "@codemirror/autocomplete";
 import { HighlightStyle, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { setDiagnostics, type Diagnostic } from "@codemirror/lint";
-import { Annotation, type AnnotationType, EditorSelection, EditorState, type Extension, RangeSetBuilder, StateEffect, type StateEffectType, StateField, type Text } from "@codemirror/state";
-import { Decoration, type DecorationSet, EditorView, GutterMarker, type ViewUpdate, gutter, keymap } from "@codemirror/view";
+import {
+  Annotation,
+  type AnnotationType,
+  EditorSelection,
+  EditorState,
+  type Extension,
+  RangeSetBuilder,
+  StateEffect,
+  type StateEffectType,
+  StateField,
+  type Text
+} from "@codemirror/state";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  GutterMarker,
+  type ViewUpdate,
+  gutter,
+  keymap
+} from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./tests-editor-texts-en.js";
 import type { TESTS_EDITOR_EN } from "./tests-editor-texts-en.js";
-import { TESTS_STATE_WORDS, liftCompletions, testsSlotAt, type TestsCompletionLists, type TestsSlot, type TestsSlotWord } from "./tests-completions.js";
+import {
+  TESTS_STATE_WORDS,
+  liftCompletions,
+  testsSlotAt,
+  type TestsCompletionLists,
+  type TestsSlot,
+  type TestsSlotWord
+} from "./tests-completions.js";
 import type { MountTestsEditor, TestsCompletions, TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
-import { MARK_KEYS, SHOWN_CLASS, TESTS_LINE_PX, lineEndOffset, lineStartOffset, statementInsertion, type TestsInsertLineOptions } from "./tests-textarea.js";
+import {
+  MARK_KEYS,
+  SHOWN_CLASS,
+  TESTS_LINE_PX,
+  lineEndOffset,
+  lineStartOffset,
+  statementInsertion,
+  type TestsInsertLineOptions
+} from "./tests-textarea.js";
 
 type EditorTextKey = keyof typeof TESTS_EDITOR_EN;
 
@@ -52,10 +97,55 @@ type CompletionApply = NonNullable<Completion["apply"]>;
 
 /** The words the language reads as keywords; matched whatever their case. */
 const KEYWORDS: ReadonlySet<string> = new Set([
-  "test", "skip", "given", "today", "locale", "journey", "options", "for", "set", "clear", "add", "row", "to", "with", "remove", "of",
-  "continue", "back", "go", "change", "check", "submit", "expect", "error", "on", "off", "no", "errors", "message", "accepted", "refused", "page",
-  "path", "ends", "at", "submitted", "withheld", "rows", "layout", "visible", "hidden", "required", "optional", "enabled", "disabled",
-  "readonly", "editable", "empty", "not"
+  "test",
+  "skip",
+  "given",
+  "today",
+  "locale",
+  "journey",
+  "options",
+  "for",
+  "set",
+  "clear",
+  "add",
+  "row",
+  "to",
+  "with",
+  "remove",
+  "of",
+  "continue",
+  "back",
+  "go",
+  "change",
+  "check",
+  "submit",
+  "expect",
+  "error",
+  "on",
+  "off",
+  "no",
+  "errors",
+  "message",
+  "accepted",
+  "refused",
+  "page",
+  "path",
+  "ends",
+  "at",
+  "submitted",
+  "withheld",
+  "rows",
+  "layout",
+  "visible",
+  "hidden",
+  "required",
+  "optional",
+  "enabled",
+  "disabled",
+  "readonly",
+  "editable",
+  "empty",
+  "not"
 ]);
 
 /** Words that stay keywords on an `expect` line that reads a formula (`expect total > 5 and x in (1, 2)`). */
@@ -138,7 +228,10 @@ function testStreamParser(): StreamParser<LineState> {
       if (stream.match(/^!=|^<=|^>=|^==|^\.\./)) {
         return "operator";
       }
-      if (/^[-]\d/.test(stream.string.slice(stream.pos, stream.pos + 2)) && stream.match(/^-(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?/)) {
+      if (
+        /^[-]\d/.test(stream.string.slice(stream.pos, stream.pos + 2)) &&
+        stream.match(/^-(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?/)
+      ) {
         return "number";
       }
       const found = stream.match(/^[A-Za-z0-9_][A-Za-z0-9_-]*(?:\[\d+\])?(?:\.[A-Za-z0-9_-]+(?:\[\d+\])?)*/);
@@ -172,7 +265,8 @@ function testStreamParser(): StreamParser<LineState> {
         const keyword = result === "keyword";
         state.expectPath =
           keyword &&
-          (PATH_AFTER.has(lc) || ((lc === "on" || lc === "off") && (state.prev === "error" || state.prev === "message")));
+          (PATH_AFTER.has(lc) ||
+            ((lc === "on" || lc === "off") && (state.prev === "error" || state.prev === "message")));
         state.prev = lc;
         return result;
       }
@@ -244,7 +338,11 @@ function decorationsOf(doc: Text, marks: ReadonlyMap<number, TestsEditorMark>): 
       continue;
     }
     const line = doc.line(number);
-    builder.add(line.from, line.from, Decoration.line({ class: `${mark.status === "pending" ? "" : `t-line-${mark.status}`}${shown}`.trim() }));
+    builder.add(
+      line.from,
+      line.from,
+      Decoration.line({ class: `${mark.status === "pending" ? "" : `t-line-${mark.status}`}${shown}`.trim() })
+    );
   }
   return builder.finish();
 }
@@ -293,7 +391,10 @@ function pieces(): Pieces {
     // The little the editor needs before the host's sheet: the code face and its line height.
     look: EditorView.theme({
       "&": { backgroundColor: "var(--db-surface)", color: "var(--db-ink)", fontSize: "var(--db-text-md, 13px)" },
-      ".cm-scroller": { fontFamily: "var(--db-font-mono, ui-monospace, Menlo, monospace)", lineHeight: `${String(TESTS_LINE_PX)}px` },
+      ".cm-scroller": {
+        fontFamily: "var(--db-font-mono, ui-monospace, Menlo, monospace)",
+        lineHeight: `${String(TESTS_LINE_PX)}px`
+      },
       // CodeMirror's own light theme (a black caret, a pale gutter and tooltip) is an adopted sheet the shadow root applies after the host's <style>, so the colours that must follow the builder's scheme live here, in a theme that loads after it.
       ".cm-content": { caretColor: "var(--db-ink)" },
       ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--db-ink)" },
@@ -326,7 +427,13 @@ class LineMarker extends GutterMarker {
   }
 
   override eq(other: LineMarker): boolean {
-    return other.line === this.line && other.status === this.status && other.title === this.title && other.problem === this.problem && other.shown === this.shown;
+    return (
+      other.line === this.line &&
+      other.status === this.status &&
+      other.title === this.title &&
+      other.problem === this.problem &&
+      other.shown === this.shown
+    );
   }
 
   override toDOM(view: EditorView): HTMLElement {
@@ -412,7 +519,8 @@ function wordInsertion(entry: TestsSlotWord): string {
 function stringBody(value: string, close: string): string {
   let out = "";
   for (const ch of value) {
-    out += ch === "\\" || ch === close ? `\\${ch}` : ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : ch;
+    out +=
+      ch === "\\" || ch === close ? `\\${ch}` : ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : ch;
   }
   return out;
 }
@@ -420,7 +528,11 @@ function stringBody(value: string, close: string): string {
 /** Inserts `text` over the range and asks for the next list, so a statement can be built by choosing. */
 function insertThenSuggest(text: string, chain: boolean): CompletionApply {
   return (view, _completion, from, to) => {
-    view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input.complete" });
+    view.dispatch({
+      changes: { from, to, insert: text },
+      selection: { anchor: from + text.length },
+      userEvent: "input.complete"
+    });
     if (chain) {
       startCompletion(view);
     }
@@ -433,7 +545,8 @@ function insertThenSuggest(text: string, chain: boolean): CompletionApply {
  * named from the catalog. Exported so the list can be checked without the popover.
  */
 export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource {
-  const text = (key: EditorTextKey, params?: Record<string, string | number>): string => builderText(key, params, env.words);
+  const text = (key: EditorTextKey, params?: Record<string, string | number>): string =>
+    builderText(key, params, env.words);
   const sections = {
     statements: { name: text("tests.complete.section.statements"), rank: 0 } satisfies CompletionSection,
     fields: { name: text("tests.complete.section.fields"), rank: 1 } satisfies CompletionSection,
@@ -462,7 +575,16 @@ export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource
   };
 
   const valueOptions = (slot: TestsSlot, lists: TestsCompletionLists): Completion[] => {
-    const kind = slot.given === "today" ? "date" : slot.given === "locale" ? "text" : slot.given === "options" ? "list" : slot.field === undefined ? "other" : (lists.kindOf(slot.field) ?? "other");
+    const kind =
+      slot.given === "today"
+        ? "date"
+        : slot.given === "locale"
+          ? "text"
+          : slot.given === "options"
+            ? "list"
+            : slot.field === undefined
+              ? "other"
+              : (lists.kindOf(slot.field) ?? "other");
     const choices = slot.field === undefined ? [] : lists.optionsOf(slot.field);
     const section = sections.values;
     const out: Completion[] = [];
@@ -482,7 +604,11 @@ export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource
           apply: (view, _completion, from, to) => {
             const after = view.state.sliceDoc(to, to + 1);
             const insert = after === close ? body : body + close;
-            view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + body.length + 1 }, userEvent: "input.complete" });
+            view.dispatch({
+              changes: { from, to, insert },
+              selection: { anchor: from + body.length + 1 },
+              userEvent: "input.complete"
+            });
           },
           type: "value",
           section
@@ -591,7 +717,9 @@ export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource
               label: field.label === field.path ? field.path : `${field.label} ${field.path}`,
               displayLabel: field.label,
               detail: field.path,
-              ...(field.collection !== undefined ? { info: text("tests.complete.rowField", { collection: field.collection }) } : {}),
+              ...(field.collection !== undefined
+                ? { info: text("tests.complete.rowField", { collection: field.collection }) }
+                : {}),
               apply: field.path,
               type: "field",
               boost: 1,
@@ -660,12 +788,24 @@ export function testsCompletionSource(env: TestsCompletionEnv): CompletionSource
           break;
         case "code":
           for (const code of lists.codes()) {
-            options.push({ label: code.code, ...(code.label !== undefined ? { detail: code.label } : {}), apply: code.code, type: "value", section: sections.codes });
+            options.push({
+              label: code.code,
+              ...(code.label !== undefined ? { detail: code.label } : {}),
+              apply: code.code,
+              type: "value",
+              section: sections.codes
+            });
           }
           break;
         case "state": {
           for (const state of TESTS_STATE_WORDS) {
-            options.push({ label: state, apply: insertThenSuggest(state, false), type: "word", boost: 1, section: sections.states });
+            options.push({
+              label: state,
+              apply: insertThenSuggest(state, false),
+              type: "word",
+              boost: 1,
+              section: sections.states
+            });
           }
           break;
         }
@@ -740,7 +880,13 @@ function snapshotHistory(mark: AnnotationType<"undo" | "set">): { extension: Ext
         }
         const kind = kindOf(update);
         const now = Date.now();
-        if (kind !== last.kind || kind === "input.paste" || kind === "input.complete" || kind === "other" || now - last.time > 500) {
+        if (
+          kind !== last.kind ||
+          kind === "input.paste" ||
+          kind === "input.complete" ||
+          kind === "other" ||
+          now - last.time > 500
+        ) {
           undone.push({ doc: update.startState.doc, selection: update.startState.selection });
           if (undone.length > 200) {
             undone.shift();
@@ -772,7 +918,8 @@ function snapshotHistory(mark: AnnotationType<"undo" | "set">): { extension: Ext
 export const mountTestsEditor: MountTestsEditor = (parent, options) => {
   const doc = parent.ownerDocument;
   const words = options.words;
-  const text = (key: EditorTextKey, params?: Record<string, string | number>): string => builderText(key, params, words);
+  const text = (key: EditorTextKey, params?: Record<string, string | number>): string =>
+    builderText(key, params, words);
   const { language, look, edit, setMarks, setProblemLines, markField } = pieces();
   const history = snapshotHistory(edit);
   const completions: TestsCompletions = options.completions;
@@ -861,10 +1008,19 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
             const number = target.state.doc.lineAt(line.from).number;
             const state = target.state.field(markField);
             const mark = state.marks.get(number);
-            const title = mark === undefined ? "" : mark.message !== undefined && mark.message !== "" ? mark.message : text(MARK_KEYS[mark.status]);
+            const title =
+              mark === undefined
+                ? ""
+                : mark.message !== undefined && mark.message !== ""
+                  ? mark.message
+                  : text(MARK_KEYS[mark.status]);
             return new LineMarker(number, mark?.status, title, state.problems.get(number), mark?.shown === true);
           },
-          lineMarkerChange: (update) => update.docChanged || update.transactions.some((tr) => tr.effects.some((effect) => effect.is(setMarks) || effect.is(setProblemLines))),
+          lineMarkerChange: (update) =>
+            update.docChanged ||
+            update.transactions.some((tr) =>
+              tr.effects.some((effect) => effect.is(setMarks) || effect.is(setProblemLines))
+            ),
           initialSpacer: () => new LineMarker(999, undefined, "", undefined)
         }),
         autocompletion({
@@ -891,7 +1047,9 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
           // (axe's scrollable-region-focusable). No second stop: it is the same element.
           tabindex: "0"
         }),
-        EditorView.contentAttributes.of(() => (problems.some((problem) => problem.severity === "error") ? { "aria-invalid": "true" } : null)),
+        EditorView.contentAttributes.of(() =>
+          problems.some((problem) => problem.severity === "error") ? { "aria-invalid": "true" } : null
+        ),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !update.transactions.some((tr) => tr.annotation(edit) === "set")) {
             changed();
@@ -925,12 +1083,19 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
         const end = next.indexOf("\n", start);
         anchor = start + Math.min(column, (end < 0 ? next.length : end) - start);
       }
-      view.dispatch({ changes: { from: 0, to: current.length, insert: next }, selection: { anchor }, annotations: edit.of("set") });
+      view.dispatch({
+        changes: { from: 0, to: current.length, insert: next },
+        selection: { anchor },
+        annotations: edit.of("set")
+      });
       history.reset();
     },
     insertLine(statement: string, insertOptions?: TestsInsertLineOptions) {
       const source = view.state.doc.toString();
-      const at = insertOptions?.afterLine !== undefined ? lineEndOffset(source, insertOptions.afterLine) : view.state.selection.main.head;
+      const at =
+        insertOptions?.afterLine !== undefined
+          ? lineEndOffset(source, insertOptions.afterLine)
+          : view.state.selection.main.head;
       const edited = statementInsertion(source, at, statement);
       view.dispatch({
         changes: { from: edited.from, to: edited.to, insert: edited.insert },

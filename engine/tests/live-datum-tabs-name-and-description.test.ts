@@ -19,8 +19,17 @@ async function mountTabs(configuration: Record<string, unknown>) {
     {
       id: "sections",
       type: "tabs",
-      configuration: { tabs: [{ id: "one", label: "One" }, { id: "two", label: "Two" }], ...configuration },
-      children: { one: [{ id: "a", type: "text", configuration: { label: "A" } }], two: [{ id: "b", type: "text", configuration: { label: "B" } }] }
+      configuration: {
+        tabs: [
+          { id: "one", label: "One" },
+          { id: "two", label: "Two" }
+        ],
+        ...configuration
+      },
+      children: {
+        one: [{ id: "a", type: "text", configuration: { label: "A" } }],
+        two: [{ id: "b", type: "text", configuration: { label: "B" } }]
+      }
     } as ComponentNode
   ]);
   const binding = createDatumBinding();
@@ -55,7 +64,9 @@ describe("live Datum tabs: the tab list's name and description", () => {
 
   it("labels each panel with its tab's name for print, where the strip is not drawn", async () => {
     const { root } = await mountTabs({ label: "Sections" });
-    const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'), (panel) => panel.getAttribute("data-tab-label"));
+    const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'), (panel) =>
+      panel.getAttribute("data-tab-label")
+    );
     expect(panels).toEqual(["One", "Two"]);
   });
 });

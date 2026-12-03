@@ -56,7 +56,13 @@ import type { BuilderController, CanvasViewTools } from "../controller/builder-c
 import type { BuilderInspectorAction, BuilderModeInspection } from "../web-component/builder-modes.js";
 import type { NestedTreeNodeView, NestedTreeSlotView } from "../tree-editor/nested-tree-view.js";
 import type { JourneyFinding } from "./journey-checks.js";
-import { JOURNEY_CONTENT_SLOT, JOURNEY_FIELD_TYPE, JOURNEY_PAGES_SLOT, JOURNEY_PAGE_TYPE, writtenPageId } from "./journey-mode-model.js";
+import {
+  JOURNEY_CONTENT_SLOT,
+  JOURNEY_FIELD_TYPE,
+  JOURNEY_PAGES_SLOT,
+  JOURNEY_PAGE_TYPE,
+  writtenPageId
+} from "./journey-mode-model.js";
 import { journeyFromTree } from "./journey-tree.js";
 import {
   REVIEW_ANSWERS_SLOT,
@@ -291,7 +297,10 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       const drawnBy: Record<string, string> = {};
       const copy = (node: ComponentNode): ComponentNode => {
         const { rules: _rules, children, ...rest } = node;
-        const out: ComponentNode = { ...rest, configuration: structuredClone(node.configuration ?? {}) } as ComponentNode;
+        const out: ComponentNode = {
+          ...rest,
+          configuration: structuredClone(node.configuration ?? {})
+        } as ComponentNode;
         if (children) {
           out.children = Object.fromEntries(
             Object.entries(children).map(([slot, held]) => [
@@ -348,7 +357,9 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
         const before = placedFields.get(componentId) ?? drawn.get(componentId);
         placedFields.set(componentId, before ?? node.id);
         if (repeat > 0 || before !== undefined) {
-          const top = Object.values(field.children ?? {}).flat().map((child) => child.id);
+          const top = Object.values(field.children ?? {})
+            .flat()
+            .map((child) => child.id);
           leftOut(node.id, top, Object.fromEntries(top.map((id) => [id, drawn.get(id) ?? before ?? node.id])));
           return { id: node.id, type: field.type, configuration: structuredClone(field.configuration ?? {}) };
         }
@@ -375,16 +386,24 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       const fills = stringOf(configuration.fills);
       roles.set(node.id, { role: "own", nodeId: node.id, ...(fills !== "" ? { fills } : {}) });
       const { rules: _rules, children, ...rest } = node;
-      const copy: ComponentNode = { ...rest, configuration: structuredClone(node.configuration ?? {}) } as ComponentNode;
+      const copy: ComponentNode = {
+        ...rest,
+        configuration: structuredClone(node.configuration ?? {})
+      } as ComponentNode;
       if (children) {
         copy.children = Object.fromEntries(
-          Object.entries(children).map(([slot, held]) => [slot, held.map(convert).filter((child): child is ComponentNode => child !== undefined)])
+          Object.entries(children).map(([slot, held]) => [
+            slot,
+            held.map(convert).filter((child): child is ComponentNode => child !== undefined)
+          ])
         );
       }
       return copy;
     };
 
-    const content = (page?.children?.[JOURNEY_CONTENT_SLOT] ?? []).map(convert).filter((node): node is ComponentNode => node !== undefined);
+    const content = (page?.children?.[JOURNEY_CONTENT_SLOT] ?? [])
+      .map(convert)
+      .filter((node): node is ComponentNode => node !== undefined);
     const slots: Record<string, ComponentNode[]> = { [JOURNEY_CONTENT_SLOT]: content };
     let review: Built["review"];
     if (reviewPage) {
@@ -396,7 +415,12 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
       if (journey && written !== undefined) {
         const pageOf = reviewPageOf(form, journey);
         const listed = new Set(reviewListedIds(journey, pageOf).flatMap((step) => step.ids));
-        slots[REVIEW_ANSWERS_SLOT] = reviewAnswersForm(form, listed, new Set(drawn.keys()), context.answerWord?.() ?? "Answer");
+        slots[REVIEW_ANSWERS_SLOT] = reviewAnswersForm(
+          form,
+          listed,
+          new Set(drawn.keys()),
+          context.answerWord?.() ?? "Answer"
+        );
         review = { journey, pageOf, pageId: written };
       }
     }
@@ -429,14 +453,22 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
     const children = (drawnContent?.children ?? []).map(prune);
     const page = built.page;
     if (!page) {
-      return { ...view, slots: [{ slotId: JOURNEY_CONTENT_SLOT, definition: undefined, allowedTypes: undefined, multiple: true, children }] };
+      return {
+        ...view,
+        slots: [
+          { slotId: JOURNEY_CONTENT_SLOT, definition: undefined, allowedTypes: undefined, multiple: true, children }
+        ]
+      };
     }
     // The step's root is the page: its name, and its content slot as the page declares it (never the form root's other slots).
     const pageView = tools.viewOf({ ...page, children: { [JOURNEY_CONTENT_SLOT]: [] } });
     const declared = pageView.slots.find((slot) => slot.slotId === JOURNEY_CONTENT_SLOT);
     // A Check answers or an exit step asks no form field: its empty content is a drop zone with no
     // words, never the questions step's "Nothing asked on this step yet" (a blank `emptyHint`).
-    const definition = declared?.definition && kindOf(page) !== "questions" ? { ...declared.definition, emptyHint: "" } : declared?.definition;
+    const definition =
+      declared?.definition && kindOf(page) !== "questions"
+        ? { ...declared.definition, emptyHint: "" }
+        : declared?.definition;
     const slot: NestedTreeSlotView = {
       slotId: JOURNEY_CONTENT_SLOT,
       definition,
@@ -461,8 +493,12 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
     const { pageId: _pageId, ...pageConfiguration } = configurationOf(page);
     // A Check answers step is the page as the journey is written (its settings as the engine reads them, a select's
     // "false" a boolean), else the page as the tree holds it.
-    const journeyPage = (review?.journey.pages[index] ?? { ...pageConfiguration, id: writtenPageId(page) }) as JourneyPage;
-    const journey = review?.journey ?? ({ ...configurationOf(tree), id: context.journeyId(), pages: [] } as unknown as Journey);
+    const journeyPage = (review?.journey.pages[index] ?? {
+      ...pageConfiguration,
+      id: writtenPageId(page)
+    }) as JourneyPage;
+    const journey =
+      review?.journey ?? ({ ...configurationOf(tree), id: context.journeyId(), pages: [] } as unknown as Journey);
     const ids = review ? review.journey.pages.map((entry) => entry.id) : pages.map(writtenPageId);
     const back = index > 0 ? ids[index - 1] : undefined;
     // No path while editing: the counter and Back follow the list order (the map's), the last step submits
@@ -492,13 +528,19 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
     const role = drawnId !== undefined ? build(tree).roles.get(drawnId) : undefined;
     switch (role?.role) {
       case "placement":
-        return { journeyNodeId: role.nodeId, inspect: { controller: "form", componentId: role.componentId, placementId: role.nodeId } };
+        return {
+          journeyNodeId: role.nodeId,
+          inspect: { controller: "form", componentId: role.componentId, placementId: role.nodeId }
+        };
       case "placed": {
         // The whole placed group: the placement selected, the form container it places
         // inspected; the field inside is edited in the Form workspace.
         const placement = build(tree).roles.get(role.placementId);
         const componentId = placement?.role === "placement" ? placement.componentId : role.componentId;
-        return { journeyNodeId: role.placementId, inspect: { controller: "form", componentId, placementId: role.placementId } };
+        return {
+          journeyNodeId: role.placementId,
+          inspect: { controller: "form", componentId, placementId: role.placementId }
+        };
       }
       case "own":
       case "worked-out":
@@ -519,7 +561,11 @@ export function createStepCanvas(context: StepCanvasContext): StepCanvas {
         if (node.type === JOURNEY_FIELD_TYPE && stringOf(configurationOf(node).componentId) === componentId) {
           out.push({ pageNodeId: page.id, nodeId: node.id });
         }
-        stack.push(...Object.values(node.children ?? {}).flat().reverse());
+        stack.push(
+          ...Object.values(node.children ?? {})
+            .flat()
+            .reverse()
+        );
       }
     }
     return out;
@@ -650,7 +696,9 @@ export function createStepInspection(context: StepInspectionContext): StepInspec
   return {
     inspection: () => {
       const inspect = routeNow()?.inspect;
-      return inspect?.controller === "form" ? { controller: context.form, componentId: inspect.componentId } : undefined;
+      return inspect?.controller === "form"
+        ? { controller: context.form, componentId: inspect.componentId }
+        : undefined;
     },
     subscribeInspection: (listener) => {
       listeners.add(listener);
@@ -666,7 +714,14 @@ export function createStepInspection(context: StepInspectionContext): StepInspec
       const words = context.words();
       const journey = context.journey();
       const placementId = inspect.placementId;
-      return [{ id: STEP_TAKE_OFF_ACTION, label: words.takeOff, deleteLabel: words.takeOffBar, run: () => void context.canvas.takeOff(journey, placementId) }];
+      return [
+        {
+          id: STEP_TAKE_OFF_ACTION,
+          label: words.takeOff,
+          deleteLabel: words.takeOffBar,
+          run: () => void context.canvas.takeOff(journey, placementId)
+        }
+      ];
     },
     notify: () => {
       for (const listener of [...listeners]) {

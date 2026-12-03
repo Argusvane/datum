@@ -31,7 +31,9 @@ describe("telemetry integration", () => {
           validate: (ctx) =>
             ctx.values.name
               ? { errors: [] }
-              : { errors: [{ code: "required", componentId: "name", path: "name", stage: "required", source: "client" }] }
+              : {
+                  errors: [{ code: "required", componentId: "name", path: "name", stage: "required", source: "client" }]
+                }
         }
       ])
     });

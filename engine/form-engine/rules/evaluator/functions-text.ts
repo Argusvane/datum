@@ -110,7 +110,9 @@ function kernelTextTripped(warn: ((message: string) => void) | undefined, name: 
 export function kernelTextOverCap(text: string, warn: ((message: string) => void) | undefined, name: string): boolean {
   if (text.length > 10000) {
     if (typeof warn === "function") {
-      warn(name + ": the text is over the 10,000 character cap; its first 10,000 characters were used (text.truncated)");
+      warn(
+        name + ": the text is over the 10,000 character cap; its first 10,000 characters were used (text.truncated)"
+      );
     }
     return true;
   }
@@ -235,7 +237,9 @@ export function kernelTextCall(
   const text = kernelTextCapped(whole, warn, name);
   switch (name) {
     case "titleCase":
-      return text.toLowerCase().replace(/(^|[^\p{L}\p{N}'])(\p{L})/gu, (m: string, pre: string, ch: string) => pre + ch.toUpperCase());
+      return text
+        .toLowerCase()
+        .replace(/(^|[^\p{L}\p{N}'])(\p{L})/gu, (m: string, pre: string, ch: string) => pre + ch.toUpperCase());
     case "trim":
       return text.trim();
     case "startsWith":

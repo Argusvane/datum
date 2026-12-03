@@ -48,15 +48,25 @@ if (!existsSync(join(root, "dist", "datum-form.js"))) {
 let exitCode = 0;
 let chrome;
 try {
-  chrome = await launch({ serverPort: Number(process.env.PORT ?? 4175), who: "visual-browser", readyPath: "/visual/index.html?driver" });
+  chrome = await launch({
+    serverPort: Number(process.env.PORT ?? 4175),
+    who: "visual-browser",
+    readyPath: "/visual/index.html?driver"
+  });
 } catch (error) {
   console.error(`visual-browser: ${error instanceof Error ? error.message : String(error)}`);
   process.exit(2);
 }
 try {
   const page = await chrome.open("/visual/index.html?driver", { viewport: { width: WIDTHS[1], height: 900 } });
-  await waitFor(() => page.evaluate("!!window.__ready"), { what: "the workbench page (see console for errors)", every: 200, who: "visual-browser" });
-  const variants = (await page.evaluate("window.__variants()")).filter((entry) => onlyVariants.length === 0 || onlyVariants.includes(entry.id));
+  await waitFor(() => page.evaluate("!!window.__ready"), {
+    what: "the workbench page (see console for errors)",
+    every: 200,
+    who: "visual-browser"
+  });
+  const variants = (await page.evaluate("window.__variants()")).filter(
+    (entry) => onlyVariants.length === 0 || onlyVariants.includes(entry.id)
+  );
   const states = await page.evaluate("window.__states()");
 
   /** Every (state, locale, frame) a variant is captured in. Text direction follows the locale (the engine writes `dir` on the root), so no capture sets it. */
@@ -73,7 +83,12 @@ try {
     for (const capture of capturesOf(variant)) {
       for (const width of WIDTHS) {
         await page.pw.setViewportSize({ width, height: 900 });
-        const request = { variant: variant.id, state: capture.state, locale: capture.locale ?? "en", frame: capture.frame ?? "" };
+        const request = {
+          variant: variant.id,
+          state: capture.state,
+          locale: capture.locale ?? "en",
+          frame: capture.frame ?? ""
+        };
         const rect = await page.evaluate(`window.__mount(${JSON.stringify(request)})`);
         await page.evaluate("window.scrollTo(0, 0)");
         const png = await page.pw.screenshot({
@@ -130,9 +145,13 @@ try {
         }
       }
       if (lines.length === 0) {
-        console.log(`\nvisual-browser: ${variants.length} variants, ${count} captures match visual/baseline/signatures.json`);
+        console.log(
+          `\nvisual-browser: ${variants.length} variants, ${count} captures match visual/baseline/signatures.json`
+        );
       } else if (samePlatform || strict) {
-        console.error(`\nvisual-browser: drift from visual/baseline/signatures.json — look under ${outDir}, then \`npm run visual\` to accept:\n${lines.join("\n")}`);
+        console.error(
+          `\nvisual-browser: drift from visual/baseline/signatures.json — look under ${outDir}, then \`npm run visual\` to accept:\n${lines.join("\n")}`
+        );
         exitCode = 1;
       } else {
         console.log(
@@ -143,7 +162,9 @@ try {
   } else if (onlyVariants.length === 0) {
     mkdirSync(dirname(baselinePath), { recursive: true });
     writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
-    console.log(`\nvisual-browser: ${variants.length} variants, ${count} captures → visual/baseline/signatures.json; PNGs under ${outDir}`);
+    console.log(
+      `\nvisual-browser: ${variants.length} variants, ${count} captures → visual/baseline/signatures.json; PNGs under ${outDir}`
+    );
   } else {
     console.log(`\nvisual-browser: a --variant run never rewrites the baseline; the captures are under ${outDir}`);
   }

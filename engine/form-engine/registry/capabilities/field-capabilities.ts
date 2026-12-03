@@ -250,7 +250,8 @@ export const lengthCapability = fieldsCapability("length", [
     type: "boolean",
     propertyPath: "characterCount",
     label: "Show character count",
-    description: "Counts the characters left under the control as the person types. Needs a max length; the box then no longer cuts a longer answer short, and the limit is checked on submit."
+    description:
+      "Counts the characters left under the control as the person types. Needs a max length; the box then no longer cuts a longer answer short, and the limit is checked on submit."
   }
 ]);
 
@@ -444,7 +445,7 @@ export const PRINT_OPTION_FIELDS: readonly PropertyEditorField[] = [
     type: "localized-text",
     propertyPath: "print.note",
     label: "Note on paper",
-    description: "Printed beside it when it prints while a rule hides it. Empty: \"Complete only if it applies to you.\""
+    description: 'Printed beside it when it prints while a rule hides it. Empty: "Complete only if it applies to you."'
   }
 ];
 
@@ -542,9 +543,7 @@ export interface StandardFieldCapabilityOptions {
  * The usual set for a value-bearing field, in the order the inspector should show them:
  * what it is called, what it says, what it holds, then how it behaves.
  */
-export function standardFieldCapabilities(
-  options: StandardFieldCapabilityOptions = {}
-): CapabilityDefinition[] {
+export function standardFieldCapabilities(options: StandardFieldCapabilityOptions = {}): CapabilityDefinition[] {
   const {
     placeholder = true,
     required = true,

@@ -40,7 +40,12 @@ describe("panel memory", () => {
       propsWidth: 420,
       propsCollapsed: true
     });
-    expect(readPanelMemory("intake", store)).toEqual({ panel: "outline", sideWidth: 300, propsWidth: 420, propsCollapsed: true });
+    expect(readPanelMemory("intake", store)).toEqual({
+      panel: "outline",
+      sideWidth: 300,
+      propsWidth: 420,
+      propsCollapsed: true
+    });
     // Another key is another layout.
     expect(readPanelMemory("other", store)).toBeUndefined();
     clearPanelMemory("intake", store);
@@ -48,11 +53,26 @@ describe("panel memory", () => {
   });
 
   it("reads back a record naming any of the strip's nine panels, with its widths", () => {
-    expect([...REMEMBERED_PANEL_IDS]).toEqual(["form", "chrome", "components", "fields", "outline", "variables", "tests", "view", "settings"]);
+    expect([...REMEMBERED_PANEL_IDS]).toEqual([
+      "form",
+      "chrome",
+      "components",
+      "fields",
+      "outline",
+      "variables",
+      "tests",
+      "view",
+      "settings"
+    ]);
     for (const panel of REMEMBERED_PANEL_IDS) {
       const store = memoryStore();
       writePanelMemory("k", { panel, sideWidth: 400, propsWidth: 420, propsCollapsed: true }, store);
-      expect(readPanelMemory("k", store), panel).toEqual({ panel, sideWidth: 400, propsWidth: 420, propsCollapsed: true });
+      expect(readPanelMemory("k", store), panel).toEqual({
+        panel,
+        sideWidth: 400,
+        propsWidth: 420,
+        propsCollapsed: true
+      });
     }
   });
 
@@ -61,8 +81,22 @@ describe("panel memory", () => {
     writePanelMemory("k", { panel: null, propsCollapsed: false }, store);
     expect(readPanelMemory("k", store)).toEqual({ panel: null, propsCollapsed: false });
     writePanelMemory("k", { panel: "components", sideWidth: 20, propsWidth: 9000, propsCollapsed: false }, store);
-    expect(readPanelMemory("k", store)).toEqual({ panel: "components", sideWidth: SIDE_MIN, propsWidth: PROPS_MAX, propsCollapsed: false });
-    store.setItem(panelMemoryKey("k"), JSON.stringify({ v: PANEL_MEMORY_VERSION, panel: "outline", sideWidth: 1e9, propsWidth: "wide", propsCollapsed: "yes" }));
+    expect(readPanelMemory("k", store)).toEqual({
+      panel: "components",
+      sideWidth: SIDE_MIN,
+      propsWidth: PROPS_MAX,
+      propsCollapsed: false
+    });
+    store.setItem(
+      panelMemoryKey("k"),
+      JSON.stringify({
+        v: PANEL_MEMORY_VERSION,
+        panel: "outline",
+        sideWidth: 1e9,
+        propsWidth: "wide",
+        propsCollapsed: "yes"
+      })
+    );
     expect(readPanelMemory("k", store)).toEqual({ panel: "outline", sideWidth: SIDE_MAX, propsCollapsed: false });
   });
 
@@ -70,9 +104,15 @@ describe("panel memory", () => {
     const store = memoryStore();
     store.setItem(panelMemoryKey("k"), "{not json");
     expect(readPanelMemory("k", store)).toBeUndefined();
-    store.setItem(panelMemoryKey("k"), JSON.stringify({ v: PANEL_MEMORY_VERSION + 1, panel: "outline", propsCollapsed: false }));
+    store.setItem(
+      panelMemoryKey("k"),
+      JSON.stringify({ v: PANEL_MEMORY_VERSION + 1, panel: "outline", propsCollapsed: false })
+    );
     expect(readPanelMemory("k", store)).toBeUndefined();
-    store.setItem(panelMemoryKey("k"), JSON.stringify({ v: PANEL_MEMORY_VERSION, panel: "layers", propsCollapsed: false }));
+    store.setItem(
+      panelMemoryKey("k"),
+      JSON.stringify({ v: PANEL_MEMORY_VERSION, panel: "layers", propsCollapsed: false })
+    );
     expect(readPanelMemory("k", store)).toBeUndefined();
     store.setItem(panelMemoryKey("k"), JSON.stringify(["outline"]));
     expect(readPanelMemory("k", store)).toBeUndefined();

@@ -18,7 +18,11 @@ import { fonts } from "./helpers.js";
  */
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "documents");
 
-const ENV: PdfKernelEnv = { createdAt: "2026-09-05T10:11:12.000Z", documentId: "pdf-theme-sheet", producer: "Datum pdf-theme-sheet" };
+const ENV: PdfKernelEnv = {
+  createdAt: "2026-09-05T10:11:12.000Z",
+  documentId: "pdf-theme-sheet",
+  producer: "Datum pdf-theme-sheet"
+};
 
 const HASHES = JSON.parse(readFileSync(join(FIXTURES, "hashes.json"), "utf8")) as Record<string, string>;
 

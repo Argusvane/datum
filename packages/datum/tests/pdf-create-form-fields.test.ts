@@ -23,7 +23,14 @@ function provider(): PdfRenderProvider {
       pageCount: 1,
       pages: [{ index: 1, width: 612, height: 792 }],
       fields: [
-        { name: "Full Name", kind: "text", page: 1, rect: { x: 250, y: 660, width: 300, height: 22 }, readOnly: false, required: false },
+        {
+          name: "Full Name",
+          kind: "text",
+          page: 1,
+          rect: { x: 250, y: 660, width: 300, height: 22 },
+          readOnly: false,
+          required: false
+        },
         {
           name: "topmostSubform[0].Page1[0].Phone[0]",
           kind: "text",
@@ -33,13 +40,35 @@ function provider(): PdfRenderProvider {
           required: true,
           tooltip: "Daytime phone number"
         },
-        { name: "Contact", kind: "radio", page: 1, rect: { x: 250, y: 580, width: 14, height: 14 }, options: ["Phone", "Mail"], readOnly: false, required: false },
-        { name: "Signature", kind: "signature", page: 1, rect: { x: 250, y: 100, width: 200, height: 40 }, readOnly: false, required: false }
+        {
+          name: "Contact",
+          kind: "radio",
+          page: 1,
+          rect: { x: 250, y: 580, width: 14, height: 14 },
+          options: ["Phone", "Mail"],
+          readOnly: false,
+          required: false
+        },
+        {
+          name: "Signature",
+          kind: "signature",
+          page: 1,
+          rect: { x: 250, y: 100, width: 200, height: 40 },
+          readOnly: false,
+          required: false
+        }
       ],
       hasXfa: false,
       encrypted: false
     }),
-    fill: async () => ({ bytes: bytes("%PDF-filled"), pageCount: 1, pages: [], warnings: [], providerId: "fake", fields: [] })
+    fill: async () => ({
+      bytes: bytes("%PDF-filled"),
+      pageCount: 1,
+      pages: [],
+      warnings: [],
+      providerId: "fake",
+      fields: []
+    })
   } as unknown as PdfRenderProvider;
 }
 
@@ -63,7 +92,11 @@ describe("Create form fields on a populated form", () => {
     );
     document.body.append(element);
     // The form declares no layout, and none is derived: the PDF side opens on its empty state.
-    await until(() => shell(element).querySelector("datum-builder-canvas")?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]"));
+    await until(() =>
+      shell(element)
+        .querySelector("datum-builder-canvas")
+        ?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]")
+    );
 
     expect(element.builder!.newDocument("pdf")).toBe(true);
     const popover = shell(element).querySelector<HTMLElement>("[data-add-popover]")!;
@@ -73,7 +106,9 @@ describe("Create form fields on a populated form", () => {
     popover.querySelector<HTMLButtonElement>("[data-add-confirm]")!.click();
     await until(() => status(element).includes("4 fields on 1 page"));
 
-    const create = shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLButtonElement>("[data-create-form-fields]")!;
+    const create = shell(element)
+      .querySelector("datum-builder-canvas")!
+      .shadowRoot!.querySelector<HTMLButtonElement>("[data-create-form-fields]")!;
     expect(create.hidden).toBe(false);
     create.click();
     await until(() => status(element).startsWith("Added"));
@@ -83,8 +118,19 @@ describe("Create form fields on a populated form", () => {
 
     // On the form: the new fields in the PDF's reading order, before the closing button.
     const content = () => element.definition.root.children!.content!;
-    expect(content().map((node) => node.id)).toEqual(["fullName", "country", "subscribe", "email", "Phone", "Contact", "submit"]);
-    expect(content()[4]).toMatchObject({ type: "text", configuration: { label: "Daytime phone number", required: true } });
+    expect(content().map((node) => node.id)).toEqual([
+      "fullName",
+      "country",
+      "subscribe",
+      "email",
+      "Phone",
+      "Contact",
+      "submit"
+    ]);
+    expect(content()[4]).toMatchObject({
+      type: "text",
+      configuration: { label: "Daytime phone number", required: true }
+    });
     expect(content()[5]).toMatchObject({ type: "radio", configuration: { label: "Contact" } });
 
     // On the layout: every answer-holding field filled, the matched one from the field the form had.
@@ -112,7 +158,11 @@ describe("Create form fields on a populated form", () => {
     );
     document.body.append(element);
     // The form declares no layout, and none is derived: the PDF side opens on its empty state.
-    await until(() => shell(element).querySelector("datum-builder-canvas")?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]"));
+    await until(() =>
+      shell(element)
+        .querySelector("datum-builder-canvas")
+        ?.shadowRoot?.querySelector("[data-canvas-surface] [data-pdf-empty]")
+    );
     // What the Journeys mode claims for the form while a page-only field holds the id.
     element.builder!.controller.setOptions({ claimedIds: () => ["Phone"] }, { silent: true });
 
@@ -122,7 +172,10 @@ describe("Create form fields on a populated form", () => {
     popover.querySelector<HTMLButtonElement>('[data-add-host="paper-host"]')!.click();
     popover.querySelector<HTMLButtonElement>("[data-add-confirm]")!.click();
     await until(() => status(element).includes("4 fields on 1 page"));
-    shell(element).querySelector("datum-builder-canvas")!.shadowRoot!.querySelector<HTMLButtonElement>("[data-create-form-fields]")!.click();
+    shell(element)
+      .querySelector("datum-builder-canvas")!
+      .shadowRoot!.querySelector<HTMLButtonElement>("[data-create-form-fields]")!
+      .click();
     await until(() => status(element).startsWith("Added"));
     const ids = element.definition.root.children!.content!.map((node) => node.id);
     expect(ids).not.toContain("Phone");

@@ -3,7 +3,13 @@ import { readFileSync } from "node:fs";
 import { URL as NodeURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BUILTIN_FRAME_IDS, frameClassName, frameOptions, isKnownFrame, type FormFrameDefinition } from "../form-engine/render/live/datum/frames.js";
+import {
+  BUILTIN_FRAME_IDS,
+  frameClassName,
+  frameOptions,
+  isKnownFrame,
+  type FormFrameDefinition
+} from "../form-engine/render/live/datum/frames.js";
 import { datumFrameOptions, type DatumBindingOptions } from "../form-engine/render/live/datum/options.js";
 import { DATUM_STYLES } from "../form-engine/render/live/datum/css.js";
 import { readFormChromeConfiguration, readFrameSetting, resolveFrame } from "../form-engine/core/schema/form-chrome.js";
@@ -22,13 +28,24 @@ afterEach(() => {
 });
 
 const FRAMES: Record<string, FormFrameDefinition> = {
-  paper: { label: { default: "Card", locales: { fr: "Carte" } }, css: ".datum-form--frame-paper { border-width: 2px; }" },
+  paper: {
+    label: { default: "Card", locales: { fr: "Carte" } },
+    css: ".datum-form--frame-paper { border-width: 2px; }"
+  },
   notepad: { label: "Notepad", css: ".datum-form--frame-notepad { border: 2px dashed currentColor; }" }
 };
 
 /** The form element a root chrome block (`frame`) is drawn in by the Datum binding with `options`. */
 async function formFor(frame: unknown, options: DatumBindingOptions = {}): Promise<HTMLFormElement> {
-  const m = await drawDatum(definitionOf([{ id: "a", type: "text", configuration: { label: "A" } }], {}, frame === undefined ? {} : { chrome: { frame } }), options, { featureOptions: {} });
+  const m = await drawDatum(
+    definitionOf(
+      [{ id: "a", type: "text", configuration: { label: "A" } }],
+      {},
+      frame === undefined ? {} : { chrome: { frame } }
+    ),
+    options,
+    { featureOptions: {} }
+  );
   return m.root.querySelector("form") as HTMLFormElement;
 }
 
@@ -53,9 +70,13 @@ describe("form frames — choosing one", () => {
 
   it("keeps the author's frame as a plain id, alone or with parts", () => {
     expect(readFormChromeConfiguration({ chrome: { frame: "paper" } })).toEqual({ frame: "paper" });
-    expect(readFormChromeConfiguration({ chrome: { frame: { id: "paper", fixed: true } } })).toEqual({ frame: "paper" });
+    expect(readFormChromeConfiguration({ chrome: { frame: { id: "paper", fixed: true } } })).toEqual({
+      frame: "paper"
+    });
     expect(readFormChromeConfiguration({ chrome: { frame: "no spaces" } })).toBeUndefined();
-    expect(readFormChromeConfiguration({ chrome: { frame: "outlined", header: [{ id: "title", type: "form-title" }] } })).toEqual({
+    expect(
+      readFormChromeConfiguration({ chrome: { frame: "outlined", header: [{ id: "title", type: "form-title" }] } })
+    ).toEqual({
       frame: "outlined",
       header: [{ id: "title", type: "form-title" }]
     });
@@ -77,7 +98,9 @@ describe("form frames — markup and styles", () => {
   it("draws a frame a binding adds, with its css adopted beside the sheet", async () => {
     const notepad = await formFor("notepad", { frame: FRAMES });
     expect(notepad.classList.contains("datum-form--frame-notepad")).toBe(true);
-    const css = Array.from((notepad.getRootNode() as ShadowRoot).querySelectorAll("style[data-datum-live]")).map((style) => style.textContent ?? "").join("\n");
+    const css = Array.from((notepad.getRootNode() as ShadowRoot).querySelectorAll("style[data-datum-live]"))
+      .map((style) => style.textContent ?? "")
+      .join("\n");
     expect(css).toContain(".datum-form--frame-notepad { border: 2px dashed currentColor; }");
     expect(css).toContain(".datum-form--frame-paper { border-width: 2px; }");
   });
@@ -121,7 +144,12 @@ describe("form frames — what a picker offers", () => {
       { id: "notepad", label: "Notepad" }
     ]);
     expect(frameOptions({})).toHaveLength(3);
-    expect(datumFrameOptions({ frames: FRAMES }).map((option) => option.id)).toEqual(["seamless", "outlined", "paper", "notepad"]);
+    expect(datumFrameOptions({ frames: FRAMES }).map((option) => option.id)).toEqual([
+      "seamless",
+      "outlined",
+      "paper",
+      "notepad"
+    ]);
   });
 
   it("knows a built-in and a binding's frame, not a stranger", () => {

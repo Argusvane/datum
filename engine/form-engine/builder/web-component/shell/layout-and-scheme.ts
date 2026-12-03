@@ -54,7 +54,13 @@ export function syncScheme(shell: ShellInternals): void {
   const scheme = shell.scheme;
   if (shell.schemeAnnounced !== undefined && shell.schemeAnnounced !== scheme) {
     shell.schemeAnnounced = scheme;
-    shell.dispatchEvent(new CustomEvent<{ scheme: BuilderScheme }>("builder-scheme-change", { detail: { scheme }, bubbles: true, composed: true }));
+    shell.dispatchEvent(
+      new CustomEvent<{ scheme: BuilderScheme }>("builder-scheme-change", {
+        detail: { scheme },
+        bubbles: true,
+        composed: true
+      })
+    );
   }
 }
 
@@ -80,7 +86,13 @@ export function syncFullWindow(shell: ShellInternals): void {
   }
   syncDocumentLock(shell);
   if (on !== (shell.fullWindowAnnounced ?? false)) {
-    shell.dispatchEvent(new CustomEvent<{ fullWindow: boolean }>("builder-full-window-change", { detail: { fullWindow: on }, bubbles: true, composed: true }));
+    shell.dispatchEvent(
+      new CustomEvent<{ fullWindow: boolean }>("builder-full-window-change", {
+        detail: { fullWindow: on },
+        bubbles: true,
+        composed: true
+      })
+    );
   }
   shell.fullWindowAnnounced = on;
 }
@@ -92,7 +104,8 @@ export function syncFullWindow(shell: ShellInternals): void {
  * the page, so it never scrolls under its own sheet.
  */
 export function syncDocumentLock(shell: ShellInternals): void {
-  const want = shell.isConnected && (shell.fullWindow || (isContained(shell) && shell.phone && shell.sheetKind !== undefined));
+  const want =
+    shell.isConnected && (shell.fullWindow || (isContained(shell) && shell.phone && shell.sheetKind !== undefined));
   const held = shell.heldDocumentOverflow !== undefined;
   if (want && !held) {
     shell.heldDocumentOverflow = document.documentElement.style.overflow;

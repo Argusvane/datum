@@ -1,4 +1,16 @@
-import { AXE_VERSION, GITHUB_BINDINGS, bindingById, datumNumbers, numbersOf, referenceBindings, type BindingHost, type BindingNumbers, type HostScript, type ReferenceBinding, type TestNumbers } from "./bindings";
+import {
+  AXE_VERSION,
+  GITHUB_BINDINGS,
+  bindingById,
+  datumNumbers,
+  numbersOf,
+  referenceBindings,
+  type BindingHost,
+  type BindingNumbers,
+  type HostScript,
+  type ReferenceBinding,
+  type TestNumbers
+} from "./bindings";
 import { examples } from "./demo-forms";
 import { loadModule } from "./load-module";
 import { NON_AFFILIATION } from "./non-affiliation";
@@ -16,7 +28,11 @@ import { siteTheme } from "./site-theme";
 const BASE = import.meta.env.BASE_URL;
 const DEMO = `${BASE}demo/`;
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
@@ -49,7 +65,8 @@ export function behaviourLine(numbers: TestNumbers): string {
 }
 
 /** The sentence under the numbers when a binding declares known defects. */
-export const KNOWN_NOTE = "Known means the case fails because of a defect in the design system itself. The binding reports it with its reason instead of working around it or hiding it.";
+export const KNOWN_NOTE =
+  "Known means the case fails because of a defect in the design system itself. The binding reports it with its reason instead of working around it or hiding it.";
 
 /** One sentence per known defect: the case, its suite and the reason, so a visitor sees the binding reports a design-system defect rather than hides it. */
 export function knownLines(numbers: TestNumbers): string[] {
@@ -83,8 +100,12 @@ export function networkCardLine(network: BindingHost[]): string {
 
 /** The same, for the page: each host and why, or the statement that there is nothing. */
 export function networkDetail(network: BindingHost[]): Node | string {
-  if (network.length === 0) return "Nothing: the design system's files, once served by the host, ask no one else for anything.";
-  return list(network.map((entry) => `${entry.host}: ${entry.reason}`), "binding-list binding-list--tight");
+  if (network.length === 0)
+    return "Nothing: the design system's files, once served by the host, ask no one else for anything.";
+  return list(
+    network.map((entry) => `${entry.host}: ${entry.reason}`),
+    "binding-list binding-list--tight"
+  );
 }
 
 export function sizeLine(numbers: BindingNumbers): string {
@@ -131,10 +152,16 @@ function list(items: string[], className = "binding-list"): HTMLUListElement {
 
 // ---------- the index ----------
 
-const SCOPE =
-  `Datum ships one official theme, its own. The nine bindings below draw a form in a design system's own markup and components: they are references, demos and starting points, with no support promise, and Datum claims nothing about their accessibility. A design system is the authority for its own look, markup and accessibility. ${NON_AFFILIATION} Each card lists what the design system's own files fetch from a third party; Datum and its own theme fetch nothing.`;
+const SCOPE = `Datum ships one official theme, its own. The nine bindings below draw a form in a design system's own markup and components: they are references, demos and starting points, with no support promise, and Datum claims nothing about their accessibility. A design system is the authority for its own look, markup and accessibility. ${NON_AFFILIATION} Each card lists what the design system's own files fetch from a third party; Datum and its own theme fetch nothing.`;
 
-function indexCard(name: string, by: string, summary: string, href: string, rows: Array<[string, string]>, official: boolean): HTMLElement {
+function indexCard(
+  name: string,
+  by: string,
+  summary: string,
+  href: string,
+  rows: Array<[string, string]>,
+  official: boolean
+): HTMLElement {
   const card = el("article", official ? "binding-card binding-card--official" : "binding-card");
   const title = el("h3", "binding-card__title");
   title.append(link(href, name));
@@ -152,7 +179,10 @@ function renderIndex(root: HTMLElement): void {
       "The built-in theme",
       "Every form draws in it with nothing to load: light and dark, tokens for colour, type, spacing and geometry, header and footer frames.",
       pageOf("datum"),
-      [["Conformance", conformanceLine(datumNumbers)], ["Fetches from", "Nothing"]],
+      [
+        ["Conformance", conformanceLine(datumNumbers)],
+        ["Fetches from", "Nothing"]
+      ],
       true
     )
   );
@@ -189,10 +219,17 @@ export function snippet(binding: ReferenceBinding): string {
   const files = (names: string[]): string => names.map((name) => `{ url: "/design-system/${name}" }`).join(", ");
   const script = (entry: string | HostScript): string => {
     if (typeof entry === "string") return `{ url: "/design-system/${entry}" }`;
-    const attributes = entry.attributes ? `, attributes: { ${Object.entries(entry.attributes).map(([key, value]) => `"${key}": "${value}"`).join(", ")} }` : "";
+    const attributes = entry.attributes
+      ? `, attributes: { ${Object.entries(entry.attributes)
+          .map(([key, value]) => `"${key}": "${value}"`)
+          .join(", ")} }`
+      : "";
     return `{ url: "/design-system/${entry.file}", classic: true${attributes} }`;
   };
-  const assets = [`stylesheets: [${files(binding.host.stylesheets)}]`, ...(binding.host.scripts.length > 0 ? [`scripts: [${binding.host.scripts.map(script).join(", ")}]`] : [])].join(",\n    ");
+  const assets = [
+    `stylesheets: [${files(binding.host.stylesheets)}]`,
+    ...(binding.host.scripts.length > 0 ? [`scripts: [${binding.host.scripts.map(script).join(", ")}]`] : [])
+  ].join(",\n    ");
   return [
     `import { bindings } from "./datum-form.js";`,
     `// bindings/${binding.id}/dist/${binding.id}.js, built in Datum's repository (npm run build in bindings/${binding.id});`,
@@ -221,7 +258,13 @@ function renderBinding(root: HTMLElement, id: string): void {
   const crumb = el("span", "eyebrow");
   crumb.append(link("./bindings.html", "Bindings"));
   intro.append(crumb, el("h1", "section-title", binding.name), el("p", "intro__lede", binding.lede));
-  intro.append(el("p", "binding-scope", `A reference binding, not an official Datum theme. Datum makes no accessibility claim for it: ${binding.name} is the authority for its own look, markup and accessibility. Datum is not affiliated with or endorsed by the design system's owner, ${binding.by}.`));
+  intro.append(
+    el(
+      "p",
+      "binding-scope",
+      `A reference binding, not an official Datum theme. Datum makes no accessibility claim for it: ${binding.name} is the authority for its own look, markup and accessibility. Datum is not affiliated with or endorsed by the design system's owner, ${binding.by}.`
+    )
+  );
 
   const top = el("section", "container binding-top");
   const siteLink = link(binding.site, binding.site.replace(/^https:\/\//, "").replace(/\/$/, ""));
@@ -244,8 +287,15 @@ function renderBinding(root: HTMLElement, id: string): void {
 
   const draws = section("draws", "What it draws", "The design system's components, where it has them.");
   draws.append(el("h3", "binding-subtitle", "Its own components (tier 1)"), list(binding.official));
-  if (binding.tier2.length > 0) draws.append(el("h3", "binding-subtitle", "Datum's component in its markup and tokens (tier 2)"), list(binding.tier2));
-  draws.append(el("h3", "binding-subtitle", "Datum's own, tinted with its colours"), el("p", "binding-lede", binding.own));
+  if (binding.tier2.length > 0)
+    draws.append(
+      el("h3", "binding-subtitle", "Datum's component in its markup and tokens (tier 2)"),
+      list(binding.tier2)
+    );
+  draws.append(
+    el("h3", "binding-subtitle", "Datum's own, tinted with its colours"),
+    el("p", "binding-lede", binding.own)
+  );
   draws.append(
     el(
       "p",
@@ -257,11 +307,23 @@ function renderBinding(root: HTMLElement, id: string): void {
   const demo = section("live", "Live", "A Datum form drawn in it.");
   const frame = el("div", "binding-demo");
   frame.dataset.bindingDemo = id;
-  frame.append(el("p", "binding-demo__fallback", "The live form needs JavaScript and the demo files this site is built beside. The binding's source and its host files are listed below."));
+  frame.append(
+    el(
+      "p",
+      "binding-demo__fallback",
+      "The live form needs JavaScript and the demo files this site is built beside. The binding's source and its host files are listed below."
+    )
+  );
   demo.append(frame);
 
   const use = section("use", "Use", "Register it, name it.");
-  use.append(el("p", "binding-lede", `The binding lives in Datum's repository, bindings/${id}, and is not published as a package: build it there and serve its module. The host serves the design system's files and registers them with the binding once; every form on the page can then name the binding through its binding property.`));
+  use.append(
+    el(
+      "p",
+      "binding-lede",
+      `The binding lives in Datum's repository, bindings/${id}, and is not published as a package: build it there and serve its module. The host serves the design system's files and registers them with the binding once; every form on the page can then name the binding through its binding property.`
+    )
+  );
   const code = el("pre", "code", snippet(binding));
   code.dataset.lang = "js";
   use.append(code);
@@ -277,7 +339,13 @@ function renderBinding(root: HTMLElement, id: string): void {
 
   const sources = section("sources", "Sources", "Where it lives.");
   const sourceLinks = el("p", "binding-lede");
-  sourceLinks.append("The binding's source, reference markup and tests: ", link(`${GITHUB_BINDINGS}/${id}`, `bindings/${id}`), ". The design system: ", siteLink.cloneNode(true), ". The files this page loads are copied from the pinned release as it ships them, with each package's licence beside them.");
+  sourceLinks.append(
+    "The binding's source, reference markup and tests: ",
+    link(`${GITHUB_BINDINGS}/${id}`, `bindings/${id}`),
+    ". The design system: ",
+    siteLink.cloneNode(true),
+    ". The files this page loads are copied from the pinned release as it ships them, with each package's licence beside them."
+  );
   sources.append(sourceLinks);
 
   const more = el("section", "container");
@@ -285,7 +353,10 @@ function renderBinding(root: HTMLElement, id: string): void {
   const text = el("div", "band__text");
   text.append(el("span", "eyebrow", "Bindings"), el("h2", "section-title", "The others."));
   const actions = el("div", "band__actions");
-  actions.append(link("./bindings.html", "All bindings", "btn btn--primary"), link("./binding-datum.html", "Datum's theme", "btn"));
+  actions.append(
+    link("./bindings.html", "All bindings", "btn btn--primary"),
+    link("./binding-datum.html", "Datum's theme", "btn")
+  );
   band.append(text, actions);
   more.append(band);
 
@@ -305,14 +376,23 @@ function renderDatum(root: HTMLElement): void {
   const crumb = el("span", "eyebrow");
   crumb.append(link("./bindings.html", "Bindings"));
   intro.append(crumb, el("h1", "section-title", "Datum"));
-  intro.append(el("p", "intro__lede", "The one official theme. It is built in: a form draws in it with nothing to load and nothing to name, light and dark, scoped to the form so nothing leaks into the page."));
+  intro.append(
+    el(
+      "p",
+      "intro__lede",
+      "The one official theme. It is built in: a form draws in it with nothing to load and nothing to name, light and dark, scoped to the form so nothing leaks into the page."
+    )
+  );
 
   const top = el("section", "container binding-top");
   top.append(
     facts([
       ["Conformance", conformanceLine(datumNumbers)],
       ["Measured", `${datumNumbers.browser}, ${datumNumbers.measuredOn}`],
-      ["Accessibility", `No automated findings (axe ${AXE_VERSION}) in the light and dark looks. Automated checks only: no manual audit and no screen reader is part of the check.`],
+      [
+        "Accessibility",
+        `No automated findings (axe ${AXE_VERSION}) in the light and dark looks. Automated checks only: no manual audit and no screen reader is part of the check.`
+      ],
       ["Fetches from", "Nothing: the theme is built in and every asset is a file served with the form."]
     ])
   );
@@ -331,7 +411,9 @@ function renderDatum(root: HTMLElement): void {
   const demo = section("live", "Live", "A Datum form in its own look.");
   const frame = el("div", "binding-demo");
   frame.dataset.bindingDemo = "datum";
-  frame.append(el("p", "binding-demo__fallback", "The live form needs JavaScript and the demo files this site is built beside."));
+  frame.append(
+    el("p", "binding-demo__fallback", "The live form needs JavaScript and the demo files this site is built beside.")
+  );
   demo.append(frame);
 
   const use = section("use", "Use", "Nothing to load.");
@@ -341,7 +423,11 @@ function renderDatum(root: HTMLElement): void {
 
   const other = section("others", "Other design systems", "Matching one is a binding's work.");
   const text = el("p", "binding-lede");
-  text.append("A binding draws the form's fields in a design system's own markup and components. Nine reference bindings show the range, and the ", link("./docs/bindings", "binding guide"), " says how to write another. The design systems are their owners' own; Datum is not affiliated with or endorsed by them.");
+  text.append(
+    "A binding draws the form's fields in a design system's own markup and components. Nine reference bindings show the range, and the ",
+    link("./docs/bindings", "binding guide"),
+    " says how to write another. The design systems are their owners' own; Datum is not affiliated with or endorsed by them."
+  );
   other.append(text, link("./bindings.html", "The nine reference bindings", "btn btn--primary"));
 
   root.replaceChildren(intro, top, draws, demo, use, other);
@@ -367,7 +453,10 @@ interface DatumFormLike extends HTMLElement {
 }
 
 interface FormModule {
-  bindings: { register(binding: unknown, registration?: { assets?: unknown }): void; fromFactory(factory: unknown): unknown };
+  bindings: {
+    register(binding: unknown, registration?: { assets?: unknown }): void;
+    fromFactory(factory: unknown): unknown;
+  };
 }
 
 /** A classic script, for the bindings' IIFE bundles: the page reads their globals. */
@@ -391,7 +480,8 @@ function importModule(url: string): Promise<FormModule> {
   return new Function("url", "return import(url)")(url) as Promise<FormModule>;
 }
 
-const resolveAgainst = (base: string, value: string): string => (value.startsWith("./") ? new URL(value, base).href : value);
+const resolveAgainst = (base: string, value: string): string =>
+  value.startsWith("./") ? new URL(value, base).href : value;
 
 /**
  * Registers one reference binding with the page, once: its script and the files it names. The binding
@@ -412,7 +502,13 @@ async function registerBinding(id: string): Promise<void> {
     scripts: entry.scripts.map((file) => ({
       url: resolveAgainst(manifestUrl, file.url),
       ...(file.classic ? { classic: true } : {}),
-      ...(file.attributes ? { attributes: Object.fromEntries(Object.entries(file.attributes).map(([key, value]) => [key, resolveAgainst(manifestUrl, value)])) } : {})
+      ...(file.attributes
+        ? {
+            attributes: Object.fromEntries(
+              Object.entries(file.attributes).map(([key, value]) => [key, resolveAgainst(manifestUrl, value)])
+            )
+          }
+        : {})
     }))
   };
   form.bindings.register(form.bindings.fromFactory(module.createBinding), { assets });
@@ -436,7 +532,10 @@ function mountForm(frame: HTMLElement, id: string): void {
   label.append(select);
   bar.append(label);
 
-  const surface = el("div", own ? "binding-demo__surface binding-demo__surface--own" : "binding-demo__surface binding-demo__surface--light");
+  const surface = el(
+    "div",
+    own ? "binding-demo__surface binding-demo__surface--own" : "binding-demo__surface binding-demo__surface--light"
+  );
   const form = document.createElement("datum-form") as DatumFormLike;
   if (!own) form.binding = id;
   surface.append(form);
@@ -462,7 +561,11 @@ function mountForm(frame: HTMLElement, id: string): void {
     if (!detail.accepted) return;
     detail.waitUntil(
       new Promise<void>((resolve) => setTimeout(resolve, 400)).then(() => {
-        form.setNotice({ kind: "success", title: "Received", message: "This page has no server behind it, so nothing was sent." });
+        form.setNotice({
+          kind: "success",
+          title: "Received",
+          message: "This page has no server behind it, so nothing was sent."
+        });
       })
     );
   });
@@ -475,7 +578,11 @@ function loadDemo(frame: HTMLElement): void {
     .then(() => customElements.whenDefined("datum-form"))
     .then(() => mountForm(frame, id))
     .catch((error: unknown) => {
-      if (import.meta.env.DEV) console.info("The live binding demo has no files to load: run `npm run demo-assets` after building packages/datum and bindings/*.", error);
+      if (import.meta.env.DEV)
+        console.info(
+          "The live binding demo has no files to load: run `npm run demo-assets` after building packages/datum and bindings/*.",
+          error
+        );
     });
 }
 

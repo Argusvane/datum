@@ -97,7 +97,9 @@ function isRadioFieldset(element: Element): boolean {
   if (element.localName !== "fieldset" || (element.hasAttribute("role") && !roled.has(element))) {
     return false;
   }
-  return Array.from(element.querySelectorAll('input[type="radio"]')).some((radio) => radio.closest("fieldset") === element);
+  return Array.from(element.querySelectorAll('input[type="radio"]')).some(
+    (radio) => radio.closest("fieldset") === element
+  );
 }
 
 function targetsOf(wrapper: HTMLElement): { targets: Element[]; fieldsets: Element[] } {

@@ -31,10 +31,15 @@ export interface GoldenChoice {
 export function chooseGolden(detectedAbi: string | undefined): GoldenChoice {
   const choice = { golden: BUNDLED_GOLDEN, file: BUNDLED_GOLDEN_ABI };
   if (detectedAbi === undefined) {
-    return { ...choice, warning: `the program's ABI is unknown; judged against the golden file of ABI ${BUNDLED_GOLDEN_ABI}` };
+    return {
+      ...choice,
+      warning: `the program's ABI is unknown; judged against the golden file of ABI ${BUNDLED_GOLDEN_ABI}`
+    };
   }
   const wanted = detectedAbi.split(".").slice(0, 2).join(".");
-  return wanted === BUNDLED_GOLDEN_ABI ? choice : { ...choice, warning: `the program answers ABI ${detectedAbi}; the golden file pins ABI ${BUNDLED_GOLDEN_ABI}` };
+  return wanted === BUNDLED_GOLDEN_ABI
+    ? choice
+    : { ...choice, warning: `the program answers ABI ${detectedAbi}; the golden file pins ABI ${BUNDLED_GOLDEN_ABI}` };
 }
 
 export { GOLDEN_DOCUMENT_INPUTS, goldenCaseContext } from "./golden-inputs.js";

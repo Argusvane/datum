@@ -4,17 +4,31 @@ import { formulaFunctionSignatures } from "../../form-engine/core/expressions/fu
 import type { DefinitionInspectResponse } from "../../form-engine/core/expressions/inspect.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
 import { runFormTestScenarios } from "../../form-engine/core/form-tests/form-test-run.js";
-import type { FormTestOpReport, FormTestScenario, FormTestScenarioResult } from "../../form-engine/core/form-tests/form-test-types.js";
+import type {
+  FormTestOpReport,
+  FormTestScenario,
+  FormTestScenarioResult
+} from "../../form-engine/core/form-tests/form-test-types.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import { createFormTestRuntimeDriver, type FormTestRuntimeFactory } from "../../form-engine/runtime/browser/form-test-runtime-driver.js";
+import {
+  createFormTestRuntimeDriver,
+  type FormTestRuntimeFactory
+} from "../../form-engine/runtime/browser/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../../form-engine/validation/wasm/in-process-host.js";
 import { createFormTestKernelDriver } from "../../form-engine/validation/wasm/form-test-kernel-driver.js";
-import { JsonWasmAbi, WASM_ABI_VERSION, stableStringify } from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import {
+  JsonWasmAbi,
+  WASM_ABI_VERSION,
+  stableStringify
+} from "../../form-engine/validation/wasm/wasm-validation-host.js";
 
 /*
  * The `change <field>` test line: a Check answers page's Change link. Played on the
@@ -81,9 +95,15 @@ async function play(definition: FormDefinition, source: string): Promise<Played>
   const parsed = kernelParseFormTests(source, formulaFunctionSignatures());
   expect(parsed.problems).toEqual([]);
   const scenario = parsed.scenarios[0] as FormTestScenario;
-  const [browser] = await runFormTestScenarios([scenario], () => createFormTestRuntimeDriver(definition, { makeRuntime }));
-  const [driver] = await runFormTestScenarios([scenario], () => createFormTestKernelDriver(definition, { host: createInProcessWasmValidationHost() }));
-  const text = kernelAdapter.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition, tests: source })) as string;
+  const [browser] = await runFormTestScenarios([scenario], () =>
+    createFormTestRuntimeDriver(definition, { makeRuntime })
+  );
+  const [driver] = await runFormTestScenarios([scenario], () =>
+    createFormTestKernelDriver(definition, { host: createInProcessWasmValidationHost() })
+  );
+  const text = kernelAdapter.inspect!(
+    stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition, tests: source })
+  ) as string;
   const answer = JSON.parse(text) as DefinitionInspectResponse;
   if (!answer.ok || answer.op !== "test") {
     throw new Error("not a test answer: " + text);
@@ -105,7 +125,18 @@ describe("change <field>: a Check answers page's Change link", () => {
   it("opens the step that asks the answer, and Continue comes back", async () => {
     const played = await play(
       form(),
-      ['test "change"', ...FILLED, "  change name", "  expect page = about", '  set name = "Grace"', "  continue", "  expect page = check", "  expect path = (about, check)", "  submit", "  expect accepted"].join("\n")
+      [
+        'test "change"',
+        ...FILLED,
+        "  change name",
+        "  expect page = about",
+        '  set name = "Grace"',
+        "  continue",
+        "  expect page = check",
+        "  expect path = (about, check)",
+        "  submit",
+        "  expect accepted"
+      ].join("\n")
     );
     expectAgree(played);
     expect(played.browser.status, JSON.stringify(played)).toBe("passed");
@@ -134,7 +165,10 @@ describe("change <field>: a Check answers page's Change link", () => {
   });
 
   it("Back from a step completed before the Change leads on as Continue does", async () => {
-    const played = await play(form(), ['test "back"', ...FILLED, "  change name", "  expect page = about", "  back", "  expect page = check"].join("\n"));
+    const played = await play(
+      form(),
+      ['test "back"', ...FILLED, "  change name", "  expect page = about", "  back", "  expect page = check"].join("\n")
+    );
     expectAgree(played);
     expect(played.browser.status, JSON.stringify(played)).toBe("passed");
   });
@@ -154,30 +188,45 @@ describe("change <field>: a Check answers page's Change link", () => {
     const played = await play(form(), ['test "early"', "  change name", "  expect page = about"].join("\n"));
     expectAgree(played);
     expect(played.browser.status).toBe("error");
-    expect(played.browser.steps[0]).toMatchObject({ code: "action.refused", params: refused("change.notReview", { path: "name" }) });
+    expect(played.browser.steps[0]).toMatchObject({
+      code: "action.refused",
+      params: refused("change.notReview", { path: "name" })
+    });
   });
 
   it("is refused for an answer the page does not list", async () => {
     const unknown = await play(form(), ['test "unknown"', ...FILLED, "  change nothing"].join("\n"));
     expectAgree(unknown);
-    expect(unknown.browser.steps.at(-1)).toMatchObject({ code: "action.refused", params: refused("change.notListed", { path: "nothing" }) });
+    expect(unknown.browser.steps.at(-1)).toMatchObject({
+      code: "action.refused",
+      params: refused("change.notListed", { path: "nothing" })
+    });
     // `detail` is asked by a step the answers leave off the path.
     const off = await play(form(), ['test "off the path"', ...FILLED, "  change detail"].join("\n"));
     expectAgree(off);
-    expect(off.browser.steps.at(-1)).toMatchObject({ code: "action.refused", params: refused("change.notListed", { path: "detail" }) });
+    expect(off.browser.steps.at(-1)).toMatchObject({
+      code: "action.refused",
+      params: refused("change.notListed", { path: "detail" })
+    });
   });
 
   it("is refused when the page has Change links off", async () => {
     const played = await play(form({ change: false }), ['test "links off"', ...FILLED, "  change name"].join("\n"));
     expectAgree(played);
-    expect(played.browser.steps.at(-1)).toMatchObject({ code: "action.refused", params: refused("change.off", { path: "name" }) });
+    expect(played.browser.steps.at(-1)).toMatchObject({
+      code: "action.refused",
+      params: refused("change.off", { path: "name" })
+    });
   });
 
   it("is refused on a form with no journey", async () => {
     const plain = { ...form(), journey: undefined } as unknown as FormDefinition;
     const played = await play(plain, ['test "no journey"', "  change name"].join("\n"));
     expectAgree(played);
-    expect(played.browser.steps[0]).toMatchObject({ code: "action.refused", params: refused("change.notReview", { path: "name" }) });
+    expect(played.browser.steps[0]).toMatchObject({
+      code: "action.refused",
+      params: refused("change.notReview", { path: "name" })
+    });
   });
 
   it("keeps the return through a refused send on the step being changed, as the runtime does (no move to the step shown)", async () => {
@@ -199,7 +248,16 @@ describe("change <field>: a Check answers page's Change link", () => {
         }
       },
       journey: {
-        journeys: [{ id: "apply", pages: [{ id: "about", components: ["name"] }, { id: "extra", components: ["detail"] }, { id: "check", kind: "review", title: "Check" }] }]
+        journeys: [
+          {
+            id: "apply",
+            pages: [
+              { id: "about", components: ["name"] },
+              { id: "extra", components: ["detail"] },
+              { id: "check", kind: "review", title: "Check" }
+            ]
+          }
+        ]
       }
     } as unknown as FormDefinition;
     const played = await play(

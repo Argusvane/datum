@@ -15,13 +15,33 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { Journey } from "../../core/schema/journey.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import type { DataModel } from "../data-model/data-model.js";
-import { classifyComponentForDataModel, dataModelFromForm, type DataModelClassification } from "../data-model/from-form.js";
+import {
+  classifyComponentForDataModel,
+  dataModelFromForm,
+  type DataModelClassification
+} from "../data-model/from-form.js";
 import { compareDataModels, type DataModelComparison } from "../data-model/compare.js";
-import { planAddMissing, planReplace, type DataModelPlan, type DataModelReplacement, type GenerateOptions } from "../data-model/generate.js";
+import {
+  planAddMissing,
+  planReplace,
+  type DataModelPlan,
+  type DataModelReplacement,
+  type GenerateOptions
+} from "../data-model/generate.js";
 import { BuilderWords } from "../logic/builder-texts.js";
 
-export { readDataModelInput, type DataModelReadAs, type DataModelSourceKind, type ReadDataModelResult } from "../data-model/read-input.js";
-export { compareDataModels, type DataModelComparison, type DataModelComparisonEntry, type DataModelStatus } from "../data-model/compare.js";
+export {
+  readDataModelInput,
+  type DataModelReadAs,
+  type DataModelSourceKind,
+  type ReadDataModelResult
+} from "../data-model/read-input.js";
+export {
+  compareDataModels,
+  type DataModelComparison,
+  type DataModelComparisonEntry,
+  type DataModelStatus
+} from "../data-model/compare.js";
 export { dataModelToJsonSchema } from "../data-model/to-json-schema.js";
 export { dataModelExample } from "../data-model/example.js";
 export type { DataModel, DataModelNode, DataModelNote } from "../data-model/data-model.js";
@@ -31,7 +51,9 @@ export type { DataModelPlan, DataModelReplacement, GeneratedComponent, SkippedPl
  * How a type the engine does not know takes part: a group when it has children, an answer
  * of unknown kind when its inspector offers a Data key (it holds a value), else nothing.
  */
-export function dataModelClassifier(controller: BuilderController): (node: ComponentNode) => DataModelClassification | undefined {
+export function dataModelClassifier(
+  controller: BuilderController
+): (node: ComponentNode) => DataModelClassification | undefined {
   return (node) => {
     if (classifyComponentForDataModel(node) !== undefined) {
       return undefined;
@@ -59,7 +81,11 @@ export function dataModelGenerateOptions(controller: BuilderController, words: B
  * `journeys`, an answer a path may pass over is marked so (`mayBeSkipped`).
  */
 export function formDataModel(controller: BuilderController, journeys?: readonly Journey[]): DataModel {
-  return dataModelFromForm(controller.previewSnapshot(), { locale: controller.currentLocale(), classify: dataModelClassifier(controller), ...(journeys ? { journeys } : {}) });
+  return dataModelFromForm(controller.previewSnapshot(), {
+    locale: controller.currentLocale(),
+    classify: dataModelClassifier(controller),
+    ...(journeys ? { journeys } : {})
+  });
 }
 
 /** What Add missing fields would insert, with the incoming model laid over the form's committed one. */
@@ -74,10 +100,17 @@ export interface DataModelAddPlan extends DataModelPlan {
  * assistant adds is the one the Data workspace would. `words` word the reasons a place is
  * skipped (English when absent).
  */
-export function planDataModelAdd(controller: BuilderController, model: DataModel, words: BuilderWords = new BuilderWords()): DataModelAddPlan {
+export function planDataModelAdd(
+  controller: BuilderController,
+  model: DataModel,
+  words: BuilderWords = new BuilderWords()
+): DataModelAddPlan {
   const options = dataModelGenerateOptions(controller, words);
   const committed = controller.snapshot();
-  const formModel = dataModelFromForm(committed, { locale: controller.currentLocale(), classify: dataModelClassifier(controller) });
+  const formModel = dataModelFromForm(committed, {
+    locale: controller.currentLocale(),
+    classify: dataModelClassifier(controller)
+  });
   const comparison = compareDataModels(formModel, model, { hasType: options.hasType });
   return { ...planAddMissing(committed, formModel, comparison, options), comparison };
 }
@@ -86,6 +119,10 @@ export function planDataModelAdd(controller: BuilderController, model: DataModel
  * What Replace form contents would put in the form's place for `model`: a component for every
  * place, the root's closing buttons kept (`keep`), planned over the committed tree.
  */
-export function planDataModelReplace(controller: BuilderController, model: DataModel, words: BuilderWords = new BuilderWords()): DataModelReplacement {
+export function planDataModelReplace(
+  controller: BuilderController,
+  model: DataModel,
+  words: BuilderWords = new BuilderWords()
+): DataModelReplacement {
   return planReplace(controller.snapshot(), model, dataModelGenerateOptions(controller, words));
 }

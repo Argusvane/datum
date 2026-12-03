@@ -22,10 +22,16 @@ describe("release gates with the PDF providers", () => {
   it("passes pdf-render-determinism with the QuickJS provider, the same program in the sandbox", async () => {
     const provider = await createQuickJsPdfProvider();
     try {
-      const inputs = await collectReleaseGateInputs({ pdfProvider: provider, pdfFonts: createFontProvider(await fonts()), perfIterations: 2 });
+      const inputs = await collectReleaseGateInputs({
+        pdfProvider: provider,
+        pdfFonts: createFontProvider(await fonts()),
+        perfIterations: 2
+      });
       expect(inputs.pdfRenderDeterminism?.passed).toBe(true);
       expect(inputs.pdfRenderDeterminism?.applicable).toBe(true);
-      expect(evaluateReleaseGates(inputs).checks.find((check) => check.name === "pdf-render-determinism")?.passed).toBe(true);
+      expect(evaluateReleaseGates(inputs).checks.find((check) => check.name === "pdf-render-determinism")?.passed).toBe(
+        true
+      );
     } finally {
       provider.dispose?.();
     }
@@ -38,7 +44,13 @@ describe("release gates with the PDF providers", () => {
       abiVersion: "1.0.0",
       render: async () => {
         calls += 1;
-        return { bytes: new TextEncoder().encode(`%PDF-${calls}`), pageCount: 1, pages: [], warnings: [], providerId: "drifting" };
+        return {
+          bytes: new TextEncoder().encode(`%PDF-${calls}`),
+          pageCount: 1,
+          pages: [],
+          warnings: [],
+          providerId: "drifting"
+        };
       }
     };
     const failing = await collectReleaseGateInputs({ pdfProvider: drifting, perfIterations: 2 });
@@ -49,6 +61,8 @@ describe("release gates with the PDF providers", () => {
 
     const absent = await collectReleaseGateInputs({ perfIterations: 2 });
     expect(absent.pdfRenderDeterminism).toEqual({ applicable: false, passed: true });
-    expect(evaluateReleaseGates(absent).checks.find((check) => check.name === "pdf-render-determinism")?.passed).toBe(true);
+    expect(evaluateReleaseGates(absent).checks.find((check) => check.name === "pdf-render-determinism")?.passed).toBe(
+      true
+    );
   });
 });

@@ -15,7 +15,13 @@ const work = mkdtempSync(join(tmpdir(), "datum-agent-tools-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
 function dumpOf(mutate: (tools: Record<string, unknown>[]) => Record<string, unknown>[] = (tools) => tools): string {
-  const tools = [...golden.form, ...golden.session].map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, inputSchema: tool.inputSchema, annotations: tool.annotations }));
+  const tools = [...golden.form, ...golden.session].map((tool) => ({
+    name: tool.name,
+    title: tool.title,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+    annotations: tool.annotations
+  }));
   const file = join(work, `dump-${Math.random().toString(36).slice(2)}.json`);
   writeFileSync(file, JSON.stringify(mutate(tools)));
   return file;
@@ -24,7 +30,10 @@ function dumpOf(mutate: (tools: Record<string, unknown>[]) => Record<string, unk
 async function cli(...argv: string[]): Promise<{ code: number; out: string; err: string }> {
   let out = "";
   let err = "";
-  const code = await runHostCheckCli(argv, { stdout: (text) => void (out += text), stderr: (text) => void (err += text) });
+  const code = await runHostCheckCli(argv, {
+    stdout: (text) => void (out += text),
+    stderr: (text) => void (err += text)
+  });
   return { code, out, err };
 }
 
@@ -43,7 +52,9 @@ describe("datum-host-check agent-tools", () => {
   });
 
   it("exits 1 with one line per finding when a description changed", async () => {
-    const file = dumpOf((tools) => tools.map((tool) => (tool["name"] === "get_answers" ? { ...tool, description: "Changed." } : tool)));
+    const file = dumpOf((tools) =>
+      tools.map((tool) => (tool["name"] === "get_answers" ? { ...tool, description: "Changed." } : tool))
+    );
     const result = await cli("agent-tools", "--tools", file);
     expect(result.code).toBe(1);
     const lines = result.out.trim().split("\n");
@@ -53,7 +64,11 @@ describe("datum-host-check agent-tools", () => {
   });
 
   it("names a missing tool", async () => {
-    const result = await cli("agent-tools", "--tools", dumpOf((tools) => tools.filter((tool) => tool["name"] !== "submit")));
+    const result = await cli(
+      "agent-tools",
+      "--tools",
+      dumpOf((tools) => tools.filter((tool) => tool["name"] !== "submit"))
+    );
     expect(result.code).toBe(1);
     expect(result.out).toMatch(/^missing-tool\s+form\/submit/m);
   });
@@ -79,13 +94,24 @@ describe("datum-host-check agent-tools", () => {
   });
 
   it("--json prints { kit, golden: { toolsets }, findings }", async () => {
-    const clean = JSON.parse((await cli("agent-tools", "--tools", dumpOf(), "--json")).out) as { kit: { name: string }; golden: { toolsets: unknown }; findings: unknown[] };
+    const clean = JSON.parse((await cli("agent-tools", "--tools", dumpOf(), "--json")).out) as {
+      kit: { name: string };
+      golden: { toolsets: unknown };
+      findings: unknown[];
+    };
     expect(clean.kit.name).toBe("datum-host-check");
     expect(clean.golden.toolsets).toEqual({ form: "datum-form/1", builder: "datum-builder/1" });
     expect(clean.findings).toEqual([]);
-    const dirty = await cli("agent-tools", "--tools", dumpOf((tools) => tools.filter((tool) => tool["name"] !== "submit")), "--json");
+    const dirty = await cli(
+      "agent-tools",
+      "--tools",
+      dumpOf((tools) => tools.filter((tool) => tool["name"] !== "submit")),
+      "--json"
+    );
     expect(dirty.code).toBe(1);
-    expect((JSON.parse(dirty.out) as { findings: unknown[] }).findings).toEqual([{ kind: "missing-tool", catalogue: "form", tool: "submit" }]);
+    expect((JSON.parse(dirty.out) as { findings: unknown[] }).findings).toEqual([
+      { kind: "missing-tool", catalogue: "form", tool: "submit" }
+    ]);
   });
 
   it("is not a capability: the command parses, the case catalogue has no agent case", () => {

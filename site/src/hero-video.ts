@@ -17,7 +17,8 @@ const CLIPS = {
   },
   journey: {
     file: "datum-journey",
-    label: "Datum: the same form built as a journey with a conditional page, then filled in on an organization's own web page"
+    label:
+      "Datum: the same form built as a journey with a conditional page, then filled in on an organization's own web page"
   }
 } as const;
 

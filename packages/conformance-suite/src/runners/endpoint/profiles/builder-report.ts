@@ -25,7 +25,9 @@ export interface BuilderReportContext {
 export function withBuilder(base: Report | undefined, run: BuilderRun, context: BuilderReportContext): Report {
   const results = [...(base?.results ?? []), ...run.results];
   const inconclusive = [
-    ...(base?.program?.startupError !== undefined && base.program.startupError !== null ? [`the program did not start: ${base.program.startupError}`] : []),
+    ...(base?.program?.startupError !== undefined && base.program.startupError !== null
+      ? [`the program did not start: ${base.program.startupError}`]
+      : []),
     ...run.inconclusive
   ];
   const decision = decideVerdict(results, { failOn: context.failOn, inconclusive });
@@ -33,7 +35,12 @@ export function withBuilder(base: Report | undefined, run: BuilderRun, context: 
   const modes: RunnerName[] = [...(base?.run.modes ?? []), "builder"];
   return {
     schemaVersion: 1,
-    suite: base?.suite ?? { name: SUITE_NAME, version: SUITE_VERSION, vectorSet: VECTOR_SET_ID, vectorCount: context.vectorCount ?? VECTORS.length },
+    suite: base?.suite ?? {
+      name: SUITE_NAME,
+      version: SUITE_VERSION,
+      vectorSet: VECTOR_SET_ID,
+      vectorCount: context.vectorCount ?? VECTORS.length
+    },
     run: {
       id: base?.run.id ?? randomUUID(),
       startedAt: base?.run.startedAt ?? context.startedAt.toISOString(),

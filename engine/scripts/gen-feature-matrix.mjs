@@ -104,7 +104,9 @@ if (check) {
     if (current !== rendered) {
       const have = new Set(current.split("\n"));
       const stale = rendered.split("\n").filter((l) => l.startsWith("| ") && !have.has(l));
-      errors.push("docs/reference/feature-matrix.md differs from the render; run `node scripts/gen-feature-matrix.mjs` in engine/");
+      errors.push(
+        "docs/reference/feature-matrix.md differs from the render; run `node scripts/gen-feature-matrix.mjs` in engine/"
+      );
       for (const l of stale) errors.push(`  stale or missing row: ${l.slice(2, 80)}`);
       if (stale.length === 0) errors.push("  (the difference is outside the table rows)");
     }
@@ -115,7 +117,9 @@ if (check) {
     process.exit(1);
   }
   const by = (k, v) => data.features.filter((r) => r[k] === v).length;
-  console.log(`Feature matrix check passed (${data.features.length} features, ${by("engine", "wired")} wired, ${data.deferred.length} deferred).`);
+  console.log(
+    `Feature matrix check passed (${data.features.length} features, ${by("engine", "wired")} wired, ${data.deferred.length} deferred).`
+  );
 } else {
   if (errors.length > 0) {
     console.error("Feature matrix rules failed; nothing written:");
@@ -123,5 +127,7 @@ if (check) {
     process.exit(1);
   }
   writeFileSync(outPath, rendered);
-  console.log(`Wrote docs/reference/feature-matrix.md (${data.features.length} features, ${data.deferred.length} deferred).`);
+  console.log(
+    `Wrote docs/reference/feature-matrix.md (${data.features.length} features, ${data.deferred.length} deferred).`
+  );
 }

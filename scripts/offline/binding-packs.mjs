@@ -32,7 +32,8 @@ let out = join(REPO, "dist", "offline", "bindings");
 let failOnDropped = false;
 for (let at = 0; at < argv.length; at += 1) {
   const arg = argv[at];
-  const value = () => (argv[at + 1] && !argv[at + 1].startsWith("--") ? argv[(at += 1)] : fail(`${arg} takes a value.`));
+  const value = () =>
+    argv[at + 1] && !argv[at + 1].startsWith("--") ? argv[(at += 1)] : fail(`${arg} takes a value.`);
   if (arg === "--binding") ids.push(value());
   else if (arg === "--out") out = resolve(value());
   else if (arg === "--fail-on-dropped") failOnDropped = true;
@@ -53,10 +54,15 @@ const shown = relative(process.cwd(), out).startsWith("..") ? out : relative(pro
 let droppedTotal = 0;
 for (const [id, entry] of Object.entries(manifest)) {
   droppedTotal += entry.dropped.length;
-  console.log(`${LABEL}: ${shown}/${id}/  ${entry.files} files, ${entry.localized.length} reference${entry.localized.length === 1 ? "" : "s"} answered from the pack, ${entry.dropped.length} taken out`);
+  console.log(
+    `${LABEL}: ${shown}/${id}/  ${entry.files} files, ${entry.localized.length} reference${entry.localized.length === 1 ? "" : "s"} answered from the pack, ${entry.dropped.length} taken out`
+  );
   const byReason = new Map();
   for (const drop of entry.dropped) byReason.set(drop.reason, (byReason.get(drop.reason) ?? 0) + 1);
   for (const [reason, count] of byReason) console.log(`    taken out (${count}): ${reason}`);
 }
 console.log(`${LABEL}: ${shown}/manifest.json`);
-if (failOnDropped && droppedTotal > 0) fail(`${droppedTotal} reference${droppedTotal === 1 ? "" : "s"} could not be answered from the packs (--fail-on-dropped).`);
+if (failOnDropped && droppedTotal > 0)
+  fail(
+    `${droppedTotal} reference${droppedTotal === 1 ? "" : "s"} could not be answered from the packs (--fail-on-dropped).`
+  );

@@ -1,8 +1,4 @@
-import type {
-  FormPlugin,
-  PluginDependency,
-  PluginContext
-} from "../../core/schema/contracts.js";
+import type { FormPlugin, PluginDependency, PluginContext } from "../../core/schema/contracts.js";
 import { compareVersions } from "../versioning.js";
 import { satisfies } from "../version-range.js";
 

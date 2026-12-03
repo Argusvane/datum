@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { bindingClassChoices, bindingClassDeclarations, bindingClassNames, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses } from "../form-engine/builder/property-editor/css-classes.js";
+import {
+  bindingClassChoices,
+  bindingClassDeclarations,
+  bindingClassNames,
+  bindingClassVocabulary,
+  clearCssClassGroup,
+  toggleCssClass,
+  validateComponentCssClasses
+} from "../form-engine/builder/property-editor/css-classes.js";
 import { mergeCssClasses, PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../form-engine/render/live/look-classes.js";
 import type { ComponentDefinition } from "../form-engine/core/schema/contracts.js";
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
@@ -15,7 +23,9 @@ import type { LiveBinding } from "../form-engine/render/live/contract.js";
 
 describe("bindingClassNames", () => {
   it("reads the binding's declared classes, well-formed and once each, in its order", () => {
-    const binding = { cssClasses: ["govuk-input--width-10", "govuk-label--l", 'x" onclick="y', "govuk-label--l", " padded "] } as Pick<LiveBinding, "cssClasses">;
+    const binding = {
+      cssClasses: ["govuk-input--width-10", "govuk-label--l", 'x" onclick="y', "govuk-label--l", " padded "]
+    } as Pick<LiveBinding, "cssClasses">;
     expect(bindingClassNames(binding)).toEqual(["govuk-input--width-10", "govuk-label--l", "padded"]);
     expect(bindingClassChoices(binding).map((choice) => [choice.name, choice.label])).toEqual([
       ["govuk-input--width-10", "govuk-input--width-10"],
@@ -45,9 +55,11 @@ describe("validateComponentCssClasses", () => {
   it("notes a class from outside the binding's, naming it", () => {
     expect(validateComponentCssClasses("wide print-only", vocabulary)).toEqual({
       error: undefined,
-      warning: "\"print-only\" is not one of the binding's classes."
+      warning: '"print-only" is not one of the binding\'s classes.'
     });
-    expect(validateComponentCssClasses("a b", vocabulary).warning).toBe("\"a\", \"b\" are not among the binding's classes.");
+    expect(validateComponentCssClasses("a b", vocabulary).warning).toBe(
+      '"a", "b" are not among the binding\'s classes.'
+    );
   });
 
   it("errors on a malformed token — the renderer would drop it silently", () => {
@@ -71,27 +83,45 @@ describe("validateComponentCssClasses", () => {
 });
 
 describe("the controller's class vocabulary follows the chosen binding", () => {
-  const def = (type: string, extra: Record<string, unknown> = {}): ComponentDefinition => ({ type, version: "1.0.0", ...extra }) as unknown as ComponentDefinition;
+  const def = (type: string, extra: Record<string, unknown> = {}): ComponentDefinition =>
+    ({ type, version: "1.0.0", ...extra }) as unknown as ComponentDefinition;
   const controller = (binding?: LiveBinding) =>
     new BuilderController({
       componentTypes: [{ type: "text", label: "Text" }],
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "postcode", type: "text", configuration: {} }] } },
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "postcode", type: "text", configuration: {} }] }
+      },
       componentDefinitions: [def("form", { children: { slots: [{ id: "content", multiple: true }] } }), def("text")],
       ...(binding ? { binding } : {})
     });
-  const govuk = { ...createDatumBinding(), id: "govuk-test", label: "GOV.UK test", cssClasses: ["govuk-input--width-10", "govuk-label--l"] } as LiveBinding;
+  const govuk = {
+    ...createDatumBinding(),
+    id: "govuk-test",
+    label: "GOV.UK test",
+    cssClasses: ["govuk-input--width-10", "govuk-label--l"]
+  } as LiveBinding;
 
   it("offers the binding's classes on the Style tab and checks cssClass against them", () => {
     const ctrl = controller(govuk);
     expect(ctrl.styleOptions().map((choice) => choice.name)).toEqual(["govuk-input--width-10", "govuk-label--l"]);
     // The binding's own classes, and the shared panel looks accepted in addition.
-    expect(ctrl.cssClassNames()).toEqual(["govuk-input--width-10", "govuk-label--l", "panel-plain", "panel-outlined", "panel-shaded", "panel-card"]);
+    expect(ctrl.cssClassNames()).toEqual([
+      "govuk-input--width-10",
+      "govuk-label--l",
+      "panel-plain",
+      "panel-outlined",
+      "panel-shaded",
+      "panel-card"
+    ]);
     const html = styleOptionsHtml({ choices: ctrl.styleOptions(), active: ["govuk-label--l"] });
     expect(html).toContain("<legend>Style options</legend>");
     expect(html).toContain('data-style-option="govuk-label--l" checked');
     ctrl.select("postcode");
     ctrl.setDraftProperty("postcode", "cssClass", "govuk-label--l wide");
-    expect(ctrl.cssClassWarning).toBe("\"wide\" is not one of the binding's classes.");
+    expect(ctrl.cssClassWarning).toBe('"wide" is not one of the binding\'s classes.');
   });
 
   it("offers nothing and checks only syntax under Datum's binding, and follows a binding picked in the picker", () => {
@@ -104,7 +134,7 @@ describe("the controller's class vocabulary follows the chosen binding", () => {
     expect(ctrl.cssClassWarning).toBeUndefined();
     ctrl.setOptions({ availableBindings: [{ id: "govuk-test", label: "GOV.UK test", binding: govuk }] });
     ctrl.setBindingId("govuk-test");
-    expect(ctrl.cssClassWarning).toBe("\"wide\" is not one of the binding's classes.");
+    expect(ctrl.cssClassWarning).toBe('"wide" is not one of the binding\'s classes.');
     ctrl.setBindingId(undefined);
     expect(ctrl.cssClassWarning).toBeUndefined();
   });
@@ -137,7 +167,8 @@ describe("class declarations with a meaning", () => {
   });
 
   it("offers a class on the component types it names, as written or as their base", () => {
-    const names = (type?: string, base?: string) => bindingClassChoices(binding, type === undefined ? undefined : { type, base }).map((choice) => choice.name);
+    const names = (type?: string, base?: string) =>
+      bindingClassChoices(binding, type === undefined ? undefined : { type, base }).map((choice) => choice.name);
     expect(names("panel")).toEqual(["panel-plain", "panel-card", "is-compact"]);
     expect(names("text")).toEqual(["is-compact"]);
     expect(names("gcds-card")).toEqual(["is-compact", "gcds-wide"]);
@@ -160,15 +191,29 @@ describe("class declarations with a meaning", () => {
 });
 
 describe("the Style tab for a panel", () => {
-  const def = (type: string, extra: Record<string, unknown> = {}): ComponentDefinition => ({ type, version: "1.0.0", ...extra }) as unknown as ComponentDefinition;
+  const def = (type: string, extra: Record<string, unknown> = {}): ComponentDefinition =>
+    ({ type, version: "1.0.0", ...extra }) as unknown as ComponentDefinition;
   const controller = () =>
     new BuilderController({
-      componentTypes: [{ type: "text", label: "Text" }, { type: "panel", label: "Panel" }],
+      componentTypes: [
+        { type: "text", label: "Text" },
+        { type: "panel", label: "Panel" }
+      ],
       initialRoot: {
         id: "root",
         type: "form",
         configuration: {},
-        children: { content: [{ id: "box", type: "panel", configuration: { cssClass: "panel-card page-class" }, children: { content: [] } }, { id: "name", type: "text", configuration: {} }] }
+        children: {
+          content: [
+            {
+              id: "box",
+              type: "panel",
+              configuration: { cssClass: "panel-card page-class" },
+              children: { content: [] }
+            },
+            { id: "name", type: "text", configuration: {} }
+          ]
+        }
       },
       componentDefinitions: [
         def("form", { children: { slots: [{ id: "content", multiple: true }] } }),
@@ -209,9 +254,11 @@ describe("the Style tab for a panel", () => {
     const ctrl = controller();
     const choices = ctrl.styleOptions("box");
     const none = styleOptionsHtml({ choices, active: ["page-class"] });
-    expect(none).toContain('<legend>Look</legend>');
+    expect(none).toContain("<legend>Look</legend>");
     expect(none).toContain('data-style-group="panel-look"');
-    expect(none).toMatch(/<input type="radio" name="style-group-panel-look" data-style-group-clear="panel-look" checked/);
+    expect(none).toMatch(
+      /<input type="radio" name="style-group-panel-look" data-style-group-clear="panel-look" checked/
+    );
     expect(none.match(/type="radio"/g)).toHaveLength(5);
     expect(none).not.toMatch(/data-style-option="panel-[a-z]+" checked/);
     const card = styleOptionsHtml({ choices, active: ["panel-card"] });
@@ -230,12 +277,18 @@ describe("one rule for a name declared twice", () => {
   it("keeps a declaration when a bare name of it comes later, in the merge and in the normalisation alike", () => {
     const merged = mergeCssClasses([card], ["panel-card"]);
     expect(merged).toEqual([card]);
-    expect(bindingClassDeclarations({ cssClasses: merged })).toEqual(bindingClassDeclarations({ cssClasses: [card, "panel-card"] }));
-    expect(bindingClassDeclarations({ cssClasses: [card, "panel-card"] })).toEqual([{ name: "panel-card", label: "Card", types: ["panel"], group: PANEL_LOOK_GROUP }]);
-    // Shared looks then a host's bare name of one: the look keeps its group and types.
-    expect(bindingClassChoices({ cssClasses: mergeCssClasses(PANEL_LOOK_CLASSES, ["panel-card"]) }, { type: "panel" }).map((choice) => [choice.name, choice.group])).toEqual(
-      PANEL_LOOK_CLASSES.map((look) => [look.name, PANEL_LOOK_GROUP])
+    expect(bindingClassDeclarations({ cssClasses: merged })).toEqual(
+      bindingClassDeclarations({ cssClasses: [card, "panel-card"] })
     );
+    expect(bindingClassDeclarations({ cssClasses: [card, "panel-card"] })).toEqual([
+      { name: "panel-card", label: "Card", types: ["panel"], group: PANEL_LOOK_GROUP }
+    ]);
+    // Shared looks then a host's bare name of one: the look keeps its group and types.
+    expect(
+      bindingClassChoices({ cssClasses: mergeCssClasses(PANEL_LOOK_CLASSES, ["panel-card"]) }, { type: "panel" }).map(
+        (choice) => [choice.name, choice.group]
+      )
+    ).toEqual(PANEL_LOOK_CLASSES.map((look) => [look.name, PANEL_LOOK_GROUP]));
   });
 
   it("lets a later declaration object replace the earlier entry in its place, bare or declared", () => {
@@ -246,24 +299,36 @@ describe("one rule for a name declared twice", () => {
     ] as const) {
       const merged = mergeCssClasses(...lists);
       expect(merged).toEqual([relabelled, "other"]);
-      expect(bindingClassDeclarations({ cssClasses: merged })).toEqual(bindingClassDeclarations({ cssClasses: [...lists[0], ...lists[1]] }));
+      expect(bindingClassDeclarations({ cssClasses: merged })).toEqual(
+        bindingClassDeclarations({ cssClasses: [...lists[0], ...lists[1]] })
+      );
     }
-    expect(bindingClassDeclarations({ cssClasses: [card, relabelled] }).map((choice) => choice.label)).toEqual(["Panel with a band"]);
+    expect(bindingClassDeclarations({ cssClasses: [card, relabelled] }).map((choice) => choice.label)).toEqual([
+      "Panel with a band"
+    ]);
   });
 
   it("reads an explicitly empty types list (or one of blanks) as no component, and an absent one as any", () => {
-    const binding = { cssClasses: [{ name: "none-empty", types: [] }, { name: "none-blank", types: [" ", ""] }, { name: "any" }] };
+    const binding = {
+      cssClasses: [{ name: "none-empty", types: [] }, { name: "none-blank", types: [" ", ""] }, { name: "any" }]
+    };
     expect(bindingClassChoices(binding, { type: "panel" }).map((choice) => choice.name)).toEqual(["any"]);
     expect(bindingClassChoices(binding).map((choice) => choice.name)).toEqual(["any"]);
   });
 });
 
 describe("the class check's vocabulary beside the shared panel looks", () => {
-  const def = (type: string, extra: Record<string, unknown> = {}): ComponentDefinition => ({ type, version: "1.0.0", ...extra }) as unknown as ComponentDefinition;
+  const def = (type: string, extra: Record<string, unknown> = {}): ComponentDefinition =>
+    ({ type, version: "1.0.0", ...extra }) as unknown as ComponentDefinition;
   const controller = (binding?: LiveBinding) =>
     new BuilderController({
       componentTypes: [{ type: "text", label: "Text" }],
-      initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [{ id: "name", type: "text", configuration: {} }] } },
+      initialRoot: {
+        id: "root",
+        type: "form",
+        configuration: {},
+        children: { content: [{ id: "name", type: "text", configuration: {} }] }
+      },
       componentDefinitions: [def("form", { children: { slots: [{ id: "content", multiple: true }] } }), def("text")],
       ...(binding ? { binding } : {})
     });
@@ -292,15 +357,26 @@ describe("the class check's vocabulary beside the shared panel looks", () => {
     const own = controller(createDatumBinding({ cssClasses: ["highlight"] }));
     expect(own.cssClassNames()).toEqual(["panel-plain", "panel-outlined", "panel-shaded", "panel-card", "highlight"]);
     expect(warning(own, "highlight panel-shaded")).toBeUndefined();
-    expect(warning(own, "page-class")).toBe("\"page-class\" is not one of the binding's classes.");
+    expect(warning(own, "page-class")).toBe('"page-class" is not one of the binding\'s classes.');
   });
 
   it("keeps a binding's own vocabulary, with the looks accepted in addition", () => {
-    const quebec = { ...createDatumBinding(), id: "quebec-like", cssClasses: ["qc-size-xs", "qc-compact"] } as LiveBinding;
+    const quebec = {
+      ...createDatumBinding(),
+      id: "quebec-like",
+      cssClasses: ["qc-size-xs", "qc-compact"]
+    } as LiveBinding;
     const ctrl = controller(quebec);
-    expect(ctrl.cssClassNames()).toEqual(["qc-size-xs", "qc-compact", "panel-plain", "panel-outlined", "panel-shaded", "panel-card"]);
+    expect(ctrl.cssClassNames()).toEqual([
+      "qc-size-xs",
+      "qc-compact",
+      "panel-plain",
+      "panel-outlined",
+      "panel-shaded",
+      "panel-card"
+    ]);
     expect(warning(ctrl, "qc-compact panel-outlined")).toBeUndefined();
-    expect(warning(ctrl, "page-class")).toBe("\"page-class\" is not one of the binding's classes.");
+    expect(warning(ctrl, "page-class")).toBe('"page-class" is not one of the binding\'s classes.');
   });
 });
 
@@ -331,10 +407,25 @@ describe("the Style tab's words and last-wins choice", () => {
 
   it("words a look the binding relabelled, and any other class, as the binding declares it", () => {
     const relabelled = bindingClassChoices(
-      { cssClasses: [{ name: "panel-plain", label: "Bare", description: "Nothing around it.", types: ["panel"], group: PANEL_LOOK_GROUP }, ...PANEL_LOOK_CLASSES.slice(1), { name: "x-width", label: "Wide", description: "Full width." }] },
+      {
+        cssClasses: [
+          {
+            name: "panel-plain",
+            label: "Bare",
+            description: "Nothing around it.",
+            types: ["panel"],
+            group: PANEL_LOOK_GROUP
+          },
+          ...PANEL_LOOK_CLASSES.slice(1),
+          { name: "x-width", label: "Wide", description: "Full width." }
+        ]
+      },
       { type: "panel" }
     );
-    const html = styleOptionsHtml({ choices: relabelled, active: [] }, { locale: "fr", catalog: { fr: { "inspector.styleLook.plain": "Simple" } } });
+    const html = styleOptionsHtml(
+      { choices: relabelled, active: [] },
+      { locale: "fr", catalog: { fr: { "inspector.styleLook.plain": "Simple" } } }
+    );
     expect(html).toContain("<span>Bare</span>");
     expect(html).toContain("Nothing around it.");
     expect(html).not.toContain("Simple");
@@ -343,16 +434,14 @@ describe("the Style tab's words and last-wins choice", () => {
   });
 
   it("heads a group of the binding's own with its groupLabel, else Choose one", () => {
-    const own = bindingClassChoices(
-      {
-        cssClasses: [
-          { name: "x-narrow", label: "Narrow", group: "x-width", groupLabel: "Width" },
-          { name: "x-wide", label: "Wide", group: "x-width" },
-          { name: "y-a", group: "y-set" },
-          { name: "y-b", group: "y-set" }
-        ]
-      }
-    );
+    const own = bindingClassChoices({
+      cssClasses: [
+        { name: "x-narrow", label: "Narrow", group: "x-width", groupLabel: "Width" },
+        { name: "x-wide", label: "Wide", group: "x-width" },
+        { name: "y-a", group: "y-set" },
+        { name: "y-b", group: "y-set" }
+      ]
+    });
     const html = styleOptionsHtml({ choices: own, active: [] });
     expect(html).toContain('<fieldset class="style-option-group" data-style-group="x-width"><legend>Width</legend>');
     expect(html).toContain('<fieldset class="style-option-group" data-style-group="y-set"><legend>Choose one</legend>');

@@ -19,18 +19,38 @@ function form(): ComponentNode {
     children: {
       content: [
         { id: "intro", type: "html", configuration: { html: "<p>Hi</p>" } },
-        { id: "fullName", type: "text", configuration: { label: "Full name", required: true, pattern: "[A-Za-z ]+", minLength: 2, maxLength: 40 } },
+        {
+          id: "fullName",
+          type: "text",
+          configuration: { label: "Full name", required: true, pattern: "[A-Za-z ]+", minLength: 2, maxLength: 40 }
+        },
         { id: "notes", type: "textarea", configuration: { label: "Notes" } },
         { id: "age", type: "number", configuration: { label: "Age", min: 0, max: 130 } },
         { id: "agree", type: "checkbox", configuration: { label: "I agree" }, rules: { requiredWhen: "true" } },
         {
           id: "country",
           type: "select",
-          configuration: { label: "Country", options: [{ value: "CA", label: "Canada" }, { value: "FR", label: "France" }] },
+          configuration: {
+            label: "Country",
+            options: [
+              { value: "CA", label: "Canada" },
+              { value: "FR", label: "France" }
+            ]
+          },
           rules: { defaultValue: '"CA"' }
         },
         { id: "province", type: "radio", configuration: { label: "Province", data: { sourceId: "provinces" } } },
-        { id: "contact", type: "checkboxes", configuration: { label: "Contact by", options: [{ value: "email", label: "Email" }, { value: "phone", label: "Phone" }] } },
+        {
+          id: "contact",
+          type: "checkboxes",
+          configuration: {
+            label: "Contact by",
+            options: [
+              { value: "email", label: "Email" },
+              { value: "phone", label: "Phone" }
+            ]
+          }
+        },
         { id: "born", type: "date", configuration: { label: "Born" } },
         { id: "scan", type: "file", configuration: { label: "Scan", storage: "base64" } },
         { id: "photos", type: "file", configuration: { label: "Photos", multiple: true } },
@@ -44,7 +64,11 @@ function form(): ComponentNode {
                 id: "billing_address",
                 type: "container",
                 configuration: { label: "Billing", dataKey: "billing" },
-                children: { content: [{ id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street" } }] }
+                children: {
+                  content: [
+                    { id: "billing_street", type: "text", configuration: { label: "Street", dataKey: "street" } }
+                  ]
+                }
               }
             ]
           }
@@ -62,7 +86,11 @@ function form(): ComponentNode {
                 collection: { collectionPath: "order.items" },
                 children: {
                   content: [
-                    { id: "item_name", type: "text", configuration: { label: "Item", dataKey: "name", required: true } },
+                    {
+                      id: "item_name",
+                      type: "text",
+                      configuration: { label: "Item", dataKey: "name", required: true }
+                    },
                     { id: "qty", type: "number", configuration: { label: "Qty" } }
                   ]
                 }
@@ -138,7 +166,14 @@ describe("the data model a form describes", () => {
     expect(node("age")).toMatchObject({ kind: "number", minimum: 0, maximum: 130 });
     expect(node("agree")).toMatchObject({ kind: "boolean", requiredWhen: true });
     expect(node("agree").required).toBeUndefined();
-    expect(node("country")).toMatchObject({ kind: "string", default: "CA", options: [{ value: "CA", label: "Canada" }, { value: "FR", label: "France" }] });
+    expect(node("country")).toMatchObject({
+      kind: "string",
+      default: "CA",
+      options: [
+        { value: "CA", label: "Canada" },
+        { value: "FR", label: "France" }
+      ]
+    });
     expect(node("province")).toMatchObject({ kind: "string", optionsSource: "provinces" });
     expect(node("contact")).toMatchObject({
       kind: "object",
@@ -172,7 +207,12 @@ describe("the data model a form describes", () => {
     expect(node("shipment").componentId).toBeUndefined();
     expect(node("shipment.lines").notes?.map((note) => note.code)).toEqual(["section-path"]);
     // A data grid reads as a collection like a section: rows at its collection path, its children the entry's fields.
-    expect(node("rows")).toMatchObject({ kind: "array", componentId: "grid", componentType: "dataGrid", collectionPath: "rows" });
+    expect(node("rows")).toMatchObject({
+      kind: "array",
+      componentId: "grid",
+      componentType: "dataGrid",
+      collectionPath: "rows"
+    });
     expect(node("rows[].a")).toMatchObject({ kind: "number", label: "A", componentId: "a" });
   });
 
@@ -187,7 +227,9 @@ describe("the data model a form describes", () => {
             id: "order",
             type: "container",
             configuration: {},
-            children: { content: [{ id: "items", type: "panel", configuration: {}, collection: {}, children: { content: [] } }] }
+            children: {
+              content: [{ id: "items", type: "panel", configuration: {}, collection: {}, children: { content: [] } }]
+            }
           }
         ]
       }
@@ -203,7 +245,12 @@ describe("the data model a form describes", () => {
       id: "root",
       type: "form",
       configuration: {},
-      children: { content: [{ id: "a", type: "text", configuration: { dataKey: "same" } }, { id: "b", type: "text", configuration: { dataKey: "same" } }] }
+      children: {
+        content: [
+          { id: "a", type: "text", configuration: { dataKey: "same" } },
+          { id: "b", type: "text", configuration: { dataKey: "same" } }
+        ]
+      }
     });
     const [first, second] = model.root.children!;
     expect(first!.notes?.[0]).toMatchObject({ code: "duplicate-path", level: "warning" });
@@ -218,13 +265,20 @@ describe("the data model a form describes", () => {
       children: {
         content: [
           { id: "stars", type: "rating-stars", configuration: { label: "Stars" } },
-          { id: "card", type: "gcds-card", configuration: {}, children: { content: [{ id: "inside", type: "text", configuration: {} }] } }
+          {
+            id: "card",
+            type: "gcds-card",
+            configuration: {},
+            children: { content: [{ id: "inside", type: "text", configuration: {} }] }
+          }
         ]
       }
     };
     expect(indexDataModel(dataModelFromForm(tree)).get("stars")).toMatchObject({ kind: "unknown" });
     expect(indexDataModel(dataModelFromForm(tree)).get("inside")).toMatchObject({ kind: "string" });
-    const hosted = dataModelFromForm(tree, { classify: (node) => (node.type === "rating-stars" ? { role: "value", kind: "integer" } : undefined) });
+    const hosted = dataModelFromForm(tree, {
+      classify: (node) => (node.type === "rating-stars" ? { role: "value", kind: "integer" } : undefined)
+    });
     expect(indexDataModel(hosted).get("stars")).toMatchObject({ kind: "integer" });
   });
 });

@@ -22,7 +22,11 @@ afterEach(() => {
   }
 });
 
-const SEEDED_SUBMIT: ComponentNode = { id: "submit", type: "button", configuration: { label: "Submit", action: "submit" } };
+const SEEDED_SUBMIT: ComponentNode = {
+  id: "submit",
+  type: "button",
+  configuration: { label: "Submit", action: "submit" }
+};
 
 function formRoot(content: ComponentNode[], id = "root"): ComponentNode {
   return { id, type: "form", configuration: { title: "Audit" }, children: { content } };
@@ -30,21 +34,36 @@ function formRoot(content: ComponentNode[], id = "root"): ComponentNode {
 
 const NAME: ComponentNode = { id: "fullName", type: "text", configuration: { label: "Full name" } };
 
-async function mount(root: ComponentNode, setup?: (element: DatumBuilderElement) => void): Promise<DatumBuilderElement> {
+async function mount(
+  root: ComponentNode,
+  setup?: (element: DatumBuilderElement) => void
+): Promise<DatumBuilderElement> {
   const element = document.createElement("datum-builder") as DatumBuilderElement;
-  element.options = { initialRoot: root, componentTypes: [{ type: "text", label: "Text" }, { type: "button", label: "Button" }] };
+  element.options = {
+    initialRoot: root,
+    componentTypes: [
+      { type: "text", label: "Text" },
+      { type: "button", label: "Button" }
+    ]
+  };
   setup?.(element);
   document.body.append(element);
-  await until(() => element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page"));
+  await until(() =>
+    element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page")
+  );
   return element;
 }
 
 const shell = (element: DatumBuilderElement): ShadowRoot => element.shadowRoot!;
-const canvasEl = (element: DatumBuilderElement): HTMLElement & { previewing: boolean; previewRuntime(): { state(): { values: Record<string, unknown> } } } =>
+const canvasEl = (
+  element: DatumBuilderElement
+): HTMLElement & { previewing: boolean; previewRuntime(): { state(): { values: Record<string, unknown> } } } =>
   shell(element).querySelector("datum-builder-canvas") as never;
 const canvasRoot = (element: DatumBuilderElement): ShadowRoot => canvasEl(element).shadowRoot!;
-const strip = (element: DatumBuilderElement, panel: string): HTMLButtonElement => shell(element).querySelector<HTMLButtonElement>(`[data-strip] [data-panel="${panel}"]`)!;
-const toolbar = (element: DatumBuilderElement): HTMLElement => shell(element).querySelector<HTMLElement>("datum-builder-toolbar")!;
+const strip = (element: DatumBuilderElement, panel: string): HTMLButtonElement =>
+  shell(element).querySelector<HTMLButtonElement>(`[data-strip] [data-panel="${panel}"]`)!;
+const toolbar = (element: DatumBuilderElement): HTMLElement =>
+  shell(element).querySelector<HTMLElement>("datum-builder-toolbar")!;
 
 describe("the Components palette at first paint", () => {
   it("opens on a form with no components and stays shut on one with some", async () => {
@@ -63,7 +82,9 @@ describe("the Components palette at first paint", () => {
   it("counts the untouched Submit button File > New seeds as no components, but not one the author changed", async () => {
     const seeded = await mount(formRoot([SEEDED_SUBMIT]));
     expect(seeded.panel).toBe("components");
-    const renamed = await mount(formRoot([{ ...SEEDED_SUBMIT, configuration: { label: "Send", action: "submit" } }], "other"));
+    const renamed = await mount(
+      formRoot([{ ...SEEDED_SUBMIT, configuration: { label: "Send", action: "submit" } }], "other")
+    );
     expect(renamed.panel).toBeUndefined();
     const two = await mount(formRoot([NAME, SEEDED_SUBMIT], "third"));
     expect(two.panel).toBeUndefined();
@@ -108,7 +129,9 @@ describe("the Components palette at first paint", () => {
     element.addEventListener("builder-panel-change", (event) => heard.push((event as CustomEvent).detail));
     element.options = { initialRoot: formRoot([NAME]), componentTypes: [{ type: "text", label: "Text" }] };
     document.body.append(element);
-    await until(() => element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page"));
+    await until(() =>
+      element.shadowRoot?.querySelector("datum-builder-canvas")?.shadowRoot?.querySelector(".canvas-page")
+    );
     expect(element.panel).toBeUndefined();
     expect(heard).toEqual([]);
   });
@@ -195,20 +218,34 @@ describe("the answers tried in Try it", () => {
     expect(element.triedAnswers()).toEqual({});
 
     canvasEl(element).previewing = true;
-    await until(() => canvasRoot(element).querySelector<HTMLElement>("[data-preview]")!.shadowRoot?.querySelector('[data-component-id="fullName"] input'));
-    const input = canvasRoot(element).querySelector<HTMLElement>("[data-preview]")!.shadowRoot!.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
+    await until(() =>
+      canvasRoot(element)
+        .querySelector<HTMLElement>("[data-preview]")!
+        .shadowRoot?.querySelector('[data-component-id="fullName"] input')
+    );
+    const input = canvasRoot(element)
+      .querySelector<HTMLElement>("[data-preview]")!
+      .shadowRoot!.querySelector<HTMLInputElement>('[data-component-id="fullName"] input')!;
     expect(input.value).toBe("");
     expect(element.triedAnswers()).toEqual({});
   });
 
   it("leaves the edit canvas with the form's defaults, not what was typed over them", async () => {
-    const city: ComponentNode = { id: "city", type: "text", configuration: { label: "City" }, rules: { defaultValue: '"Ottawa"' } };
+    const city: ComponentNode = {
+      id: "city",
+      type: "text",
+      configuration: { label: "City" },
+      rules: { defaultValue: '"Ottawa"' }
+    };
     const element = await mount(formRoot([NAME, city, SEEDED_SUBMIT]));
     const values = (): Record<string, unknown> => canvasEl(element).previewRuntime().state().values;
     expect(values().city).toBe("Ottawa");
     canvasEl(element).previewing = true;
     await typeName(element, "Ada");
-    (canvasEl(element).previewRuntime() as unknown as { setValue(id: string, value: unknown): void }).setValue("city", "Paris");
+    (canvasEl(element).previewRuntime() as unknown as { setValue(id: string, value: unknown): void }).setValue(
+      "city",
+      "Paris"
+    );
     expect(values().city).toBe("Paris");
 
     canvasEl(element).previewing = false;
@@ -227,8 +264,10 @@ describe("the answers tried in Try it", () => {
 });
 
 describe("a form with no Submit button in Try it", () => {
-  const panelOf = (element: DatumBuilderElement): HTMLElement => canvasRoot(element).querySelector<HTMLElement>("[data-try-panel]")!;
-  const notice = (element: DatumBuilderElement): HTMLElement | null => panelOf(element).querySelector<HTMLElement>("[data-try-no-submit]");
+  const panelOf = (element: DatumBuilderElement): HTMLElement =>
+    canvasRoot(element).querySelector<HTMLElement>("[data-try-panel]")!;
+  const notice = (element: DatumBuilderElement): HTMLElement | null =>
+    panelOf(element).querySelector<HTMLElement>("[data-try-no-submit]");
   const buttons = (element: DatumBuilderElement): ComponentNode[] =>
     (element.controller.snapshot().children?.content ?? []).filter((node) => node.type === "button");
 
@@ -279,7 +318,9 @@ describe("a form with no Submit button in Try it", () => {
     await trying(submitting);
     expect(notice(submitting)).toBeNull();
 
-    const downloading = await mount(formRoot([NAME, { id: "save", type: "button", configuration: { label: "Save", action: "download" } }], "other"));
+    const downloading = await mount(
+      formRoot([NAME, { id: "save", type: "button", configuration: { label: "Save", action: "download" } }], "other")
+    );
     await trying(downloading);
     expect(notice(downloading)).toBeNull();
   });
@@ -287,7 +328,10 @@ describe("a form with no Submit button in Try it", () => {
   it("is quiet for a form that opens as a journey, whose last page draws its own Submit, and says so again when it opens whole", async () => {
     const definition = sampleDefinition();
     definition.root.children!.content = definition.root.children!.content!.filter((node) => node.type !== "button");
-    definition.journey = { journeys: [{ id: "intake", name: "Intake", pages: [{ id: "all", components: ["fullName"] }] }], opensAs: "journey" };
+    definition.journey = {
+      journeys: [{ id: "intake", name: "Intake", pages: [{ id: "all", components: ["fullName"] }] }],
+      opensAs: "journey"
+    };
     const wrapper = document.createElement("datum-form-builder") as DatumFormBuilderElement;
     wrapper.definition = definition;
     document.body.append(wrapper);
@@ -336,9 +380,11 @@ describe("the File menu offers no publishing line", () => {
 });
 
 describe("one name for the preview in the minimal builder", () => {
-  const bottomTry = (element: DatumBuilderElement): string => shell(element).querySelector('[data-bottom-try] [data-t^="shell.bottom."]')!.textContent ?? "";
+  const bottomTry = (element: DatumBuilderElement): string =>
+    shell(element).querySelector('[data-bottom-try] [data-t^="shell.bottom."]')!.textContent ?? "";
   const hiddenRow = (element: DatumBuilderElement): { label: string; note: string } => ({
-    label: shell(element).querySelector('[data-show-hidden-field] [data-t^="view.showHidden.label"]')!.textContent ?? "",
+    label:
+      shell(element).querySelector('[data-show-hidden-field] [data-t^="view.showHidden.label"]')!.textContent ?? "",
     note: shell(element).querySelector("#show-hidden-note")!.textContent ?? ""
   });
 
@@ -367,15 +413,20 @@ describe("one name for the preview in the minimal builder", () => {
 });
 
 describe("palette Move to, the native unsaved cue, the Settings label and the Download warning", () => {
-  const paletteRoot = (element: DatumBuilderElement): ShadowRoot | undefined => shell(element).querySelector("datum-builder-palette")?.shadowRoot ?? undefined;
+  const paletteRoot = (element: DatumBuilderElement): ShadowRoot | undefined =>
+    shell(element).querySelector("datum-builder-palette")?.shadowRoot ?? undefined;
 
   async function openPalette(element: DatumBuilderElement): Promise<void> {
-    element.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+    element.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, composed: true, cancelable: true })
+    );
     await until(() => paletteRoot(element)?.querySelector("dialog")?.open);
   }
 
   function option(element: DatumBuilderElement, label: string): HTMLElement | undefined {
-    return [...paletteRoot(element)!.querySelectorAll<HTMLElement>("[data-palette-option]")].find((entry) => entry.querySelector(".palette-label")?.textContent === label);
+    return [...paletteRoot(element)!.querySelectorAll<HTMLElement>("[data-palette-option]")].find(
+      (entry) => entry.querySelector(".palette-label")?.textContent === label
+    );
   }
 
   it("lists Move to... with the M shortcut, offered only with a selection, and runs the canvas's move action", async () => {
@@ -388,7 +439,9 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
     expect(entry!.getAttribute("aria-disabled")).toBe("true");
 
     const element = await mount(formRoot([NAME, SEEDED_SUBMIT], "other"));
-    const run = vi.spyOn(canvasEl(element) as unknown as { runAction(action: string): void }, "runAction").mockImplementation(() => undefined);
+    const run = vi
+      .spyOn(canvasEl(element) as unknown as { runAction(action: string): void }, "runAction")
+      .mockImplementation(() => undefined);
     element.controller.select("fullName");
     await openPalette(element);
     expect(option(element, "Move to…")!.getAttribute("aria-disabled")).toBeNull();
@@ -429,7 +482,9 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
     element.definition = sampleDefinition();
     document.body.append(element);
     await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
-    const select = element.builder!.shadowRoot!.querySelector<HTMLElement & { locales: unknown[] }>("[data-settings-panel] [data-locale-select]")!;
+    const select = element.builder!.shadowRoot!.querySelector<HTMLElement & { locales: unknown[] }>(
+      "[data-settings-panel] [data-locale-select]"
+    )!;
     expect(select.hasAttribute("show-label")).toBe(true);
     await until(() => select.locales.length > 1);
     const inner = select.shadowRoot!;
@@ -445,7 +500,16 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
     Object.defineProperty(URL, "revokeObjectURL", { value: () => undefined, configurable: true, writable: true });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     const definition = sampleDefinition();
-    const noSubmit = { ...definition, root: { ...definition.root, children: { ...definition.root.children, content: (definition.root.children?.content ?? []).filter((child) => child.type !== "button") } } };
+    const noSubmit = {
+      ...definition,
+      root: {
+        ...definition.root,
+        children: {
+          ...definition.root.children,
+          content: (definition.root.children?.content ?? []).filter((child) => child.type !== "button")
+        }
+      }
+    };
     const warningsOf = async (setup?: (element: DatumFormBuilderElement) => void): Promise<string[]> => {
       const element = document.createElement("datum-form-builder") as DatumFormBuilderElement;
       element.definition = noSubmit;
@@ -454,7 +518,11 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
       await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
       const heard: string[] = [];
       element.addEventListener("datum-builder-file-action", (event) => {
-        heard.push(...((event as CustomEvent<{ warnings?: Array<{ message: string }> }>).detail.warnings ?? []).map((warning) => warning.message));
+        heard.push(
+          ...((event as CustomEvent<{ warnings?: Array<{ message: string }> }>).detail.warnings ?? []).map(
+            (warning) => warning.message
+          )
+        );
       });
       element.builder!.shadowRoot!.querySelector<HTMLButtonElement>("[data-file-download]")!.click();
       const notice = element.shadowRoot!.querySelector("[data-file-warning-message]")!.textContent;
@@ -467,7 +535,9 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
 
     const french = await warningsOf((element) => {
       element.textLocale = "fr";
-      element.textCatalog = { fr: { "shell.file.noSubmitWarning": "Ce formulaire n'a pas de bouton Envoyer." } } as never;
+      element.textCatalog = {
+        fr: { "shell.file.noSubmitWarning": "Ce formulaire n'a pas de bouton Envoyer." }
+      } as never;
     });
     expect(french).toEqual(["Ce formulaire n'a pas de bouton Envoyer."]);
   });
@@ -478,11 +548,17 @@ describe("palette Move to, the native unsaved cue, the Settings label and the Do
       const made = vi.fn();
       element.fileActions = { new: made, isEmpty: null } as unknown as typeof element.fileActions;
       shell(element).querySelector<HTMLButtonElement>("[data-file-new]")!.click();
-      return { ran: made.mock.calls.length, confirm: shell(element).querySelector("[data-file-confirm]")!.hasAttribute("open") };
+      return {
+        ran: made.mock.calls.length,
+        confirm: shell(element).querySelector("[data-file-confirm]")!.hasAttribute("open")
+      };
     };
     expect(await asked([SEEDED_SUBMIT])).toEqual({ ran: 1, confirm: false });
     expect(await asked([])).toEqual({ ran: 1, confirm: false });
-    expect(await asked([{ ...SEEDED_SUBMIT, configuration: { label: "Send", action: "submit" } }])).toEqual({ ran: 0, confirm: true });
+    expect(await asked([{ ...SEEDED_SUBMIT, configuration: { label: "Send", action: "submit" } }])).toEqual({
+      ran: 0,
+      confirm: true
+    });
     expect(await asked([SEEDED_SUBMIT, NAME])).toEqual({ ran: 0, confirm: true });
     expect(await asked([{ ...SEEDED_SUBMIT, id: "go" }])).toEqual({ ran: 0, confirm: true });
   });

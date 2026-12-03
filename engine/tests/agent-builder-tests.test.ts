@@ -4,7 +4,12 @@ import { agentWords } from "../form-engine/agent/builder/agent-texts-en.js";
 import type { TestsChunk } from "../form-engine/agent/builder/host.js";
 import { createTestsRunner } from "../form-engine/builder/form-tests/tests-runner.js";
 import { createTestsNaming, createTestsWords } from "../form-engine/builder/form-tests/tests-words.js";
-import type { TestsEntryModel, TestsRunOutcome, TestsRunner, TestsRunnerOptions } from "../form-engine/builder/form-tests/tests-model.js";
+import type {
+  TestsEntryModel,
+  TestsRunOutcome,
+  TestsRunner,
+  TestsRunnerOptions
+} from "../form-engine/builder/form-tests/tests-model.js";
 import type { FormTestConfiguration } from "../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import { agentBuilder, okOf, refusalOf, uiStub } from "./fixtures/agent-builder.js";
@@ -90,7 +95,10 @@ function gatedChunk() {
 function twoTests(): FormTestConfiguration {
   return {
     scenarios: [
-      { id: "test-1", source: 'test "Other topic needs a message"\n  set topic = "other"\n  expect message required\n' },
+      {
+        id: "test-1",
+        source: 'test "Other topic needs a message"\n  set topic = "other"\n  expect message required\n'
+      },
       { id: "test-2", source: PASSING }
     ]
   };
@@ -100,7 +108,14 @@ describe("write_test, list_tests and run_tests", () => {
   it("writes a test in one undo step, lists it, and runs it to a pass and to a failure", async () => {
     const builder = agentBuilder({ host: { loadTests: realTests() } });
     const written = okOf(await builder.execute("write_test", { source: PASSING }));
-    expect(written).toMatchObject({ id: "test-2", name: "Sales leaves the message optional", replaced: false, dryRun: false, refs: ["topic", "message"], unknownRefs: [] });
+    expect(written).toMatchObject({
+      id: "test-2",
+      name: "Sales leaves the message optional",
+      replaced: false,
+      dryRun: false,
+      refs: ["topic", "message"],
+      unknownRefs: []
+    });
     expect(written.undo).toEqual({ steps: 1, ownSteps: 1, canUndo: true, canRedo: false });
     expect(written.next).toEqual(['run_tests { ids: ["test-2"] }']);
     expect(builder.controller.tests()?.scenarios.map((entry) => entry.id)).toEqual(["test-1", "test-2"]);
@@ -108,20 +123,46 @@ describe("write_test, list_tests and run_tests", () => {
     const listed = okOf(await builder.execute("list_tests", {}));
     expect(listed).toMatchObject({ total: 2, count: 2, featureOn: true });
     const second = (listed.tests as Array<Record<string, unknown>>)[1];
-    expect(second).toMatchObject({ id: "test-2", name: "Sales leaves the message optional", line: 1, steps: 2, refs: ["topic", "message"], valid: true, problems: [], source: PASSING });
+    expect(second).toMatchObject({
+      id: "test-2",
+      name: "Sales leaves the message optional",
+      line: 1,
+      steps: 2,
+      refs: ["topic", "message"],
+      valid: true,
+      problems: [],
+      source: PASSING
+    });
 
     const passed = okOf(await builder.execute("run_tests", { ids: ["test-2"] }));
     expect(passed.summary).toMatchObject({ total: 1, passed: 1, failed: 0, notRun: 0 });
-    expect(passed.results).toEqual([{ id: "test-2", name: "Sales leaves the message optional", status: "passed", steps: { total: 2, passed: 2, failed: 0, skipped: 0 }, failures: [] }]);
+    expect(passed.results).toEqual([
+      {
+        id: "test-2",
+        name: "Sales leaves the message optional",
+        status: "passed",
+        steps: { total: 2, passed: 2, failed: 0, skipped: 0 },
+        failures: []
+      }
+    ]);
     expect(passed).toMatchObject({ pending: [], partial: false, draftsExcluded: [] });
 
     // Replace it with a failing block, then run everything.
     okOf(await builder.execute("write_test", { id: "test-2", source: FAILING }));
     const ran = okOf(await builder.execute("run_tests", {}));
     expect(ran.summary).toMatchObject({ total: 2, passed: 1, failed: 1 });
-    const failed = (ran.results as Array<Record<string, unknown>>).find((row) => row.id === "test-2") as Record<string, unknown>;
+    const failed = (ran.results as Array<Record<string, unknown>>).find((row) => row.id === "test-2") as Record<
+      string,
+      unknown
+    >;
     expect(failed.status).toBe("failed");
-    expect(failed.firstFailure).toMatchObject({ line: 3, text: "expect message required", code: "expect.required", expected: true, actual: false });
+    expect(failed.firstFailure).toMatchObject({
+      line: 3,
+      text: "expect message required",
+      code: "expect.required",
+      expected: true,
+      actual: false
+    });
     expect(ran.next).toBeDefined();
 
     // The last run shows on list_tests.
@@ -148,13 +189,21 @@ describe("write_test, list_tests and run_tests", () => {
     expect(row.name).toBe("Sales makes the message required");
 
     // The same run, made by hand: the message is createTestsWords(...).step(step, scenario).
-    const runner = createTestsRunner({ definition: () => builder.host.definition(), root: () => builder.controller.snapshot() });
+    const runner = createTestsRunner({
+      definition: () => builder.host.definition(),
+      root: () => builder.controller.snapshot()
+    });
     const [entry] = runner.parse({ scenarios: [{ id: "x", source: FAILING }] });
     const outcome = await runner.run([entry as TestsEntryModel]);
     const step = outcome.results.get("x")?.steps.find((one) => one.status === "failed");
-    const words = createTestsWords({ naming: createTestsNaming(builder.controller.snapshot(), builder.host.definition()), text: builder.host.words().options() });
+    const words = createTestsWords({
+      naming: createTestsNaming(builder.controller.snapshot(), builder.host.definition()),
+      text: builder.host.words().options()
+    });
     const firstFailure = row.firstFailure as Record<string, unknown>;
-    expect(firstFailure.message).toBe(words.step(step as NonNullable<typeof step>, (entry as TestsEntryModel).scenario));
+    expect(firstFailure.message).toBe(
+      words.step(step as NonNullable<typeof step>, (entry as TestsEntryModel).scenario)
+    );
     expect(firstFailure.message).not.toBe("");
     expect(firstFailure.text).toBe(FAILING.split("\n")[2]?.trim());
 
@@ -183,7 +232,11 @@ describe("write_test, list_tests and run_tests", () => {
       host: {
         loadTests: async () => chunk,
         signatures: () => [...formulaFunctionSignatures(), plugin],
-        formulaFunctions: () => ({ table: () => [], signatures: () => [plugin], functions: () => ({ double: (args: unknown[]) => Number(args[0]) * 2 }) }),
+        formulaFunctions: () => ({
+          table: () => [],
+          signatures: () => [plugin],
+          functions: () => ({ double: (args: unknown[]) => Number(args[0]) * 2 })
+        }),
         dataSources: () => sources as never
       }
     });
@@ -242,16 +295,23 @@ describe("write_test, list_tests and run_tests", () => {
     const builder = agentBuilder({ host: { loadTests: realTests() } });
     okOf(await builder.execute("write_test", { source: FAILING }));
     expect(okOf(await builder.execute("run_tests", { ids: ["test-2"] })).summary).toMatchObject({ failed: 1 });
-    const failedRow = (okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>)[0];
+    const failedRow = (
+      okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>
+    )[0];
     expect(failedRow?.lastRun).toMatchObject({ status: "failed" });
     okOf(await builder.execute("write_test", { id: "test-2", source: PASSING }));
-    const replaced = (okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>)[0];
+    const replaced = (
+      okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>
+    )[0];
     expect(replaced).toMatchObject({ id: "test-2", name: "Sales leaves the message optional" });
     expect(replaced?.lastRun).toBeUndefined();
     // The other test's last run stays; a dry run drops nothing.
     okOf(await builder.execute("run_tests", {}));
     okOf(await builder.execute("write_test", { id: "test-2", source: FAILING, dryRun: true }));
-    expect((okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>)[0]?.lastRun).toMatchObject({ status: "passed" });
+    expect(
+      (okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>)[0]
+        ?.lastRun
+    ).toMatchObject({ status: "passed" });
   });
 
   it("shows no lastRun from a run that read a source the test no longer holds: a write during the run, the person's edit, an Undo", async () => {
@@ -275,10 +335,14 @@ describe("write_test, list_tests and run_tests", () => {
     const run = builder.execute("run_tests", { ids: ["test-2"] });
     await vi.waitFor(() => expect(release).toBeDefined());
     hold = false;
-    expect(okOf(await builder.execute("write_test", { id: "test-2", source: PASSING })).undo).toMatchObject({ steps: 1 });
+    expect(okOf(await builder.execute("write_test", { id: "test-2", source: PASSING })).undo).toMatchObject({
+      steps: 1
+    });
     release?.();
     expect(okOf(await run).summary).toMatchObject({ failed: 1 });
-    const replaced = (okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>)[0];
+    const replaced = (
+      okOf(await builder.execute("list_tests", { ids: ["test-2"] })).tests as Array<Record<string, unknown>>
+    )[0];
     expect(replaced).toMatchObject({ id: "test-2", name: "Sales leaves the message optional" });
     expect(replaced?.lastRun).toBeUndefined();
 
@@ -295,7 +359,11 @@ describe("write_test, list_tests and run_tests", () => {
     // The person's own edit in the Tests panel (one setTests) replaces the block under the run.
     okOf(await builder.execute("run_tests", { ids: ["test-2"] }));
     expect(await lastRunOf("test-2")).toMatchObject({ status: "failed" });
-    builder.controller.setTests({ scenarios: (builder.controller.tests()?.scenarios ?? []).map((entry) => (entry.id === "test-2" ? { id: entry.id, source: PASSING } : { ...entry })) });
+    builder.controller.setTests({
+      scenarios: (builder.controller.tests()?.scenarios ?? []).map((entry) =>
+        entry.id === "test-2" ? { id: entry.id, source: PASSING } : { ...entry }
+      )
+    });
     expect(await lastRunOf("test-2")).toBeUndefined();
   });
 
@@ -310,7 +378,10 @@ describe("write_test, list_tests and run_tests", () => {
   });
 
   it("records an invalid saved block's run as lastRun { status: invalid }", async () => {
-    const builder = agentBuilder({ tests: { scenarios: [{ id: "test-1", source: 'test "Bad"\n  set x to 1\n' }] }, host: { loadTests: realTests() } });
+    const builder = agentBuilder({
+      tests: { scenarios: [{ id: "test-1", source: 'test "Bad"\n  set x to 1\n' }] },
+      host: { loadTests: realTests() }
+    });
     const ran = okOf(await builder.execute("run_tests", {}));
     expect(ran.summary).toMatchObject({ total: 1, invalid: 1 });
     const row = (okOf(await builder.execute("list_tests", {})).tests as Array<Record<string, unknown>>)[0];
@@ -319,9 +390,13 @@ describe("write_test, list_tests and run_tests", () => {
 
   it("warns about refs that name nothing, and saves the test anyway", async () => {
     const builder = agentBuilder();
-    const result = okOf(await builder.execute("write_test", { source: 'test "Ghost"\n  set ghost = "x"\n  expect topic visible\n' }));
+    const result = okOf(
+      await builder.execute("write_test", { source: 'test "Ghost"\n  set ghost = "x"\n  expect topic visible\n' })
+    );
     expect(result.unknownRefs).toEqual(["ghost"]);
-    expect(result.warnings).toEqual(["unknown-ref: the test names ghost, which is no component id or value path; saved anyway."]);
+    expect(result.warnings).toEqual([
+      "unknown-ref: the test names ghost, which is no component id or value path; saved anyway."
+    ]);
     expect(builder.controller.tests()?.scenarios).toHaveLength(2);
   });
 });
@@ -339,7 +414,9 @@ describe("refusals", () => {
 
     const twice = refusalOf(await builder.execute("write_test", { source: `${PASSING}${FAILING}` }));
     expect(twice.code).toBe("test-parse-error");
-    expect((twice.details?.problems as Array<{ code: string }>).map((problem) => problem.code)).toContain("stepOutsideTest");
+    expect((twice.details?.problems as Array<{ code: string }>).map((problem) => problem.code)).toContain(
+      "stepOutsideTest"
+    );
 
     const empty = refusalOf(await builder.execute("run_tests", { source: "   \n" }));
     expect(empty.code).toBe("test-parse-error");
@@ -347,7 +424,9 @@ describe("refusals", () => {
 
   it("duplicate-test-name without an id, unknown-test for ids that are not there", async () => {
     const builder = agentBuilder({ host: { loadTests: realTests() } });
-    const duplicate = refusalOf(await builder.execute("write_test", { source: 'test "Other topic needs a message"\n  set topic = "other"\n' }));
+    const duplicate = refusalOf(
+      await builder.execute("write_test", { source: 'test "Other topic needs a message"\n  set topic = "other"\n' })
+    );
     expect(duplicate.code).toBe("duplicate-test-name");
     expect(duplicate.details).toEqual({ name: "Other topic needs a message", id: "test-1" });
     expect(duplicate.hint).toBe('Pass id: "test-1" to replace that test, or change the name.');
@@ -472,10 +551,16 @@ describe("run_tests: budget, cancellation, one run at a time, the chunk", () => 
   it("a chunk load that never settles ends at timeBudgetMs (chunk-unavailable) or at abort (cancelled), and frees the flag", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let stalled = true;
-    const builder = agentBuilder({ host: { loadTests: () => (stalled ? new Promise<TestsChunk>(() => undefined) : Promise.resolve(REAL_CHUNK)) } });
+    const builder = agentBuilder({
+      host: { loadTests: () => (stalled ? new Promise<TestsChunk>(() => undefined) : Promise.resolve(REAL_CHUNK)) }
+    });
     const call = builder.execute("run_tests", { timeBudgetMs: 1000 });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(refusalOf(await call)).toMatchObject({ code: "chunk-unavailable", retryable: true, details: { what: "tests" } });
+    expect(refusalOf(await call)).toMatchObject({
+      code: "chunk-unavailable",
+      retryable: true,
+      details: { what: "tests" }
+    });
     expect(vi.getTimerCount()).toBe(0);
 
     const controller = new AbortController();
@@ -532,14 +617,19 @@ describe("run_tests: budget, cancellation, one run at a time, the chunk", () => 
     release?.(chunk);
     const refused = refusalOf(await call);
     expect(refused.code).toBe("cancelled");
-    expect(refused.hint).toBe("The call was cancelled. If stillRunning is set the action may still complete; call describe_builder before retrying.");
+    expect(refused.hint).toBe(
+      "The call was cancelled. If stillRunning is set the action may still complete; call describe_builder before retrying."
+    );
     expect(runs).toBe(0);
   });
 
   it("a reseed cancels the run in flight (partial, the rest pending, no lastRun), and its end never frees the newer run's flag", async () => {
     const gates = [gatedChunk(), gatedChunk()];
     let loads = 0;
-    const builder = agentBuilder({ tests: twoTests(), host: { loadTests: async () => (gates[Math.min(loads++, 1)] as ReturnType<typeof gatedChunk>).chunk } });
+    const builder = agentBuilder({
+      tests: twoTests(),
+      host: { loadTests: async () => (gates[Math.min(loads++, 1)] as ReturnType<typeof gatedChunk>).chunk }
+    });
     const [old, fresh] = gates as [ReturnType<typeof gatedChunk>, ReturnType<typeof gatedChunk>];
     const first = builder.execute("run_tests", {});
     await old.entered;
@@ -561,13 +651,19 @@ describe("run_tests: budget, cancellation, one run at a time, the chunk", () => 
     expect(await lastRunsOfList()).toEqual([undefined, undefined]);
     fresh.state.finish?.(["test-1", "test-2"]);
     okOf(await second);
-    expect(await lastRunsOfList()).toEqual([expect.objectContaining({ status: "passed" }), expect.objectContaining({ status: "passed" })]);
+    expect(await lastRunsOfList()).toEqual([
+      expect.objectContaining({ status: "passed" }),
+      expect.objectContaining({ status: "passed" })
+    ]);
   });
 
   it("an old run that ends after a newer one started leaves the newer run cancellable: unregister still stops it", async () => {
     const gates = [gatedChunk(), gatedChunk()];
     let loads = 0;
-    const builder = agentBuilder({ tests: twoTests(), host: { loadTests: async () => (gates[Math.min(loads++, 1)] as ReturnType<typeof gatedChunk>).chunk } });
+    const builder = agentBuilder({
+      tests: twoTests(),
+      host: { loadTests: async () => (gates[Math.min(loads++, 1)] as ReturnType<typeof gatedChunk>).chunk }
+    });
     const [old, fresh] = gates as [ReturnType<typeof gatedChunk>, ReturnType<typeof gatedChunk>];
     const first = builder.execute("run_tests", {});
     await old.entered;
@@ -584,10 +680,17 @@ describe("run_tests: budget, cancellation, one run at a time, the chunk", () => 
     expect(builder.catalogue.shared.memory.cancelRun).toEqual(expect.any(Function));
     okOf(await first);
     // A's end left B's run flag and B's cancel alone: a third call is busy, and unregistering reaches B.
-    expect(refusalOf(await builder.execute("run_tests", {}))).toMatchObject({ code: "busy", details: { because: "run-tests" } });
+    expect(refusalOf(await builder.execute("run_tests", {}))).toMatchObject({
+      code: "busy",
+      details: { because: "run-tests" }
+    });
     builder.connection.abort();
     expect(fresh.state.cancels).toBe(1);
-    expect(okOf(await second)).toMatchObject({ partial: true, pending: ["test-1", "test-2"], summary: { passed: 0, notRun: 2 } });
+    expect(okOf(await second)).toMatchObject({
+      partial: true,
+      pending: ["test-1", "test-2"],
+      summary: { passed: 0, notRun: 2 }
+    });
   });
 
   it("a reseed while the chunk loads answers partial with every test pending once it arrives, and runs nothing", async () => {
@@ -688,6 +791,8 @@ describe("run_tests: budget, cancellation, one run at a time, the chunk", () => 
     builder.controller.setDraftProperty("email", "label", "E-mail");
     const result = okOf(await builder.execute("run_tests", {}));
     expect(result.draftsExcluded).toEqual(["email"]);
-    expect(result.warnings).toEqual(["drafts-excluded: the person's unsaved edits on email were not part of this run."]);
+    expect(result.warnings).toEqual([
+      "drafts-excluded: the person's unsaved edits on email were not part of this run."
+    ]);
   });
 });

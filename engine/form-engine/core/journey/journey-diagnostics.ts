@@ -29,11 +29,7 @@ import {
   journeyStaticGraph,
   journeyTargetUsable
 } from "./journey-path.js";
-import {
-  journeyHoldsOwnAnswer,
-  journeyLeadingSegment,
-  journeyOwn
-} from "./journey-shared.js";
+import { journeyHoldsOwnAnswer, journeyLeadingSegment, journeyOwn } from "./journey-shared.js";
 import { isRecord } from "../util/values.js";
 
 /**
@@ -265,7 +261,18 @@ export type JourneyUsabilityRule = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H"
 type DiagnosticPlace = Partial<
   Pick<
     JourneyDiagnostic,
-    "pageId" | "pageIndex" | "routeIndex" | "componentId" | "required" | "requiredField" | "hidden" | "hostBound" | "entryId" | "ownNodeId" | "ownNodeRepeat" | "rule"
+    | "pageId"
+    | "pageIndex"
+    | "routeIndex"
+    | "componentId"
+    | "required"
+    | "requiredField"
+    | "hidden"
+    | "hostBound"
+    | "entryId"
+    | "ownNodeId"
+    | "ownNodeRepeat"
+    | "rule"
   >
 >;
 
@@ -280,14 +287,29 @@ export interface JourneyDiagnosticOptions {
 }
 
 /** What each built-in function comes to, by name, as the function table says. */
-const FUNCTION_RETURNS: ReadonlyMap<string, string> = new Map(FORMULA_FUNCTION_TABLE.map((row) => [row.name, row.returns]));
+const FUNCTION_RETURNS: ReadonlyMap<string, string> = new Map(
+  FORMULA_FUNCTION_TABLE.map((row) => [row.name, row.returns])
+);
 /**
  * The number functions that come to no answer when an argument does (the evaluator's
  * `kernelExprUnaryNumber` and the number group): a `coalesce` passes over them as it passes
  * over a bare path. `sum`, `min`, `max`, `avg` and `count` are not here: they leave an empty
  * item out and come to a number.
  */
-const NUMBER_OF_ONE: ReadonlySet<string> = new Set(["abs", "round", "floor", "ceil", "roundTo", "roundUp", "roundDown", "sqrt", "power", "modulo", "clamp", "number"]);
+const NUMBER_OF_ONE: ReadonlySet<string> = new Set([
+  "abs",
+  "round",
+  "floor",
+  "ceil",
+  "roundTo",
+  "roundUp",
+  "roundDown",
+  "sqrt",
+  "power",
+  "modulo",
+  "clamp",
+  "number"
+]);
 /** The built-ins' arities, for the parser; read only. */
 const FORMULA_SIGNATURES = formulaFunctionSignatures();
 
@@ -405,7 +427,10 @@ function ancestorsOf(index: TreeIndex, componentId: string): ComponentNode[] {
 /** Whether a form component may be hidden by its own configuration or rules, or an ancestor's. */
 function chainMayBeHidden(index: TreeIndex, componentId: string): boolean {
   const chain = [index.nodeById.get(componentId), ...ancestorsOf(index, componentId)];
-  return chain.some((node) => node !== undefined && (kernelReadFlag(node.configuration, "hidden") || node.rules?.visibleWhen !== undefined));
+  return chain.some(
+    (node) =>
+      node !== undefined && (kernelReadFlag(node.configuration, "hidden") || node.rules?.visibleWhen !== undefined)
+  );
 }
 
 /**
@@ -414,7 +439,10 @@ function chainMayBeHidden(index: TreeIndex, componentId: string): boolean {
  */
 function chainAlwaysHidden(index: TreeIndex, componentId: string): boolean {
   const chain = [index.nodeById.get(componentId), ...ancestorsOf(index, componentId)];
-  return chain.some((node) => node !== undefined && kernelReadFlag(node.configuration, "hidden") && node.rules?.visibleWhen === undefined);
+  return chain.some(
+    (node) =>
+      node !== undefined && kernelReadFlag(node.configuration, "hidden") && node.rules?.visibleWhen === undefined
+  );
 }
 
 /**
@@ -437,7 +465,9 @@ const SHAPE_OF_TYPE: Record<string, ValueShape> = {
 };
 
 function shapeOfType(type: unknown): ValueShape | undefined {
-  return typeof type === "string" && Object.prototype.hasOwnProperty.call(SHAPE_OF_TYPE, type) ? SHAPE_OF_TYPE[type] : undefined;
+  return typeof type === "string" && Object.prototype.hasOwnProperty.call(SHAPE_OF_TYPE, type)
+    ? SHAPE_OF_TYPE[type]
+    : undefined;
 }
 
 /** What JSON carries an answer of a shape as: a choice and a date are text there. */
@@ -617,9 +647,18 @@ function exploreWalks(graph: WalkGraph, options: WalkOptions = {}): WalkResult {
  * Everything wrong with one journey over the form under `root`. See the module comment; the
  * codes are listed there.
  */
-export function diagnoseJourney(root: ComponentNode, journey: Journey, options: JourneyDiagnosticOptions = {}): JourneyDiagnostic[] {
+export function diagnoseJourney(
+  root: ComponentNode,
+  journey: Journey,
+  options: JourneyDiagnosticOptions = {}
+): JourneyDiagnostic[] {
   const out: JourneyDiagnostic[] = [];
-  const report = (severity: JourneyDiagnostic["severity"], code: JourneyDiagnosticCode, message: string, place: DiagnosticPlace = {}): void => {
+  const report = (
+    severity: JourneyDiagnostic["severity"],
+    code: JourneyDiagnosticCode,
+    message: string,
+    place: DiagnosticPlace = {}
+  ): void => {
     const diagnostic: JourneyDiagnostic = { severity, code, journeyId: journey.id, message };
     if (place.pageId !== undefined) {
       diagnostic.pageId = place.pageId;
@@ -693,7 +732,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
 
   /** Rule D, as the ownership reads it: the form component a reference names, when the form has it below the root. */
   const referencedComponent = (componentId: unknown): string | undefined =>
-    typeof componentId === "string" && componentId !== root.id && index.nodeById.has(componentId) ? componentId : undefined;
+    typeof componentId === "string" && componentId !== root.id && index.nodeById.has(componentId)
+      ? componentId
+      : undefined;
   const unusableTarget = (targetId: unknown): string => {
     if (typeof targetId !== "string" || targetId === "") {
       return "no form field";
@@ -713,7 +754,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     }
     // A data grid is a repeating section with a collection.
     const holder = ancestorsOf(index, targetId).find((ancestor) => ancestor.collection !== undefined);
-    return holder !== undefined ? `${targetId}, which is inside ${holder.id} (a repeating section or a data grid)` : `${targetId}, which a page cannot fill`;
+    return holder !== undefined
+      ? `${targetId}, which is inside ${holder.id} (a repeating section or a data grid)`
+      : `${targetId}, which a page cannot fill`;
   };
   // --- The nodes the journey's pages own ---
   //
@@ -828,13 +871,25 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       /** Own id -> how many own nodes on this page have it so far (`placeRepeat`). */
       const onPage = Object.create(null) as Record<string, number>;
       (page.components ?? []).forEach((listed: unknown, entryAt) => {
-        if (listed === null || typeof listed !== "object" || (listed as { type?: unknown }).type === PRESENTATION_REFERENCE_TYPE) {
+        if (
+          listed === null ||
+          typeof listed !== "object" ||
+          (listed as { type?: unknown }).type === PRESENTATION_REFERENCE_TYPE
+        ) {
           // An id, or a reference at the top of the page: read with the page, as an id is.
           return;
         }
         const entryRecord = listed as Record<string, unknown>;
         const entryId = typeof entryRecord.id === "string" && entryRecord.id !== "" ? entryRecord.id : undefined;
-        const info: OwnEntry = { entryId, entryName: entryId ?? `entry ${entryAt + 1}`, pageAt: at, pageId: page.id, nodes: [], dropped: false, reviewDropped: false };
+        const info: OwnEntry = {
+          entryId,
+          entryName: entryId ?? `entry ${entryAt + 1}`,
+          pageAt: at,
+          pageId: page.id,
+          nodes: [],
+          dropped: false,
+          reviewDropped: false
+        };
         // A stack of its own, children pushed last first: document order, however deep a
         // hand-written page nests. Whatever is an object is a node, as the shared rules read it.
         const stack: Array<{ held: unknown; parent: OwnNode | undefined }> = [{ held: entryRecord, parent: undefined }];
@@ -865,12 +920,25 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
           }
           const id: unknown = record.id;
           const repeated = typeof id === "string" && journeyOwn(seenOwn, id) === true;
-          const rule = journeyOwnNodeRule(record as unknown as PresentationNode, nodeRecord, seenOwn, journey.id, formKeys);
+          const rule = journeyOwnNodeRule(
+            record as unknown as PresentationNode,
+            nodeRecord,
+            seenOwn,
+            journey.id,
+            formKeys
+          );
           const ownId = typeof id === "string" && id !== "" ? id : undefined;
           if (ownId !== undefined && !index.nodeById.has(ownId) && !ownIds.has(ownId)) {
             const filled = journeyOwn(aliasOf, ownId);
             const worked = journeyOwn(workedOutOf, ownId);
-            ownIds.set(ownId, filled !== undefined ? `${filled}, the form field it fills,` : worked !== undefined ? `${worked}, the form field it works out,` : undefined);
+            ownIds.set(
+              ownId,
+              filled !== undefined
+                ? `${filled}, the form field it fills,`
+                : worked !== undefined
+                  ? `${worked}, the form field it works out,`
+                  : undefined
+            );
           }
           const kind: OwnKind =
             record.type === PRESENTATION_VALUE_TYPE
@@ -889,7 +957,19 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
             placeRepeat = journeyOwn(onPage, ownId) ?? 0;
             onPage[ownId] = placeRepeat + 1;
           }
-          const node: OwnNode = { held: record, kind, id: ownId, placeOn: ownId ?? parent?.placeOn, placeRepeat, parent, settings, rule, repeated, mapped: false, children: [] };
+          const node: OwnNode = {
+            held: record,
+            kind,
+            id: ownId,
+            placeOn: ownId ?? parent?.placeOn,
+            placeRepeat,
+            parent,
+            settings,
+            rule,
+            repeated,
+            mapped: false,
+            children: []
+          };
           info.nodes.push(node);
           parent?.children.push(node);
           const children: unknown = record.children;
@@ -906,7 +986,8 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
           }
         }
         info.dropped = info.nodes.some((node) => node.kind !== "reference" && node.rule !== "");
-        info.reviewDropped = !info.dropped && page.kind === "review" && journeyEntryPlacesForm(entryRecord as unknown as PresentationNode);
+        info.reviewDropped =
+          !info.dropped && page.kind === "review" && journeyEntryPlacesForm(entryRecord as unknown as PresentationNode);
         ownEntryAt.set(`${at}:${entryAt}`, info);
         if (info.dropped || info.reviewDropped) {
           return;
@@ -921,7 +1002,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
             node.kind === "alias" ||
             node.kind === "worked-out" ||
             (node.kind === "reference" && referencedComponent(node.settings.componentId) !== undefined);
-          for (let around: OwnNode | undefined = shows ? node : undefined; around !== undefined && !around.mapped; around = around.parent) {
+          for (
+            let around: OwnNode | undefined = shows ? node : undefined;
+            around !== undefined && !around.mapped;
+            around = around.parent
+          ) {
             around.mapped = true;
           }
           if (node.id === undefined) {
@@ -971,20 +1056,28 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
    * or a key under `@`, where a browser keeps such answers. `instead` names the form field the
    * node fills or works out, when it has one.
    */
-  const presentationRead = (path: string, anyKey: boolean): { what: string; instead: string | undefined } | undefined => {
+  const presentationRead = (
+    path: string,
+    anyKey: boolean
+  ): { what: string; instead: string | undefined } | undefined => {
     const leading = journeyLeadingSegment(path);
     if (path.startsWith("@")) {
       if (!anyKey && leading !== `@${journey.id}`) {
         return undefined;
       }
       const own = leading === `@${journey.id}` ? journeyLeadingSegment(path.slice(leading.length + 1)) : "";
-      return { what: `${path}, where the browser keeps the answer of a field the journey's pages own`, instead: ownIds.get(own) };
+      return {
+        what: `${path}, where the browser keeps the answer of a field the journey's pages own`,
+        instead: ownIds.get(own)
+      };
     }
     if (componentOfPath(path) !== undefined) {
       return undefined;
     }
     const id = ownIds.has(path) ? path : leading;
-    return ownIds.has(id) ? { what: `${path}, a field of journey "${journey.id}"'s own`, instead: ownIds.get(id) } : undefined;
+    return ownIds.has(id)
+      ? { what: `${path}, a field of journey "${journey.id}"'s own`, instead: ownIds.get(id) }
+      : undefined;
   };
 
   /** The page indexes that own a component (its own listing or an ancestor's). */
@@ -1033,7 +1126,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   const workedOutTargets = new Map<string, { nodeId: string; pageId: string }>();
   for (const nodeId of Object.keys(workedOutOf)) {
     const placed = ownNodeById.get(nodeId);
-    workedOutTargets.set(workedOutOf[nodeId] as string, { nodeId, pageId: placed !== undefined ? placed.entry.pageId : "" });
+    workedOutTargets.set(workedOutOf[nodeId] as string, {
+      nodeId,
+      pageId: placed !== undefined ? placed.entry.pageId : ""
+    });
   }
   /**
    * The values worked out in the browser that reading `componentId` reads: itself,
@@ -1041,7 +1137,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
    * (`rules.value`) it is worked out by — what `kernelClientDerived` lists, as a path condition
    * reads it.
    */
-  const clientDerivedReads = (componentId: string, visited: Set<string>): Array<{ target: string; nodeId: string; pageId: string }> => {
+  const clientDerivedReads = (
+    componentId: string,
+    visited: Set<string>
+  ): Array<{ target: string; nodeId: string; pageId: string }> => {
     if (visited.has(componentId)) {
       return [];
     }
@@ -1072,7 +1171,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   const checkCondition = (source: unknown, where: string, at: number, place: DiagnosticPlace): void => {
     const condition = ruleOf(source);
     if (condition === undefined) {
-      report("error", "condition.invalid", `${where} is not a condition the engine can evaluate, or a formula that does not parse.`, place);
+      report(
+        "error",
+        "condition.invalid",
+        `${where} is not a condition the engine can evaluate, or a formula that does not parse.`,
+        place
+      );
       return;
     }
     // Judged by the clock of whichever side walks the path: the browser's as the person goes
@@ -1089,10 +1193,17 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     // route for `true` alone, so a text, a number or a choice of texts read bare never holds.
     // Judged by the engine's own types; a plugin's type, or a choice offering a yes or no of
     // its own, is left alone.
-    if (condition.kind === "path" && !isScopedPath(condition.path) && componentOfPath(condition.path) === condition.path) {
+    if (
+      condition.kind === "path" &&
+      !isScopedPath(condition.path) &&
+      componentOfPath(condition.path) === condition.path
+    ) {
       const node = index.nodeById.get(condition.path) as ComponentNode;
       const kind = kernelEngineKind(node.type);
-      const options = isRecord(node.configuration) && Array.isArray(node.configuration.options) ? (node.configuration.options as unknown[]) : [];
+      const options =
+        isRecord(node.configuration) && Array.isArray(node.configuration.options)
+          ? (node.configuration.options as unknown[])
+          : [];
       const offersYesNo = options.some((option) => isRecord(option) && typeof option.value === "boolean");
       const neverTrue =
         kind === "text" ||
@@ -1184,7 +1295,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   // Whether the form requires a node's answer (Required, or a Required-when rule,
   // read by truthiness as the fold reads it — `requiredWhen: null` is no rule).
   const requiresOwnAnswer = (node: ComponentNode): "static" | "rule" | undefined =>
-    kernelReadFlag(node.configuration, "required") ? "static" : node.rules && node.rules.requiredWhen ? "rule" : undefined;
+    kernelReadFlag(node.configuration, "required")
+      ? "static"
+      : node.rules && node.rules.requiredWhen
+        ? "rule"
+        : undefined;
   // How a required field's `rules.defaultValue` answers it. A literal that is not empty for the
   // node's type answers it outright: the browser seeds the default and submits it unchanged, so
   // the form's rule is met without asking. A default worked out from other answers (a path, a
@@ -1195,7 +1310,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   const defaultAnswer = (node: ComponentNode): "literal" | "derived" | undefined => {
     // A literal is read as written, whatever it holds (a flags object for a checkbox group is
     // seeded as is), so it is not held to the evaluable shape the way a rule is.
-    const rule = kernelRuleExpression(node.rules ? node.rules.defaultValue : undefined, kernelParseFormula, FORMULA_SIGNATURES);
+    const rule = kernelRuleExpression(
+      node.rules ? node.rules.defaultValue : undefined,
+      kernelParseFormula,
+      FORMULA_SIGNATURES
+    );
     if (rule === undefined) {
       return undefined;
     }
@@ -1204,7 +1323,8 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     }
     return emptyAnswer(rule.value, node.type) ? undefined : "literal";
   };
-  const whenRule = (field: ComponentNode): string => (requiresOwnAnswer(field) === "rule" ? " when its rule holds" : "");
+  const whenRule = (field: ComponentNode): string =>
+    requiresOwnAnswer(field) === "rule" ? " when its rule holds" : "";
 
   // --- What is wrong with a page's own entries ---
 
@@ -1260,7 +1380,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         case "alias":
           return undefined;
         case "worked-out":
-          return { what: `${path}, a worked-out value, which holds no answer of its own`, instead: `${journeyOwn(workedOutOf, id) as string}, the form field it works out,` };
+          return {
+            what: `${path}, a worked-out value, which holds no answer of its own`,
+            instead: `${journeyOwn(workedOutOf, id) as string}, the form field it works out,`
+          };
         case "ignored":
           return { what: `${path}, a worked-out value the page does not show` };
         default:
@@ -1304,7 +1427,13 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   };
 
   /** `own.hides-form-field`: an own node showing a form field, whose own visibility is never read. */
-  const checkHidesFormField = (node: OwnNode, named: string, place: DiagnosticPlace, shows: string, componentId: string | undefined): void => {
+  const checkHidesFormField = (
+    node: OwnNode,
+    named: string,
+    place: DiagnosticPlace,
+    shows: string,
+    componentId: string | undefined
+  ): void => {
     const hides = ownHides(node);
     if (hides === undefined) {
       return;
@@ -1374,10 +1503,19 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
    * when it cannot tell (a `coalesce` or an `if` of mixed shapes, an `if` with no `else`, a
    * function returning anything, a plugin's function, a `null`).
    */
-  const expressionShape = (expression: Expression, sourceShape: (id: string) => ValueShape | undefined): "text" | "list" | "number" | "boolean" | undefined => {
+  const expressionShape = (
+    expression: Expression,
+    sourceShape: (id: string) => ValueShape | undefined
+  ): "text" | "list" | "number" | "boolean" | undefined => {
     switch (expression.kind) {
       case "literal":
-        return typeof expression.value === "number" ? "number" : typeof expression.value === "string" ? "text" : typeof expression.value === "boolean" ? "boolean" : undefined;
+        return typeof expression.value === "number"
+          ? "number"
+          : typeof expression.value === "string"
+            ? "text"
+            : typeof expression.value === "boolean"
+              ? "boolean"
+              : undefined;
       case "path": {
         const shape = isScopedPath(expression.path) ? undefined : sourceShape(expression.path);
         return shape !== undefined ? jsonShape(shape) : undefined;
@@ -1412,7 +1550,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         if (expression.else === undefined) {
           return undefined;
         }
-        const shapes = new Set([...expression.cases.map((entry) => expressionShape(entry.then, sourceShape)), expressionShape(expression.else, sourceShape)]);
+        const shapes = new Set([
+          ...expression.cases.map((entry) => expressionShape(entry.then, sourceShape)),
+          expressionShape(expression.else, sourceShape)
+        ]);
         const [only] = [...shapes];
         return shapes.size === 1 ? only : undefined;
       }
@@ -1495,8 +1636,14 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         );
         continue;
       }
-      const known = path.startsWith("@") ? undefined : (ownNodeById.get(path) ?? ownNodeById.get(journeyLeadingSegment(path)));
-      if (known !== undefined && (known.node.kind === "field" || known.node.kind === "alias") && known.entry.pageId !== pageId) {
+      const known = path.startsWith("@")
+        ? undefined
+        : (ownNodeById.get(path) ?? ownNodeById.get(journeyLeadingSegment(path)));
+      if (
+        known !== undefined &&
+        (known.node.kind === "field" || known.node.kind === "alias") &&
+        known.entry.pageId !== pageId
+      ) {
         report(
           "error",
           "map.reads-other-page",
@@ -1532,7 +1679,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         }: ${need === "static" ? "while" : "whenever"} ${read.length === 1 ? "it is" : "they all are"}${
           need === "static" ? "" : " while that rule holds"
         }, nothing works ${target} out and the page shows it read-only, so the page cannot be passed${
-          need === "static" ? "" : ` — which never happens if ${read.length === 1 ? "it is" : "they are"} hidden only while the rule does not hold`
+          need === "static"
+            ? ""
+            : ` — which never happens if ${read.length === 1 ? "it is" : "they are"} hidden only while the rule does not hold`
         }. Let one of them always show, or ask ${target} on the page.`,
         at
       );
@@ -1583,7 +1732,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       return known !== undefined && sources.indexOf(source) >= 0 ? shapeOfType(known.node.held.type) : undefined;
     });
     if (shape !== undefined && to !== undefined && jsonShape(to) !== shape) {
-      const words: Record<string, string> = { text: "text", list: "a list", number: "a number", boolean: "true or false" };
+      const words: Record<string, string> = {
+        text: "text",
+        list: "a list",
+        number: "a number",
+        boolean: "true or false"
+      };
       report(
         "error",
         "map.shape-mismatch",
@@ -1608,7 +1762,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     }
     const earlier = Object.keys(workedOutOf).find((nodeId) => workedOutOf[nodeId] === to);
     const alias = earlier === undefined ? Object.keys(aliasOf).find((nodeId) => aliasOf[nodeId] === to) : undefined;
-    const taken = earlier !== undefined ? `${earlier} already works out` : alias !== undefined ? `${alias} already fills` : "the journey already asks or shows on a page";
+    const taken =
+      earlier !== undefined
+        ? `${earlier} already works out`
+        : alias !== undefined
+          ? `${alias} already fills`
+          : "the journey already asks or shows on a page";
     report(
       "error",
       "map.target-conflict",
@@ -1631,11 +1790,16 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       return;
     }
     const known = typeof fills === "string" && index.nodeById.has(fills);
-    report("error", known ? "map.target-unusable" : "map.unknown-target", `${named} on page "${place.pageId as string}" is set to fill ${unusableTarget(fills)}, ${stays}.`, {
-      ...place,
-      rule: "E",
-      ...(typeof fills === "string" && fills !== "" ? { componentId: fills } : {})
-    });
+    report(
+      "error",
+      known ? "map.target-unusable" : "map.unknown-target",
+      `${named} on page "${place.pageId as string}" is set to fill ${unusableTarget(fills)}, ${stays}.`,
+      {
+        ...place,
+        rule: "E",
+        ...(typeof fills === "string" && fills !== "" ? { componentId: fills } : {})
+      }
+    );
   };
 
   /** Why a node of a dropped entry breaks rule A, B, C, H or I, in words, under the code that says so. */
@@ -1651,14 +1815,26 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     switch (node.rule) {
       case "A":
         return typeof id !== "string" || !isValidComponentId(id)
-          ? said("presentation.entry-unusable", "has an id a component cannot have (a letter first, then letters, digits, _ or -)")
+          ? said(
+              "presentation.entry-unusable",
+              "has an id a component cannot have (a letter first, then letters, digits, _ or -)"
+            )
           : node.repeated
             ? said("field.id-clash", "has the id of an earlier node of the journey's own; each needs an id of its own")
-            : said("field.id-clash", "has the id of a component of the form; a node of the journey's own needs an id of its own");
+            : said(
+                "field.id-clash",
+                "has the id of a component of the form; a node of the journey's own needs an id of its own"
+              );
       case "B":
-        return said("field.unsupported-type", `is a ${String(node.held.type)}, which a journey's page cannot hold as its own (no repeating section, data grid, file, signature or steps)`);
+        return said(
+          "field.unsupported-type",
+          `is a ${String(node.held.type)}, which a journey's page cannot hold as its own (no repeating section, data grid, file, signature or steps)`
+        );
       case "C":
-        return said("field.data-binding", "binds data of its own (a collection, a data path or key, or a container that scopes data), which a node of the journey's own cannot");
+        return said(
+          "field.data-binding",
+          "binds data of its own (a collection, a data path or key, or a container that scopes data), which a node of the journey's own cannot"
+        );
       case "H":
         return said(
           "presentation.entry-unusable",
@@ -1680,7 +1856,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
    */
   /** Where a finding about an own node is drawn: on the node it names, told apart from others on its page sharing its id. */
   const ownPlace = (node: OwnNode): DiagnosticPlace =>
-    node.placeOn === undefined ? {} : node.placeRepeat > 0 ? { ownNodeId: node.placeOn, ownNodeRepeat: node.placeRepeat } : { ownNodeId: node.placeOn };
+    node.placeOn === undefined
+      ? {}
+      : node.placeRepeat > 0
+        ? { ownNodeId: node.placeOn, ownNodeRepeat: node.placeRepeat }
+        : { ownNodeId: node.placeOn };
 
   const reportOwnEntry = (entry: OwnEntry): void => {
     const pageId = entry.pageId;
@@ -1690,7 +1870,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         "error",
         "page.review-form-field",
         `${entry.entryName} on page "${pageId}" shows or fills a form field, but "${pageId}" is a Check answers page, which lists the answers and asks none, so it is not drawn. Keep only content of the journey's own there (a declaration), and ask the field on an earlier page.`,
-        { pageId, pageIndex: pageIndexAt, ...(entry.entryId !== undefined ? { entryId: entry.entryId, ownNodeId: entry.entryId } : {}) }
+        {
+          pageId,
+          pageIndex: pageIndexAt,
+          ...(entry.entryId !== undefined ? { entryId: entry.entryId, ownNodeId: entry.entryId } : {})
+        }
       );
       return;
     }
@@ -1722,18 +1906,31 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         if (shown !== undefined) {
           checkEntryField(pageId, pageIndexAt, shown, ownPlace(node));
         } else if (componentName === root.id) {
-          report("error", "page.root-component", `A reference in ${holder} on page "${pageId}" shows the form itself (${root.id}), so it is skipped: nothing is drawn in its place.`, {
-            ...place,
-            componentId: root.id,
-            rule: "D"
-          });
+          report(
+            "error",
+            "page.root-component",
+            `A reference in ${holder} on page "${pageId}" shows the form itself (${root.id}), so it is skipped: nothing is drawn in its place.`,
+            {
+              ...place,
+              componentId: root.id,
+              rule: "D"
+            }
+          );
         } else {
-          const what = typeof componentName === "string" && componentName !== "" ? `${componentName}, which is not a component of the form` : "no component of the form";
-          report("error", "page.unknown-component", `A reference in ${holder} on page "${pageId}" shows ${what}, so it is skipped: nothing is drawn in its place.`, {
-            ...place,
-            ...(typeof componentName === "string" && componentName !== "" ? { componentId: componentName } : {}),
-            rule: "D"
-          });
+          const what =
+            typeof componentName === "string" && componentName !== ""
+              ? `${componentName}, which is not a component of the form`
+              : "no component of the form";
+          report(
+            "error",
+            "page.unknown-component",
+            `A reference in ${holder} on page "${pageId}" shows ${what}, so it is skipped: nothing is drawn in its place.`,
+            {
+              ...place,
+              ...(typeof componentName === "string" && componentName !== "" ? { componentId: componentName } : {}),
+              rule: "D"
+            }
+          );
         }
         continue;
       }
@@ -1748,7 +1945,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
           place
         );
       } else if (id === "journey" || id.startsWith("journey-")) {
-        report("error", "field.id-clash", `${named} on page "${pageId}" has an id starting with "journey", which the designer keeps for its own nodes; give it another id.`, place);
+        report(
+          "error",
+          "field.id-clash",
+          `${named} on page "${pageId}" has an id starting with "journey", which the designer keeps for its own nodes; give it another id.`,
+          place
+        );
       }
       switch (node.kind) {
         case "worked-out":
@@ -1771,12 +1973,19 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
               while (around !== undefined && around !== node) {
                 around = around.parent;
               }
-              return around === node && (inner.kind === "alias" || inner.kind === "worked-out" || (inner.kind === "reference" && referencedComponent(inner.settings.componentId) !== undefined));
+              return (
+                around === node &&
+                (inner.kind === "alias" ||
+                  inner.kind === "worked-out" ||
+                  (inner.kind === "reference" && referencedComponent(inner.settings.componentId) !== undefined))
+              );
             }) as OwnNode;
             const field =
               first.kind === "reference"
                 ? (first.settings.componentId as string)
-                : ((first.kind === "alias" ? journeyOwn(aliasOf, first.id as string) : journeyOwn(workedOutOf, first.id as string)) as string);
+                : ((first.kind === "alias"
+                    ? journeyOwn(aliasOf, first.id as string)
+                    : journeyOwn(workedOutOf, first.id as string)) as string);
             const shows =
               first.kind === "reference"
                 ? `holds ${field}, a form field`
@@ -1789,7 +1998,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         case "field": {
           if (node.settings.fills !== undefined) {
             reportUnusedFills(entry, node, named, place);
-          } else if (workedOutReads.get(pageId)?.has(id) !== true && !ownRuleReaders.has(id) && options.isValueless?.(node.held as unknown as ComponentNode) !== true) {
+          } else if (
+            workedOutReads.get(pageId)?.has(id) !== true &&
+            !ownRuleReaders.has(id) &&
+            options.isValueless?.(node.held as unknown as ComponentNode) !== true
+          ) {
             // A plugin's type the host says holds no answer (a link) has nothing to keep.
             report(
               "warning",
@@ -1817,7 +2030,13 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
    * component placed so, as `component.multiple-pages` is.
    */
   const checkPlacedTwice = (page: JourneyPage, at: number): void => {
-    type Placement = { key: string; via: string; own: string | undefined; kind: "listed" | "reference" | "alias"; holder?: string };
+    type Placement = {
+      key: string;
+      via: string;
+      own: string | undefined;
+      kind: "listed" | "reference" | "alias";
+      holder?: string;
+    };
     const placements = new Map<string, Placement[]>();
     const place = (componentId: string, placement: Placement): void => {
       const subtree: ComponentNode[] = [index.nodeById.get(componentId) as ComponentNode];
@@ -1838,7 +2057,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     let ownPlaced = false;
     (page.components ?? []).forEach((listed: unknown, entryAt) => {
       if (typeof listed === "string" || (isRecord(listed) && listed.type === PRESENTATION_REFERENCE_TYPE)) {
-        const componentId = typeof listed === "string" ? referencedComponent(listed) : referencedComponent(isRecord(listed.configuration) ? listed.configuration.componentId : undefined);
+        const componentId =
+          typeof listed === "string"
+            ? referencedComponent(listed)
+            : referencedComponent(isRecord(listed.configuration) ? listed.configuration.componentId : undefined);
         if (componentId !== undefined) {
           place(componentId, { key: `listed:${entryAt}`, via: componentId, own: undefined, kind: "listed" });
         }
@@ -1854,11 +2076,22 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
           if (shown !== undefined) {
             ownPlaced = true;
             const holder = node.parent !== undefined && node.parent.id !== undefined ? node.parent.id : entry.entryName;
-            place(shown, { key: `reference:${entryAt}:${position}`, via: shown, own: node.placeOn, kind: "reference", holder });
+            place(shown, {
+              key: `reference:${entryAt}:${position}`,
+              via: shown,
+              own: node.placeOn,
+              kind: "reference",
+              holder
+            });
           }
         } else if (node.kind === "alias") {
           ownPlaced = true;
-          place(journeyOwn(aliasOf, node.id as string) as string, { key: `alias:${node.id as string}`, via: node.id as string, own: node.id, kind: "alias" });
+          place(journeyOwn(aliasOf, node.id as string) as string, {
+            key: `alias:${node.id as string}`,
+            via: node.id as string,
+            own: node.id,
+            kind: "alias"
+          });
         }
       });
     });
@@ -1872,7 +2105,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       }
       const parent = index.parentOf.get(node.id);
       const parentList = parent !== undefined ? placements.get(parent) : undefined;
-      if (parentList !== undefined && parentList.length === list.length && list.every((placement) => parentList.indexOf(placement) >= 0)) {
+      if (
+        parentList !== undefined &&
+        parentList.length === list.length &&
+        list.every((placement) => parentList.indexOf(placement) >= 0)
+      ) {
         continue;
       }
       const words = list.map((placement) =>
@@ -1882,7 +2119,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
             ? `shown by a reference in ${placement.holder as string}${placement.via === node.id ? "" : ` (inside ${placement.via})`}`
             : `listed on the page${placement.via === node.id ? "" : ` (inside ${placement.via})`}`
       );
-      const said = words.length <= 1 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1] as string}`;
+      const said =
+        words.length <= 1
+          ? words.join("")
+          : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1] as string}`;
       const asked = list.some((placement) => placement.kind === "alias");
       const second = list[1] as Placement;
       const own = second.own ?? list.find((placement) => placement.own !== undefined)?.own;
@@ -1890,7 +2130,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         "warning",
         "component.placed-twice",
         `${node.id} is placed ${list.length === 2 ? "twice" : `${list.length} times`} on page "${page.id}": ${said}. ${
-          asked ? "Each shows the same answer, so the page asks it more than once" : "The page draws it once, where it comes first, and the other shows nothing"
+          asked
+            ? "Each shows the same answer, so the page asks it more than once"
+            : "The page draws it once, where it comes first, and the other shows nothing"
         }; place it once.`,
         { pageId: page.id, pageIndex: at, componentId: node.id, ...(own !== undefined ? { ownNodeId: own } : {}) }
       );
@@ -1905,11 +2147,21 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   pages.forEach((page, at) => {
     const pageId = page.id;
     if (seenPageIds.has(pageId)) {
-      report("error", "page.duplicate-id", `Two pages of journey "${journey.id}" have the id "${pageId}"; routes reach only the first.`, { pageId, pageIndex: at });
+      report(
+        "error",
+        "page.duplicate-id",
+        `Two pages of journey "${journey.id}" have the id "${pageId}"; routes reach only the first.`,
+        { pageId, pageIndex: at }
+      );
     }
     seenPageIds.add(pageId);
     if (index.nodeById.has(pageId)) {
-      report("error", "page.id-is-component-id", `Page "${pageId}" has the id of a component of the form; give the page an id of its own.`, { pageId, pageIndex: at });
+      report(
+        "error",
+        "page.id-is-component-id",
+        `Page "${pageId}" has the id of a component of the form; give the page an id of its own.`,
+        { pageId, pageIndex: at }
+      );
     }
 
     // What the page lists, in its order: form components by id — or, at the top of the page, by
@@ -1921,7 +2173,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         reportOwnEntry(entry);
         return;
       }
-      const named: unknown = isRecord(listed) ? (isRecord(listed.configuration) ? listed.configuration.componentId : undefined) : listed;
+      const named: unknown = isRecord(listed)
+        ? isRecord(listed.configuration)
+          ? listed.configuration.componentId
+          : undefined
+        : listed;
       if (typeof named !== "string") {
         // Neither an id nor a node: nothing the shape check lets through, and nothing to judge.
         return;
@@ -1939,11 +2195,21 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         return;
       }
       if (componentId === root.id) {
-        report("error", "page.root-component", `Page "${pageId}" lists the form itself (${root.id}); list the components it should show instead.`, { pageId, pageIndex: at, componentId });
+        report(
+          "error",
+          "page.root-component",
+          `Page "${pageId}" lists the form itself (${root.id}); list the components it should show instead.`,
+          { pageId, pageIndex: at, componentId }
+        );
         return;
       }
       if (!index.nodeById.has(componentId)) {
-        report("error", "page.unknown-component", `Page "${pageId}" lists ${componentId}, which is not a component of the form.`, { pageId, pageIndex: at, componentId });
+        report(
+          "error",
+          "page.unknown-component",
+          `Page "${pageId}" lists ${componentId}, which is not a component of the form.`,
+          { pageId, pageIndex: at, componentId }
+        );
         return;
       }
       checkEntryField(pageId, at, componentId);
@@ -1991,7 +2257,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     if (journey.heading !== "hidden" && !hasText(page.title)) {
       const first = members[0];
       if (first === undefined) {
-        report("warning", "page.no-title", `Page "${pageId}" has no title and no component to borrow one from, so it is shown without a heading. Give the page a title.`, { pageId, pageIndex: at });
+        report(
+          "warning",
+          "page.no-title",
+          `Page "${pageId}" has no title and no component to borrow one from, so it is shown without a heading. Give the page a title.`,
+          { pageId, pageIndex: at }
+        );
       } else if (!hasText(memberLabel(first))) {
         report(
           "warning",
@@ -2016,11 +2287,21 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         );
       }
       if (shadowedBy !== undefined) {
-        report("warning", "route.shadowed", `${where} can never be taken: route ${shadowedBy + 1} before it always matches.`, place);
+        report(
+          "warning",
+          "route.shadowed",
+          `${where} can never be taken: route ${shadowedBy + 1} before it always matches.`,
+          place
+        );
       }
       const target = route.to === "$end" ? pages.length : pageIndex.get(route.to);
       if (target === undefined) {
-        report("error", "route.unknown-target", `${where} goes to "${route.to}", which is not a page of the journey, so it is ignored.`, place);
+        report(
+          "error",
+          "route.unknown-target",
+          `${where} goes to "${route.to}", which is not a page of the journey, so it is ignored.`,
+          place
+        );
       } else if (target <= at) {
         const back = target === at ? "to the page itself" : `back to page "${route.to}"`;
         report("error", "route.backward", `${where} goes ${back}; routes only go forward, so it is ignored.`, place);
@@ -2070,11 +2351,18 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   if (pages.length === 0) {
     report("error", "journey.no-end", `Journey "${journey.id}" has no pages, so there is nothing to submit from.`);
   } else if (!everyWalk.ends) {
-    report("error", "journey.no-end", `Every path through journey "${journey.id}" ends at an exit page, so it can never be submitted.`);
+    report(
+      "error",
+      "journey.no-end",
+      `Every path through journey "${journey.id}" ends at an exit page, so it can never be submitted.`
+    );
   }
   pages.forEach((page, at) => {
     if (!everyWalk.onPath[at]) {
-      report("warning", "page.unreachable", `No path through the journey reaches page "${page.id}".`, { pageId: page.id, pageIndex: at });
+      report("warning", "page.unreachable", `No path through the journey reaches page "${page.id}".`, {
+        pageId: page.id,
+        pageIndex: at
+      });
     }
   });
 
@@ -2112,14 +2400,20 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
         }
       });
       if (!named) {
-        report("warning", "page.review-bypassed", `A path through journey "${journey.id}" submits without passing the Check answers page "${reviewId}".`, { pageId: reviewId, pageIndex: reviewAt });
+        report(
+          "warning",
+          "page.review-bypassed",
+          `A path through journey "${journey.id}" submits without passing the Check answers page "${reviewId}".`,
+          { pageId: reviewId, pageIndex: reviewAt }
+        );
       }
     }
   }
 
   // Hidden by its configuration with no rule to show it: off screen on both sides, as the walk
   // graph's `alwaysHidden` reads it. A hidden field with a `visibleWhen` may be shown.
-  const alwaysHidden = (node: ComponentNode): boolean => kernelReadFlag(node.configuration, "hidden") && !(node.rules && node.rules.visibleWhen);
+  const alwaysHidden = (node: ComponentNode): boolean =>
+    kernelReadFlag(node.configuration, "hidden") && !(node.rules && node.rules.visibleWhen);
   // A field the fold holds to its Required off screen, on the whole form and through a journey
   // alike: one that opts in to being required while hidden AND to being validated while hidden.
   // `computeEffectiveNodeState` gates `requiredApplies` by `hiddenRequiredBehavior`, but a
@@ -2141,7 +2435,8 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     const visibility = ruleOf(node.rules ? node.rules.visibleWhen : undefined);
     return visibility !== undefined && kernelExprReadsHost(visibility);
   };
-  const requiredRuleReadsHost = (node: ComponentNode): boolean => requiresOwnAnswer(node) === "rule" && kernelFoldRequiredReadsHost(node);
+  const requiredRuleReadsHost = (node: ComponentNode): boolean =>
+    requiresOwnAnswer(node) === "rule" && kernelFoldRequiredReadsHost(node);
   /**
    * What makes the form require a node's answer, for a node reported whole with what it holds
    * (a data-scoping container) as for a field — the first of each kind, in document order:
@@ -2161,7 +2456,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     hiddenBlocking?: ComponentNode;
     hostBound?: ComponentNode;
   }
-  const requiredWithin = (node: ComponentNode, hidden: boolean, viaHost: boolean, found: RequiredWithin): RequiredWithin => {
+  const requiredWithin = (
+    node: ComponentNode,
+    hidden: boolean,
+    viaHost: boolean,
+    found: RequiredWithin
+  ): RequiredWithin => {
     const hostHere = viaHost || ownVisibilityReadsHost(node);
     if (
       node.rules?.value === undefined &&
@@ -2203,10 +2503,13 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   // decides it (`kernelFoldVisibilityReadsHost`): a field on no page whose visibility
   // does keeps the lenient fold on both sides, since the server cannot replay the host. The
   // fold reads prototype-free records: the index's maps, laid into two above.
-  const visibilityReadsHost = (componentId: string): boolean => kernelFoldVisibilityReadsHost(componentId, nodeRecord, parentRecord);
+  const visibilityReadsHost = (componentId: string): boolean =>
+    kernelFoldVisibilityReadsHost(componentId, nodeRecord, parentRecord);
   /** The node whose own `visibleWhen` reads `host.`: the component itself, else the nearest such ancestor. */
   const hostVisibilityOwner = (componentId: string): ComponentNode | undefined =>
-    [index.nodeById.get(componentId), ...ancestorsOf(index, componentId)].find((node) => node !== undefined && ownVisibilityReadsHost(node));
+    [index.nodeById.get(componentId), ...ancestorsOf(index, componentId)].find(
+      (node) => node !== undefined && ownVisibilityReadsHost(node)
+    );
   /** Why the host decides a field's Required: through which rule, and whose. */
   const hostReason = (field: ComponentNode): string => {
     if (requiredRuleReadsHost(field) && !visibilityReadsHost(field.id)) {
@@ -2261,7 +2564,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
           const owner = hostVisibilityOwner(node.id);
           const via = owner !== undefined && owner.id !== node.id ? ` (through ${owner.id})` : "";
           const held = required ?? heldByHost;
-          const placed = held !== undefined ? `is required by the form${held === node ? "" : ` (${held.id} in it is)`}${whenRule(held)} and on no page` : "is on no page";
+          const placed =
+            held !== undefined
+              ? `is required by the form${held === node ? "" : ` (${held.id} in it is)`}${whenRule(held)} and on no page`
+              : "is on no page";
           const consequence =
             held !== undefined
               ? "neither side holds it to its rules there, so the form's requirement is not enforced through this journey"
@@ -2308,7 +2614,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
               : `${node.id} is on no page of journey "${journey.id}", and ${heldByHost.id} in it is required by the form${whenRule(heldByHost)}, but ${hostReason(
                   heldByHost
                 )}, which the server cannot replay: neither side holds it to its rules there, so the form's requirement is not enforced through this journey.`;
-          report("warning", "component.unassigned", message, { componentId: node.id, required: false, hostBound: true });
+          report("warning", "component.unassigned", message, {
+            componentId: node.id,
+            required: false,
+            hostBound: true
+          });
         } else if (requiresOwnAnswer(node) !== undefined) {
           report(
             "warning",
@@ -2318,7 +2628,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
           );
           leftOut.push(node.id);
         } else {
-          report("warning", "component.unassigned", `${node.id} is on no page of journey "${journey.id}", so the journey never asks for it.`, { componentId: node.id, required: false });
+          report(
+            "warning",
+            "component.unassigned",
+            `${node.id} is on no page of journey "${journey.id}", so the journey never asks for it.`,
+            { componentId: node.id, required: false }
+          );
           leftOut.push(node.id);
         }
         reportedLeftOut.add(node.id);
@@ -2365,7 +2680,13 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       return listed;
     };
     const named = [...new Set(leftOut.map(listedAs))];
-    const shown = named.length > 5 ? `${named.slice(0, 5).map((id) => `"${id}"`).join(", ")} and ${named.length - 5} more` : quotedList(named);
+    const shown =
+      named.length > 5
+        ? `${named
+            .slice(0, 5)
+            .map((id) => `"${id}"`)
+            .join(", ")} and ${named.length - 5} more`
+        : quotedList(named);
     report(
       "warning",
       "presentation.fields-left-out",
@@ -2376,9 +2697,11 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   }
 
   // Inside a repeating section: its entries only exist once someone adds them.
-  const sectionAbove = (componentId: string): boolean => ancestorsOf(index, componentId).some((ancestor) => collectionPathOf(ancestor) !== undefined);
+  const sectionAbove = (componentId: string): boolean =>
+    ancestorsOf(index, componentId).some((ancestor) => collectionPathOf(ancestor) !== undefined);
   // Off screen for good: hidden by its configuration, its own or an ancestor's, with no rule to show it.
-  const hiddenForGood = (node: ComponentNode): boolean => alwaysHidden(node) || ancestorsOf(index, node.id).some(alwaysHidden);
+  const hiddenForGood = (node: ComponentNode): boolean =>
+    alwaysHidden(node) || ancestorsOf(index, node.id).some(alwaysHidden);
 
   // A field hidden for good that opts in to being required and validated while hidden is held
   // to its Required on a page as on none — the fold reads it as the whole form does — and
@@ -2406,7 +2729,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   // node reported is the input's — itself, or the container reported whole above it — since
   // that is what a page can ask; `requiredField` is the calculated field.
   const leftOutUnit = (componentId: string): string | undefined =>
-    [componentId, ...ancestorsOf(index, componentId).map((ancestor) => ancestor.id)].find((id) => reportedLeftOut.has(id));
+    [componentId, ...ancestorsOf(index, componentId).map((ancestor) => ancestor.id)].find((id) =>
+      reportedLeftOut.has(id)
+    );
   interface EmptyFor {
     /** The calculated field judged: a calculation reading itself reads nothing new. */
     self: string;
@@ -2462,7 +2787,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     (argument.kind === "arithmetic" && (nullWhenMissing(argument.left) || nullWhenMissing(argument.right))) ||
     (argument.kind === "call" && NUMBER_OF_ONE.has(argument.name) && argument.args.some(nullWhenMissing)) ||
     (argument.kind === "call" && argument.name === "coalesce" && argument.args.every(nullWhenMissing)) ||
-    (argument.kind === "if" && (argument.else === undefined || (argument.cases.every((entry) => nullWhenMissing(entry.then)) && nullWhenMissing(argument.else))));
+    (argument.kind === "if" &&
+      (argument.else === undefined ||
+        (argument.cases.every((entry) => nullWhenMissing(entry.then)) && nullWhenMissing(argument.else))));
   /**
    * The inputs on no page for want of which `expression` comes out empty, as the evaluator
    * works it out with them unanswered and everything else answered: arithmetic and the
@@ -2538,18 +2865,28 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       }
       case "call": {
         if (FUNCTION_RETURNS.get(expression.name) === "boolean") {
-          return strict || context.checkbox ? expression.args.flatMap((argument) => emptyFor(argument, context, true)) : [];
+          return strict || context.checkbox
+            ? expression.args.flatMap((argument) => emptyFor(argument, context, true))
+            : [];
         }
         const each = expression.args.map((argument) => emptyFor(argument, context, strict));
         if (strict) {
           return each.flat();
         }
-        if (expression.name === "sum" || expression.name === "len" || expression.name === "count" || expression.name === "today") {
+        if (
+          expression.name === "sum" ||
+          expression.name === "len" ||
+          expression.name === "count" ||
+          expression.name === "today"
+        ) {
           return [];
         }
         if (expression.name === "concat") {
-          const blank = (argument: Expression): boolean => argument.kind === "literal" && String(argument.value ?? "").trim() === "";
-          return expression.args.every((argument, at) => blank(argument) || (each[at] as ComponentNode[]).length > 0) ? each.flat() : [];
+          const blank = (argument: Expression): boolean =>
+            argument.kind === "literal" && String(argument.value ?? "").trim() === "";
+          return expression.args.every((argument, at) => blank(argument) || (each[at] as ComponentNode[]).length > 0)
+            ? each.flat()
+            : [];
         }
         if (expression.name === "coalesce") {
           const before: ComponentNode[] = [];
@@ -2583,14 +2920,20 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       case "if": {
         if (strict || context.checkbox) {
           return [
-            ...expression.cases.flatMap((entry) => [...emptyFor(entry.when, context, true), ...emptyFor(entry.then, context, true)]),
+            ...expression.cases.flatMap((entry) => [
+              ...emptyFor(entry.when, context, true),
+              ...emptyFor(entry.then, context, true)
+            ]),
             ...(expression.else !== undefined ? emptyFor(expression.else, context, true) : [])
           ];
         }
         // Empty for want of inputs only when every branch is: a branch that comes to a value
         // whatever is missing (a literal, a sum) means the calculation may come to one; a
         // missing else comes to nothing, wanting no input, so it does not block.
-        const branches = [...expression.cases.map((entry) => emptyFor(entry.then, context, strict)), ...(expression.else !== undefined ? [emptyFor(expression.else, context, strict)] : [])];
+        const branches = [
+          ...expression.cases.map((entry) => emptyFor(entry.then, context, strict)),
+          ...(expression.else !== undefined ? [emptyFor(expression.else, context, strict)] : [])
+        ];
         return branches.every((inputs) => inputs.length > 0) ? branches.flat() : [];
       }
       default:
@@ -2599,7 +2942,12 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   };
   for (const node of index.order) {
     const calculation = ruleOf(node.rules?.value);
-    if (node.id === root.id || calculation === undefined || requiresOwnAnswer(node) === undefined || sectionAbove(node.id)) {
+    if (
+      node.id === root.id ||
+      calculation === undefined ||
+      requiresOwnAnswer(node) === undefined ||
+      sectionAbove(node.id)
+    ) {
       continue;
     }
     // Held to its Required here as a field is: not while hidden for good unless it opts in, and
@@ -2611,12 +2959,21 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       continue;
     }
     const inputsFor = (defaults: boolean): ComponentNode[] => [
-      ...new Set(emptyFor(calculation, { self: node.id, open: new Set<string>(), defaults, checkbox: node.type === "checkbox", type: node.type }))
+      ...new Set(
+        emptyFor(calculation, {
+          self: node.id,
+          open: new Set<string>(),
+          defaults,
+          checkbox: node.type === "checkbox",
+          type: node.type
+        })
+      )
     ];
     const blocking = inputsFor(false);
     // Nothing blocks: an input answered by its default is still worth a word, as a required
     // field answered by its default is.
-    const inputs = blocking.length > 0 ? blocking : inputsFor(true).filter((input) => inputDefault(input) !== undefined);
+    const inputs =
+      blocking.length > 0 ? blocking : inputsFor(true).filter((input) => inputDefault(input) !== undefined);
     const said = new Set<string>();
     for (const input of inputs) {
       const unit = leftOutUnit(input.id) as string;
@@ -2700,12 +3057,19 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
     // holding a listed component, keeps the usual difference — the browser follows the host,
     // the server its configuration — and the components on no page under it are named, since
     // the fold reads them the lenient way through it.
-    const onNoPage = node.id !== root.id && !ownership.structural[node.id] && (ownership.pagesOf[node.id] ?? []).length === 0;
+    const onNoPage =
+      node.id !== root.id && !ownership.structural[node.id] && (ownership.pagesOf[node.id] ?? []).length === 0;
     const configured = kernelReadFlag(node.configuration, "hidden") ? "hidden" : "shown";
     const under =
       onNoPage || !rules.visibleWhen
         ? []
-        : index.order.filter((candidate) => reportedLeftOut.has(candidate.id) && ancestorsOf(index, candidate.id).some((ancestor) => ancestor.id === node.id)).map((candidate) => candidate.id);
+        : index.order
+            .filter(
+              (candidate) =>
+                reportedLeftOut.has(candidate.id) &&
+                ancestorsOf(index, candidate.id).some((ancestor) => ancestor.id === node.id)
+            )
+            .map((candidate) => candidate.id);
     const visibility = onNoPage
       ? `, and ${node.id} is on no page of journey "${journey.id}": neither side holds it to its rules there — not required, not checked`
       : `, so the server treats ${node.id} as ${configured}${
@@ -2787,7 +3151,13 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
             continue;
           }
           const chain = [index.nodeById.get(read), ...ancestorsOf(index, read)];
-          const hider = chain.find((candidate) => candidate !== undefined && candidate.rules !== undefined && ruleOf(candidate.rules.visibleWhen) !== undefined && kernelRuleRun(candidate.rules.visibleWhen) === "browser");
+          const hider = chain.find(
+            (candidate) =>
+              candidate !== undefined &&
+              candidate.rules !== undefined &&
+              ruleOf(candidate.rules.visibleWhen) !== undefined &&
+              kernelRuleRun(candidate.rules.visibleWhen) === "browser"
+          );
           if (hider === undefined) {
             continue;
           }
@@ -2803,7 +3173,10 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       }
     }
     if (clockRules.length > 0) {
-      const names = clockRules.length === 1 ? (clockRules[0] as string) : `${clockRules.slice(0, -1).join(", ")} and ${clockRules[clockRules.length - 1] as string}`;
+      const names =
+        clockRules.length === 1
+          ? (clockRules[0] as string)
+          : `${clockRules.slice(0, -1).join(", ")} and ${clockRules[clockRules.length - 1] as string}`;
       report(
         "warning",
         "rule.reads-clock",
@@ -2868,7 +3241,9 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
       continue;
     }
     const collection: unknown = node.collection;
-    const keys: Array<[string, unknown]> = [["collection path", isRecord(collection) ? collection.collectionPath : undefined]];
+    const keys: Array<[string, unknown]> = [
+      ["collection path", isRecord(collection) ? collection.collectionPath : undefined]
+    ];
     for (const [what, value] of keys) {
       if (typeof value === "string" && value.startsWith("@")) {
         report(
@@ -2885,18 +3260,25 @@ export function diagnoseJourney(root: ComponentNode, journey: Journey, options: 
   return out;
 }
 
-
 /**
  * A required field whose own or inherited `visibleWhen` runs in the browser only: the server
  * skips that rule, so it still demands the answer the browser hid. One finding per field.
  */
-function browserOnlyVisibility(index: TreeIndex, say: (code: JourneyDiagnosticCode, message: string, componentId: string) => void): void {
+function browserOnlyVisibility(
+  index: TreeIndex,
+  say: (code: JourneyDiagnosticCode, message: string, componentId: string) => void
+): void {
   for (const node of index.order) {
     const required = kernelReadFlag(node.configuration, "required") || node.rules?.requiredWhen !== undefined;
     if (!required) {
       continue;
     }
-    const hider = [node, ...ancestorsOf(index, node.id)].find((candidate) => candidate.rules !== undefined && ruleOf(candidate.rules.visibleWhen) !== undefined && kernelRuleRun(candidate.rules.visibleWhen) === "browser");
+    const hider = [node, ...ancestorsOf(index, node.id)].find(
+      (candidate) =>
+        candidate.rules !== undefined &&
+        ruleOf(candidate.rules.visibleWhen) !== undefined &&
+        kernelRuleRun(candidate.rules.visibleWhen) === "browser"
+    );
     if (hider === undefined) {
       continue;
     }
@@ -2920,8 +3302,16 @@ function diagnoseFormRules(root: ComponentNode): JourneyDiagnostic[] {
     out.push({ severity: "warning", code, journeyId: "", message, componentId });
   };
   for (const node of index.order) {
-    if (node.rules?.requiredWhen !== undefined && ruleOf(node.rules.requiredWhen) !== undefined && kernelRuleRun(node.rules.requiredWhen) === "browser") {
-      say("rule.browser-only-required", `The required rule of ${node.id} runs in the browser only, so the server does not enforce it: a submission that skips the answer passes there.`, node.id);
+    if (
+      node.rules?.requiredWhen !== undefined &&
+      ruleOf(node.rules.requiredWhen) !== undefined &&
+      kernelRuleRun(node.rules.requiredWhen) === "browser"
+    ) {
+      say(
+        "rule.browser-only-required",
+        `The required rule of ${node.id} runs in the browser only, so the server does not enforce it: a submission that skips the answer passes there.`,
+        node.id
+      );
     }
   }
   browserOnlyVisibility(index, say);
@@ -2934,7 +3324,10 @@ function diagnoseFormRules(root: ComponentNode): JourneyDiagnostic[] {
  * read at all, as the runtime does not read them. A finding about the form alone that every
  * journey would repeat (`data-key.reserved-prefix`) is said once, with the first journey's.
  */
-export function diagnoseJourneys(definition: { root: ComponentNode; journey?: unknown }, options: JourneyDiagnosticOptions = {}): JourneyDiagnostic[] {
+export function diagnoseJourneys(
+  definition: { root: ComponentNode; journey?: unknown },
+  options: JourneyDiagnosticOptions = {}
+): JourneyDiagnostic[] {
   const out: JourneyDiagnostic[] = [];
   const seen = new Set<string>();
   const formSaid = new Set<string>();

@@ -37,14 +37,29 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourc
   const entry = entryText("datum-form.js");
   const initial = sourcesOf("datum-form.js");
   // The theme selection logic: not in the initial payload (the entry and its core chunk), once in a lazy chunk, and that chunk is the PDF service.
-  expect(!entry.includes(THEME_LOGIC), `datum-form.js (with its core chunk) carries the PDF theme selection logic (${THEME_LOGIC}); it belongs in the PDF service chunk`);
-  expect(!initial.includes(THEME_LOGIC_MODULE), `datum-form.js (with its core chunk) names ${THEME_LOGIC_MODULE} in its source maps; the theme selection logic belongs in the PDF service chunk`);
+  expect(
+    !entry.includes(THEME_LOGIC),
+    `datum-form.js (with its core chunk) carries the PDF theme selection logic (${THEME_LOGIC}); it belongs in the PDF service chunk`
+  );
+  expect(
+    !initial.includes(THEME_LOGIC_MODULE),
+    `datum-form.js (with its core chunk) names ${THEME_LOGIC_MODULE} in its source maps; the theme selection logic belongs in the PDF service chunk`
+  );
   const carriers = chunksOf("datum-form").filter((name) => name.endsWith(".js") && read(name).includes(THEME_LOGIC));
-  expect(carriers.length === 1, `exactly one datum-form-*.js chunk should carry the PDF theme selection logic (pdf-theme-select.ts); found ${carriers.length}`);
+  expect(
+    carriers.length === 1,
+    `exactly one datum-form-*.js chunk should carry the PDF theme selection logic (pdf-theme-select.ts); found ${carriers.length}`
+  );
   for (const name of carriers) {
-    expect(/^datum-form-pdf-service-.+\.js$/.test(name), `${name} carries the PDF theme selection logic (pdf-theme-select.ts); it belongs in the PDF service chunk`);
+    expect(
+      /^datum-form-pdf-service-.+\.js$/.test(name),
+      `${name} carries the PDF theme selection logic (pdf-theme-select.ts); it belongs in the PDF service chunk`
+    );
     expect(sourcesOf(name).includes(THEME_LOGIC_MODULE), `${name}.map should name ${THEME_LOGIC_MODULE}`);
-    expect(sizeKb(name) <= PDF_SERVICE_CHUNK_BUDGET_KB, `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${PDF_SERVICE_CHUNK_BUDGET_KB} KB budget`);
+    expect(
+      sizeKb(name) <= PDF_SERVICE_CHUNK_BUDGET_KB,
+      `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${PDF_SERVICE_CHUNK_BUDGET_KB} KB budget`
+    );
   }
   // The layout resolvers (core/schema/pdf-layout.ts) are held by the source maps, never by a text sentinel (see the header).
   // Since the Vite 8 / Rolldown build the module sits in the entry's core chunk, not in the PDF service chunk: both the entry
@@ -52,15 +67,32 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourc
   // resolvers, by the core map's mappings; Rollup kept it out of the entry). What is held is that it is carried
   // once, not twice, among the core and lazy chunks of datum-form. Moving it back out of the initial payload takes the
   // layout module's shared imports out of the entry's reach (an engine and vite.config.ts matter, not this guard).
-  expect(!initial.includes(SIGNATURE_READER_MODULE), `datum-form.js (with its core chunk) carries ${SIGNATURE_READER_MODULE}; the signature reader belongs in the PDF service chunk`);
+  expect(
+    !initial.includes(SIGNATURE_READER_MODULE),
+    `datum-form.js (with its core chunk) carries ${SIGNATURE_READER_MODULE}; the signature reader belongs in the PDF service chunk`
+  );
   const readerCarriers = chunksOf("datum-form").filter((name) => sourcesOf(name).includes(SIGNATURE_READER_MODULE));
-  expect(readerCarriers.length === 1 && /^datum-form-pdf-service-.+\.js$/.test(readerCarriers[0]), `${SIGNATURE_READER_MODULE} should be carried by the PDF service chunk alone; found ${readerCarriers.join(", ") || "none"}`);
-  const layoutCarriers = [...coreOf("datum-form"), ...chunksOf("datum-form")].filter((name) => sourcesOf(name).includes(LAYOUT_RESOLVERS_MODULE));
-  expect(layoutCarriers.length === 1, `${LAYOUT_RESOLVERS_MODULE} (the PDF layout resolvers) should be carried by exactly one of the core and lazy chunks' source maps of datum-form; found ${layoutCarriers.length}${layoutCarriers.length ? ` (${layoutCarriers.join(", ")})` : ""}`);
+  expect(
+    readerCarriers.length === 1 && /^datum-form-pdf-service-.+\.js$/.test(readerCarriers[0]),
+    `${SIGNATURE_READER_MODULE} should be carried by the PDF service chunk alone; found ${readerCarriers.join(", ") || "none"}`
+  );
+  const layoutCarriers = [...coreOf("datum-form"), ...chunksOf("datum-form")].filter((name) =>
+    sourcesOf(name).includes(LAYOUT_RESOLVERS_MODULE)
+  );
+  expect(
+    layoutCarriers.length === 1,
+    `${LAYOUT_RESOLVERS_MODULE} (the PDF layout resolvers) should be carried by exactly one of the core and lazy chunks' source maps of datum-form; found ${layoutCarriers.length}${layoutCarriers.length ? ` (${layoutCarriers.join(", ")})` : ""}`
+  );
   for (const id of EAGER) {
-    expect(entry.includes(`"${id}"`), `datum-form.js (with its core chunk) lost the shipped PDF theme id "${id}"; the theme registry registers it at load`);
+    expect(
+      entry.includes(`"${id}"`),
+      `datum-form.js (with its core chunk) lost the shipped PDF theme id "${id}"; the theme registry registers it at load`
+    );
   }
   // The builder's preview copy follows its own graph and is not held here; a page-level classic
   // script carries the PDF code inline.
-  expect(read("datum-form.iife.js").includes(THEME_LOGIC), "datum-form.iife.js should carry the PDF theme logic inline");
+  expect(
+    read("datum-form.iife.js").includes(THEME_LOGIC),
+    "datum-form.iife.js should carry the PDF theme logic inline"
+  );
 }

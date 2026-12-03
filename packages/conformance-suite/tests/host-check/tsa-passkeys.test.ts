@@ -7,19 +7,41 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { contains, outermostTag, pkiStatus, randomNonce, timeStampRequest } from "../../src/host-check/crypto/tsa-der.js";
+import {
+  contains,
+  outermostTag,
+  pkiStatus,
+  randomNonce,
+  timeStampRequest
+} from "../../src/host-check/crypto/tsa-der.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
 
 // A small host with the TSA and the passkey routes as the Spring examples answer them, and a `broken` switch per
 // rule, so each assertion of the ports is shown to fail when its rule is broken.
 interface Options {
   signIn?: boolean;
-  broken?: "cookie-not-refused" | "no-store-missing" | "status-ok-for-garbage" | "nonce-dropped" | "token-reusable" | "other-sees-passkey" | "tsa-off" | "nonce-altered" | "octet-accepted" | "der-not-a-sequence" | "challenge-before-bad-request" | "visitor-gets-challenge";
+  broken?:
+    | "cookie-not-refused"
+    | "no-store-missing"
+    | "status-ok-for-garbage"
+    | "nonce-dropped"
+    | "token-reusable"
+    | "other-sees-passkey"
+    | "tsa-off"
+    | "nonce-altered"
+    | "octet-accepted"
+    | "der-not-a-sequence"
+    | "challenge-before-bad-request"
+    | "visitor-gets-challenge";
 }
 
 const DER_SEQ = (...parts: Buffer[]): Buffer => {
   const body = Buffer.concat(parts);
-  return Buffer.concat([Buffer.from([0x30, body.length < 0x80 ? body.length : 0x82]), ...(body.length < 0x80 ? [] : [Buffer.from([body.length >> 8, body.length & 0xff])]), body]);
+  return Buffer.concat([
+    Buffer.from([0x30, body.length < 0x80 ? body.length : 0x82]),
+    ...(body.length < 0x80 ? [] : [Buffer.from([body.length >> 8, body.length & 0xff])]),
+    body
+  ]);
 };
 const status = (value: number): Buffer => DER_SEQ(Buffer.from([0x02, 0x01, value]));
 
@@ -35,7 +57,8 @@ function json(response: ServerResponse, code: number, body: unknown): void {
   response.writeHead(code, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body));
 }
-const refuse = (response: ServerResponse, code: number, id: string): void => json(response, code, { errors: [{ code: id, message: id }] });
+const refuse = (response: ServerResponse, code: number, id: string): void =>
+  json(response, code, { errors: [{ code: id, message: id }] });
 
 async function start(options: Options = {}): Promise<{ url: string; server: Server }> {
   const issued = new Set<string>();
@@ -47,9 +70,14 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
       if (url.pathname === "/") return void response.end("ok");
       if (url.pathname === "/tsa" && request.method === "POST") {
         if (options.broken === "tsa-off") return void response.writeHead(404).end();
-        if (options.broken !== "cookie-not-refused" && /JSESSIONID/.test(request.headers["cookie"] ?? "")) return void response.writeHead(403).end();
+        if (options.broken !== "cookie-not-refused" && /JSESSIONID/.test(request.headers["cookie"] ?? ""))
+          return void response.writeHead(403).end();
         const type = request.headers["content-type"];
-        if (type !== "application/timestamp-query" && !(options.broken === "octet-accepted" && type === "application/octet-stream")) return void response.writeHead(415).end();
+        if (
+          type !== "application/timestamp-query" &&
+          !(options.broken === "octet-accepted" && type === "application/octet-stream")
+        )
+          return void response.writeHead(415).end();
         let granted = true;
         try {
           if (outermostTag(body) !== 0x30) granted = false;
@@ -74,28 +102,53 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
       if (url.pathname.startsWith("/tsa/certificate")) {
         if (url.pathname === "/tsa/certificate" && url.searchParams.get("format") === "der") {
           response.writeHead(200, { "Content-Type": "application/pkix-cert" });
-          return void response.end(options.broken === "der-not-a-sequence" ? Buffer.from([0x02, 0x01, 1]) : DER_SEQ(Buffer.from([0x02, 0x01, 1])));
+          return void response.end(
+            options.broken === "der-not-a-sequence"
+              ? Buffer.from([0x02, 0x01, 1])
+              : DER_SEQ(Buffer.from([0x02, 0x01, 1]))
+          );
         }
         response.writeHead(200, { "Content-Type": "application/x-pem-file" });
         return void response.end("-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n");
       }
       if (url.pathname === "/api/webauthn/passkeys" && request.method === "GET") {
-        if (url.searchParams.has("form")) return json(response, 200, { passkeys: [], signing: { mode: "required", ready: true, signIn: options.signIn ?? true } });
+        if (url.searchParams.has("form"))
+          return json(response, 200, {
+            passkeys: [],
+            signing: { mode: "required", ready: true, signIn: options.signIn ?? true }
+          });
         return json(response, 200, { passkeys: who === "person" || options.broken === "other-sees-passkey" ? [] : [] });
       }
       if (url.pathname.startsWith("/api/webauthn/passkeys/") && request.method === "DELETE") {
-        return options.broken === "other-sees-passkey" ? json(response, 200, {}) : refuse(response, 404, "passkey.not_found");
+        return options.broken === "other-sees-passkey"
+          ? json(response, 200, {})
+          : refuse(response, 404, "passkey.not_found");
       }
       if (url.pathname === "/api/webauthn/challenge") {
-        if (!request.headers["content-type"]?.startsWith("application/json")) return refuse(response, 415, "request.unsupported_media_type");
-        if (!who) return options.signIn === false || options.broken === "visitor-gets-challenge" ? json(response, 200, { challenge: "c" }) : refuse(response, 403, "signing.sign_in");
+        if (!request.headers["content-type"]?.startsWith("application/json"))
+          return refuse(response, 415, "request.unsupported_media_type");
+        if (!who)
+          return options.signIn === false || options.broken === "visitor-gets-challenge"
+            ? json(response, 200, { challenge: "c" })
+            : refuse(response, 403, "signing.sign_in");
         const token = `t${issued.size}`;
         issued.add(token);
-        return json(response, 200, { challenge: "c", token, expires: 1, rp: { id: "localhost" }, user: { id: "u" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }] });
+        return json(response, 200, {
+          challenge: "c",
+          token,
+          expires: 1,
+          rp: { id: "localhost" },
+          user: { id: "u" },
+          pubKeyCredParams: [{ type: "public-key", alg: -7 }]
+        });
       }
       if (url.pathname === "/api/webauthn/register") {
         const posted = JSON.parse(body.toString("utf8")) as { credential?: unknown; token?: string };
-        if (options.broken === "challenge-before-bad-request" && (posted.token === undefined || !issued.has(posted.token))) return refuse(response, 400, "passkey.challenge");
+        if (
+          options.broken === "challenge-before-bad-request" &&
+          (posted.token === undefined || !issued.has(posted.token))
+        )
+          return refuse(response, 400, "passkey.challenge");
         if (posted.credential === undefined) return refuse(response, 400, "passkey.bad_request");
         if (posted.token === undefined || !issued.has(posted.token)) return refuse(response, 400, "passkey.challenge");
         if (options.broken !== "token-reusable") issued.delete(posted.token);
@@ -113,14 +166,21 @@ afterEach(() => {
   while (servers.length > 0) servers.pop()?.close();
 });
 
-async function run(options: Options, capabilities: string, extra: string[] = []): Promise<{ code: number; out: string; err: string; report?: HostCheckReport }> {
+async function run(
+  options: Options,
+  capabilities: string,
+  extra: string[] = []
+): Promise<{ code: number; out: string; err: string; report?: HostCheckReport }> {
   const host = await start(options);
   servers.push(host.server);
   const out = mkdtempSync(join(tmpdir(), "datum-host-check-tsa-"));
   let stdout = "";
   let stderr = "";
   try {
-    const code = await runHostCheckCli(["--endpoint", host.url, "--capabilities", capabilities, "--out", out, ...extra], { stdout: (text) => void (stdout += text), stderr: (text) => void (stderr += text) });
+    const code = await runHostCheckCli(
+      ["--endpoint", host.url, "--capabilities", capabilities, "--out", out, ...extra],
+      { stdout: (text) => void (stdout += text), stderr: (text) => void (stderr += text) }
+    );
     let report: HostCheckReport | undefined;
     try {
       report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
@@ -153,7 +213,12 @@ describe("tsa", () => {
   it("passes the four cases against a good server", async () => {
     const result = await run({}, "tsa");
     expect(result.code, result.out + result.err).toBe(0);
-    expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual(["TSA-01:PASS", "TSA-02:PASS", "TSA-03:PASS", "TSA-04:PASS"]);
+    expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
+      "TSA-01:PASS",
+      "TSA-02:PASS",
+      "TSA-03:PASS",
+      "TSA-04:PASS"
+    ]);
   });
 
   it.each([
@@ -187,7 +252,12 @@ describe("passkeys", () => {
   it("passes the four cases against a good server that wants a sign-in", async () => {
     const result = await run({}, "passkeys", ["--signing-form", "sign-me", ...PERSONAS]);
     expect(result.code, result.out + result.err).toBe(0);
-    expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual(["PKY-01:PASS", "PKY-02:PASS", "PKY-03:PASS", "PKY-04:PASS"]);
+    expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
+      "PKY-01:PASS",
+      "PKY-02:PASS",
+      "PKY-03:PASS",
+      "PKY-04:PASS"
+    ]);
   });
 
   it("passes against a server where a visitor may ask for a challenge", async () => {
@@ -198,7 +268,12 @@ describe("passkeys", () => {
   it("without --signing-form skips PKY-01..03 and still runs PKY-04, as the Java HostTck does (exit 0)", async () => {
     const result = await run({}, "passkeys", PERSONAS);
     expect(result.code, result.out + result.err).toBe(0);
-    expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual(["PKY-01:SKIP", "PKY-02:SKIP", "PKY-03:SKIP", "PKY-04:PASS"]);
+    expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
+      "PKY-01:SKIP",
+      "PKY-02:SKIP",
+      "PKY-03:SKIP",
+      "PKY-04:PASS"
+    ]);
   });
 
   it.each([

@@ -14,9 +14,17 @@ import {
 } from "../form-engine/core/localization/translations.js";
 import type { FormDefinition } from "../form-engine/core/schema/types.js";
 import { createFormTestKernelDriver } from "../form-engine/validation/wasm/form-test-kernel-driver.js";
-import { InProcessWasmHostAdapter, createInProcessWasmValidationHost } from "../form-engine/validation/wasm/in-process-host.js";
+import {
+  InProcessWasmHostAdapter,
+  createInProcessWasmValidationHost
+} from "../form-engine/validation/wasm/in-process-host.js";
 import { kernelResolveText, runKernel } from "../form-engine/validation/wasm/portable-kernel.js";
-import { JsonWasmAbi, WASM_ABI_VERSION, WasmValidationHost, stableStringify } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import {
+  JsonWasmAbi,
+  WASM_ABI_VERSION,
+  WasmValidationHost,
+  stableStringify
+} from "../form-engine/validation/wasm/wasm-validation-host.js";
 
 /**
  * The validation kernel's reading of a definition's translations: its own copy of
@@ -26,7 +34,9 @@ import { JsonWasmAbi, WASM_ABI_VERSION, WasmValidationHost, stableStringify } fr
  * map alone. Held to the original over the canonical fixture and over hostile maps and catalogs.
  */
 
-const fixture = JSON.parse(readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")) as FormDefinition;
+const fixture = JSON.parse(
+  readFileSync(new URL("./fixtures/customer-intake.translations.json", import.meta.url), "utf8")
+) as FormDefinition;
 const translations = fixture.translations as FormTranslations;
 
 const LOCALES = ["en", "fr-CA", "fr-ca", "FR_CA", "fr_CA", "fr", "es", "es-MX", "ES", "de", "", " fr-CA", "fr-"];
@@ -59,17 +69,34 @@ describe("kernelResolveText mirrors resolveText over the map alone", () => {
   it("words the fixture's required message on fullName per locale, es falling back to the default", () => {
     const address = addressOf.message("fullName", "required");
     expect(kernelResolveText("Enter your full name.", address, "en", translations)).toBe("Enter your full name.");
-    expect(kernelResolveText("Enter your full name.", address, "fr-CA", translations)).toBe("Entrez votre nom complet.");
+    expect(kernelResolveText("Enter your full name.", address, "fr-CA", translations)).toBe(
+      "Entrez votre nom complet."
+    );
     expect(kernelResolveText("Enter your full name.", address, "es", translations)).toBe("Enter your full name.");
   });
 
   it("resolves a message code with a dot in it as one segment", () => {
-    const dotted = { fr: { components: { age: { messages: { "number.min": { text: "Au moins {min}", source: "x" }, number: { text: "Un nombre", source: "y" } } } } } };
+    const dotted = {
+      fr: {
+        components: {
+          age: {
+            messages: {
+              "number.min": { text: "Au moins {min}", source: "x" },
+              number: { text: "Un nombre", source: "y" }
+            }
+          }
+        }
+      }
+    };
     const address = addressOf.message("age", "number.min");
     expect(kernelResolveText("At least {min}", address, "fr-CA", dotted)).toBe("Au moins {min}");
-    expect(kernelResolveText("At least {min}", address, "fr-CA", dotted)).toBe(resolveText("At least {min}", address, "fr-CA", { translations: dotted }));
+    expect(kernelResolveText("At least {min}", address, "fr-CA", dotted)).toBe(
+      resolveText("At least {min}", address, "fr-CA", { translations: dotted })
+    );
     // Never split on the dot: `messages › number › min` is not the address.
-    expect(kernelResolveText("x", { kind: "components", owner: "age", path: ["messages", "number", "min"] }, "fr", dotted)).toBe("x");
+    expect(
+      kernelResolveText("x", { kind: "components", owner: "age", path: ["messages", "number", "min"] }, "fr", dotted)
+    ).toBe("x");
   });
 
   it("ignores an unsafe segment or a malformed map, and never throws", () => {
@@ -126,11 +153,14 @@ describe("kernelResolveText mirrors resolveText over the map alone", () => {
 describe("kernelResolveText mirrors resolveText with the host catalog", () => {
   const address = addressOf.component("a", "label");
   const entry = (text: string) => ({ text, source: "x" });
-  const mapOf = (locale: string, text: string): FormTranslations => ({ [locale]: { components: { a: { label: entry(text) } } } }) as FormTranslations;
+  const mapOf = (locale: string, text: string): FormTranslations =>
+    ({ [locale]: { components: { a: { label: entry(text) } } } }) as FormTranslations;
   const catalogOf = (locale: string, text: unknown) => ({ [locale]: { components: { a: { label: text } } } });
   const both = (locale: string, map: unknown, catalog: unknown) => {
     const got = kernelResolveText(DEFAULT, address, locale, map, catalog);
-    expect(got, locale).toBe(resolveText(DEFAULT, address, locale, { translations: map as FormTranslations, catalog: catalog as never }));
+    expect(got, locale).toBe(
+      resolveText(DEFAULT, address, locale, { translations: map as FormTranslations, catalog: catalog as never })
+    );
     return got;
   };
 
@@ -161,7 +191,10 @@ describe("kernelResolveText mirrors resolveText with the host catalog", () => {
     const catalog: Record<string, unknown> = {};
     for (const row of listTranslations(translations)) {
       const leaf = (locale: string) => {
-        const keys = row.address.kind === "form" ? ["form", ...row.address.path] : [row.address.kind, row.address.owner as string, ...row.address.path];
+        const keys =
+          row.address.kind === "form"
+            ? ["form", ...row.address.path]
+            : [row.address.kind, row.address.owner as string, ...row.address.path];
         let cursor = (catalog[locale] ??= {}) as Record<string, unknown>;
         keys.forEach((key, index) => {
           cursor[key] = index === keys.length - 1 ? "catalog " + locale : (cursor[key] ?? {});
@@ -174,9 +207,10 @@ describe("kernelResolveText mirrors resolveText with the host catalog", () => {
     }
     for (const address of ADDRESSES) {
       for (const locale of LOCALES) {
-        expect(kernelResolveText(DEFAULT, address, locale, translations, catalog), `${JSON.stringify(address)} ${locale}`).toBe(
-          resolveText(DEFAULT, address, locale, { translations, catalog: catalog as never })
-        );
+        expect(
+          kernelResolveText(DEFAULT, address, locale, translations, catalog),
+          `${JSON.stringify(address)} ${locale}`
+        ).toBe(resolveText(DEFAULT, address, locale, { translations, catalog: catalog as never }));
       }
     }
   });
@@ -209,9 +243,10 @@ describe("kernelResolveText mirrors resolveText with the host catalog", () => {
     for (const address of addresses) {
       for (const locale of ["__proto__", "constructor", "prototype", "fr", "fr-CA", "es", "de", "toString"]) {
         for (const sources of [undefined, map]) {
-          expect(kernelResolveText(DEFAULT, address, locale, sources, hostile), `${JSON.stringify(address)} ${locale}`).toBe(
-            resolveText(DEFAULT, address, locale, { translations: sources, catalog: hostile })
-          );
+          expect(
+            kernelResolveText(DEFAULT, address, locale, sources, hostile),
+            `${JSON.stringify(address)} ${locale}`
+          ).toBe(resolveText(DEFAULT, address, locale, { translations: sources, catalog: hostile }));
         }
       }
     }
@@ -227,10 +262,19 @@ describe("kernelResolveText mirrors resolveText with the host catalog", () => {
 });
 
 describe("a run words a failed pattern's message from the catalog it is handed", () => {
-  const catalogFor = (locale: string) => ({ [locale]: { components: { newsletterEmail: { patternMessage: "Courriel, svp (catalogue)" } } } });
+  const catalogFor = (locale: string) => ({
+    [locale]: { components: { newsletterEmail: { patternMessage: "Courriel, svp (catalogue)" } } }
+  });
   const messageOf = (locale: string, catalog?: unknown) =>
     runKernel(
-      { formId: fixture.id, form: fixture.root, values: { fullName: "Ada", newsletterEmail: "nope" }, locale, translations, ...(catalog !== undefined ? { catalog } : {}) },
+      {
+        formId: fixture.id,
+        form: fixture.root,
+        values: { fullName: "Ada", newsletterEmail: "nope" },
+        locale,
+        translations,
+        ...(catalog !== undefined ? { catalog } : {})
+      },
       []
     ).errors.find((error) => error.code === "pattern")?.parameters?.message;
 
@@ -254,17 +298,30 @@ describe("a run words a failed pattern's message from the catalog it is handed",
 
   it("crosses the ABI inside the serialized context", () => {
     const catalog = catalogFor("fr-CA");
-    const wire = new JsonWasmAbi().serializeContext({ formId: fixture.id, form: fixture.root, values: {}, locale: "fr-CA", translations, catalog }, WasmValidationHost.STRICT_POLICY);
+    const wire = new JsonWasmAbi().serializeContext(
+      { formId: fixture.id, form: fixture.root, values: {}, locale: "fr-CA", translations, catalog },
+      WasmValidationHost.STRICT_POLICY
+    );
     expect(JSON.parse(wire).catalog).toEqual(catalog);
   });
 });
 
 describe("a run words a failed pattern's own message from the map it is handed", () => {
   const run = (locale: string, withMap = true) =>
-    runKernel({ formId: fixture.id, form: fixture.root, values: { fullName: "Ada", newsletterEmail: "nope" }, locale, ...(withMap ? { translations } : {}) }, []);
+    runKernel(
+      {
+        formId: fixture.id,
+        form: fixture.root,
+        values: { fullName: "Ada", newsletterEmail: "nope" },
+        locale,
+        ...(withMap ? { translations } : {})
+      },
+      []
+    );
 
   it("in the run's locale, the default where the map has no words for it", () => {
-    const messageIn = (locale: string, withMap = true) => run(locale, withMap).errors.find((error) => error.code === "pattern")?.parameters?.message;
+    const messageIn = (locale: string, withMap = true) =>
+      run(locale, withMap).errors.find((error) => error.code === "pattern")?.parameters?.message;
     expect(messageIn("en")).toBe("Enter an email address.");
     expect(messageIn("fr-CA")).toBe("Entrez une adresse courriel.");
     expect(messageIn("fr_ca")).toBe("Entrez une adresse courriel.");
@@ -275,12 +332,17 @@ describe("a run words a failed pattern's own message from the map it is handed",
   });
 
   it("does not change the verdict: the map only words", () => {
-    expect(run("fr-CA").errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(run("fr-CA", false).errors.map((error) => `${error.componentId}:${error.code}`));
+    expect(run("fr-CA").errors.map((error) => `${error.componentId}:${error.code}`)).toEqual(
+      run("fr-CA", false).errors.map((error) => `${error.componentId}:${error.code}`)
+    );
   });
 
   it("crosses the ABI inside the serialized context", () => {
     const abi = new JsonWasmAbi();
-    const wire = abi.serializeContext({ formId: fixture.id, form: fixture.root, values: {}, locale: "fr-CA", translations }, WasmValidationHost.STRICT_POLICY);
+    const wire = abi.serializeContext(
+      { formId: fixture.id, form: fixture.root, values: {}, locale: "fr-CA", translations },
+      WasmValidationHost.STRICT_POLICY
+    );
     expect(JSON.parse(wire).translations).toEqual(translations);
   });
 });
@@ -297,12 +359,17 @@ describe("the test op and the kernel driver word the form's messages from the ma
 
   it("in the op, en, fr-CA and es (es falling back to the default)", () => {
     for (const [locale, expected] of cases) {
-      const text = instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition: fixture, tests: scenario(locale, expected) })) as string;
+      const text = instance.inspect!(
+        stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition: fixture, tests: scenario(locale, expected) })
+      ) as string;
       const answer = JSON.parse(text) as DefinitionInspectResponse;
       if (!answer.ok || answer.op !== "test") {
         throw new Error("not a test answer: " + text);
       }
-      expect(answer.report.scenarios.map((entry) => [entry.name, entry.status, entry.reason]), locale).toEqual([[`required in ${locale}`, "passed", undefined]]);
+      expect(
+        answer.report.scenarios.map((entry) => [entry.name, entry.status, entry.reason]),
+        locale
+      ).toEqual([[`required in ${locale}`, "passed", undefined]]);
     }
   });
 
@@ -311,18 +378,24 @@ describe("the test op and the kernel driver word the form's messages from the ma
     for (const [locale, expected] of cases) {
       const parsed = kernelParseFormTests(scenario(locale, expected), formulaFunctionSignatures());
       expect(parsed.problems).toEqual([]);
-      const [result] = await runFormTestScenarios(parsed.scenarios, () => createFormTestKernelDriver(fixture, { host }));
+      const [result] = await runFormTestScenarios(parsed.scenarios, () =>
+        createFormTestKernelDriver(fixture, { host })
+      );
       expect(result?.status, locale).toBe("passed");
     }
   });
 
   it("a wrong expectation fails in both, so the words are really read", async () => {
     const wrong = scenario("fr-CA", "Enter your full name.");
-    const text = instance.inspect!(stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition: fixture, tests: wrong })) as string;
+    const text = instance.inspect!(
+      stableStringify({ abi: WASM_ABI_VERSION, op: "test", definition: fixture, tests: wrong })
+    ) as string;
     const answer = JSON.parse(text) as DefinitionInspectResponse;
     expect(answer.ok && answer.op === "test" ? answer.report.scenarios[0]?.status : undefined).toBe("failed");
     const parsed = kernelParseFormTests(wrong, formulaFunctionSignatures());
-    const [result] = await runFormTestScenarios(parsed.scenarios, () => createFormTestKernelDriver(fixture, { host: createInProcessWasmValidationHost() }));
+    const [result] = await runFormTestScenarios(parsed.scenarios, () =>
+      createFormTestKernelDriver(fixture, { host: createInProcessWasmValidationHost() })
+    );
     expect(result?.status).toBe("failed");
   });
 });

@@ -103,7 +103,12 @@ describe("the journey page markup", () => {
             progress: "count",
             pages: [
               { id: "name", title: "Your name", components: ["fullName"] },
-              { id: "contact", title: "How to reach you", description: "We only write about this application.", components: ["email"] }
+              {
+                id: "contact",
+                title: "How to reach you",
+                description: "We only write about this application.",
+                components: ["email"]
+              }
             ]
           }
         ]
@@ -117,7 +122,10 @@ describe("the journey page markup", () => {
     document.body.append(element);
     await until(() => element.renderer?.shadowRoot?.querySelector("[data-journey-heading]"));
     const root = element.renderer!.shadowRoot!;
-    const buttons = () => [...root.querySelectorAll<HTMLButtonElement>("form button")].map((button) => `${button.getAttribute("type")}:${button.textContent!.trim()}`);
+    const buttons = () =>
+      [...root.querySelectorAll<HTMLButtonElement>("form button")].map(
+        (button) => `${button.getAttribute("type")}:${button.textContent!.trim()}`
+      );
 
     // The first page: a heading focus can move to, no Back, one action under the questions.
     const heading = root.querySelector<HTMLElement>("[data-journey-heading]")!;
@@ -149,7 +157,9 @@ describe("the journey page markup", () => {
     const journey = definition.journey!.journeys![0]!;
     definition.journey = { journeys: [{ ...journey, heading: "hidden" }] };
     // The form's title as its own chrome draws it: the element draws no other (as for the whole form).
-    (definition.root.configuration as Record<string, unknown>).chrome = { header: [{ id: "title", type: "form-title" }] };
+    (definition.root.configuration as Record<string, unknown>).chrome = {
+      header: [{ id: "title", type: "form-title" }]
+    };
     const element = document.createElement("datum-form") as DatumFormElement;
     element.definition = definition;
     document.body.append(element);
@@ -176,4 +186,3 @@ describe("the journey page markup", () => {
     expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`)).toEqual([]);
   }, 30_000);
 });
-

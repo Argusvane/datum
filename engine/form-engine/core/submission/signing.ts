@@ -55,7 +55,12 @@ export type SubmissionSigningOptions = Partial<SubmissionSigningFormat> & { stat
 export const SUBMISSION_SIGNING_SCOPES: readonly SubmissionSigningScope[] = ["envelope", "submission", "values"];
 export const SUBMISSION_SIGNING_PLACEMENTS: readonly SubmissionSigningPlacement[] = ["embedded", "wrapper"];
 
-export const DEFAULT_SUBMISSION_SIGNING_FORMAT: SubmissionSigningFormat = { scope: "envelope", placement: "embedded", digest: "sha-256", canonicalization: "jcs" };
+export const DEFAULT_SUBMISSION_SIGNING_FORMAT: SubmissionSigningFormat = {
+  scope: "envelope",
+  placement: "embedded",
+  digest: "sha-256",
+  canonicalization: "jcs"
+};
 
 /**
  * A format to sign under, from partial or untrusted input: an unknown or missing scope or
@@ -64,9 +69,14 @@ export const DEFAULT_SUBMISSION_SIGNING_FORMAT: SubmissionSigningFormat = { scop
  * {@link readSigningFormat}, which refuses what it cannot read.
  */
 export function normalizeSigningFormat(value: unknown): SubmissionSigningFormat {
-  const input = (value && typeof value === "object" ? value : {}) as Partial<Record<keyof SubmissionSigningFormat, unknown>>;
-  const scope = SUBMISSION_SIGNING_SCOPES.find((entry) => entry === input.scope) ?? DEFAULT_SUBMISSION_SIGNING_FORMAT.scope;
-  const placement = SUBMISSION_SIGNING_PLACEMENTS.find((entry) => entry === input.placement) ?? DEFAULT_SUBMISSION_SIGNING_FORMAT.placement;
+  const input = (value && typeof value === "object" ? value : {}) as Partial<
+    Record<keyof SubmissionSigningFormat, unknown>
+  >;
+  const scope =
+    SUBMISSION_SIGNING_SCOPES.find((entry) => entry === input.scope) ?? DEFAULT_SUBMISSION_SIGNING_FORMAT.scope;
+  const placement =
+    SUBMISSION_SIGNING_PLACEMENTS.find((entry) => entry === input.placement) ??
+    DEFAULT_SUBMISSION_SIGNING_FORMAT.placement;
   return { scope, placement, digest: "sha-256", canonicalization: "jcs" };
 }
 
@@ -83,7 +93,12 @@ export function readSigningFormat(value: unknown): SubmissionSigningFormat | und
   const input = value as Partial<Record<keyof SubmissionSigningFormat, unknown>>;
   const scope = SUBMISSION_SIGNING_SCOPES.find((entry) => entry === input.scope);
   const placement = SUBMISSION_SIGNING_PLACEMENTS.find((entry) => entry === input.placement);
-  if (scope === undefined || placement === undefined || input.digest !== "sha-256" || input.canonicalization !== "jcs") {
+  if (
+    scope === undefined ||
+    placement === undefined ||
+    input.digest !== "sha-256" ||
+    input.canonicalization !== "jcs"
+  ) {
     return undefined;
   }
   return { scope, placement, digest: "sha-256", canonicalization: "jcs" };

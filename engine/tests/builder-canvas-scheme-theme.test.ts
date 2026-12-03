@@ -2,8 +2,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BuilderController, type BuilderChangeEvent } from "../form-engine/builder/controller/builder-controller.js";
-import { DATUM_BUILDER_CANVAS_TAG, defineBuilderPanels, type DatumBuilderCanvasElement } from "../form-engine/builder/web-component/builder-panels.js";
-import { defineDatumBuilderElement, type DatumBuilderElement } from "../form-engine/builder/web-component/default-builder-element.js";
+import {
+  DATUM_BUILDER_CANVAS_TAG,
+  defineBuilderPanels,
+  type DatumBuilderCanvasElement
+} from "../form-engine/builder/web-component/builder-panels.js";
+import {
+  defineDatumBuilderElement,
+  type DatumBuilderElement
+} from "../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { extendBinding, type AdapterEntry, type LiveBinding } from "../form-engine/render/live/contract.js";
 import { createDatumBinding } from "../form-engine/render/live/datum/options.js";
@@ -27,7 +34,12 @@ afterEach(() => {
 });
 
 const root = (): ComponentNode =>
-  ({ id: "root", type: "form", configuration: { title: "Intake" }, children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] } }) as ComponentNode;
+  ({
+    id: "root",
+    type: "form",
+    configuration: { title: "Intake" },
+    children: { content: [{ id: "name", type: "text", configuration: { label: "Name" } }] }
+  }) as ComponentNode;
 
 const datum = createDatumBinding();
 const ACME: LiveBinding = extendBinding(datum, { id: "acme", label: "Acme", darkVariant: "acme-dark" });
@@ -61,7 +73,9 @@ describe("a list of bindings offered after the first paint", () => {
 
 describe("the canvas's binding under the builder's scheme", () => {
   it("is the host's binding while the builder is light, Datum's when it gives none", () => {
-    expect(new BuilderController({ initialRoot: root(), binding: ACME, availableBindings: offered }).canvasBinding()).toBe(ACME);
+    expect(
+      new BuilderController({ initialRoot: root(), binding: ACME, availableBindings: offered }).canvasBinding()
+    ).toBe(ACME);
     const plain = new BuilderController({ initialRoot: root() });
     expect(plain.canvasBinding()).toBeUndefined();
     expect(plain.canvasColorScheme()).toBe("light");
@@ -110,7 +124,10 @@ describe("the canvas's binding under the builder's scheme", () => {
   it("finds a variant registered on the page when the picker does not offer it", () => {
     const night = extendBinding(datum, { id: "scheme-test-night", label: "Night" });
     registerBinding(night);
-    const controller = new BuilderController({ initialRoot: root(), binding: extendBinding(datum, { id: "scheme-test-day", label: "Day", darkVariant: "scheme-test-night" }) });
+    const controller = new BuilderController({
+      initialRoot: root(),
+      binding: extendBinding(datum, { id: "scheme-test-day", label: "Day", darkVariant: "scheme-test-night" })
+    });
     controller.setPreviewScheme("dark");
     expect(controller.canvasBinding()).toBe("scheme-test-night");
   });
@@ -142,11 +159,17 @@ describe("the canvas's binding under the builder's scheme", () => {
 });
 
 /** The picker's entries as it lists them: `id=label`, the selected one starred. */
-const listed = (controller: BuilderController): string[] => controller.bindingChoices().map((choice) => `${choice.selected ? "*" : ""}${choice.id}=${choice.label}`);
+const listed = (controller: BuilderController): string[] =>
+  controller.bindingChoices().map((choice) => `${choice.selected ? "*" : ""}${choice.id}=${choice.label}`);
 
 describe("the binding picker's entries under the builder's scheme", () => {
   it("are the offered bindings as they stand while the builder is light; Datum's entry stands for no binding", () => {
-    expect(listed(new BuilderController({ initialRoot: root(), binding: ACME, availableBindings: offered }))).toEqual(["datum=Datum", "*acme=Acme", "acme-dark=Acme dark", "plain=Plain"]);
+    expect(listed(new BuilderController({ initialRoot: root(), binding: ACME, availableBindings: offered }))).toEqual([
+      "datum=Datum",
+      "*acme=Acme",
+      "acme-dark=Acme dark",
+      "plain=Plain"
+    ]);
     expect(listed(new BuilderController({ initialRoot: root(), availableBindings: offered }))[0]).toBe("*datum=Datum");
   });
 
@@ -169,7 +192,11 @@ describe("the binding picker's entries under the builder's scheme", () => {
   });
 
   it("mark none while the canvas draws with a binding the picker does not list", () => {
-    const controller = new BuilderController({ initialRoot: root(), binding: extendBinding(datum, { id: "elsewhere", label: "Elsewhere" }), availableBindings: offered });
+    const controller = new BuilderController({
+      initialRoot: root(),
+      binding: extendBinding(datum, { id: "elsewhere", label: "Elsewhere" }),
+      availableBindings: offered
+    });
     expect(controller.bindingChoices().some((choice) => choice.selected)).toBe(false);
   });
 });
@@ -226,7 +253,11 @@ describe("the canvas's form element", () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = (() => Promise.reject(new TypeError("Failed to fetch"))) as typeof fetch;
     try {
-      const controller = new BuilderController({ initialRoot: root(), binding: PLAIN, assets: { stylesheets: [{ url: "https://ds.example/ds.css" }] } });
+      const controller = new BuilderController({
+        initialRoot: root(),
+        binding: PLAIN,
+        assets: { stylesheets: [{ url: "https://ds.example/ds.css" }] }
+      });
       const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
       canvas.controller = controller;
       document.body.append(canvas);
@@ -255,7 +286,11 @@ describe("the canvas's form element", () => {
         initialRoot: root(),
         binding: PLAIN,
         assets: host,
-        availableBindings: [{ id: "datum", label: "Datum" }, { id: "plain", label: "Plain", binding: PLAIN }, { id: "acme", label: "Acme", binding: ACME, assets: acme }]
+        availableBindings: [
+          { id: "datum", label: "Datum" },
+          { id: "plain", label: "Plain", binding: PLAIN },
+          { id: "acme", label: "Acme", binding: ACME, assets: acme }
+        ]
       });
       expect(controller.canvasAssets()).toBe(host);
       const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
@@ -294,7 +329,12 @@ describe("the View panel's picker in a dark builder", () => {
 
   it("names the binding the canvas draws, and a choice made there is the light binding's", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
-    element.options = { initialRoot: root(), componentTypes: [{ type: "text", label: "Text" }], binding: ACME, availableBindings: offered };
+    element.options = {
+      initialRoot: root(),
+      componentTypes: [{ type: "text", label: "Text" }],
+      binding: ACME,
+      availableBindings: offered
+    };
     document.body.append(element);
     const picker = element.shadowRoot!.querySelector<HTMLSelectElement>("[data-binding]")!;
     const field = element.shadowRoot!.querySelector<HTMLElement>("[data-binding-field]")!;
@@ -309,7 +349,9 @@ describe("the View panel's picker in a dark builder", () => {
     expect(element.activeController.bindingId()).toBe("acme");
 
     const heard: string[] = [];
-    element.addEventListener("builder-binding-change", (event) => heard.push((event as CustomEvent<{ bindingId: string }>).detail.bindingId));
+    element.addEventListener("builder-binding-change", (event) =>
+      heard.push((event as CustomEvent<{ bindingId: string }>).detail.bindingId)
+    );
     picker.value = "plain";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
     picker.value = "acme";
@@ -325,7 +367,11 @@ describe("the View panel's picker in a dark builder", () => {
 
   it("is away with one entry or none, and without the binding-picker feature", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
-    element.options = { initialRoot: root(), componentTypes: [{ type: "text", label: "Text" }], availableBindings: [offered[0]!] };
+    element.options = {
+      initialRoot: root(),
+      componentTypes: [{ type: "text", label: "Text" }],
+      availableBindings: [offered[0]!]
+    };
     document.body.append(element);
     const field = element.shadowRoot!.querySelector<HTMLElement>("[data-binding-field]")!;
     await until(() => element.shadowRoot!.querySelector("[data-binding] option"));

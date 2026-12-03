@@ -8,12 +8,7 @@ import type {
   JourneyPlacement,
   JourneyTrace
 } from "./journey-types.js";
-import {
-  journeyCollectionPathOf,
-  journeyHoldsOwnAnswer,
-  journeyLeadingSegment,
-  journeyOwn
-} from "./journey-shared.js";
+import { journeyCollectionPathOf, journeyHoldsOwnAnswer, journeyLeadingSegment, journeyOwn } from "./journey-shared.js";
 
 /**
  * The journey path engine: which pages a set of answers takes, and where each
@@ -67,7 +62,12 @@ export function journeyRuleTree(source: unknown): Expression | undefined {
     return source as Expression;
   }
   const expression = record.expression;
-  if (typeof expression === "object" && expression !== null && !Array.isArray(expression) && typeof (expression as Record<string, unknown>).kind === "string") {
+  if (
+    typeof expression === "object" &&
+    expression !== null &&
+    !Array.isArray(expression) &&
+    typeof (expression as Record<string, unknown>).kind === "string"
+  ) {
     return expression as Expression;
   }
   return undefined;
@@ -127,7 +127,9 @@ export function journeyFormKeys(root: ComponentNode): Record<string, true> {
     const node = item.node;
     const configuration = node.configuration;
     const settings: Record<string, unknown> =
-      configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+      configuration && typeof configuration === "object" && !Array.isArray(configuration)
+        ? (configuration as Record<string, unknown>)
+        : {};
     const collection = journeyCollectionPathOf(node);
     let childPrefix: string;
     if (collection !== undefined) {
@@ -140,7 +142,8 @@ export function journeyFormKeys(root: ComponentNode): Record<string, true> {
       childPrefix = collection + "[]";
     } else {
       const dataKey = settings.dataKey;
-      const segment = typeof dataKey === "string" && /^[A-Za-z0-9_-]+$/.test(dataKey) && !/^\d+$/.test(dataKey) ? dataKey : node.id;
+      const segment =
+        typeof dataKey === "string" && /^[A-Za-z0-9_-]+$/.test(dataKey) && !/^\d+$/.test(dataKey) ? dataKey : node.id;
       const path = item.prefix.length > 0 ? item.prefix + "." + segment : segment;
       const scopes = node.type === "container" && settings.scopeData !== false;
       // The kernel's `kernelClaimsData`: a node with a place of its own in the data.
@@ -196,7 +199,14 @@ export function journeyOwnNodeRule(
   const id: unknown = node.id;
   let rule: "" | "A" | "B" | "C" | "H" | "I" = "";
   // The component-id grammar (core/tree/component-id.ts): `constructor` and `prototype` are reserved there too (the translations map cannot hold them).
-  if (typeof id !== "string" || !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(id) || id === "constructor" || id === "prototype" || journeyOwn(formIds, id) !== undefined || journeyOwn(seen, id) === true) {
+  if (
+    typeof id !== "string" ||
+    !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(id) ||
+    id === "constructor" ||
+    id === "prototype" ||
+    journeyOwn(formIds, id) !== undefined ||
+    journeyOwn(seen, id) === true
+  ) {
     rule = "A";
   }
   if (typeof id === "string") {
@@ -205,7 +215,10 @@ export function journeyOwnNodeRule(
   if (rule !== "") {
     return rule;
   }
-  if (["repeatingSection", "dataGrid", "file", "signature", "steps", "step", "wizard", "wizardStep"].indexOf(node.type) >= 0) {
+  if (
+    ["repeatingSection", "dataGrid", "file", "signature", "steps", "step", "wizard", "wizardStep"].indexOf(node.type) >=
+    0
+  ) {
     return "B";
   }
   const configuration = node.configuration;
@@ -221,7 +234,11 @@ export function journeyOwnNodeRule(
   if (typeof presentationId !== "string" || !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(presentationId)) {
     return "H";
   }
-  if (node.type !== "journey-value" && journeyHoldsOwnAnswer(node) && journeyOwn(formKeys, "@" + presentationId + "." + (id as string)) === true) {
+  if (
+    node.type !== "journey-value" &&
+    journeyHoldsOwnAnswer(node) &&
+    journeyOwn(formKeys, "@" + presentationId + "." + (id as string)) === true
+  ) {
     return "I";
   }
   return "";
@@ -413,7 +430,10 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
       collectionOwners[collectionPath] = node.id;
     }
     const children: ComponentNode[] = [];
-    const groups = node.children && level < journeyMaxDepth() ? Object.keys(node.children).map((slot) => (node.children as Record<string, ComponentNode[]>)[slot]) : [];
+    const groups =
+      node.children && level < journeyMaxDepth()
+        ? Object.keys(node.children).map((slot) => (node.children as Record<string, ComponentNode[]>)[slot])
+        : [];
     for (const group of groups) {
       for (const child of group ?? []) {
         parentOf[child.id] = node.id;
@@ -446,7 +466,10 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
       const current = subtree.pop() as ComponentNode;
       const level = levels.pop() as number;
       placeId(current.id, pageId);
-      const groups = current.children && level < journeyMaxDepth() ? Object.keys(current.children).map((slot) => (current.children as Record<string, ComponentNode[]>)[slot]) : [];
+      const groups =
+        current.children && level < journeyMaxDepth()
+          ? Object.keys(current.children).map((slot) => (current.children as Record<string, ComponentNode[]>)[slot])
+          : [];
       for (const group of groups) {
         for (const child of group ?? []) {
           subtree.push(child);
@@ -458,12 +481,16 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
   /** A node's configuration as a record, whatever a hand-written one holds. */
   function settingsOf(node: { configuration?: unknown }): Record<string, unknown> {
     const configuration = node.configuration;
-    return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+    return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration)
+      ? (configuration as Record<string, unknown>)
+      : {};
   }
   /** Rule D: the form component a reference names, when the form has it below the root. */
   function referenced(node: { configuration?: unknown }): string | undefined {
     const componentId = settingsOf(node).componentId;
-    return typeof componentId === "string" && nodeById[componentId] !== undefined && componentId !== root.id ? componentId : undefined;
+    return typeof componentId === "string" && nodeById[componentId] !== undefined && componentId !== root.id
+      ? componentId
+      : undefined;
   }
 
   // What the presentation's own nodes place. Attached only when a page holds one.
@@ -539,7 +566,12 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
         }
         const own = node as PresentationNode;
         if (own.type === "journey-value") {
-          workedOut.push({ nodeId: own.id, to: settingsOf(own).to, pageId: page.id, members: own === entry ? members : undefined });
+          workedOut.push({
+            nodeId: own.id,
+            to: settingsOf(own).to,
+            pageId: page.id,
+            members: own === entry ? members : undefined
+          });
           continue;
         }
         ownNodes[own.id] = true;
@@ -565,7 +597,11 @@ export function journeyOwnership(root: ComponentNode, journey: Journey): Journey
         }
         // Rules E and F: an alias is an own field holding a value that fills a usable target.
         const fills = settingsOf(own).fills;
-        if (typeof fills === "string" && journeyHoldsOwnAnswer(own) && journeyTargetUsable(fills, nodeById, parentOf, root.id)) {
+        if (
+          typeof fills === "string" &&
+          journeyHoldsOwnAnswer(own) &&
+          journeyTargetUsable(fills, nodeById, parentOf, root.id)
+        ) {
           aliasOf[own.id] = fills;
           listed[fills] = true;
           placeId(fills, page.id);
@@ -801,7 +837,8 @@ export function journeyStaticGraph(journey: Journey): {
       indexOf[pageId] = index;
     }
   });
-  const edges: Array<{ from: string; to: string; kind: "next" | "route"; routeIndex?: number; conditional: boolean }> = [];
+  const edges: Array<{ from: string; to: string; kind: "next" | "route"; routeIndex?: number; conditional: boolean }> =
+    [];
   journey.pages.forEach((page, index) => {
     if (page.kind === "exit") {
       return;

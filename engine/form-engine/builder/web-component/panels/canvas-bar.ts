@@ -20,7 +20,9 @@ export function toggleCanvasMore(canvas: CanvasInternals, open: boolean, focusTo
   more?.setAttribute("aria-expanded", String(open));
   bar?.toggleAttribute("data-more-open", open);
   if (open) {
-    [...canvas.root.querySelectorAll<HTMLButtonElement>("[data-canvas-more-pop] button")].find((tool) => !tool.disabled && !tool.closest("[hidden]"))?.focus();
+    [...canvas.root.querySelectorAll<HTMLButtonElement>("[data-canvas-more-pop] button")]
+      .find((tool) => !tool.disabled && !tool.closest("[hidden]"))
+      ?.focus();
   }
   if (focusToggle) {
     more?.focus();
@@ -115,7 +117,13 @@ export function syncCanvasBarShown(canvas: CanvasInternals): void {
   }
   const shown =
     canvas.modeActionsValue.some((control) => !control.hidden) ||
-    ["[data-canvas-stepper]", "[data-previewing-note]", "[data-canvas-devices]", "[data-canvas-zoom]", "[data-try-it]"].some((selector) => {
+    [
+      "[data-canvas-stepper]",
+      "[data-previewing-note]",
+      "[data-canvas-devices]",
+      "[data-canvas-zoom]",
+      "[data-try-it]"
+    ].some((selector) => {
       const part = bar.querySelector<HTMLElement>(selector);
       return part !== null && !part.hidden;
     });
@@ -136,7 +144,10 @@ export function syncStepper(canvas: CanvasInternals, controller: BuilderControll
   if (own) {
     stepper.hidden = false;
     syncCanvasBarShown(canvas);
-    writeText(canvas.root.querySelector<HTMLElement>("[data-stepper-text]")!, canvas.words.text("canvas.stepper", { n: own.index + 1, total: own.total, label: own.label }));
+    writeText(
+      canvas.root.querySelector<HTMLElement>("[data-stepper-text]")!,
+      canvas.words.text("canvas.stepper", { n: own.index + 1, total: own.total, label: own.label })
+    );
     stepper.querySelector<HTMLButtonElement>('[data-stepper-go="-1"]')!.disabled = own.index <= 0;
     stepper.querySelector<HTMLButtonElement>('[data-stepper-go="1"]')!.disabled = own.index >= own.total - 1;
     return;
@@ -149,7 +160,10 @@ export function syncStepper(canvas: CanvasInternals, controller: BuilderControll
   }
   const at = index ?? stepperIndex(canvas, subject);
   const step = subject.steps[at]!;
-  writeText(canvas.root.querySelector<HTMLElement>("[data-stepper-text]")!, canvas.words.text("canvas.stepper", { n: at + 1, total: subject.steps.length, label: step.label || step.id }));
+  writeText(
+    canvas.root.querySelector<HTMLElement>("[data-stepper-text]")!,
+    canvas.words.text("canvas.stepper", { n: at + 1, total: subject.steps.length, label: step.label || step.id })
+  );
   stepper.querySelector<HTMLButtonElement>('[data-stepper-go="-1"]')!.disabled = at === 0;
   stepper.querySelector<HTMLButtonElement>('[data-stepper-go="1"]')!.disabled = at >= subject.steps.length - 1;
 }

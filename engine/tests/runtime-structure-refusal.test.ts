@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { EventBus } from "../form-engine/core/events/event-bus.js";
 import type { ComponentNode, FormDefinition } from "../form-engine/core/schema/types.js";
 import { FormStateStore } from "../form-engine/core/state/form-state.js";
-import { kernelFoldEffective, kernelFoldInSection, kernelFoldVisibilityReadsHost } from "../form-engine/core/state/submittable-fold.js";
+import {
+  kernelFoldEffective,
+  kernelFoldInSection,
+  kernelFoldVisibilityReadsHost
+} from "../form-engine/core/state/submittable-fold.js";
 import { ComponentTree } from "../form-engine/core/tree/component-tree.js";
 import { SubmissionModeRegistry } from "../form-engine/core/submission/submission-modes.js";
 import { FormRuntime, type FormRuntimeDependencies } from "../form-engine/runtime/browser/form-runtime.js";
@@ -26,7 +30,12 @@ function construct(definition: FormDefinition): FormRuntime {
 
 /** A component that holds a child with its own id: its parents, indexed by id, loop. */
 const selfNested = [
-  { id: "a", type: "container", configuration: {}, children: { default: [{ id: "a", type: "text", configuration: {} }] } }
+  {
+    id: "a",
+    type: "container",
+    configuration: {},
+    children: { default: [{ id: "a", type: "text", configuration: {} }] }
+  }
 ];
 
 describe("a form tree whose ids loop through their parents", () => {
@@ -63,7 +72,10 @@ describe("a form tree whose ids loop through their parents", () => {
 });
 
 describe("the fold's walks up the parents", () => {
-  const looping: Record<string, string> = Object.assign(Object.create(null) as Record<string, string>, { a: "b", b: "a" });
+  const looping: Record<string, string> = Object.assign(Object.create(null) as Record<string, string>, {
+    a: "b",
+    b: "a"
+  });
   const nodes = Object.assign(Object.create(null) as Record<string, ComponentNode>, {
     a: { id: "a", type: "container", configuration: {} },
     b: { id: "b", type: "container", configuration: {} }

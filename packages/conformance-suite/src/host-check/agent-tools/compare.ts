@@ -25,7 +25,17 @@ export interface GoldenTool {
   inputBytes?: number;
 }
 
-export type AgentToolsFindingKind = "missing-tool" | "extra-tool" | "order" | "title" | "description" | "input-schema" | "annotations" | "flag" | "toolset" | "doc-section";
+export type AgentToolsFindingKind =
+  | "missing-tool"
+  | "extra-tool"
+  | "order"
+  | "title"
+  | "description"
+  | "input-schema"
+  | "annotations"
+  | "flag"
+  | "toolset"
+  | "doc-section";
 
 export interface AgentToolsFinding {
   kind: AgentToolsFindingKind;
@@ -67,7 +77,13 @@ export function compareAgentCatalogues(golden: AgentToolsGolden, live: AgentTool
   const findings: AgentToolsFinding[] = [];
   for (const catalogue of ["form", "builder"] as const) {
     if (golden.toolsets[catalogue] !== live.toolsets[catalogue]) {
-      findings.push({ kind: "toolset", catalogue, field: "toolsets", expected: golden.toolsets[catalogue], got: live.toolsets[catalogue] });
+      findings.push({
+        kind: "toolset",
+        catalogue,
+        field: "toolsets",
+        expected: golden.toolsets[catalogue],
+        got: live.toolsets[catalogue]
+      });
     }
   }
   for (const catalogue of CATALOGUES) {
@@ -83,16 +99,47 @@ export function compareAgentCatalogues(golden: AgentToolsGolden, live: AgentTool
     }
     const wantOrder = want.filter((tool) => liveByName.has(tool.name)).map((tool) => tool.name);
     const haveOrder = have.filter((tool) => goldenNames.has(tool.name)).map((tool) => tool.name);
-    if (wantOrder.join() !== haveOrder.join()) findings.push({ kind: "order", catalogue, expected: wantOrder, got: haveOrder });
+    if (wantOrder.join() !== haveOrder.join())
+      findings.push({ kind: "order", catalogue, expected: wantOrder, got: haveOrder });
     for (const tool of want) {
       const found = liveByName.get(tool.name);
       if (found === undefined) continue;
-      if (tool.title !== found.title) findings.push({ kind: "title", catalogue, tool: tool.name, expected: tool.title, got: found.title });
-      if (tool.description !== found.description) findings.push({ kind: "description", catalogue, tool: tool.name, expected: tool.description, got: found.description });
-      if (differs(tool.inputSchema, found.inputSchema)) findings.push({ kind: "input-schema", catalogue, tool: tool.name, expected: sorted(tool.inputSchema), got: sorted(found.inputSchema) });
-      if (differs(tool.annotations, found.annotations)) findings.push({ kind: "annotations", catalogue, tool: tool.name, expected: sorted(tool.annotations), got: sorted(found.annotations) });
+      if (tool.title !== found.title)
+        findings.push({ kind: "title", catalogue, tool: tool.name, expected: tool.title, got: found.title });
+      if (tool.description !== found.description)
+        findings.push({
+          kind: "description",
+          catalogue,
+          tool: tool.name,
+          expected: tool.description,
+          got: found.description
+        });
+      if (differs(tool.inputSchema, found.inputSchema))
+        findings.push({
+          kind: "input-schema",
+          catalogue,
+          tool: tool.name,
+          expected: sorted(tool.inputSchema),
+          got: sorted(found.inputSchema)
+        });
+      if (differs(tool.annotations, found.annotations))
+        findings.push({
+          kind: "annotations",
+          catalogue,
+          tool: tool.name,
+          expected: sorted(tool.annotations),
+          got: sorted(found.annotations)
+        });
       for (const flag of FLAGS) {
-        if (differs(tool[flag], found[flag])) findings.push({ kind: "flag", catalogue, tool: tool.name, field: flag, expected: tool[flag], got: found[flag] });
+        if (differs(tool[flag], found[flag]))
+          findings.push({
+            kind: "flag",
+            catalogue,
+            tool: tool.name,
+            field: flag,
+            expected: tool[flag],
+            got: found[flag]
+          });
       }
     }
   }
@@ -121,19 +168,41 @@ export function compareAgentDocs(golden: AgentToolsGolden, markdown: string): Ag
       known.add(tool.name);
       const section = sectionOf(markdown, tool.name);
       if (section === undefined) {
-        findings.push({ kind: "doc-section", catalogue, tool: tool.name, field: "section", expected: `### \`${tool.name}\`` });
+        findings.push({
+          kind: "doc-section",
+          catalogue,
+          tool: tool.name,
+          field: "section",
+          expected: `### \`${tool.name}\``
+        });
         continue;
       }
-      if (!section.includes(`- Title: ${tool.title}\n`)) findings.push({ kind: "doc-section", catalogue, tool: tool.name, field: "title", expected: tool.title });
-      if (!section.includes(`\n> ${tool.description}\n`)) findings.push({ kind: "doc-section", catalogue, tool: tool.name, field: "description", expected: tool.description });
+      if (!section.includes(`- Title: ${tool.title}\n`))
+        findings.push({ kind: "doc-section", catalogue, tool: tool.name, field: "title", expected: tool.title });
+      if (!section.includes(`\n> ${tool.description}\n`))
+        findings.push({
+          kind: "doc-section",
+          catalogue,
+          tool: tool.name,
+          field: "description",
+          expected: tool.description
+        });
       // The golden's keys are sorted and the page keeps the catalogue's own order, so the fence is read as JSON.
       const fence = /```json\n([\s\S]*?)\n```/.exec(section);
-      if (fence === null || differs(tool.inputSchema, schemaOf(fence[1]))) findings.push({ kind: "doc-section", catalogue, tool: tool.name, field: "input-schema", expected: sorted(tool.inputSchema) });
+      if (fence === null || differs(tool.inputSchema, schemaOf(fence[1])))
+        findings.push({
+          kind: "doc-section",
+          catalogue,
+          tool: tool.name,
+          field: "input-schema",
+          expected: sorted(tool.inputSchema)
+        });
     }
   }
   for (const match of markdown.matchAll(/\n### `([a-z_]+)`\n/g)) {
     const name = match[1] as string;
-    if (!known.has(name)) findings.push({ kind: "doc-section", catalogue: "form", tool: name, field: "extra-section", got: name });
+    if (!known.has(name))
+      findings.push({ kind: "doc-section", catalogue: "form", tool: name, field: "extra-section", got: name });
   }
   return findings;
 }
@@ -182,7 +251,10 @@ export function compareToolDump(golden: AgentToolsGolden, dump: readonly unknown
   if (hasForm || hasBuilder) expected.push({ catalogue: "session", tools: golden.session });
   if (!hasForm && !hasBuilder) {
     // Neither entry point: report the two a datum page cannot lack, then hold the rest to "extra".
-    findings.push({ kind: "missing-tool", catalogue: "form", tool: "describe_form" }, { kind: "missing-tool", catalogue: "builder", tool: "describe_builder" });
+    findings.push(
+      { kind: "missing-tool", catalogue: "form", tool: "describe_form" },
+      { kind: "missing-tool", catalogue: "builder", tool: "describe_builder" }
+    );
   }
   const claimed = new Set<string>();
   for (const { catalogue, tools } of expected) {
@@ -193,20 +265,46 @@ export function compareToolDump(golden: AgentToolsGolden, dump: readonly unknown
         findings.push({ kind: "missing-tool", catalogue, tool: tool.name });
         continue;
       }
-      if (typeof found.title === "string" && found.title !== "" && found.title !== tool.title) findings.push({ kind: "title", catalogue, tool: tool.name, expected: tool.title, got: found.title });
-      if (found.description !== tool.description) findings.push({ kind: "description", catalogue, tool: tool.name, expected: tool.description, got: found.description });
-      if (differs(tool.inputSchema, schemaOf(found.inputSchema))) findings.push({ kind: "input-schema", catalogue, tool: tool.name, expected: sorted(tool.inputSchema), got: sorted(schemaOf(found.inputSchema)) });
-      const carried = found.annotations !== null && typeof found.annotations === "object" ? (found.annotations as Record<string, unknown>) : undefined;
+      if (typeof found.title === "string" && found.title !== "" && found.title !== tool.title)
+        findings.push({ kind: "title", catalogue, tool: tool.name, expected: tool.title, got: found.title });
+      if (found.description !== tool.description)
+        findings.push({
+          kind: "description",
+          catalogue,
+          tool: tool.name,
+          expected: tool.description,
+          got: found.description
+        });
+      if (differs(tool.inputSchema, schemaOf(found.inputSchema)))
+        findings.push({
+          kind: "input-schema",
+          catalogue,
+          tool: tool.name,
+          expected: sorted(tool.inputSchema),
+          got: sorted(schemaOf(found.inputSchema))
+        });
+      const carried =
+        found.annotations !== null && typeof found.annotations === "object"
+          ? (found.annotations as Record<string, unknown>)
+          : undefined;
       if (carried !== undefined) {
         const shared = Object.keys(carried).filter((key) => key in tool.annotations);
         const wantShared = Object.fromEntries(shared.map((key) => [key, tool.annotations[key]]));
         const gotShared = Object.fromEntries(shared.map((key) => [key, carried[key]]));
-        if (differs(wantShared, gotShared)) findings.push({ kind: "annotations", catalogue, tool: tool.name, expected: sorted(wantShared), got: sorted(gotShared) });
+        if (differs(wantShared, gotShared))
+          findings.push({
+            kind: "annotations",
+            catalogue,
+            tool: tool.name,
+            expected: sorted(wantShared),
+            got: sorted(gotShared)
+          });
       }
     }
   }
   for (const name of byName.keys()) {
-    if (!claimed.has(name)) findings.push({ kind: "extra-tool", catalogue: hasBuilder && !hasForm ? "builder" : "form", tool: name });
+    if (!claimed.has(name))
+      findings.push({ kind: "extra-tool", catalogue: hasBuilder && !hasForm ? "builder" : "form", tool: name });
   }
   return findings;
 }

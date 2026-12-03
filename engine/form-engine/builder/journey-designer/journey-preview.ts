@@ -55,7 +55,13 @@
  */
 import { FormEventType } from "../../core/events/event-types.js";
 import type { JourneyTrace, JourneyView } from "../../core/journey/journey-types.js";
-import { addressOf, moveTranslations, resolveText, type FormTranslations, type TextSources } from "../../core/localization/translations.js";
+import {
+  addressOf,
+  moveTranslations,
+  resolveText,
+  type FormTranslations,
+  type TextSources
+} from "../../core/localization/translations.js";
 import { readValidationMessages, resolveValidationMessage } from "../../core/localization/validation-messages.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { JOURNEY_END, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
@@ -126,7 +132,12 @@ export interface PreviewJourneyOptions {
  * target's id. A target no page has stays unknown, never the node id of a page it happens to
  * spell. `undefined` when the tree cannot be written.
  */
-export function previewJourney(lent: JourneyPreviewLent, tree: ComponentNode, journeyId: string, options: PreviewJourneyOptions = {}): Journey | undefined {
+export function previewJourney(
+  lent: JourneyPreviewLent,
+  tree: ComponentNode,
+  journeyId: string,
+  options: PreviewJourneyOptions = {}
+): Journey | undefined {
   const written = lent.journeyFromTreePlaced(tree, journeyId, {
     pageIds: new Map(options.pageIds ?? []),
     routeLinks: new Map(options.routeLinks ?? []),
@@ -187,9 +198,13 @@ export function journeyPreviewPath(
   journeyId?: string
 ): string {
   const index = lent.indexJourneyTree(tree);
-  const label = (nodeId: string): string => previewStepLabel(lent, index, nodeId, form, locale, sources, pageIds, text, journeyId);
+  const label = (nodeId: string): string =>
+    previewStepLabel(lent, index, nodeId, form, locale, sources, pageIds, text, journeyId);
   const taken = view.path.slice(0, view.index + 1).map(label);
-  const where = view.kind === "exit" ? builderText("journey.preview.path.exit", undefined, text) : builderText("journey.preview.path.page", { number: view.number, total: view.total }, text);
+  const where =
+    view.kind === "exit"
+      ? builderText("journey.preview.path.exit", undefined, text)
+      : builderText("journey.preview.path.page", { number: view.number, total: view.total }, text);
   return `${taken.join(" › ")} · ${where}`;
 }
 
@@ -222,7 +237,11 @@ function previewStepLabel(
  */
 export function createEnginePreviewRuntime(
   request: JourneyPreviewRuntimeRequest,
-  options: { identity?: FormIdentity | undefined; translations?: TranslationCatalog | undefined; hostContext?: Record<string, unknown> | undefined } = {}
+  options: {
+    identity?: FormIdentity | undefined;
+    translations?: TranslationCatalog | undefined;
+    hostContext?: Record<string, unknown> | undefined;
+  } = {}
 ): FormRuntime {
   const definition: FormDefinition = {
     id: options.identity?.id ?? "journey-preview",
@@ -389,7 +408,9 @@ function blockingErrors(errors: unknown): Record<string, unknown>[] {
   if (!Array.isArray(errors)) {
     return [];
   }
-  return errors.filter((error): error is Record<string, unknown> => isRecord(error) && (error.severity ?? "error") === "error");
+  return errors.filter(
+    (error): error is Record<string, unknown> => isRecord(error) && (error.severity ?? "error") === "error"
+  );
 }
 
 /**
@@ -420,7 +441,8 @@ function storedValues(runtime: JourneyPreviewRuntime): Record<string, unknown> {
 
 /** The runtime's upkeep for the journey Try it runs (see the module comment); needs no DOM. */
 export function createJourneyPreviewSession(options: JourneyPreviewSessionOptions): JourneyPreviewSession {
-  const words = (key: BuilderTextKey, params?: Record<string, string | number>): string => builderText(key, params, options.text?.());
+  const words = (key: BuilderTextKey, params?: Record<string, string | number>): string =>
+    builderText(key, params, options.text?.());
   const form = options.form;
   /** The form's own translations: the session's, else the form controller's. */
   const formTranslations = (): FormTranslations | undefined => options.formTranslations?.() ?? formTranslationsOf(form);
@@ -438,7 +460,11 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     }
     for (const [nodeId, pageId] of shown.pageIds) {
       if (nodeId !== pageId) {
-        map = moveTranslations(map, { kind: "journeys", owner: shown.journeyId, path: ["pages", pageId] }, { kind: "journeys", owner: shown.journeyId, path: ["pages", nodeId] });
+        map = moveTranslations(
+          map,
+          { kind: "journeys", owner: shown.journeyId, path: ["pages", pageId] },
+          { kind: "journeys", owner: shown.journeyId, path: ["pages", nodeId] }
+        );
       }
     }
     return map;
@@ -489,13 +515,22 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
   };
 
   /** A node's label in `tree` through `through`, trimmed; `undefined` when the tree has no such node or it has no label. */
-  const labelIn = (tree: ComponentNode | undefined, nodeId: string, locale: string, through: TextSources): string | undefined => {
+  const labelIn = (
+    tree: ComponentNode | undefined,
+    nodeId: string,
+    locale: string,
+    through: TextSources
+  ): string | undefined => {
     const stack: ComponentNode[] = tree ? [tree] : [];
     while (stack.length > 0) {
       const node = stack.pop() as ComponentNode;
       if (node.id === nodeId) {
         const written = (node.configuration as { label?: unknown } | undefined)?.label;
-        return (typeof written === "string" ? resolveText(written, addressOf.component(nodeId, "label"), locale, through).trim() : "") || undefined;
+        return (
+          (typeof written === "string"
+            ? resolveText(written, addressOf.component(nodeId, "label"), locale, through).trim()
+            : "") || undefined
+        );
       }
       stack.push(...Object.values(node.children ?? {}).flat());
     }
@@ -505,7 +540,8 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
   /**
    * A page-only field's label, from the journey's tree: its node id is internal, so a field neither the form nor the tree names is "a field of this journey".
    */
-  const ownLabel = (nodeId: string, locale: string): string => labelIn(subject?.tree(), nodeId, locale, sources()) ?? words("journey.preview.ownField");
+  const ownLabel = (nodeId: string, locale: string): string =>
+    labelIn(subject?.tree(), nodeId, locale, sources()) ?? words("journey.preview.ownField");
 
   /**
    * The errors in the Try panel's words: each field by its label, the message as the form words
@@ -519,17 +555,32 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     const catalogued = options.translations?.() !== undefined;
     return errors.map((error) => {
       const componentId = typeof error.componentId === "string" ? error.componentId : undefined;
-      const label = componentId === undefined ? words("journey.preview.theForm") : (index?.components.get(componentId)?.label ?? ownLabel(componentId, locale));
-      const message = resolveValidationMessage(error as Parameters<typeof resolveValidationMessage>[0], catalog, locale);
+      const label =
+        componentId === undefined
+          ? words("journey.preview.theForm")
+          : (index?.components.get(componentId)?.label ?? ownLabel(componentId, locale));
+      const message = resolveValidationMessage(
+        error as Parameters<typeof resolveValidationMessage>[0],
+        catalog,
+        locale
+      );
       // Through the form's own translations alone, never the site's catalog: the form's label, else the journey's own field's.
       const plain: TextSources = { translations: formTranslations() };
-      const own = (catalogued && componentId !== undefined && (labelIn(form.snapshot(), componentId, locale, plain) ?? labelIn(subject?.tree(), componentId, locale, plain))) || label;
+      const own =
+        (catalogued &&
+          componentId !== undefined &&
+          (labelIn(form.snapshot(), componentId, locale, plain) ??
+            labelIn(subject?.tree(), componentId, locale, plain))) ||
+        label;
       return { componentId, label, message, ...(own !== label ? { own: { label: own, message } } : {}) };
     });
   };
 
   /** The journey's checks over its runtime, as a submit runs them (the fields marked); `undefined` when the runtime changed meanwhile (a restart). */
-  const blocking = async (target: JourneyPreviewRuntime, checked: JourneyPreviewRuntime = target): Promise<Record<string, unknown>[] | undefined> => {
+  const blocking = async (
+    target: JourneyPreviewRuntime,
+    checked: JourneyPreviewRuntime = target
+  ): Promise<Record<string, unknown>[] | undefined> => {
     let found: Record<string, unknown>[] = [];
     try {
       found = blockingErrors(await checked.validate());
@@ -587,7 +638,10 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
    * answers alone: a calculation or a default is worked out again) and the journey started: the
    * session's own, or a scratch one `check()` validates without marking the person's.
    */
-  const open = (shown: JourneyPreviewSubject, carry: Record<string, unknown> | undefined): JourneyPreviewRuntime | undefined => {
+  const open = (
+    shown: JourneyPreviewSubject,
+    carry: Record<string, unknown> | undefined
+  ): JourneyPreviewRuntime | undefined => {
     const locale = form.currentLocale();
     const request: JourneyPreviewRuntimeRequest = {
       journeyConfiguration: readConfiguration,
@@ -605,10 +659,16 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
         // A host's runtime takes Try it's host values when it can (`FormRuntime.setHostContext`), from its first state on.
         const hostContext = form.tryHostContext();
         if (hostContext) {
-          (next as { setHostContext?(context: Record<string, unknown> | undefined): void }).setHostContext?.(hostContext);
+          (next as { setHostContext?(context: Record<string, unknown> | undefined): void }).setHostContext?.(
+            hostContext
+          );
         }
       } else {
-        next = createEnginePreviewRuntime(request, { identity: form.identity(), translations: options.translations?.(), hostContext: form.tryHostContext() });
+        next = createEnginePreviewRuntime(request, {
+          identity: form.identity(),
+          translations: options.translations?.(),
+          hostContext: form.tryHostContext()
+        });
         engine = true;
       }
     } catch (error) {
@@ -657,7 +717,12 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     runtime = next;
     builtKey = formKey(form);
     const events = next.events();
-    for (const type of [FormEventType.JOURNEY_CHANGED, FormEventType.PAGE_CHANGED, FormEventType.PAGE_BLOCKED, FormEventType.RECOMPUTE_COMPLETED]) {
+    for (const type of [
+      FormEventType.JOURNEY_CHANGED,
+      FormEventType.PAGE_CHANGED,
+      FormEventType.PAGE_BLOCKED,
+      FormEventType.RECOMPUTE_COMPLETED
+    ]) {
       unsubscribe.push(events.subscribe(type, update));
     }
     // Back on the page the person was on, where the path still takes them: an "error" move is
@@ -671,7 +736,10 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
 
   const rebuildKeeping = (): void => {
     const previous = runtime;
-    build(previous && subject ? carried(typedOf(previous), subject.journeyId) : undefined, previous?.journeyView()?.pageId);
+    build(
+      previous && subject ? carried(typedOf(previous), subject.journeyId) : undefined,
+      previous?.journeyView()?.pageId
+    );
   };
 
   const applyForm = (): void => {
@@ -727,7 +795,17 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     }
     const index = options.lent.indexJourneyTree(shown.tree());
     const label = (nodeId: string): string =>
-      previewStepLabel(options.lent, index, nodeId, form, options.form.currentLocale(), sources(), shown.pageIds, options.text?.(), shown.journeyId);
+      previewStepLabel(
+        options.lent,
+        index,
+        nodeId,
+        form,
+        options.form.currentLocale(),
+        sources(),
+        shown.pageIds,
+        options.text?.(),
+        shown.journeyId
+      );
     return words("journey.preview.returning", { step: label(view.pageId), review: label(returns.reviewPageId) });
   };
 
@@ -741,9 +819,21 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     const shown = subject;
     const path =
       view && shown && options.formIndex
-        ? journeyPreviewPath(options.lent, view, shown.tree(), options.formIndex(), form.currentLocale(), sources(), shown.pageIds, options.text?.(), shown.journeyId)
+        ? journeyPreviewPath(
+            options.lent,
+            view,
+            shown.tree(),
+            options.formIndex(),
+            form.currentLocale(),
+            sources(),
+            shown.pageIds,
+            options.text?.(),
+            shown.journeyId
+          )
         : idleText();
-    const status = engine ? `${JOURNEY_PREVIEW_SERVER_NOTE} ${JOURNEY_PREVIEW_ENGINE_NOTE}` : JOURNEY_PREVIEW_SERVER_NOTE;
+    const status = engine
+      ? `${JOURNEY_PREVIEW_SERVER_NOTE} ${JOURNEY_PREVIEW_ENGINE_NOTE}`
+      : JOURNEY_PREVIEW_SERVER_NOTE;
     const returning = view?.returning && shown && options.formIndex ? returningNote(view, shown) : "";
     // The last version that could run is running only when there was one.
     const problemText =
@@ -843,7 +933,9 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
         return {};
       }
       // A host's runtime that cannot say the submittable view hands over every form value.
-      return kernelJsonAnswers(typeof target.submittableValues === "function" ? target.submittableValues() : storedValues(target));
+      return kernelJsonAnswers(
+        typeof target.submittableValues === "function" ? target.submittableValues() : storedValues(target)
+      );
     },
     async submit() {
       const target = runtime;
@@ -886,7 +978,9 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       return describe(
         found.filter((error) => {
           const page = typeof error.componentId === "string" ? view?.pageOf[error.componentId] : undefined;
-          return soFar === undefined || typeof error.componentId !== "string" || (page !== undefined && soFar.has(page));
+          return (
+            soFar === undefined || typeof error.componentId !== "string" || (page !== undefined && soFar.has(page))
+          );
         })
       );
     },
@@ -905,7 +999,13 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
       // The preview runs each page under its node id, which is the map's node: the pages and the
       // nodes are one list, read by position (`journey-try-map.ts`).
       const pages = view.journey.pages;
-      return tryMapState({ pages, nodes: pages.map((page) => page.id), path: view.path, index: view.index, decisions: trace?.decisions });
+      return tryMapState({
+        pages,
+        nodes: pages.map((page) => page.id),
+        path: view.path,
+        index: view.index,
+        decisions: trace?.decisions
+      });
     }
   };
 }

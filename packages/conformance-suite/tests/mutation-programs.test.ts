@@ -10,7 +10,8 @@ import { MUTANTS } from "./helpers/programs.js";
  * must FAIL the vector, while the controls beside it still pass. Each mutant is the real program
  * with one kernel function replaced after the fact.
  */
-const statusOf = (report: Report, id: string): string => report.results.find((result) => result.id === id)?.status ?? "missing";
+const statusOf = (report: Report, id: string): string =>
+  report.results.find((result) => result.id === id)?.status ?? "missing";
 
 async function run(text: string, only: string[]): Promise<Report> {
   return runSuite({ program: programFromText(text, "mutant.js", "file"), only, gate: "full", heavy: true });
@@ -18,7 +19,18 @@ async function run(text: string, only: string[]): Promise<Report> {
 
 describe("a program that never checks choice answers against their options", () => {
   it("fails every option vector that expects a refusal, and still passes the controls", async () => {
-    const report = await run(MUTANTS.noOptionCheck(), ["CTL-01", "CTL-02", "OPT-01", "OPT-02", "OPT-03", "OPT-04", "OPT-05", "OPT-06", "OPT-08", "OPT-10"]);
+    const report = await run(MUTANTS.noOptionCheck(), [
+      "CTL-01",
+      "CTL-02",
+      "OPT-01",
+      "OPT-02",
+      "OPT-03",
+      "OPT-04",
+      "OPT-05",
+      "OPT-06",
+      "OPT-08",
+      "OPT-10"
+    ]);
     for (const id of ["OPT-01", "OPT-02", "OPT-03", "OPT-04", "OPT-05", "OPT-06", "OPT-08", "OPT-10"]) {
       expect(statusOf(report, id), id).toBe("FAIL");
     }
@@ -38,7 +50,9 @@ describe("a program that keeps rows and container objects whole", () => {
     expect(statusOf(report, "OPT-01")).toBe("PASS");
     const opt06 = report.results.find((result) => result.id === "OPT-06");
     expect(opt06?.variants?.find((variant) => variant.id === "flat-spelling")?.status).toBe("PASS");
-    expect(opt06?.variants?.find((variant) => variant.id === "valid-nested-is-accepted-and-stored-flat")?.status).toBe("FAIL");
+    expect(opt06?.variants?.find((variant) => variant.id === "valid-nested-is-accepted-and-stored-flat")?.status).toBe(
+      "FAIL"
+    );
   });
 });
 
@@ -47,7 +61,10 @@ describe("a program where any truthy answersFree frees a source", () => {
     const report = await run(MUTANTS.truthyAnswersFree(), ["OPT-10", "OPT-04"]);
     expect(statusOf(report, "OPT-10")).toBe("FAIL");
     const variants = report.results.find((result) => result.id === "OPT-10")?.variants ?? [];
-    expect(variants.filter((variant) => variant.status === "FAIL").map((variant) => variant.id)).toEqual(["flag-is-text", "flag-is-one"]);
+    expect(variants.filter((variant) => variant.status === "FAIL").map((variant) => variant.id)).toEqual([
+      "flag-is-text",
+      "flag-is-one"
+    ]);
     expect(statusOf(report, "OPT-04")).toBe("PASS");
   });
 });
@@ -76,17 +93,30 @@ describe("a PDF program whose output opens with a script (OUT-02)", () => {
   it("fails OUT-02 while the untouched program passes it", async () => {
     const { runPdfVectors } = await import("../src/runners/pdf/index.js");
     const { VECTORS } = await import("../src/vectors/index.js");
-    const { activeContentMutant, currentKernel, pdfProgramText, PDF_PROGRAM_PATH } = await import("./helpers/pdf-programs.js");
+    const { activeContentMutant, currentKernel, pdfProgramText, PDF_PROGRAM_PATH } =
+      await import("./helpers/pdf-programs.js");
     const text = pdfProgramText();
     if (text === undefined) {
       return;
     }
     const program = { text, path: PDF_PROGRAM_PATH };
-    const control = await runPdfVectors({ program, provider: currentKernel(), enforceAbi: false, catalogue: VECTORS, only: ["OUT-02"] });
+    const control = await runPdfVectors({
+      program,
+      provider: currentKernel(),
+      enforceAbi: false,
+      catalogue: VECTORS,
+      only: ["OUT-02"]
+    });
     expect(control.results[0]?.status).toBe("PASS");
     const mutant = await activeContentMutant(text);
     try {
-      const run = await runPdfVectors({ program, provider: mutant.provider, enforceAbi: false, catalogue: VECTORS, only: ["OUT-02"] });
+      const run = await runPdfVectors({
+        program,
+        provider: mutant.provider,
+        enforceAbi: false,
+        catalogue: VECTORS,
+        only: ["OUT-02"]
+      });
       expect(run.results[0]?.status).toBe("FAIL");
       expect(run.results[0]?.notes).toMatch(/OpenAction|JavaScript|JS/);
     } finally {
@@ -123,17 +153,29 @@ describe("a receiver that judges a journey-less request as the whole form (JRN-0
       const server = await startReferenceServer({
         // The mutant accepts what it is sent when the document names no journey (it judged the form as one flat page set).
         fault: (request) => {
-          const submission = (request.json as { document?: { submission?: { journey?: unknown } } } | undefined)?.document?.submission;
-          if (rule === "whole" && request.method === "POST" && submission !== undefined && submission.journey === undefined) {
+          const submission = (request.json as { document?: { submission?: { journey?: unknown } } } | undefined)
+            ?.document?.submission;
+          if (
+            rule === "whole" &&
+            request.method === "POST" &&
+            submission !== undefined &&
+            submission.journey === undefined
+          ) {
             return request.path.endsWith("/validate")
               ? { status: 200, contentType: "application/json", body: JSON.stringify({ accepted: true, errors: [] }) }
-              : { status: 201, contentType: "application/json", body: JSON.stringify({ id: "1", status: "accepted", digest: "d" }) };
+              : {
+                  status: 201,
+                  contentType: "application/json",
+                  body: JSON.stringify({ id: "1", status: "accepted", digest: "d" })
+                };
           }
           return undefined;
         }
       });
       try {
-        const result = await runEndpoint(configFor(server.url, { vectors: jrn, allowWrites: true, fixtureAcknowledged: true }));
+        const result = await runEndpoint(
+          configFor(server.url, { vectors: jrn, allowWrites: true, fixtureAcknowledged: true })
+        );
         statuses[rule] = result.results.find((entry) => entry.id === "JRN-07")?.status;
       } finally {
         await server.close();
@@ -149,7 +191,11 @@ describe("a program where any component sharing a storage key switches a sourced
     const report = await run(MUTANTS.anySharerStandsAside(), ["OPT-11", "OPT-04", "CTL-01"]);
     expect(statusOf(report, "OPT-11")).toBe("FAIL");
     const variants = report.results.find((result) => result.id === "OPT-11")?.variants ?? [];
-    expect(variants.filter((variant) => variant.status === "FAIL").map((variant) => variant.id)).toEqual(["date-sharer-keeps-the-check", "checkbox-sharer-keeps-the-check", "file-sharer-keeps-the-check"]);
+    expect(variants.filter((variant) => variant.status === "FAIL").map((variant) => variant.id)).toEqual([
+      "date-sharer-keeps-the-check",
+      "checkbox-sharer-keeps-the-check",
+      "file-sharer-keeps-the-check"
+    ]);
     expect(variants.find((variant) => variant.id === "a-plain-text-sharer-still-stands-aside")?.status).toBe("PASS");
     expect(variants.find((variant) => variant.id === "select-alone-is-held")?.status).toBe("PASS");
     expect(statusOf(report, "OPT-04")).toBe("PASS");
@@ -177,7 +223,12 @@ describe("a host that does not freeze the kernel and the intrinsics (ISO-04)", (
     const text = builtProgramText();
     const frozen = await run(text, ["ISO-04"]);
     expect(statusOf(frozen, "ISO-04")).toBe("PASS");
-    const open = await runSuite({ program: programFromText(text, "unfrozen.js", "file"), only: ["ISO-04", "CTL-01"], gate: "full", freezeIntrinsics: false });
+    const open = await runSuite({
+      program: programFromText(text, "unfrozen.js", "file"),
+      only: ["ISO-04", "CTL-01"],
+      gate: "full",
+      freezeIntrinsics: false
+    });
     expect(statusOf(open, "ISO-04")).toBe("FAIL");
     expect(statusOf(open, "CTL-01")).toBe("PASS");
   }, 120_000);
@@ -192,8 +243,17 @@ describe("a host with no worker clock (RES-19)", () => {
     expect(vector).toBeDefined();
     const worker = await runSuite({ program: programFromText(text, "p.js", "file"), only: ["RES-19"], gate: "full" });
     expect(statusOf(worker, "RES-19")).toBe("PASS");
-    const sync = { ...(vector as NonNullable<typeof vector>), fixture: { ...(vector as NonNullable<typeof vector>).fixture, host: "sync" as const }, variants: [] };
-    const report = await runSuite({ program: programFromText(text, "p.js", "file"), only: ["RES-19"], gate: "full", vectors: [sync] });
+    const sync = {
+      ...(vector as NonNullable<typeof vector>),
+      fixture: { ...(vector as NonNullable<typeof vector>).fixture, host: "sync" as const },
+      variants: []
+    };
+    const report = await runSuite({
+      program: programFromText(text, "p.js", "file"),
+      only: ["RES-19"],
+      gate: "full",
+      vectors: [sync]
+    });
     expect(statusOf(report, "RES-19")).toBe("FAIL");
   }, 180_000);
 });
@@ -208,12 +268,21 @@ describe("the submissions service with its journey rule removed (JRN-07)", () =>
     const { VECTORS } = await import("../src/vectors/index.js");
     const jrn = VECTORS.filter((vector) => vector.id === "JRN-07");
     const kernel = createKernelValidator();
-    const wholeForm = { id: "kernel", validate: (context: Parameters<typeof kernel.validate>[0]) => kernel.validate({ ...context, journey: undefined } as never) };
+    const wholeForm = {
+      id: "kernel",
+      validate: (context: Parameters<typeof kernel.validate>[0]) =>
+        kernel.validate({ ...context, journey: undefined } as never)
+    };
     const statuses: Record<string, string | undefined> = {};
-    for (const [label, validator] of [["real", undefined], ["whole", wholeForm]] as const) {
+    for (const [label, validator] of [
+      ["real", undefined],
+      ["whole", wholeForm]
+    ] as const) {
       const server = await startReferenceServer(validator !== undefined ? { validator } : {});
       try {
-        const result = await runEndpoint(configFor(server.url, { vectors: jrn, allowWrites: true, fixtureAcknowledged: true }));
+        const result = await runEndpoint(
+          configFor(server.url, { vectors: jrn, allowWrites: true, fixtureAcknowledged: true })
+        );
         statuses[label] = result.results.find((entry) => entry.id === "JRN-07")?.status;
       } finally {
         await server.close();
@@ -235,11 +304,22 @@ describe("a receiver that stores a second record for a replayed delivery (REC-12
     for (const label of ["real", "duplicating"] as const) {
       const server = await startReferenceServer(
         label === "duplicating"
-          ? { fault: (request) => (request.method === "POST" && request.path === "/api/submissions" ? { status: 200, contentType: "application/json", body: JSON.stringify({ id: `r${(minted += 1)}`, status: "accepted", digest: "d", receipt: null }) } : undefined) }
+          ? {
+              fault: (request) =>
+                request.method === "POST" && request.path === "/api/submissions"
+                  ? {
+                      status: 200,
+                      contentType: "application/json",
+                      body: JSON.stringify({ id: `r${(minted += 1)}`, status: "accepted", digest: "d", receipt: null })
+                    }
+                  : undefined
+            }
           : {}
       );
       try {
-        const result = await runEndpoint(configFor(server.url, { vectors: rec, allowWrites: true, fixtureAcknowledged: true }));
+        const result = await runEndpoint(
+          configFor(server.url, { vectors: rec, allowWrites: true, fixtureAcknowledged: true })
+        );
         statuses[label] = result.results.find((entry) => entry.id === "REC-12")?.status;
       } finally {
         await server.close();
@@ -272,13 +352,19 @@ describe("a receiver that refuses every retry of a known key as a conflict (REC-
                   seen.add(key);
                   return undefined;
                 }
-                return { status: 409, contentType: "application/json", body: JSON.stringify({ errors: [{ field: null, code: "submission.keyConflict" }] }) };
+                return {
+                  status: 409,
+                  contentType: "application/json",
+                  body: JSON.stringify({ errors: [{ field: null, code: "submission.keyConflict" }] })
+                };
               }
             }
           : {}
       );
       try {
-        const result = await runEndpoint(configFor(server.url, { vectors: rec, allowWrites: true, fixtureAcknowledged: true }));
+        const result = await runEndpoint(
+          configFor(server.url, { vectors: rec, allowWrites: true, fixtureAcknowledged: true })
+        );
         const entry = result.results.find((candidate) => candidate.id === "REC-12");
         statuses[label] = entry?.status;
         observed[label] = entry?.variants?.find((variant) => variant.id === "same-attempt-twice")?.observed;
@@ -287,7 +373,10 @@ describe("a receiver that refuses every retry of a known key as a conflict (REC-
       }
     }
     expect(statuses).toEqual({ real: "PASS", "always-conflict": "FAIL" });
-    expect(observed["always-conflict"]).toMatchObject({ kind: "answer", json: { outcome: "conflict", handled: false } });
+    expect(observed["always-conflict"]).toMatchObject({
+      kind: "answer",
+      json: { outcome: "conflict", handled: false }
+    });
   }, 120_000);
 });
 

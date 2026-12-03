@@ -13,7 +13,17 @@ import { rewritePlaceholders, scanPlaceholders } from "../../core/text/placehold
 import { buildDataPaths, buildRowCollections, buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import { isRecord } from "../../core/util/values.js";
 import { printSlotReadsAnswer } from "../../render/print/slot-text.js";
-import { formulaMentionsField, pathNamesField, pluckKeyEdits, renameFormulaPath, renameIdInRuleSource, renameRowKeysInRuleSource, renameValuePathByMove, unparsedFormulaNaming, type PluckKeyMove } from "../formula/rename.js";
+import {
+  formulaMentionsField,
+  pathNamesField,
+  pluckKeyEdits,
+  renameFormulaPath,
+  renameIdInRuleSource,
+  renameRowKeysInRuleSource,
+  renameValuePathByMove,
+  unparsedFormulaNaming,
+  type PluckKeyMove
+} from "../formula/rename.js";
 import { referenceKind } from "./registry.js";
 import { renameConditionPaths } from "./rewrite-journeys.js";
 import type { Reference } from "./reference-types.js";
@@ -150,12 +160,18 @@ export function componentIdReads(value: string, removal: Removal): boolean {
  * (`moveValuePath`).
  */
 export function answerPathReads(path: string, removal: Removal): boolean {
-  return printSlotReadsAnswer(path) && removal.paths.some((at) => renameValuePathByMove(path, { from: at, to: at + PROBE }) !== path);
+  return (
+    printSlotReadsAnswer(path) &&
+    removal.paths.some((at) => renameValuePathByMove(path, { from: at, to: at + PROBE }) !== path)
+  );
 }
 
 /** Whether a header or footer text has a placeholder that reads an answer the removal takes ({@link answerPathReads}). */
 export function answerTextReads(value: unknown, removal: Removal): boolean {
-  return typeof value === "string" && scanPlaceholders(value).some((piece) => "path" in piece && answerPathReads(piece.path, removal));
+  return (
+    typeof value === "string" &&
+    scanPlaceholders(value).some((piece) => "path" in piece && answerPathReads(piece.path, removal))
+  );
 }
 
 /** The keys, in the row the component `nodeId` sits in, of the fields a removal takes. */
@@ -190,12 +206,18 @@ export function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: read
       return true;
     }
     for (const id of ids) {
-      if (formulaMentionsField(text, id) && (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)) {
+      if (
+        formulaMentionsField(text, id) &&
+        (renameIdInRuleSource(text, id, id + PROBE) !== text || unparsedFormulaNaming(text, id) !== undefined)
+      ) {
         return true;
       }
     }
     for (const key of rowKeys) {
-      if (formulaMentionsField(text, key) && renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text) {
+      if (
+        formulaMentionsField(text, key) &&
+        renameRowKeysInRuleSource(text, [{ from: key, to: key + PROBE }]) !== text
+      ) {
         return true;
       }
     }
@@ -206,7 +228,9 @@ export function ruleReads(rule: unknown, ids: ReadonlySet<string>, rowKeys: read
 /** Whether the formula `text` reads a column of a section the removal takes a field of (`pluck(items, "<key>")`). */
 function plucksRemoval(text: string, ids: ReadonlySet<string>): boolean {
   const plucked = PLUCK_KEYS.get(ids) ?? [];
-  const spelt = plucked.filter((key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section)));
+  const spelt = plucked.filter(
+    (key) => text.includes(key.from) && key.sections.some((section) => formulaMentionsField(text, section))
+  );
   return spelt.length > 0 && text.includes("pluck") && pluckKeyEdits(text, spelt).length > 0;
 }
 
@@ -222,12 +246,21 @@ export function conditionReads(condition: unknown, ids: ReadonlySet<string>): bo
     return false;
   }
   const text = typeof condition === "string" ? condition : JSON.stringify(condition);
-  const formula = typeof condition === "string" ? condition : isRecord(condition) && condition.kind === undefined && typeof condition.formula === "string" ? condition.formula : undefined;
+  const formula =
+    typeof condition === "string"
+      ? condition
+      : isRecord(condition) && condition.kind === undefined && typeof condition.formula === "string"
+        ? condition.formula
+        : undefined;
   if (formula !== undefined && plucksRemoval(formula, ids)) {
     return true;
   }
   for (const id of ids) {
-    if (formulaMentionsField(text, id) && (renameConditionPaths(condition, id, id + PROBE) !== condition || (formula !== undefined && unparsedFormulaNaming(formula, id) !== undefined))) {
+    if (
+      formulaMentionsField(text, id) &&
+      (renameConditionPaths(condition, id, id + PROBE) !== condition ||
+        (formula !== undefined && unparsedFormulaNaming(formula, id) !== undefined))
+    ) {
       return true;
     }
   }
@@ -296,12 +329,15 @@ function placeholderReads(path: string, ids: ReadonlySet<string>): boolean {
 
 /** Whether a template text (plain or localized) has a placeholder that reads the subtree. */
 export function textReads(value: unknown, ids: ReadonlySet<string>): boolean {
-  return textsOf(value).some((text) => scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids)));
+  return textsOf(value).some((text) =>
+    scanPlaceholders(text).some((piece) => "path" in piece && placeholderReads(piece.path, ids))
+  );
 }
 
 /** A template text (plain or localized) with the placeholders that read the subtree taken out; the value itself when none does. */
 export function textWithout(value: unknown, ids: ReadonlySet<string>): unknown {
-  const strip = (text: string): string => rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
+  const strip = (text: string): string =>
+    rewritePlaceholders(text, (path) => (placeholderReads(path, ids) ? null : path));
   if (typeof value === "string") {
     return strip(value);
   }
@@ -335,12 +371,17 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
     case "bound-id":
       // A field's component id names a component by its id or its value path outside any
       // collection, exactly, as the renderer resolves it; a repeat's collection path is a path.
-      return target.type === "component" ? componentIdReads(target.id, removal) : pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
+      return target.type === "component"
+        ? componentIdReads(target.id, removal)
+        : pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
     case "path":
       return pathReads(target.type === "value-path" ? target.path : undefined, removal.ids);
     case "formula": {
       const source = target.type === "formula" ? target.source : undefined;
-      const rowKeys = reference.site.document === "form" && reference.site.nodeId !== undefined ? rowKeysOf(removal, reference.site.nodeId) : [];
+      const rowKeys =
+        reference.site.document === "form" && reference.site.nodeId !== undefined
+          ? rowKeysOf(removal, reference.site.nodeId)
+          : [];
       return ruleReads(source, removal.ids, rowKeys);
     }
     case "condition":
@@ -353,7 +394,11 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
       return target.type === "expression" && expressionReads(target.tree, removal.ids);
     case "row-key":
       // A key in the row of a collection, as written (`add row to items with sku = 1`): one of the removed fields' keys in that row.
-      return target.type === "row-key" && target.collection !== undefined && (removal.rowKeys.get(target.collection) ?? []).includes(target.key);
+      return (
+        target.type === "row-key" &&
+        target.collection !== undefined &&
+        (removal.rowKeys.get(target.collection) ?? []).includes(target.key)
+      );
     case "key":
       // A map keyed by a component's id (a Check answers row's wording): the id itself.
       return target.type === "component" && removal.ids.has(target.id);
@@ -367,7 +412,11 @@ export function referenceReadsRemoval(reference: Reference, removal: Removal): b
  * when none is left. The controller applies it to the open drafts too, so a Save cannot write
  * a removed component's reference back.
  */
-export function rulesWithout(rules: ComponentRules, ids: ReadonlySet<string>, rowKeys: readonly string[] = []): ComponentRules | undefined {
+export function rulesWithout(
+  rules: ComponentRules,
+  ids: ReadonlySet<string>,
+  rowKeys: readonly string[] = []
+): ComponentRules | undefined {
   const entries = Object.entries(rules);
   const kept = entries.filter(([, value]) => !ruleReads(value, ids, rowKeys));
   if (kept.length === entries.length) {

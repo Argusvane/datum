@@ -16,7 +16,15 @@
 
 import type { AgentProvenance } from "../core/events/hooks.js";
 import { bindTools, detectModelContext, type BindingState } from "./model-context-binding.js";
-import { RESULT_BYTE_LIMIT, capRefusal, capResult, capWarnings, cleanText, cutString, jsonByteLength } from "./result-caps.js";
+import {
+  RESULT_BYTE_LIMIT,
+  capRefusal,
+  capResult,
+  capWarnings,
+  cleanText,
+  cutString,
+  jsonByteLength
+} from "./result-caps.js";
 import { checkInput } from "./schema-check.js";
 import { NESTING_MAX } from "../core/tree/nesting.js";
 import {
@@ -716,7 +724,10 @@ class Registrar implements AgentRegistrar {
       handle: target.handle,
       readOnly: partial.readOnly ?? false,
       input: safeEcho(partial.input),
-      outcome: partial.outcome.code !== undefined ? { ok: partial.outcome.ok, code: partial.outcome.code } : { ok: partial.outcome.ok },
+      outcome:
+        partial.outcome.code !== undefined
+          ? { ok: partial.outcome.ok, code: partial.outcome.code }
+          : { ok: partial.outcome.ok },
       durationMs: partial.durationMs ?? 0,
       revision: target.revision,
       changed: partial.changed ?? false,
@@ -1099,7 +1110,12 @@ class Registrar implements AgentRegistrar {
     }
   }
 
-  private async pipeline(name: string, rawInput: unknown, signal: AbortSignal, trace: CallTrace): Promise<AgentToolResult> {
+  private async pipeline(
+    name: string,
+    rawInput: unknown,
+    signal: AbortSignal,
+    trace: CallTrace
+  ): Promise<AgentToolResult> {
     const startedAt = trace.startedAt;
     const spec = this.specs.get(name);
     const warnings = trace.warnings;
@@ -1108,7 +1124,18 @@ class Registrar implements AgentRegistrar {
     trace.consequential = spec?.consequential ?? false;
     const finishWithout = (refusal: Refusal, kind: TargetKind, input: unknown): AgentToolResult => {
       const result = this.refusalEnvelope(name, refusal, undefined, warnings);
-      this.report(name, kind, undefined, input, result, startedAt, spec?.readOnly ?? true, 0, undefined, trace.consequential);
+      this.report(
+        name,
+        kind,
+        undefined,
+        input,
+        result,
+        startedAt,
+        spec?.readOnly ?? true,
+        0,
+        undefined,
+        trace.consequential
+      );
       return result;
     };
 
@@ -1170,7 +1197,18 @@ class Registrar implements AgentRegistrar {
     let readCall = spec.readOnly;
     // The action event echoes the validated input once the schema check has run.
     const finish = (result: AgentToolResult, changedFrom: number): AgentToolResult => {
-      this.report(name, target.kind, target, trace.input, result, startedAt, readCall, changedFrom, sessionAtStart, spec.consequential);
+      this.report(
+        name,
+        target.kind,
+        target,
+        trace.input,
+        result,
+        startedAt,
+        readCall,
+        changedFrom,
+        sessionAtStart,
+        spec.consequential
+      );
       return result;
     };
     const refuse = (refusal: Refusal, changedFrom: number, ready = true): AgentToolResult =>
@@ -1688,7 +1726,14 @@ class Registrar implements AgentRegistrar {
     }
   }
 
-  private caught(spec: ToolSpec, target: Target, error: unknown, signal: AbortSignal, warnings: string[], changedFrom?: number): AgentToolResult {
+  private caught(
+    spec: ToolSpec,
+    target: Target,
+    error: unknown,
+    signal: AbortSignal,
+    warnings: string[],
+    changedFrom?: number
+  ): AgentToolResult {
     if (error instanceof ToolRefusal) {
       if (error.code === "cancelled") {
         this.endSessionBy(target, "cancelled", 0);
@@ -1770,7 +1815,15 @@ class Registrar implements AgentRegistrar {
     undelivered = false,
     read = spec.readOnly
   ): AgentToolResult {
-    const { ok: _ok, tool: _tool, form: _form, builder: _builder, revision: _revision, warnings: own, ...rest } = fields;
+    const {
+      ok: _ok,
+      tool: _tool,
+      form: _form,
+      builder: _builder,
+      revision: _revision,
+      warnings: own,
+      ...rest
+    } = fields;
     const envelope: Record<string, unknown> = {
       ok: true,
       tool: spec.name,

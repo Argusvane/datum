@@ -33,7 +33,9 @@ export function plainHostContext(value: unknown): PlainHostContext {
     return { context: undefined, problems };
   }
   if (typeof value !== "object" || Array.isArray(value) || !isPlainObject(value)) {
-    problems.push(`hostContext must be a plain object of JSON values, not ${Array.isArray(value) ? "a list" : typeof value === "object" ? "an object of another kind" : `a ${typeof value}`}`);
+    problems.push(
+      `hostContext must be a plain object of JSON values, not ${Array.isArray(value) ? "a list" : typeof value === "object" ? "an object of another kind" : `a ${typeof value}`}`
+    );
     return { context: undefined, problems };
   }
   let count = 0;
@@ -75,7 +77,9 @@ export function plainHostContext(value: unknown): PlainHostContext {
     }
     if (!isPlainObject(item)) {
       const name = (item as { constructor?: { name?: unknown } }).constructor?.name;
-      problems.push(`${path}: an object that is not a plain object (${typeof name === "string" && name !== "" ? name : "unknown prototype"})`);
+      problems.push(
+        `${path}: an object that is not a plain object (${typeof name === "string" && name !== "" ? name : "unknown prototype"})`
+      );
       return { keep: false };
     }
     return { keep: true, value: record(item as Record<string, unknown>, path, depth) };

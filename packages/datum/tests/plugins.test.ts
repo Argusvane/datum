@@ -27,7 +27,13 @@ import {
 import { defineDataSources, type ComponentAdapterFactory } from "@argusvane/datum-engine";
 import { createPluginPlatform } from "../src/plugins.js";
 
-import { ACME_CARD_TYPE, ACME_NOTICE_CSS, ACME_NOTICE_TYPE, ACME_PALETTE_GROUP, acmeComponentsPlugin } from "./fixtures/acme-components.js";
+import {
+  ACME_CARD_TYPE,
+  ACME_NOTICE_CSS,
+  ACME_NOTICE_TYPE,
+  ACME_PALETTE_GROUP,
+  acmeComponentsPlugin
+} from "./fixtures/acme-components.js";
 import { sampleDefinition, until } from "./helpers.js";
 
 afterEach(() => {
@@ -138,18 +144,38 @@ describe("the plugin registry", () => {
     const good = plugin("survey", { components: [ratingDefinition()] });
     const malformed: Array<[string, unknown, string]> = [
       ["comp-null", { id: "comp-null", version: "1", components: [null] }, "components[0] must be an object"],
-      ["comp-untyped", { id: "comp-untyped", version: "1", components: [{}] }, "components[0].type must be a non-empty string"],
+      [
+        "comp-untyped",
+        { id: "comp-untyped", version: "1", components: [{}] },
+        "components[0].type must be a non-empty string"
+      ],
       ["comp-string", { id: "comp-string", version: "1", components: "boom" }, "components must be a list"],
       ["source-null", { id: "source-null", version: "1", dataSources: [null] }, "dataSources[0] must be an object"],
-      ["provider-untyped", { id: "provider-untyped", version: "1", dataSourceProviders: [{}] }, "dataSourceProviders[0].id must be a non-empty string"],
-      ["builder-themes-five", { id: "builder-themes-five", version: "1", builderThemes: 5 }, "builderThemes must be a list"],
-      ["comp-adapter", { id: "comp-adapter", version: "1", components: [{ type: "x", adapter: "<b>x</b>" }] }, 'components[0].adapter must be an adapter (an object with a kind of "field", "group", "tabs", "grid", "steps" and a template function) or a list of them'],
+      [
+        "provider-untyped",
+        { id: "provider-untyped", version: "1", dataSourceProviders: [{}] },
+        "dataSourceProviders[0].id must be a non-empty string"
+      ],
+      [
+        "builder-themes-five",
+        { id: "builder-themes-five", version: "1", builderThemes: 5 },
+        "builderThemes must be a list"
+      ],
+      [
+        "comp-adapter",
+        { id: "comp-adapter", version: "1", components: [{ type: "x", adapter: "<b>x</b>" }] },
+        'components[0].adapter must be an adapter (an object with a kind of "field", "group", "tabs", "grid", "steps" and a template function) or a list of them'
+      ],
       ["validators-str", { id: "validators-str", version: "1", validators: ["x"] }, "validators[0] must be an object"],
       ["env-five", { id: "env-five", version: "1", environments: 5 }, "environments must be a list of strings"],
       ["env-number", { id: "env-number", version: "1", environments: [5] }, "environments must be a list of strings"],
       ["deps-null", { id: "deps-null", version: "1", dependencies: [null] }, "dependencies[0] must be an object"],
       ["deps-string", { id: "deps-string", version: "1", dependencies: "x" }, "dependencies must be a list"],
-      ["deps-idless", { id: "deps-idless", version: "1", dependencies: [{}] }, "dependencies[0].id must be a non-empty string"],
+      [
+        "deps-idless",
+        { id: "deps-idless", version: "1", dependencies: [{}] },
+        "dependencies[0].id must be a non-empty string"
+      ],
       ["no-version", { id: "no-version" }, "version must be a string"]
     ];
     registry.register([good, ...malformed.map(([, entry]) => entry as FormPlugin)]);
@@ -167,7 +193,12 @@ describe("the plugin registry", () => {
   it("takes a plugin whose environments and dependencies are shaped right", () => {
     const registry = createPluginRegistry();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const fine = { id: "fine", version: "1", environments: ["browser"], dependencies: [{ id: "survey" }] } as unknown as FormPlugin;
+    const fine = {
+      id: "fine",
+      version: "1",
+      environments: ["browser"],
+      dependencies: [{ id: "survey" }]
+    } as unknown as FormPlugin;
     registry.register(fine);
     expect(registry.plugins()).toEqual([fine]);
     expect(error).not.toHaveBeenCalled();
@@ -192,14 +223,25 @@ describe("the plugin registry", () => {
 
   it("forwards the builder themes a plugin carries to the page's builder theme registry", () => {
     expect(builderThemes.list().some((theme) => theme.id === "acme-plugin-shell")).toBe(false);
-    plugins.register(plugin("acme", { builderThemes: [{ id: "acme-plugin-shell", version: "1.0.0", target: "builder", label: "Acme", tokens: { "db-bg": "#000" } }] }));
+    plugins.register(
+      plugin("acme", {
+        builderThemes: [
+          { id: "acme-plugin-shell", version: "1.0.0", target: "builder", label: "Acme", tokens: { "db-bg": "#000" } }
+        ]
+      })
+    );
     expect(builderThemes.list().some((theme) => theme.id === "acme-plugin-shell")).toBe(true);
   });
 
   it("puts a plugin's data sources behind the page's, on the set the runtime and the elements read", async () => {
     const page = defineDataSources({ countries: [{ value: "CA", label: "Canada" }] });
     const withSources = plugin("lookups", {
-      dataSourceProviders: [{ id: "static-lookups", load: async ({ sourceId }) => ({ items: [{ value: `${sourceId}-1`, label: sourceId }] }) }],
+      dataSourceProviders: [
+        {
+          id: "static-lookups",
+          load: async ({ sourceId }) => ({ items: [{ value: `${sourceId}-1`, label: sourceId }] })
+        }
+      ],
       dataSources: [{ id: "provinces", providerId: "static-lookups", version: "1.0.0" }]
     });
     // Nothing registered: the page's set, untouched.
@@ -228,12 +270,28 @@ describe("createFormRuntime with plugins", () => {
           version: "1.0.0",
           validate: (context) =>
             (context.values as Record<string, unknown>).experience === undefined
-              ? { errors: [{ code: "experience.required", componentId: "experience", stage: "experience-required", source: "custom" }] }
+              ? {
+                  errors: [
+                    {
+                      code: "experience.required",
+                      componentId: "experience",
+                      stage: "experience-required",
+                      source: "custom"
+                    }
+                  ]
+                }
               : { errors: [] }
         }
       ],
       hooks: { afterSubmit: [({ submissionId }) => void afterSubmit.push(submissionId)] },
-      submissionHandlers: [{ id: "deliver", version: "1.0.0", handle: (submission) => void delivered.push(String((submission.submission.values as Record<string, unknown>).experience)) }],
+      submissionHandlers: [
+        {
+          id: "deliver",
+          version: "1.0.0",
+          handle: (submission) =>
+            void delivered.push(String((submission.submission.values as Record<string, unknown>).experience))
+        }
+      ],
       wasmPlugin: { id: "survey-rules", version: "1.0.0", source: "({ validators: [] })" }
     });
     const registry = createPluginRegistry().register(survey);
@@ -257,7 +315,9 @@ describe("createFormRuntime with plugins", () => {
     expect(delivered).toEqual(["3"]);
 
     // A runtime without plugins is built as before: no platform, nothing installed.
-    expect(createFormRuntime(sampleDefinition(), { pluginRegistry: createPluginRegistry() }).installedPlugins()).toBeUndefined();
+    expect(
+      createFormRuntime(sampleDefinition(), { pluginRegistry: createPluginRegistry() }).installedPlugins()
+    ).toBeUndefined();
   });
 
   it("counts a plugin given to the page and to the runtime once", () => {
@@ -273,7 +333,9 @@ describe("<datum-form> with plugins", () => {
     const registry = createPluginRegistry();
     const element = document.createElement("datum-form");
     const readies: DatumFormReadyDetail[] = [];
-    element.addEventListener("datum-ready", (event) => readies.push((event as CustomEvent<DatumFormReadyDetail>).detail));
+    element.addEventListener("datum-ready", (event) =>
+      readies.push((event as CustomEvent<DatumFormReadyDetail>).detail)
+    );
     element.pluginRegistry = registry;
     element.plugins = [plugin("survey", { components: [ratingDefinition()] })];
     element.definition = surveyDefinition();
@@ -301,11 +363,17 @@ describe("<datum-form> with plugins", () => {
     };
     element.definition = {
       ...surveyDefinition(),
-      root: { ...surveyDefinition().root, children: { content: [...surveyDefinition().root.children!.content!, { id: "seal", type: "stamp", configuration: {} }] } }
+      root: {
+        ...surveyDefinition().root,
+        children: {
+          content: [...surveyDefinition().root.children!.content!, { id: "seal", type: "stamp", configuration: {} }]
+        }
+      }
     };
     await until(() => readies.length === 2);
     // A type whose definition brings no adapter: Datum's note naming it, recorded as unsupported.
-    const sealNote = () => element.renderer!.shadowRoot!.querySelector('[data-component-id="seal"][data-kind="unknown"] [role="note"]');
+    const sealNote = () =>
+      element.renderer!.shadowRoot!.querySelector('[data-component-id="seal"][data-kind="unknown"] [role="note"]');
     await until(sealNote);
     expect(sealNote()!.textContent).toContain("Unknown component “stamp”");
     expect(element.renderer!.live!.unsupported()).toContain('seal: component "stamp"');
@@ -319,7 +387,9 @@ describe("<datum-form> with plugins", () => {
     expect(plugins.has("datum-acme-components")).toBe(false);
     const element = document.createElement("datum-form");
     const readies: DatumFormReadyDetail[] = [];
-    element.addEventListener("datum-ready", (event) => readies.push((event as CustomEvent<DatumFormReadyDetail>).detail));
+    element.addEventListener("datum-ready", (event) =>
+      readies.push((event as CustomEvent<DatumFormReadyDetail>).detail)
+    );
     element.definition = {
       ...sampleDefinition(),
       root: {
@@ -374,19 +444,30 @@ describe("<datum-form-builder> with plugins", () => {
     await builderReady(element);
 
     const types = () => element.controller!.componentTypes();
-    expect(types().find((entry) => entry.type === ACME_CARD_TYPE)).toEqual({ type: ACME_CARD_TYPE, label: "Card", group: ACME_PALETTE_GROUP });
+    expect(types().find((entry) => entry.type === ACME_CARD_TYPE)).toEqual({
+      type: ACME_CARD_TYPE,
+      label: "Card",
+      group: ACME_PALETTE_GROUP
+    });
     expect(types().filter((entry) => entry.group === ACME_PALETTE_GROUP)).toHaveLength(3);
     // The builder's own entry for a type wins over the plugin's, in place.
     element.componentTypes = [{ type: ACME_CARD_TYPE, label: "Our card", group: "Cards" }];
     await until(() => types().find((entry) => entry.type === ACME_CARD_TYPE)?.label === "Our card");
-    expect(types().findIndex((entry) => entry.type === ACME_CARD_TYPE)).toBe(types().findIndex((entry) => entry.type === ACME_NOTICE_TYPE) + 1);
+    expect(types().findIndex((entry) => entry.type === ACME_CARD_TYPE)).toBe(
+      types().findIndex((entry) => entry.type === ACME_NOTICE_TYPE) + 1
+    );
 
     // A late page registration reaches the palette and the catalogue without reseeding: what
     // the author placed stays.
     const before = element.definition.root.children!.content!.length;
     registry.register(plugin("survey", { components: [ratingDefinition()] }));
     await until(() => types().some((entry) => entry.type === "rating"));
-    expect(types().find((entry) => entry.type === "rating")).toEqual({ type: "rating", label: "Rating", icon: "★", group: "Survey" });
+    expect(types().find((entry) => entry.type === "rating")).toEqual({
+      type: "rating",
+      label: "Rating",
+      icon: "★",
+      group: "Survey"
+    });
     expect(element.definition.root.children!.content!).toHaveLength(before);
     expect(() => element.controller!.add("rating")).not.toThrow();
     expect(element.definition.root.children!.content!.at(-1)!.type).toBe("rating");
@@ -438,16 +519,25 @@ describe("<datum-form-builder> with plugins", () => {
         id: "root",
         type: "form",
         configuration: { title: "Survey" },
-        children: { content: [{ id: "score", type: "rating", configuration: { label: "Score" } }, { id: "name", type: "text", configuration: { label: "Name" } }] }
+        children: {
+          content: [
+            { id: "score", type: "rating", configuration: { label: "Score" } },
+            { id: "name", type: "text", configuration: { label: "Name" } }
+          ]
+        }
       }
     };
     document.body.append(element);
     await builderReady(element);
     const canvas = element.builder!.shadowRoot!.querySelector("datum-builder-canvas")!.shadowRoot!;
-    await until(() => canvas.querySelector("datum-form-renderer")?.shadowRoot?.querySelector('[data-component-id="score"]'));
+    await until(() =>
+      canvas.querySelector("datum-form-renderer")?.shadowRoot?.querySelector('[data-component-id="score"]')
+    );
     const preview = canvas.querySelector("datum-form-renderer")!.shadowRoot!;
     // The type's note is a node like any other, so it can be selected and deleted.
-    expect(preview.querySelector('.db-node[data-component-id="score"] [role="note"]')?.textContent).toContain("Unknown component “rating”");
+    expect(preview.querySelector('.db-node[data-component-id="score"] [role="note"]')?.textContent).toContain(
+      "Unknown component “rating”"
+    );
     expect(warn.mock.calls.filter((call) => String(call[0]).includes('"rating"'))).toHaveLength(1);
 
     element.controller!.select("score");
@@ -471,10 +561,18 @@ describe("<datum-form-builder> with plugins", () => {
 describe("unresolved theme ids are reported once", () => {
   const collect = (element: HTMLElement): string[] => {
     const errors: string[] = [];
-    element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<DatumErrorDetail>).detail.message));
+    element.addEventListener("datum-error", (event) =>
+      errors.push((event as CustomEvent<DatumErrorDetail>).detail.message)
+    );
     return errors;
   };
-  const theme = (id: string) => ({ id, version: "1.0.0", target: "builder" as const, label: id, tokens: { "db-bg": "#fff" } });
+  const theme = (id: string) => ({
+    id,
+    version: "1.0.0",
+    target: "builder" as const,
+    label: id,
+    tokens: { "db-bg": "#fff" }
+  });
 
   it("on the builder: the shell theme once across registrations, then resolved", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -492,14 +590,26 @@ describe("unresolved theme ids are reported once", () => {
     registry.builder.register(theme("another"));
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(errors).toHaveLength(1);
-    registry.builder.register({ id: "acme-shell", version: "1.0.0", target: "builder", label: "Acme", tokens: { "db-bg": "#000" } });
+    registry.builder.register({
+      id: "acme-shell",
+      version: "1.0.0",
+      target: "builder",
+      label: "Acme",
+      tokens: { "db-bg": "#000" }
+    });
     await until(() => (element.builder?.theme as { id?: string } | undefined)?.id === "acme-shell");
     expect(errors).toHaveLength(1);
   });
 });
 
 describe("plugin platform built by the elements", () => {
-  const component = (type: string) => ({ type, version: "1.0.0", createDefault: () => ({ id: type, type, configuration: {} }), capabilities: [] }) as never;
+  const component = (type: string) =>
+    ({
+      type,
+      version: "1.0.0",
+      createDefault: () => ({ id: type, type, configuration: {} }),
+      capabilities: []
+    }) as never;
 
   it("refuses a plugin whose engineRange the engine does not satisfy, with a warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -517,7 +627,8 @@ describe("plugin platform built by the elements", () => {
     const platform = createPluginPlatform([a, b]);
     const result = platform.installAndInitialize({ environment: "browser" });
     expect(result.failedPluginIds).toContain("b");
-    const registries = (platform as unknown as { registries: { components: { list(type: string): unknown[] } } }).registries;
+    const registries = (platform as unknown as { registries: { components: { list(type: string): unknown[] } } })
+      .registries;
     expect(registries.components.list("b-own")).toHaveLength(0);
     warn.mockRestore();
   });

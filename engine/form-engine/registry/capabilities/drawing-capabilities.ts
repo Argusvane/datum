@@ -50,13 +50,25 @@ export interface DrawingCapability {
 }
 
 /** Every kind of field, the group and the collection included. */
-const ALL_KINDS: readonly FieldKind[] = ["text", "number", "date", "boolean", "choice", "multichoice", "collection", "file", "signature", "group"];
+const ALL_KINDS: readonly FieldKind[] = [
+  "text",
+  "number",
+  "date",
+  "boolean",
+  "choice",
+  "multichoice",
+  "collection",
+  "file",
+  "signature",
+  "group"
+];
 
 export const DRAWING_CAPABILITIES: readonly DrawingCapability[] = [
   {
     id: "notice",
     kinds: ALL_KINDS,
-    description: "Warnings and info on a field, drawn apart from its errors with what the surface offers for a non-blocking message."
+    description:
+      "Warnings and info on a field, drawn apart from its errors with what the surface offers for a non-blocking message."
   },
   {
     id: "pending",
@@ -106,7 +118,9 @@ export const DRAWING_CAPABILITIES: readonly DrawingCapability[] = [
   }
 ];
 
-const BY_ID: ReadonlyMap<DrawingCapabilityId, DrawingCapability> = new Map(DRAWING_CAPABILITIES.map((capability) => [capability.id, capability]));
+const BY_ID: ReadonlyMap<DrawingCapabilityId, DrawingCapability> = new Map(
+  DRAWING_CAPABILITIES.map((capability) => [capability.id, capability])
+);
 
 export function drawingCapability(id: DrawingCapabilityId): DrawingCapability {
   const capability = BY_ID.get(id);

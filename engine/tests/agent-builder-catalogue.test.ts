@@ -117,11 +117,21 @@ describe("the plan's chain", () => {
     const entries = insert.mock.calls[0]?.[0] ?? [];
     expect(entries).toHaveLength(1);
     expect(entries[0]?.node.children?.content?.map((child) => child.id)).toEqual(["first_name", "last_name", "dob"]);
-    expect(added).toMatchObject({ ids: ["fieldset_1"], allIds: ["fieldset_1", "first_name", "last_name", "dob"], generatedIds: { "0": "fieldset_1" }, undo: { steps: 1, ownSteps: 1, canUndo: true } });
+    expect(added).toMatchObject({
+      ids: ["fieldset_1"],
+      allIds: ["fieldset_1", "first_name", "last_name", "dob"],
+      generatedIds: { "0": "fieldset_1" },
+      undo: { steps: 1, ownSteps: 1, canUndo: true }
+    });
     expect(added.warnings).toContain("kept-submit-last: placed before the Submit button so it stays last.");
     expect(added.revision).toBe(start + 1);
-    expect(added.next).toEqual(["Set more properties or rules with set_properties using these ids.", "Run check_form when you are done."]);
-    expect((added.added as Array<{ id: string; parentId: string; slotId: string; index: number; path?: string }>)[1]).toMatchObject({ id: "first_name", parentId: "fieldset_1", slotId: "content", index: 0, path: "first_name" });
+    expect(added.next).toEqual([
+      "Set more properties or rules with set_properties using these ids.",
+      "Run check_form when you are done."
+    ]);
+    expect(
+      (added.added as Array<{ id: string; parentId: string; slotId: string; index: number; path?: string }>)[1]
+    ).toMatchObject({ id: "first_name", parentId: "fieldset_1", slotId: "content", index: 0, path: "first_name" });
     expect(contentIds(builder)).toEqual(["full_name", "email", "topic", "details", "fieldset_1", "submit"]);
 
     const form = okOf(await builder.execute("get_form", {}));
@@ -129,7 +139,11 @@ describe("the plan's chain", () => {
     expect(form.revision).toBe(start + 1);
 
     const snapshot = builder.controller.snapshot();
-    const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "dob", propertyPath: "rules.visibleWhen", value: "first_name = " }] }));
+    const refused = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "dob", propertyPath: "rules.visibleWhen", value: "first_name = " }]
+      })
+    );
     expect(refused.code).toBe("formula-error");
     expect(refused.hint).toContain("Pass partial: true to write the edits that parse.");
     expect(builder.controller.snapshot()).toEqual(snapshot);
@@ -146,7 +160,11 @@ describe("the plan's chain", () => {
   it("moves the revision once per write and never on drafts, show-hidden, the preview width or a selection", async () => {
     const builder = agentBuilder();
     const start = builder.registration.revision();
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "description", value: "We reply within two days." }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "description", value: "We reply within two days." }]
+      })
+    );
     expect(builder.registration.revision()).toBe(start + 1);
     builder.controller.select("topic");
     builder.controller.setDraftProperty("topic", "label", "Subject");
@@ -157,12 +175,18 @@ describe("the plan's chain", () => {
 
   it("refuses a stale expectedRevision with the outline, before anything is written", async () => {
     const builder = agentBuilder();
-    okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "placeholder", value: "you@example.com" }] }));
+    okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "placeholder", value: "you@example.com" }]
+      })
+    );
     const snapshot = builder.controller.snapshot();
-    const refused = refusalOf(await builder.execute("add_components", { components: [{ type: "text", label: "Late" }], expectedRevision: 1 }));
+    const refused = refusalOf(
+      await builder.execute("add_components", { components: [{ type: "text", label: "Late" }], expectedRevision: 1 })
+    );
     expect(refused.code).toBe("stale");
     expect(refused.details).toMatchObject({ revision: 2, outline: { rootId: "root" } });
-    expect(((refused.details as { outline: { nodes: Array<{ id: string }> } }).outline.nodes[0])?.id).toBe("root");
+    expect((refused.details as { outline: { nodes: Array<{ id: string }> } }).outline.nodes[0]?.id).toBe("root");
     expect(builder.controller.snapshot()).toEqual(snapshot);
   });
 });
@@ -172,18 +196,35 @@ describe("add_components", () => {
     const builder = agentBuilder();
     const start = builder.registration.revision();
     const canUndo = builder.controller.canUndo();
-    const dry = okOf(await builder.execute("add_components", { components: [{ type: "text", label: "Note" }], dryRun: true }));
+    const dry = okOf(
+      await builder.execute("add_components", { components: [{ type: "text", label: "Note" }], dryRun: true })
+    );
     expect(dry).toMatchObject({ dryRun: true, ids: ["text_1"], generatedIds: { "0": "text_1" }, undo: { steps: 0 } });
     expect(dry.revision).toBe(start);
     expect(builder.controller.canUndo()).toBe(canUndo);
     expect(find(builder.controller.snapshot(), "text_1")).toBeUndefined();
 
-    const refused = refusalOf(await builder.execute("add_components", { components: [{ type: "text", id: "note", label: "Note", parentId: "email", rules: { visibleWhen: "topic = " } }], dryRun: true }));
+    const refused = refusalOf(
+      await builder.execute("add_components", {
+        components: [
+          { type: "text", id: "note", label: "Note", parentId: "email", rules: { visibleWhen: "topic = " } }
+        ],
+        dryRun: true
+      })
+    );
     expect(refused.code).toBe("slot-refused");
     expect(refused.message).toBe('"note" cannot go in "email": a text component does not take children.');
-    expect(refused.details).toMatchObject({ parentId: "email", childType: "text", reason: "A text component does not take children" });
-    expect((refused.details as { accepting: Array<{ parentId: string }> }).accepting.map((entry) => entry.parentId)).toEqual(["root", "details"]);
-    expect(refused.hint).toMatch(/^Use one of details\.accepting, or call list_component_types to see which slots take text\. The same pass also found: The formula for note\.rules\.visibleWhen did not parse; nothing was written\. Fix both before resending\.$/);
+    expect(refused.details).toMatchObject({
+      parentId: "email",
+      childType: "text",
+      reason: "A text component does not take children"
+    });
+    expect(
+      (refused.details as { accepting: Array<{ parentId: string }> }).accepting.map((entry) => entry.parentId)
+    ).toEqual(["root", "details"]);
+    expect(refused.hint).toMatch(
+      /^Use one of details\.accepting, or call list_component_types to see which slots take text\. The same pass also found: The formula for note\.rules\.visibleWhen did not parse; nothing was written\. Fix both before resending\.$/
+    );
     expect(builder.registration.revision()).toBe(start);
   });
 
@@ -193,11 +234,21 @@ describe("add_components", () => {
       await builder.execute("add_components", {
         components: [
           { type: "text", label: "A" },
-          { type: "tabs", label: "Sections", slots: { tab_2: [{ type: "text", label: "B" }] }, children: [{ type: "text", label: "C" }] }
+          {
+            type: "tabs",
+            label: "Sections",
+            slots: { tab_2: [{ type: "text", label: "B" }] },
+            children: [{ type: "text", label: "C" }]
+          }
         ]
       })
     );
-    expect(added.generatedIds).toEqual({ "0": "text_1", "1": "tabs_1", "1.children.0": "text_2", "1.slots.tab_2.0": "text_3" });
+    expect(added.generatedIds).toEqual({
+      "0": "text_1",
+      "1": "tabs_1",
+      "1.children.0": "text_2",
+      "1.slots.tab_2.0": "text_3"
+    });
     const tabs = find(builder.controller.snapshot(), "tabs_1");
     expect(tabs?.children?.tab_1?.map((node) => node.id)).toEqual(["text_2"]);
     expect(tabs?.children?.tab_2?.map((node) => node.id)).toEqual(["text_3"]);
@@ -226,69 +277,172 @@ describe("add_components", () => {
     const builder = agentBuilder();
     const spy = vi.mocked(canAcceptInSlot);
     spy.mockClear();
-    okOf(await builder.execute("add_components", { components: [{ type: "fieldset", id: "group_a", label: "A", children: [{ type: "number", id: "age", label: "Age" }] }], dryRun: true }));
-    const calls = spy.mock.calls.map(([parent, child, slotId]) => ({ parent: parent.id, parentType: parent.type, child: child.id, childType: child.type, slotId }));
-    expect(calls).toContainEqual({ parent: "group_a", parentType: "fieldset", child: "age", childType: "number", slotId: "content" });
-    expect(calls).toContainEqual({ parent: "root", parentType: "form", child: "group_a", childType: "fieldset", slotId: "content" });
+    okOf(
+      await builder.execute("add_components", {
+        components: [
+          { type: "fieldset", id: "group_a", label: "A", children: [{ type: "number", id: "age", label: "Age" }] }
+        ],
+        dryRun: true
+      })
+    );
+    const calls = spy.mock.calls.map(([parent, child, slotId]) => ({
+      parent: parent.id,
+      parentType: parent.type,
+      child: child.id,
+      childType: child.type,
+      slotId
+    }));
+    expect(calls).toContainEqual({
+      parent: "group_a",
+      parentType: "fieldset",
+      child: "age",
+      childType: "number",
+      slotId: "content"
+    });
+    expect(calls).toContainEqual({
+      parent: "root",
+      parentType: "form",
+      child: "group_a",
+      childType: "fieldset",
+      slotId: "content"
+    });
   });
 
   it("derives option values from strings and says so", async () => {
     const builder = agentBuilder();
-    const added = okOf(await builder.execute("add_components", { components: [{ type: "radio", id: "has_license", label: "Licence?", options: ["Yes", "No", { value: "maybe", label: "Maybe" }, "Yes"] }] }));
+    const added = okOf(
+      await builder.execute("add_components", {
+        components: [
+          {
+            type: "radio",
+            id: "has_license",
+            label: "Licence?",
+            options: ["Yes", "No", { value: "maybe", label: "Maybe" }, "Yes"]
+          }
+        ]
+      })
+    );
     expect(configOf(builder, "has_license")?.options).toEqual([
       { value: "yes", label: "Yes" },
       { value: "no", label: "No" },
       { value: "maybe", label: "Maybe" },
       { value: "yes_2", label: "Yes" }
     ]);
-    expect(added.warnings).toContain("derived-option-values: has_license option values were derived from their labels: yes, no, yes_2.");
-    const bad = refusalOf(await builder.execute("add_components", { components: [{ type: "select", label: "X", options: ["a", { label: "no value" }] }] }));
+    expect(added.warnings).toContain(
+      "derived-option-values: has_license option values were derived from their labels: yes, no, yes_2."
+    );
+    const bad = refusalOf(
+      await builder.execute("add_components", {
+        components: [{ type: "select", label: "X", options: ["a", { label: "no value" }] }]
+      })
+    );
     expect(bad).toMatchObject({ code: "bad-input", details: { problems: [{ key: "components[0].options[1]" }] } });
   });
 
   it("keeps the seeded Submit last, and warns about a second submit button without refusing", async () => {
     const builder = agentBuilder();
-    const added = okOf(await builder.execute("add_components", { components: [{ type: "text", id: "phone", label: "Phone" }, { type: "button", id: "send", label: "Send", configuration: { action: "submit" } }] }));
+    const added = okOf(
+      await builder.execute("add_components", {
+        components: [
+          { type: "text", id: "phone", label: "Phone" },
+          { type: "button", id: "send", label: "Send", configuration: { action: "submit" } }
+        ]
+      })
+    );
     expect(contentIds(builder)).toEqual(["full_name", "email", "topic", "details", "phone", "send", "submit"]);
-    expect(added.warnings).toEqual(["kept-submit-last: placed before the Submit button so it stays last.", "second-submit: the form already has a submit button (submit)."]);
-    const placed = okOf(await builder.execute("add_components", { components: [{ type: "text", id: "first", label: "First", index: 0 }] }));
+    expect(added.warnings).toEqual([
+      "kept-submit-last: placed before the Submit button so it stays last.",
+      "second-submit: the form already has a submit button (submit)."
+    ]);
+    const placed = okOf(
+      await builder.execute("add_components", { components: [{ type: "text", id: "first", label: "First", index: 0 }] })
+    );
     expect(contentIds(builder)[0]).toBe("first");
     expect(placed.warnings ?? []).not.toContain("kept-submit-last: placed before the Submit button so it stays last.");
 
     // An entry placed at or before the seeded Submit shifts it; a later appended entry still lands just before it.
     const shifted = agentBuilder();
-    okOf(await shifted.execute("add_components", { components: [{ type: "text", id: "a", label: "A", index: 0 }, { type: "text", id: "b", label: "B" }] }));
+    okOf(
+      await shifted.execute("add_components", {
+        components: [
+          { type: "text", id: "a", label: "A", index: 0 },
+          { type: "text", id: "b", label: "B" }
+        ]
+      })
+    );
     expect(contentIds(shifted)).toEqual(["a", "full_name", "email", "topic", "details", "b", "submit"]);
   });
 
   it("drops required on a data grid with a warning", async () => {
     const builder = agentBuilder();
-    const added = okOf(await builder.execute("add_components", { components: [{ type: DATA_GRID_COMPONENT_TYPE, id: "items", label: "Items", required: true, children: [{ type: "text", id: "sku", label: "SKU" }] }] }));
-    expect(added.warnings).toContain(`required-not-offered: ${DATA_GRID_COMPONENT_TYPE} does not offer required; dropped.`);
+    const added = okOf(
+      await builder.execute("add_components", {
+        components: [
+          {
+            type: DATA_GRID_COMPONENT_TYPE,
+            id: "items",
+            label: "Items",
+            required: true,
+            children: [{ type: "text", id: "sku", label: "SKU" }]
+          }
+        ]
+      })
+    );
+    expect(added.warnings).toContain(
+      `required-not-offered: ${DATA_GRID_COMPONENT_TYPE} does not offer required; dropped.`
+    );
     expect(configOf(builder, "items")?.required).toBeUndefined();
   });
 
   it("refuses prototype names, an over-long id and an unknown type, and ignores unknown spec keys with a warning", async () => {
     const builder = agentBuilder();
-    const proto = refusalOf(await builder.execute("add_components", { components: [JSON.parse('{ "type": "text", "configuration": { "__proto__": { "x": 1 } } }')] }));
-    expect(proto).toMatchObject({ code: "bad-input", details: { problems: [{ key: "components[0].configuration.__proto__", expected: "a property name that is not a prototype name" }] } });
-    const long = refusalOf(await builder.execute("add_components", { components: [{ type: "text", id: `a${"b".repeat(128)}` }] }));
+    const proto = refusalOf(
+      await builder.execute("add_components", {
+        components: [JSON.parse('{ "type": "text", "configuration": { "__proto__": { "x": 1 } } }')]
+      })
+    );
+    expect(proto).toMatchObject({
+      code: "bad-input",
+      details: {
+        problems: [
+          { key: "components[0].configuration.__proto__", expected: "a property name that is not a prototype name" }
+        ]
+      }
+    });
+    const long = refusalOf(
+      await builder.execute("add_components", { components: [{ type: "text", id: `a${"b".repeat(128)}` }] })
+    );
     expect(long).toMatchObject({ code: "bad-input", details: { problems: [{ key: "components[0].id" }] } });
-    const nested = refusalOf(await builder.execute("add_components", { components: [{ type: "fieldset", children: [{ type: "text", id: `a${"b".repeat(128)}` }] }] }));
+    const nested = refusalOf(
+      await builder.execute("add_components", {
+        components: [{ type: "fieldset", children: [{ type: "text", id: `a${"b".repeat(128)}` }] }]
+      })
+    );
     expect(nested.code).toBe("invalid-id");
     const unknown = refusalOf(await builder.execute("add_components", { components: [{ type: "signature-pad" }] }));
     expect(unknown).toMatchObject({ code: "unknown-type", details: { type: "signature-pad", position: "0" } });
     expect((unknown.details as { known: string[] }).known).not.toContain("form");
     const form = refusalOf(await builder.execute("add_components", { components: [{ type: "form" }] }));
     expect(form.code).toBe("unknown-type");
-    const warned = okOf(await builder.execute("add_components", { components: [{ type: "text", label: "Colour", colour: "red" }] }));
+    const warned = okOf(
+      await builder.execute("add_components", { components: [{ type: "text", label: "Colour", colour: "red" }] })
+    );
     expect(warned.warnings).toContain("ignored unknown argument: components[0].colour");
   });
 
   it("refuses an id the tree has, in the batch twice, or claimed by a journey", async () => {
     const builder = agentBuilder();
-    expect(refusalOf(await builder.execute("add_components", { components: [{ type: "text", id: "email" }] })).code).toBe("duplicate-id");
-    const twice = refusalOf(await builder.execute("add_components", { components: [{ type: "text", id: "x" }, { type: "text", id: "x" }] }));
+    expect(
+      refusalOf(await builder.execute("add_components", { components: [{ type: "text", id: "email" }] })).code
+    ).toBe("duplicate-id");
+    const twice = refusalOf(
+      await builder.execute("add_components", {
+        components: [
+          { type: "text", id: "x" },
+          { type: "text", id: "x" }
+        ]
+      })
+    );
     expect(twice).toMatchObject({ code: "duplicate-id", details: { id: "x", position: "1" } });
 
     // A journey's page-only field owns its id although no node has it; a dry run says so too,
@@ -297,8 +451,13 @@ describe("add_components", () => {
     claimed.controller.setOptions({ claimedIds: () => ["name"] });
     const start = claimed.registration.revision();
     for (const dryRun of [true, false]) {
-      const refused = refusalOf(await claimed.execute("add_components", { components: [{ type: "text", id: "name", label: "Name" }], dryRun }));
-      expect(refused, `dryRun ${dryRun}`).toMatchObject({ code: "duplicate-id", details: { id: "name", claimed: true } });
+      const refused = refusalOf(
+        await claimed.execute("add_components", { components: [{ type: "text", id: "name", label: "Name" }], dryRun })
+      );
+      expect(refused, `dryRun ${dryRun}`).toMatchObject({
+        code: "duplicate-id",
+        details: { id: "name", claimed: true }
+      });
     }
     expect(find(claimed.controller.snapshot(), "name")).toBeUndefined();
     expect(claimed.registration.revision()).toBe(start);
@@ -311,29 +470,61 @@ describe("set_properties", () => {
     const written = okOf(
       await builder.execute("set_properties", {
         edits: [
-          { componentId: "email", propertyPath: "configuration.description", value: "We reply within two business days." },
+          {
+            componentId: "email",
+            propertyPath: "configuration.description",
+            value: "We reply within two business days."
+          },
           { componentId: "full_name", propertyPath: "rules.requiredWhen", value: "email != null" }
         ]
       })
     );
     expect(written.written).toEqual([
-      { componentId: "email", propertyPath: "description", target: "configuration", previous: null, value: "We reply within two business days." },
-      { componentId: "full_name", propertyPath: "rules.requiredWhen", target: "rules", previous: null, value: "email != null" }
+      {
+        componentId: "email",
+        propertyPath: "description",
+        target: "configuration",
+        previous: null,
+        value: "We reply within two business days."
+      },
+      {
+        componentId: "full_name",
+        propertyPath: "rules.requiredWhen",
+        target: "rules",
+        previous: null,
+        value: "email != null"
+      }
     ]);
     expect(written.warnings).toContain("configuration-prefix: configuration.description was read as description.");
     expect(written.undo).toMatchObject({ steps: 1 });
     expect(configOf(builder, "email")?.description).toBe("We reply within two business days.");
     expect(find(builder.controller.snapshot(), "full_name")?.rules).toEqual({ requiredWhen: "email != null" });
 
-    const alias = okOf(await builder.execute("set_properties", { edits: [{ componentId: "message", propertyPath: "requiredWhen", target: "rules", value: null }] }));
-    expect(alias.written).toEqual([{ componentId: "message", propertyPath: "rules.requiredWhen", target: "rules", previous: 'topic = "other"', value: null }]);
+    const alias = okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "message", propertyPath: "requiredWhen", target: "rules", value: null }]
+      })
+    );
+    expect(alias.written).toEqual([
+      {
+        componentId: "message",
+        propertyPath: "rules.requiredWhen",
+        target: "rules",
+        previous: 'topic = "other"',
+        value: null
+      }
+    ]);
     expect(find(builder.controller.snapshot(), "message")?.rules).toBeUndefined();
   });
 
   it("answers ok with nothing written when every edit is a no-op", async () => {
     const builder = agentBuilder();
     const start = builder.registration.revision();
-    const result = okOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "label", value: "Email" }] }));
+    const result = okOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "label", value: "Email" }]
+      })
+    );
     expect(result).toMatchObject({ written: [], undo: { steps: 0 } });
     expect(builder.registration.revision()).toBe(start);
   });
@@ -353,20 +544,37 @@ describe("set_properties", () => {
     ];
     const before = builder.controller.snapshot();
     for (const [propertyPath, target] of cases) {
-      const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath, value: "x", ...(target !== undefined ? { target } : {}) }] }));
+      const refused = refusalOf(
+        await builder.execute("set_properties", {
+          edits: [{ componentId: "email", propertyPath, value: "x", ...(target !== undefined ? { target } : {}) }]
+        })
+      );
       expect(refused.code, propertyPath).toBe("bad-input");
     }
-    const collection = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath: "collection.collectionPath", value: "x" }] }));
+    const collection = refusalOf(
+      await builder.execute("set_properties", {
+        edits: [{ componentId: "email", propertyPath: "collection.collectionPath", value: "x" }]
+      })
+    );
     expect(collection.hint).toBe("A component's row binding is set when it is added (add_components collection).");
     // Hygiene reaches into the value: an own __proto__ key in a configuration object or a rule object.
     const values: Array<[string, unknown, string]> = [
       ["messages", JSON.parse('{ "__proto__": { "x": 1 } }'), "edits[0].value.__proto__"],
       ["messages", JSON.parse('{ "required": { "__proto__": { "x": 1 } } }'), "edits[0].value.required.__proto__"],
-      ["rules.visibleWhen", JSON.parse('{ "formula": "email != null", "__proto__": { "x": 1 } }'), "edits[0].value.__proto__"]
+      [
+        "rules.visibleWhen",
+        JSON.parse('{ "formula": "email != null", "__proto__": { "x": 1 } }'),
+        "edits[0].value.__proto__"
+      ]
     ];
     for (const [propertyPath, value, key] of values) {
-      const refused = refusalOf(await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath, value }] }));
-      expect(refused, propertyPath).toMatchObject({ code: "bad-input", details: { problems: [{ key, expected: "a property name that is not a prototype name" }] } });
+      const refused = refusalOf(
+        await builder.execute("set_properties", { edits: [{ componentId: "email", propertyPath, value }] })
+      );
+      expect(refused, propertyPath).toMatchObject({
+        code: "bad-input",
+        details: { problems: [{ key, expected: "a property name that is not a prototype name" }] }
+      });
     }
     expect(builder.controller.snapshot()).toEqual(before);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -380,7 +588,7 @@ describe("set_properties", () => {
         edits: [
           { componentId: "email", propertyPath: "label", value: "A" },
           { componentId: "email", propertyPath: "label", value: "Email" },
-          { componentId: "email", propertyPath: "rules.visibleWhen", value: "topic = \"sales\"" },
+          { componentId: "email", propertyPath: "rules.visibleWhen", value: 'topic = "sales"' },
           { componentId: "email", propertyPath: "rules.visibleWhen", value: null }
         ]
       })
@@ -400,7 +608,13 @@ describe("set_properties", () => {
       })
     );
     expect(last.written).toEqual([
-      { componentId: "full_name", propertyPath: "label", target: "configuration", previous: "Full name", value: "Name" },
+      {
+        componentId: "full_name",
+        propertyPath: "label",
+        target: "configuration",
+        previous: "Full name",
+        value: "Name"
+      },
       { componentId: "email", propertyPath: "label", target: "configuration", previous: "Email", value: "B" }
     ]);
     expect(configOf(builder, "email")?.label).toBe("B");
@@ -425,7 +639,10 @@ describe("set_properties", () => {
         ]
       })
     );
-    expect((deeper.written as Array<{ propertyPath: string }>).map((entry) => entry.propertyPath)).toEqual(["options", "options.0.label"]);
+    expect((deeper.written as Array<{ propertyPath: string }>).map((entry) => entry.propertyPath)).toEqual([
+      "options",
+      "options.0.label"
+    ]);
     expect((configOf(builder, "topic")?.options as Array<{ label: string }>)[0]?.label).toBe("Sales");
   });
 
@@ -456,7 +673,9 @@ describe("set_properties", () => {
       })
     );
     expect((result.written as Array<{ propertyPath: string }>).map((entry) => entry.propertyPath)).toEqual(["label"]);
-    expect((result.skipped as Array<{ propertyPath: string }>).map((entry) => entry.propertyPath)).toEqual(["rules.visibleWhen"]);
+    expect((result.skipped as Array<{ propertyPath: string }>).map((entry) => entry.propertyPath)).toEqual([
+      "rules.visibleWhen"
+    ]);
   });
 });
 
@@ -465,7 +684,11 @@ describe("move_component and replace_form", () => {
     const builder = agentBuilder();
     const start = builder.registration.revision();
     const result = okOf(await builder.execute("move_component", { componentId: "email", index: 1 }));
-    expect(result).toMatchObject({ from: { parentId: "root", slotId: "content", index: 1 }, to: { parentId: "root", slotId: "content", index: 1 }, undo: { steps: 0 } });
+    expect(result).toMatchObject({
+      from: { parentId: "root", slotId: "content", index: 1 },
+      to: { parentId: "root", slotId: "content", index: 1 },
+      undo: { steps: 0 }
+    });
     expect(builder.registration.revision()).toBe(start);
   });
 
@@ -482,37 +705,78 @@ describe("move_component and replace_form", () => {
       })
     );
     expect(contentIds(builder)).toEqual(["full_name", "email", "note", "submit"]);
-    expect(result).toMatchObject({ ids: ["full_name", "email", "note"], removed: ["full_name", "email", "topic", "details"], removedCount: 6, kept: ["submit"], undo: { steps: 1 } });
-    expect(result.testsAffected).toEqual([{ id: "test-1", name: "Other topic needs a message", refs: ["topic", "message"] }]);
-    expect(result.next).toEqual(["Run check_form.", "test-1 still mentions removed ids: rewrite it with write_test or remove it with remove_test."]);
+    expect(result).toMatchObject({
+      ids: ["full_name", "email", "note"],
+      removed: ["full_name", "email", "topic", "details"],
+      removedCount: 6,
+      kept: ["submit"],
+      undo: { steps: 1 }
+    });
+    expect(result.testsAffected).toEqual([
+      { id: "test-1", name: "Other topic needs a message", refs: ["topic", "message"] }
+    ]);
+    expect(result.next).toEqual([
+      "Run check_form.",
+      "test-1 still mentions removed ids: rewrite it with write_test or remove it with remove_test."
+    ]);
   });
 
   it("reports what outside the replaced content still reads it: a kept component's rule and a journey page", async () => {
     const builder = agentBuilder();
-    const kept = okOf(await builder.execute("replace_form", { components: [{ type: "text", id: "only", label: "Only" }], keep: ["details", "submit"] }));
-    expect(kept.outsideReferences).toEqual([{ kind: "rule", componentId: "message", name: "Message", rule: "requiredWhen" }]);
+    const kept = okOf(
+      await builder.execute("replace_form", {
+        components: [{ type: "text", id: "only", label: "Only" }],
+        keep: ["details", "submit"]
+      })
+    );
+    expect(kept.outsideReferences).toEqual([
+      { kind: "rule", componentId: "message", name: "Message", rule: "requiredWhen" }
+    ]);
 
     const gone = agentBuilder();
-    expect(okOf(await gone.execute("replace_form", { components: [{ type: "text", id: "only", label: "Only" }], keep: ["submit"] })).outsideReferences).toEqual([]);
+    expect(
+      okOf(
+        await gone.execute("replace_form", {
+          components: [{ type: "text", id: "only", label: "Only" }],
+          keep: ["submit"]
+        })
+      ).outsideReferences
+    ).toEqual([]);
 
     const withJourney = agentBuilder();
-    const journeys = { journeys: [{ id: "apply", name: "Apply", pages: [{ id: "one", title: "Start", components: ["topic"] }] }] };
-    const documents: OutsideDocument[] = [{ id: "journeys", read: () => journeys, write: () => undefined, texts: () => [], setDefaults: (value) => value }];
+    const journeys = {
+      journeys: [{ id: "apply", name: "Apply", pages: [{ id: "one", title: "Start", components: ["topic"] }] }]
+    };
+    const documents: OutsideDocument[] = [
+      { id: "journeys", read: () => journeys, write: () => undefined, texts: () => [], setDefaults: (value) => value }
+    ];
     withJourney.controller.setOutsideDocuments(() => documents);
-    const journey = okOf(await withJourney.execute("replace_form", { components: [{ type: "text", id: "only", label: "Only" }], keep: ["submit"], dryRun: true }));
+    const journey = okOf(
+      await withJourney.execute("replace_form", {
+        components: [{ type: "text", id: "only", label: "Only" }],
+        keep: ["submit"],
+        dryRun: true
+      })
+    );
     expect((journey.outsideReferences as Array<{ kind: string }>).map((entry) => entry.kind)).toEqual(["journey"]);
   });
 
   it("refuses a keep id that is not in the slot and a slot the root lacks", async () => {
     const builder = agentBuilder();
-    expect(refusalOf(await builder.execute("replace_form", { components: [], keep: ["message"] })).code).toBe("unknown-component");
-    expect(refusalOf(await builder.execute("replace_form", { components: [], slotId: "sidebar" })).code).toBe("bad-input");
+    expect(refusalOf(await builder.execute("replace_form", { components: [], keep: ["message"] })).code).toBe(
+      "unknown-component"
+    );
+    expect(refusalOf(await builder.execute("replace_form", { components: [], slotId: "sidebar" })).code).toBe(
+      "bad-input"
+    );
   });
 });
 
 describe("the schema of the write tools", () => {
   const tools = (): ReturnType<typeof writeTools> => writeTools(agentBuilder().catalogue.shared);
-  const schemaOf = (name: string): { required?: string[]; properties: Record<string, { type?: string; enum?: string[]; description: string }> } =>
+  const schemaOf = (
+    name: string
+  ): { required?: string[]; properties: Record<string, { type?: string; enum?: string[]; description: string }> } =>
     (tools().find((tool) => tool.name === name) as unknown as { inputSchema: never }).inputSchema;
 
   it("no longer requires components on add_components and replace_form; fromData is the one untyped property", () => {
@@ -520,14 +784,25 @@ describe("the schema of the write tools", () => {
       const schema = schemaOf(name);
       expect(schema.required, name).toBeUndefined();
       expect(schema.properties.components?.description.startsWith("Give this or fromData. "), name).toBe(true);
-      expect(schema.properties.fromData, name).toEqual({ description: expect.stringContaining("Instead of components: a JSON sample of the answers this form should collect") });
+      expect(schema.properties.fromData, name).toEqual({
+        description: expect.stringContaining(
+          "Instead of components: a JSON sample of the answers this form should collect"
+        )
+      });
       expect(schema.properties.fromData?.type, name).toBeUndefined();
-      expect(schema.properties.readAs, name).toEqual({ type: "string", enum: ["auto", "sample", "schema"], description: "With fromData: how to read it. auto (default) decides by the $schema, type or properties keywords." });
+      expect(schema.properties.readAs, name).toEqual({
+        type: "string",
+        enum: ["auto", "sample", "schema"],
+        description:
+          "With fromData: how to read it. auto (default) decides by the $schema, type or properties keywords."
+      });
     }
   });
 
   it("takes target 'identity' on set_properties edits", () => {
-    const edits = schemaOf("set_properties").properties.edits as unknown as { items: { properties: { target: { enum: string[]; description: string } } } };
+    const edits = schemaOf("set_properties").properties.edits as unknown as {
+      items: { properties: { target: { enum: string[]; description: string } } };
+    };
     expect(edits.items.properties.target.enum).toEqual(["configuration", "rules", "identity"]);
     expect(edits.items.properties.target.description).toBe(
       "Optional alias: with 'rules', propertyPath is the bare rule key (the rules. prefix does the same); with 'identity' and the root id, propertyPath is id, version or schemaVersion of the form itself (not on the undo history; Undo all and end_session { undo: true } restore it)."
@@ -537,7 +812,10 @@ describe("the schema of the write tools", () => {
   it("keeps the refusals: an empty components list on add is bad-input, an empty one on replace empties the slot", async () => {
     const builder = agentBuilder();
     const refused = refusalOf(await builder.execute("add_components", { components: [] }));
-    expect(refused).toMatchObject({ code: "bad-input", details: { problems: [{ key: "components", expected: "at least one component entry" }] } });
+    expect(refused).toMatchObject({
+      code: "bad-input",
+      details: { problems: [{ key: "components", expected: "at least one component entry" }] }
+    });
     const emptied = okOf(await builder.execute("replace_form", { components: [], keep: ["submit"] }));
     expect(emptied).toMatchObject({ ids: [], kept: ["submit"] });
     expect(contentIds(builder)).toEqual(["submit"]);

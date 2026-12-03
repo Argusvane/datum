@@ -63,9 +63,11 @@ export function createForm(lit: Lit) {
       <div class="alert-message">
         ${state.title !== undefined ? headingAt(lit, state.headingLevel, { className: "datum-ns-alert-title" }, html`${kindWord}<strong>${state.title}</strong>`) : nothing}
         ${state.message !== undefined ? html`<p>${state.title !== undefined ? nothing : kindWord}${state.message}</p>` : nothing}
-        ${state.details.length > 0
-          ? html`<dl class="datum-ns-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
-          : nothing}
+        ${
+          state.details.length > 0
+            ? html`<dl class="datum-ns-details">${state.details.map((detail) => html`<div><dt>${detail.label}</dt><dd>${detail.value}</dd></div>`)}</dl>`
+            : nothing
+        }
       </div>`;
     return state.echo
       ? html`<div class="alert-block datum-ns-notice-block" aria-hidden="true">${body}</div>`
@@ -82,7 +84,9 @@ export function createForm(lit: Lit) {
   };
 
   /** The language links (the library's ribbon header has an EN / FR link): the current language as text, the others as links. */
-  const languageSwitcher = (state: LanguageSwitcherState): TemplateResult => html`<nav class="datum-ns-languages" aria-label=${state.label} data-chrome-part="language-switcher">
+  const languageSwitcher = (
+    state: LanguageSwitcherState
+  ): TemplateResult => html`<nav class="datum-ns-languages" aria-label=${state.label} data-chrome-part="language-switcher">
     <ul>
       ${state.locales.map((entry) =>
         entry.code === state.current
@@ -105,16 +109,22 @@ export function createForm(lit: Lit) {
   const page: NonNullable<LiveBinding["page"]> = {
     heading: (p: PageState): TemplateResult =>
       html`${p.progress !== undefined && p.progress !== "" ? html`<span class="datum-ns-caption" data-journey-progress>${p.progress}<span class="sr-only">: </span></span>` : nothing}${
-        p.title !== "" ? headingAt(lit, p.headingLevel, { id: p.headingId, focusable: true, journey: true }, p.title) : nothing
+        p.title !== ""
+          ? headingAt(lit, p.headingLevel, { id: p.headingId, focusable: true, journey: true }, p.title)
+          : nothing
       }${p.description !== undefined && p.description !== "" ? html`<p>${p.description}</p>` : nothing}${p.redirected === true ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     // Busy is aria-disabled, never disabled: the button keeps the focus it was pressed with. The last page's button is the library's green submit.
     actions: (p: PageState): TemplateResult => html`<div class="datum-ns-actions">
-        ${p.next !== undefined
-          ? html`<button type="button" class=${p.final ? "btn btn-success" : "btn btn-default"} data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button>`
-          : nothing}
-        ${p.back !== undefined
-          ? html`<button type="button" class="btn btn-clear" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button>`
-          : nothing}
+        ${
+          p.next !== undefined
+            ? html`<button type="button" class=${p.final ? "btn btn-success" : "btn btn-default"} data-journey-continue aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.next?.()}>${p.nextLabel}</button>`
+            : nothing
+        }
+        ${
+          p.back !== undefined
+            ? html`<button type="button" class="btn btn-clear" data-journey-back aria-disabled=${p.busy ? "true" : "false"} @click=${() => p.back?.()}>${p.backLabel}</button>`
+            : nothing
+        }
       </div>
       ${p.checking !== undefined && p.checking !== "" ? html`<p role="status" aria-live="polite" data-journey-checking>${p.checking}</p>` : nothing}`
   };

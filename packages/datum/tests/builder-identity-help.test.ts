@@ -53,7 +53,8 @@ async function select(element: DatumFormBuilderElement, id: string): Promise<voi
   await until(() => inspector(element).querySelector<HTMLInputElement>('input[data-prop="id"]')?.value === id);
 }
 
-const note = (element: DatumFormBuilderElement, id: string): HTMLElement => inspector(element).querySelector<HTMLElement>(`#${id}`)!;
+const note = (element: DatumFormBuilderElement, id: string): HTMLElement =>
+  inspector(element).querySelector<HTMLElement>(`#${id}`)!;
 
 describe("ID and Saved as help", () => {
   it("opens the ID's note in place from its ?, and keeps it open through a repaint and a new selection", async () => {
@@ -68,7 +69,9 @@ describe("ID and Saved as help", () => {
     expect(toggle.title).toContain("If so, the Saved as line shows where.");
     expect(note(element, "prop-id-help").hidden).toBe(true);
     // The box reads the note as its description.
-    expect(inspector(element).querySelector('input[data-prop="id"]')!.getAttribute("aria-describedby")).toBe("prop-id-help");
+    expect(inspector(element).querySelector('input[data-prop="id"]')!.getAttribute("aria-describedby")).toBe(
+      "prop-id-help"
+    );
 
     toggle.click();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
@@ -104,14 +107,20 @@ describe("ID and Saved as help", () => {
       "Where this answer is stored in the submitted data. The path joins the keys of the containers above it that nest data, then its own Data key, or its ID when it has none. Submissions, exports and the Data workspace all use this path."
     );
     // The ID's note says the answer is not simply under the id here.
-    expect(note(element, "prop-id-help").textContent).toContain("unless it has a Data key or sits inside a container that nests data");
+    expect(note(element, "prop-id-help").textContent).toContain(
+      "unless it has a Data key or sits inside a container that nests data"
+    );
 
     const filter = inspector(element).querySelector<HTMLInputElement>("[data-property-filter]")!;
     type(filter, "saves");
     expect(inspector(element).querySelector<HTMLElement>("[data-saved-as]")!.hidden).toBe(false);
-    expect(inspector(element).querySelector('input[data-prop="id"]')!.closest<HTMLElement>(".property-row")!.hidden).toBe(true);
+    expect(
+      inspector(element).querySelector('input[data-prop="id"]')!.closest<HTMLElement>(".property-row")!.hidden
+    ).toBe(true);
     type(filter, "id");
-    expect(inspector(element).querySelector('input[data-prop="id"]')!.closest<HTMLElement>(".property-row")!.hidden).toBe(false);
+    expect(
+      inspector(element).querySelector('input[data-prop="id"]')!.closest<HTMLElement>(".property-row")!.hidden
+    ).toBe(false);
   });
 
   it("says what the container stores under its id, and draws the Saves to line even where the path is the id", async () => {
@@ -129,7 +138,9 @@ describe("ID and Saved as help", () => {
     expect(inspector(element).querySelector("[data-saved-as]")).not.toBeNull();
     inspectorElement(element).primary = false;
     await until(() => !inspector(element).querySelector("[data-saved-as]"));
-    expect(note(element, "prop-id-help").textContent).toContain("A layout stores no answers of its own: it shows the form's.");
+    expect(note(element, "prop-id-help").textContent).toContain(
+      "A layout stores no answers of its own: it shows the form's."
+    );
     inspectorElement(element).primary = true;
     await until(() => inspector(element).querySelector("[data-saved-as]"));
   });

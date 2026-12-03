@@ -8,7 +8,8 @@ import type { RenderComponentModel } from "../../render/core/component-model.js"
 import type { FieldKind } from "../../registry/kinds.js";
 import { isCalculated, isNestedCollection, unfillableStaticKind } from "./kinds.js";
 
-export type WhyNotWritable = "hidden" | "disabled" | "readonly" | "calculated" | "unfillable" | "group" | "presentation";
+export type WhyNotWritable =
+  "hidden" | "disabled" | "readonly" | "calculated" | "unfillable" | "group" | "presentation";
 export type UnfillableKind = "file" | "signature" | "button" | "static" | "nested-rows";
 
 export interface Writability {
@@ -83,7 +84,13 @@ export function writabilityOf(model: RenderComponentModel, kind: FieldKind, plac
  * A table is read-only only by its own model (its cells' state is judged per cell). `place` is
  * {@link writabilityOf}'s: an own field is judged by its state only on the page shown.
  */
-export function writabilityOfState(model: RenderComponentModel, kind: FieldKind, state: WritableState | undefined, cell?: WritableState, place?: WritabilityPlace): Writability {
+export function writabilityOfState(
+  model: RenderComponentModel,
+  kind: FieldKind,
+  state: WritableState | undefined,
+  cell?: WritableState,
+  place?: WritabilityPlace
+): Writability {
   const fixed = writabilityOf(model, kind, place);
   if (!fixed.writable && fixed.why !== "hidden" && fixed.why !== "disabled" && fixed.why !== "readonly") {
     return fixed;

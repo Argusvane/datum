@@ -18,14 +18,26 @@ export default function guard({ entryText, read, chunksOf, expect }) {
   const builder = entryText("datum-builder.js");
   const form = entryText("datum-form.js");
   for (const sentinel of [MODEL, UNKNOWN]) {
-    expect(builder.includes(sentinel), `datum-builder.js (with its core chunk) should carry the features model (${sentinel}); the shell and its element read it synchronously`);
-    expect(!form.includes(sentinel), `datum-form.js (with its core chunk) carries the builder's features model (${sentinel}); the renderer has its own list (form-features.ts)`);
+    expect(
+      builder.includes(sentinel),
+      `datum-builder.js (with its core chunk) should carry the features model (${sentinel}); the shell and its element read it synchronously`
+    );
+    expect(
+      !form.includes(sentinel),
+      `datum-form.js (with its core chunk) carries the builder's features model (${sentinel}); the renderer has its own list (form-features.ts)`
+    );
     for (const name of chunksOf("datum-form")) {
       expect(!read(name).includes(sentinel), `${name} carries the builder's features model (${sentinel})`);
     }
     // Eager: a lazy chunk holding it would make the first parse wait on a fetch, or load twice.
     const lazy = chunksOf("datum-builder").filter((name) => name.endsWith(".js") && read(name).includes(sentinel));
-    expect(lazy.length === 0, `a datum-builder-*.js chunk carries the features model (${sentinel}): ${lazy.join(", ")}; it must stay in the entry`);
-    expect(read("datum-builder.iife.js").includes(sentinel), `datum-builder.iife.js should carry the features model (${sentinel}) inline`);
+    expect(
+      lazy.length === 0,
+      `a datum-builder-*.js chunk carries the features model (${sentinel}): ${lazy.join(", ")}; it must stay in the entry`
+    );
+    expect(
+      read("datum-builder.iife.js").includes(sentinel),
+      `datum-builder.iife.js should carry the features model (${sentinel}) inline`
+    );
   }
 }

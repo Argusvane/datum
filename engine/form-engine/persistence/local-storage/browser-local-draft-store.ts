@@ -10,7 +10,9 @@ export interface StorageLike {
 export class ReservedDraftKeyError extends Error {
   public readonly code = "draft.reservedKey";
   constructor(public readonly draftId: string) {
-    super(`The draft key ${JSON.stringify(draftId)} is reserved: keys starting with "__" belong to the store (its index).`);
+    super(
+      `The draft key ${JSON.stringify(draftId)} is reserved: keys starting with "__" belong to the store (its index).`
+    );
     this.name = "ReservedDraftKeyError";
   }
 }
@@ -62,9 +64,7 @@ export class BrowserLocalDraftStore implements DraftStore {
     const ids = JSON.parse(indexPayload) as string[];
     const drafts = await Promise.all(ids.map(async (id) => this.load(id)));
 
-    return drafts
-      .map(summaryOf)
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+    return drafts.map(summaryOf).sort((a, b) => b.updatedAt - a.updatedAt);
   }
 
   public async delete(id: string): Promise<void> {

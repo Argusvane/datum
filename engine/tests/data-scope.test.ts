@@ -69,7 +69,12 @@ describe("data scopes", () => {
       children: {
         content: [
           { id: "a", type: "text", configuration: {} },
-          { id: "b", type: "fieldset", configuration: {}, children: { content: [{ id: "c", type: "text", configuration: {} }] } }
+          {
+            id: "b",
+            type: "fieldset",
+            configuration: {},
+            children: { content: [{ id: "c", type: "text", configuration: {} }] }
+          }
         ]
       }
     };
@@ -168,7 +173,17 @@ describe("buildRowCollections", () => {
                   id: "box",
                   type: "container",
                   configuration: {},
-                  children: { content: [{ id: "lines", type: "dataGrid", configuration: {}, collection: { collectionPath: "lines" }, children: { content: [{ id: "item", type: "text", configuration: {} }] } }] }
+                  children: {
+                    content: [
+                      {
+                        id: "lines",
+                        type: "dataGrid",
+                        configuration: {},
+                        collection: { collectionPath: "lines" },
+                        children: { content: [{ id: "item", type: "text", configuration: {} }] }
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -176,6 +191,11 @@ describe("buildRowCollections", () => {
         ]
       }
     };
-    expect(Object.fromEntries(buildRowCollections(root))).toEqual({ ref: "orders", box: "orders", lines: "orders", item: "lines" });
+    expect(Object.fromEntries(buildRowCollections(root))).toEqual({
+      ref: "orders",
+      box: "orders",
+      lines: "orders",
+      item: "lines"
+    });
   });
 });

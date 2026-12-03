@@ -63,5 +63,7 @@ export function rowNeedsWrites(row: EndpointRow): boolean {
   if (row.manual !== undefined) {
     return false;
   }
-  return row.requests.some((request) => request.kind === "submit" || (request.kind === "raw" && request.route === "submit"));
+  return row.requests.some(
+    (request) => request.kind === "submit" || (request.kind === "raw" && request.route === "submit")
+  );
 }

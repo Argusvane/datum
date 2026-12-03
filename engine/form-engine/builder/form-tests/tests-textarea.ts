@@ -128,7 +128,11 @@ function isBodyLine(line: string): boolean {
  * starts a test (`test "name"`) is never indented. The result is a replacement of
  * `[from, to)` by `insert`, and where the caret lands after it (the end of the new statement).
  */
-export function statementInsertion(text: string, caret: number, statement: string): { from: number; to: number; insert: string; caret: number } {
+export function statementInsertion(
+  text: string,
+  caret: number,
+  statement: string
+): { from: number; to: number; insert: string; caret: number } {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const at = Math.max(0, Math.min(caret, text.length));
   const lineStart = text.lastIndexOf("\n", at - 1) + 1;
@@ -314,7 +318,10 @@ export const mountTestsTextarea: MountTestsEditor = (parent, options) => {
       const mark = marks.get(line);
       if (mark !== undefined) {
         cell.setAttribute("data-status", mark.status);
-        cell.title = mark.message !== undefined && mark.message !== "" ? mark.message : builderText(MARK_KEYS[mark.status], undefined, words);
+        cell.title =
+          mark.message !== undefined && mark.message !== ""
+            ? mark.message
+            : builderText(MARK_KEYS[mark.status], undefined, words);
         if (mark.shown === true) {
           // The step Show me has on the canvas, drawn besides its status. The
           // gutter is hidden from assistive technology: the panel's live region names the line.
@@ -337,7 +344,9 @@ export const mountTestsTextarea: MountTestsEditor = (parent, options) => {
   };
 
   const describe = (): void => {
-    problemsNote.textContent = problems.map((problem) => builderText("tests.box.problem", { line: problem.line, message: problem.message }, words)).join(" ");
+    problemsNote.textContent = problems
+      .map((problem) => builderText("tests.box.problem", { line: problem.line, message: problem.message }, words))
+      .join(" ");
     if (problems.length > 0) {
       textarea.setAttribute("aria-describedby", problemsId);
     } else {
@@ -399,7 +408,10 @@ export const mountTestsTextarea: MountTestsEditor = (parent, options) => {
       drawGutter();
     },
     insertLine(statement: string, insertOptions?: TestsInsertLineOptions) {
-      const at = insertOptions?.afterLine !== undefined ? lineEndOffset(textarea.value, insertOptions.afterLine) : textarea.selectionStart;
+      const at =
+        insertOptions?.afterLine !== undefined
+          ? lineEndOffset(textarea.value, insertOptions.afterLine)
+          : textarea.selectionStart;
       const edit = statementInsertion(textarea.value, at, statement);
       textarea.setRangeText(edit.insert, edit.from, edit.to, "end");
       textarea.setSelectionRange(edit.caret, edit.caret);

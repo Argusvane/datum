@@ -22,10 +22,20 @@ import type { RenderFormPdfOptions } from "../pdf/pdf-service.js";
 import { defaultIconSet, renderIcon, type IconSet } from "../icons/icon-set.js";
 import type { DatumIconName } from "../icons/icon-names.js";
 import type { PdfUnknownComponentPolicy } from "../pdf/pdf-abi.js";
-import type { PdfFontProvider, PdfImageResolver, PdfRenderProvider, PdfSigner, PdfTemplateResolver } from "../pdf/pdf-provider.js";
+import type {
+  PdfFontProvider,
+  PdfImageResolver,
+  PdfRenderProvider,
+  PdfSigner,
+  PdfTemplateResolver
+} from "../pdf/pdf-provider.js";
 import type { PdfSignatureOptions } from "./form-renderer-element.js";
 import type { PdfThemeDefinition, PdfThemeSource } from "../pdf/pdf-theme.js";
-import { resolveJourneySelection, type JourneyConfiguration, type JourneyHostChoice } from "../../core/schema/journey.js";
+import {
+  resolveJourneySelection,
+  type JourneyConfiguration,
+  type JourneyHostChoice
+} from "../../core/schema/journey.js";
 import { parseFormFeatures, type FormFeature } from "./form-features.js";
 import { escapeHtml } from "../core/escape-html.js";
 import { printRenditionsOf } from "../../core/schema/print.js";
@@ -263,7 +273,10 @@ export class DatumFormHostElement extends HTMLElementBase {
         }
       }
     };
-    name("[data-validate]", text("validateLabel"), { selector: '[part="validate-label"]', text: text("validateLabel") });
+    name("[data-validate]", text("validateLabel"), {
+      selector: '[part="validate-label"]',
+      text: text("validateLabel")
+    });
     name("[data-print]", text("printLabel"), { selector: '[part="print-label"]', text: text("printLabel") });
     const menu = this.root.querySelector<HTMLElement>("[data-print-menu]");
     if (menu) {
@@ -283,12 +296,11 @@ export class DatumFormHostElement extends HTMLElementBase {
   /** The form texts in the form's current locale, with the page's catalog, the form's translations and the binding's pack. */
   private toolbarText(): ReturnType<typeof createFormTextResolver> {
     const runtime = this.runtimeRef;
-    return createFormTextResolver(
-      runtime?.state?.().locale ?? "en",
-      this.textsValue,
-      undefined,
-      { translations: runtime?.translations?.(), catalog: runtime?.translationCatalog?.(), pack: this.bindingPack() }
-    );
+    return createFormTextResolver(runtime?.state?.().locale ?? "en", this.textsValue, undefined, {
+      translations: runtime?.translations?.(),
+      catalog: runtime?.translationCatalog?.(),
+      pack: this.bindingPack()
+    });
   }
 
   public set runtime(value: DatumFormHostRuntime | undefined) {
@@ -330,8 +342,10 @@ export class DatumFormHostElement extends HTMLElementBase {
    * without `journeys`. The `features` attribute.
    */
   public set features(value: string | string[] | undefined) {
-    this.featuresValue = value === undefined || value === null ? undefined : Array.isArray(value) ? value.join(" ") : value;
-    this.featureSet = this.featuresValue === undefined ? undefined : new Set(parseFormFeatures(this.featuresValue).features);
+    this.featuresValue =
+      value === undefined || value === null ? undefined : Array.isArray(value) ? value.join(" ") : value;
+    this.featureSet =
+      this.featuresValue === undefined ? undefined : new Set(parseFormFeatures(this.featuresValue).features);
     this.warnedJourneysLeftOut = false;
     this.forwardFeatures();
     this.applyFeatureControls();
@@ -372,7 +386,9 @@ export class DatumFormHostElement extends HTMLElementBase {
     wrap.hidden = !allowed;
     const offered = allowed && this.rendererEl ? this.rendererEl.printRenditions.offered : [];
     const renditions = offered.length > 1 ? offered : [];
-    const same = renditions.length === this.printMenuRenditions.length && renditions.every((rendition, index) => rendition === this.printMenuRenditions[index]);
+    const same =
+      renditions.length === this.printMenuRenditions.length &&
+      renditions.every((rendition, index) => rendition === this.printMenuRenditions[index]);
     if (same) {
       return;
     }
@@ -579,7 +595,9 @@ export class DatumFormHostElement extends HTMLElementBase {
       // and the one warning is the renderer's when the runtime runs a journey (it says so itself).
       if (this.journeyValue !== undefined && !this.warnedJourneysLeftOut && runtime.journeyView?.() === undefined) {
         this.warnedJourneysLeftOut = true;
-        console.warn(`[${DATUM_FORM_HOST_TAG}] Ignoring the journey setting: the features list does not include "journeys".`);
+        console.warn(
+          `[${DATUM_FORM_HOST_TAG}] Ignoring the journey setting: the features list does not include "journeys".`
+        );
       }
       return;
     }
@@ -588,7 +606,9 @@ export class DatumFormHostElement extends HTMLElementBase {
       this.warnedJourneyId = opening.unknownJourneyId;
       console.warn(
         `[${DATUM_FORM_HOST_TAG}] The form has no journey "${opening.unknownJourneyId}": ${
-          opening.selection.kind === "journey" ? `opening its journey "${opening.selection.journeyId}" instead` : "opening the whole form instead"
+          opening.selection.kind === "journey"
+            ? `opening its journey "${opening.selection.journeyId}" instead`
+            : "opening the whole form instead"
         }.`
       );
     }
@@ -956,13 +976,14 @@ export class DatumFormHostElement extends HTMLElementBase {
       ...(automatic ? [`<option value="">${escapeHtml(this.toolbarText()("pdfLayoutAutomatic"))}</option>`] : []),
       ...layouts.map((layout) => `<option value="${escapeHtml(layout.id)}">${escapeHtml(layout.label)}</option>`)
     ].join("");
-    const offered = (value: string): boolean => (value === "" ? automatic : layouts.some((layout) => layout.id === value));
+    const offered = (value: string): boolean =>
+      value === "" ? automatic : layouts.some((layout) => layout.id === value);
     const picked = this.pdfLayoutPicked;
     if (picked !== undefined && offered(picked)) {
       select.value = picked;
     } else {
       this.pdfLayoutPicked = undefined;
-      select.value = automatic ? "" : (layouts.find((layout) => layout.isDefault) ?? layouts[0])?.id ?? "";
+      select.value = automatic ? "" : ((layouts.find((layout) => layout.isDefault) ?? layouts[0])?.id ?? "");
     }
     select.hidden = layouts.length < 2;
   }
@@ -983,7 +1004,9 @@ export class DatumFormHostElement extends HTMLElementBase {
     button?.setAttribute("aria-busy", "true");
     try {
       const layoutId = this.selectedPdfLayoutId;
-      await this.rendererEl.downloadPdf(options.layoutId === undefined && layoutId !== undefined ? { ...options, layoutId } : options);
+      await this.rendererEl.downloadPdf(
+        options.layoutId === undefined && layoutId !== undefined ? { ...options, layoutId } : options
+      );
     } finally {
       this.pdfBusy = false;
       button?.removeAttribute("aria-busy");
@@ -1073,11 +1096,15 @@ export class DatumFormHostElement extends HTMLElementBase {
     });
     this.refreshPdfControls();
     this.refreshPrintControls();
-    this.root.querySelector<HTMLElement>("[data-print-wrap]")?.addEventListener("keydown", (event) => this.onPrintKeydown(event));
+    this.root
+      .querySelector<HTMLElement>("[data-print-wrap]")
+      ?.addEventListener("keydown", (event) => this.onPrintKeydown(event));
 
     this.root.addEventListener("click", (event) => {
       // Resolved up to the button: the click usually lands on its icon or label.
-      const target = (event.target as Element | null)?.closest?.<HTMLElement>("[data-validate], [data-print], [data-print-rendition], [data-pdf]");
+      const target = (event.target as Element | null)?.closest?.<HTMLElement>(
+        "[data-validate], [data-print], [data-print-rendition], [data-pdf]"
+      );
       if (!target) {
         return;
       }

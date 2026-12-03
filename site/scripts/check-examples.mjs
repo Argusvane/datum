@@ -14,7 +14,10 @@ import { fileURLToPath } from "node:url";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
-const take = (flag) => { const at = args.indexOf(flag); return at < 0 ? undefined : args.splice(at, 2)[1]; };
+const take = (flag) => {
+  const at = args.indexOf(flag);
+  return at < 0 ? undefined : args.splice(at, 2)[1];
+};
 const base = take("--base") ?? "http://localhost:5173/docs/";
 const shots = take("--shots");
 // --clips <dir> writes one picture per example (options, code, result and log), for a visual check;
@@ -28,7 +31,9 @@ const chromePath = process.env.CHROME ?? "/Applications/Google Chrome.app/Conten
 const suffix = args.includes("--html") ? ".html" : "";
 const all = args.includes("--all");
 const pages = all
-  ? readdirSync(join(site, "docs")).filter((name) => name.endsWith(".md") && readFileSync(join(site, "docs", name), "utf8").includes("<LiveExample")).map((name) => name.replace(/\.md$/, ""))
+  ? readdirSync(join(site, "docs"))
+      .filter((name) => name.endsWith(".md") && readFileSync(join(site, "docs", name), "utf8").includes("<LiveExample"))
+      .map((name) => name.replace(/\.md$/, ""))
   : args.filter((arg) => !arg.startsWith("--"));
 if (pages.length === 0) {
   console.error("check-examples: name the pages to check, or pass --all.");
@@ -77,14 +82,26 @@ const probe = `(async () => {
 
 const profile = mkdtempSync(join(tmpdir(), "datum-examples-"));
 const port = 9400 + Math.floor(Math.random() * 500);
-const chrome = spawn(chromePath, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--window-size=1280,900", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(
+  chromePath,
+  [
+    "--headless=new",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profile}`,
+    "--window-size=1280,900",
+    "about:blank"
+  ],
+  { stdio: "ignore" }
+);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 try {
   let target;
   for (let i = 0; i < 60 && !target; i++) {
     await sleep(200);
-    target = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" }).then((r) => r.json()).catch(() => undefined);
+    target = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })
+      .then((r) => r.json())
+      .catch(() => undefined);
   }
   if (!target) throw new Error(`Chrome did not start (${chromePath}); set CHROME to its path.`);
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -94,14 +111,27 @@ try {
   let exceptions = [];
   ws.onmessage = (m) => {
     const data = JSON.parse(m.data);
-    if (data.id && waiting.has(data.id)) { waiting.get(data.id)(data); waiting.delete(data.id); }
-    if (data.method === "Runtime.exceptionThrown") exceptions.push(String(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text).slice(0, 300));
+    if (data.id && waiting.has(data.id)) {
+      waiting.get(data.id)(data);
+      waiting.delete(data.id);
+    }
+    if (data.method === "Runtime.exceptionThrown")
+      exceptions.push(
+        String(data.params.exceptionDetails.exception?.description ?? data.params.exceptionDetails.text).slice(0, 300)
+      );
   };
-  const send = (method, params = {}) => new Promise((r) => { const n = ++id; waiting.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const send = (method, params = {}) =>
+    new Promise((r) => {
+      const n = ++id;
+      waiting.set(n, r);
+      ws.send(JSON.stringify({ id: n, method, params }));
+    });
   await send("Runtime.enable");
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `try { localStorage.setItem("vitepress-theme-appearance", ${JSON.stringify(dark ? "dark" : "light")}); } catch {}` });
+  await send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `try { localStorage.setItem("vitepress-theme-appearance", ${JSON.stringify(dark ? "dark" : "light")}); } catch {}`
+  });
   if (shots) mkdirSync(shots, { recursive: true });
   if (clips) mkdirSync(clips, { recursive: true });
   for (const page of pages) {
@@ -119,11 +149,17 @@ try {
       const problems = [...result.problems, ...exceptions.map((text) => `page exception: ${text}`)];
       if (result.overflow) problems.push("the page scrolls sideways");
       if (clips && result.clip) {
-        const png = await send("Page.captureScreenshot", { captureBeyondViewport: true, clip: { ...result.clip, scale } });
-        if (png.result?.data) writeFileSync(join(clips, `${page}-${index + 1}.png`), Buffer.from(png.result.data, "base64"));
+        const png = await send("Page.captureScreenshot", {
+          captureBeyondViewport: true,
+          clip: { ...result.clip, scale }
+        });
+        if (png.result?.data)
+          writeFileSync(join(clips, `${page}-${index + 1}.png`), Buffer.from(png.result.data, "base64"));
       }
       if (problems.length > 0) failed += 1;
-      console.log(`${problems.length > 0 ? "✗" : "✓"} ${page}: ${result.title}  [${(result.elements ?? []).join(", ")}] ${result.height ?? ""}`);
+      console.log(
+        `${problems.length > 0 ? "✗" : "✓"} ${page}: ${result.title}  [${(result.elements ?? []).join(", ")}] ${result.height ?? ""}`
+      );
       for (const problem of problems) console.log(`    ${problem}`);
       if (args.includes("--code")) console.log(result.code);
       if (args.includes("--log")) for (const line of result.log) console.log(`    · ${line}`);

@@ -25,7 +25,14 @@ function readText(path: string, what: string): string {
     return readFileSync(path, "utf8");
   } catch (error) {
     const code = (error as { code?: unknown }).code;
-    const why = code === "ENOENT" ? "no such file" : code === "EISDIR" ? "it is a folder" : error instanceof Error ? error.message : String(error);
+    const why =
+      code === "ENOENT"
+        ? "no such file"
+        : code === "EISDIR"
+          ? "it is a folder"
+          : error instanceof Error
+            ? error.message
+            : String(error);
     throw new InputError(`cannot read the ${what} ${path}: ${why}`);
   }
 }
@@ -55,7 +62,9 @@ export function loadDefinitionFile(path: string): FormTestsInput {
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new InputError(`the definition ${path} is not JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw new InputError(
+      `the definition ${path} is not JSON: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
   if (!isRecord(parsed)) {
     throw new InputError(`the definition ${path} is not a form definition: it is not a JSON object`);

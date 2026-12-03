@@ -17,8 +17,17 @@ const ONLY = { hiddenRequiredBehavior: "required" };
 const BOTH = { hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" };
 const HIDE = { visibleWhen: 'gate = "show"' };
 
-const text = (id: string, configuration: Record<string, unknown>, extra: Partial<ComponentNode> = {}): ComponentNode => ({ id, type: "text", configuration, ...extra });
-const box = (type: string, configuration: Record<string, unknown>, child: ComponentNode, extra: Partial<ComponentNode> = {}): ComponentNode => ({
+const text = (
+  id: string,
+  configuration: Record<string, unknown>,
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({ id, type: "text", configuration, ...extra });
+const box = (
+  type: string,
+  configuration: Record<string, unknown>,
+  child: ComponentNode,
+  extra: Partial<ComponentNode> = {}
+): ComponentNode => ({
   id: "box",
   type,
   configuration,
@@ -31,14 +40,28 @@ const CASES: Array<[string, (optIns: Record<string, unknown>) => ComponentNode]>
   ["hidden: true", (optIns) => text("f", { hidden: true, required: true, ...optIns })],
   ["a visibleWhen that does not hold", (optIns) => text("f", { required: true, ...optIns }, { rules: HIDE })],
   ["inside a hidden fieldset", (optIns) => box("fieldset", { hidden: true }, text("f", { required: true, ...optIns }))],
-  ["inside a rule-hidden container", (optIns) => box("container", {}, text("f", { required: true, ...optIns }), { rules: HIDE })],
-  ["a requiredWhen that holds, hidden: true", (optIns) => text("f", { hidden: true, ...optIns }, { rules: { requiredWhen: "true" } })]
+  [
+    "inside a rule-hidden container",
+    (optIns) => box("container", {}, text("f", { required: true, ...optIns }), { rules: HIDE })
+  ],
+  [
+    "a requiredWhen that holds, hidden: true",
+    (optIns) => text("f", { hidden: true, ...optIns }, { rules: { requiredWhen: "true" } })
+  ]
 ];
 
-const ENVELOPE = { form: { id: "p", version: "1" }, client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" } };
+const ENVELOPE = {
+  form: { id: "p", version: "1" },
+  client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
+};
 
 function runtimeOver(node: ComponentNode, journey: boolean, gate = "no"): FormRuntime {
-  const root: ComponentNode = { id: "form", type: "form", configuration: {}, children: { content: [text("gate", {}), node] } };
+  const root: ComponentNode = {
+    id: "form",
+    type: "form",
+    configuration: {},
+    children: { content: [text("gate", {}), node] }
+  };
   const definition = {
     id: "p",
     version: "1",
@@ -48,7 +71,10 @@ function runtimeOver(node: ComponentNode, journey: boolean, gate = "no"): FormRu
   } as FormDefinition;
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  const runtime = new FormRuntime(definition, { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)]) });
+  const runtime = new FormRuntime(definition, {
+    submissionModes: modes,
+    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(root)])
+  });
   runtime.setValue("gate", gate);
   return runtime;
 }

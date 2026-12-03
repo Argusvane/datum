@@ -7,8 +7,16 @@
 import { describe, expect, it } from "vitest";
 
 import { BuilderController } from "../form-engine/builder/controller/builder-controller.js";
-import { createPdfTemplateDesigner, staleValueMapEntries } from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
-import { buildInspectorModel, valueMapWith, valueMapWithout, type InspectorField } from "../form-engine/builder/property-editor/inspector-model.js";
+import {
+  createPdfTemplateDesigner,
+  staleValueMapEntries
+} from "../form-engine/builder/pdf-designer/pdf-template-designer.js";
+import {
+  buildInspectorModel,
+  valueMapWith,
+  valueMapWithout,
+  type InspectorField
+} from "../form-engine/builder/property-editor/inspector-model.js";
 import type { PdfTemplateLayout } from "../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import type { PdfTemplateInfo } from "../form-engine/render/pdf/pdf-abi.js";
@@ -19,10 +27,25 @@ const FORM: ComponentNode = {
   configuration: { title: "Claim" },
   children: {
     content: [
-      { id: "change", type: "radio", configuration: { label: "Change", options: [{ value: "improved", label: "Improved" }, { value: "unchanged", label: "Unchanged" }, { value: "worsened", label: "Worsened" }] } },
+      {
+        id: "change",
+        type: "radio",
+        configuration: {
+          label: "Change",
+          options: [
+            { value: "improved", label: "Improved" },
+            { value: "unchanged", label: "Unchanged" },
+            { value: "worsened", label: "Worsened" }
+          ]
+        }
+      },
       { id: "working", type: "checkbox", configuration: { label: "Working" } },
       { id: "name", type: "text", configuration: { label: "Name" } },
-      { id: "province", type: "select", configuration: { label: "Province", data: { sourceId: "provinces" }, options: [{ value: "ON" }] } },
+      {
+        id: "province",
+        type: "select",
+        configuration: { label: "Province", data: { sourceId: "provinces" }, options: [{ value: "ON" }] }
+      },
       { id: "yesno", type: "radio", configuration: { label: "Fit", options: [{ value: "1" }, { value: "2" }] } }
     ]
   }
@@ -32,17 +55,62 @@ const INSPECTION: PdfTemplateInfo = {
   pageCount: 1,
   pages: [{ index: 1, width: 612, height: 792 }],
   fields: [
-    { name: "Since", kind: "radio", page: 1, rect: { x: 10, y: 600, width: 12, height: 12 }, options: ["1", "2", "3"], readOnly: false, required: false },
-    { name: "Fit", kind: "radio", page: 1, rect: { x: 10, y: 560, width: 12, height: 12 }, options: ["1", "2"], readOnly: false, required: false },
-    { name: "Prov", kind: "dropdown", page: 1, rect: { x: 10, y: 520, width: 80, height: 14 }, options: ["On", "Qc"], readOnly: false, required: false },
-    { name: "Agree", kind: "checkbox", page: 1, rect: { x: 10, y: 480, width: 12, height: 12 }, exportValues: ["Yes"], readOnly: false, required: false },
-    { name: "Full Name", kind: "text", page: 1, rect: { x: 10, y: 440, width: 200, height: 14 }, readOnly: false, required: false }
+    {
+      name: "Since",
+      kind: "radio",
+      page: 1,
+      rect: { x: 10, y: 600, width: 12, height: 12 },
+      options: ["1", "2", "3"],
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Fit",
+      kind: "radio",
+      page: 1,
+      rect: { x: 10, y: 560, width: 12, height: 12 },
+      options: ["1", "2"],
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Prov",
+      kind: "dropdown",
+      page: 1,
+      rect: { x: 10, y: 520, width: 80, height: 14 },
+      options: ["On", "Qc"],
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Agree",
+      kind: "checkbox",
+      page: 1,
+      rect: { x: 10, y: 480, width: 12, height: 12 },
+      exportValues: ["Yes"],
+      readOnly: false,
+      required: false
+    },
+    {
+      name: "Full Name",
+      kind: "text",
+      page: 1,
+      rect: { x: 10, y: 440, width: 200, height: 14 },
+      readOnly: false,
+      required: false
+    }
   ],
   hasXfa: false,
   encrypted: false
 };
 
-const TEMPLATE = { storage: "url", name: "paper.pdf", type: "application/pdf", size: 3072, ref: "/templates/paper.pdf" };
+const TEMPLATE = {
+  storage: "url",
+  name: "paper.pdf",
+  type: "application/pdf",
+  size: 3072,
+  ref: "/templates/paper.pdf"
+};
 
 function open(fields: PdfTemplateLayout["fields"] = []) {
   const designer = createPdfTemplateDesigner({
@@ -55,10 +123,19 @@ function open(fields: PdfTemplateLayout["fields"] = []) {
   controller.setOptions({ ...designer.builderOptions, notes: designer.notesFor, problems: designer.problemsFor });
   const current = () => designer.layoutFrom(controller.snapshot());
   const valuesField = (pdfField: string): InspectorField | undefined =>
-    controller.inspectorModel(designer.widgetIdFor(pdfField)!)!.sections.flatMap((section) => section.fields).find((field) => field.propertyPath === "values");
-  const sectionIds = (pdfField: string): string[] => controller.inspectorModel(designer.widgetIdFor(pdfField)!)!.sections.map((section) => section.id);
+    controller
+      .inspectorModel(designer.widgetIdFor(pdfField)!)!
+      .sections.flatMap((section) => section.fields)
+      .find((field) => field.propertyPath === "values");
+  const sectionIds = (pdfField: string): string[] =>
+    controller.inspectorModel(designer.widgetIdFor(pdfField)!)!.sections.map((section) => section.id);
   const noteMessages = (pdfField: string): string[] =>
-    designer.notesFor(controller.snapshot().children!.widgets!.find((node) => node.id === designer.widgetIdFor(pdfField))!, controller.snapshot(), designer.widgetIdFor(pdfField)!)
+    designer
+      .notesFor(
+        controller.snapshot().children!.widgets!.find((node) => node.id === designer.widgetIdFor(pdfField))!,
+        controller.snapshot(),
+        designer.widgetIdFor(pdfField)!
+      )
       .filter((note) => note.target === "values")
       .map((note) => note.message);
   return { designer, controller, current, valuesField, sectionIds, noteMessages };
@@ -86,7 +163,11 @@ describe("the Values section of a template widget", () => {
       { value: "2", label: "2" },
       { value: "3", label: "3" }
     ]);
-    expect(field.valueMap).toMatchObject({ sameLabel: "Same value", byOrderLabel: "Match by order", byOrder: { improved: "1", unchanged: "2", worsened: "3" } });
+    expect(field.valueMap).toMatchObject({
+      sameLabel: "Same value",
+      byOrderLabel: "Match by order",
+      byOrder: { improved: "1", unchanged: "2", worsened: "3" }
+    });
   });
 
   it("offers a Yes and a No row, keyed true and false, for a checkbox component feeding a radio group", () => {
@@ -120,10 +201,16 @@ describe("the Values section of a template widget", () => {
     expect(unmapped.valuesField("Since")).toBeUndefined();
 
     // A text box has no options of its own; one named by a data source has none to list at design time.
-    expect(open([{ pdfField: "Since", source: { kind: "component", componentId: "name" } }]).valuesField("Since")).toBeUndefined();
-    expect(open([{ pdfField: "Since", source: { kind: "component", componentId: "province" } }]).valuesField("Since")).toBeUndefined();
+    expect(
+      open([{ pdfField: "Since", source: { kind: "component", componentId: "name" } }]).valuesField("Since")
+    ).toBeUndefined();
+    expect(
+      open([{ pdfField: "Since", source: { kind: "component", componentId: "province" } }]).valuesField("Since")
+    ).toBeUndefined();
     // A component the form lacks.
-    expect(open([{ pdfField: "Since", source: { kind: "component", componentId: "ghost" } }]).valuesField("Since")).toBeUndefined();
+    expect(
+      open([{ pdfField: "Since", source: { kind: "component", componentId: "ghost" } }]).valuesField("Since")
+    ).toBeUndefined();
   });
 
   it("appears and goes as the source is chosen", () => {
@@ -147,7 +234,8 @@ describe("the Values section of a template widget", () => {
   it("writes the map through the edit path: a row set, another, one back to Same value, all back; empty leaves no values key", () => {
     const { controller, current, valuesField } = open([since()]);
     const id = "widget_since";
-    const edit = (key: string, target: string) => controller.setProperty(id, "values", valueMapWith(controller.getProperty(id, "values"), key, target));
+    const edit = (key: string, target: string) =>
+      controller.setProperty(id, "values", valueMapWith(controller.getProperty(id, "values"), key, target));
 
     edit("improved", "1");
     expect(current().fields[0]).toEqual(since({ values: { improved: "1" } }));
@@ -203,7 +291,11 @@ describe("the Values section of a template widget", () => {
     expect(valuesField("Since")).toBeUndefined();
     expect(current().fields[0]).toEqual(since({ source: { kind: "literal", value: "x" }, checkedValue: "1" }));
     // Every other kind of source drops it too; back on the component it is there again.
-    for (const source of [{ kind: "path", path: "change" }, { kind: "expression", expression: "change" }, { kind: "template", text: "{{change}}" }] as const) {
+    for (const source of [
+      { kind: "path", path: "change" },
+      { kind: "expression", expression: "change" },
+      { kind: "template", text: "{{change}}" }
+    ] as const) {
       controller.setProperty("widget_since", "source", source);
       expect(current().fields[0]).not.toHaveProperty("values");
     }
@@ -212,10 +304,17 @@ describe("the Values section of a template widget", () => {
   });
 
   it("drops a stored map for a PDF field that is not a radio group, dropdown or list", () => {
-    const text = open([{ pdfField: "Full Name", source: { kind: "component", componentId: "name" }, values: { a: "b" } }]);
-    expect(text.current().fields[0]).toEqual({ pdfField: "Full Name", source: { kind: "component", componentId: "name" } });
+    const text = open([
+      { pdfField: "Full Name", source: { kind: "component", componentId: "name" }, values: { a: "b" } }
+    ]);
+    expect(text.current().fields[0]).toEqual({
+      pdfField: "Full Name",
+      source: { kind: "component", componentId: "name" }
+    });
     // A component whose options a data source supplies has no rows to draw, but its hand-written map is kept.
-    const province = open([{ pdfField: "Prov", source: { kind: "component", componentId: "province" }, values: { ON: "On" } }]);
+    const province = open([
+      { pdfField: "Prov", source: { kind: "component", componentId: "province" }, values: { ON: "On" } }
+    ]);
     expect(province.current().fields[0]!.values).toEqual({ ON: "On" });
   });
 
@@ -235,16 +334,24 @@ describe("the Values section of a template widget", () => {
     controller.setProperty(id, "values", { improved: "1", unchanged: "2", worsened: "3" });
     expect(noteMessages("Since")).toEqual([]);
     // An answer that is itself one of the PDF's options needs no entry.
-    expect(open([{ pdfField: "Fit", source: { kind: "component", componentId: "yesno" } }]).noteMessages("Fit")).toEqual([]);
+    expect(
+      open([{ pdfField: "Fit", source: { kind: "component", componentId: "yesno" } }]).noteMessages("Fit")
+    ).toEqual([]);
     // Nothing to say for a field the section is not drawn for.
-    expect(open([{ pdfField: "Full Name", source: { kind: "component", componentId: "name" } }]).noteMessages("Full Name")).toEqual([]);
+    expect(
+      open([{ pdfField: "Full Name", source: { kind: "component", componentId: "name" } }]).noteMessages("Full Name")
+    ).toEqual([]);
   });
 
   it("states the notice from the draft, as the map is edited, before Save", () => {
     const { controller, designer } = open([since()]);
     const id = "widget_since";
     controller.select(id);
-    const messages = () => controller.notesOf(id).filter((note) => note.target === "values").map((note) => note.message);
+    const messages = () =>
+      controller
+        .notesOf(id)
+        .filter((note) => note.target === "values")
+        .map((note) => note.message);
     expect(messages()).toHaveLength(1);
     controller.setDraftProperty(id, "values", { improved: "1", unchanged: "2", worsened: "3" });
     expect(messages()).toEqual([]);
@@ -260,15 +367,32 @@ describe("the Values section of a template widget", () => {
         kind: "template",
         template: TEMPLATE,
         fields: [],
-        areas: [{ id: "area_1", page: 1, rect: { x: 1, y: 2, width: 30, height: 12 }, source: { kind: "component", componentId: "change" }, values: { improved: "1" }, checkedValue: "1" }]
+        areas: [
+          {
+            id: "area_1",
+            page: 1,
+            rect: { x: 1, y: 2, width: 30, height: 12 },
+            source: { kind: "component", componentId: "change" },
+            values: { improved: "1" },
+            checkedValue: "1"
+          }
+        ]
       },
       inspection: INSPECTION,
       formRoot: FORM
     });
-    expect(designer.layoutFrom(designer.builderOptions.initialRoot!).areas![0]).toMatchObject({ values: { improved: "1" }, checkedValue: "1" });
+    expect(designer.layoutFrom(designer.builderOptions.initialRoot!).areas![0]).toMatchObject({
+      values: { improved: "1" },
+      checkedValue: "1"
+    });
     const controller = new BuilderController();
     controller.setOptions(designer.builderOptions);
-    expect(controller.inspectorModel("area_1")!.sections.flatMap((section) => section.fields).some((field) => field.control === "value-map")).toBe(false);
+    expect(
+      controller
+        .inspectorModel("area_1")!
+        .sections.flatMap((section) => section.fields)
+        .some((field) => field.control === "value-map")
+    ).toBe(false);
   });
 });
 
@@ -285,13 +409,21 @@ describe("valueMapWith", () => {
 });
 
 describe("a section that hides itself when empty", () => {
-  const field = (id: string) => ({ id, type: "text" as const, propertyPath: id, label: id, visibleWhen: { propertyPath: "kind", equals: "never" } });
+  const field = (id: string) => ({
+    id,
+    type: "text" as const,
+    propertyPath: id,
+    label: id,
+    visibleWhen: { propertyPath: "kind", equals: "never" }
+  });
   const node: ComponentNode = { id: "n", type: "demo", configuration: { kind: "other" } };
   const model = (hideWhenEmpty: boolean | undefined) =>
     buildInspectorModel(node, [], {
       mode: "replace",
       fields: [field("a")],
-      sections: [{ id: "only", title: "Only", fieldIds: ["a"], ...(hideWhenEmpty !== undefined ? { hideWhenEmpty } : {}) }]
+      sections: [
+        { id: "only", title: "Only", fieldIds: ["a"], ...(hideWhenEmpty !== undefined ? { hideWhenEmpty } : {}) }
+      ]
     });
 
   it("keeps the heading of an empty section by default, and drops it only for one that opted in", () => {
@@ -306,30 +438,58 @@ describe("staleValueMapEntries", () => {
   const map = (entries: Record<string, string>) => new Map(Object.entries(entries));
 
   it("names a key the source component no longer offers, in the map's order", () => {
-    expect(staleValueMapEntries(map({ improved: "1", gone: "2", other: "3", unchanged: "2" }), rows, undefined)).toEqual({ keys: ["gone", "other"], targets: [], remove: ["gone", "other"] });
-    expect(staleValueMapEntries(map({ improved: "1", unchanged: "2" }), rows, undefined)).toEqual({ keys: [], targets: [], remove: [] });
+    expect(
+      staleValueMapEntries(map({ improved: "1", gone: "2", other: "3", unchanged: "2" }), rows, undefined)
+    ).toEqual({ keys: ["gone", "other"], targets: [], remove: ["gone", "other"] });
+    expect(staleValueMapEntries(map({ improved: "1", unchanged: "2" }), rows, undefined)).toEqual({
+      keys: [],
+      targets: [],
+      remove: []
+    });
   });
 
   it("knows a checkbox's answers are true and false", () => {
     const yesNo = [{ value: "true" }, { value: "false" }];
-    expect(staleValueMapEntries(map({ true: "1", false: "2" }), yesNo, ["1", "2"])).toEqual({ keys: [], targets: [], remove: [] });
+    expect(staleValueMapEntries(map({ true: "1", false: "2" }), yesNo, ["1", "2"])).toEqual({
+      keys: [],
+      targets: [],
+      remove: []
+    });
     expect(staleValueMapEntries(map({ true: "1", maybe: "2" }), yesNo, undefined).keys).toEqual(["maybe"]);
   });
 
   it("never calls a key stale when the answers are not known at design time (a data source, free text)", () => {
-    expect(staleValueMapEntries(map({ ON: "On", anything: "x" }), undefined, ["On"])).toEqual({ keys: [], targets: ["x"], remove: ["anything"] });
-    expect(staleValueMapEntries(map({ ON: "On" }), undefined, undefined)).toEqual({ keys: [], targets: [], remove: [] });
+    expect(staleValueMapEntries(map({ ON: "On", anything: "x" }), undefined, ["On"])).toEqual({
+      keys: [],
+      targets: ["x"],
+      remove: ["anything"]
+    });
+    expect(staleValueMapEntries(map({ ON: "On" }), undefined, undefined)).toEqual({
+      keys: [],
+      targets: [],
+      remove: []
+    });
     // Known and empty is not unknown: every entry is left over.
     expect(staleValueMapEntries(map({ a: "1" }), [], undefined).keys).toEqual(["a"]);
   });
 
   it("names a target the PDF field does not list, each once, and none while the PDF is not inspected", () => {
-    expect(staleValueMapEntries(map({ improved: "1", unchanged: "9", other: "9" }), undefined, ["1", "2", "3"])).toEqual({ keys: [], targets: ["9"], remove: ["unchanged", "other"] });
-    expect(staleValueMapEntries(map({ improved: "9" }), rows, undefined)).toEqual({ keys: [], targets: [], remove: [] });
+    expect(
+      staleValueMapEntries(map({ improved: "1", unchanged: "9", other: "9" }), undefined, ["1", "2", "3"])
+    ).toEqual({ keys: [], targets: ["9"], remove: ["unchanged", "other"] });
+    expect(staleValueMapEntries(map({ improved: "9" }), rows, undefined)).toEqual({
+      keys: [],
+      targets: [],
+      remove: []
+    });
   });
 
   it("reports a key and a target apart, and removes an entry once whichever way it is stale", () => {
-    expect(staleValueMapEntries(map({ gone: "9", improved: "9", unchanged: "2" }), rows, ["1", "2"])).toEqual({ keys: ["gone"], targets: ["9"], remove: ["gone", "improved"] });
+    expect(staleValueMapEntries(map({ gone: "9", improved: "9", unchanged: "2" }), rows, ["1", "2"])).toEqual({
+      keys: ["gone"],
+      targets: ["9"],
+      remove: ["gone", "improved"]
+    });
     expect(staleValueMapEntries(undefined, rows, ["1"])).toEqual({ keys: [], targets: [], remove: [] });
   });
 });
@@ -343,9 +503,14 @@ describe("valueMapWithout", () => {
 });
 
 describe("stale entries in a widget's Values section", () => {
-  const stale = (extra: Record<string, string> = {}) => since({ values: { improved: "1", unchanged: "2", worsened: "3", ...extra } });
+  const stale = (extra: Record<string, string> = {}) =>
+    since({ values: { improved: "1", unchanged: "2", worsened: "3", ...extra } });
   const removeStale = (controller: BuilderController, valuesField: () => InspectorField | undefined, id: string) =>
-    controller.setProperty(id, "values", valueMapWithout(controller.getProperty(id, "values"), valuesField()!.valueMap!.stale));
+    controller.setProperty(
+      id,
+      "values",
+      valueMapWithout(controller.getProperty(id, "values"), valuesField()!.valueMap!.stale)
+    );
 
   it("says nothing about a map that matches the form and the PDF", () => {
     const { noteMessages, valuesField, designer, controller } = open([stale()]);
@@ -365,16 +530,25 @@ describe("stale entries in a widget's Values section", () => {
     // The rows are the form's answers, not the stale keys: those are in the note.
     expect(valuesField("Since")!.valueMap!.rows.map((row) => row.value)).toEqual(["improved", "unchanged", "worsened"]);
     // More than one stale target is said in the plural.
-    expect(open([stale({ a: "7", b: "8" })]).noteMessages("Since").pop()).toBe('"7" and "8" are not export values of this PDF field, so their entries fill nothing.');
+    expect(
+      open([stale({ a: "7", b: "8" })])
+        .noteMessages("Since")
+        .pop()
+    ).toBe('"7" and "8" are not export values of this PDF field, so their entries fill nothing.');
   });
 
   it("adds the stale notes to the not-matched notice, which stays", () => {
     const { noteMessages } = open([since({ values: { improved: "1", gone: "2" } })]);
-    expect(noteMessages("Since")).toEqual([expect.stringMatching(/^Not matched to an option of this PDF field: "Unchanged" and "Worsened"/), expect.stringMatching(/"gone"/)]);
+    expect(noteMessages("Since")).toEqual([
+      expect.stringMatching(/^Not matched to an option of this PDF field: "Unchanged" and "Worsened"/),
+      expect.stringMatching(/"gone"/)
+    ]);
   });
 
   it("calls nothing stale for a component whose options come from a data source: its answers are unknown here", () => {
-    const { noteMessages, valuesField, designer, controller } = open([{ pdfField: "Prov", source: { kind: "component", componentId: "province" }, values: { ON: "On", QC: "Zz" } }]);
+    const { noteMessages, valuesField, designer, controller } = open([
+      { pdfField: "Prov", source: { kind: "component", componentId: "province" }, values: { ON: "On", QC: "Zz" } }
+    ]);
     // No rows to draw: the section is not drawn (the map is hand-written JSON), so no note and no count.
     expect(valuesField("Prov")).toBeUndefined();
     expect(noteMessages("Prov")).toEqual([]);
@@ -382,11 +556,21 @@ describe("stale entries in a widget's Values section", () => {
   });
 
   it("is drawn with the leftover entries when every option was removed from the form", () => {
-    const emptied: ComponentNode = { ...FORM, children: { content: [{ id: "change", type: "radio", configuration: { label: "Change", options: [] } }] } };
-    const designer = createPdfTemplateDesigner({ layout: { id: "paper", kind: "template", template: TEMPLATE, fields: [since({ values: { improved: "1" } })] }, inspection: INSPECTION, formRoot: emptied });
+    const emptied: ComponentNode = {
+      ...FORM,
+      children: { content: [{ id: "change", type: "radio", configuration: { label: "Change", options: [] } }] }
+    };
+    const designer = createPdfTemplateDesigner({
+      layout: { id: "paper", kind: "template", template: TEMPLATE, fields: [since({ values: { improved: "1" } })] },
+      inspection: INSPECTION,
+      formRoot: emptied
+    });
     const controller = new BuilderController();
     controller.setOptions({ ...designer.builderOptions, notes: designer.notesFor, problems: designer.problemsFor });
-    const field = controller.inspectorModel("widget_since")!.sections.flatMap((section) => section.fields).find((entry) => entry.control === "value-map");
+    const field = controller
+      .inspectorModel("widget_since")!
+      .sections.flatMap((section) => section.fields)
+      .find((entry) => entry.control === "value-map");
     expect(field!.valueMap!.rows).toEqual([]);
     expect(field!.valueMap!.stale).toEqual(["improved"]);
   });
@@ -398,7 +582,13 @@ describe("stale entries in a widget's Values section", () => {
     expect(current().fields[0]!.values).toEqual({ improved: "1", unchanged: "2", worsened: "3" });
     expect(valuesField("Since")!.valueMap!.stale).toEqual([]);
     controller.undo();
-    expect(current().fields[0]!.values).toEqual({ improved: "1", unchanged: "2", worsened: "3", other: "1", renamed: "7" });
+    expect(current().fields[0]!.values).toEqual({
+      improved: "1",
+      unchanged: "2",
+      worsened: "3",
+      other: "1",
+      renamed: "7"
+    });
     controller.redo();
     expect(current().fields[0]!.values).toEqual({ improved: "1", unchanged: "2", worsened: "3" });
 
@@ -413,7 +603,11 @@ describe("stale entries in a widget's Values section", () => {
     const { controller, current, valuesField } = open([stale({ other: "1" })]);
     const id = "widget_since";
     controller.select(id);
-    controller.setDraftProperty(id, "values", valueMapWithout(controller.draftProperty(id, "values"), valuesField("Since")!.valueMap!.stale));
+    controller.setDraftProperty(
+      id,
+      "values",
+      valueMapWithout(controller.draftProperty(id, "values"), valuesField("Since")!.valueMap!.stale)
+    );
     expect(current().fields[0]!.values).toEqual({ improved: "1", unchanged: "2", worsened: "3", other: "1" });
     expect(controller.commitDraft(id)).toBe(true);
     expect(current().fields[0]!.values).toEqual({ improved: "1", unchanged: "2", worsened: "3" });
@@ -431,19 +625,30 @@ describe("stale entries in a widget's Values section", () => {
       { widgetId: "widget_since", pdfField: "Since", keys: ["other"], targets: [], remove: ["other"] },
       { widgetId: "widget_fit", pdfField: "Fit", keys: ["3"], targets: [], remove: ["3"] }
     ]);
-    expect(designer.staleSummary(controller.snapshot())).toBe('2 fields have value-map entries that no longer match: "Since" and "Fit".');
+    expect(designer.staleSummary(controller.snapshot())).toBe(
+      '2 fields have value-map entries that no longer match: "Since" and "Fit".'
+    );
     controller.setProperty("widget_fit", "values", { "1": "1" });
-    expect(designer.staleSummary(controller.snapshot())).toBe('1 field has value-map entries that no longer match: "Since".');
+    expect(designer.staleSummary(controller.snapshot())).toBe(
+      '1 field has value-map entries that no longer match: "Since".'
+    );
     // An unsaved draft shows on the preview the page viewer reads.
     controller.select("widget_since");
     controller.setDraftProperty("widget_since", "values", { improved: "1" });
     expect(designer.staleSummary(controller.previewSnapshot())).toBeUndefined();
-    expect(designer.staleSummary(controller.snapshot())).toBe('1 field has value-map entries that no longer match: "Since".');
+    expect(designer.staleSummary(controller.snapshot())).toBe(
+      '1 field has value-map entries that no longer match: "Since".'
+    );
   });
 
   it("sees a template swapped for a PDF with other export values: the new inspection drives target staleness, none without one", () => {
     const layout: PdfTemplateLayout = { id: "paper", kind: "template", template: TEMPLATE, fields: [stale()] };
-    const swapped: PdfTemplateInfo = { ...INSPECTION, fields: INSPECTION.fields.map((field) => (field.name === "Since" ? { ...field, options: ["A", "B", "C"] } : field)) };
+    const swapped: PdfTemplateInfo = {
+      ...INSPECTION,
+      fields: INSPECTION.fields.map((field) =>
+        field.name === "Since" ? { ...field, options: ["A", "B", "C"] } : field
+      )
+    };
     const summary = (inspection: PdfTemplateInfo | undefined) => {
       const designer = createPdfTemplateDesigner({ layout, inspection, formRoot: FORM });
       return designer.staleSummary(designer.builderOptions.initialRoot!);
@@ -455,7 +660,10 @@ describe("stale entries in a widget's Values section", () => {
     const designer = createPdfTemplateDesigner({ layout, inspection: swapped, formRoot: FORM });
     const controller = new BuilderController();
     controller.setOptions({ ...designer.builderOptions, notes: designer.notesFor });
-    const notes = controller.notesOf("widget_since").filter((note) => note.target === "values").map((note) => note.message);
+    const notes = controller
+      .notesOf("widget_since")
+      .filter((note) => note.target === "values")
+      .map((note) => note.message);
     expect(notes).toEqual([expect.stringMatching(/"1", "2", and "3" are not export values/)]);
   });
 });

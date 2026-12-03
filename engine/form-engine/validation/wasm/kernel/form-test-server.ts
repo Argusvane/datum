@@ -16,8 +16,18 @@
  */
 
 import type { ComponentNode } from "../../../core/schema/types.js";
-import { kernelRecord, kernelOwn, kernelCompiledRule, kernelRuleSkipped } from "../../../core/state/submittable-fold.js";
-import type { FormTestValue, FormTestStartError, FormTestSkipReason, FormTestSnapshotError } from "../../../core/form-tests/form-test-types.js";
+import {
+  kernelRecord,
+  kernelOwn,
+  kernelCompiledRule,
+  kernelRuleSkipped
+} from "../../../core/state/submittable-fold.js";
+import type {
+  FormTestValue,
+  FormTestStartError,
+  FormTestSkipReason,
+  FormTestSnapshotError
+} from "../../../core/form-tests/form-test-types.js";
 import type { JourneyTrace, JourneyOwnership } from "../../../core/journey/journey-types.js";
 import type { Journey } from "../../../core/schema/journey.js";
 import { journeyReachable } from "../../../core/journey/journey-path.js";
@@ -94,7 +104,11 @@ export function kernelFormTestServerIndex(root: ComponentNode): FormTestServerIn
       continue;
     }
     const collection = kernelCollectionPathOf(node);
-    if (collection !== undefined && kernelOwn(lists, collection) === true && kernelOwn(collections, collection) === undefined) {
+    if (
+      collection !== undefined &&
+      kernelOwn(lists, collection) === true &&
+      kernelOwn(collections, collection) === undefined
+    ) {
       collections[collection] = id;
     }
   }
@@ -141,7 +155,10 @@ export function kernelFormTestServerComponentIdOf(index: FormTestServerIndex, pa
 }
 
 export function kernelFormTestServerAnswers(): FormTestServerAnswers {
-  return { flat: kernelRecord() as Record<string, unknown>, rows: kernelRecord() as Record<string, Array<Record<string, unknown>>> };
+  return {
+    flat: kernelRecord() as Record<string, unknown>,
+    rows: kernelRecord() as Record<string, Array<Record<string, unknown>>>
+  };
 }
 
 /** A key written as an own data property, so a key spelled `__proto__` stays a key. */
@@ -181,7 +198,11 @@ export function kernelFormTestServerHostValue(into: Record<string, unknown>, nam
  * the field's inline options, or what a `given options for` gave its source; absent, only the
  * picked values are stored.
  */
-export function kernelFormTestServerAnswerFor(type: string | undefined, value: FormTestValue, offered?: string[]): unknown {
+export function kernelFormTestServerAnswerFor(
+  type: string | undefined,
+  value: FormTestValue,
+  offered?: string[]
+): unknown {
   if (type === "checkbox" && (value === "true" || value === "false")) {
     return value === "true";
   }
@@ -264,7 +285,10 @@ export function kernelFormTestServerRowNotScalar(
  * `given options for` gave its source when `optionSnapshot` holds them; `undefined` for any other
  * node or a group with neither, so only the picked values are stored.
  */
-export function kernelFormTestServerOffered(node: ComponentNode | undefined, optionSnapshot: unknown): string[] | undefined {
+export function kernelFormTestServerOffered(
+  node: ComponentNode | undefined,
+  optionSnapshot: unknown
+): string[] | undefined {
   if (node === undefined || node.type !== "checkboxes") {
     return undefined;
   }
@@ -311,7 +335,10 @@ export function kernelFormTestServerRowAnswers(
 }
 
 /** The rows of `collection`, made when it has none. */
-export function kernelFormTestServerRowsOf(answers: FormTestServerAnswers, collection: string): Array<Record<string, unknown>> {
+export function kernelFormTestServerRowsOf(
+  answers: FormTestServerAnswers,
+  collection: string
+): Array<Record<string, unknown>> {
   const found = kernelOwn(answers.rows, collection);
   if (found !== undefined) {
     return found;
@@ -329,7 +356,13 @@ export function kernelFormTestServerRowsOf(answers: FormTestServerAnswers, colle
  * drawn to): a one-line step must not build more rows than a person could add, and never
  * hundreds of thousands. A caller that knows the grid's bound passes it and words the refusal.
  */
-export function kernelFormTestServerWrite(answers: FormTestServerAnswers, lists: Record<string, true>, path: string, value: unknown, limit?: number): boolean {
+export function kernelFormTestServerWrite(
+  answers: FormTestServerAnswers,
+  lists: Record<string, true>,
+  path: string,
+  value: unknown,
+  limit?: number
+): boolean {
   const parts = kernelRowKeyParts(path, lists);
   if (parts === undefined) {
     if (value === undefined) {
@@ -385,7 +418,12 @@ export function kernelFormTestServerAddRow(
 }
 
 /** Removes row `index` of `collection`, the later rows moving up as the runtime's do. False when there is no such row. */
-export function kernelFormTestServerRemoveRow(answers: FormTestServerAnswers, lists: Record<string, true>, collection: string, index: number): boolean {
+export function kernelFormTestServerRemoveRow(
+  answers: FormTestServerAnswers,
+  lists: Record<string, true>,
+  collection: string,
+  index: number
+): boolean {
   if (kernelOwn(lists, collection) !== true) {
     return false;
   }
@@ -484,7 +522,11 @@ export function kernelFormTestServerRowRoom(
  * its row operations: a data grid's `canAdd` / `canRemove` (on unless `false`), any other
  * repeating section's `collection.operations.add` / `.remove` (on unless `false`).
  */
-export function kernelFormTestServerAllows(index: FormTestServerIndex, collection: string, operation: "add" | "remove"): boolean {
+export function kernelFormTestServerAllows(
+  index: FormTestServerIndex,
+  collection: string,
+  operation: "add" | "remove"
+): boolean {
   const id = kernelOwn(index.collections, collection);
   const node = id === undefined ? undefined : kernelOwn(index.nodeById, id);
   if (node === undefined) {
@@ -495,7 +537,11 @@ export function kernelFormTestServerAllows(index: FormTestServerIndex, collectio
   }
   const binding = node.collection;
   const operations = binding !== undefined && binding !== null ? binding.operations : undefined;
-  return operations === undefined || operations === null || kernelOwn(operations as Record<string, unknown>, operation) !== false;
+  return (
+    operations === undefined ||
+    operations === null ||
+    kernelOwn(operations as Record<string, unknown>, operation) !== false
+  );
 }
 
 /**
@@ -559,7 +605,12 @@ export function kernelFormTestServerRevealPage(
     if (!kernelFormTestServerBlocking(error)) {
       continue;
     }
-    const id = error.componentId !== undefined ? error.componentId : error.path !== undefined ? kernelFormTestServerComponentIdOf(index, error.path) : undefined;
+    const id =
+      error.componentId !== undefined
+        ? error.componentId
+        : error.path !== undefined
+          ? kernelFormTestServerComponentIdOf(index, error.path)
+          : undefined;
     const owners = id === undefined ? undefined : kernelOwn(pagesOf, id);
     if (owners === undefined) {
       continue;
@@ -578,7 +629,11 @@ export function kernelFormTestServerRevealPage(
  * Whether the page shown is a review page (`kind: "review"`) the path takes: a send refused there
  * stays there (the runtime's `revealErrorPage`), so the page lists the errors itself.
  */
-export function kernelFormTestServerOnReview(journey: Journey | undefined, pageId: string | undefined, trace: JourneyTrace | undefined): boolean {
+export function kernelFormTestServerOnReview(
+  journey: Journey | undefined,
+  pageId: string | undefined,
+  trace: JourneyTrace | undefined
+): boolean {
   const page = kernelFormTestServerPage(journey, pageId);
   return page !== undefined && page.kind === "review" && trace !== undefined && trace.pages.indexOf(page.id) >= 0;
 }
@@ -612,7 +667,10 @@ export function kernelFormTestServerValues(answers: FormTestServerAnswers): Reco
 }
 
 /** Row counts by collection path, every section of the form listed (none is `0`). */
-export function kernelFormTestServerRowCounts(answers: FormTestServerAnswers, lists: Record<string, true>): Record<string, number> {
+export function kernelFormTestServerRowCounts(
+  answers: FormTestServerAnswers,
+  lists: Record<string, true>
+): Record<string, number> {
   const counts = kernelRecord() as Record<string, number>;
   for (const collection of Object.keys(lists)) {
     const rows = kernelOwn(answers.rows, collection);
@@ -640,13 +698,18 @@ export function kernelFormTestServerAnyBlocking(errors: ReadonlyArray<{ severity
  * on it (`pageComponentIds`), and those on no component bar `journey.exit` (the exit is the
  * path's verdict, not the page's). `undefined` ids (a program that cannot scope) keep every error.
  */
-export function kernelFormTestServerPageErrors(errors: WasmValidationError[], pageComponentIds: string[] | undefined): WasmValidationError[] {
+export function kernelFormTestServerPageErrors(
+  errors: WasmValidationError[],
+  pageComponentIds: string[] | undefined
+): WasmValidationError[] {
   if (pageComponentIds === undefined) {
     return errors;
   }
   const scoped: WasmValidationError[] = [];
   for (const error of errors) {
-    if (error.componentId !== undefined ? pageComponentIds.indexOf(error.componentId) >= 0 : error.code !== "journey.exit") {
+    if (
+      error.componentId !== undefined ? pageComponentIds.indexOf(error.componentId) >= 0 : error.code !== "journey.exit"
+    ) {
       scoped.push(error);
     }
   }
@@ -679,12 +742,19 @@ export function kernelFormTestServerKeepShown(
 }
 
 /** Whether a blocking error on show stands on one of `componentIds`: what a deferred page's Continue reads. */
-export function kernelFormTestServerShownBlocks(shown: WasmValidationError[], componentIds: string[] | undefined): boolean {
+export function kernelFormTestServerShownBlocks(
+  shown: WasmValidationError[],
+  componentIds: string[] | undefined
+): boolean {
   if (componentIds === undefined) {
     return false;
   }
   for (const error of shown) {
-    if (error.componentId !== undefined && componentIds.indexOf(error.componentId) >= 0 && kernelFormTestServerBlocking(error)) {
+    if (
+      error.componentId !== undefined &&
+      componentIds.indexOf(error.componentId) >= 0 &&
+      kernelFormTestServerBlocking(error)
+    ) {
       return true;
     }
   }
@@ -761,7 +831,10 @@ export function kernelFormTestServerPageOrder(journey: Journey | undefined): str
 }
 
 /** A page of the journey by id, as authored. */
-export function kernelFormTestServerPage(journey: Journey | undefined, pageId: string | undefined): Journey["pages"][number] | undefined {
+export function kernelFormTestServerPage(
+  journey: Journey | undefined,
+  pageId: string | undefined
+): Journey["pages"][number] | undefined {
   if (journey === undefined || pageId === undefined || !Array.isArray(journey.pages)) {
     return undefined;
   }
@@ -774,12 +847,21 @@ export function kernelFormTestServerPage(journey: Journey | undefined, pageId: s
 }
 
 /** Whether Continue on `page` moves on unchecked (`validation.continue: "defer"`, the page's own over the journey's). */
-export function kernelFormTestServerDeferred(journey: Journey | undefined, page: Journey["pages"][number] | undefined): boolean {
-  const own = page !== undefined && page.validation !== undefined && page.validation !== null ? page.validation.continue : undefined;
+export function kernelFormTestServerDeferred(
+  journey: Journey | undefined,
+  page: Journey["pages"][number] | undefined
+): boolean {
+  const own =
+    page !== undefined && page.validation !== undefined && page.validation !== null
+      ? page.validation.continue
+      : undefined;
   if (own === "defer" || own === "page") {
     return own === "defer";
   }
-  const settings = journey !== undefined && journey.validation !== undefined && journey.validation !== null ? journey.validation.continue : undefined;
+  const settings =
+    journey !== undefined && journey.validation !== undefined && journey.validation !== null
+      ? journey.validation.continue
+      : undefined;
   return settings !== "page";
 }
 
@@ -789,7 +871,11 @@ export function kernelFormTestServerDeferred(journey: Journey | undefined, page:
  * else its first page — the runtime's `reconcile`. A journey with no page on the path keeps
  * where it stands.
  */
-export function kernelFormTestServerReconcile(navigation: FormTestServerNavigation, trace: JourneyTrace | undefined, order: string[]): void {
+export function kernelFormTestServerReconcile(
+  navigation: FormTestServerNavigation,
+  trace: JourneyTrace | undefined,
+  order: string[]
+): void {
   if (trace === undefined) {
     return;
   }
@@ -826,7 +912,10 @@ export function kernelFormTestServerReconcile(navigation: FormTestServerNavigati
 }
 
 /** Where Continue goes from `page` when nothing blocks: the next page on the path, else nowhere (the last page submits, an exit page stops). */
-export function kernelFormTestServerNextPage(trace: JourneyTrace | undefined, page: string | undefined): string | undefined {
+export function kernelFormTestServerNextPage(
+  trace: JourneyTrace | undefined,
+  page: string | undefined
+): string | undefined {
   if (trace === undefined || page === undefined) {
     return undefined;
   }
@@ -835,7 +924,10 @@ export function kernelFormTestServerNextPage(trace: JourneyTrace | undefined, pa
 }
 
 /** Where Back goes: the page before on the path, else nowhere. */
-export function kernelFormTestServerBackPage(trace: JourneyTrace | undefined, page: string | undefined): string | undefined {
+export function kernelFormTestServerBackPage(
+  trace: JourneyTrace | undefined,
+  page: string | undefined
+): string | undefined {
   if (trace === undefined || page === undefined) {
     return undefined;
   }
@@ -856,9 +948,19 @@ export function kernelFormTestServerComplete(navigation: FormTestServerNavigatio
  * shown left out), else the Check answers page. `undefined` when no return holds: none recorded,
  * the page shown is the review page, or the path no longer takes a review page by that id.
  */
-export function kernelFormTestServerReturning(journey: Journey | undefined, trace: JourneyTrace | undefined, navigation: FormTestServerNavigation): string | undefined {
+export function kernelFormTestServerReturning(
+  journey: Journey | undefined,
+  trace: JourneyTrace | undefined,
+  navigation: FormTestServerNavigation
+): string | undefined {
   const returnTo = navigation.returnTo;
-  if (returnTo === undefined || trace === undefined || navigation.page === undefined || returnTo === navigation.page || trace.pages.indexOf(returnTo) < 0) {
+  if (
+    returnTo === undefined ||
+    trace === undefined ||
+    navigation.page === undefined ||
+    returnTo === navigation.page ||
+    trace.pages.indexOf(returnTo) < 0
+  ) {
     return undefined;
   }
   const review = kernelFormTestServerPage(journey, returnTo);
@@ -874,7 +976,11 @@ export function kernelFormTestServerReturning(journey: Journey | undefined, trac
 }
 
 /** Shows `target`: the return target of a Change link goes with any move but one that keeps it, and on reaching the review page. */
-export function kernelFormTestServerMove(navigation: FormTestServerNavigation, target: string, keepReturn: boolean): void {
+export function kernelFormTestServerMove(
+  navigation: FormTestServerNavigation,
+  target: string,
+  keepReturn: boolean
+): void {
   // No move to the page shown, as the runtime's movePage: a Change link's return survives it
   // (a refused send that reveals the asking step the person is on).
   if (navigation.page === target) {
@@ -887,7 +993,11 @@ export function kernelFormTestServerMove(navigation: FormTestServerNavigation, t
 }
 
 /** The earliest page on the path that holds the component (the runtime's `view.pageOf`), else nowhere. */
-export function kernelFormTestServerPageOf(pagesOf: Record<string, string[]> | undefined, trace: JourneyTrace | undefined, id: string | undefined): string | undefined {
+export function kernelFormTestServerPageOf(
+  pagesOf: Record<string, string[]> | undefined,
+  trace: JourneyTrace | undefined,
+  id: string | undefined
+): string | undefined {
   const owners = pagesOf === undefined || id === undefined ? undefined : kernelOwn(pagesOf, id);
   if (owners === undefined || trace === undefined) {
     return undefined;
@@ -984,11 +1094,16 @@ export function kernelFormTestServerEvaluation(
  * hidden component is held to it only when it opts in to both `hiddenRequiredBehavior:
  * "required"` and `hiddenValidationBehavior: "validate"`, as `FormRuntime.requiredMap` says.
  */
-export function kernelFormTestServerRequired(fold: KernelSubmissionFold, effective: Record<string, EffectiveNodeState>): Record<string, boolean> {
+export function kernelFormTestServerRequired(
+  fold: KernelSubmissionFold,
+  effective: Record<string, EffectiveNodeState>
+): Record<string, boolean> {
   const required = kernelRecord() as Record<string, boolean>;
   for (const id of Object.keys(fold.required)) {
     required[id] =
-      fold.required[id] === true && kernelOwn(effective, id) !== undefined && kernelErrorPassesFold({ componentId: id, code: "required" } as KernelValidationError, effective);
+      fold.required[id] === true &&
+      kernelOwn(effective, id) !== undefined &&
+      kernelErrorPassesFold({ componentId: id, code: "required" } as KernelValidationError, effective);
   }
   return required;
 }
@@ -1020,7 +1135,12 @@ export function kernelFormTestServerEffective(
  * `browser` when it is scoped to the browser, else the clock when no day was given. A rule
  * that is none of those is `host`, the reason nothing else fits.
  */
-export function kernelFormTestServerSkipReason(source: unknown, expression: Expression, today: string | undefined, hostKnown?: boolean): FormTestSkipReason {
+export function kernelFormTestServerSkipReason(
+  source: unknown,
+  expression: Expression,
+  today: string | undefined,
+  hostKnown?: boolean
+): FormTestSkipReason {
   if (hostKnown !== true && kernelExprReadsHost(expression)) {
     return "unreplayable.host";
   }
@@ -1031,7 +1151,11 @@ export function kernelFormTestServerSkipReason(source: unknown, expression: Expr
 }
 
 /** `reasons[id] = reason` unless a reason stands there; a secret one always wins. True when the record changed. */
-export function kernelFormTestServerMark(reasons: Record<string, FormTestSkipReason>, id: string, reason: FormTestSkipReason): boolean {
+export function kernelFormTestServerMark(
+  reasons: Record<string, FormTestSkipReason>,
+  id: string,
+  reason: FormTestSkipReason
+): boolean {
   const standing = kernelOwn(reasons, id);
   if (standing === undefined || (reason === "unreplayable.secret" && standing !== reason)) {
     reasons[id] = reason;
@@ -1090,7 +1214,10 @@ export function kernelFormTestServerMarkUnder(
  * takes its descendants with it, as an own skipped visibility does). Repeated until nothing new
  * is marked, bounded by the number of components.
  */
-export function kernelFormTestServerCloseReads(index: FormTestServerIndex, reasons: Record<string, FormTestSkipReason>): void {
+export function kernelFormTestServerCloseReads(
+  index: FormTestServerIndex,
+  reasons: Record<string, FormTestSkipReason>
+): void {
   const keys = ["visibleWhen", "enabledWhen", "readonlyWhen", "requiredWhen", "validWhen", "value"];
   for (let pass = 0; pass <= index.order.length; pass += 1) {
     let changed = false;
@@ -1174,7 +1301,10 @@ export function kernelFormTestServerMarkTrace(
     let routed: FormTestSkipReason | undefined;
     if (Array.isArray(page.routes)) {
       for (const route of page.routes) {
-        const found = route !== null && typeof route === "object" ? kernelFormTestServerReadsReason(route.when, index, reasons) : undefined;
+        const found =
+          route !== null && typeof route === "object"
+            ? kernelFormTestServerReadsReason(route.when, index, reasons)
+            : undefined;
         if (found !== undefined && routed === undefined) {
           routed = found;
         }
@@ -1263,9 +1393,16 @@ export function kernelFormTestServerUnreplayable(
   const skipped = outcome.visibilitySkipped !== undefined ? outcome.visibilitySkipped : [];
   for (const id of skipped) {
     const node = kernelOwn(index.nodeById, id);
-    const source = node !== undefined && node.rules ? kernelOwn(node.rules as Record<string, unknown>, "visibleWhen") : undefined;
+    const source =
+      node !== undefined && node.rules ? kernelOwn(node.rules as Record<string, unknown>, "visibleWhen") : undefined;
     const expression = source ? kernelCompiledRule(source) : undefined;
-    kernelFormTestServerMark(reasons, id, expression !== undefined ? kernelFormTestServerSkipReason(source, expression, today, hostKnown) : "unreplayable.host");
+    kernelFormTestServerMark(
+      reasons,
+      id,
+      expression !== undefined
+        ? kernelFormTestServerSkipReason(source, expression, today, hostKnown)
+        : "unreplayable.host"
+    );
   }
   // The components under a visibility the server could not replay: their requiredness is
   // relaxed with it (`kernelFoldRelaxUnreplayable`), so no expectation on them is this side's.
@@ -1297,7 +1434,8 @@ export function kernelFormTestServerUnreplayable(
       const id = kernelFormTestServerComponentIdOf(index, path);
       if (id !== undefined) {
         const node = kernelOwn(index.nodeById, id);
-        const source = node !== undefined && node.rules ? kernelOwn(node.rules as Record<string, unknown>, "value") : undefined;
+        const source =
+          node !== undefined && node.rules ? kernelOwn(node.rules as Record<string, unknown>, "value") : undefined;
         const expression = source ? kernelCompiledRule(source) : undefined;
         let reason: FormTestSkipReason = "unreplayable.clientDerived";
         if (hostKnown !== true && expression !== undefined && kernelExprReadsHost(expression)) {
@@ -1345,7 +1483,10 @@ export function kernelFormTestServerVerdictReason(
 }
 
 /** An outcome error as a snapshot carries it: the field mapping and the code, the message worded by the caller. */
-export function kernelFormTestServerSnapshotError(error: WasmValidationError, message: string | undefined): FormTestSnapshotError {
+export function kernelFormTestServerSnapshotError(
+  error: WasmValidationError,
+  message: string | undefined
+): FormTestSnapshotError {
   const entry = kernelRecord() as FormTestSnapshotError;
   if (error.componentId !== undefined) {
     entry.componentId = error.componentId;

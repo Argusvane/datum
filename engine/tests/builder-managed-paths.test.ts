@@ -11,29 +11,71 @@ import { agentBuilder, contactRequestRoot, refusalOf, uiStub } from "./fixtures/
  */
 
 const MANAGED = "data.answersFree";
-const refusedWith = { code: "protected-setting", message: `${MANAGED} is managed by the site; nothing was written.`, details: { propertyPath: MANAGED, by: "host" } };
+const refusedWith = {
+  code: "protected-setting",
+  message: `${MANAGED} is managed by the site; nothing was written.`,
+  details: { propertyPath: MANAGED, by: "host" }
+};
 
-const withManaged = (root?: ComponentNode) => agentBuilder({ ...(root ? { root } : {}), ui: uiStub({ managed: [MANAGED] }) });
-const idsOf = (root: ComponentNode): string[] => [root.id, ...Object.values(root.children ?? {}).flat().flatMap(idsOf)];
+const withManaged = (root?: ComponentNode) =>
+  agentBuilder({ ...(root ? { root } : {}), ui: uiStub({ managed: [MANAGED] }) });
+const idsOf = (root: ComponentNode): string[] => [
+  root.id,
+  ...Object.values(root.children ?? {})
+    .flat()
+    .flatMap(idsOf)
+];
 
 describe("managed settings on every write route", () => {
   it("add_components refuses a component (or one nested in it) that sets a managed path", async () => {
     const builder = withManaged();
     const before = JSON.stringify(builder.controller.snapshot());
-    const top = refusalOf(await builder.execute("add_components", { components: [{ type: "select", id: "colour", label: "Colour", options: ["Red"], configuration: { data: { answersFree: true } } }] }));
+    const top = refusalOf(
+      await builder.execute("add_components", {
+        components: [
+          {
+            type: "select",
+            id: "colour",
+            label: "Colour",
+            options: ["Red"],
+            configuration: { data: { answersFree: true } }
+          }
+        ]
+      })
+    );
     expect(top).toMatchObject(refusedWith);
-    const nested = refusalOf(await builder.execute("add_components", { components: [{ type: "fieldset", label: "Box", children: [{ type: "select", label: "Colour", options: ["Red"], configuration: { data: { answersFree: true } } }] }] }));
+    const nested = refusalOf(
+      await builder.execute("add_components", {
+        components: [
+          {
+            type: "fieldset",
+            label: "Box",
+            children: [
+              { type: "select", label: "Colour", options: ["Red"], configuration: { data: { answersFree: true } } }
+            ]
+          }
+        ]
+      })
+    );
     expect(nested).toMatchObject(refusedWith);
     expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
     // A component that leaves the managed path alone is added as before.
-    const plain = await builder.execute("add_components", { components: [{ type: "text", id: "note", label: "Note" }] });
+    const plain = await builder.execute("add_components", {
+      components: [{ type: "text", id: "note", label: "Note" }]
+    });
     expect(plain.ok).toBe(true);
   });
 
   it("replace_form refuses new content that sets a managed path", async () => {
     const builder = withManaged();
     const before = JSON.stringify(builder.controller.snapshot());
-    const refused = refusalOf(await builder.execute("replace_form", { components: [{ type: "select", label: "Colour", options: ["Red"], configuration: { data: { answersFree: true } } }] }));
+    const refused = refusalOf(
+      await builder.execute("replace_form", {
+        components: [
+          { type: "select", label: "Colour", options: ["Red"], configuration: { data: { answersFree: true } } }
+        ]
+      })
+    );
     expect(refused).toMatchObject(refusedWith);
     expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
   });
@@ -49,17 +91,36 @@ describe("managed settings on every write route", () => {
   });
 
   it("the JSON tab refuses a change to a managed path, at the key, and keeps one that leaves it as it is", () => {
-    const node: ComponentNode = { id: "topic", type: "select", configuration: { label: "Topic", data: { answersFree: false } } };
-    const changed = readComponentJson('{"id":"topic","type":"select","configuration":{"label":"Topic","data":{"answersFree":true}}}', node, { idEditable: false, managed: [MANAGED] });
+    const node: ComponentNode = {
+      id: "topic",
+      type: "select",
+      configuration: { label: "Topic", data: { answersFree: false } }
+    };
+    const changed = readComponentJson(
+      '{"id":"topic","type":"select","configuration":{"label":"Topic","data":{"answersFree":true}}}',
+      node,
+      { idEditable: false, managed: [MANAGED] }
+    );
     expect(changed.ok).toBe(false);
     if (!changed.ok) {
       expect(changed.problem.message).toBe(`${MANAGED} is managed by the site; nothing was written.`);
     }
-    const removed = readComponentJson('{"id":"topic","type":"select","configuration":{"label":"Topic"}}', node, { idEditable: false, managed: [MANAGED] });
+    const removed = readComponentJson('{"id":"topic","type":"select","configuration":{"label":"Topic"}}', node, {
+      idEditable: false,
+      managed: [MANAGED]
+    });
     expect(removed.ok).toBe(false);
-    const kept = readComponentJson('{"id":"topic","type":"select","configuration":{"label":"Subject","data":{"answersFree":false}}}', node, { idEditable: false, managed: [MANAGED] });
+    const kept = readComponentJson(
+      '{"id":"topic","type":"select","configuration":{"label":"Subject","data":{"answersFree":false}}}',
+      node,
+      { idEditable: false, managed: [MANAGED] }
+    );
     expect(kept.ok).toBe(true);
-    const rules = readComponentJson('{"id":"topic","type":"select","configuration":{"label":"Topic","data":{"answersFree":false}},"rules":{"visibleWhen":"true"}}', node, { idEditable: false, managed: ["rules.visibleWhen"] });
+    const rules = readComponentJson(
+      '{"id":"topic","type":"select","configuration":{"label":"Topic","data":{"answersFree":false}},"rules":{"visibleWhen":"true"}}',
+      node,
+      { idEditable: false, managed: ["rules.visibleWhen"] }
+    );
     expect(rules.ok).toBe(false);
   });
 });

@@ -64,10 +64,7 @@ describe("deterministic validation vectors", () => {
       }
     ];
 
-    const report = runDeterministicVectors(
-      vectors,
-      (): ValidationResult => ({ errors: [] })
-    );
+    const report = runDeterministicVectors(vectors, (): ValidationResult => ({ errors: [] }));
 
     expect(report.failed).toBe(1);
     expect(report.mismatches[0]?.vectorId).toBe("v2");

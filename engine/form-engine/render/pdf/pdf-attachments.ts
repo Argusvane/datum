@@ -15,13 +15,22 @@ import {
   readFileAttachments,
   type FileAttachment
 } from "../../core/schema/file-upload.js";
-import { readComponentPdfOptions, type PdfAssetSource, type PdfAttachmentPolicy } from "../../core/schema/pdf-layout.js";
+import {
+  readComponentPdfOptions,
+  type PdfAssetSource,
+  type PdfAttachmentPolicy
+} from "../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import { kernelBase64DecodedLength, kernelStableStringify } from "../../validation/wasm/portable-kernel.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { PdfKernelError } from "./pdf-abi.js";
-import { isResolvedPdfAttachment, type PdfAttachmentRelationship, type PdfDocumentAttachment, type PdfWarning } from "./pdf-document.js";
+import {
+  isResolvedPdfAttachment,
+  type PdfAttachmentRelationship,
+  type PdfDocumentAttachment,
+  type PdfWarning
+} from "./pdf-document.js";
 import { readCollectionRows } from "./pdf-values.js";
 import { attachmentMimeType, sanitizeAttachmentName } from "./pdf-attachment-names.js";
 import { refusedAttachmentType } from "./pdf-attachment-sniff.js";
@@ -85,7 +94,10 @@ function dedupeKey(file: FileAttachment): { content: string; meta: string } {
     return { content: file.data, meta: `data:${file.name}:${file.size}` };
   }
   const ref = (file as { ref?: unknown }).ref;
-  return { content: `ref:${file.storage}:${ref === undefined ? "" : kernelStableStringify(ref)}`, meta: `ref:${file.name}:${file.size}` };
+  return {
+    content: `ref:${file.storage}:${ref === undefined ? "" : kernelStableStringify(ref)}`,
+    meta: `ref:${file.name}:${file.size}`
+  };
 }
 
 /**
@@ -106,13 +118,22 @@ export class PdfAttachmentCollector {
     private readonly warn: (warning: PdfWarning) => void
   ) {}
 
-  public add(file: FileAttachment, componentId: string, description?: string, relationship?: PdfAttachmentRelationship): void {
+  public add(
+    file: FileAttachment,
+    componentId: string,
+    description?: string,
+    relationship?: PdfAttachmentRelationship
+  ): void {
     const key = dedupeKey(file);
     if (this.seen.get(key.content)?.has(key.meta)) {
       return;
     }
     // Executable, script and HTML content is never embedded.
-    const refusedWhy = refusedAttachmentType(file.type, isBase64FileAttachment(file) ? file.data : undefined, file.name);
+    const refusedWhy = refusedAttachmentType(
+      file.type,
+      isBase64FileAttachment(file) ? file.data : undefined,
+      file.name
+    );
     if (refusedWhy !== undefined) {
       const message = `"${file.name}" from "${componentId}" is not attached: ${refusedWhy} (attachment.refusedType).`;
       if (this.policy.onExceeded === "fail") {
@@ -201,7 +222,10 @@ export function enforceAttachmentBudget(
     const componentId = attachment.componentId !== undefined ? { componentId: attachment.componentId } : {};
     const actual = base64DecodedLength(attachment.data);
     if (attachment.declaredSize !== undefined && resolvedSizeMismatch(attachment.declaredSize, actual)) {
-      const declared = typeof attachment.declaredSize === "number" && Number.isFinite(attachment.declaredSize) ? Math.max(0, attachment.declaredSize) : 0;
+      const declared =
+        typeof attachment.declaredSize === "number" && Number.isFinite(attachment.declaredSize)
+          ? Math.max(0, attachment.declaredSize)
+          : 0;
       const message = `"${attachment.name}"${from} holds ${formatFileSize(actual)} but declares ${formatFileSize(declared)} (file.sizeMismatch).`;
       if (fail) {
         throw new PdfKernelError("attachment_budget", message);
@@ -251,7 +275,7 @@ export function collectFormAttachments(
         const rowKey = model.rowKey ?? node.id;
         const files = collectionPath
           ? readCollectionRows(values, collectionPath).flatMap((row) => readFileAttachments(row[rowKey]))
-          : model.file?.attachments ?? [];
+          : (model.file?.attachments ?? []);
         for (const file of files) {
           collector.add(file, model.id, model.label);
         }

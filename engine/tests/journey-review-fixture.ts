@@ -59,7 +59,12 @@ export function homeFields(): ComponentNode[] {
       }
     },
     { id: "cost", type: "number", configuration: { label: "Estimated cost", prefix: "$" } },
-    { id: "secret", type: "text", configuration: { label: "Only for the roof" }, rules: { visibleWhen: 'work = "roof"' } } as ComponentNode,
+    {
+      id: "secret",
+      type: "text",
+      configuration: { label: "Only for the roof" },
+      rules: { visibleWhen: 'work = "roof"' }
+    } as ComponentNode,
     { id: "notes", type: "textarea", configuration: { label: "Notes" } },
     { id: "unplaced", type: "text", configuration: { label: "On no step" } }
   ];
@@ -71,7 +76,12 @@ export function homeJourney(review: Journey["pages"][number]["review"] = undefin
     progress: "count",
     pages: [
       { id: "home", title: "Your home", components: ["main", "address", "people"] },
-      { id: "owning", title: "Owning or renting", components: ["tenure"], routes: [{ when: 'tenure = "own"', to: "work" }] } as Journey["pages"][number],
+      {
+        id: "owning",
+        title: "Owning or renting",
+        components: ["tenure"],
+        routes: [{ when: 'tenure = "own"', to: "work" }]
+      } as Journey["pages"][number],
       { id: "landlord", title: "Your landlord", components: ["landlord", "agreed"] },
       // A step with no title is headed by its first answer; a field listed twice stays on the first step.
       { id: "work", components: ["work", "cost", "secret", "address"] },
@@ -79,7 +89,13 @@ export function homeJourney(review: Journey["pages"][number]["review"] = undefin
         id: "check",
         kind: "review",
         title: "Check your answers before sending your application",
-        components: [{ id: "declare", type: "paragraph", configuration: { text: "By submitting this application you confirm the details are correct." } }],
+        components: [
+          {
+            id: "declare",
+            type: "paragraph",
+            configuration: { text: "By submitting this application you confirm the details are correct." }
+          }
+        ],
         ...(review !== undefined ? { review } : {})
       },
       { id: "notes-page", title: "Not on the path", components: ["notes"] }
@@ -96,7 +112,10 @@ export async function toCheck(runtime: FormRuntime): Promise<void> {
   runtime.startJourney("repair");
   runtime.setValue("main", "yes");
   runtime.setValue("address", "12 Elm Street\nHalifax");
-  runtime.addRows("people", [{ name: "Ana Silva", dob: "1988-03-04" }, { name: "Leo Silva", dob: "2015-07-19" }]);
+  runtime.addRows("people", [
+    { name: "Ana Silva", dob: "1988-03-04" },
+    { name: "Leo Silva", dob: "2015-07-19" }
+  ]);
   expect((await runtime.nextPage()).pageId).toBe("owning");
   runtime.setValue("tenure", "rent");
   expect((await runtime.nextPage()).pageId).toBe("landlord");

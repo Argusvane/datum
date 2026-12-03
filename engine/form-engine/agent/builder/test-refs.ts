@@ -19,7 +19,11 @@ export interface TestRefs {
   /** One parsed scenario's component refs, in source order, each once. */
   scenarioRefs(scenario: FormTestScenario): string[];
   /** The test entries whose refs name one of `ids` or `paths` (or a path under one), with those refs. */
-  testsMentioning(tests: FormTestConfiguration | undefined, ids: Iterable<string>, paths?: Iterable<string>): TestAffected[];
+  testsMentioning(
+    tests: FormTestConfiguration | undefined,
+    ids: Iterable<string>,
+    paths?: Iterable<string>
+  ): TestAffected[];
 }
 
 /** A ref's text as a component reference, or `undefined` for a kind that names no component. */

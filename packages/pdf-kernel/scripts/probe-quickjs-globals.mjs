@@ -65,7 +65,10 @@ globalThis.__probe = async function (fontData) {
 
 writeFileSync(join(scratch, "probe.ts"), probe);
 // WOFF2 needs brotli's 700 KB dictionary; the kernel embeds TTF/OTF only, so the decoder is a stub.
-writeFileSync(join(scratch, "brotli-stub.js"), 'export function decompress() { throw new Error("WOFF2 fonts are not supported; supply TTF or OTF"); }\nexport default decompress;');
+writeFileSync(
+  join(scratch, "brotli-stub.js"),
+  'export function decompress() { throw new Error("WOFF2 fonts are not supported; supply TTF or OTF"); }\nexport default decompress;'
+);
 
 const buildOptions = {
   entryPoints: [join(scratch, "probe.ts")],
@@ -84,7 +87,9 @@ const buildOptions = {
         // Every brotli entry point (the package and its `decompress.js`) is the stub.
         pluginBuild.onResolve({ filter: /^brotli(\/.*)?$/ }, () => ({ path: join(scratch, "brotli-stub.js") }));
         // pdf-lib's standard-fonts and upng carry their own pako 1.x; one pako 2 serves all.
-        pluginBuild.onResolve({ filter: /^pako$/ }, () => ({ path: join(root, "node_modules", "pako", "dist", "pako.esm.mjs") }));
+        pluginBuild.onResolve({ filter: /^pako$/ }, () => ({
+          path: join(root, "node_modules", "pako", "dist", "pako.esm.mjs")
+        }));
       }
     }
   ],
@@ -103,7 +108,23 @@ const top = Object.entries(result.metafile.inputs)
 console.log(`bundle: ${(program.length / 1024).toFixed(0)} KB`);
 console.log("largest inputs:");
 for (const [file, bytes] of top) console.log(`  ${(bytes / 1024).toFixed(0).padStart(6)} KB  ${file}`);
-for (const needle of ["require(", "import(", "process.", "Buffer", "TextEncoder", "TextDecoder", "setTimeout", "setImmediate", "btoa", "atob", "crypto", "performance", "window", "document", "self."]) {
+for (const needle of [
+  "require(",
+  "import(",
+  "process.",
+  "Buffer",
+  "TextEncoder",
+  "TextDecoder",
+  "setTimeout",
+  "setImmediate",
+  "btoa",
+  "atob",
+  "crypto",
+  "performance",
+  "window",
+  "document",
+  "self."
+]) {
   const count = program.split(needle).length - 1;
   if (count > 0) console.log(`  reference "${needle}": ${count}`);
 }

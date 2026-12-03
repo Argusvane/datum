@@ -50,15 +50,13 @@ describe("builder + property editor integration", () => {
 
   it("rejects a slot-incompatible add / a max-exceeding add", () => {
     const editor = new RegistryBackedTreeEditor(root(), registry());
-    expect(() =>
-      editor.add({ id: "n", type: "number", configuration: {} }, "group", "body")
-    ).toThrow(/not allowed in slot/i);
+    expect(() => editor.add({ id: "n", type: "number", configuration: {} }, "group", "body")).toThrow(
+      /not allowed in slot/i
+    );
 
     editor.add({ id: "t1", type: "text", configuration: {} }, "group", "body");
     editor.add({ id: "t2", type: "text", configuration: {} }, "group", "body");
-    expect(() =>
-      editor.add({ id: "t3", type: "text", configuration: {} }, "group", "body")
-    ).toThrow(/max children/i);
+    expect(() => editor.add({ id: "t3", type: "text", configuration: {} }, "group", "body")).toThrow(/max children/i);
   });
 
   it("undoes and redoes structural mutations", () => {

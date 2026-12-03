@@ -50,10 +50,12 @@ import type { Lit, TemplateResult } from "../../../engine/form-engine/render/liv
 import { readTypedNumber } from "../../../engine/form-engine/render/live/index.js";
 
 /** A class list from names, skipping empty ones. */
-export const cls = (...names: ReadonlyArray<string | false | undefined>): string => names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
+export const cls = (...names: ReadonlyArray<string | false | undefined>): string =>
+  names.filter((name): name is string => typeof name === "string" && name !== "").join(" ");
 
 /** `aria-describedby` from the ids that exist (the state's own list), else no attribute. */
-export const describedByOf = (ids: readonly string[] | undefined): string | undefined => (ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined);
+export const describedByOf = (ids: readonly string[] | undefined): string | undefined =>
+  ids !== undefined && ids.length > 0 ? ids.join(" ") : undefined;
 
 /** The first control of a field, for a summary link: the control, or the first of a group. */
 export function firstControl(field: HTMLElement): HTMLElement | null {
@@ -99,7 +101,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
    */
   const requiredMark = (s: Pick<FieldState, "required" | "words">, announced = false): View => {
     const mark = s.required ? s.words("required") : "";
-    return mark === "" ? nothing : html` <span class="text-danger" aria-hidden=${announced ? nothing : "true"}>${mark}</span>`;
+    return mark === ""
+      ? nothing
+      : html` <span class="text-danger" aria-hidden=${announced ? nothing : "true"}>${mark}</span>`;
   };
 
   const label = (s: FieldState): View =>
@@ -111,18 +115,26 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   /** Bootstrap's spinner while an async check on the answer runs, hidden from assistive technology: the form's word is in the hint beside it (the renderer folds it there). */
   const spinner = (s: FieldState): View =>
-    s.pending ? html`<span class="spinner-border spinner-border-sm me-2" aria-hidden="true" data-pending-status></span>` : nothing;
+    s.pending
+      ? html`<span class="spinner-border spinner-border-sm me-2" aria-hidden="true" data-pending-status></span>`
+      : nothing;
 
   const hint = (s: FieldState): View =>
-    s.hint !== undefined && s.hint !== "" ? html`<div id=${ifDefined(s.hintId)} class=${cls("form-text", s.pending && "d-flex align-items-center")}>${spinner(s)}${s.hint}</div>` : nothing;
+    s.hint !== undefined && s.hint !== ""
+      ? html`<div id=${ifDefined(s.hintId)} class=${cls("form-text", s.pending && "d-flex align-items-center")}>${spinner(s)}${s.hint}</div>`
+      : nothing;
 
   /** A journey page's line saying the value is worked out from other answers: form text under the id `describedBy` names after the hint. */
   const workedOut = (s: FieldState): View =>
-    s.workedOut !== undefined && s.workedOutId !== undefined ? html`<div id=${s.workedOutId} class="form-text" data-worked-out>${s.workedOut}</div>` : nothing;
+    s.workedOut !== undefined && s.workedOutId !== undefined
+      ? html`<div id=${s.workedOutId} class="form-text" data-worked-out>${s.workedOut}</div>`
+      : nothing;
 
   /** `invalid-feedback` under an `is-invalid` control; `d-block` where the control is not its previous sibling (a group). */
   const error = (s: FieldState, always = false): View =>
-    s.errors.length === 0 || s.errorId === undefined ? nothing : html`<div id=${s.errorId} class=${cls("invalid-feedback", always && "d-block")}>${s.errors.join("; ")}</div>`;
+    s.errors.length === 0 || s.errorId === undefined
+      ? nothing
+      : html`<div id=${s.errorId} class=${cls("invalid-feedback", always && "d-block")}>${s.errors.join("; ")}</div>`;
 
   /**
    * Warnings and info, in Bootstrap's alerts and never in its error styling. Both sit under the id
@@ -132,7 +144,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     s.notices.length === 0 || s.noticeId === undefined
       ? nothing
       : html`<div id=${s.noticeId} class="mt-2" data-notices>${s.notices.map(
-          (notice) => html`<div class=${`alert alert-${notice.severity} py-2 px-3 mb-2`} data-severity=${notice.severity}><span class="visually-hidden">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</div>`
+          (notice) =>
+            html`<div class=${`alert alert-${notice.severity} py-2 px-3 mb-2`} data-severity=${notice.severity}><span class="visually-hidden">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</div>`
         )}</div>`;
 
   /**
@@ -148,7 +161,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   /** An error is shown, or the count is past its limit (the box is marked as Bootstrap marks an invalid one). */
   const invalidOf = (s: TextFieldState): boolean => s.errors.length > 0 || s.characterCount?.over === true;
 
-  const spellcheck = (value: boolean | undefined): string | undefined => (value === undefined ? undefined : String(value));
+  const spellcheck = (value: boolean | undefined): string | undefined =>
+    value === undefined ? undefined : String(value);
   const flag = (on: boolean): "true" | typeof nothing => (on ? "true" : nothing);
 
   /** A box with its affixes in `input-group`, the error inside the group after them. */
@@ -168,7 +182,17 @@ export function createFields(lit: Lit, datum: LiveBinding) {
     name: "bootstrap-text",
     // Bootstrap's alert and input group are drawn as the DS writes them; its tooltip is a script's; pending is its spinner beside the word the renderer folds into the hint.
     // The count is form text with the renderer counting and announcing (`countsCharacters: "renderer"`).
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -207,7 +231,15 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const textarea: FieldAdapter<TextareaFieldState> = {
     kind: "field",
     name: "bootstrap-textarea",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", characterCount: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      characterCount: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       return textField(
@@ -256,7 +288,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const number: FieldAdapter<NumberFieldState> = {
     kind: "field",
     name: "bootstrap-number",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", prefix: "drawn", suffix: "drawn", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      prefix: "drawn",
+      suffix: "drawn",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const leave = leaving(on);
       const whole = typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0;
@@ -300,7 +341,14 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const select: FieldAdapter<SelectFieldState> = {
     kind: "field",
     name: "bootstrap-select",
-    capabilities: { notice: "drawn", workedOut: "drawn", pending: "degraded", tooltip: "degraded", hideLabel: "drawn", placeholder: "drawn" },
+    capabilities: {
+      notice: "drawn",
+      workedOut: "drawn",
+      pending: "degraded",
+      tooltip: "degraded",
+      hideLabel: "drawn",
+      placeholder: "drawn"
+    },
     template(s, on) {
       const invalid = s.errors.length > 0;
       return html`<div class="mb-3">
@@ -331,7 +379,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
 
   /** An option's help, form text inside its `form-check` under the label (named by the control's `aria-describedby`). */
   const optionHint = (option: ChoiceOption): View =>
-    option.hint !== undefined && option.hintId !== undefined ? html`<div id=${option.hintId} class="form-text mt-0">${option.hint}</div>` : nothing;
+    option.hint !== undefined && option.hintId !== undefined
+      ? html`<div id=${option.hintId} class="form-text mt-0">${option.hint}</div>`
+      : nothing;
 
   /**
    * The fieldset a choice group draws: legend, hint, the items, notices. While read-only the
@@ -379,7 +429,9 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       );
     },
     // The checked radio, else the first: where a summary link to a group lands (one selector list would return the first in tree order).
-    focusTarget: (field) => field.querySelector<HTMLElement>("input.form-check-input:checked") ?? field.querySelector<HTMLElement>("input.form-check-input")
+    focusTarget: (field) =>
+      field.querySelector<HTMLElement>("input.form-check-input:checked") ??
+      field.querySelector<HTMLElement>("input.form-check-input")
   };
 
   const checkboxes: FieldAdapter<CheckboxesFieldState> = {
@@ -456,7 +508,8 @@ export function createFields(lit: Lit, datum: LiveBinding) {
   const PART_COLUMN = { day: "col-3", month: "col-3", year: "col-4" } as const;
 
   const readParts = (group: Element | null): DateParts => {
-    const read = (part: Part): string => group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
+    const read = (part: Part): string =>
+      group?.querySelector<HTMLInputElement>(`[data-value-part="${part}"]`)?.value ?? "";
     return { year: read("year"), month: read("month"), day: read("day") };
   };
 
@@ -503,14 +556,16 @@ export function createFields(lit: Lit, datum: LiveBinding) {
       </fieldset>`;
     },
     // The first box the date still lacks, in the order the boxes stand (day, month, year): where a summary link to a date lands.
-    focusTarget: (field, s) => datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]')
+    focusTarget: (field, s) =>
+      datumDate?.focusTarget?.(field, s) ?? field.querySelector<HTMLElement>('[data-value-part="day"]')
   };
 
   // ── Button ─────────────────────────────────────────────────────────────────────────────────
 
   /** Bootstrap's contextual buttons by the name Datum gives the variant; anything else is the primary button. */
   const VARIANTS = new Set(["primary", "secondary", "success", "danger", "warning", "info", "light", "dark", "link"]);
-  const buttonVariant = (variant: string | undefined): string => `btn-${variant !== undefined && VARIANTS.has(variant) ? variant : "primary"}`;
+  const buttonVariant = (variant: string | undefined): string =>
+    `btn-${variant !== undefined && VARIANTS.has(variant) ? variant : "primary"}`;
 
   const button: FieldAdapter<FieldState> = {
     kind: "field",

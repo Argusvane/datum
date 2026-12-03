@@ -98,7 +98,12 @@ function pluralCategoriesOf(locale: string): readonly string[] {
 
 function pluralText(base: string, category: string): EngineText {
   const key = `${base}.${category}`;
-  return { address: addressOf.formText(key), key, table: "form", default: DEFAULT_FORM_TEXTS[`${base}.other` as keyof typeof DEFAULT_FORM_TEXTS] };
+  return {
+    address: addressOf.formText(key),
+    key,
+    table: "form",
+    default: DEFAULT_FORM_TEXTS[`${base}.other` as keyof typeof DEFAULT_FORM_TEXTS]
+  };
 }
 
 /** Whether `locale` words the counted texts' `category` form (`few` in Polish); never for `one` or `other`, which every language has. */

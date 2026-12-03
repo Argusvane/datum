@@ -32,10 +32,14 @@ async function mount(): Promise<{ element: DatumFormBuilderElement; palette: Sha
 
 /** The controls a Tab key would stop on: natively focusable ones whose tabindex is not -1. */
 const tabStops = (palette: ShadowRoot): HTMLElement[] =>
-  [...palette.querySelectorAll<HTMLElement>("button, input, summary, a[href], [tabindex]")].filter((control) => control.getAttribute("tabindex") !== "-1");
+  [...palette.querySelectorAll<HTMLElement>("button, input, summary, a[href], [tabindex]")].filter(
+    (control) => control.getAttribute("tabindex") !== "-1"
+  );
 
 const items = (palette: ShadowRoot): HTMLElement[] => [...palette.querySelectorAll<HTMLElement>("[data-palette-type]")];
-const stopsInList = (palette: ShadowRoot): HTMLElement[] => [...palette.querySelectorAll<HTMLElement>(".palette-list [data-palette-type], .palette-list summary")];
+const stopsInList = (palette: ShadowRoot): HTMLElement[] => [
+  ...palette.querySelectorAll<HTMLElement>(".palette-list [data-palette-type], .palette-list summary")
+];
 const key = (target: Element, name: string): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true }));
 };
@@ -50,7 +54,9 @@ describe("the Components palette keyboard", () => {
     expect(stops[1]!.hasAttribute("data-palette-filter")).toBe(true);
     // The one list stop is a component button, the first; no group heading is a stop.
     expect(stops[2]).toBe(items(palette)[0]);
-    expect([...palette.querySelectorAll("summary")].every((heading) => heading.getAttribute("tabindex") === "-1")).toBe(true);
+    expect([...palette.querySelectorAll("summary")].every((heading) => heading.getAttribute("tabindex") === "-1")).toBe(
+      true
+    );
   });
 
   it("moves with the arrows, Home and End, wrapping at the ends, and rests where it landed", async () => {
@@ -97,7 +103,9 @@ describe("the Components palette keyboard", () => {
     // A new placeholder changes the panel's markup, so every control is rewritten.
     element.textCatalog = { fr: { "components.filter.placeholder": "Filtrer les composants…" } };
     element.textLocale = "fr";
-    await until(() => palette.querySelector<HTMLInputElement>("[data-palette-filter]")!.placeholder === "Filtrer les composants…");
+    await until(
+      () => palette.querySelector<HTMLInputElement>("[data-palette-filter]")!.placeholder === "Filtrer les composants…"
+    );
     expect(target.isConnected).toBe(false);
     const again = palette.querySelector<HTMLElement>(`[data-palette-type="${type}"]`)!;
     expect(palette.activeElement).toBe(again);

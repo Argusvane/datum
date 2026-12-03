@@ -20,14 +20,24 @@ afterEach(() => {
 
 function definition(): unknown {
   return {
-    id: "ds-i18n", version: "1", schemaVersion: "1",
+    id: "ds-i18n",
+    version: "1",
+    schemaVersion: "1",
     localization: {
       defaultLocale: "en",
-      supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: "Français" }]
+      supportedLocales: [
+        { code: "en", label: "English" },
+        { code: "fr", label: "Français" }
+      ]
     },
-    root: { id: "root", type: "form", configuration: {}, children: { content: [
-      { id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "src" } } }
-    ] } },
+    root: {
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: {
+        content: [{ id: "country", type: "select", configuration: { label: "Country", data: { sourceId: "src" } } }]
+      }
+    },
     // The select's empty option in French is the form's `texts` translation (the engine words only English).
     translations: { fr: { texts: { form: { selectEmpty: { text: "Sélectionner…", source: "x" } } } } }
   };
@@ -44,7 +54,8 @@ function mountSource(source: unknown, locale = "en") {
   return { element, errors, shadow: () => element.renderer!.shadowRoot! };
 }
 
-const optionLabels = (shadow: ShadowRoot) => Array.from(shadow.querySelectorAll("select option")).map((option) => option.textContent);
+const optionLabels = (shadow: ShadowRoot) =>
+  Array.from(shadow.querySelectorAll("select option")).map((option) => option.textContent);
 
 describe("<datum-form> translatable data-source labels", () => {
   const ITEMS = [

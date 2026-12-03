@@ -94,7 +94,9 @@ export function syncFileActions(shell: ShellInternals): void {
   show("[data-file-save-sep]", supplied.save && (supplied.new || supplied.open || supplied.download));
   const label = group.querySelector<HTMLElement>("[data-file-save] .file-item-label");
   if (label) {
-    label.textContent = shell.saving ? shell.words.text("shell.file.saving") : shell.fileActionsValue?.saveLabel?.trim() || shell.words.text("shell.file.save");
+    label.textContent = shell.saving
+      ? shell.words.text("shell.file.saving")
+      : shell.fileActionsValue?.saveLabel?.trim() || shell.words.text("shell.file.save");
   }
   const key = group.querySelector<HTMLElement>("[data-file-save-key]");
   if (key) {
@@ -187,7 +189,11 @@ export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): 
   } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) && items.length > 0) {
     event.preventDefault();
     const next =
-      event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? items.length - 1
+          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
     items[next]?.focus();
   }
 }
@@ -298,7 +304,9 @@ export function setSaving(shell: ShellInternals, on: boolean, trigger?: "agent")
     }
     const label = item.querySelector<HTMLElement>(".file-item-label");
     if (label) {
-      label.textContent = on ? shell.words.text("shell.file.saving") : shell.fileActionsValue?.saveLabel?.trim() || shell.words.text("shell.file.save");
+      label.textContent = on
+        ? shell.words.text("shell.file.saving")
+        : shell.fileActionsValue?.saveLabel?.trim() || shell.words.text("shell.file.save");
     }
   }
 }
@@ -374,7 +382,9 @@ export function onFileActionsClick(shell: ShellInternals, event: Event): void {
       // An item counts only while the menu around it is open: focus cannot land in a shut menu.
       about?.isConnected && about.closest("[hidden]") === null
         ? about
-        : shell.rootNode.querySelector<HTMLElement>("[data-file-actions] .bar-btn:not([hidden]):not([data-file-error-dismiss])");
+        : shell.rootNode.querySelector<HTMLElement>(
+            "[data-file-actions] .bar-btn:not([hidden]):not([data-file-error-dismiss])"
+          );
     target?.focus();
     return;
   }
@@ -417,7 +427,8 @@ export function fileNew(shell: ShellInternals, opener: HTMLElement): void {
       run();
       return;
     }
-    askFileConfirm(shell,
+    askFileConfirm(
+      shell,
       {
         title: shell.words.text("shell.file.new"),
         message: shell.words.text("shell.file.newConfirm.message"),
@@ -484,7 +495,13 @@ export async function openFile(shell: ShellInternals, file: File): Promise<void>
   try {
     text = await readFileText(file, shell.words.text("shell.file.unreadable"));
   } catch (error) {
-    whileHeld(ticket, () => showFileError(shell, shell.words.text("shell.file.readFailed", { name, reason: errorMessage(error) }), "[data-file-open]"))();
+    whileHeld(ticket, () =>
+      showFileError(
+        shell,
+        shell.words.text("shell.file.readFailed", { name, reason: errorMessage(error) }),
+        "[data-file-open]"
+      )
+    )();
     return;
   }
   const open = shell.fileActionsValue?.open;
@@ -495,28 +512,46 @@ export async function openFile(shell: ShellInternals, file: File): Promise<void>
   try {
     apply = await open({ name, text });
   } catch (error) {
-    whileHeld(ticket, () => showFileError(shell, shell.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }), "[data-file-open]"))();
+    whileHeld(ticket, () =>
+      showFileError(
+        shell,
+        shell.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }),
+        "[data-file-open]"
+      )
+    )();
     return;
   }
   if (typeof apply !== "function" || !ticket()) {
     return;
   }
   const opener = shell.rootNode.querySelector<HTMLElement>("[data-file-menu]") ?? undefined;
-  shell.activeController.requestLeave(whileHeld(ticket, () => {
-    flushPrintWrites(shell);
-    askFileConfirm(shell,
-      { title: shell.words.text("shell.file.openConfirm.title"), message: shell.words.text("shell.file.openConfirm.message", { name }), ok: shell.words.text("shell.file.openConfirm.ok"), opener },
-      whileHeld(ticket, () => {
-        try {
-          apply();
-        } catch (error) {
-          showFileError(shell, shell.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }), "[data-file-open]");
-          return;
-        }
-        fileActionDone(shell, { action: "open", name });
-      })
-    );
-  }));
+  shell.activeController.requestLeave(
+    whileHeld(ticket, () => {
+      flushPrintWrites(shell);
+      askFileConfirm(
+        shell,
+        {
+          title: shell.words.text("shell.file.openConfirm.title"),
+          message: shell.words.text("shell.file.openConfirm.message", { name }),
+          ok: shell.words.text("shell.file.openConfirm.ok"),
+          opener
+        },
+        whileHeld(ticket, () => {
+          try {
+            apply();
+          } catch (error) {
+            showFileError(
+              shell,
+              shell.words.text("shell.file.openFailed", { name, reason: errorMessage(error) }),
+              "[data-file-open]"
+            );
+            return;
+          }
+          fileActionDone(shell, { action: "open", name });
+        })
+      );
+    })
+  );
 }
 
 /** Download: past the unsaved-edits guard (an edit still in the inspector is not in the file yet), the host's file as a download. */
@@ -599,7 +634,11 @@ export function fileConfirmEl(shell: ShellInternals): HTMLDialogElement | null {
  * unsaved-changes prompt; `run` runs on its OK. Focus starts on Cancel: the destructive
  * answer takes a deliberate move. A newer question replaces one still up.
  */
-export function askFileConfirm(shell: ShellInternals, ask: { title: string; message: string; ok: string; opener?: HTMLElement | undefined }, run: () => void): void {
+export function askFileConfirm(
+  shell: ShellInternals,
+  ask: { title: string; message: string; ok: string; opener?: HTMLElement | undefined },
+  run: () => void
+): void {
   const dialog = fileConfirmEl(shell);
   if (!dialog) {
     return;

@@ -1,30 +1,65 @@
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef, PDFString, type PDFObject } from "@cantoo/pdf-lib";
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFHexString,
+  PDFName,
+  PDFNumber,
+  PDFRef,
+  PDFString,
+  type PDFObject
+} from "@cantoo/pdf-lib";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { base64ToBytes, bytesToBase64, type PdfSignatureSpec } from "@argusvane/datum-engine/render";
 import { renderDocument } from "../src/kernel/render.js";
-import { analyzeLaterRevisions, permittedUnder, type LaterChange, type LaterChangeKind } from "../src/kernel/signature/revisions.js";
+import {
+  analyzeLaterRevisions,
+  permittedUnder,
+  type LaterChange,
+  type LaterChangeKind
+} from "../src/kernel/signature/revisions.js";
 import { buildSignedData, normalizeSignatureValue, signedAttributes } from "../src/kernel/signature/cms.js";
-import { digestOverRanges, locatePlaceholder, patchByteRange, writeContents, type ByteRange } from "../src/kernel/signature/placeholder.js";
+import {
+  digestOverRanges,
+  locatePlaceholder,
+  patchByteRange,
+  writeContents,
+  type ByteRange
+} from "../src/kernel/signature/placeholder.js";
 import { completeSignature, prepareSignature } from "../src/kernel/signature/sign.js";
 import { parseCertificate, signatureAlgorithmFor } from "../src/kernel/signature/x509.js";
 import { verifySignatures } from "../src/kernel/signature/verify.js";
 import { ENV, document, fonts, paragraph, reload } from "./helpers.js";
 import { hostSign, identity, type FixtureName } from "./signing-fixtures.js";
 
-async function signWith(name: FixtureName, input: Uint8Array, spec: Partial<PdfSignatureSpec> = {}): Promise<Uint8Array> {
+async function signWith(
+  name: FixtureName,
+  input: Uint8Array,
+  spec: Partial<PdfSignatureSpec> = {}
+): Promise<Uint8Array> {
   const who = identity(name);
   const prepared = await prepareSignature(input, { certificates: who.certificates, ...spec }, await fonts(), ENV);
   const value = hostSign(who, prepared.signing.toBeSigned);
   const { timestamp: _reserve, ...completion } = spec;
-  const completed = await completeSignature(prepared.bytes, { certificates: who.certificates, ...completion, value, toBeSignedDigest: prepared.signing.toBeSignedDigest });
+  const completed = await completeSignature(prepared.bytes, {
+    certificates: who.certificates,
+    ...completion,
+    value,
+    toBeSignedDigest: prepared.signing.toBeSignedDigest
+  });
   return completed.bytes;
 }
 
 async function record(withField = false, compact = false): Promise<Uint8Array> {
   const blocks = [paragraph("p1", "An application, as submitted.")];
   if (withField) {
-    blocks.push({ id: "w1", kind: "widget", label: "Applicant", field: { name: "applicant", kind: "text", value: "Ada" } });
+    blocks.push({
+      id: "w1",
+      kind: "widget",
+      label: "Applicant",
+      field: { name: "applicant", kind: "text", value: "Ada" }
+    });
   }
   return (await renderDocument(document(blocks), await fonts(), ENV, { compact })).bytes;
 }
@@ -62,14 +97,20 @@ function appendUpdate(pdf: Uint8Array, update: Update): Uint8Array {
   const rows: Array<{ number: number; line: string }> = [];
   for (const object of update.objects ?? []) {
     const generation = object.generation ?? 0;
-    rows.push({ number: object.number, line: `${String(body.length).padStart(10, "0")} ${String(generation).padStart(5, "0")} n ` });
+    rows.push({
+      number: object.number,
+      line: `${String(body.length).padStart(10, "0")} ${String(generation).padStart(5, "0")} n `
+    });
     body += `${object.number} ${generation} obj\n${object.body}\nendobj\n`;
   }
   for (const freed of update.free ?? []) {
     rows.push({ number: freed.number, line: `0000000000 ${String(freed.generation + 1).padStart(5, "0")} f ` });
   }
   for (const pointer of update.pointers ?? []) {
-    rows.push({ number: pointer.number, line: `${String(pointer.offset).padStart(10, "0")} ${String(pointer.generation).padStart(5, "0")} n ` });
+    rows.push({
+      number: pointer.number,
+      line: `${String(pointer.offset).padStart(10, "0")} ${String(pointer.generation).padStart(5, "0")} n `
+    });
   }
   const xref = body.length;
   body += "xref\n0 1\n0000000000 65535 f \n";
@@ -112,7 +153,12 @@ function contentRef(pdf: PDFDocument): PDFRef {
 const BLANK = "<< /Length 3 >>\nstream\nq Q\nendstream";
 
 /** An incremental update with a cross-reference stream: plain objects, and objects in object stream slots. */
-function streamUpdate(base: Uint8Array, objects: AppendedObject[], slots: Array<{ number: number; stream: number; index: number }>, info?: string): Uint8Array {
+function streamUpdate(
+  base: Uint8Array,
+  objects: AppendedObject[],
+  slots: Array<{ number: number; stream: number; index: number }>,
+  info?: string
+): Uint8Array {
   const text = latin1(base);
   const root = [...text.matchAll(/\/Root (\d+ \d+ R)/g)].at(-1)![1];
   const previous = [...text.matchAll(/startxref\s+(\d+)/g)].at(-1)![1];
@@ -129,7 +175,8 @@ function streamUpdate(base: Uint8Array, objects: AppendedObject[], slots: Array<
   const xrefAt = body.length;
   rows.push([xrefNumber, 1, xrefAt, 0]);
   rows.sort((a, b) => a[0] - b[0]);
-  const field = (type: number, a: number, b: number) => String.fromCharCode(type, (a >>> 24) & 255, (a >>> 16) & 255, (a >>> 8) & 255, a & 255, (b >>> 8) & 255, b & 255);
+  const field = (type: number, a: number, b: number) =>
+    String.fromCharCode(type, (a >>> 24) & 255, (a >>> 16) & 255, (a >>> 8) & 255, a & 255, (b >>> 8) & 255, b & 255);
   const data = rows.map(([, type, a, b]) => field(type, a, b)).join("");
   const index = rows.map(([number]) => `${number} 1`).join(" ");
   body += `${xrefNumber} 0 obj\n<< /Type /XRef /Size ${xrefNumber + 1} /Root ${root}${info ? ` /Info ${info}` : ""} /Prev ${previous} /W [1 4 2] /Index [${index}] /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\nstartxref\n${xrefAt}\n%%EOF\n`;
@@ -188,16 +235,33 @@ function textAnnotationUpdate(signed: Uint8Array, pdf: PDFDocument): Update {
 describe("later revisions after a signature", () => {
   it("finds nothing when nothing follows the signature", async () => {
     const { bytes, signedEnd } = await certified();
-    expect(await analyzeLaterRevisions(bytes, signedEnd, { permissions: "formFilling", fieldName: "Signature1" })).toEqual({ revisions: 0, changes: [], permitted: true, reliedOnSignatures: [] });
-    expect(await analyzeLaterRevisions(bytes, signedEnd, { fieldName: "Signature1" })).toEqual({ revisions: 0, changes: [], permitted: null, reliedOnSignatures: [] });
+    expect(
+      await analyzeLaterRevisions(bytes, signedEnd, { permissions: "formFilling", fieldName: "Signature1" })
+    ).toEqual({ revisions: 0, changes: [], permitted: true, reliedOnSignatures: [] });
+    expect(await analyzeLaterRevisions(bytes, signedEnd, { fieldName: "Signature1" })).toEqual({
+      revisions: 0,
+      changes: [],
+      permitted: null,
+      reliedOnSignatures: []
+    });
     const padded = new Uint8Array(bytes.length + 3);
     padded.set(bytes);
     padded.set([0x0a, 0x20, 0x0a], bytes.length);
-    expect(await analyzeLaterRevisions(padded, signedEnd, { permissions: "noChanges" })).toEqual({ revisions: 0, changes: [], permitted: true, reliedOnSignatures: [] });
+    expect(await analyzeLaterRevisions(padded, signedEnd, { permissions: "noChanges" })).toEqual({
+      revisions: 0,
+      changes: [],
+      permitted: true,
+      reliedOnSignatures: []
+    });
     // Bytes appended that make no revision change nothing a reader sees.
     const junk = new Uint8Array(bytes.length + 8);
     junk.set(bytes);
-    expect(await analyzeLaterRevisions(junk, signedEnd, { permissions: "noChanges" })).toEqual({ revisions: 0, changes: [], permitted: true, reliedOnSignatures: [] });
+    expect(await analyzeLaterRevisions(junk, signedEnd, { permissions: "noChanges" })).toEqual({
+      revisions: 0,
+      changes: [],
+      permitted: true,
+      reliedOnSignatures: []
+    });
   });
 
   it("allows a second signature the kernel adds under P=2, and not under P=1", async () => {
@@ -206,7 +270,10 @@ describe("later revisions after a signature", () => {
     const verified = await verifySignatures(second);
     const first = verified.signatures[0]!;
     expect(first.byteRange[2] + first.byteRange[3]).toBe(signedEnd);
-    const report = await analyzeLaterRevisions(second, signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(second, signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(report.revisions).toBe(1);
     expect(report.changes.length).toBeGreaterThan(0);
     for (const kind of kinds(report.changes)) {
@@ -217,15 +284,26 @@ describe("later revisions after a signature", () => {
     expect(permittedUnder(report.changes, "noChanges")).toBe(false);
     expect(permittedUnder(report.changes, "annotations")).toBe(true);
     // The verdict leans on the second signature; the host must find it valid too.
-    const secondValue = (await reload(second)).getForm().getField("Signature2").acroField.dict.get(PDFName.of("V")) as PDFRef;
-    expect(report.reliedOnSignatures).toEqual([{ ref: secondValue.toString(), byteRange: verified.signatures[1]!.byteRange, contentsHex: expect.stringMatching(/^30[0-9a-f]+$/) }]);
+    const secondValue = (await reload(second))
+      .getForm()
+      .getField("Signature2")
+      .acroField.dict.get(PDFName.of("V")) as PDFRef;
+    expect(report.reliedOnSignatures).toEqual([
+      {
+        ref: secondValue.toString(),
+        byteRange: verified.signatures[1]!.byteRange,
+        contentsHex: expect.stringMatching(/^30[0-9a-f]+$/)
+      }
+    ]);
     // The approval signature itself is not certified: no verdict.
     const approval = await analyzeLaterRevisions(second, signedEnd, { fieldName: "Signature1" });
     expect(approval.permitted).toBeNull();
     expect(approval.changes).toEqual(report.changes);
     // The second signature covers the whole file: nothing follows it.
     const last = verified.signatures[1]!;
-    expect(await analyzeLaterRevisions(second, last.byteRange[2] + last.byteRange[3], { fieldName: last.field })).toEqual({ revisions: 0, changes: [], permitted: null, reliedOnSignatures: [] });
+    expect(
+      await analyzeLaterRevisions(second, last.byteRange[2] + last.byteRange[3], { fieldName: last.field })
+    ).toEqual({ revisions: 0, changes: [], permitted: null, reliedOnSignatures: [] });
   });
 
   it("reads updates written with object streams and a cross-reference stream", async () => {
@@ -233,7 +311,10 @@ describe("later revisions after a signature", () => {
     expect(latin1(input)).toContain("/XRef");
     const bytes = await signWith("rsa2048", input, { certify: "formFilling" });
     const second = await signWith("p256", bytes, { reason: "Countersigned" });
-    const report = await analyzeLaterRevisions(second, bytes.length, { permissions: "formFilling", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(second, bytes.length, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(report.revisions).toBe(1);
     expect(kinds(report.changes)).toContain("signature-field");
     expect(report.permitted).toBe(true);
@@ -251,7 +332,10 @@ describe("later revisions after a signature", () => {
         { number: catalogRef.objectNumber, body: catalog.toString() }
       ]
     });
-    const report = await analyzeLaterRevisions(updated, signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(updated, signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(report.changes).toEqual([
       { ref: catalogRef.toString(), kind: "dss" },
       { ref: `${number} 0 R`, kind: "dss" }
@@ -279,7 +363,9 @@ describe("later revisions after a signature", () => {
     }
     // Without saying which signature it is, the change is still never allowed.
     const anonymous = await analyzeLaterRevisions(updated, signedEnd, { permissions: "annotations" });
-    expect(anonymous.changes).toEqual([{ ref: valueRef.toString(), kind: "other", detail: "an earlier signature changed" }]);
+    expect(anonymous.changes).toEqual([
+      { ref: valueRef.toString(), kind: "other", detail: "an earlier signature changed" }
+    ]);
     expect(anonymous.permitted).toBe(false);
   });
 
@@ -287,7 +373,10 @@ describe("later revisions after a signature", () => {
     const { bytes, signedEnd } = await certified();
     const number = nextNumber(bytes);
     const updated = appendUpdate(bytes, { objects: [{ number, body: "<< /Title (Edited later) >>" }], info: number });
-    const report = await analyzeLaterRevisions(updated, signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(updated, signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(kinds(report.changes)).toEqual(new Set(["info"]));
     expect(report.changes).toContainEqual({ ref: `${number} 0 R`, kind: "info" });
     expect(report.permitted).toBe(false);
@@ -297,7 +386,10 @@ describe("later revisions after a signature", () => {
   it("allows a text annotation under P=3 and not under P=2", async () => {
     const { bytes, signedEnd, pdf } = await certified();
     const updated = appendUpdate(bytes, textAnnotationUpdate(bytes, pdf));
-    const report = await analyzeLaterRevisions(updated, signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(updated, signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(kinds(report.changes)).toEqual(new Set(["annotation", "page-annots"]));
     expect(report.permitted).toBe(false);
     expect(permittedUnder(report.changes, "annotations")).toBe(true);
@@ -311,7 +403,10 @@ describe("later revisions after a signature", () => {
     const filled = field.dict.clone();
     filled.set(PDFName.of("V"), PDFString.of("Grace"));
     const valueOnly = appendUpdate(bytes, { objects: [{ number: fieldRef.objectNumber, body: filled.toString() }] });
-    const report = await analyzeLaterRevisions(valueOnly, signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(valueOnly, signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(report.changes).toEqual([{ ref: fieldRef.toString(), kind: "field-value" }]);
     expect(report.permitted).toBe(true);
     expect(permittedUnder(report.changes, "noChanges")).toBe(false);
@@ -320,7 +415,8 @@ describe("later revisions after a signature", () => {
     const widget = field.getWidgets()[0]!;
     const widgetRef = refOf(pdf, widget.dict);
     const number = nextNumber(bytes);
-    const stream = "<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Resources << >> /Length 2 >>\nstream\n% \nendstream";
+    const stream =
+      "<< /Type /XObject /Subtype /Form /BBox [0 0 100 20] /Resources << >> /Length 2 >>\nstream\n% \nendstream";
     const objects: AppendedObject[] = [{ number, body: stream }];
     const redrawn = (widgetRef === fieldRef ? filled : widget.dict).clone();
     redrawn.set(PDFName.of("AP"), pdf.context.obj({ N: PDFRef.of(number) }));
@@ -328,7 +424,10 @@ describe("later revisions after a signature", () => {
     if (widgetRef !== fieldRef) {
       objects.push({ number: fieldRef.objectNumber, body: filled.toString() });
     }
-    const withAppearance = await analyzeLaterRevisions(appendUpdate(bytes, { objects }), signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
+    const withAppearance = await analyzeLaterRevisions(appendUpdate(bytes, { objects }), signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
     expect(kinds(withAppearance.changes)).toEqual(new Set(["field-value"]));
     expect(withAppearance.permitted).toBe(true);
 
@@ -345,7 +444,11 @@ describe("later revisions after a signature", () => {
       signedEnd,
       { permissions: "formFilling", fieldName: "Signature1" }
     );
-    expect(hidden.changes).toContainEqual({ ref: widgetRef.toString(), kind: "other", detail: "an appearance changed without a new value" });
+    expect(hidden.changes).toContainEqual({
+      ref: widgetRef.toString(),
+      kind: "other",
+      detail: "an appearance changed without a new value"
+    });
     expect(hidden.permitted).toBe(false);
   });
 
@@ -362,7 +465,10 @@ describe("later revisions after a signature", () => {
         { number: page.ref.objectNumber, body: clone.toString() }
       ]
     });
-    const report = await analyzeLaterRevisions(updated, signedEnd, { permissions: "annotations", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(updated, signedEnd, {
+      permissions: "annotations",
+      fieldName: "Signature1"
+    });
     expect(report.changes).toContainEqual({ ref: page.ref.toString(), kind: "other", detail: "page /Contents" });
     expect(report.permitted).toBe(false);
     expect(permittedUnder(report.changes, "formFilling")).toBe(false);
@@ -374,7 +480,10 @@ describe("later revisions after a signature", () => {
     const once = appendUpdate(bytes, { objects: [{ number, body: "<< /Title (Edited later) >>" }], info: number });
     expect((await analyzeLaterRevisions(once, signedEnd, {})).revisions).toBe(1);
     const twice = appendUpdate(once, textAnnotationUpdate(once, pdf));
-    const report = await analyzeLaterRevisions(twice, signedEnd, { permissions: "annotations", fieldName: "Signature1" });
+    const report = await analyzeLaterRevisions(twice, signedEnd, {
+      permissions: "annotations",
+      fieldName: "Signature1"
+    });
     expect(report.revisions).toBe(2);
     expect(kinds(report.changes)).toEqual(new Set(["info", "annotation", "page-annots"]));
     expect(report.permitted).toBe(false);
@@ -383,9 +492,16 @@ describe("later revisions after a signature", () => {
   it("reads the later cross-reference sections: a freed widget, an entry pointing back at an older page", async () => {
     const { bytes, signedEnd, pdf } = await certified();
     const widgetRef = refOf(pdf, pdf.getForm().getField("Signature1").acroField.dict);
-    const freed = appendUpdate(bytes, { free: [{ number: widgetRef.objectNumber, generation: widgetRef.generationNumber }] });
-    const freedReport = await analyzeLaterRevisions(freed, signedEnd, { permissions: "annotations", fieldName: "Signature1" });
-    expect(freedReport.changes).toEqual([{ ref: widgetRef.toString(), kind: "other", detail: "freed while still referenced" }]);
+    const freed = appendUpdate(bytes, {
+      free: [{ number: widgetRef.objectNumber, generation: widgetRef.generationNumber }]
+    });
+    const freedReport = await analyzeLaterRevisions(freed, signedEnd, {
+      permissions: "annotations",
+      fieldName: "Signature1"
+    });
+    expect(freedReport.changes).toEqual([
+      { ref: widgetRef.toString(), kind: "other", detail: "freed while still referenced" }
+    ]);
     expect(freedReport.permitted).toBe(false);
 
     // Signing rewrote the page to list the widget; the rendered page without it is still in the file.
@@ -393,9 +509,18 @@ describe("later revisions after a signature", () => {
     const older = latin1(bytes).indexOf(`\n${page.objectNumber} ${page.generationNumber} obj`) + 1;
     const latest = latin1(bytes).lastIndexOf(`\n${page.objectNumber} ${page.generationNumber} obj`) + 1;
     expect(older).toBeLessThan(latest);
-    const pointed = appendUpdate(bytes, { pointers: [{ number: page.objectNumber, generation: page.generationNumber, offset: older }] });
-    const pointedReport = await analyzeLaterRevisions(pointed, signedEnd, { permissions: "formFilling", fieldName: "Signature1" });
-    expect(pointedReport.changes).toContainEqual({ ref: page.toString(), kind: "other", detail: "a widget removed from a page" });
+    const pointed = appendUpdate(bytes, {
+      pointers: [{ number: page.objectNumber, generation: page.generationNumber, offset: older }]
+    });
+    const pointedReport = await analyzeLaterRevisions(pointed, signedEnd, {
+      permissions: "formFilling",
+      fieldName: "Signature1"
+    });
+    expect(pointedReport.changes).toContainEqual({
+      ref: page.toString(),
+      kind: "other",
+      detail: "a widget removed from a page"
+    });
     expect(pointedReport.permitted).toBe(false);
   });
 
@@ -469,7 +594,8 @@ describe("updates made to deceive", () => {
     // The decoy: the page as signed, defined plainly after the object stream; no entry points here.
     body += `${p} 0 obj\n${page.node.toString()}\nendobj\n`;
     const xrefAt = body.length;
-    const row = (type: number, a: number, b: number) => String.fromCharCode(type, (a >>> 24) & 255, (a >>> 16) & 255, (a >>> 8) & 255, a & 255, (b >>> 8) & 255, b & 255);
+    const row = (type: number, a: number, b: number) =>
+      String.fromCharCode(type, (a >>> 24) & 255, (a >>> 16) & 255, (a >>> 8) & 255, a & 255, (b >>> 8) & 255, b & 255);
     const data = row(2, n + 1, 0) + row(1, blankAt, 0) + row(1, streamAt, 0) + row(1, xrefAt, 0);
     body += `${n + 2} 0 obj\n<< /Type /XRef /Size ${n + 3} /Root ${root} /Prev ${prev} /W [1 4 2] /Index [${p} 1 ${n} 3] /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\nstartxref\n${xrefAt}\n%%EOF\n`;
     const report = await analyzeLaterRevisions(bytesOf(body), signedEnd, options);
@@ -486,8 +612,15 @@ describe("updates made to deceive", () => {
     const shadowAt = shadowText.lastIndexOf(`\n${content.objectNumber} 0 obj`) + 1;
     const prepared = appendUpdate(bytesOf(shadowText), { objects: [{ number: size, body: "<< /Dummy true >>" }] });
     const signed = await signWith("rsa2048", prepared, { certify: "formFilling" });
-    expect(await analyzeLaterRevisions(signed, signed.length, options)).toEqual({ revisions: 0, changes: [], permitted: true, reliedOnSignatures: [] });
-    const attacked = appendUpdate(signed, { pointers: [{ number: content.objectNumber, generation: 0, offset: shadowAt }] });
+    expect(await analyzeLaterRevisions(signed, signed.length, options)).toEqual({
+      revisions: 0,
+      changes: [],
+      permitted: true,
+      reliedOnSignatures: []
+    });
+    const attacked = appendUpdate(signed, {
+      pointers: [{ number: content.objectNumber, generation: 0, offset: shadowAt }]
+    });
     const report = await analyzeLaterRevisions(attacked, signed.length, options);
     expect(report.changes).toEqual([{ ref: content.toString(), kind: "other", detail: "stream" }]);
     expect(report.permitted).toBe(false);
@@ -525,17 +658,31 @@ describe("updates made to deceive", () => {
     };
     // A stream that says it is a signature field.
     const streamField = appendUpdate(bytes, {
-      objects: [{ number: n, body: "<< /FT /Sig /T (Extra) /Subtype /Widget /Rect [0 0 612 792] /Length 3 >>\nstream\nq Q\nendstream" }, listing(PDFRef.of(n))]
+      objects: [
+        {
+          number: n,
+          body: "<< /FT /Sig /T (Extra) /Subtype /Widget /Rect [0 0 612 792] /Length 3 >>\nstream\nq Q\nendstream"
+        },
+        listing(PDFRef.of(n))
+      ]
     });
     const streamReport = await analyzeLaterRevisions(streamField, signedEnd, options);
     expect(streamReport.changes).toContainEqual({ ref: `${n} 0 R`, kind: "other", detail: "stream" });
     expect(streamReport.permitted).toBe(false);
     // A new signature field whose /Kids is the page content, redefined.
     const kidsField = appendUpdate(bytes, {
-      objects: [{ number: n, body: `<< /FT /Sig /T (Extra) /Kids ${content.toString()} >>` }, listing(PDFRef.of(n)), { number: content.objectNumber, body: BLANK }]
+      objects: [
+        { number: n, body: `<< /FT /Sig /T (Extra) /Kids ${content.toString()} >>` },
+        listing(PDFRef.of(n)),
+        { number: content.objectNumber, body: BLANK }
+      ]
     });
     const kidsReport = await analyzeLaterRevisions(kidsField, signedEnd, options);
-    expect(kidsReport.changes).toContainEqual({ ref: `${n} 0 R`, kind: "other", detail: "a new signature field's /Kids" });
+    expect(kidsReport.changes).toContainEqual({
+      ref: `${n} 0 R`,
+      kind: "other",
+      detail: "a new signature field's /Kids"
+    });
     expect(kidsReport.changes).toContainEqual({ ref: content.toString(), kind: "other", detail: "stream" });
     expect(kidsReport.permitted).toBe(false);
   });
@@ -548,28 +695,53 @@ describe("updates made to deceive", () => {
     const n = nextNumber(bytes);
     const overlay = (widget: string) => {
       const pageClone = page.node.clone();
-      pageClone.set(PDFName.of("Annots"), pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)]));
+      pageClone.set(
+        PDFName.of("Annots"),
+        pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)])
+      );
       const formClone = form.clone();
-      formClone.set(PDFName.of("Fields"), pdf.context.obj([...form.lookup(PDFName.of("Fields"), PDFArray).asArray(), PDFRef.of(n + 1)]));
+      formClone.set(
+        PDFName.of("Fields"),
+        pdf.context.obj([...form.lookup(PDFName.of("Fields"), PDFArray).asArray(), PDFRef.of(n + 1)])
+      );
       return appendUpdate(bytes, {
         objects: [
           // A page-sized white box over the signed content.
-          { number: n, body: "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length 24 >>\nstream\n1 g 0 0 612 792 re f 0 g\nendstream" },
+          {
+            number: n,
+            body: "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length 24 >>\nstream\n1 g 0 0 612 792 re f 0 g\nendstream"
+          },
           { number: n + 1, body: widget },
           { number: page.ref.objectNumber, body: pageClone.toString() },
           { number: formRef.objectNumber, body: formClone.toString() }
         ]
       });
     };
-    const unsigned = await analyzeLaterRevisions(overlay(`<< /Type /Annot /Subtype /Widget /FT /Sig /T (Overlay) /Rect [0 0 612 792] /F 4 /P ${page.ref.toString()} /AP << /N ${n} 0 R >> >>`), signedEnd, options);
-    expect(unsigned.changes).toContainEqual({ ref: `${n + 1} 0 R`, kind: "other", detail: "a signature field without a new signature sealing its update" });
-    expect(unsigned.permitted).toBe(false);
-    const scripted = await analyzeLaterRevisions(
-      overlay(`<< /Type /Annot /Subtype /Widget /FT /Sig /T (Overlay) /Rect [0 0 10 10] /F 4 /P ${page.ref.toString()} /AA << /PO << /S /JavaScript /JS (app.alert(1)) >> >> >>`),
+    const unsigned = await analyzeLaterRevisions(
+      overlay(
+        `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Overlay) /Rect [0 0 612 792] /F 4 /P ${page.ref.toString()} /AP << /N ${n} 0 R >> >>`
+      ),
       signedEnd,
       options
     );
-    expect(scripted.changes).toContainEqual({ ref: `${n + 1} 0 R`, kind: "other", detail: "an action on a field or widget" });
+    expect(unsigned.changes).toContainEqual({
+      ref: `${n + 1} 0 R`,
+      kind: "other",
+      detail: "a signature field without a new signature sealing its update"
+    });
+    expect(unsigned.permitted).toBe(false);
+    const scripted = await analyzeLaterRevisions(
+      overlay(
+        `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Overlay) /Rect [0 0 10 10] /F 4 /P ${page.ref.toString()} /AA << /PO << /S /JavaScript /JS (app.alert(1)) >> >> >>`
+      ),
+      signedEnd,
+      options
+    );
+    expect(scripted.changes).toContainEqual({
+      ref: `${n + 1} 0 R`,
+      kind: "other",
+      detail: "an action on a field or widget"
+    });
     expect(scripted.permitted).toBe(false);
   });
 
@@ -611,16 +783,28 @@ describe("updates made to deceive", () => {
     const unsigned = await reload(rendered.bytes);
     const signatureField = unsigned.getForm().getField("server-signature").acroField.dict;
     const locked = signatureField.clone();
-    locked.set(PDFName.of("Lock"), unsigned.context.obj({ Type: "SigFieldLock", Action: "Include", Fields: [PDFString.of("applicant")] }));
-    const withLock = appendUpdate(rendered.bytes, { objects: [{ number: refOf(unsigned, signatureField).objectNumber, body: locked.toString() }] });
+    locked.set(
+      PDFName.of("Lock"),
+      unsigned.context.obj({ Type: "SigFieldLock", Action: "Include", Fields: [PDFString.of("applicant")] })
+    );
+    const withLock = appendUpdate(rendered.bytes, {
+      objects: [{ number: refOf(unsigned, signatureField).objectNumber, body: locked.toString() }]
+    });
     const bytes = await signWith("rsa2048", withLock, { field: "server-signature", certify: "formFilling" });
     const pdf = await reload(bytes);
     const field = pdf.getForm().getTextField("applicant").acroField;
     const filled = field.dict.clone();
     filled.set(PDFName.of("V"), PDFString.of("Grace"));
-    const attacked = appendUpdate(bytes, { objects: [{ number: refOf(pdf, field.dict).objectNumber, body: filled.toString() }] });
-    const report = await analyzeLaterRevisions(attacked, bytes.length, { permissions: "formFilling", fieldName: "server-signature" });
-    expect(report.changes).toEqual([{ ref: refOf(pdf, field.dict).toString(), kind: "other", detail: "a locked field's value" }]);
+    const attacked = appendUpdate(bytes, {
+      objects: [{ number: refOf(pdf, field.dict).objectNumber, body: filled.toString() }]
+    });
+    const report = await analyzeLaterRevisions(attacked, bytes.length, {
+      permissions: "formFilling",
+      fieldName: "server-signature"
+    });
+    expect(report.changes).toEqual([
+      { ref: refOf(pdf, field.dict).toString(), kind: "other", detail: "a locked field's value" }
+    ]);
     expect(report.permitted).toBe(false);
   });
 
@@ -639,12 +823,16 @@ describe("updates made to deceive", () => {
 
   it("calls a broken chain undecidable instead of answering", async () => {
     const { bytes, signedEnd } = await certified();
-    const looped = bytesOf(`${latin1(bytes)}\nxref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 1 /Prev ${bytes.length + 1} >>\nstartxref\n${bytes.length + 1}\n%%EOF\n`);
+    const looped = bytesOf(
+      `${latin1(bytes)}\nxref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 1 /Prev ${bytes.length + 1} >>\nstartxref\n${bytes.length + 1}\n%%EOF\n`
+    );
     await expect(analyzeLaterRevisions(looped, signedEnd, options)).rejects.toThrow(/loops/);
     const outside = bytesOf(`${latin1(bytes)}\nstartxref\n${bytes.length * 2}\n%%EOF\n`);
     await expect(analyzeLaterRevisions(outside, signedEnd, options)).rejects.toThrow(/outside the file/);
     const wrong = String(latin1(bytes).indexOf("endobj")).padStart(10, "0");
-    const missing = bytesOf(`${latin1(bytes)}\nxref\n0 1\n0000000000 65535 f \n1 1\n${wrong} 00000 n \ntrailer\n<< /Size 2 /Root 1 0 R /Prev ${[...latin1(bytes).matchAll(/startxref\s+(\d+)/g)].at(-1)![1]} >>\nstartxref\n${bytes.length + 1}\n%%EOF\n`);
+    const missing = bytesOf(
+      `${latin1(bytes)}\nxref\n0 1\n0000000000 65535 f \n1 1\n${wrong} 00000 n \ntrailer\n<< /Size 2 /Root 1 0 R /Prev ${[...latin1(bytes).matchAll(/startxref\s+(\d+)/g)].at(-1)![1]} >>\nstartxref\n${bytes.length + 1}\n%%EOF\n`
+    );
     await expect(analyzeLaterRevisions(missing, signedEnd, options)).rejects.toThrow(/holds no object|cannot be read/);
   });
 });
@@ -661,7 +849,9 @@ describe("signatures the classification relies on, and streams read as a reader 
     const open = text.indexOf("<", at);
     const close = text.indexOf(">", open);
     const pad = (value: number) => String(value).padStart(10, "0");
-    return bytesOf(`${text.slice(0, at)}/ByteRange [0 ${pad(open)} ${pad(close + 1)} ${pad(text.length - close - 1)}]${text.slice(at + placeholder.length)}`);
+    return bytesOf(
+      `${text.slice(0, at)}/ByteRange [0 ${pad(open)} ${pad(close + 1)} ${pad(text.length - close - 1)}]${text.slice(at + placeholder.length)}`
+    );
   }
 
   /** A page-sized white overlay: a /FT /Sig widget naming signature dictionary `value`, on the page and in the form. */
@@ -670,12 +860,24 @@ describe("signatures the classification relies on, and streams read as a reader 
     const formRef = pdf.catalog.get(PDFName.of("AcroForm")) as PDFRef;
     const form = pdf.context.lookup(formRef, PDFDict);
     const pageClone = page.node.clone();
-    pageClone.set(PDFName.of("Annots"), pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)]));
+    pageClone.set(
+      PDFName.of("Annots"),
+      pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)])
+    );
     const formClone = form.clone();
-    formClone.set(PDFName.of("Fields"), pdf.context.obj([...form.lookup(PDFName.of("Fields"), PDFArray).asArray(), PDFRef.of(n + 1)]));
+    formClone.set(
+      PDFName.of("Fields"),
+      pdf.context.obj([...form.lookup(PDFName.of("Fields"), PDFArray).asArray(), PDFRef.of(n + 1)])
+    );
     return [
-      { number: n, body: "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length 24 >>\nstream\n1 g 0 0 612 792 re f 0 g\nendstream" },
-      { number: n + 1, body: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Overlay) /Rect [0 0 612 792] /F 4 /P ${page.ref.toString()} /V ${value} 0 R /AP << /N ${n} 0 R >> >>` },
+      {
+        number: n,
+        body: "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length 24 >>\nstream\n1 g 0 0 612 792 re f 0 g\nendstream"
+      },
+      {
+        number: n + 1,
+        body: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Overlay) /Rect [0 0 612 792] /F 4 /P ${page.ref.toString()} /V ${value} 0 R /AP << /N ${n} 0 R >> >>`
+      },
       { number: page.ref.objectNumber, body: pageClone.toString() },
       { number: formRef.objectNumber, body: formClone.toString() }
     ];
@@ -684,10 +886,20 @@ describe("signatures the classification relies on, and streams read as a reader 
   it("a signature dictionary whose /Contents is no CMS over the range seals nothing", async () => {
     const { bytes, signedEnd, pdf } = await certified();
     const n = nextNumber(bytes);
-    const attacked = seal(appendUpdate(bytes, { objects: [...overlayObjects(pdf, n, n + 2), { number: n + 2, body: SIG }] }));
+    const attacked = seal(
+      appendUpdate(bytes, { objects: [...overlayObjects(pdf, n, n + 2), { number: n + 2, body: SIG }] })
+    );
     const report = await analyzeLaterRevisions(attacked, signedEnd, options);
-    expect(report.changes).toContainEqual({ ref: `${n + 2} 0 R`, kind: "other", detail: "a signature dictionary that seals nothing" });
-    expect(report.changes).toContainEqual({ ref: `${n + 1} 0 R`, kind: "other", detail: "a signature field without a new signature sealing its update" });
+    expect(report.changes).toContainEqual({
+      ref: `${n + 2} 0 R`,
+      kind: "other",
+      detail: "a signature dictionary that seals nothing"
+    });
+    expect(report.changes).toContainEqual({
+      ref: `${n + 1} 0 R`,
+      kind: "other",
+      detail: "a signature field without a new signature sealing its update"
+    });
     expect(report.permitted).toBe(false);
     expect(report.reliedOnSignatures).toEqual([]);
   });
@@ -699,7 +911,11 @@ describe("signatures the classification relies on, and streams read as a reader 
     const attacked = appendUpdate(first, { objects: overlayObjects(pdf, n, n + 2) });
     const report = await analyzeLaterRevisions(attacked, signedEnd, options);
     expect(report.revisions).toBe(2);
-    expect(report.changes).toContainEqual({ ref: `${n + 2} 0 R`, kind: "other", detail: "a signature dictionary that seals nothing" });
+    expect(report.changes).toContainEqual({
+      ref: `${n + 2} 0 R`,
+      kind: "other",
+      detail: "a signature dictionary that seals nothing"
+    });
     expect(report.permitted).toBe(false);
     // A genuine signature over the first update is still no signature over the second.
     const genuine = await signWith("p256", bytes, { reason: "Countersigned" });
@@ -708,7 +924,11 @@ describe("signatures the classification relies on, and streams read as a reader 
     const m = nextNumber(genuine);
     const later = appendUpdate(genuine, { objects: overlayObjects(genuinePdf, m, value.objectNumber) });
     const laterReport = await analyzeLaterRevisions(later, signedEnd, options);
-    expect(laterReport.changes).toContainEqual({ ref: `${m + 1} 0 R`, kind: "other", detail: "a signature field without a new signature sealing its update" });
+    expect(laterReport.changes).toContainEqual({
+      ref: `${m + 1} 0 R`,
+      kind: "other",
+      detail: "a signature field without a new signature sealing its update"
+    });
     expect(laterReport.permitted).toBe(false);
   });
 
@@ -724,13 +944,21 @@ describe("signatures the classification relies on, and streams read as a reader 
       base,
       [
         { number: length, body: String(short.length) },
-        { number: stream, body: `<< /Type /ObjStm /N 1 /First ${head.length} /Filter /ASCIIHexDecode /Length ${length} 0 R >>\nstream\n${short}${tail}\nendstream` },
+        {
+          number: stream,
+          body: `<< /Type /ObjStm /N 1 /First ${head.length} /Filter /ASCIIHexDecode /Length ${length} 0 R >>\nstream\n${short}${tail}\nendstream`
+        },
         { number: info, body: `<< /Title ${slot} 0 R >>` }
       ],
       [{ number: slot, stream, index: 0 }],
       `${info} 0 R`
     );
-    expect(await analyzeLaterRevisions(signed, signed.length, options)).toEqual({ revisions: 0, changes: [], permitted: true, reliedOnSignatures: [] });
+    expect(await analyzeLaterRevisions(signed, signed.length, options)).toEqual({
+      revisions: 0,
+      changes: [],
+      permitted: true,
+      reliedOnSignatures: []
+    });
     const attacked = appendUpdate(signed, { objects: [{ number: length, body: String(short.length + tail.length) }] });
     const report = await analyzeLaterRevisions(attacked, signed.length, options);
     expect(report.changes).toEqual([{ ref: `${slot} 0 R`, kind: "info" }]);
@@ -747,9 +975,15 @@ describe("signatures the classification relies on, and streams read as a reader 
       return streamUpdate(
         base,
         [
-          { number: parms, body: indirectPredictor ? `<< /Predictor ${predictor} 0 R /Columns 4 >>` : "<< /Predictor 12 /Columns 4 >>" },
+          {
+            number: parms,
+            body: indirectPredictor ? `<< /Predictor ${predictor} 0 R /Columns 4 >>` : "<< /Predictor 12 /Columns 4 >>"
+          },
           ...(indirectPredictor ? [{ number: predictor, body: "12" }] : []),
-          { number: stream, body: `<< /Type /ObjStm /N 1 /First ${head.length} /Filter /FlateDecode /DecodeParms ${parms} 0 R /Length ${data.length} >>\nstream\n${data}\nendstream` }
+          {
+            number: stream,
+            body: `<< /Type /ObjStm /N 1 /First ${head.length} /Filter /FlateDecode /DecodeParms ${parms} 0 R /Length ${data.length} >>\nstream\n${data}\nendstream`
+          }
         ],
         [{ number: info, stream, index: 0 }],
         `${info} 0 R`
@@ -769,7 +1003,8 @@ describe("signatures the classification relies on, and streams read as a reader 
 
 describe("a later signature vouches only for what it covers", () => {
   const options = { permissions: "formFilling", fieldName: "Signature1" } as const;
-  const WHITE = "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length 24 >>\nstream\n1 g 0 0 612 792 re f 0 g\nendstream";
+  const WHITE =
+    "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Length 24 >>\nstream\n1 g 0 0 612 792 re f 0 g\nendstream";
 
   /** Signs a hand-written update the way `complete` does: range, digest, attributes, the fixture key, the CMS into the hex. */
   function handSign(prepared: Uint8Array, from: number): Uint8Array {
@@ -781,9 +1016,27 @@ describe("a later signature vouches only for what it covers", () => {
     const chain = who.certificates.map((certificate) => parseCertificate(base64ToBytes(certificate)));
     const leaf = chain[0]!;
     const algorithm = signatureAlgorithmFor(leaf);
-    const attributes = signedAttributes({ digest: digestOverRanges(bytes, byteRange), leaf, subFilter: "ETSI.CAdES.detached", signingTime: ENV.createdAt });
-    const value = normalizeSignatureValue(base64ToBytes(hostSign(who, bytesToBase64(attributes.toBeSigned))), algorithm);
-    writeContents(bytes, located, buildSignedData({ certificates: chain.map((certificate) => certificate.der), leaf, signedAttrsImplicit: attributes.implicitSet, algorithm, signature: value }));
+    const attributes = signedAttributes({
+      digest: digestOverRanges(bytes, byteRange),
+      leaf,
+      subFilter: "ETSI.CAdES.detached",
+      signingTime: ENV.createdAt
+    });
+    const value = normalizeSignatureValue(
+      base64ToBytes(hostSign(who, bytesToBase64(attributes.toBeSigned))),
+      algorithm
+    );
+    writeContents(
+      bytes,
+      located,
+      buildSignedData({
+        certificates: chain.map((certificate) => certificate.der),
+        leaf,
+        signedAttrsImplicit: attributes.implicitSet,
+        algorithm,
+        signature: value
+      })
+    );
     return bytes;
   }
 
@@ -797,7 +1050,10 @@ describe("a later signature vouches only for what it covers", () => {
     const page = pdf.getPage(0);
     const n = nextNumber(second);
     const pageClone = page.node.clone();
-    pageClone.set(PDFName.of("Annots"), pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)]));
+    pageClone.set(
+      PDFName.of("Annots"),
+      pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)])
+    );
     const widget = `<< /Type /Annot /Subtype /Widget /Rect [0 0 612 792] /F 4 /P ${page.ref.toString()} /Parent ${fieldRef.toString()} /AP << /N ${n} 0 R >> >>`;
     const attacked = appendUpdate(second, {
       objects: [
@@ -807,8 +1063,16 @@ describe("a later signature vouches only for what it covers", () => {
       ]
     });
     const report = await analyzeLaterRevisions(attacked, signedEnd, options);
-    expect(report.changes).toContainEqual({ ref: `${n + 1} 0 R`, kind: "other", detail: "a widget attached only through /Parent" });
-    expect(report.changes).toContainEqual({ ref: `${n} 0 R`, kind: "other", detail: "a widget attached only through /Parent" });
+    expect(report.changes).toContainEqual({
+      ref: `${n + 1} 0 R`,
+      kind: "other",
+      detail: "a widget attached only through /Parent"
+    });
+    expect(report.changes).toContainEqual({
+      ref: `${n} 0 R`,
+      kind: "other",
+      detail: "a widget attached only through /Parent"
+    });
     expect(report.permitted).toBe(false);
     // Signature2 still vouches for its own revision, so it stays listed; the verdict no longer leans on it for the overlay.
     expect(report.reliedOnSignatures.map((signature) => signature.ref)).toEqual([value.toString()]);
@@ -836,15 +1100,30 @@ describe("a later signature vouches only for what it covers", () => {
     const form = pdf.context.lookup(formRef, PDFDict);
     const n = nextNumber(bytes);
     const pageClone = page.node.clone();
-    pageClone.set(PDFName.of("Annots"), pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)]));
+    pageClone.set(
+      PDFName.of("Annots"),
+      pdf.context.obj([...(page.node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.asArray() ?? []), PDFRef.of(n + 1)])
+    );
     const formClone = form.clone();
-    formClone.set(PDFName.of("Fields"), pdf.context.obj([...form.lookup(PDFName.of("Fields"), PDFArray).asArray(), PDFRef.of(n + 1)]));
+    formClone.set(
+      PDFName.of("Fields"),
+      pdf.context.obj([...form.lookup(PDFName.of("Fields"), PDFArray).asArray(), PDFRef.of(n + 1)])
+    );
     const prepared = appendUpdate(bytes, {
       objects: [
-        { number: n, body: `<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents <${"0".repeat(16384)}> /M (D:20260905101112Z) >>` },
-        { number: n + 1, body: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Hand) /Rect [36 100 216 148] /F 4 /P ${page.ref.toString()} /V ${n} 0 R /AP << /N ${n + 2} 0 R >> >>` },
+        {
+          number: n,
+          body: `<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0000000000 0000000000 0000000000] /Contents <${"0".repeat(16384)}> /M (D:20260905101112Z) >>`
+        },
+        {
+          number: n + 1,
+          body: `<< /Type /Annot /Subtype /Widget /FT /Sig /T (Hand) /Rect [36 100 216 148] /F 4 /P ${page.ref.toString()} /V ${n} 0 R /AP << /N ${n + 2} 0 R >> >>`
+        },
         // The appearance draws /X1, an object number nothing defines yet.
-        { number: n + 2, body: `<< /Type /XObject /Subtype /Form /BBox [0 0 180 48] /Resources << /XObject << /X1 ${n + 3} 0 R >> >> /Length 6 >>\nstream\n/X1 Do\nendstream` },
+        {
+          number: n + 2,
+          body: `<< /Type /XObject /Subtype /Form /BBox [0 0 180 48] /Resources << /XObject << /X1 ${n + 3} 0 R >> >> /Length 6 >>\nstream\n/X1 Do\nendstream`
+        },
         { number: page.ref.objectNumber, body: pageClone.toString() },
         { number: formRef.objectNumber, body: formClone.toString() }
       ]
@@ -855,7 +1134,11 @@ describe("a later signature vouches only for what it covers", () => {
     expect(honest.reliedOnSignatures.map((signature) => signature.ref)).toEqual([`${n} 0 R`]);
     const attacked = appendUpdate(sealed, { objects: [{ number: n + 3, body: WHITE }] });
     const report = await analyzeLaterRevisions(attacked, signedEnd, options);
-    expect(report.changes).toContainEqual({ ref: `${n + 3} 0 R`, kind: "other", detail: "outside the signature that would vouch for it" });
+    expect(report.changes).toContainEqual({
+      ref: `${n + 3} 0 R`,
+      kind: "other",
+      detail: "outside the signature that would vouch for it"
+    });
     expect(report.permitted).toBe(false);
   });
 });

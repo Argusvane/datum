@@ -291,20 +291,30 @@ describe("runtime + Required when", () => {
         { id: "contactMethod", type: "text", configuration: { label: "Contact" } },
         { id: "phone", type: "text", configuration: { label: "Phone" }, rules: { requiredWhen: contactIs("phone") } },
         { id: "name", type: "text", configuration: { label: "Name", required: true } },
-        { id: "both", type: "text", configuration: { label: "Both", required: true }, rules: { requiredWhen: contactIs("never") } }
+        {
+          id: "both",
+          type: "text",
+          configuration: { label: "Both", required: true },
+          rules: { requiredWhen: contactIs("never") }
+        }
       ]
     }
   });
   function validating(tree: ComponentNode): FormRuntime {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "m", validate: true, sign: false, serverValidation: false });
-    return new FormRuntime(form(tree), { submissionModes: modes, validationPipeline: new ValidationPipeline([createFieldConstraintsStage(tree)]) });
+    return new FormRuntime(form(tree), {
+      submissionModes: modes,
+      validationPipeline: new ValidationPipeline([createFieldConstraintsStage(tree)])
+    });
   }
   const codes = (errors: ReadonlyArray<{ code: string; componentId?: string | undefined }>): string[] =>
     errors.map((error) => `${error.componentId ?? "-"}:${error.code}`).sort();
   /** The `<label class="datum-form__field …">` block of one field in the rendered form. */
   const fieldMarkup = (html: string, id: string): string =>
-    (html.match(/<label class="datum-form__field[^"]*"[\s\S]*?<\/label>/g) ?? []).find((block) => block.includes(`for="${id}"`)) ?? "";
+    (html.match(/<label class="datum-form__field[^"]*"[\s\S]*?<\/label>/g) ?? []).find((block) =>
+      block.includes(`for="${id}"`)
+    ) ?? "";
 
   it("validate() holds a field to its rule only while it holds, and clears the error when it stops", async () => {
     const rt = validating(root());

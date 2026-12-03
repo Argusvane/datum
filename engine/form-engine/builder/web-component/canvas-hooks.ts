@@ -135,9 +135,16 @@ function nodeChrome(
  * Under a choice control with nothing to choose: no data source named and no inline option
  * left. A button that opens the options editor on it (the canvas answers `data-no-options`).
  */
-function noOptionsHint(model: RenderComponentModel, words: BuilderTextOptions | undefined): TemplateResult | typeof nothing {
+function noOptionsHint(
+  model: RenderComponentModel,
+  words: BuilderTextOptions | undefined
+): TemplateResult | typeof nothing {
   const configuration = model.node.configuration;
-  if (!NO_OPTIONS_TYPES.has(model.type) || readSourceId(configuration) !== undefined || readInlineOptions(configuration).length > 0) {
+  if (
+    !NO_OPTIONS_TYPES.has(model.type) ||
+    readSourceId(configuration) !== undefined ||
+    readInlineOptions(configuration).length > 0
+  ) {
     return nothing;
   }
   return html`<button type="button" class="db-no-options" data-no-options=${model.id}>${builderText("canvas.noOptions", undefined, words)}</button>`;
@@ -158,7 +165,12 @@ export function buildCanvasHooks(options: CanvasHooksOptions): CanvasHooks {
   const words = options.words;
   // A component kept though a screen leaves it out for paper is dimmed as a hidden one is.
   const classes = (model: RenderComponentModel, container: boolean, paperOnly: boolean): string =>
-    ["db-node", container ? "db-node--container" : "", model.visible && !paperOnly ? "" : "db-node--hidden", options.selectedId === model.id ? "db-selected" : ""]
+    [
+      "db-node",
+      container ? "db-node--container" : "",
+      model.visible && !paperOnly ? "" : "db-node--hidden",
+      options.selectedId === model.id ? "db-selected" : ""
+    ]
       .filter(Boolean)
       .join(" ");
 
@@ -211,7 +223,8 @@ export function buildCanvasHooks(options: CanvasHooksOptions): CanvasHooks {
       // A slot that takes only some types says which (a journey's pages, a page's routes); a
       // blank hint draws the zone with no words (a Check answers or exit step asks no field).
       const hint = options.emptyHints?.get(info.containerId)?.get(info.slotId);
-      const text = hint ?? builderText(info.containerId === options.rootId ? "canvas.dropRoot" : "canvas.drop", undefined, words);
+      const text =
+        hint ?? builderText(info.containerId === options.rootId ? "canvas.dropRoot" : "canvas.drop", undefined, words);
       if (text === "") {
         return html`<div class="db-dropzone db-stack" data-dropzone="true" data-parent-id=${info.containerId} data-slot-id=${info.slotId} data-axis="vertical"></div>`;
       }

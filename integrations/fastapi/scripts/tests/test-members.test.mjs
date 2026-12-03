@@ -15,14 +15,36 @@ test("a parallel member gets a bulk under xdist in phase 1 and its marked tests 
   const [first, second] = plan(["argusvane-datum-core"], 3);
   assert.equal(first.length, 1);
   assert.equal(second.length, 1);
-  assert.deepEqual(first[0].args.slice(0, 7), ["run", "--frozen", "--no-sync", "--package", "argusvane-datum-core", "pytest", "packages/argusvane-datum-core"]);
+  assert.deepEqual(first[0].args.slice(0, 7), [
+    "run",
+    "--frozen",
+    "--no-sync",
+    "--package",
+    "argusvane-datum-core",
+    "pytest",
+    "packages/argusvane-datum-core"
+  ]);
   assert.deepEqual(first[0].args.slice(7), ["-n", "3", "-m", `not (${SERIAL_MARKERS})`]);
   assert.deepEqual(second[0].args.slice(7), ["-p", "no:randomly", "-m", SERIAL_MARKERS]);
 });
 
 test("a small member runs once, serially, with no marker expression, and nothing of it in phase 2", () => {
   const [first, second] = plan(["argusvane-datum-programs"], 4);
-  assert.deepEqual(first, [{ member: "argusvane-datum-programs", pass: "all", args: ["run", "--frozen", "--no-sync", "--package", "argusvane-datum-programs", "pytest", "packages/argusvane-datum-programs"] }]);
+  assert.deepEqual(first, [
+    {
+      member: "argusvane-datum-programs",
+      pass: "all",
+      args: [
+        "run",
+        "--frozen",
+        "--no-sync",
+        "--package",
+        "argusvane-datum-programs",
+        "pytest",
+        "packages/argusvane-datum-programs"
+      ]
+    }
+  ]);
   assert.deepEqual(second, []);
 });
 

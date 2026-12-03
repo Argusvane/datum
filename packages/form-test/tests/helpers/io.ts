@@ -8,7 +8,11 @@ import type { CliIo } from "../../src/cli.js";
 export function capture(): { io: CliIo; out: () => string; err: () => string } {
   let out = "";
   let err = "";
-  return { io: { stdout: (text) => void (out += text), stderr: (text) => void (err += text) }, out: () => out, err: () => err };
+  return {
+    io: { stdout: (text) => void (out += text), stderr: (text) => void (err += text) },
+    out: () => out,
+    err: () => err
+  };
 }
 
 /** A temporary folder for one test file, with a helper that writes a file into it and answers its path. */

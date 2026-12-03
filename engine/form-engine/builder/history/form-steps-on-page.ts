@@ -35,7 +35,8 @@ import type { BuilderMutationEvent } from "../tree-editor/tree-editor.js";
 import { sameData } from "../../core/localization/locale-documents.js";
 import type { BuilderModeHistory } from "../web-component/builder-modes.js";
 
-type FormHistory = Pick<BuilderController, "undoMark" | "redoMark" | "undo" | "redo" | "recordStep"> & Partial<Pick<BuilderController, "joinSteps" | "dropRedo">>;
+type FormHistory = Pick<BuilderController, "undoMark" | "redoMark" | "undo" | "redo" | "recordStep"> &
+  Partial<Pick<BuilderController, "joinSteps" | "dropRedo">>;
 
 /** Each document controller's undo and redo marks as they stood. */
 type Marks = Map<BuilderController, [object | undefined, object | undefined]>;
@@ -121,10 +122,16 @@ export function formStepsOnPage<T>(
    * history keeps stays held however many came after it.
    */
   const held = new WeakMap<object, Marks>();
-  const top = (controller: FormHistory, direction: "undo" | "redo"): object | undefined => (direction === "undo" ? controller.undoMark() : controller.redoMark());
+  const top = (controller: FormHistory, direction: "undo" | "redo"): object | undefined =>
+    direction === "undo" ? controller.undoMark() : controller.redoMark();
   const hold = (mark: object | undefined): void => {
     if (mark) {
-      held.set(mark, new Map([...documents.values()].map(({ controller }) => [controller, [controller.undoMark(), controller.redoMark()]])));
+      held.set(
+        mark,
+        new Map(
+          [...documents.values()].map(({ controller }) => [controller, [controller.undoMark(), controller.redoMark()]])
+        )
+      );
     }
   };
   const take = (controller: FormHistory): void => {
@@ -310,7 +317,14 @@ export const MODE_FOLLOW_UPS: ReadonlySet<string> = new Set(["TRANSLATIONS", "JO
  * (`carry`, so what was done to another document since is kept), and `put` writes the result
  * when it differs from `read()`.
  */
-export function appliedStep<T>(id: string, before: T, after: T, read: () => T, carry: (current: T, from: T, to: T) => T, put: (next: T) => void): BuilderCommand {
+export function appliedStep<T>(
+  id: string,
+  before: T,
+  after: T,
+  read: () => T,
+  carry: (current: T, from: T, to: T) => T,
+  put: (next: T) => void
+): BuilderCommand {
   const was = structuredClone(before);
   const now = structuredClone(after);
   let first = true;

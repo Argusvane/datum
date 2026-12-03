@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { createFormAgentTools, FORM_AGENT_TOOL_NAMES } from "../form-engine/agent/form/tools.js";
 import { runtimeAgentHost } from "../form-engine/agent/form/host.js";
-import { SESSION_TOOL_ANNOTATIONS, SESSION_TOOL_NAMES, SESSION_TOOL_TEXTS, sessionToolSchemas } from "../form-engine/agent/session-tools.js";
+import {
+  SESSION_TOOL_ANNOTATIONS,
+  SESSION_TOOL_NAMES,
+  SESSION_TOOL_TEXTS,
+  sessionToolSchemas
+} from "../form-engine/agent/session-tools.js";
 import type { AgentTool } from "../form-engine/agent/tool-types.js";
 import { AGENT_JOURNEY_FORM, agentRuntime } from "./fixtures/agent-form.js";
 import { BUILDER_AGENT_TOOL_NAMES, createBuilderTools } from "../form-engine/agent/builder/tools.js";
@@ -22,7 +27,13 @@ import { contactRequestController } from "./fixtures/agent-builder.js";
 const NAME_PATTERN = /^[a-z][a-z0-9_]{0,39}$/u;
 
 /** The folded tools; `remove_part`'s `kind` plays the action's role. */
-const FOLDED_TOOLS: Readonly<Record<string, string>> = { try_it: "action", languages: "action", documents: "action", remove_part: "kind", drafts: "action" };
+const FOLDED_TOOLS: Readonly<Record<string, string>> = {
+  try_it: "action",
+  languages: "action",
+  documents: "action",
+  remove_part: "kind",
+  drafts: "action"
+};
 
 /** A folded tool's description lists every action, so it may run to 1,300; every other tool's to 800. */
 function descriptionCap(name: string): number {
@@ -43,7 +54,10 @@ const ACTION_PREFIX = /^(?:pdf_layout only, |journey only, )?[a-z_]+(?:, [a-z_]+
 
 /** The actions a prefixed description names. */
 function actionsNamed(description: string): string[] {
-  const head = (description.match(ACTION_PREFIX)?.[0] ?? "").replace(/^(?:pdf_layout only, |journey only, )/u, "").replace(/: $/u, "").replace(/ only$/u, "");
+  const head = (description.match(ACTION_PREFIX)?.[0] ?? "")
+    .replace(/^(?:pdf_layout only, |journey only, )/u, "")
+    .replace(/: $/u, "")
+    .replace(/ only$/u, "");
   return head === "" ? [] : head.split(", ");
 }
 
@@ -54,7 +68,9 @@ function propertiesOf(schema: unknown, path = ""): Array<{ path: string; propert
     return out;
   }
   const record = schema as Record<string, unknown>;
-  for (const [key, property] of Object.entries((record.properties as Record<string, Record<string, unknown>> | undefined) ?? {})) {
+  for (const [key, property] of Object.entries(
+    (record.properties as Record<string, Record<string, unknown>> | undefined) ?? {}
+  )) {
     const at = path === "" ? key : `${path}.${key}`;
     out.push({ path: at, property });
     out.push(...propertiesOf(property, at));
@@ -95,7 +111,17 @@ function expectFoldedConvention(entry: Entry): void {
     expect((property.description as string).length, `${entry.name}.${path} described`).toBeGreaterThan(0);
   }
 }
-const ALLOWED_KEYWORDS = new Set(["type", "properties", "required", "enum", "items", "description", "minimum", "maximum", "maxLength"]);
+const ALLOWED_KEYWORDS = new Set([
+  "type",
+  "properties",
+  "required",
+  "enum",
+  "items",
+  "description",
+  "minimum",
+  "maximum",
+  "maxLength"
+]);
 const ALLOWED_ANNOTATIONS = new Set(["readOnlyHint", "consequentialHint", "untrustedContentHint"]);
 
 interface Entry {
@@ -118,7 +144,13 @@ function entries(): Entry[] {
     annotations: tool.annotations as Record<string, unknown>
   }));
   for (const name of SESSION_TOOL_NAMES) {
-    tools.push({ name, title: SESSION_TOOL_TEXTS[name].title, description: SESSION_TOOL_TEXTS[name].description, inputSchema: schemas[name], annotations: { ...SESSION_TOOL_ANNOTATIONS } });
+    tools.push({
+      name,
+      title: SESSION_TOOL_TEXTS[name].title,
+      description: SESSION_TOOL_TEXTS[name].description,
+      inputSchema: schemas[name],
+      annotations: { ...SESSION_TOOL_ANNOTATIONS }
+    });
   }
   return tools;
 }
@@ -190,7 +222,11 @@ describe("agent schema sanity (renderer catalogue + session pair)", () => {
     const folded = all.filter((item) => Object.prototype.hasOwnProperty.call(FOLDED_TOOLS, item.name));
     // The renderer's one folded tool is drafts (save, restore, clear); download_pdf is not folded.
     expect(folded.map((entry) => entry.name)).toEqual(["drafts"]);
-    expect((folded[0]?.inputSchema.properties as Record<string, Record<string, unknown>>).action?.enum).toEqual(["save", "restore", "clear"]);
+    expect((folded[0]?.inputSchema.properties as Record<string, Record<string, unknown>>).action?.enum).toEqual([
+      "save",
+      "restore",
+      "clear"
+    ]);
     for (const entry of folded) {
       expectFoldedConvention(entry);
     }
@@ -211,7 +247,19 @@ describe("agent schema sanity (renderer catalogue + session pair)", () => {
       for (const keyword of used) {
         expect(ALLOWED_KEYWORDS.has(keyword), `${entry.name} uses ${keyword}`).toBe(true);
       }
-      for (const forbidden of ["minItems", "maxItems", "$ref", "$defs", "additionalProperties", "oneOf", "anyOf", "allOf", "default", "format", "pattern"]) {
+      for (const forbidden of [
+        "minItems",
+        "maxItems",
+        "$ref",
+        "$defs",
+        "additionalProperties",
+        "oneOf",
+        "anyOf",
+        "allOf",
+        "default",
+        "format",
+        "pattern"
+      ]) {
         expect(used.has(forbidden), `${entry.name} uses ${forbidden}`).toBe(false);
       }
     }
@@ -237,7 +285,8 @@ describe("agent schema sanity (renderer catalogue + session pair)", () => {
       const properties = entry.inputSchema.properties as Record<string, Record<string, unknown>>;
       expect(properties.form).toEqual({
         type: "string",
-        description: "Which form, when the page has more than one: a handle from describe_form. Leave it out when there is one form."
+        description:
+          "Which form, when the page has more than one: a handle from describe_form. Leave it out when there is one form."
       });
     }
   });
@@ -257,7 +306,15 @@ describe("agent schema sanity (renderer catalogue + session pair)", () => {
     // their results carry the form's own words (a restored page's title, a file name).
     expect(byName.get("drafts")?.annotations).toEqual({ consequentialHint: true, untrustedContentHint: true });
     expect(byName.get("download_pdf")?.annotations).toEqual({ consequentialHint: true, untrustedContentHint: true });
-    for (const name of ["set_answers", "edit_rows", "navigate", "set_locale", "undo_agent_changes", "begin_session", "end_session"]) {
+    for (const name of [
+      "set_answers",
+      "edit_rows",
+      "navigate",
+      "set_locale",
+      "undo_agent_changes",
+      "begin_session",
+      "end_session"
+    ]) {
       expect(byName.get(name)?.annotations).toEqual({});
     }
   });
@@ -282,7 +339,9 @@ describe("agent schema sanity (renderer catalogue + session pair)", () => {
   it("the undo tool alone may run while the person has pressed Stop", () => {
     const runtime = agentRuntime(AGENT_JOURNEY_FORM);
     const tools = createFormAgentTools(runtimeAgentHost(runtime)).tools;
-    expect(tools.filter((tool) => tool.allowedWhileStopped === true).map((tool) => tool.name)).toEqual(["undo_agent_changes"]);
+    expect(tools.filter((tool) => tool.allowedWhileStopped === true).map((tool) => tool.name)).toEqual([
+      "undo_agent_changes"
+    ]);
   });
 });
 
@@ -395,7 +454,9 @@ describe("agent schema sanity (builder catalogue)", () => {
 
   it("every top-level property has a type, but fromData, the one untyped property", () => {
     for (const entry of builderEntries) {
-      for (const [key, property] of Object.entries(entry.inputSchema.properties as Record<string, Record<string, unknown>>)) {
+      for (const [key, property] of Object.entries(
+        entry.inputSchema.properties as Record<string, Record<string, unknown>>
+      )) {
         if (key === "fromData") {
           expect(["add_components", "replace_form"], `${entry.name}.fromData`).toContain(entry.name);
           expect(property.type, `${entry.name}.fromData`).toBeUndefined();
@@ -420,7 +481,19 @@ describe("agent schema sanity (builder catalogue)", () => {
       for (const keyword of used) {
         expect(ALLOWED_KEYWORDS.has(keyword), `${entry.name} uses ${keyword}`).toBe(true);
       }
-      for (const forbidden of ["minItems", "maxItems", "$ref", "$defs", "additionalProperties", "oneOf", "anyOf", "allOf", "default", "format", "pattern"]) {
+      for (const forbidden of [
+        "minItems",
+        "maxItems",
+        "$ref",
+        "$defs",
+        "additionalProperties",
+        "oneOf",
+        "anyOf",
+        "allOf",
+        "default",
+        "format",
+        "pattern"
+      ]) {
         expect(used.has(forbidden), `${entry.name} uses ${forbidden}`).toBe(false);
       }
     }
@@ -440,10 +513,13 @@ describe("agent schema sanity (builder catalogue)", () => {
       }
       expect(properties.builder, entry.name).toEqual({
         type: "string",
-        description: "Which builder, when the page has more than one: a handle from describe_builder. Leave it out when there is one builder."
+        description:
+          "Which builder, when the page has more than one: a handle from describe_builder. Leave it out when there is one builder."
       });
       // The session pair's own `builder` property says the same (one wording per page).
-      expect(properties.builder).toEqual((sessionToolSchemas().begin_session.properties as Record<string, unknown>).builder);
+      expect(properties.builder).toEqual(
+        (sessionToolSchemas().begin_session.properties as Record<string, unknown>).builder
+      );
     }
   });
 
@@ -478,7 +554,9 @@ describe("agent schema sanity (builder catalogue)", () => {
   });
 
   it("the read actions of the folded tools are declared, and no other tool has any", () => {
-    const declared = Object.fromEntries(builderTools.filter((tool) => tool.readActions !== undefined).map((tool) => [tool.name, tool.readActions]));
+    const declared = Object.fromEntries(
+      builderTools.filter((tool) => tool.readActions !== undefined).map((tool) => [tool.name, tool.readActions])
+    );
     expect(declared).toEqual({
       try_it: { key: "action", values: ["read"] },
       languages: { key: "action", values: ["list", "texts"] },
@@ -486,7 +564,8 @@ describe("agent schema sanity (builder catalogue)", () => {
     });
     for (const [name, readActions] of Object.entries(declared)) {
       const tool = builderTools.find((item) => item.name === name);
-      const actions = ((tool?.inputSchema.properties as Record<string, { enum?: string[] }>).action?.enum ?? []) as string[];
+      const actions = ((tool?.inputSchema.properties as Record<string, { enum?: string[] }>).action?.enum ??
+        []) as string[];
       for (const value of (readActions as { values: readonly string[] }).values) {
         expect(actions, `${name} reads ${value}`).toContain(value);
       }

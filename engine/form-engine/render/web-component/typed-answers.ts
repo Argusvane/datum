@@ -45,7 +45,10 @@ export function readTypedNumber(text: string, locale: string): number | undefine
   if (!groupMarks.has(".")) decimals.add(".");
   const compact = trimmed.replace(SPACES, " ");
   const groupClass = [...groupMarks].map(escape).join("");
-  const decimalClass = [...decimals].filter((mark) => !groupMarks.has(mark)).map(escape).join("");
+  const decimalClass = [...decimals]
+    .filter((mark) => !groupMarks.has(mark))
+    .map(escape)
+    .join("");
   if (new RegExp(`^[+-]?0\\d{0,2}(?:[${groupClass}]\\d{3})+(?:[${decimalClass}]\\d+)?$`).test(compact)) {
     return undefined;
   }
@@ -60,12 +63,7 @@ export function readTypedNumber(text: string, locale: string): number | undefine
 }
 
 const fold = (text: string): string =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\.$/, "")
-    .trim();
+  text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\.$/, "").trim();
 
 function monthNames(locale: string): string[][] {
   const lists: string[][] = [];

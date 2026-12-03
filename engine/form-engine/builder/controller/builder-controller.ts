@@ -5,18 +5,19 @@ import type {
   PropertyEditorDefinition,
   PropertyEditorField
 } from "../../core/schema/contracts.js";
-import type {
-  ComponentNode,
-  ComponentRules,
-  LocalizationConfiguration
-} from "../../core/schema/types.js";
+import type { ComponentNode, ComponentRules, LocalizationConfiguration } from "../../core/schema/types.js";
 import type { FormTestConfiguration } from "../../core/form-tests/form-test-types.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import type { AdapterEntry, LiveAssets, LiveBinding } from "../../render/live/contract.js";
 import { bindingById, registeredBindings } from "../../render/live/binding-registry.js";
 import { basesOf, definitionKindsFor, drawnBaseOf, offeredKinds } from "../../registry/kinds.js";
 import { frameOptions } from "../../render/live/datum/frames.js";
-import { componentDrawingOf, isEmptyDrawing, type ComponentAdapterContext, type ComponentDrawing } from "../../plugins/component-adapters.js";
+import {
+  componentDrawingOf,
+  isEmptyDrawing,
+  type ComponentAdapterContext,
+  type ComponentDrawing
+} from "../../plugins/component-adapters.js";
 import type { DataSourceResolver } from "../../render/core/component-options.js";
 import type { DataSourceResult, DataSourceSet } from "../../core/schema/contracts.js";
 import type { FormChromeConfiguration } from "../../core/schema/form-chrome.js";
@@ -31,10 +32,7 @@ import {
 } from "../../core/tree/data-scope.js";
 import { newRemoteLoadToken } from "../web-component/remote-images.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
-import {
-  supportedLocaleCodes,
-  supportedLocaleOptions
-} from "../../core/localization/supported-locales.js";
+import { supportedLocaleCodes, supportedLocaleOptions } from "../../core/localization/supported-locales.js";
 import {
   listTranslations,
   readFormTranslationsReport,
@@ -45,15 +43,9 @@ import {
   type TranslationPrefix
 } from "../../core/localization/translations.js";
 import { sameData, type OutsideDocument } from "../../core/localization/locale-documents.js";
-import {
-  type RenamedTextId
-} from "./translation-rules.js";
+import { type RenamedTextId } from "./translation-rules.js";
 import { ComponentRegistry } from "../../registry/components/component-registry.js";
-import {
-  newDragSource,
-  type BuilderDragPayload,
-  type DataTransferLike
-} from "../drag-drop/html5-drag-drop.js";
+import { newDragSource, type BuilderDragPayload, type DataTransferLike } from "../drag-drop/html5-drag-drop.js";
 import {
   CompositeCommand,
   RegistryBackedTreeEditor,
@@ -62,12 +54,13 @@ import {
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import {
-  mapRuleSourcePaths,
-  type ValuePathMove
-} from "../formula/rename.js";
+import { mapRuleSourcePaths, type ValuePathMove } from "../formula/rename.js";
 import { canAcceptInSlot, type ParentConstraintsResolver } from "../tree-editor/slot-constraints.js";
-import { buildNestedTreeView, type NestedTreeNodeLabeler, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
+import {
+  buildNestedTreeView,
+  type NestedTreeNodeLabeler,
+  type NestedTreeNodeView
+} from "../tree-editor/nested-tree-view.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import {
   buildInspectorModel,
@@ -84,27 +77,106 @@ import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { normalizeTrySubmission, type TrySubmissionSettings, type TrySubmissionUpdate } from "./try-submission.js";
 import { dependentsOf, withoutDependents, type Dependent, type DependentsSource } from "./dependents.js";
 import { dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
-import { type ComponentDraft, ensureDraft, hasPendingChanges, setDraftProperty, commitDraft, stepThroughHistory } from "./controller-drafts.js";
+import {
+  type ComponentDraft,
+  ensureDraft,
+  hasPendingChanges,
+  setDraftProperty,
+  commitDraft,
+  stepThroughHistory
+} from "./controller-drafts.js";
 import { applyDrop, performDrop } from "./controller-drop.js";
-import { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
-import { guardInForce, answerUnsavedChangesPrompt, holdUnlessClean, releaseHeldAction, holdMoveUnlessClean } from "./controller-held-actions.js";
+import {
+  normalizeFormIdentity,
+  normalizeTestsConfiguration,
+  normalizeLocalizationConfiguration
+} from "./controller-form-settings.js";
+import {
+  guardInForce,
+  answerUnsavedChangesPrompt,
+  holdUnlessClean,
+  releaseHeldAction,
+  holdMoveUnlessClean
+} from "./controller-held-actions.js";
 import { addNode, insertComponents, replaceContent, replaceComponent, copyOf } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
-import { followLocales, translationsCommand, rewriteTranslations, setTranslations, reconcileTranslations, addLocale, relabelLocale, removeLocale, makeDefaultLocale, renameLocale, leaveLocaleIfGone, setLocalization } from "./controller-languages.js";
+import {
+  followLocales,
+  translationsCommand,
+  rewriteTranslations,
+  setTranslations,
+  reconcileTranslations,
+  addLocale,
+  relabelLocale,
+  removeLocale,
+  makeDefaultLocale,
+  renameLocale,
+  leaveLocaleIfGone,
+  setLocalization
+} from "./controller-languages.js";
 import { typesOf, DEFAULT_TYPES } from "./controller-palette.js";
-import { slotTakes, fixedMoveReason, isFixedType, moveTargetsIn, moveToResult, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
+import {
+  slotTakes,
+  fixedMoveReason,
+  isFixedType,
+  moveTargetsIn,
+  moveToResult,
+  isOwnPlace,
+  moveIndexAfterRemoval
+} from "./controller-placement.js";
 import { identityLimitProblems, validateId, problemsOf, notesOf } from "./controller-problems.js";
 import { getNestedValue } from "./controller-property-paths.js";
 import { remove, removeComponents, removeEachWithReferences } from "./controller-removal.js";
 import { renameWith, followRename } from "./controller-renames.js";
 import { textsOf } from "./controller-texts.js";
 import { defaultRoot, assertOpenable, normalizeRoot, collectIds, collectNodes } from "./controller-tree-shape.js";
-import type { TranslatableText, LocalizationActions, BuilderComponentType, BuilderTypeInfo, BuilderLocaleOption, BuilderBindingOption, BuilderBindingChoice, FormIdentity, BuilderControllerOptions, BuilderNote, BuilderIdRow, BuilderRootSetting, BuilderChangeReason, AddComponentInit, InsertComponentEntry, InsertComponentsOptions, BuilderProblem, CanvasRegionOwner, CanvasStepper, InsertComponentsResult, BuilderMoveTarget, BuilderMoveToResult, HeldRun, UnsavedChangesPrompt, UnsavedChangesDecision, LeaveGuard, BuilderRename, BuilderRenameStepped, BuilderRenameNote, LocaleChanges, BuilderChangeEvent, BuilderControllerEventMap, Listener } from "./controller-types.js";
+import type {
+  TranslatableText,
+  LocalizationActions,
+  BuilderComponentType,
+  BuilderTypeInfo,
+  BuilderLocaleOption,
+  BuilderBindingOption,
+  BuilderBindingChoice,
+  FormIdentity,
+  BuilderControllerOptions,
+  BuilderNote,
+  BuilderIdRow,
+  BuilderRootSetting,
+  BuilderChangeReason,
+  AddComponentInit,
+  InsertComponentEntry,
+  InsertComponentsOptions,
+  BuilderProblem,
+  CanvasRegionOwner,
+  CanvasStepper,
+  InsertComponentsResult,
+  BuilderMoveTarget,
+  BuilderMoveToResult,
+  HeldRun,
+  UnsavedChangesPrompt,
+  UnsavedChangesDecision,
+  LeaveGuard,
+  BuilderRename,
+  BuilderRenameStepped,
+  BuilderRenameNote,
+  LocaleChanges,
+  BuilderChangeEvent,
+  BuilderControllerEventMap,
+  Listener
+} from "./controller-types.js";
 import { setRules, setProperty, setPropertyUnrecorded, setProperties } from "./controller-writes.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
 export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
-export type { Dependent, DependentsSource, JourneyDependent, PdfDependent, RuleDependent, WithoutDependents } from "./dependents.js";
+export type {
+  Dependent,
+  DependentsSource,
+  JourneyDependent,
+  PdfDependent,
+  RuleDependent,
+  WithoutDependents
+} from "./dependents.js";
 
 // The options, events and values the controller takes and gives live in controller-types.ts.
 export type {
@@ -142,8 +214,19 @@ export type {
   LocaleChanges,
   BuilderChangeEvent
 } from "./controller-types.js";
-export { normalizeFormIdentity, normalizeTestsConfiguration, normalizeLocalizationConfiguration } from "./controller-form-settings.js";
-import { bindingClassChoices, bindingClassVocabulary, clearCssClassGroup, toggleCssClass, validateComponentCssClasses, type CssClassChoice } from "../property-editor/css-classes.js";
+export {
+  normalizeFormIdentity,
+  normalizeTestsConfiguration,
+  normalizeLocalizationConfiguration
+} from "./controller-form-settings.js";
+import {
+  bindingClassChoices,
+  bindingClassVocabulary,
+  clearCssClassGroup,
+  toggleCssClass,
+  validateComponentCssClasses,
+  type CssClassChoice
+} from "../property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES } from "../../render/live/look-classes.js";
 
 /**
@@ -383,7 +466,10 @@ export class BuilderController {
   /** Bumped by every change, so what is derived from the drafts can be kept until the next one. */
   private revision = 0;
   /** {@link problemsOf} per component, as of {@link revision}. */
-  private problemCache: { revision: number; byId: Map<string, BuilderProblem[]>; twins?: Map<string, number> } = { revision: -1, byId: new Map() };
+  private problemCache: { revision: number; byId: Map<string, BuilderProblem[]>; twins?: Map<string, number> } = {
+    revision: -1,
+    byId: new Map()
+  };
   /**
    * Advisory note that the selection's `cssClass` names classes the chosen binding does not
    * declare. Shown, never blocking: the class may mean nothing under this binding, but another
@@ -458,7 +544,12 @@ export class BuilderController {
     if (this.openRename?.isJoining() || this.lateJoin?.isJoining()) {
       return;
     }
-    if (mutation.action === "execute" && this.joinDepth > 0 && this.joinedStep !== undefined && this.editor.undoMark() === this.joinedStep) {
+    if (
+      mutation.action === "execute" &&
+      this.joinDepth > 0 &&
+      this.joinedStep !== undefined &&
+      this.editor.undoMark() === this.joinedStep
+    ) {
       return;
     }
     // A rename (or a move of data) sets its entry open again right after its own run.
@@ -511,12 +602,18 @@ export class BuilderController {
       options.availableBindings !== undefined &&
       (options.availableBindings.length !== this.bindingOptions.length ||
         options.availableBindings.some(
-          (option, index) => option.id !== this.bindingOptions[index]?.id || option.binding !== this.bindingOptions[index]?.binding || option.assets !== this.bindingOptions[index]?.assets
+          (option, index) =>
+            option.id !== this.bindingOptions[index]?.id ||
+            option.binding !== this.bindingOptions[index]?.binding ||
+            option.assets !== this.bindingOptions[index]?.assets
         ));
     if (options.availableBindings) {
       this.bindingOptions = options.availableBindings;
       // A pick the host no longer offers is no pick.
-      if (this.bindingIdValue !== undefined && !this.bindingOptions.some((option) => option.id === this.bindingIdValue)) {
+      if (
+        this.bindingIdValue !== undefined &&
+        !this.bindingOptions.some((option) => option.id === this.bindingIdValue)
+      ) {
         this.bindingIdValue = undefined;
       }
       this.refreshCssClassChecks();
@@ -793,7 +890,9 @@ export class BuilderController {
           ...constraints.children,
           slots: slots.map((slot) => {
             const limit = this.slotLimitHook?.(type, slot.id);
-            return limit === undefined || (slot.max !== undefined && slot.max <= limit.max) ? slot : { ...slot, max: limit.max, maxMessage: limit.message };
+            return limit === undefined || (slot.max !== undefined && slot.max <= limit.max)
+              ? slot
+              : { ...slot, max: limit.max, maxMessage: limit.message };
           })
         }
       };
@@ -812,10 +911,16 @@ export class BuilderController {
    * `componentDefinitions`: the tree, its undo history, open drafts and the selection all stay.
    * A controller with no registry yet (or none left) takes the full rebuild instead.
    */
-  public setComponentDefinitions(definitions: readonly ComponentDefinition[], componentTypes?: BuilderControllerOptions["componentTypes"]): void {
+  public setComponentDefinitions(
+    definitions: readonly ComponentDefinition[],
+    componentTypes?: BuilderControllerOptions["componentTypes"]
+  ): void {
     const editor = this.editor;
     if (!(editor instanceof RegistryBackedTreeEditor) || definitions.length === 0) {
-      this.setOptions({ componentDefinitions: [...definitions], ...(componentTypes ? { componentTypes: [...componentTypes] } : {}) });
+      this.setOptions({
+        componentDefinitions: [...definitions],
+        ...(componentTypes ? { componentTypes: [...componentTypes] } : {})
+      });
       return;
     }
     this.revision += 1;
@@ -852,7 +957,9 @@ export class BuilderController {
     if (memo && memo.types === this.types && memo.active === active) {
       return memo.list;
     }
-    const list = this.types.filter((entry) => entry.hidden !== true && (entry.binding === undefined || entry.binding === active));
+    const list = this.types.filter(
+      (entry) => entry.hidden !== true && (entry.binding === undefined || entry.binding === active)
+    );
     this.offeredMemo = { types: this.types, active, list };
     return list;
   }
@@ -990,7 +1097,10 @@ export class BuilderController {
    * The block is replaced rather than carried (as {@link localizationCommand} carries): nothing
    * else edits it between a step and its undo, because every writer goes through {@link setTests}.
    */
-  private testsCommand(before: FormTestConfiguration | undefined, after: FormTestConfiguration | undefined): BuilderCommand {
+  private testsCommand(
+    before: FormTestConfiguration | undefined,
+    after: FormTestConfiguration | undefined
+  ): BuilderCommand {
     const put = (value: FormTestConfiguration | undefined): void => {
       this.testsValue = value ? structuredClone(value) : undefined;
     };
@@ -1354,7 +1464,9 @@ export class BuilderController {
     const overLimit = identityLimitProblems(next);
     const refused =
       (overLimit.id !== undefined && next?.id !== this.identityValue?.id ? overLimit.id : undefined) ??
-      (overLimit.version !== undefined && next?.version !== this.identityValue?.version ? overLimit.version : undefined);
+      (overLimit.version !== undefined && next?.version !== this.identityValue?.version
+        ? overLimit.version
+        : undefined);
     if (refused) {
       throw new Error(refused);
     }
@@ -1385,7 +1497,9 @@ export class BuilderController {
     }
     const host = this.hostBinding;
     const id = host === undefined ? "datum" : typeof host === "string" ? host : host.id;
-    const offered = this.bindingOptions.find((option) => (typeof host === "object" && option.binding !== undefined ? option.binding === host : option.id === id));
+    const offered = this.bindingOptions.find((option) =>
+      typeof host === "object" && option.binding !== undefined ? option.binding === host : option.id === id
+    );
     return offered?.id;
   }
 
@@ -1433,7 +1547,10 @@ export class BuilderController {
    * its `darkVariant` (an offered entry, else one registered on the page); else itself. Datum's
    * own dark look is no other binding: it is the dark colour scheme ({@link canvasColorScheme}).
    */
-  private underScheme(value: LiveBinding | string | undefined): { binding: LiveBinding | string | undefined; varied: boolean } {
+  private underScheme(value: LiveBinding | string | undefined): {
+    binding: LiveBinding | string | undefined;
+    varied: boolean;
+  } {
     if (this.previewSchemeValue !== "dark" || value === undefined) {
       return { binding: value, varied: false };
     }
@@ -1444,7 +1561,11 @@ export class BuilderController {
     }
     const offered = this.bindingOptions.find((option) => option.id === variantId);
     // A registered variant by its id, as the form element resolves one: a later registration under it draws.
-    const variant = offered ? (offered.binding ?? offered.id) : bindingById(variantId) !== undefined ? variantId : undefined;
+    const variant = offered
+      ? (offered.binding ?? offered.id)
+      : bindingById(variantId) !== undefined
+        ? variantId
+        : undefined;
     return variant === undefined ? { binding: value, varied: false } : { binding: variant, varied: true };
   }
 
@@ -1481,7 +1602,8 @@ export class BuilderController {
    * Datum's or another design system's binding never draws with the host's files.
    */
   public canvasAssets(): LiveAssets | undefined {
-    const idOf = (value: LiveBinding | string | undefined): string => (value === undefined ? "datum" : typeof value === "string" ? value : value.id);
+    const idOf = (value: LiveBinding | string | undefined): string =>
+      value === undefined ? "datum" : typeof value === "string" ? value : value.id;
     const drawn = this.bindingOptions.find((option) => option.id === idOf(this.canvasBinding()));
     if (drawn?.assets) {
       return drawn.assets;
@@ -1518,7 +1640,13 @@ export class BuilderController {
    * How the form is drawn for `componentId`, as the inspector reads it: the adapter that drew it
    * and what the surface answers for its type. `undefined` without a source from the canvas.
    */
-  public drawingOf(componentId: string | undefined): { adapter: InspectorDrawnBy | undefined; answers: ReturnType<BuilderDrawingSource["capabilitiesOf"]>; binding: string } | undefined {
+  public drawingOf(componentId: string | undefined):
+    | {
+        adapter: InspectorDrawnBy | undefined;
+        answers: ReturnType<BuilderDrawingSource["capabilitiesOf"]>;
+        binding: string;
+      }
+    | undefined {
     const source = this.drawingSource;
     if (source === undefined || componentId === undefined) {
       return undefined;
@@ -1545,7 +1673,11 @@ export class BuilderController {
     if (drawn === undefined || adapter === undefined) {
       return undefined;
     }
-    return this.builderWords().text(`inspector.drawn.${adapter.from}`, { name: adapter.name ?? adapter.via, via: adapter.via, binding: drawn.binding });
+    return this.builderWords().text(`inspector.drawn.${adapter.from}`, {
+      name: adapter.name ?? adapter.via,
+      via: adapter.via,
+      binding: drawn.binding
+    });
   }
 
   /**
@@ -1562,10 +1694,16 @@ export class BuilderController {
     const words = this.builderWords();
     const notes: BuilderNote[] = [];
     for (const entry of report.degraded) {
-      notes.push({ target: entry.propertyPath, message: words.text(`inspector.drawing.degraded.${entry.capability}`, { binding: drawn.binding }) });
+      notes.push({
+        target: entry.propertyPath,
+        message: words.text(`inspector.drawing.degraded.${entry.capability}`, { binding: drawn.binding })
+      });
     }
     for (const entry of report.kept) {
-      notes.push({ target: entry.propertyPath, message: words.text("inspector.drawing.kept", { binding: drawn.binding }) });
+      notes.push({
+        target: entry.propertyPath,
+        message: words.text("inspector.drawing.kept", { binding: drawn.binding })
+      });
     }
     return notes;
   }
@@ -1580,8 +1718,11 @@ export class BuilderController {
    */
   public bindingChoices(): BuilderBindingChoice[] {
     const offered = this.bindingOptions;
-    const idOf = (value: LiveBinding | string | undefined): string => (value === undefined ? "datum" : typeof value === "string" ? value : value.id);
-    const drawn = offered.map((option) => idOf(this.underScheme(option.binding ?? (option.id === "datum" ? undefined : option.id)).binding));
+    const idOf = (value: LiveBinding | string | undefined): string =>
+      value === undefined ? "datum" : typeof value === "string" ? value : value.id;
+    const drawn = offered.map((option) =>
+      idOf(this.underScheme(option.binding ?? (option.id === "datum" ? undefined : option.id)).binding)
+    );
     const choices: BuilderBindingChoice[] = [];
     offered.forEach((option, index) => {
       // A variant another entry stands for while dark.
@@ -1589,7 +1730,10 @@ export class BuilderController {
         return;
       }
       const shown = drawn[index]!;
-      const label = shown === option.id ? option.label : (offered.find((entry) => entry.id === shown)?.label ?? this.bindingObject(shown)?.label ?? option.label);
+      const label =
+        shown === option.id
+          ? option.label
+          : (offered.find((entry) => entry.id === shown)?.label ?? this.bindingObject(shown)?.label ?? option.label);
       choices.push({ id: option.id, label, selected: false });
     });
     const picked = this.bindingId();
@@ -1633,7 +1777,10 @@ export class BuilderController {
    */
   public styleOptions(componentId?: string): CssClassChoice[] {
     const node = componentId === undefined ? undefined : this.editor.componentTree().find(componentId);
-    return bindingClassChoices(this.declaringBinding(), node === undefined ? undefined : { type: node.type, base: drawnBaseOf(node, this.kindsOffered()) });
+    return bindingClassChoices(
+      this.declaringBinding(),
+      node === undefined ? undefined : { type: node.type, base: drawnBaseOf(node, this.kindsOffered()) }
+    );
   }
 
   /**
@@ -1649,7 +1796,11 @@ export class BuilderController {
 
   /** Takes every class of `group` off the component's draft: the way back to the binding's default look. */
   public clearStyleGroup(componentId: string, group: string, meta: { live?: boolean } = {}): void {
-    const value = clearCssClassGroup(this.draftProperty(componentId, "cssClass"), group, this.styleOptions(componentId));
+    const value = clearCssClassGroup(
+      this.draftProperty(componentId, "cssClass"),
+      group,
+      this.styleOptions(componentId)
+    );
     this.setDraftProperty(componentId, "cssClass", value, meta);
   }
 
@@ -1705,13 +1856,10 @@ export class BuilderController {
 
   /** Re-runs the cssClass checks for the selection — after an edit, or a binding swap. */
   private refreshCssClassChecks(): void {
-    const check = this.selectedId
-      ? this.checkCssClassesFor(this.selectedId)
-      : { error: undefined, warning: undefined };
+    const check = this.selectedId ? this.checkCssClassesFor(this.selectedId) : { error: undefined, warning: undefined };
     this.cssClassError = check.error;
     this.cssClassWarning = check.warning;
   }
-
 
   /** Resolver backing `select` options in the canvas preview, if the host supplied one. */
   public dataSourceResolver(): DataSourceResolver | undefined {
@@ -1750,7 +1898,13 @@ export class BuilderController {
 
   /** Every data source id the inspector's picker offers: the wired set's, the host's extra ids, then the simulated ones. */
   public dataSourceIds(): string[] {
-    return [...new Set([...(this.previewDataSourceSet?.ids() ?? []), ...this.hostDataSourceIds, ...this.simulatedSources.keys()])];
+    return [
+      ...new Set([
+        ...(this.previewDataSourceSet?.ids() ?? []),
+        ...this.hostDataSourceIds,
+        ...this.simulatedSources.keys()
+      ])
+    ];
   }
 
   /** The host's own data source ids, without the simulated ones: what the Settings panel says the host provides. */
@@ -1773,7 +1927,10 @@ export class BuilderController {
         return;
       }
     } else {
-      this.simulatedSources.set(id, items.map((item) => ({ ...item })));
+      this.simulatedSources.set(
+        id,
+        items.map((item) => ({ ...item }))
+      );
     }
     // A new set, so the canvas loads the lists again.
     this.layeredSources = undefined;
@@ -1842,7 +1999,10 @@ export class BuilderController {
    * text locale) for the messages it makes itself: the class-name checks that reach the
    * Inspector and Save, the labels the catalog lists. Absent: English, in the form's locale.
    */
-  public setTextWords(words: { locale?: string | undefined; catalog?: BuilderTextCatalog | (() => BuilderTextCatalog | undefined) | undefined }): void {
+  public setTextWords(words: {
+    locale?: string | undefined;
+    catalog?: BuilderTextCatalog | (() => BuilderTextCatalog | undefined) | undefined;
+  }): void {
     this.textLocaleValue = words.locale;
     this.textCatalogValue = words.catalog;
     // The problems kept for the panels (problemsOf) are worded in these words: kept no longer.
@@ -1993,7 +2153,8 @@ export class BuilderController {
     }
     const root = this.previewSnapshot();
     const drawn = this.canvasRootHook ? this.canvasRootHook(root) : root;
-    const viewOf = (node: ComponentNode): NestedTreeNodeView => buildNestedTreeView(node, this.resolver, this.locale, this.nodeLabeler, this.labelSources());
+    const viewOf = (node: ComponentNode): NestedTreeNodeView =>
+      buildNestedTreeView(node, this.resolver, this.locale, this.nodeLabeler, this.labelSources());
     return hook(viewOf(drawn), { root, viewOf });
   }
 
@@ -2110,7 +2271,13 @@ export class BuilderController {
   }
 
   public treeView(): NestedTreeNodeView {
-    return buildNestedTreeView(this.previewSnapshot(), this.resolver, this.locale, this.nodeLabeler, this.labelSources());
+    return buildNestedTreeView(
+      this.previewSnapshot(),
+      this.resolver,
+      this.locale,
+      this.nodeLabeler,
+      this.labelSources()
+    );
   }
 
   /**
@@ -2175,22 +2342,31 @@ export class BuilderController {
    * and {@link typeInfo} for a type's template under an unused id.
    */
   private composeInspectorModel(node: ComponentNode): InspectorModel {
-    const model = buildInspectorModel(node, this.capabilitiesFor(node.type), this.withInspectorFields(node, this.componentEditorFor(node.type)), this.locale, {
-      dataSourceIds: this.dataSourceIds(),
-      validationCodes: this.hostValidationCodes,
-      // The root's Frame picker offers the built-ins and the chosen binding's own.
-      frameOptions: frameOptions(this.chosenFrames(), this.locale),
-      kinds: this.kindsOffered(),
-      ...this.fieldChoicesFor(node),
-      ...this.presentationFor(node),
-      ...this.drawingFor(node)
-    });
+    const model = buildInspectorModel(
+      node,
+      this.capabilitiesFor(node.type),
+      this.withInspectorFields(node, this.componentEditorFor(node.type)),
+      this.locale,
+      {
+        dataSourceIds: this.dataSourceIds(),
+        validationCodes: this.hostValidationCodes,
+        // The root's Frame picker offers the built-ins and the chosen binding's own.
+        frameOptions: frameOptions(this.chosenFrames(), this.locale),
+        kinds: this.kindsOffered(),
+        ...this.fieldChoicesFor(node),
+        ...this.presentationFor(node),
+        ...this.drawingFor(node)
+      }
+    );
     // A type the registry does not know: the panel says so above the sections.
     return this.knowsType(node.type) ? model : { ...model, unknownType: true };
   }
 
   /** `editor` with the boxes the tree's owner adds for `node` ({@link BuilderControllerOptions.inspectorFields}), each in its section. */
-  private withInspectorFields(node: ComponentNode, editor: PropertyEditorDefinition | undefined): PropertyEditorDefinition | undefined {
+  private withInspectorFields(
+    node: ComponentNode,
+    editor: PropertyEditorDefinition | undefined
+  ): PropertyEditorDefinition | undefined {
     const extra = this.inspectorFieldsHook?.(node);
     if (!editor || !extra || extra.length === 0) {
       return editor;
@@ -2212,7 +2388,9 @@ export class BuilderController {
   }
 
   /** The inspector model's `fieldChoices` for `node`, when the tree's owner supplies them. */
-  private fieldChoicesFor(node: ComponentNode): { fieldChoices?: (field: PropertyEditorField) => InspectorChoice[] | undefined } {
+  private fieldChoicesFor(node: ComponentNode): {
+    fieldChoices?: (field: PropertyEditorField) => InspectorChoice[] | undefined;
+  } {
     const hook = this.fieldChoicesHook;
     return hook ? { fieldChoices: (field) => hook(node, field) } : {};
   }
@@ -2257,7 +2435,13 @@ export class BuilderController {
    * never pass the catalog's wording on (the assistant's `languages` tool).
    */
   public translatableTexts(options: { catalog?: boolean } = {}): TranslatableText[] {
-    return textsOf(this.internals, this.editor.snapshot(), true, {}, options.catalog === false ? { translations: this.translationsValue, catalog: undefined } : undefined);
+    return textsOf(
+      this.internals,
+      this.editor.snapshot(),
+      true,
+      {},
+      options.catalog === false ? { translations: this.translationsValue, catalog: undefined } : undefined
+    );
   }
 
   /**
@@ -2317,16 +2501,19 @@ export class BuilderController {
   /** Reads a draft configuration value, falling back to the committed one. */
   public draftProperty(componentId: string, propertyPath: string): unknown {
     const draft = this.drafts.get(componentId);
-    return draft
-      ? getNestedValue(draft.configuration, propertyPath)
-      : this.getProperty(componentId, propertyPath);
+    return draft ? getNestedValue(draft.configuration, propertyPath) : this.getProperty(componentId, propertyPath);
   }
 
   /**
    * Buffers a configuration edit. Nothing reaches the tree until {@link commitDraft}. `live`
    * marks a write made under a control still being typed into (see {@link setDraftRules}).
    */
-  public setDraftProperty(componentId: string, propertyPath: string, value: unknown, meta: { live?: boolean } = {}): void {
+  public setDraftProperty(
+    componentId: string,
+    propertyPath: string,
+    value: unknown,
+    meta: { live?: boolean } = {}
+  ): void {
     return setDraftProperty(this.internals, componentId, propertyPath, value, meta);
   }
 
@@ -2571,12 +2758,16 @@ export class BuilderController {
       this.select(componentId);
       return true;
     }
-    return holdUnlessClean(this.internals, "select", (follow) => this.select(componentId === undefined ? undefined : follow(componentId)));
+    return holdUnlessClean(this.internals, "select", (follow) =>
+      this.select(componentId === undefined ? undefined : follow(componentId))
+    );
   }
 
   /** {@link add} through the same guard: a new component takes the selection with it. */
   public requestAdd(type: string, parentId?: string, slotId?: string, init?: AddComponentInit): boolean {
-    return holdUnlessClean(this.internals, "add", (follow) => this.add(type, parentId === undefined ? undefined : follow(parentId), slotId, init));
+    return holdUnlessClean(this.internals, "add", (follow) =>
+      this.add(type, parentId === undefined ? undefined : follow(parentId), slotId, init)
+    );
   }
 
   /**
@@ -2684,7 +2875,10 @@ export class BuilderController {
   public select(componentIdRaw: string | undefined): void {
     // An id the tree does not hold (a palette command captured before the component went, an
     // agent's stale id) selects nothing, rather than leave a ghost selected.
-    const componentId = componentIdRaw !== undefined && this.editor.componentTree().find(componentIdRaw) === undefined ? undefined : componentIdRaw;
+    const componentId =
+      componentIdRaw !== undefined && this.editor.componentTree().find(componentIdRaw) === undefined
+        ? undefined
+        : componentIdRaw;
     // A selection that moves by other means makes the author's earlier click stale, and so is
     // a refused drop or move's reason: the canvas paints it as an alert on every change.
     this.heldAction = undefined;
@@ -2727,7 +2921,10 @@ export class BuilderController {
    * child must be one its parent's slot takes, and no answer may land where another component's
    * is. A refusal sets {@link dropError}, as a refused drop does.
    */
-  public insertComponents(entries: readonly InsertComponentEntry[], options: InsertComponentsOptions = {}): InsertComponentsResult {
+  public insertComponents(
+    entries: readonly InsertComponentEntry[],
+    options: InsertComponentsOptions = {}
+  ): InsertComponentsResult {
     return insertComponents(this.internals, entries, options);
   }
 
@@ -2741,7 +2938,12 @@ export class BuilderController {
     options: InsertComponentsOptions & { onResult?: (result: InsertComponentsResult) => void } = {}
   ): boolean {
     return holdUnlessClean(this.internals, "add", (follow) => {
-      const planned = typeof entries === "function" ? entries() : entries.map((entry) => (entry.parentId === undefined ? entry : { ...entry, parentId: follow(entry.parentId) }));
+      const planned =
+        typeof entries === "function"
+          ? entries()
+          : entries.map((entry) =>
+              entry.parentId === undefined ? entry : { ...entry, parentId: follow(entry.parentId) }
+            );
       const result = this.insertComponents(planned, options);
       options.onResult?.(result);
     });
@@ -2756,7 +2958,10 @@ export class BuilderController {
    * ids it replaces. Drafts of the removed components go with them, a reused id's too (its draft
    * holds the old component's settings); the selection is dropped if it went too.
    */
-  public replaceContent(nodes: readonly ComponentNode[], options: { slotId?: string; keep?: readonly string[] } = {}): InsertComponentsResult {
+  public replaceContent(
+    nodes: readonly ComponentNode[],
+    options: { slotId?: string; keep?: readonly string[] } = {}
+  ): InsertComponentsResult {
     return replaceContent(this.internals, nodes, options);
   }
 
@@ -2766,7 +2971,10 @@ export class BuilderController {
     options: { slotId?: string; keep?: readonly string[]; onResult?: (result: InsertComponentsResult) => void } = {}
   ): boolean {
     return holdUnlessClean(this.internals, "replace", (follow) => {
-      const result = this.replaceContent(typeof nodes === "function" ? nodes() : nodes, options.keep ? { ...options, keep: options.keep.map((id) => follow(id)) } : options);
+      const result = this.replaceContent(
+        typeof nodes === "function" ? nodes() : nodes,
+        options.keep ? { ...options, keep: options.keep.map((id) => follow(id)) } : options
+      );
       options.onResult?.(result);
     });
   }
@@ -2837,7 +3045,11 @@ export class BuilderController {
     const template = this.componentTemplate(type) ?? { id: type, type, configuration: { label: "Untitled field" } };
     const listed = this.types.find((entry) => entry.type === type);
     const palette: ComponentPaletteEntry | undefined = listed
-      ? { label: listed.label, ...(listed.group !== undefined ? { group: listed.group } : {}), ...(listed.icon !== undefined ? { icon: listed.icon } : {}) }
+      ? {
+          label: listed.label,
+          ...(listed.group !== undefined ? { group: listed.group } : {}),
+          ...(listed.icon !== undefined ? { icon: listed.icon } : {})
+        }
       : definition?.palette
         ? { ...definition.palette }
         : undefined;
@@ -2989,11 +3201,14 @@ export class BuilderController {
         })
       );
     }
-    return holdUnlessClean(this.internals,
+    return holdUnlessClean(
+      this.internals,
       "remove",
       (follow) => {
         const ids = typeof componentIds === "function" ? componentIds() : componentIds.map((id) => follow(id));
-        const removed = options.removeReferences ? removeEachWithReferences(this.internals, ids) : this.removeComponents(ids);
+        const removed = options.removeReferences
+          ? removeEachWithReferences(this.internals, ids)
+          : this.removeComponents(ids);
         options.onResult?.(removed);
       },
       vanishing
@@ -3033,13 +3248,22 @@ export class BuilderController {
       return false;
     }
     const count = this.slotChildCount(target.parentId, target.slotId);
-    if (!Number.isInteger(target.index) || target.index < 0 || target.index > count || isOwnPlace(this.internals, componentId, target)) {
+    if (
+      !Number.isInteger(target.index) ||
+      target.index < 0 ||
+      target.index > count ||
+      isOwnPlace(this.internals, componentId, target)
+    ) {
       return false;
     }
     return performDrop(this.internals, {
       kind: "move-existing",
       componentId,
-      target: { parentId: target.parentId, slotId: target.slotId, index: moveIndexAfterRemoval(this.internals, componentId, target) }
+      target: {
+        parentId: target.parentId,
+        slotId: target.slotId,
+        index: moveIndexAfterRemoval(this.internals, componentId, target)
+      }
     });
   }
 
@@ -3059,7 +3283,11 @@ export class BuilderController {
       return false;
     }
     // A gap as the slot stands: before the previous sibling, or after the next one.
-    return this.move(componentId, { parentId: place.parentId, slotId: place.slotId, index: delta < 0 ? neighbour : neighbour + 1 });
+    return this.move(componentId, {
+      parentId: place.parentId,
+      slotId: place.slotId,
+      index: delta < 0 ? neighbour : neighbour + 1
+    });
   }
 
   /**
@@ -3147,7 +3375,10 @@ export class BuilderController {
     }
     // The copy's translations ride the insert (duplicate copies): under its new ids, the original's untouched.
     const copiedFrom = Object.fromEntries([...copied.renames].map(([from, to]) => [to, from]));
-    const result = this.insertComponents([{ node: copied.node, parentId: place.parentId, slotId: place.slotId, index: place.index + 1 }], { copiedFrom });
+    const result = this.insertComponents(
+      [{ node: copied.node, parentId: place.parentId, slotId: place.slotId, index: place.index + 1 }],
+      { copiedFrom }
+    );
     return result.ok ? result.ids[0] : undefined;
   }
 
@@ -3162,7 +3393,13 @@ export class BuilderController {
     const tree = this.editor.componentTree();
     const parent = place ? tree.find(place.parentId) : undefined;
     if (place && parent) {
-      const fits = canAcceptInSlot(parent, { id: "probe", type, configuration: {} }, place.slotId, this.slotChildCount(place.parentId, place.slotId), this.resolver);
+      const fits = canAcceptInSlot(
+        parent,
+        { id: "probe", type, configuration: {} },
+        place.slotId,
+        this.slotChildCount(place.parentId, place.slotId),
+        this.resolver
+      );
       if (fits.ok && slotTakes(this.internals, parent, place.slotId, type)) {
         return addNode(this.internals, type, place.parentId, place.slotId, place.index + 1, init);
       }
@@ -3172,7 +3409,9 @@ export class BuilderController {
 
   /** {@link move} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
   public requestMove(componentId: string, target: { parentId: string; slotId: string; index: number }): boolean {
-    return holdMoveUnlessClean(this.internals, componentId, (follow) => this.move(follow(componentId), { ...target, parentId: follow(target.parentId) }));
+    return holdMoveUnlessClean(this.internals, componentId, (follow) =>
+      this.move(follow(componentId), { ...target, parentId: follow(target.parentId) })
+    );
   }
 
   /** {@link moveBy} through the unsaved-edits guard, as a drop goes through it. Whether it ran now. */
@@ -3187,7 +3426,9 @@ export class BuilderController {
 
   /** {@link addAfter} through the unsaved-edits guard, as {@link requestAdd}. Whether it ran now. */
   public requestAddAfter(type: string, afterId?: string, init?: AddComponentInit): boolean {
-    return holdUnlessClean(this.internals, "add", (follow) => this.addAfter(type, afterId === undefined ? undefined : follow(afterId), init));
+    return holdUnlessClean(this.internals, "add", (follow) =>
+      this.addAfter(type, afterId === undefined ? undefined : follow(afterId), init)
+    );
   }
 
   /**
@@ -3236,7 +3477,12 @@ export class BuilderController {
    * in one place throws before anything is written, as {@link setProperty} does.
    */
   public setProperties(
-    edits: ReadonlyArray<{ componentId: string; propertyPath: string; value: unknown; target?: "rules" | "children" | undefined }>,
+    edits: ReadonlyArray<{
+      componentId: string;
+      propertyPath: string;
+      value: unknown;
+      target?: "rules" | "children" | undefined;
+    }>,
     options: { unrecorded?: boolean } = {}
   ): void {
     return setProperties(this.internals, edits, options);
@@ -3329,13 +3575,7 @@ export class BuilderController {
     return { kind: "existing-component", componentId, source: this.dragSource };
   }
 
-  public applyDrop(
-    dataTransfer: DataTransferLike,
-    parentId: string,
-    slotId: string,
-    index: number
-  ): void {
+  public applyDrop(dataTransfer: DataTransferLike, parentId: string, slotId: string, index: number): void {
     return applyDrop(this.internals, dataTransfer, parentId, slotId, index);
   }
-
 }

@@ -19,7 +19,15 @@
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { ToolRefusal, type AgentActionPartial, type SessionEndReason, type SessionHooks } from "../tool-types.js";
 import { agentWords } from "./agent-texts-en.js";
-import { historyStepper, openDocumentOf, ownHistoryStep, pendingDraftRefusal, type BannerMemory, type BuilderMemory, type HistoryStepper } from "./context.js";
+import {
+  historyStepper,
+  openDocumentOf,
+  ownHistoryStep,
+  pendingDraftRefusal,
+  type BannerMemory,
+  type BuilderMemory,
+  type HistoryStepper
+} from "./context.js";
 import type { BuilderSessionUi, BuilderToolHost } from "./host.js";
 import { journalReverses, type OutsideJournal, type OutsideUndoWhy } from "./outside-journal.js";
 
@@ -29,12 +37,17 @@ import { journalReverses, type OutsideJournal, type OutsideUndoWhy } from "./out
  * The registrar merges `warnings` and `note` into the `end_session` result, registrar warnings first.
  */
 export interface BuilderSessionHooks extends SessionHooks {
-  end(reason: SessionEndReason, summary?: string): { changes: Record<string, number>; undoable: number; warnings?: string[]; note?: string[] };
+  end(
+    reason: SessionEndReason,
+    summary?: string
+  ): { changes: Record<string, number>; undoable: number; warnings?: string[]; note?: string[] };
 }
 
 /** The journal's live entries of a session an Undo all could still reverse (the save barrier is not one, nor an act the form's history holds: its step is in the depth). */
 function journalPending(memory: BuilderMemory, token: number | undefined): number {
-  return token === undefined ? 0 : memory.outside.filter((entry) => entry.token === token && journalReverses(entry)).length;
+  return token === undefined
+    ? 0
+    : memory.outside.filter((entry) => entry.token === token && journalReverses(entry)).length;
 }
 
 /** The barrier sentence for the agent: the save's time as ISO 8601. */
@@ -154,7 +167,12 @@ export function replayAll(
  * Undoes at most `count` steps with the writing guard up, stopping at the first that fails or
  * does nothing (the controller emitted no mutation); never throws. Returns the steps taken.
  */
-export function undoSteps(controller: BuilderController, memory: BuilderMemory, count: number, step: HistoryStepper = ownHistoryStep): number {
+export function undoSteps(
+  controller: BuilderController,
+  memory: BuilderMemory,
+  count: number,
+  step: HistoryStepper = ownHistoryStep
+): number {
   let done = 0;
   const outer = memory.writing;
   memory.writing = true;
@@ -186,7 +204,11 @@ export function undoSteps(controller: BuilderController, memory: BuilderMemory, 
 }
 
 /** The hooks over one registration's memory and its outside journal. */
-export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory, journal: OutsideJournal): BuilderSessionHooks {
+export function createSessionHooks(
+  host: BuilderToolHost,
+  memory: BuilderMemory,
+  journal: OutsideJournal
+): BuilderSessionHooks {
   const words = () => agentWords(host.words());
 
   /** The person's barrier line for the ended banner: the save's time in the builder's locale. */
@@ -224,7 +246,13 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
    * `onDismiss` is the person's Dismiss: that banner's memory goes, so no later
    * undo, redo or history call draws it again and Undo all's count follows nothing hidden.
    */
-  const keepBanner = (fields: { depth: number; shown: number; summary?: string; paused?: true; token?: number }): void => {
+  const keepBanner = (fields: {
+    depth: number;
+    shown: number;
+    summary?: string;
+    paused?: true;
+    token?: number;
+  }): void => {
     const banner: BannerMemory = {
       ...fields,
       onUndoAll: bannerUndoAll,
@@ -267,7 +295,15 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
     let steps = 0;
     try {
       // The form steps and the session's outside-journal entries, interleaved.
-      const replayed = replayAll(controller, memory, journal, banner.token, banner.depth, "banner", historyStepper(host));
+      const replayed = replayAll(
+        controller,
+        memory,
+        journal,
+        banner.token,
+        banner.depth,
+        "banner",
+        historyStepper(host)
+      );
       done = replayed.undone;
       steps = replayed.formSteps;
     } finally {
@@ -319,17 +355,35 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
     begin(purpose, onStop) {
       const controller = host.controller();
       if (controller === undefined) {
-        return { refused: new ToolRefusal("builder-not-ready", "The builder is still loading.", "Wait a moment and call describe_builder again.", { state: "loading" }) };
+        return {
+          refused: new ToolRefusal(
+            "builder-not-ready",
+            "The builder is still loading.",
+            "Wait a moment and call describe_builder again.",
+            { state: "loading" }
+          )
+        };
       }
       // The active controller too, a designer
       // document's draft included, which the form controller does not see.
       const active = host.ui?.activeController?.() ?? controller;
-      const refused = pendingDraftRefusal(controller) ?? (active !== controller ? pendingDraftRefusal(active, openDocumentOf(host, active)) : undefined);
+      const refused =
+        pendingDraftRefusal(controller) ??
+        (active !== controller ? pendingDraftRefusal(active, openDocumentOf(host, active)) : undefined);
       if (refused !== undefined) {
         return { refused };
       }
       memory.sessionSeq += 1;
-      memory.session = { depth: 0, steps: 0, added: new Set(), changed: new Set(), removed: new Set(), tests: new Set(), token: memory.sessionSeq, dropped: 0 };
+      memory.session = {
+        depth: 0,
+        steps: 0,
+        added: new Set(),
+        changed: new Set(),
+        removed: new Set(),
+        tests: new Set(),
+        token: memory.sessionSeq,
+        dropped: 0
+      };
       memory.lastKept = [];
       memory.stopped = false;
       memory.banner = undefined;
@@ -354,11 +408,14 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
       // session's outside-journal entries still live included.
       const depth = session?.depth ?? 0;
       const token = session?.token;
-      const undoable = (controller !== undefined && controller.canUndo() ? Math.max(0, depth) : 0) + journalPending(memory, token);
+      const undoable =
+        (controller !== undefined && controller.canUndo() ? Math.max(0, depth) : 0) + journalPending(memory, token);
       const barrier = token === undefined ? undefined : journal.barrier(journal.forSession(token));
       const warnings = [...memory.lastKept];
       if (session !== undefined && session.dropped > 0) {
-        warnings.push(`journal-full: the ${session.dropped} oldest changes outside the undo history were dropped and cannot be undone`);
+        warnings.push(
+          `journal-full: the ${session.dropped} oldest changes outside the undo history were dropped and cannot be undone`
+        );
       }
       memory.lastKept = [];
       const added = session?.added ?? new Set<string>();
@@ -376,7 +433,12 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
       const text = words();
       const line = bannerSummary(summary, barrier?.at);
       if (reason === "ended") {
-        keepBanner({ depth, shown: undoable, ...(line !== undefined ? { summary: line } : {}), ...(token !== undefined ? { token } : {}) });
+        keepBanner({
+          depth,
+          shown: undoable,
+          ...(line !== undefined ? { summary: line } : {}),
+          ...(token !== undefined ? { token } : {})
+        });
         if (ui !== undefined) {
           announce(text.text("agent.session.ended", { summary: summary ?? "" }));
         }
@@ -396,7 +458,13 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
           announce(text.plural("agent.session.stopped", undone, { count: undone }));
         }
       } else if (reason === "idle") {
-        keepBanner({ depth, shown: undoable, paused: true, ...(line !== undefined ? { summary: line } : {}), ...(token !== undefined ? { token } : {}) });
+        keepBanner({
+          depth,
+          shown: undoable,
+          paused: true,
+          ...(line !== undefined ? { summary: line } : {}),
+          ...(token !== undefined ? { token } : {})
+        });
         if (ui !== undefined) {
           announce(text.text("agent.session.paused"));
         }
@@ -428,7 +496,15 @@ export function createSessionHooks(host: BuilderToolHost, memory: BuilderMemory,
         memory.lastUndoAll = 0;
         return 0;
       }
-      const { undone, kept } = replayAll(controller, memory, journal, session?.token, session?.depth ?? 0, "undo-all", historyStepper(host));
+      const { undone, kept } = replayAll(
+        controller,
+        memory,
+        journal,
+        session?.token,
+        session?.depth ?? 0,
+        "undo-all",
+        historyStepper(host)
+      );
       memory.lastUndoAll = undone;
       memory.lastKept = kept;
       return undone;

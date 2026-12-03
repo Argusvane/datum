@@ -4,10 +4,9 @@ import { computeEffectiveNodeState } from "../form-engine/core/state/effective-s
 
 describe("effective state", () => {
   it("inherits hidden state and disabled state from ancestors", () => {
-    const effective = computeEffectiveNodeState(
-      { visible: true, disabled: false, readonly: false },
-      [{ visible: false, disabled: true, readonly: false }]
-    );
+    const effective = computeEffectiveNodeState({ visible: true, disabled: false, readonly: false }, [
+      { visible: false, disabled: true, readonly: false }
+    ]);
 
     expect(effective.visible).toBe(false);
     expect(effective.disabled).toBe(true);

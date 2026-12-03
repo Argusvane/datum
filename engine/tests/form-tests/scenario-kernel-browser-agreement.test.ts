@@ -52,9 +52,13 @@ interface Pair {
 }
 
 async function runBoth(definition: FormDefinition, lines: string[]): Promise<Pair> {
-  const scenario = scenarioOf(["test \"t\"", ...lines.map((line) => `  ${line}`)].join("\n"));
-  const [browser] = await runFormTestScenarios([scenario], () => createFormTestRuntimeDriver(definition, { makeRuntime }));
-  const [kernel] = await runFormTestScenarios([scenario], () => createFormTestKernelDriver(definition, { host: kernelHost }));
+  const scenario = scenarioOf(['test "t"', ...lines.map((line) => `  ${line}`)].join("\n"));
+  const [browser] = await runFormTestScenarios([scenario], () =>
+    createFormTestRuntimeDriver(definition, { makeRuntime })
+  );
+  const [kernel] = await runFormTestScenarios([scenario], () =>
+    createFormTestKernelDriver(definition, { host: kernelHost })
+  );
   return { browser: browser!, kernel: kernel! };
 }
 
@@ -98,7 +102,12 @@ const HOST_FORM = {
       content: [
         { id: "x", type: "text", configuration: { label: "X" }, rules: { requiredWhen: 'host.role = "admin"' } },
         { id: "y", type: "text", configuration: { label: "Y" } },
-        { id: "z", type: "text", configuration: { label: "Z" }, rules: { requiredWhen: { formula: 'y = "a"', run: "browser" } } }
+        {
+          id: "z",
+          type: "text",
+          configuration: { label: "Z" },
+          rules: { requiredWhen: { formula: 'y = "a"', run: "browser" } }
+        }
       ]
     }
   }
@@ -136,11 +145,21 @@ describe("an error on one row is not an error on every row", () => {
 
 describe("the kernel does not judge what it cannot replay", () => {
   it("a scenario with a host given is replayed on the kernel with that host context, and both sides judge it", async () => {
-    const pair = await runBoth(HOST_FORM, ['given host.role = "admin"', "submit", "expect refused", "expect error on x: required"]);
+    const pair = await runBoth(HOST_FORM, [
+      'given host.role = "admin"',
+      "submit",
+      "expect refused",
+      "expect error on x: required"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
     // `z`'s browser-scoped rule still keeps the verdict from the kernel; the field it is about does not.
-    const other = await runBoth(HOST_FORM, ['given host.role = "clerk"', "submit", "expect no error on x", "expect x optional"]);
+    const other = await runBoth(HOST_FORM, [
+      'given host.role = "clerk"',
+      "submit",
+      "expect no error on x",
+      "expect x optional"
+    ]);
     expect(other.browser.status, describePair(other)).toBe("passed");
     expect(other.kernel.status, describePair(other)).toBe("passed");
   });
@@ -187,8 +206,14 @@ describe("check and continue leave the outcome as the runtime leaves it", () => 
       "check",
       "expect submitted age = 30"
     ]);
-    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({ status: "failed", code: "expect.notSubmitted" });
-    expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({ status: "failed", code: "expect.notSubmitted" });
+    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "failed",
+      code: "expect.notSubmitted"
+    });
+    expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "failed",
+      code: "expect.notSubmitted"
+    });
   });
 
   it("a continue works out no withheld answers", async () => {
@@ -199,15 +224,24 @@ describe("check and continue leave the outcome as the runtime leaves it", () => 
       "continue",
       "expect phone withheld"
     ]);
-    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({ status: "failed", code: "expect.notSubmitted" });
-    expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({ status: "failed", code: "expect.notSubmitted" });
+    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "failed",
+      code: "expect.notSubmitted"
+    });
+    expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "failed",
+      code: "expect.notSubmitted"
+    });
   });
 });
 
 describe("a form that opens as a form still has its default journey for a test", () => {
   it("both sides start on the first page", async () => {
     const journey = (FORM_TESTS_FIXTURE as unknown as { journey: Record<string, unknown> }).journey;
-    const opensAsForm = { ...FORM_TESTS_FIXTURE, journey: { ...journey, opensAs: "form" } } as unknown as FormDefinition;
+    const opensAsForm = {
+      ...FORM_TESTS_FIXTURE,
+      journey: { ...journey, opensAs: "form" }
+    } as unknown as FormDefinition;
     const pair = await runBoth(opensAsForm, ["expect page = intro"]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
@@ -216,29 +250,58 @@ describe("a form that opens as a form still has its default journey for a test",
 
 describe("a row key the form lacks is an unknown field", () => {
   it("on both sides", async () => {
-    const pair = await runBoth(FORM_TESTS_FIXTURE, ["given journey = none", "add row to items", "expect items[0].typo empty"]);
-    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({ status: "failed", code: "expect.unknownField" });
-    expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({ status: "failed", code: "expect.unknownField" });
+    const pair = await runBoth(FORM_TESTS_FIXTURE, [
+      "given journey = none",
+      "add row to items",
+      "expect items[0].typo empty"
+    ]);
+    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "failed",
+      code: "expect.unknownField"
+    });
+    expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "failed",
+      code: "expect.unknownField"
+    });
   });
 });
 
 describe("a locale the form does not offer is a bad given, and the result says which", () => {
   it("on both sides, with the given named", async () => {
     const pair = await runBoth(FORM_TESTS_FIXTURE, ['given locale = "de"', "expect applicant_name visible"]);
-    expect(pair.browser).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { given: "locale", locale: "de" } });
-    expect(pair.kernel).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { given: "locale", locale: "de" } });
+    expect(pair.browser).toMatchObject({
+      status: "error",
+      reason: "scenario.badGiven",
+      params: { given: "locale", locale: "de" }
+    });
+    expect(pair.kernel).toMatchObject({
+      status: "error",
+      reason: "scenario.badGiven",
+      params: { given: "locale", locale: "de" }
+    });
   });
 
   it("a bad options given names the path", async () => {
     const pair = await runBoth(FORM_TESTS_FIXTURE, ['given options for applicant_name = ("a")']);
-    expect(pair.browser).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { given: "options", path: "applicant_name" } });
-    expect(pair.kernel).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { path: "applicant_name" } });
+    expect(pair.browser).toMatchObject({
+      status: "error",
+      reason: "scenario.badGiven",
+      params: { given: "options", path: "applicant_name" }
+    });
+    expect(pair.kernel).toMatchObject({
+      status: "error",
+      reason: "scenario.badGiven",
+      params: { path: "applicant_name" }
+    });
   });
 });
 
 describe("a clock-reading form with no day is a start error on both sides", () => {
   it("scenario.clockUnset, no step run", async () => {
-    const pair = await runBoth(FORM_TESTS_CLOCK_FIXTURE, ['set event_date = "2026-04-01"', "expect event_date visible"]);
+    const pair = await runBoth(FORM_TESTS_CLOCK_FIXTURE, [
+      'set event_date = "2026-04-01"',
+      "expect event_date visible"
+    ]);
     expect(pair.browser).toMatchObject({ status: "error", reason: "scenario.clockUnset", steps: [] });
     expect(pair.kernel).toMatchObject({ status: "error", reason: "scenario.clockUnset", steps: [] });
   });
@@ -252,7 +315,9 @@ describe("a clock-reading form with no day is a start error on both sides", () =
 
 describe("the helpers of the parser and the judge do not share a name", () => {
   it("no two functions of the lists a sandbox program would splice have the same name", () => {
-    const names = [...FORM_TEST_PARSE_FUNCTIONS, ...FORM_TEST_RUN_FUNCTIONS, ...FORM_TEST_KERNEL_DRIVER_FUNCTIONS].map((fn) => fn.name);
+    const names = [...FORM_TEST_PARSE_FUNCTIONS, ...FORM_TEST_RUN_FUNCTIONS, ...FORM_TEST_KERNEL_DRIVER_FUNCTIONS].map(
+      (fn) => fn.name
+    );
     const seen = new Set<string>();
     const duplicates = names.filter((name) => (seen.has(name) ? true : (seen.add(name), false)));
     expect(duplicates).toEqual([]);
@@ -291,7 +356,10 @@ describe("a scope name leads a formula, not a field path", () => {
   }
 
   it("a field that merely starts with the word is still a field", () => {
-    const parsed = kernelParseFormTests('test "a"\n  expect hostname = "x"\n  expect row_count = 1', formulaFunctionSignatures());
+    const parsed = kernelParseFormTests(
+      'test "a"\n  expect hostname = "x"\n  expect row_count = 1',
+      formulaFunctionSignatures()
+    );
     expect(parsed.problems).toEqual([]);
     expect(parsed.scenarios[0]?.steps.map((step) => step.kind)).toEqual(["expectValue", "expectValue"]);
   });
@@ -319,7 +387,10 @@ describe("a test needs a name, and a name once", () => {
   });
 
   it("two tests with one name are a problem on the second header", () => {
-    const parsed = kernelParseFormTests('test "a"\n  expect x visible\ntest "a"\n  expect y visible', formulaFunctionSignatures());
+    const parsed = kernelParseFormTests(
+      'test "a"\n  expect x visible\ntest "a"\n  expect y visible',
+      formulaFunctionSignatures()
+    );
     expect(parsed.problems.map((problem) => [problem.code, problem.line])).toEqual([["duplicateName", 3]]);
   });
 
@@ -361,7 +432,12 @@ function skippedLines(result: FormTestScenarioResult): number[] {
 describe("a verdict that a rule the kernel left unevaluated decides is not the kernel's", () => {
   const required = formOf([
     { id: "y", type: "text", configuration: { label: "Y" } },
-    { id: "x", type: "text", configuration: { label: "X", required: true }, rules: { visibleWhen: { formula: 'y = "a"', run: "browser" } } }
+    {
+      id: "x",
+      type: "text",
+      configuration: { label: "X", required: true },
+      rules: { visibleWhen: { formula: 'y = "a"', run: "browser" } }
+    }
   ]);
 
   it("a browser-scoped visibleWhen on a required field: refused is the browser's to say", async () => {
@@ -380,7 +456,12 @@ describe("a verdict that a rule the kernel left unevaluated decides is not the k
   it("a verdict about a form nothing requires stays judged: the rule changes no verdict", async () => {
     const optional = formOf([
       { id: "y", type: "text", configuration: { label: "Y" } },
-      { id: "x", type: "text", configuration: { label: "X" }, rules: { visibleWhen: { formula: 'y = "a"', run: "browser" } } }
+      {
+        id: "x",
+        type: "text",
+        configuration: { label: "X" },
+        rules: { visibleWhen: { formula: 'y = "a"', run: "browser" } }
+      }
     ]);
     const pair = await runBoth(optional, ['set y = "a"', "submit", "expect accepted"]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
@@ -402,12 +483,23 @@ describe("a verdict that a rule the kernel left unevaluated decides is not the k
 describe("what reads a calculation the kernel did not work out is not the kernel's either", () => {
   const derived = formOf([
     { id: "n", type: "number", configuration: { label: "N" } },
-    { id: "big", type: "checkbox", configuration: { label: "Big" }, rules: { value: { formula: "n > 2", run: "browser" } } },
+    {
+      id: "big",
+      type: "checkbox",
+      configuration: { label: "Big" },
+      rules: { value: { formula: "n > 2", run: "browser" } }
+    },
     { id: "z", type: "text", configuration: { label: "Z" }, rules: { requiredWhen: "big = true" } }
   ]);
 
   it("the requiredness, the verdict and the error of a component whose rule reads it skip", async () => {
-    const pair = await runBoth(derived, ["set n = 3", "expect z required", "submit", "expect refused", "expect error on z: required"]);
+    const pair = await runBoth(derived, [
+      "set n = 3",
+      "expect z required",
+      "submit",
+      "expect refused",
+      "expect error on z: required"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("skipped");
     expect(skippedLines(pair.kernel)).toEqual([3, 5, 6]);
@@ -422,7 +514,12 @@ describe("what reads a calculation the kernel did not work out is not the kernel
   const paged = formOf(
     [
       { id: "n", type: "number", configuration: { label: "N" } },
-      { id: "big", type: "checkbox", configuration: { label: "Big" }, rules: { value: { formula: "n > 2", run: "browser" } } },
+      {
+        id: "big",
+        type: "checkbox",
+        configuration: { label: "Big" },
+        rules: { value: { formula: "n > 2", run: "browser" } }
+      },
       { id: "extra", type: "text", configuration: { label: "Extra" } },
       { id: "last", type: "text", configuration: { label: "Last" } }
     ],
@@ -461,31 +558,63 @@ describe("what reads a calculation the kernel did not work out is not the kernel
   it("a component on the route's own page is still judged, one on a page after the route is skipped", async () => {
     const pair = await runBoth(paged, ["set n = 3", "expect n = 3", "expect last visible", "expect extra visible"]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
-    expect(pair.kernel.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "passed", "skipped", "skipped"]);
+    expect(
+      pair.kernel.steps.map((step) => step.status),
+      describePair(pair)
+    ).toEqual(["ran", "passed", "skipped", "skipped"]);
   });
 });
 
 describe("an expect <formula> over a calculation the kernel did not work out skips", () => {
   const definition = formOf([
     { id: "n", type: "number", configuration: { label: "N" } },
-    { id: "doubled", type: "number", configuration: { label: "D" }, rules: { value: { formula: "n * 2", run: "browser" } } }
+    {
+      id: "doubled",
+      type: "number",
+      configuration: { label: "D" },
+      rules: { value: { formula: "n * 2", run: "browser" } }
+    }
   ]);
 
   it("on the kernel only, and the browser judges it", async () => {
-    const pair = await runBoth(definition, ["set n = 3", "expect doubled > 5", "expect doubled + 0 = 6", "expect n > 2"]);
+    const pair = await runBoth(definition, [
+      "set n = 3",
+      "expect doubled > 5",
+      "expect doubled + 0 = 6",
+      "expect n > 2"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
-    expect(pair.kernel.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "skipped", "skipped", "passed"]);
+    expect(
+      pair.kernel.steps.map((step) => step.status),
+      describePair(pair)
+    ).toEqual(["ran", "skipped", "skipped", "passed"]);
     expect(pair.kernel.steps[1]).toMatchObject({ code: "unreplayable.browser" });
   });
 });
 
 describe("a checkbox group nobody touched equals ()", () => {
   const group = formOf([
-    { id: "t", type: "checkboxes", configuration: { label: "T", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] } }
+    {
+      id: "t",
+      type: "checkboxes",
+      configuration: {
+        label: "T",
+        options: [
+          { value: "a", label: "A" },
+          { value: "b", label: "B" }
+        ]
+      }
+    }
   ]);
 
   it("untouched, and ticked then cleared, on both sides", async () => {
-    const pair = await runBoth(group, ["expect t = ()", 'set t = ("a")', "expect t != ()", "set t = ()", "expect t = ()"]);
+    const pair = await runBoth(group, [
+      "expect t = ()",
+      'set t = ("a")',
+      "expect t != ()",
+      "set t = ()",
+      "expect t = ()"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
@@ -499,18 +628,30 @@ describe("a data grid opens with its starting rows and holds its most", () => {
         type: "dataGrid",
         configuration: { label: "Deps", ...configuration },
         collection: { collectionPath: "deps" },
-        children: { content: [{ id: "dep_name", type: "text", configuration: { label: "Name", required: cellRequired } }] }
+        children: {
+          content: [{ id: "dep_name", type: "text", configuration: { label: "Name", required: cellRequired } }]
+        }
       }
     ]);
 
   it("one empty row by default, and its required cell refuses the submit", async () => {
-    const pair = await runBoth(grid({}, true), ["given journey = none", "expect rows of deps = 1", "submit", "expect refused"]);
+    const pair = await runBoth(grid({}, true), [
+      "given journey = none",
+      "expect rows of deps = 1",
+      "submit",
+      "expect refused"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
 
   it("raised to the minimum rows", async () => {
-    const pair = await runBoth(grid({ initialRows: 0, minRows: 1 }), ["given journey = none", "expect rows of deps = 1", "submit", "expect accepted"]);
+    const pair = await runBoth(grid({ initialRows: 0, minRows: 1 }), [
+      "given journey = none",
+      "expect rows of deps = 1",
+      "submit",
+      "expect accepted"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
@@ -525,9 +666,18 @@ describe("a data grid opens with its starting rows and holds its most", () => {
   });
 
   it("a row past the most a grid may hold ends the scenario in an action error on both sides", async () => {
-    const pair = await runBoth(grid({ initialRows: 0, maxRows: 1 }), ["given journey = none", "add row to deps", "add row to deps", "expect rows of deps = 2"]);
+    const pair = await runBoth(grid({ initialRows: 0, maxRows: 1 }), [
+      "given journey = none",
+      "add row to deps",
+      "add row to deps",
+      "expect rows of deps = 2"
+    ]);
     // A coded refusal, the same on both sides.
-    const refused = { status: "error", code: "action.refused", params: { action: "addRow", reason: "rows.max", path: "deps", max: 1 } };
+    const refused = {
+      status: "error",
+      code: "action.refused",
+      params: { action: "addRow", reason: "rows.max", path: "deps", max: 1 }
+    };
     expect(pair.browser.steps.at(-1), describePair(pair)).toEqual({ line: 4, ...refused });
     expect(pair.kernel.steps.at(-1), describePair(pair)).toEqual({ line: 4, ...refused });
     expect(pair.kernel.steps.map((step) => step.line)).toEqual(pair.browser.steps.map((step) => step.line));
@@ -562,13 +712,27 @@ describe("a refused submit takes the journey to the first page holding an error"
   });
 
   it("back to the earliest page, from a later one", async () => {
-    const pair = await runBoth(twoPages, ['set a = "1"', "continue", "expect page = p2", "clear a", "submit", "expect refused", "expect page = p1"]);
+    const pair = await runBoth(twoPages, [
+      'set a = "1"',
+      "continue",
+      "expect page = p2",
+      "clear a",
+      "submit",
+      "expect refused",
+      "expect page = p1"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
 
   it("an accepted submit moves nothing", async () => {
-    const pair = await runBoth(twoPages, ['set a = "1"', 'set b = "2"', "submit", "expect accepted", "expect page = p1"]);
+    const pair = await runBoth(twoPages, [
+      'set a = "1"',
+      'set b = "2"',
+      "submit",
+      "expect accepted",
+      "expect page = p1"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
@@ -598,7 +762,12 @@ describe("a journey that is no journey is not the default and cannot be named", 
   );
 
   it("the first usable journey opens", async () => {
-    const pair = await runBoth(broken, ["expect page = p1", "continue", "expect page = p1", "expect error on a: required"]);
+    const pair = await runBoth(broken, [
+      "expect page = p1",
+      "continue",
+      "expect page = p1",
+      "expect error on a: required"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
@@ -620,7 +789,10 @@ describe("the browser skips a verdict a server-only rule that fires may change",
       "check",
       "expect refused"
     ]);
-    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({ status: "skipped", code: "unreplayable.server" });
+    expect(pair.browser.steps.at(-1), describePair(pair)).toMatchObject({
+      status: "skipped",
+      code: "unreplayable.server"
+    });
     expect(pair.kernel.steps.at(-1), describePair(pair)).toMatchObject({ status: "passed" });
   });
 
@@ -640,9 +812,17 @@ describe("the browser skips a verdict a server-only rule that fires may change",
 
 describe("the two sides keep the same answers", () => {
   it("an answer at a row field's bare key is no answer, and naming the key is an unknown field on both", async () => {
-    const pair = await runBoth(FORM_TESTS_FIXTURE, ["given journey = none", "set qty = 3", "expect qty = null", "expect qty empty"]);
+    const pair = await runBoth(FORM_TESTS_FIXTURE, [
+      "given journey = none",
+      "set qty = 3",
+      "expect qty = null",
+      "expect qty empty"
+    ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => [step.status, step.code]), describePair(pair)).toEqual([
+      expect(
+        result.steps.map((step) => [step.status, step.code]),
+        describePair(pair)
+      ).toEqual([
         ["ran", undefined],
         ["failed", "expect.unknownField"],
         ["failed", "expect.unknownField"]
@@ -710,7 +890,13 @@ describe("the browser's check and Continue run the sandbox too (FormRuntime.chec
 
   it("an answer outside a choice's inline options, or a checkbox group's, is refused by a check on both sides", async () => {
     for (const line of ['set contact_method = "fax"', 'set topics = ("zzz")']) {
-      const pair = await runBoth(FORM_TESTS_FIXTURE, ["given journey = none", ...ANSWERED, line, "check", "expect refused"]);
+      const pair = await runBoth(FORM_TESTS_FIXTURE, [
+        "given journey = none",
+        ...ANSWERED,
+        line,
+        "check",
+        "expect refused"
+      ]);
       expect(pair.browser.status, `${line}: ${describePair(pair)}`).toBe("passed");
       expect(pair.kernel.status, `${line}: ${describePair(pair)}`).toBe("passed");
     }
@@ -758,8 +944,14 @@ describe("a formula over a field the form lacks fails, and TRUE is the literal",
 
   it("`expect w = TRUE` is a value check on both sides", async () => {
     const pair = await runBoth(flags, ["set w = true", "expect w = TRUE", "set w = false", "expect w = TRUE"]);
-    expect(pair.browser.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "passed", "ran", "failed"]);
-    expect(pair.kernel.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "passed", "ran", "failed"]);
+    expect(
+      pair.browser.steps.map((step) => step.status),
+      describePair(pair)
+    ).toEqual(["ran", "passed", "ran", "failed"]);
+    expect(
+      pair.kernel.steps.map((step) => step.status),
+      describePair(pair)
+    ).toEqual(["ran", "passed", "ran", "failed"]);
     expect(pair.browser.steps.at(-1)).toMatchObject({ code: "expect.value", expected: true });
     expect(pair.kernel.steps.at(-1)).toMatchObject({ code: "expect.value", expected: true });
   });
@@ -789,7 +981,11 @@ describe("a definition whose formulas do not compile ends the scenario at start 
   it("scenario.formulaInvalid with the first problems as code and where, no step run", async () => {
     const pair = await runBoth(broken, ["set born = 1990", "expect x empty"]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result, describePair(pair)).toMatchObject({ status: "error", reason: "scenario.formulaInvalid", steps: [] });
+      expect(result, describePair(pair)).toMatchObject({
+        status: "error",
+        reason: "scenario.formulaInvalid",
+        steps: []
+      });
       const problems = (result.params as { problems: Array<{ code: string; where: string }> }).problems;
       expect(problems.length).toBeGreaterThan(0);
       expect(problems.length).toBeLessThanOrEqual(5);
@@ -801,7 +997,11 @@ describe("a definition whose formulas do not compile ends the scenario at start 
   it("keeps only the first five problems of many", async () => {
     const many = formOf(
       [{ id: "born", type: "number", configuration: { label: "Born" } }].concat(
-        Array.from({ length: 8 }, (_, at) => ({ id: `x${at}`, type: "number", configuration: { label: "X" }, rules: { value: "nosuch(born)" } }) as never)
+        Array.from(
+          { length: 8 },
+          (_, at) =>
+            ({ id: `x${at}`, type: "number", configuration: { label: "X" }, rules: { value: "nosuch(born)" } }) as never
+        )
       )
     );
     const pair = await runBoth(many, ["expect born empty"]);
@@ -811,7 +1011,10 @@ describe("a definition whose formulas do not compile ends the scenario at start 
   });
 
   it("a definition that compiles starts as usual", async () => {
-    const pair = await runBoth(formOf([{ id: "born", type: "number", configuration: { label: "Born" } }]), ["set born = 1", "expect born = 1"]);
+    const pair = await runBoth(formOf([{ id: "born", type: "number", configuration: { label: "Born" } }]), [
+      "set born = 1",
+      "expect born = 1"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
@@ -823,20 +1026,42 @@ describe("the first bad given in source order is the one reported", () => {
       { id: "age", type: "number", configuration: { label: "Age", data: { sourceId: "ages" } } },
       { id: "plain", type: "text", configuration: { label: "Plain" } }
     ],
-    { journey: { journeys: [{ id: "main", validation: { continue: "page" }, pages: [{ id: "p1", components: ["age", "plain"] }] }] } }
+    {
+      journey: {
+        journeys: [
+          { id: "main", validation: { continue: "page" }, pages: [{ id: "p1", components: ["age", "plain"] }] }
+        ]
+      }
+    }
   );
 
   it("a bad options given before a bad journey reports the options on both sides", async () => {
-    const pair = await runBoth(journeyForm, ['given options for plain = ("1")', "given journey = elsewhere", "expect plain visible"]);
+    const pair = await runBoth(journeyForm, [
+      'given options for plain = ("1")',
+      "given journey = elsewhere",
+      "expect plain visible"
+    ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result, describePair(pair)).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { given: "options", path: "plain", reason: "noSource" } });
+      expect(result, describePair(pair)).toMatchObject({
+        status: "error",
+        reason: "scenario.badGiven",
+        params: { given: "options", path: "plain", reason: "noSource" }
+      });
     }
   });
 
   it("a bad journey before a bad options given reports the journey on both sides", async () => {
-    const pair = await runBoth(journeyForm, ["given journey = elsewhere", 'given options for plain = ("1")', "expect plain visible"]);
+    const pair = await runBoth(journeyForm, [
+      "given journey = elsewhere",
+      'given options for plain = ("1")',
+      "expect plain visible"
+    ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result, describePair(pair)).toMatchObject({ status: "error", reason: "scenario.unknownJourney", params: { journey: "elsewhere" } });
+      expect(result, describePair(pair)).toMatchObject({
+        status: "error",
+        reason: "scenario.unknownJourney",
+        params: { journey: "elsewhere" }
+      });
     }
   });
 
@@ -844,11 +1069,23 @@ describe("the first bad given in source order is the one reported", () => {
     const localized = formOf([{ id: "plain", type: "text", configuration: { label: "Plain" } }], {
       localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] }
     });
-    const first = await runBoth(localized, ['given locale = "de"', "given journey = elsewhere", "expect plain visible"]);
+    const first = await runBoth(localized, [
+      'given locale = "de"',
+      "given journey = elsewhere",
+      "expect plain visible"
+    ]);
     for (const result of [first.browser, first.kernel]) {
-      expect(result, describePair(first)).toMatchObject({ status: "error", reason: "scenario.badGiven", params: { given: "locale", locale: "de" } });
+      expect(result, describePair(first)).toMatchObject({
+        status: "error",
+        reason: "scenario.badGiven",
+        params: { given: "locale", locale: "de" }
+      });
     }
-    const second = await runBoth(localized, ["given journey = elsewhere", 'given locale = "de"', "expect plain visible"]);
+    const second = await runBoth(localized, [
+      "given journey = elsewhere",
+      'given locale = "de"',
+      "expect plain visible"
+    ]);
     for (const result of [second.browser, second.kernel]) {
       expect(result, describePair(second)).toMatchObject({ status: "error", reason: "scenario.unknownJourney" });
     }
@@ -883,17 +1120,32 @@ describe("a refused row action is a coded refusal with one reason on both sides"
 
   it("rows.max", async () => {
     const step = await refusal(grid({ initialRows: 1, maxRows: 1 }), "add row to deps");
-    expect(step).toEqual({ line: 3, status: "error", code: "action.refused", params: { action: "addRow", reason: "rows.max", path: "deps", max: 1 } });
+    expect(step).toEqual({
+      line: 3,
+      status: "error",
+      code: "action.refused",
+      params: { action: "addRow", reason: "rows.max", path: "deps", max: 1 }
+    });
   });
 
   it("operations.add", async () => {
     const step = await refusal(grid({ canAdd: false }), "add row to deps");
-    expect(step).toEqual({ line: 3, status: "error", code: "action.refused", params: { action: "addRow", reason: "operations.add", path: "deps" } });
+    expect(step).toEqual({
+      line: 3,
+      status: "error",
+      code: "action.refused",
+      params: { action: "addRow", reason: "operations.add", path: "deps" }
+    });
   });
 
   it("operations.remove", async () => {
     const step = await refusal(grid({ canRemove: false }), "remove row 0 of deps");
-    expect(step).toEqual({ line: 3, status: "error", code: "action.refused", params: { action: "removeRow", reason: "operations.remove", path: "deps" } });
+    expect(step).toEqual({
+      line: 3,
+      status: "error",
+      code: "action.refused",
+      params: { action: "removeRow", reason: "operations.remove", path: "deps" }
+    });
   });
 
   it("rowOutOfRange", async () => {
@@ -908,13 +1160,25 @@ describe("a refused row action is a coded refusal with one reason on both sides"
 
   it("unknownCollection, for a path that is no collection and one the form lacks", async () => {
     const field = await refusal(grid({}), "add row to plain");
-    expect(field).toMatchObject({ code: "action.refused", params: { action: "addRow", reason: "unknownCollection", path: "plain" } });
+    expect(field).toMatchObject({
+      code: "action.refused",
+      params: { action: "addRow", reason: "unknownCollection", path: "plain" }
+    });
     const absent = await refusal(grid({}), "remove row 0 of nowhere");
-    expect(absent).toMatchObject({ code: "action.refused", params: { action: "removeRow", reason: "unknownCollection", path: "nowhere" } });
+    expect(absent).toMatchObject({
+      code: "action.refused",
+      params: { action: "removeRow", reason: "unknownCollection", path: "nowhere" }
+    });
   });
 
   it("a removal below the minimum rows is not a refusal on either side (the check at submit says rows.min)", async () => {
-    const pair = await runBoth(grid({ initialRows: 1, minRows: 1 }), ["given journey = none", "remove row 0 of deps", "expect rows of deps = 0", "submit", "expect refused"]);
+    const pair = await runBoth(grid({ initialRows: 1, minRows: 1 }), [
+      "given journey = none",
+      "remove row 0 of deps",
+      "expect rows of deps = 0",
+      "submit",
+      "expect refused"
+    ]);
     expect(pair.browser.status, describePair(pair)).toBe("passed");
     expect(pair.kernel.status, describePair(pair)).toBe("passed");
   });
@@ -933,14 +1197,35 @@ describe("a page the journey lacks and a row the form lacks fail the expectation
         children: { content: [{ id: "qty", type: "number", configuration: { label: "Qty" } }] }
       }
     ],
-    { journey: { journeys: [{ id: "main", pages: [{ id: "p1", components: ["a"], routes: [{ when: 'a != "x"', to: "p3" }] }, { id: "p2", components: ["b"] }, { id: "p3", components: ["items"] }] }] } }
+    {
+      journey: {
+        journeys: [
+          {
+            id: "main",
+            pages: [
+              { id: "p1", components: ["a"], routes: [{ when: 'a != "x"', to: "p3" }] },
+              { id: "p2", components: ["b"] },
+              { id: "p3", components: ["items"] }
+            ]
+          }
+        ]
+      }
+    }
   );
 
   it("`expect <page> off path` for a page the journey has but the path skips passes; for a typo it fails", async () => {
     const pair = await runBoth(paged, ["expect p2 off path", "expect pp2 off path", "expect pp2 on path"]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => step.status), describePair(pair)).toEqual(["passed", "failed", "failed"]);
-      expect(result.steps[1], describePair(pair)).toEqual({ line: 3, status: "failed", code: "expect.unknownPage", params: { page: "pp2" } });
+      expect(
+        result.steps.map((step) => step.status),
+        describePair(pair)
+      ).toEqual(["passed", "failed", "failed"]);
+      expect(result.steps[1], describePair(pair)).toEqual({
+        line: 3,
+        status: "failed",
+        code: "expect.unknownPage",
+        params: { page: "pp2" }
+      });
     }
   });
 
@@ -955,7 +1240,10 @@ describe("a page the journey lacks and a row the form lacks fail the expectation
       "expect items[2].qty = null"
     ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "passed", "passed", "failed", "failed", "failed"]);
+      expect(
+        result.steps.map((step) => step.status),
+        describePair(pair)
+      ).toEqual(["ran", "passed", "passed", "failed", "failed", "failed"]);
       expect(result.steps[3], describePair(pair)).toEqual({
         line: 6,
         status: "failed",
@@ -980,7 +1268,10 @@ describe("expectations that must not pass on nothing", () => {
       "expect null = addr"
     ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "passed", "passed", "failed", "failed"]);
+      expect(
+        result.steps.map((step) => step.status),
+        describePair(pair)
+      ).toEqual(["ran", "passed", "passed", "failed", "failed"]);
       expect(result.steps[3], describePair(pair)).toEqual({
         line: 5,
         status: "failed",
@@ -1000,7 +1291,10 @@ describe("expectations that must not pass on nothing", () => {
       "expect ancestor.typo = null"
     ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => step.status), describePair(pair)).toEqual(["ran", "failed", "failed", "failed"]);
+      expect(
+        result.steps.map((step) => step.status),
+        describePair(pair)
+      ).toEqual(["ran", "failed", "failed", "failed"]);
       expect(result.steps[1], describePair(pair)).toEqual({
         line: 4,
         status: "failed",
@@ -1027,10 +1321,16 @@ describe("expectations that must not pass on nothing", () => {
       "expect qty visible"
     ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => step.status), describePair(pair)).toEqual([
-        "ran", "ran", "ran", "ran", "passed", "passed", "failed", "failed", "failed", "failed"
-      ]);
-      expect(result.steps[6], describePair(pair)).toEqual({ line: 9, status: "failed", code: "expect.unknownField", params: { path: "qty" } });
+      expect(
+        result.steps.map((step) => step.status),
+        describePair(pair)
+      ).toEqual(["ran", "ran", "ran", "ran", "passed", "passed", "failed", "failed", "failed", "failed"]);
+      expect(result.steps[6], describePair(pair)).toEqual({
+        line: 9,
+        status: "failed",
+        code: "expect.unknownField",
+        params: { path: "qty" }
+      });
     }
     expect(pair.kernel.steps).toEqual(pair.browser.steps);
   });
@@ -1048,9 +1348,10 @@ describe("expectations that must not pass on nothing", () => {
       "expect items[3].qty withheld"
     ]);
     for (const result of [pair.browser, pair.kernel]) {
-      expect(result.steps.map((step) => step.status), describePair(pair)).toEqual([
-        "ran", "ran", "ran", "ran", "passed", "passed", "failed", "failed"
-      ]);
+      expect(
+        result.steps.map((step) => step.status),
+        describePair(pair)
+      ).toEqual(["ran", "ran", "ran", "ran", "passed", "passed", "failed", "failed"]);
       expect(result.steps[6], describePair(pair)).toEqual({
         line: 9,
         status: "failed",

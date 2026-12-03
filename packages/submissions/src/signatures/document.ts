@@ -35,7 +35,11 @@ export function parseSubmissionDocument(text: string): ParsedSubmissionDocument 
     if (!isRecord(parsed.format)) {
       throw new Error("a signed document must say its signing format");
     }
-    const document = { format: parsed.format, payload: checkEnvelope(parsed.payload, "payload"), signatures: parsed.signatures } as unknown as SignedSubmissionDocument;
+    const document = {
+      format: parsed.format,
+      payload: checkEnvelope(parsed.payload, "payload"),
+      signatures: parsed.signatures
+    } as unknown as SignedSubmissionDocument;
     return { kind: "wrapper", document };
   }
   if (parsed.submission !== undefined || parsed.versionContext !== undefined) {
@@ -47,7 +51,11 @@ export function parseSubmissionDocument(text: string): ParsedSubmissionDocument 
   if (parsed.locale !== undefined && typeof parsed.locale !== "string") {
     throw new Error("locale must be a locale code");
   }
-  return { kind: "bare", values: parsed.values, ...(typeof parsed.locale === "string" ? { locale: parsed.locale } : {}) };
+  return {
+    kind: "bare",
+    values: parsed.values,
+    ...(typeof parsed.locale === "string" ? { locale: parsed.locale } : {})
+  };
 }
 
 function checkEnvelope(value: Record<string, unknown>, where: string): CanonicalSubmission {
@@ -57,7 +65,12 @@ function checkEnvelope(value: Record<string, unknown>, where: string): Canonical
   if (typeof value.submission.locale !== "string") {
     throw new Error(`${where} must say submission.locale`);
   }
-  if (!isRecord(value.versionContext) || !isRecord(value.versionContext.form) || typeof value.versionContext.form.id !== "string" || typeof value.versionContext.form.version !== "string") {
+  if (
+    !isRecord(value.versionContext) ||
+    !isRecord(value.versionContext.form) ||
+    typeof value.versionContext.form.id !== "string" ||
+    typeof value.versionContext.form.version !== "string"
+  ) {
     throw new Error(`${where} must name the form in versionContext.form.id and .version`);
   }
   if (!isRecord(value.versionContext.client)) {

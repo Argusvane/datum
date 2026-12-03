@@ -12,7 +12,10 @@ import { createPublicKey, verify, X509Certificate } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseTimestampToken, timestampCovers } from "../../../../../../../packages/pdf-kernel/src/kernel/signature/cms.ts";
+import {
+  parseTimestampToken,
+  timestampCovers
+} from "../../../../../../../packages/pdf-kernel/src/kernel/signature/cms.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const resources = join(here, "..", "resources");
@@ -37,12 +40,23 @@ for (const entry of manifest) {
   const parsed = parseTimestampToken(bytes);
   const value = new TextEncoder().encode(entry.value);
   // The token's own certificate, else the one the host would hand over (a token asked for without certReq).
-  const certificateDer = parsed.certificates[0] ?? (entry.candidate ? new X509Certificate(readFileSync(join(resources, "fixtures", entry.certificate))).raw : undefined);
+  const certificateDer =
+    parsed.certificates[0] ??
+    (entry.candidate
+      ? new X509Certificate(readFileSync(join(resources, "fixtures", entry.certificate))).raw
+      : undefined);
   let signatureVerifies = false;
   if (parsed.signer && certificateDer) {
-    const key = createPublicKey(new X509Certificate(Buffer.from(certificateDer)).publicKey.export({ type: "spki", format: "pem" }));
+    const key = createPublicKey(
+      new X509Certificate(Buffer.from(certificateDer)).publicKey.export({ type: "spki", format: "pem" })
+    );
     const digest = digestNames[parsed.signer.digestAlgorithm] ?? "sha256";
-    signatureVerifies = verify(digest, Buffer.from(parsed.signer.toBeVerified), key, Buffer.from(parsed.signer.signature));
+    signatureVerifies = verify(
+      digest,
+      Buffer.from(parsed.signer.toBeVerified),
+      key,
+      Buffer.from(parsed.signer.signature)
+    );
   }
   golden[entry.file] = {
     time: parsed.time,
@@ -58,7 +72,9 @@ for (const entry of manifest) {
     signatureAlgorithm: parsed.signer?.signatureAlgorithm,
     contentType: parsed.signer?.contentType,
     messageDigestHex: parsed.signer?.messageDigest ? hex(parsed.signer.messageDigest) : undefined,
-    essCertId: parsed.signer?.essCertId ? { algorithm: parsed.signer.essCertId.algorithm, hashHex: hex(parsed.signer.essCertId.hash) } : parsed.signer?.essCertId,
+    essCertId: parsed.signer?.essCertId
+      ? { algorithm: parsed.signer.essCertId.algorithm, hashHex: hex(parsed.signer.essCertId.hash) }
+      : parsed.signer?.essCertId,
     hasIssuerSerial: Boolean(parsed.signer?.issuerTlv && parsed.signer?.serialTlv),
     coversRight: timestampCovers(parsed, value),
     coversWrong: timestampCovers(parsed, new TextEncoder().encode(entry.value + " (altered)")),

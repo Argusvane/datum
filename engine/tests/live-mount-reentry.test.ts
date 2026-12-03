@@ -6,7 +6,18 @@ import type { ComponentNode } from "../form-engine/core/schema/types.js";
 import { resolveAdapter, type FieldAdapter, type LiveBinding } from "../form-engine/render/live/contract.js";
 import { lit } from "../form-engine/render/live/lit.js";
 import { mountLive, type FormRegion, type LiveFeature, type TraceEntry } from "../form-engine/render/live/mount.js";
-import { bindingOf, cleanUp, definitionOf, input, mounted, pause, quiet, runtimeOf, settled, textAdapter } from "./live-extras-kit.js";
+import {
+  bindingOf,
+  cleanUp,
+  definitionOf,
+  input,
+  mounted,
+  pause,
+  quiet,
+  runtimeOf,
+  settled,
+  textAdapter
+} from "./live-extras-kit.js";
 
 /*
  * The draw loop against what runs inside it:
@@ -21,7 +32,8 @@ import { bindingOf, cleanUp, definitionOf, input, mounted, pause, quiet, runtime
 
 afterEach(cleanUp);
 
-const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type: "text", configuration: { label: id, ...configuration } }) as ComponentNode;
+const text = (id: string, configuration: Record<string, unknown> = {}): ComponentNode =>
+  ({ id, type: "text", configuration: { label: id, ...configuration } }) as ComponentNode;
 
 function shadowHost(): { host: HTMLElement; root: ShadowRoot } {
   const host = document.createElement("div");
@@ -94,7 +106,12 @@ describe("an unmount from a listener of an event raised mid-draw", () => {
     const runtime = runtimeOf(definitionOf([text("one"), text("two")]));
     const { host, root } = shadowHost();
     const base = textAdapter(lit);
-    const adapter = { ...base, template: () => { throw new Error("no"); } } as unknown as FieldAdapter;
+    const adapter = {
+      ...base,
+      template: () => {
+        throw new Error("no");
+      }
+    } as unknown as FieldAdapter;
     const heard: string[] = [];
     let form: { unmount(): void } | undefined;
     host.addEventListener("datum-binding-error", (event) => {
@@ -139,7 +156,9 @@ describe("an unmount from a listener of an event raised mid-draw", () => {
 
 describe("an input method composing", () => {
   const compose = (box: HTMLInputElement, phase: "start" | "end"): void => {
-    box.dispatchEvent(new CompositionEvent(phase === "start" ? "compositionstart" : "compositionend", { bubbles: true, composed: true }));
+    box.dispatchEvent(
+      new CompositionEvent(phase === "start" ? "compositionstart" : "compositionend", { bubbles: true, composed: true })
+    );
   };
 
   it("holds the draw of a build already out, and draws the composed text afterwards", async () => {
@@ -154,7 +173,10 @@ describe("an input method composing", () => {
         return { items: [{ value: "a", label: "Alpha" }] };
       }
     } as DataSourceSet;
-    const definition = definitionOf([text("name"), { id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } } as ComponentNode]);
+    const definition = definitionOf([
+      text("name"),
+      { id: "city", type: "select", configuration: { label: "City", data: { sourceId: "cities" } } } as ComponentNode
+    ]);
     const { root, form, runtime } = await mounted(definition, { dataSources: sources });
     const box = input(root, "name");
     const before = form.draws();
@@ -242,15 +264,26 @@ describe("a region two features fill", () => {
   it("keeps the second feature's nodes, and the focus in them, when the first one's view appears", async () => {
     quiet();
     let noteOn = false;
-    const note: LiveFeature = { id: "note", region: (region: FormRegion) => (region === "page-header" && noteOn ? lit.html`<p class="note">Required fields are marked</p>` : undefined) };
-    const heading: LiveFeature = { id: "heading", region: (region: FormRegion) => (region === "page-header" ? lit.html`<h2 id="page-h" tabindex="-1">Page</h2>` : undefined) };
+    const note: LiveFeature = {
+      id: "note",
+      region: (region: FormRegion) =>
+        region === "page-header" && noteOn ? lit.html`<p class="note">Required fields are marked</p>` : undefined
+    };
+    const heading: LiveFeature = {
+      id: "heading",
+      region: (region: FormRegion) =>
+        region === "page-header" ? lit.html`<h2 id="page-h" tabindex="-1">Page</h2>` : undefined
+    };
     const { root, form } = await mounted(definitionOf([text("name")]), { features: [note, heading] });
     const before = root.getElementById("page-h") as HTMLElement;
     before.focus();
     noteOn = true;
     form.redraw();
     const after = root.getElementById("page-h");
-    expect({ sameNode: after === before, focused: root.activeElement === after }).toEqual({ sameNode: true, focused: true });
+    expect({ sameNode: after === before, focused: root.activeElement === after }).toEqual({
+      sameNode: true,
+      focused: true
+    });
     expect(root.querySelector(".note + #page-h")).not.toBeNull();
     noteOn = false;
     form.redraw();

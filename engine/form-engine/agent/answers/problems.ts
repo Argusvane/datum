@@ -7,7 +7,8 @@
 
 import type { FieldKind } from "../../registry/kinds.js";
 
-export type AnswerProblemCode = "invalid-value" | "too-large" | "options-loading" | "options-failed" | "option-ambiguous" | "no-such-option";
+export type AnswerProblemCode =
+  "invalid-value" | "too-large" | "options-loading" | "options-failed" | "option-ambiguous" | "no-such-option";
 
 export interface AnswerProblem {
   code: AnswerProblemCode;
@@ -28,7 +29,9 @@ export interface AnswerProblem {
   details?: Record<string, unknown>;
 }
 
-export type AnswerResult = { ok: true; value: unknown; matched?: "value" | "label" | "free"; coerced?: true } | { ok: false; problem: AnswerProblem };
+export type AnswerResult =
+  | { ok: true; value: unknown; matched?: "value" | "label" | "free"; coerced?: true }
+  | { ok: false; problem: AnswerProblem };
 
 /** What `details.got` echoes: scalars as they are, anything else by shape (never the whole payload). */
 export function echoValue(got: unknown): unknown {
@@ -39,9 +42,21 @@ export function echoValue(got: unknown): unknown {
 }
 
 /** A value that does not read as `expected` for a field of `kind`. */
-export function invalidValueProblem(path: string, kind: FieldKind, expected: string, got: unknown): { ok: false; problem: AnswerProblem } {
+export function invalidValueProblem(
+  path: string,
+  kind: FieldKind,
+  expected: string,
+  got: unknown
+): { ok: false; problem: AnswerProblem } {
   const echoed = echoValue(got);
-  const problem: AnswerProblem = { code: "invalid-value", path, kind, expected, got: echoed, details: { path, kind, expected, got: echoed } };
+  const problem: AnswerProblem = {
+    code: "invalid-value",
+    path,
+    kind,
+    expected,
+    got: echoed,
+    details: { path, kind, expected, got: echoed }
+  };
   if (got !== undefined) {
     problem.input = got;
   }

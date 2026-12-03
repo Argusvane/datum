@@ -96,8 +96,14 @@ export function itemName(visible: ReadonlyArray<string | undefined>, label: stri
  * The attributes that make a group a focusable item: a button, or on a map drawn to look at
  * (`graph.readOnly`), an image, which promises no action, with the same name.
  */
-function item(key: string | undefined, label: string | undefined, readOnly: boolean | undefined): Record<string, string | undefined> {
-  return key === undefined ? {} : { "data-map-item": key, role: readOnly === true ? "img" : "button", tabindex: "-1", "aria-label": label };
+function item(
+  key: string | undefined,
+  label: string | undefined,
+  readOnly: boolean | undefined
+): Record<string, string | undefined> {
+  return key === undefined
+    ? {}
+    : { "data-map-item": key, role: readOnly === true ? "img" : "button", tabindex: "-1", "aria-label": label };
 }
 
 /**
@@ -136,7 +142,13 @@ function half(value: number): number {
 }
 
 /** A chip, placed in the coordinates of the group it is drawn in (`origin`, a page's corner, or the picture's). */
-function labelSvg(edge: JourneyMapEdge, label: JourneyMapLabel, layout: FlowLayout, readOnly: boolean | undefined, origin: { x: number; y: number } = { x: 0, y: 0 }): string {
+function labelSvg(
+  edge: JourneyMapEdge,
+  label: JourneyMapLabel,
+  layout: FlowLayout,
+  readOnly: boolean | undefined,
+  origin: { x: number; y: number } = { x: 0, y: 0 }
+): string {
   const box = layout.edges[edge.key]?.label;
   if (box === undefined) {
     return "";
@@ -158,7 +170,10 @@ function labelSvg(edge: JourneyMapEdge, label: JourneyMapLabel, layout: FlowLayo
   const centred = label.badge === undefined;
   // A space between the lines, and before the badge: the words of a wrapped line stay words.
   const tspans = label.lines
-    .map((line, index) => `<tspan${attributes({ x: centred ? box.width / 2 : m.padX, y: m.padY + 10.5 + index * m.line })}>${esc(line)}</tspan>`)
+    .map(
+      (line, index) =>
+        `<tspan${attributes({ x: centred ? box.width / 2 : m.padX, y: m.padY + 10.5 + index * m.line })}>${esc(line)}</tspan>`
+    )
     .join(" ");
   const badge =
     label.badge !== undefined
@@ -171,12 +186,14 @@ function labelSvg(edge: JourneyMapEdge, label: JourneyMapLabel, layout: FlowLayo
     handle > 0
       ? `<rect${attributes({ class: "jm-label__hit", x: (box.width - handle) / 2, y: (box.height - handle) / 2, width: handle, height: handle })}/>`
       : "";
-  const picture = `${hit}<rect${attributes({ class: "jm-ring", x: -3, y: -3, width: box.width + 6, height: box.height + 6, rx: 6 })}/><rect${attributes({
-    class: "jm-label__box",
-    width: box.width,
-    height: box.height,
-    rx: 4
-  })}/><text${attributes({ class: "jm-label__text", "text-anchor": centred ? "middle" : undefined })}>${tspans}</text>${badge}`;
+  const picture = `${hit}<rect${attributes({ class: "jm-ring", x: -3, y: -3, width: box.width + 6, height: box.height + 6, rx: 6 })}/><rect${attributes(
+    {
+      class: "jm-label__box",
+      width: box.width,
+      height: box.height,
+      rx: 4
+    }
+  )}/><text${attributes({ class: "jm-label__text", "text-anchor": centred ? "middle" : undefined })}>${tspans}</text>${badge}`;
   return `<g${attributes({
     class: name,
     "data-edge": edge.key,
@@ -192,12 +209,14 @@ function terminalSvg(node: JourneyMapTerminal, layout: FlowLayout, readOnly: boo
     return "";
   }
   const m = JOURNEY_MAP_METRICS.pill;
-  const picture = `<rect${attributes({ class: "jm-ring", x: -4, y: -4, width: box.width + 8, height: box.height + 8, rx: box.height / 2 + 4 })}/><rect${attributes({
-    class: "jm-terminal__box",
-    width: box.width,
-    height: box.height,
-    rx: box.height / 2
-  })}/><text${attributes({ class: "jm-terminal__text", x: box.width / 2, y: box.height / 2 + m.px * 0.36 })}>${esc(node.text)}</text>`;
+  const picture = `<rect${attributes({ class: "jm-ring", x: -4, y: -4, width: box.width + 8, height: box.height + 8, rx: box.height / 2 + 4 })}/><rect${attributes(
+    {
+      class: "jm-terminal__box",
+      width: box.width,
+      height: box.height,
+      rx: box.height / 2
+    }
+  )}/><text${attributes({ class: "jm-terminal__text", x: box.width / 2, y: box.height / 2 + m.px * 0.36 })}>${esc(node.text)}</text>`;
   return `<g${attributes({
     class: classes("jm-item", "jm-terminal", `jm-terminal--${node.kind}`, node.failing && "is-failing"),
     "data-map-node": node.key,
@@ -208,7 +227,12 @@ function terminalSvg(node: JourneyMapTerminal, layout: FlowLayout, readOnly: boo
 }
 
 /** A page: its card, the chips of its ways out (items of their own, in try order), then its stub rows — the reading order. */
-function pageSvg(page: JourneyMapPage, layout: FlowLayout, waysOut: JourneyMapEdge[], readOnly: boolean | undefined): string {
+function pageSvg(
+  page: JourneyMapPage,
+  layout: FlowLayout,
+  waysOut: JourneyMapEdge[],
+  readOnly: boolean | undefined
+): string {
   const box = layout.nodes[page.key];
   if (box === undefined) {
     return "";
@@ -224,23 +248,33 @@ function pageSvg(page: JourneyMapPage, layout: FlowLayout, waysOut: JourneyMapEd
     page.metaLines.length <= 1
       ? `<text${attributes({ class: "jm-node__meta", x: m.titleX, y: rows.meta })}>${esc(page.metaLines[0] ?? page.meta)}</text>`
       : `<text class="jm-node__meta">${page.metaLines
-          .map((line, index) => `<tspan${attributes({ x: m.titleX, y: rows.meta + index * m.metaLine })}>${esc(line)}</tspan>`)
+          .map(
+            (line, index) =>
+              `<tspan${attributes({ x: m.titleX, y: rows.meta + index * m.metaLine })}>${esc(line)}</tspan>`
+          )
           .join(" ")}</text>`;
   const badge =
     page.badge !== undefined
       ? ` <text${attributes({ class: `jm-badge jm-badge--${page.badgeSeverity ?? "warning"}`, x: box.width - m.padX, y: rows.meta })}>${esc(page.badge)}</text>`
       : "";
-  const notes = page.notes.map((note, index) => ` <text${attributes({ class: "jm-node__note", x: m.titleX, y: rows.notes[index] })}>${esc(note)}</text>`).join("");
+  const notes = page.notes
+    .map(
+      (note, index) =>
+        ` <text${attributes({ class: "jm-node__note", x: m.titleX, y: rows.notes[index] })}>${esc(note)}</text>`
+    )
+    .join("");
   const divider =
     rows.divider !== undefined
       ? `<line${attributes({ class: "jm-node__divider", x1: m.padX, x2: box.width - m.padX, y1: rows.divider, y2: rows.divider })}/>`
       : "";
-  const picture = `<rect${attributes({ class: "jm-ring", x: -4, y: -4, width: box.width + 8, height: box.height + 8, rx: 11 })}/><rect${attributes({
-    class: "jm-node__box",
-    width: box.width,
-    height: box.height,
-    rx: 7
-  })}/><circle${attributes({ class: "jm-node__disc", cx: m.discX, cy: m.discY, r: m.discR })}/><text${attributes({
+  const picture = `<rect${attributes({ class: "jm-ring", x: -4, y: -4, width: box.width + 8, height: box.height + 8, rx: 11 })}/><rect${attributes(
+    {
+      class: "jm-node__box",
+      width: box.width,
+      height: box.height,
+      rx: 7
+    }
+  )}/><circle${attributes({ class: "jm-node__disc", cx: m.discX, cy: m.discY, r: m.discR })}/><text${attributes({
     class: "jm-node__number",
     x: m.discX,
     y: m.discY + 4
@@ -248,19 +282,33 @@ function pageSvg(page: JourneyMapPage, layout: FlowLayout, waysOut: JourneyMapEd
   const card = `<g${attributes({
     class: classes("jm-item", "jm-node"),
     "data-select": page.select,
-    ...item(page.item, itemName([String(page.number), ...page.titleLines, ...page.metaLines, page.badge, ...page.notes], page.description), readOnly)
+    ...item(
+      page.item,
+      itemName(
+        [String(page.number), ...page.titleLines, ...page.metaLines, page.badge, ...page.notes],
+        page.description
+      ),
+      readOnly
+    )
   })}>${face(page.item, picture, page.description)}</g>`;
 
   const shown = page.stubs.slice(0, rows.stubs.length - (page.more !== undefined ? 1 : 0));
-  const row = (baseline: number): Record<string, number> => ({ x: m.padX - 4, y: baseline - 12, width: box.width - 2 * m.padX + 8, height: m.stubLine });
+  const row = (baseline: number): Record<string, number> => ({
+    x: m.padX - 4,
+    y: baseline - 12,
+    width: box.width - 2 * m.padX + 8,
+    height: m.stubLine
+  });
   const stubs = shown
     .map((stub, index) => {
       const baseline = rows.stubs[index] as number;
-      const picture = `<rect${attributes({ class: "jm-ring", ...row(baseline), rx: 4 })}/><rect${attributes({ class: "jm-stub__hit", ...row(baseline) })}/><text${attributes({
-        class: "jm-stub__text",
-        x: m.padX,
-        y: baseline
-      })}>${esc(stub.text)}</text>`;
+      const picture = `<rect${attributes({ class: "jm-ring", ...row(baseline), rx: 4 })}/><rect${attributes({ class: "jm-stub__hit", ...row(baseline) })}/><text${attributes(
+        {
+          class: "jm-stub__text",
+          x: m.padX,
+          y: baseline
+        }
+      )}>${esc(stub.text)}</text>`;
       return `<g${attributes({
         class: classes(stub.item !== undefined && "jm-item", "jm-stub", `jm-stub--${stub.severity}`),
         "data-stub": stub.reason,
@@ -272,11 +320,13 @@ function pageSvg(page: JourneyMapPage, layout: FlowLayout, waysOut: JourneyMapEd
   let more = "";
   if (page.more !== undefined) {
     const baseline = rows.stubs[rows.stubs.length - 1] as number;
-    const picture = `<rect${attributes({ class: "jm-ring", ...row(baseline), rx: 4 })}/><rect${attributes({ class: "jm-stub__hit", ...row(baseline) })}/><text${attributes({
-      class: "jm-more__text",
-      x: m.padX,
-      y: baseline
-    })}>${esc(page.more.text)}</text>`;
+    const picture = `<rect${attributes({ class: "jm-ring", ...row(baseline), rx: 4 })}/><rect${attributes({ class: "jm-stub__hit", ...row(baseline) })}/><text${attributes(
+      {
+        class: "jm-more__text",
+        x: m.padX,
+        y: baseline
+      }
+    )}>${esc(page.more.text)}</text>`;
     more = `<g${attributes({
       class: classes(page.more.item !== undefined && "jm-item", "jm-more"),
       "data-select": page.more.item !== undefined ? page.select : undefined,
@@ -306,7 +356,9 @@ function pageSvg(page: JourneyMapPage, layout: FlowLayout, waysOut: JourneyMapEd
 export function journeyMapSvg(graph: JourneyMapGraph, layout: FlowLayout): string {
   const edges = [...graph.edges.filter((edge) => !edge.live), ...graph.edges.filter((edge) => edge.live)];
   const edgeMarkup = edges.map((edge) => edgeSvg(edge, layout)).join("");
-  const pageKeys = new Set(graph.nodes.filter((node) => node.kind === "page" && layout.nodes[node.key] !== undefined).map((node) => node.key));
+  const pageKeys = new Set(
+    graph.nodes.filter((node) => node.kind === "page" && layout.nodes[node.key] !== undefined).map((node) => node.key)
+  );
   const waysOut = new Map<string, JourneyMapEdge[]>();
   let labels = "";
   let loose = "";
@@ -326,7 +378,11 @@ export function journeyMapSvg(graph: JourneyMapGraph, layout: FlowLayout): strin
     }
   }
   const nodes = graph.nodes
-    .map((node) => (node.kind === "page" ? pageSvg(node, layout, waysOut.get(node.key) ?? [], graph.readOnly) : terminalSvg(node, layout, graph.readOnly)))
+    .map((node) =>
+      node.kind === "page"
+        ? pageSvg(node, layout, waysOut.get(node.key) ?? [], graph.readOnly)
+        : terminalSvg(node, layout, graph.readOnly)
+    )
     .join("");
   return `<svg${attributes({
     xmlns: "http://www.w3.org/2000/svg",

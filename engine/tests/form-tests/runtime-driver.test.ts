@@ -40,7 +40,10 @@ const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens:
 };
 
 /** One test block run on the main fixture (or another form), with the result of its one scenario. */
-async function runOne(lines: string[], definition: FormDefinition = FORM_TESTS_FIXTURE): Promise<FormTestScenarioResult> {
+async function runOne(
+  lines: string[],
+  definition: FormDefinition = FORM_TESTS_FIXTURE
+): Promise<FormTestScenarioResult> {
   const source = ['test "one"', ...lines.map((line) => `  ${line}`)].join("\n");
   const run = await runFormTestsOnRuntime(definition, makeRuntime, [source]);
   expect(run.problems).toEqual([]);
@@ -61,7 +64,11 @@ describe("the fixture corpus on the browser runtime", () => {
     for (const [index, entry] of expected.entries()) {
       const result = run.results[index]!;
       // The failing steps in the message, so a regression says which expectation moved.
-      expect({ name: result.name, status: result.status, failing: entry.expected.runtime === "passed" ? failures(result) : [] }).toEqual({
+      expect({
+        name: result.name,
+        status: result.status,
+        failing: entry.expected.runtime === "passed" ? failures(result) : []
+      }).toEqual({
         name: entry.name,
         status: entry.expected.runtime,
         failing: []
@@ -76,7 +83,16 @@ describe("the fixture corpus on the browser runtime", () => {
     const run = await runFormTestsOnRuntime(fixtureWithTests("main"), makeRuntime);
     const failing = run.results.find((result) => result.name === FORM_TESTS_FAILING_SCENARIO)!;
     expect(failing.status).toBe("failed");
-    expect(failing.steps).toEqual([{ line: 2, status: "failed", code: "expect.optional", expected: true, actual: false, params: { path: "applicant_name" } }]);
+    expect(failing.steps).toEqual([
+      {
+        line: 2,
+        status: "failed",
+        code: "expect.optional",
+        expected: true,
+        actual: false,
+        params: { path: "applicant_name" }
+      }
+    ]);
   });
 
   it("the server-only check skips on this side with its reason, the rest of its scenario having run", async () => {
@@ -92,26 +108,61 @@ describe("runFormTestsOnRuntime: sources", () => {
     const bad = 'test "half read"\n  set applicant_name = \n  expect applicant_name visible';
     const good = 'test "from a file"\n  expect nowhere visible';
     const stored = 'test "stored"\n  expect applicant_name visible';
-    const definition = { ...FORM_TESTS_FIXTURE, tests: { scenarios: [{ id: "s1", source: stored }, { id: "s2", source: bad }] } };
+    const definition = {
+      ...FORM_TESTS_FIXTURE,
+      tests: {
+        scenarios: [
+          { id: "s1", source: stored },
+          { id: "s2", source: bad }
+        ]
+      }
+    };
     const run = await runFormTestsOnRuntime(definition, makeRuntime, [bad, good]);
-    expect(run.problems.map((entry) => entry.source)).toEqual([{ kind: "definition", id: "s2" }, { kind: "extra", index: 0 }]);
+    expect(run.problems.map((entry) => entry.source)).toEqual([
+      { kind: "definition", id: "s2" },
+      { kind: "extra", index: 0 }
+    ]);
     expect(run.problems[0]!.problems.map((problem) => [problem.code, problem.line])).toEqual([["expectedValue", 2]]);
     // The definition's good scenario, then the good extra source; the bad ones ran nothing.
     expect(run.results.map((result) => result.name)).toEqual(["stored", "from a file"]);
-    expect(run.results[1]!.steps).toEqual([{ line: 2, status: "failed", code: "expect.unknownField", params: { path: "nowhere" } }]);
+    expect(run.results[1]!.steps).toEqual([
+      { line: 2, status: "failed", code: "expect.unknownField", params: { path: "nowhere" } }
+    ]);
   });
 
   it("a name used by two entries is a duplicateName problem on the later one, and both still run", async () => {
     const first = 'test "same"\n  expect applicant_name visible';
     const second = '\n\ntest "same"\n  expect applicant_name hidden';
-    const definition = { ...FORM_TESTS_FIXTURE, tests: { scenarios: [{ id: "s1", source: first }, { id: "s2", source: second }] } };
-    const run = await runFormTestsOnRuntime(definition, makeRuntime, ['test "same"\n  expect age visible', 'test "other"\n  expect age visible']);
-    expect(run.problems.map((entry) => entry.source)).toEqual([{ kind: "definition", id: "s2" }, { kind: "extra", index: 0 }]);
+    const definition = {
+      ...FORM_TESTS_FIXTURE,
+      tests: {
+        scenarios: [
+          { id: "s1", source: first },
+          { id: "s2", source: second }
+        ]
+      }
+    };
+    const run = await runFormTestsOnRuntime(definition, makeRuntime, [
+      'test "same"\n  expect age visible',
+      'test "other"\n  expect age visible'
+    ]);
+    expect(run.problems.map((entry) => entry.source)).toEqual([
+      { kind: "definition", id: "s2" },
+      { kind: "extra", index: 0 }
+    ]);
     const [onSecond, onExtra] = run.problems;
     expect(onSecond!.problems).toEqual([
-      { code: "duplicateName", line: 3, start: second.indexOf('"same"'), end: second.indexOf('"same"') + 6, params: { name: "same" } }
+      {
+        code: "duplicateName",
+        line: 3,
+        start: second.indexOf('"same"'),
+        end: second.indexOf('"same"') + 6,
+        params: { name: "same" }
+      }
     ]);
-    expect(onExtra!.problems.map((problem) => [problem.code, problem.line, problem.params])).toEqual([["duplicateName", 1, { name: "same" }]]);
+    expect(onExtra!.problems.map((problem) => [problem.code, problem.line, problem.params])).toEqual([
+      ["duplicateName", 1, { name: "same" }]
+    ]);
     // All four ran, in source order, each under its own name.
     expect(run.results.map((result) => [result.name, result.status])).toEqual([
       ["same", "passed"],
@@ -124,11 +175,21 @@ describe("runFormTestsOnRuntime: sources", () => {
   it("the same name in different entries of one definition is not reported twice for the first", async () => {
     const a = 'test "one"\n  expect age visible\ntest "two"\n  expect age visible';
     const b = 'test "two"\n  expect age visible\ntest "three"\n  expect age visible';
-    const definition = { ...FORM_TESTS_FIXTURE, tests: { scenarios: [{ id: "a", source: a }, { id: "b", source: b }] } };
+    const definition = {
+      ...FORM_TESTS_FIXTURE,
+      tests: {
+        scenarios: [
+          { id: "a", source: a },
+          { id: "b", source: b }
+        ]
+      }
+    };
     const run = await runFormTestsOnRuntime(definition, makeRuntime);
     expect(run.problems).toHaveLength(1);
     expect(run.problems[0]!.source).toEqual({ kind: "definition", id: "b" });
-    expect(run.problems[0]!.problems.map((problem) => [problem.code, problem.params])).toEqual([["duplicateName", { name: "two" }]]);
+    expect(run.problems[0]!.problems.map((problem) => [problem.code, problem.params])).toEqual([
+      ["duplicateName", { name: "two" }]
+    ]);
     expect(run.results.map((result) => result.name)).toEqual(["one", "two", "two", "three"]);
   });
 
@@ -147,7 +208,9 @@ describe("the journey moves", () => {
     await driver.continue();
     let snapshot = await driver.snapshot();
     expect(snapshot.page).toBe("intro");
-    expect(snapshot.errors.filter((error) => error.componentId === "applicant_name").map((error) => error.code)).toEqual(["required"]);
+    expect(
+      snapshot.errors.filter((error) => error.componentId === "applicant_name").map((error) => error.code)
+    ).toEqual(["required"]);
     await driver.set("applicant_name", "Ada");
     await driver.set("age", 30);
     await driver.continue();
@@ -157,7 +220,14 @@ describe("the journey moves", () => {
   });
 
   it("the moves leave a form with no journey as it was (given journey = none)", async () => {
-    const result = await runOne(["given journey = none", "continue", "back", "go to review", "expect applicant_name visible", "expect page = intro"]);
+    const result = await runOne([
+      "given journey = none",
+      "continue",
+      "back",
+      "go to review",
+      "expect applicant_name visible",
+      "expect page = intro"
+    ]);
     expect(failures(result)).toEqual([{ line: 7, status: "failed", code: "expect.noJourney", expected: "intro" }]);
   });
 
@@ -177,7 +247,12 @@ describe("the journey moves", () => {
 
 describe("givens", () => {
   it("the locale words the messages: the rule's own and the engine's", async () => {
-    const lines = ["given journey = none", 'set email = "a@example.com"', 'set confirm_email = "b@example.com"', "check"];
+    const lines = [
+      "given journey = none",
+      'set email = "a@example.com"',
+      'set confirm_email = "b@example.com"',
+      "check"
+    ];
     const english = createFormTestRuntimeDriver(FORM_TESTS_FIXTURE, { makeRuntime });
     await english.start([{ kind: "given", key: "journey", value: "none", line: 2 }]);
     const french = createFormTestRuntimeDriver(FORM_TESTS_FIXTURE, { makeRuntime });
@@ -191,7 +266,9 @@ describe("givens", () => {
       await driver.check();
     }
     const wording = async (driver: typeof english) =>
-      Object.fromEntries((await driver.snapshot()).errors.map((error) => [`${error.componentId}:${error.code}`, error.message]));
+      Object.fromEntries(
+        (await driver.snapshot()).errors.map((error) => [`${error.componentId}:${error.code}`, error.message])
+      );
     const inEnglish = await wording(english);
     const inFrench = await wording(french);
     expect(inEnglish["confirm_email:rule"]).toBe("The two emails must match.");
@@ -201,9 +278,18 @@ describe("givens", () => {
     expect(inFrench["applicant_name:required"]).toBeDefined();
     expect(inFrench["applicant_name:required"]).not.toBe(inEnglish["applicant_name:required"]);
     // And the English text does not pass in French.
-    const result = await runOne([lines[0]!, 'given locale = "fr"', ...lines.slice(1), 'expect message on confirm_email = "The two emails must match."']);
+    const result = await runOne([
+      lines[0]!,
+      'given locale = "fr"',
+      ...lines.slice(1),
+      'expect message on confirm_email = "The two emails must match."'
+    ]);
     expect(result.status).toBe("failed");
-    expect(failures(result)[0]).toMatchObject({ code: "expect.message", expected: "The two emails must match.", actual: ["Les deux courriels doivent correspondre."] });
+    expect(failures(result)[0]).toMatchObject({
+      code: "expect.message",
+      expected: "The two emails must match.",
+      actual: ["Les deux courriels doivent correspondre."]
+    });
   });
 
   it("a locale the form does not offer is a bad given", async () => {
@@ -214,17 +300,45 @@ describe("givens", () => {
   it("a host. given steers a rule that reads the host, and an expect formula reads it as a rule does", async () => {
     // Written literal first: `expect host.role = "admin"` reads as a value check on a field of
     // that path, which the form does not have.
-    const admin = await runOne(["given journey = none", 'given host.role = "admin"', "expect role_note visible", 'expect "admin" = host.role']);
+    const admin = await runOne([
+      "given journey = none",
+      'given host.role = "admin"',
+      "expect role_note visible",
+      'expect "admin" = host.role'
+    ]);
     expect(failures(admin)).toEqual([]);
     const user = await runOne(["given journey = none", 'given host.role = "user"', "expect role_note visible"]);
-    expect(failures(user)).toEqual([{ line: 4, status: "failed", code: "expect.visible", expected: true, actual: false, params: { path: "role_note" } }]);
+    expect(failures(user)).toEqual([
+      {
+        line: 4,
+        status: "failed",
+        code: "expect.visible",
+        expected: true,
+        actual: false,
+        params: { path: "role_note" }
+      }
+    ]);
   });
 
   it("given options answer the field's data source: without them the sandbox refuses the province", async () => {
-    const lines = ["given journey = none", 'set applicant_name = "Ada"', "set age = 30", 'set province = "QC"', "submit"];
+    const lines = [
+      "given journey = none",
+      'set applicant_name = "Ada"',
+      "set age = 30",
+      'set province = "QC"',
+      "submit"
+    ];
     const without = await runOne([...lines, "expect accepted"]);
-    expect(failures(without)).toEqual([{ line: 7, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" }]);
-    const outside = await runOne([lines[0]!, 'given options for province = ("ON")', ...lines.slice(1), "expect refused", "expect error on province"]);
+    expect(failures(without)).toEqual([
+      { line: 7, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" }
+    ]);
+    const outside = await runOne([
+      lines[0]!,
+      'given options for province = ("ON")',
+      ...lines.slice(1),
+      "expect refused",
+      "expect error on province"
+    ]);
     expect(outside.status).toBe("passed");
     const unknown = await runOne(['given options for nowhere = ("ON")', "expect applicant_name visible"]);
     expect(unknown).toMatchObject({ status: "error", reason: "scenario.badGiven" });
@@ -237,7 +351,9 @@ describe("givens", () => {
     const before = await runOne(['given today = @"2026-02-01"', ...lines, "expect accepted"], FORM_TESTS_CLOCK_FIXTURE);
     expect(before.status).toBe("passed");
     const after = await runOne(['given today = @"2026-03-01"', ...lines, "expect accepted"], FORM_TESTS_CLOCK_FIXTURE);
-    expect(failures(after)).toEqual([{ line: 5, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" }]);
+    expect(failures(after)).toEqual([
+      { line: 5, status: "failed", code: "expect.verdict", expected: "accepted", actual: "refused" }
+    ]);
     const unset = await runOne(lines, FORM_TESTS_CLOCK_FIXTURE);
     expect(unset).toEqual({ name: "one", status: "error", reason: "scenario.clockUnset", steps: [] });
   });
@@ -248,15 +364,53 @@ describe("the snapshot reads what the runtime holds", () => {
     ["a page off the path", ["expect details on path"], "expect.onPath"],
     ["the default layout", ["given journey = none", "expect layout = pets"], "expect.layout"],
     ["no rows yet", ["given journey = none", "expect rows of items = 1"], "expect.rows"],
-    ["a retained hidden answer", ["given journey = none", 'set applicant_name = "Ada"', "set age = 30", 'set pet_name = "Rex"', "submit", "expect pet_name withheld"], "expect.withheld"],
+    [
+      "a retained hidden answer",
+      [
+        "given journey = none",
+        'set applicant_name = "Ada"',
+        "set age = 30",
+        'set pet_name = "Rex"',
+        "submit",
+        "expect pet_name withheld"
+      ],
+      "expect.withheld"
+    ],
     [
       "a withheld hidden answer",
-      ["given journey = none", 'set applicant_name = "Ada"', "set age = 30", 'set contact_method = "phone"', 'set phone = "555"', 'set contact_method = ""', "submit", 'expect submitted phone = "555"'],
+      [
+        "given journey = none",
+        'set applicant_name = "Ada"',
+        "set age = 30",
+        'set contact_method = "phone"',
+        'set phone = "555"',
+        'set contact_method = ""',
+        "submit",
+        'expect submitted phone = "555"'
+      ],
       "expect.submitted"
     ],
-    ["a verdict before any check", ["given journey = none", 'set applicant_name = "Ada"', "expect accepted"], "expect.noVerdict"],
-    ["a check's verdict, which stands until the next check", ["given journey = none", "check", 'set applicant_name = "Ada"', "set age = 30", "expect accepted"], "expect.verdict"],
-    ["an envelope after a check alone", ["given journey = none", 'set applicant_name = "Ada"', "set age = 30", "check", 'expect submitted applicant_name = "Ada"'], "expect.notSubmitted"],
+    [
+      "a verdict before any check",
+      ["given journey = none", 'set applicant_name = "Ada"', "expect accepted"],
+      "expect.noVerdict"
+    ],
+    [
+      "a check's verdict, which stands until the next check",
+      ["given journey = none", "check", 'set applicant_name = "Ada"', "set age = 30", "expect accepted"],
+      "expect.verdict"
+    ],
+    [
+      "an envelope after a check alone",
+      [
+        "given journey = none",
+        'set applicant_name = "Ada"',
+        "set age = 30",
+        "check",
+        'expect submitted applicant_name = "Ada"'
+      ],
+      "expect.notSubmitted"
+    ],
     ["a calculation", ["set age = 20", "expect age_next_year = 20"], "expect.value"],
     ["a formula", ["set age = 20", "expect age_next_year = age"], "expect.formula"]
   ])("%s: the opposite expectation fails", async (_name, lines, code) => {
@@ -334,7 +488,8 @@ describe("the browser driver: start errors and coded refusals (j3)", () => {
     const driver = createFormTestRuntimeDriver(brokenForm, { makeRuntime });
     const started = await driver.start([]);
     expect(started).toMatchObject({ error: "scenario.formulaInvalid" });
-    const problems = (started as unknown as { params: { problems: Array<{ code: string; where: string }> } }).params.problems;
+    const problems = (started as unknown as { params: { problems: Array<{ code: string; where: string }> } }).params
+      .problems;
     expect(problems[0]).toEqual({ code: expect.any(String), where: "rules:broken_calc:value" });
     expect(Object.keys(problems[0]!).sort()).toEqual(["code", "where"]);
   });
@@ -369,8 +524,14 @@ describe("the browser driver: start errors and coded refusals (j3)", () => {
     const driver = createFormTestRuntimeDriver(FORM_TESTS_FIXTURE, { makeRuntime });
     await driver.start([{ kind: "given", key: "journey", value: "none", line: 2 }]);
     await driver.addRow("items", { qty: 1 });
-    expect(await driver.removeRow("items", 4)).toEqual({ refused: "rowOutOfRange", params: { path: "items", index: 4, count: 1 } });
-    expect(await driver.addRow("applicant_name")).toEqual({ refused: "unknownCollection", params: { path: "applicant_name" } });
+    expect(await driver.removeRow("items", 4)).toEqual({
+      refused: "rowOutOfRange",
+      params: { path: "items", index: 4, count: 1 }
+    });
+    expect(await driver.addRow("applicant_name")).toEqual({
+      refused: "unknownCollection",
+      params: { path: "applicant_name" }
+    });
     expect(await driver.removeRow("nowhere", 0)).toEqual({ refused: "unknownCollection", params: { path: "nowhere" } });
     expect((await driver.snapshot()).rows.items).toBe(1);
     expect(await driver.removeRow("items", 0)).toBeUndefined();

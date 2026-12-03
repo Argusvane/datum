@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/builder.js";
-import type { DatumFormBuilderElement, DatumFormBuilderFileActionDetail, DatumFormBuilderSaveDetail } from "../src/builder.js";
+import type {
+  DatumFormBuilderElement,
+  DatumFormBuilderFileActionDetail,
+  DatumFormBuilderSaveDetail
+} from "../src/builder.js";
 
 import { sampleDefinition, until } from "./helpers.js";
 
@@ -20,10 +24,14 @@ afterEach(() => {
   delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
 });
 
-async function mount(attributes: Record<string, string> = {}): Promise<{ element: DatumFormBuilderElement; errors: string[] }> {
+async function mount(
+  attributes: Record<string, string> = {}
+): Promise<{ element: DatumFormBuilderElement; errors: string[] }> {
   const element = document.createElement("datum-form-builder");
   const errors: string[] = [];
-  element.addEventListener("datum-error", (event) => errors.push((event as CustomEvent<{ message: string }>).detail.message));
+  element.addEventListener("datum-error", (event) =>
+    errors.push((event as CustomEvent<{ message: string }>).detail.message)
+  );
   for (const [name, value] of Object.entries(attributes)) {
     element.setAttribute(name, value);
   }
@@ -37,9 +45,12 @@ function q<T extends HTMLElement = HTMLElement>(element: DatumFormBuilderElement
   return element.builder!.shadowRoot!.querySelector<T>(selector)!;
 }
 
-const saveItem = (element: DatumFormBuilderElement): HTMLButtonElement => q<HTMLButtonElement>(element, "[data-file-save]");
-const saveLabel = (element: DatumFormBuilderElement): string => saveItem(element).querySelector(".file-item-label")?.textContent ?? "";
-const fileError = (element: DatumFormBuilderElement): string => q(element, "[data-file-error-message]").textContent ?? "";
+const saveItem = (element: DatumFormBuilderElement): HTMLButtonElement =>
+  q<HTMLButtonElement>(element, "[data-file-save]");
+const saveLabel = (element: DatumFormBuilderElement): string =>
+  saveItem(element).querySelector(".file-item-label")?.textContent ?? "";
+const fileError = (element: DatumFormBuilderElement): string =>
+  q(element, "[data-file-error-message]").textContent ?? "";
 
 /** An edit that is in the form, so the definition differs from the saved one. */
 function edit(element: DatumFormBuilderElement, label = "Changed"): void {
@@ -50,7 +61,10 @@ function edit(element: DatumFormBuilderElement, label = "Changed"): void {
 }
 
 /** The save events the page hears, each kept whole. */
-function saveEvents(element: DatumFormBuilderElement, each?: (event: CustomEvent<DatumFormBuilderSaveDetail>) => void): DatumFormBuilderSaveDetail[] {
+function saveEvents(
+  element: DatumFormBuilderElement,
+  each?: (event: CustomEvent<DatumFormBuilderSaveDetail>) => void
+): DatumFormBuilderSaveDetail[] {
   const heard: DatumFormBuilderSaveDetail[] = [];
   element.addEventListener("datum-builder-save", (event) => {
     heard.push((event as CustomEvent<DatumFormBuilderSaveDetail>).detail);
@@ -61,7 +75,9 @@ function saveEvents(element: DatumFormBuilderElement, each?: (event: CustomEvent
 
 function completedActions(element: DatumFormBuilderElement): string[] {
   const done: string[] = [];
-  element.addEventListener("datum-builder-file-action", (event) => done.push((event as CustomEvent<DatumFormBuilderFileActionDetail>).detail.action));
+  element.addEventListener("datum-builder-file-action", (event) =>
+    done.push((event as CustomEvent<DatumFormBuilderFileActionDetail>).detail.action)
+  );
   return done;
 }
 
@@ -146,7 +162,9 @@ describe("<datum-form-builder> save attribute", () => {
     const { element } = await mount({ save: "" });
     const done = completedActions(element);
     let stored!: () => void;
-    const heard = saveEvents(element, (event) => event.detail.waitUntil(new Promise<void>((resolve) => (stored = resolve))));
+    const heard = saveEvents(element, (event) =>
+      event.detail.waitUntil(new Promise<void>((resolve) => (stored = resolve)))
+    );
     edit(element);
     expect(element.dirty).toBe(true);
 
@@ -188,13 +206,17 @@ describe("<datum-form-builder> save attribute", () => {
     const heard = saveEvents(element);
     saveItem(element).click();
     await until(() => heard.length === 1);
-    expect(() => heard[0]!.waitUntil(Promise.resolve())).toThrow("waitUntil() must be called while datum-builder-save is being dispatched");
+    expect(() => heard[0]!.waitUntil(Promise.resolve())).toThrow(
+      "waitUntil() must be called while datum-builder-save is being dispatched"
+    );
   });
 
   it("keeps an edit made while the save ran as unsaved", async () => {
     const { element } = await mount({ save: "" });
     let stored!: () => void;
-    const heard = saveEvents(element, (event) => event.detail.waitUntil(new Promise<void>((resolve) => (stored = resolve))));
+    const heard = saveEvents(element, (event) =>
+      event.detail.waitUntil(new Promise<void>((resolve) => (stored = resolve)))
+    );
     edit(element);
     saveItem(element).click();
     await until(() => saveLabel(element) === "Saving…");
@@ -370,7 +392,9 @@ describe("<datum-form-builder> Save beside the page's own", () => {
     const calls = stubFetch(ok);
     const { element } = await mount({ save: "/api/forms/intake" });
     edit(element);
-    q(element, "datum-builder-canvas").dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, composed: true, cancelable: true }));
+    q(element, "datum-builder-canvas").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, composed: true, cancelable: true })
+    );
     await until(() => calls.length === 1);
     await until(() => !element.dirty);
   });

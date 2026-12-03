@@ -19,7 +19,12 @@ import type {
   PropertyEditorValueMap
 } from "../../core/schema/contracts.js";
 import type { ComponentNode } from "../../core/schema/types.js";
-import { DEFAULT_PDF_ATTACHMENT_NAME, DEFAULT_PDF_AREA_DRAW, PDF_BUILTIN_PROFILES, builtinProfileSource } from "../../core/schema/pdf-layout.js";
+import {
+  DEFAULT_PDF_ATTACHMENT_NAME,
+  DEFAULT_PDF_AREA_DRAW,
+  PDF_BUILTIN_PROFILES,
+  builtinProfileSource
+} from "../../core/schema/pdf-layout.js";
 import type { PdfProfileOption, PdfTemplateOption } from "./pdf-provider.js";
 import { PDF_ICC_ACCEPT, type PdfBindableComponent, type PdfComponentTypeEntry } from "./pdf-components.js";
 import {
@@ -51,7 +56,8 @@ export const PDF_TEMPLATE_TEXT_EN = {
   "pdfTemplate.section.template": "Template",
   "pdfTemplate.name": "Layout name",
   "pdfTemplate.file": "PDF file",
-  "pdfTemplate.file.description": "The PDF this layout fills. Uploaded, it travels with the form; one of the host's stays where the host keeps it. Choosing another re-reads its fields.",
+  "pdfTemplate.file.description":
+    "The PDF this layout fills. Uploaded, it travels with the form; one of the host's stays where the host keeps it. Choosing another re-reads its fields.",
   "pdfTemplate.host": "From the host",
   "pdfTemplate.section.fill": "Fill options",
   "pdfTemplate.flatten": "Flatten",
@@ -63,21 +69,26 @@ export const PDF_TEMPLATE_TEXT_EN = {
   "pdfTemplate.appearances.viewer": "Viewer (the reader's viewer draws them)",
   "pdfTemplate.section.archival": "Archival (PDF/A)",
   "pdfTemplate.pdfa": "PDF/A",
-  "pdfTemplate.pdfa.description": "The archival level the filled document keeps. A template that is not PDF/A cannot become one by filling.",
+  "pdfTemplate.pdfa.description":
+    "The archival level the filled document keeps. A template that is not PDF/A cannot become one by filling.",
   "pdfTemplate.outputIntent": "Output condition (ICC profile)",
-  "pdfTemplate.outputIntent.description": "The output condition the PDF/A file declares. None: the template's own, else sRGB IEC61966-2.1.",
+  "pdfTemplate.outputIntent.description":
+    "The output condition the PDF/A file declares. None: the template's own, else sRGB IEC61966-2.1.",
   "pdfTemplate.attachData": "Attach the submission data (PDF/A-3)",
-  "pdfTemplate.attachData.description": "Embed the answers as a JSON file the reader lists beside the pages. Part 3 only.",
+  "pdfTemplate.attachData.description":
+    "Embed the answers as a JSON file the reader lists beside the pages. Part 3 only.",
   "pdfTemplate.attachment.name": "Attachment file name",
   "pdfTemplate.attachment.name.description": "Empty uses {name}.",
   "pdfTemplate.attachment.description": "Attachment description",
   "pdfTemplate.section.signature": "Signature",
   "pdfTemplate.signature.field": "Signature field",
   "pdfTemplate.signature.field.description": "The template's signature field the server signs into.",
-  "pdfTemplate.signature.field.typed.description": "The template's signature field (its name) the server signs into; empty, a signature block of its own.",
+  "pdfTemplate.signature.field.typed.description":
+    "The template's signature field (its name) the server signs into; empty, a signature block of its own.",
   "pdfTemplate.signature.none": "A signature block of its own",
   "pdfTemplate.signature.required": "Require the server's signature",
-  "pdfTemplate.signature.required.description": "A document rendered without the host's certificates is refused instead of produced unsigned.",
+  "pdfTemplate.signature.required.description":
+    "A document rendered without the host's certificates is refused instead of produced unsigned.",
   "pdfTemplate.signature.reason": "Signature reason",
   "pdfTemplate.pdfa.off": "Off — an ordinary PDF",
   "pdfTemplate.pdfa.2u": "PDF/A-2u (Unicode)",
@@ -89,7 +100,8 @@ export const PDF_TEMPLATE_TEXT_EN = {
   "pdfTemplate.choose": "— choose —",
   "pdfTemplate.section.mapping": "Mapping",
   "pdfTemplate.source.kind": "Filled from",
-  "pdfTemplate.source.kind.description": "What goes into it: an answer from the form, text with {{placeholders}} for answers, or a value written as is.",
+  "pdfTemplate.source.kind.description":
+    "What goes into it: an answer from the form, text with {{placeholders}} for answers, or a value written as is.",
   "pdfTemplate.source.none": "Nothing",
   "pdfTemplate.source.component": "Form component",
   "pdfTemplate.source.component.description": "The answer written here, when filled from a form component.",
@@ -99,25 +111,34 @@ export const PDF_TEMPLATE_TEXT_EN = {
   "pdfTemplate.source.literal": "Fixed value",
   "pdfTemplate.source.literal.description": "Written as is, when filled from a fixed value.",
   "pdfTemplate.source.path": "Value path",
-  "pdfTemplate.source.path.description": "The saved value written here, by the path it is stored under (the Data workspace lists them). Another path may be typed.",
+  "pdfTemplate.source.path.description":
+    "The saved value written here, by the path it is stored under (the Data workspace lists them). Another path may be typed.",
   "pdfTemplate.source.expression": "Formula",
-  "pdfTemplate.source.expression.description": "Worked out from the answers and written here, when filled from a formula.",
+  "pdfTemplate.source.expression.description":
+    "Worked out from the answers and written here, when filled from a formula.",
   "pdfTemplate.checkedWhen": "Checked when",
-  "pdfTemplate.checkedWhen.description": "For a check box, a radio group or a check mark: the answer that means checked, or the option to select.",
+  "pdfTemplate.checkedWhen.description":
+    "For a check box, a radio group or a check mark: the answer that means checked, or the option to select.",
   "pdfTemplate.section.values": "Values",
   "pdfTemplate.values": "Values written to the PDF",
-  "pdfTemplate.values.description": "A PDF names the options of a radio group, dropdown or list by export value — often 1, 2, 3 while the page shows words. Choose the value written for each answer; an answer left at Same value is written as it is.",
+  "pdfTemplate.values.description":
+    "A PDF names the options of a radio group, dropdown or list by export value — often 1, 2, 3 while the page shows words. Choose the value written for each answer; an answer left at Same value is written as it is.",
   "pdfTemplate.values.same": "Same value",
   "pdfTemplate.values.byOrder": "Match by order",
-  "pdfTemplate.values.byOrder.hint": "Pair the first answer with the field's first option, the second with the second, and so on.",
+  "pdfTemplate.values.byOrder.hint":
+    "Pair the first answer with the field's first option, the second with the second, and so on.",
   "pdfTemplate.values.yes": "Yes",
   "pdfTemplate.values.no": "No",
-  "pdfTemplate.values.unmatched": "Not matched to an option of this PDF field: {names}. Such an answer is written as it is, and the field stays empty.",
+  "pdfTemplate.values.unmatched":
+    "Not matched to an option of this PDF field: {names}. Such an answer is written as it is, and the field stays empty.",
   "pdfTemplate.values.removeStale": "Remove stale entries",
-  "pdfTemplate.values.removeStale.hint": "Delete the entries for options the form no longer has and for values this PDF field does not list. The rest stay.",
+  "pdfTemplate.values.removeStale.hint":
+    "Delete the entries for options the form no longer has and for values this PDF field does not list. The rest stay.",
   "pdfTemplate.values.staleKeys": "Entries for options this form no longer has: {names}. They translate nothing now.",
-  "pdfTemplate.values.staleTargets.one": "{names} is not an export value of this PDF field, so the entry fills nothing.",
-  "pdfTemplate.values.staleTargets.other": "{names} are not export values of this PDF field, so their entries fill nothing.",
+  "pdfTemplate.values.staleTargets.one":
+    "{names} is not an export value of this PDF field, so the entry fills nothing.",
+  "pdfTemplate.values.staleTargets.other":
+    "{names} are not export values of this PDF field, so their entries fill nothing.",
   "pdfTemplate.values.staleLayout.one": "{count} field has value-map entries that no longer match: {names}.",
   "pdfTemplate.values.staleLayout.other": "{count} fields have value-map entries that no longer match: {names}.",
   "pdfTemplate.format": "Format",
@@ -130,7 +151,8 @@ export const PDF_TEMPLATE_TEXT_EN = {
   "pdfTemplate.format.pattern.description": "Decimals for a number, a date pattern, yes|no texts for yes / no.",
   "pdfTemplate.area": "Area",
   "pdfTemplate.area.label": "Name",
-  "pdfTemplate.area.label.description": "What the outline calls the area; also the fillable field's name and tooltip unless set below.",
+  "pdfTemplate.area.label.description":
+    "What the outline calls the area; also the fillable field's name and tooltip unless set below.",
   "pdfTemplate.area.page": "Page",
   "pdfTemplate.area.x": "X (pt)",
   "pdfTemplate.area.y": "Y (pt)",
@@ -157,9 +179,11 @@ export const PDF_TEMPLATE_TEXT_EN = {
   "pdfTemplate.draw.color.description": "#rrggbb; empty, the kernel's text colour.",
   "pdfTemplate.section.field": "Fillable field",
   "pdfTemplate.field.enabled": "Fillable field",
-  "pdfTemplate.field.enabled.description": "Write a form field the reader can fill instead of page content: a text field, or a check box for a check mark.",
+  "pdfTemplate.field.enabled.description":
+    "Write a form field the reader can fill instead of page content: a text field, or a check box for a check mark.",
   "pdfTemplate.field.name": "Field name",
-  "pdfTemplate.field.name.description": "The AcroForm field name; empty, the area's name. Two areas of one name share one field.",
+  "pdfTemplate.field.name.description":
+    "The AcroForm field name; empty, the area's name. Two areas of one name share one field.",
   "pdfTemplate.field.required": "Required",
   "pdfTemplate.field.readOnly": "Read-only",
   "pdfTemplate.field.tooltip": "Tooltip",
@@ -173,7 +197,9 @@ export type PdfTemplateTextKey = keyof typeof PDF_TEMPLATE_TEXT_EN;
 export type PdfTemplateText = (key: PdfTemplateTextKey, params?: Record<string, string | number>) => string;
 
 const englishPdfTemplateText: PdfTemplateText = (key, params) =>
-  PDF_TEMPLATE_TEXT_EN[key].replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (whole, name: string) => (params !== undefined && name in params ? String(params[name]) : whole));
+  PDF_TEMPLATE_TEXT_EN[key].replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (whole, name: string) =>
+    params !== undefined && name in params ? String(params[name]) : whole
+  );
 
 export interface PdfTemplateComponentDefinitionOptions {
   /** The words of the root's labels, in the builder's locale; English when absent. */
@@ -197,7 +223,9 @@ export interface PdfTemplateComponentDefinitionOptions {
 
 /** What the designer's palette offers over a template: an area to draw. The widgets come from the PDF. */
 export function pdfTemplateComponentTypes(texts: PdfTemplateText = englishPdfTemplateText): PdfComponentTypeEntry[] {
-  return [{ type: PDF_AREA_COMPONENT_TYPE, label: texts("pdfTemplate.area"), icon: "▭", group: PDF_TEMPLATE_PALETTE_GROUP }];
+  return [
+    { type: PDF_AREA_COMPONENT_TYPE, label: texts("pdfTemplate.area"), icon: "▭", group: PDF_TEMPLATE_PALETTE_GROUP }
+  ];
 }
 
 /** The `source.kind` choices: a saved value path and a formula (an `expression`) are authored here too. */
@@ -258,30 +286,73 @@ function pdfAChoices(t: PdfTemplateText): PropertyEditorChoice[] {
 }
 
 /** The output-intent picker: the kernel's built-in profiles, then the host's, each under its group's name. */
-function outputIntentChoices(hostProfiles: readonly PdfProfileOption[], t: PdfTemplateText): PropertyEditorAssetChoice[] {
+function outputIntentChoices(
+  hostProfiles: readonly PdfProfileOption[],
+  t: PdfTemplateText
+): PropertyEditorAssetChoice[] {
   return [
-    ...PDF_BUILTIN_PROFILES.map((profile) => ({ id: `builtin:${profile.id}`, label: profile.label, group: t("pdfTemplate.profile.builtIn"), source: builtinProfileSource(profile.id) })),
-    ...hostProfiles.map((profile) => ({ id: `host:${profile.id}`, label: profile.label, group: t("pdfTemplate.host"), source: profile.source }))
+    ...PDF_BUILTIN_PROFILES.map((profile) => ({
+      id: `builtin:${profile.id}`,
+      label: profile.label,
+      group: t("pdfTemplate.profile.builtIn"),
+      source: builtinProfileSource(profile.id)
+    })),
+    ...hostProfiles.map((profile) => ({
+      id: `host:${profile.id}`,
+      label: profile.label,
+      group: t("pdfTemplate.host"),
+      source: profile.source
+    }))
   ];
 }
 
-function text(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function text(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "text", propertyPath, label, ...extra };
 }
-function number(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function number(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "number", propertyPath, label, ...extra };
 }
-function boolean(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function boolean(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "boolean", propertyPath, label, ...extra };
 }
-function select(id: string, propertyPath: string, label: string, choices: PropertyEditorChoice[], extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function select(
+  id: string,
+  propertyPath: string,
+  label: string,
+  choices: PropertyEditorChoice[],
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "select", propertyPath, label, choices, ...extra };
 }
-function localized(id: string, propertyPath: string, label: string, extra: Partial<PropertyEditorField> = {}): PropertyEditorField {
+function localized(
+  id: string,
+  propertyPath: string,
+  label: string,
+  extra: Partial<PropertyEditorField> = {}
+): PropertyEditorField {
   return { id, type: "localized-text", propertyPath, label, ...extra };
 }
 
-function section(id: string, title: LocalizedText, fields: PropertyEditorField[]): { section: PropertyEditorSection; fields: PropertyEditorField[] } {
+function section(
+  id: string,
+  title: LocalizedText,
+  fields: PropertyEditorField[]
+): { section: PropertyEditorSection; fields: PropertyEditorField[] } {
   return { section: { id, title, fieldIds: fields.map((field) => field.id) }, fields };
 }
 
@@ -298,9 +369,15 @@ function mappingFields(options: PdfTemplateComponentDefinitionOptions): Property
       defaultValue: "",
       description: t("pdfTemplate.source.kind.description")
     }),
-    select("source-component", "source.componentId", t("pdfTemplate.source.component"), componentChoices, { description: t("pdfTemplate.source.component.description") }),
-    localized("source-text", "source.text", t("pdfTemplate.source.text"), { description: t("pdfTemplate.source.text.description") }),
-    text("source-value", "source.value", t("pdfTemplate.source.literal"), { description: t("pdfTemplate.source.literal.description") }),
+    select("source-component", "source.componentId", t("pdfTemplate.source.component"), componentChoices, {
+      description: t("pdfTemplate.source.component.description")
+    }),
+    localized("source-text", "source.text", t("pdfTemplate.source.text"), {
+      description: t("pdfTemplate.source.text.description")
+    }),
+    text("source-value", "source.value", t("pdfTemplate.source.literal"), {
+      description: t("pdfTemplate.source.literal.description")
+    }),
     {
       id: "source-path",
       type: "path",
@@ -321,7 +398,9 @@ function mappingFields(options: PdfTemplateComponentDefinitionOptions): Property
       description: t("pdfTemplate.checkedWhen.description")
     }),
     select("format-kind", "format.kind", t("pdfTemplate.format"), formatKindChoices(t), { defaultValue: "" }),
-    text("format-pattern", "format.pattern", t("pdfTemplate.format.pattern"), { description: t("pdfTemplate.format.pattern.description") })
+    text("format-pattern", "format.pattern", t("pdfTemplate.format.pattern"), {
+      description: t("pdfTemplate.format.pattern.description")
+    })
   ];
 }
 
@@ -354,8 +433,12 @@ function templateRootDefinition(options: PdfTemplateComponentDefinitionOptions):
     }
   ]);
   const fill = section("fill", t("pdfTemplate.section.fill"), [
-    boolean("flatten", "options.flatten", t("pdfTemplate.flatten"), { description: t("pdfTemplate.flatten.description") }),
-    boolean("readOnly", "options.readOnly", t("pdfTemplate.readOnly"), { description: t("pdfTemplate.readOnly.description") }),
+    boolean("flatten", "options.flatten", t("pdfTemplate.flatten"), {
+      description: t("pdfTemplate.flatten.description")
+    }),
+    boolean("readOnly", "options.readOnly", t("pdfTemplate.readOnly"), {
+      description: t("pdfTemplate.readOnly.description")
+    }),
     select("appearances", "options.appearances", t("pdfTemplate.appearances"), appearanceChoices, { defaultValue: "" })
   ]);
   const archival = section("archival", t("pdfTemplate.section.archival"), [
@@ -408,7 +491,12 @@ function templateRootDefinition(options: PdfTemplateComponentDefinitionOptions):
     children: {
       slots: [
         // The PDF's own fields: nothing is added by hand (the palette lists no widget type).
-        { id: PDF_TEMPLATE_WIDGETS_SLOT, multiple: true, allowedTypes: [PDF_WIDGET_COMPONENT_TYPE], allowReorder: false },
+        {
+          id: PDF_TEMPLATE_WIDGETS_SLOT,
+          multiple: true,
+          allowedTypes: [PDF_WIDGET_COMPONENT_TYPE],
+          allowReorder: false
+        },
         { id: PDF_TEMPLATE_AREAS_SLOT, multiple: true, allowedTypes: [PDF_AREA_COMPONENT_TYPE] }
       ]
     },
@@ -446,7 +534,10 @@ function valuesCapability(options: PdfTemplateComponentDefinitionOptions): Capab
         propertyPath: "values",
         label: t("pdfTemplate.values"),
         description: t("pdfTemplate.values.description"),
-        visibleWhen: { propertyPath: "source.componentId", equals: spec && typeof source.componentId === "string" ? source.componentId : VALUES_HIDDEN },
+        visibleWhen: {
+          propertyPath: "source.componentId",
+          equals: spec && typeof source.componentId === "string" ? source.componentId : VALUES_HIDDEN
+        },
         ...(spec ? { valueMap: spec } : {})
       };
       return { fields: [field] };
@@ -458,12 +549,21 @@ function widgetDefinition(options: PdfTemplateComponentDefinitionOptions): Compo
   const t = options.texts ?? englishPdfTemplateText;
   const mapping = section("mapping", t("pdfTemplate.section.mapping"), mappingFields(options));
   // The Values section holds the capability's field; it is declared here so it follows Mapping.
-  const values: PropertyEditorSection = { id: "values", title: t("pdfTemplate.section.values"), fieldIds: ["values"], hideWhenEmpty: true };
+  const values: PropertyEditorSection = {
+    id: "values",
+    title: t("pdfTemplate.section.values"),
+    fieldIds: ["values"],
+    hideWhenEmpty: true
+  };
   return {
     type: PDF_WIDGET_COMPONENT_TYPE,
     version: "1.0.0",
     fixed: true,
-    createDefault: () => ({ id: "widget", type: PDF_WIDGET_COMPONENT_TYPE, configuration: { pdfField: "", label: "" } }),
+    createDefault: () => ({
+      id: "widget",
+      type: PDF_WIDGET_COMPONENT_TYPE,
+      configuration: { pdfField: "", label: "" }
+    }),
     capabilities: [valuesCapability(options)],
     propertyEditor: { mode: "extend", fields: mapping.fields, sections: [mapping.section, values] }
   };
@@ -475,29 +575,53 @@ function areaDefinition(options: PdfTemplateComponentDefinitionOptions): Compone
     text("label", "label", t("pdfTemplate.area.label"), { description: t("pdfTemplate.area.label.description") }),
     number("page", "page", t("pdfTemplate.area.page"), { min: 1, step: 1, defaultValue: 1 }),
     number("rect-x", "rect.x", t("pdfTemplate.area.x"), { min: 0, step: 0.5 }),
-    number("rect-y", "rect.y", t("pdfTemplate.area.y"), { min: 0, step: 0.5, description: t("pdfTemplate.area.y.description") }),
+    number("rect-y", "rect.y", t("pdfTemplate.area.y"), {
+      min: 0,
+      step: 0.5,
+      description: t("pdfTemplate.area.y.description")
+    }),
     number("rect-width", "rect.width", t("pdfTemplate.area.width"), { min: 4, step: 0.5 }),
     number("rect-height", "rect.height", t("pdfTemplate.area.height"), { min: 4, step: 0.5 })
   ]);
   const mapping = section("mapping", t("pdfTemplate.section.mapping"), mappingFields(options));
   const drawing = section("drawing", t("pdfTemplate.section.drawing"), [
-    select("draw-kind", "draw.kind", t("pdfTemplate.draw.kind"), drawKindChoices(t), { defaultValue: DEFAULT_PDF_AREA_DRAW.kind }),
-    number("draw-fontSize", "draw.fontSize", t("pdfTemplate.draw.fontSize"), { min: 1, step: 0.5, defaultValue: DEFAULT_PDF_AREA_DRAW.fontSize }),
-    select("draw-align", "draw.align", t("pdfTemplate.draw.align"), alignChoices(t), { defaultValue: DEFAULT_PDF_AREA_DRAW.align }),
-    select("draw-valign", "draw.valign", t("pdfTemplate.draw.valign"), valignChoices(t), { defaultValue: DEFAULT_PDF_AREA_DRAW.valign }),
-    number("draw-padding", "draw.padding", t("pdfTemplate.draw.padding"), { min: 0, step: 0.5, defaultValue: DEFAULT_PDF_AREA_DRAW.padding }),
+    select("draw-kind", "draw.kind", t("pdfTemplate.draw.kind"), drawKindChoices(t), {
+      defaultValue: DEFAULT_PDF_AREA_DRAW.kind
+    }),
+    number("draw-fontSize", "draw.fontSize", t("pdfTemplate.draw.fontSize"), {
+      min: 1,
+      step: 0.5,
+      defaultValue: DEFAULT_PDF_AREA_DRAW.fontSize
+    }),
+    select("draw-align", "draw.align", t("pdfTemplate.draw.align"), alignChoices(t), {
+      defaultValue: DEFAULT_PDF_AREA_DRAW.align
+    }),
+    select("draw-valign", "draw.valign", t("pdfTemplate.draw.valign"), valignChoices(t), {
+      defaultValue: DEFAULT_PDF_AREA_DRAW.valign
+    }),
+    number("draw-padding", "draw.padding", t("pdfTemplate.draw.padding"), {
+      min: 0,
+      step: 0.5,
+      defaultValue: DEFAULT_PDF_AREA_DRAW.padding
+    }),
     boolean("draw-wrap", "draw.wrap", t("pdfTemplate.draw.wrap"), { defaultValue: DEFAULT_PDF_AREA_DRAW.wrap }),
     boolean("draw-bold", "draw.bold", t("pdfTemplate.draw.bold"), { defaultValue: DEFAULT_PDF_AREA_DRAW.bold }),
-    text("draw-color", "draw.color", t("pdfTemplate.draw.color"), { description: t("pdfTemplate.draw.color.description") })
+    text("draw-color", "draw.color", t("pdfTemplate.draw.color"), {
+      description: t("pdfTemplate.draw.color.description")
+    })
   ]);
   const field = section("field", t("pdfTemplate.section.field"), [
     boolean("field-enabled", "field.enabled", t("pdfTemplate.field.enabled"), {
       description: t("pdfTemplate.field.enabled.description")
     }),
-    text("field-name", "field.name", t("pdfTemplate.field.name"), { description: t("pdfTemplate.field.name.description") }),
+    text("field-name", "field.name", t("pdfTemplate.field.name"), {
+      description: t("pdfTemplate.field.name.description")
+    }),
     boolean("field-required", "field.required", t("pdfTemplate.field.required")),
     boolean("field-readOnly", "field.readOnly", t("pdfTemplate.field.readOnly")),
-    text("field-tooltip", "field.tooltip", t("pdfTemplate.field.tooltip"), { description: t("pdfTemplate.field.tooltip.description") })
+    text("field-tooltip", "field.tooltip", t("pdfTemplate.field.tooltip"), {
+      description: t("pdfTemplate.field.tooltip.description")
+    })
   ]);
   const groups = [area, mapping, drawing, field];
   return {
@@ -519,7 +643,9 @@ function areaDefinition(options: PdfTemplateComponentDefinitionOptions): Compone
 }
 
 /** The three definitions a template layout's tree is edited with. */
-export function pdfTemplateComponentDefinitions(options: PdfTemplateComponentDefinitionOptions = {}): ComponentDefinition[] {
+export function pdfTemplateComponentDefinitions(
+  options: PdfTemplateComponentDefinitionOptions = {}
+): ComponentDefinition[] {
   return [templateRootDefinition(options), widgetDefinition(options), areaDefinition(options)];
 }
 

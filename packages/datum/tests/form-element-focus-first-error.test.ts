@@ -22,7 +22,12 @@ const TABS: ComponentNode[] = [
   {
     id: "period",
     type: "tabs",
-    configuration: { tabs: [{ id: "day", label: "Past day" }, { id: "week", label: "Past week" }] },
+    configuration: {
+      tabs: [
+        { id: "day", label: "Past day" },
+        { id: "week", label: "Past week" }
+      ]
+    },
     children: {
       day: [{ id: "dayNote", type: "text", configuration: { label: "Day note" } }],
       week: [{ id: "weekNote", type: "text", configuration: { label: "Week note", required: true } }]
@@ -30,7 +35,10 @@ const TABS: ComponentNode[] = [
   }
 ];
 
-async function mount(accessibility: FormDefinition["accessibility"], binding?: LiveBinding): Promise<{ element: DatumFormElement; root: ShadowRoot }> {
+async function mount(
+  accessibility: FormDefinition["accessibility"],
+  binding?: LiveBinding
+): Promise<{ element: DatumFormElement; root: ShadowRoot }> {
   const element = document.createElement("datum-form") as DatumFormElement;
   if (binding !== undefined) {
     element.binding = binding;
@@ -64,7 +72,9 @@ describe("<datum-form> accessibility.focusFirstError", () => {
     const { element, root } = await mount({ focusFirstError: false }, fieldFirst());
     await until(() => weekPanel(root)?.hidden);
     await element.validate();
-    await until(() => summaryAlert(root) !== null && summaryAlert(root) !== undefined && root.activeElement === summaryAlert(root));
+    await until(
+      () => summaryAlert(root) !== null && summaryAlert(root) !== undefined && root.activeElement === summaryAlert(root)
+    );
     expect(weekPanel(root).hidden).toBe(true);
   });
 
