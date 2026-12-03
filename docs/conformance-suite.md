@@ -76,7 +76,7 @@ It is read-only by default: only the form's check route (and a GET of the public
 
 From a checkout, `npm run conformance-suite:check -- --gate full` builds the program from source and runs it; that is the only place a program is built (the bundled command takes only `--program`).
 
-The package's build holds its bundles to a size budget and fails over it: the security suite's bundles (`dist/index.mjs`, `dist/cli.mjs`) 3,500,000 bytes together (`scripts/build-cli.mjs`), `dist/host-check.mjs` 1,000,000 bytes (`HOST_CHECK_SIZE_BUDGET_BYTES` in `scripts/host-check-bundle.mjs`; it carries no engine and no QuickJS), and the binding check's `binding-check/dist/host.js` 1,500,000 bytes (`scripts/build-binding-check.mjs`).
+The package's build holds its bundles to a size budget and fails over it: the security suite's code 2,280,000 bytes (`scripts/build-cli.mjs`; `dist/index.mjs` ships unminified, and the budget holds the same bundle as esbuild minifies it, so comments and module paths do not count), `dist/host-check.mjs` 1,000,000 bytes (`HOST_CHECK_SIZE_BUDGET_BYTES` in `scripts/host-check-bundle.mjs`; it carries no engine and no QuickJS), and the binding check's `binding-check/dist/host.js` 1,500,000 bytes (`scripts/build-binding-check.mjs`).
 
 Other commands: `list [--json]` is the catalogue, `explain <id>` shows what one vector sends and expects, `--only` and `--skip` take ids or classes (`ISO-03`, `isolation`, `ISO`).
 

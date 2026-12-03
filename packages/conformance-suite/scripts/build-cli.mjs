@@ -24,16 +24,15 @@ import { HOST_CHECK_SIZE_BUDGET_BYTES, hostCheckBuildOptions } from "./host-chec
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
 
-// The bundle carries the whole engine entry, QuickJS's inlined WASM, the golden file and the binding tester's live
-// renderer; the budget is held a little above what it weighs, so growth is a decision, not an accident.
-// Raised from 3,500,000 when the builder's three largest files were split into modules: the bundle
-// keeps each module's opening comment and the functions the moved code goes through (+15,746 bytes
-// against main on one machine).
-// Raised from 3,525,000 when the portable kernel was written across nine modules under
-// validation/wasm/kernel/: the functions are byte-for-byte the ones before, and the bundle adds each
-// module's lazy-init wrapper (the path comment, the __esm shell, an init call per import) and its
-// *_FUNCTIONS list (+4,143 bytes against main on one machine).
-const SIZE_BUDGET_BYTES = 3_530_000;
+// The size budget holds the suite's code, not its layout: dist/index.mjs is measured as esbuild minifies
+// it (the same entry and settings, minify on, built in memory and never shipped). The shipped bundle
+// stays unminified for the reason above, so its bytes also count comments, the module paths esbuild
+// writes above each module (longer in a checkout whose node_modules links to another) and the lazy-init
+// shell around every module, none of which is code a consumer runs; minified, those are gone and what
+// grows the number is code, such as a dependency pulled in by accident. Measured 2,245,334 bytes; the
+// budget is that plus about 32 KB of headroom, rounded up to the next 10,000. Raise it on purpose,
+// with the measurement and the reason.
+const SIZE_BUDGET_BYTES = 2_280_000;
 
 // Built beside the final files and renamed over them (a rename replaces atomically), so a test or a
 // pack running at the same moment never finds dist/index.mjs missing.
@@ -42,7 +41,7 @@ rmSync(join(dist, "chunks"), { recursive: true, force: true });
 rmSync(staging, { recursive: true, force: true });
 mkdirSync(staging, { recursive: true });
 
-await build({
+const suiteOptions = {
   absWorkingDir: root,
   entryPoints: { index: "src/index.ts" },
   outdir: "dist/.build",
@@ -60,8 +59,8 @@ await build({
   metafile: true,
   logLevel: "warning",
   banner: { js: "import { createRequire as __datumCreateRequire } from 'node:module'; const require = __datumCreateRequire(import.meta.url);" }
-});
-
+};
+await build(suiteOptions);
 renameSync(join(staging, "index.mjs"), join(dist, "index.mjs"));
 rmSync(staging, { recursive: true, force: true });
 writeFileSync(
@@ -83,7 +82,12 @@ await build(hostCheckBuildOptions(root, "dist/.build/host-check.mjs"));
 renameSync(join(staging, "host-check.mjs"), join(dist, "host-check.mjs"));
 rmSync(staging, { recursive: true, force: true });
 
-// Two budgets: the security suite's bundles (index.mjs, cli.mjs) and the host check's own.
+// The measured build (see SIZE_BUDGET_BYTES): the same bundle minified, in memory, after the shipped files are
+// renamed into place, so it never widens the window in which a parallel build could clear the staging folder.
+const measured = await build({ ...suiteOptions, minify: true, metafile: false, write: false });
+const minifiedBytes = measured.outputFiles.find((file) => file.path.endsWith("index.mjs")).contents.length;
+
+// Two budgets: the security suite's code (index.mjs minified, above) and the host check's bundle as shipped.
 const HOST_CHECK_FILE = join(dist, "host-check.mjs");
 let total = 0;
 const files = [];
@@ -105,12 +109,12 @@ for (const path of files) {
   const text = readFileSync(path, "utf8");
   if (/\b__name\(/.test(text)) problems.push(`${path} contains an injected __name helper`);
 }
-if (total > SIZE_BUDGET_BYTES) problems.push(`the bundle is ${total} bytes, over the ${SIZE_BUDGET_BYTES} budget`);
+if (minifiedBytes > SIZE_BUDGET_BYTES) problems.push(`dist/index.mjs is ${minifiedBytes} bytes minified, over its ${SIZE_BUDGET_BYTES} budget (code has grown: a dependency pulled in, or a deliberate raise is due)`);
 const hostCheckBytes = statSync(HOST_CHECK_FILE).size;
 if (hostCheckBytes > HOST_CHECK_SIZE_BUDGET_BYTES) problems.push(`dist/host-check.mjs is ${hostCheckBytes} bytes, over its ${HOST_CHECK_SIZE_BUDGET_BYTES} budget`);
-writeFileSync(join(dist, "bundle-size.txt"), `${files.map((path) => `${path.slice(root.length + 1)} ${statSync(path).size}`).join("\n")}\ntotal ${total}\nhost-check ${hostCheckBytes}\n`);
+writeFileSync(join(dist, "bundle-size.txt"), `${files.map((path) => `${path.slice(root.length + 1)} ${statSync(path).size}`).join("\n")}\ntotal ${total}\nindex.mjs minified ${minifiedBytes}\nhost-check ${hostCheckBytes}\n`);
 if (problems.length > 0) {
   console.error(`build-cli: ${problems.join("; ")}`);
   process.exit(1);
 }
-console.log(`build-cli: ${files.length} files, ${total} bytes (budget ${SIZE_BUDGET_BYTES}); host-check.mjs ${hostCheckBytes} bytes (budget ${HOST_CHECK_SIZE_BUDGET_BYTES})`);
+console.log(`build-cli: ${files.length} files, ${total} bytes as shipped; index.mjs ${minifiedBytes} bytes minified (budget ${SIZE_BUDGET_BYTES}); host-check.mjs ${hostCheckBytes} bytes (budget ${HOST_CHECK_SIZE_BUDGET_BYTES})`);
