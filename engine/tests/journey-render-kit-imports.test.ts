@@ -26,7 +26,7 @@ function moduleRefs(source: string): Array<{ typeOnly: boolean; from: string }> 
 const JOURNEY_MODULES = /(^|\/)(journey-render|presentation)\.js$/;
 
 describe("the journey modules are reached through the kit only", () => {
-  for (const file of ["core/runtime-render-bridge.ts", "core/journey-render-kit.ts", "core/journey-render-kit-default.ts", "web-component/form-renderer-element.ts"]) {
+  for (const file of ["core/runtime-render-bridge.ts", "core/journey-render-kit.ts", "core/journey-render-kit-default.ts", "web-component/form-renderer-element.ts", "web-component/form-renderer-types.ts"]) {
     it(`${file} imports journey-render and presentation as types only`, () => {
       const offenders = moduleRefs(read(file)).filter((ref) => JOURNEY_MODULES.test(ref.from) && !ref.typeOnly);
       expect(offenders).toEqual([]);
