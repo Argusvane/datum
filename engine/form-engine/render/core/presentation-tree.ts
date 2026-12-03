@@ -528,6 +528,33 @@ export function foldPresentation(
     }
   }
   const rowModels = rowModelsByValuePath(output);
+  /**
+   * Each grid's cell errors that no drawn row owns, worded by the field's catalog, in the order
+   * the components and their errors come: sorted by grid once, when the first grid asks.
+   */
+  let cellMessagesByGrid: Map<string, string[]> | undefined;
+  const cellMessagesOf = (gridId: string): string[] => {
+    if (cellMessagesByGrid === undefined) {
+      const byGrid = new Map<string, string[]>();
+      for (const child of output.components) {
+        child.blockingErrors.forEach((error, at) => {
+          const grid = gridOfCellError(byId, rowModels, error);
+          if (grid === undefined) {
+            return;
+          }
+          const message = child.errorMessages?.[at] ?? error.code;
+          const list = byGrid.get(grid.id);
+          if (list) {
+            list.push(message);
+          } else {
+            byGrid.set(grid.id, [message]);
+          }
+        });
+      }
+      cellMessagesByGrid = byGrid;
+    }
+    return cellMessagesByGrid.get(gridId) ?? [];
+  };
   const fields: PresentationField[] = [];
   const unknownContainers: Array<{ componentId: string; type: string }> = [];
   const reported = new Set<string>();
@@ -763,11 +790,7 @@ export function foldPresentation(
     });
     // The grid's own errors, then each cell error no drawn row owns, worded by its field's catalog.
     const own = model.errorMessages ?? [];
-    const cellMessages = output.components.flatMap((child) =>
-      child.blockingErrors.flatMap((error, at) =>
-        gridOfCellError(byId, rowModels, error)?.id === model.id ? [child.errorMessages?.[at] ?? error.code] : []
-      )
-    );
+    const cellMessages = cellMessagesOf(model.id);
     const { legend, hint, hideLegend, legendMark } = legendOf(model);
     return {
       kind: "grid",
