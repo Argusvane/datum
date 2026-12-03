@@ -429,6 +429,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   r‖s that never verifies, is no longer kept. `createServerKeys` checks the stored certificate when it first reads it
   (`verifySelfSignedCertificate`, new in the PDF kernel: strict DER, then the signature under its own key) and, when it
   fails, mints a new key and certificate in its place and logs a warning saying why.
+- Form tests: `expect <field> required` on a hidden field follows the rule a submission holds it to on both drivers.
+  The kernel's driver (in-process and the sandbox's `test` op) no longer reads a hidden field with
+  `hiddenRequiredBehavior: "required"` alone as required; it needs `hiddenValidationBehavior: "validate"` too, as
+  the browser's driver and `requiredMap()` say. A test recorded from a journey's Try it no longer fails on the server.
 
 ## [0.1.0] - 2026-11-26
 

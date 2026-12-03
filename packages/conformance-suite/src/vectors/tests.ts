@@ -155,6 +155,24 @@ export const TEST_VECTORS: Vector[] = [
         }
       ),
       variant(
+        "hidden-required-needs-both-settings",
+        testRequest(
+          `test "a"\n${VALID.replace("  submit\n", "")}  expect only optional\n  expect both required\n  submit\n  expect refused\n  expect no error on only\n  expect error on both: required\n`
+        ),
+        all(ok, answerIs("report.scenarios.0.status", "passed"), summary({ total: 1, passed: 1, failed: 0, skipped: 0, error: 0 })),
+        {
+          definition: "base",
+          definitionText: (base) =>
+            JSON.stringify({
+              ...base,
+              root: addComponents(
+                { id: "only", type: "text", configuration: { hidden: true, required: true, hiddenRequiredBehavior: "required" } },
+                { id: "both", type: "text", configuration: { hidden: true, required: true, hiddenRequiredBehavior: "required", hiddenValidationBehavior: "validate" } }
+              )(structuredClone(base["root"]) as Record<string, unknown>)
+            })
+        }
+      ),
+      variant(
         "scenario-that-cannot-start-is-an-error",
         testRequest('test "a"\n  given journey = nothere\n  expect name visible\n'),
         all(ok, answerIs("report.scenarios.0.status", "error"), answerIs("report.scenarios.0.reason", "scenario.unknownJourney"), summary({ total: 1, passed: 0, failed: 0, skipped: 0, error: 1 }))

@@ -21,7 +21,7 @@ describe("the catalogue with the decided items enforced", () => {
   it("floors at the sandbox ABI's major, bumps the vector set, and enforces what was pending on a decision", () => {
     // The floor is the major's first release, so a minor bump of the program does not move it.
     expect(DEFAULT_ABI_FLOOR).toBe(`${WASM_ABI_VERSION.split(".")[0]}.0.0`);
-    expect(VECTOR_SET_ID).toBe("2026.11.15-2");
+    expect(VECTOR_SET_ID).toBe("2026.12.02-1");
     for (const id of ["ISO-04", "RES-02", "OPT-11", "OPT-12", "OPT-13", "REC-12", "JRN-07", "RES-19", "RES-20"]) {
       expect(byId(id)?.gate.status, id).toBe("enforced");
     }
