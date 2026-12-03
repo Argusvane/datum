@@ -85,7 +85,7 @@ describe("form texts (the form's own wording)", () => {
   });
 
   it("carries the host toolbar's, the loading line's and the locale select's wording", () => {
-    for (const [key, value] of [["validateLabel", "Validate"], ["printLabel", "Print"], ["pdfLabel", "PDF"], ["downloadPdfLabel", "Download PDF"], ["pdfLayoutLabel", "PDF layout"], ["loading", "Loading form…"], ["localeLabel", "Form locale"]] as const) {
+    for (const [key, value] of [["validateLabel", "Validate"], ["printLabel", "Print"], ["pdfLabel", "PDF"], ["downloadPdfLabel", "Download PDF"], ["pdfLayoutLabel", "PDF layout"], ["pdfLayoutAutomatic", "Automatic (by the answers)"], ["loading", "Loading form…"], ["localeLabel", "Form locale"]] as const) {
       expect(resolveFormText(undefined, key, "en")).toBe(value);
       expect(resolveFormText({ [key]: { default: value, locales: { fr: `${value} fr` } } }, key, "fr")).toBe(`${value} fr`);
     }

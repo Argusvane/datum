@@ -26,11 +26,16 @@ import { defineDatumFormHostElement, DATUM_FORM_HOST_TAG, type DatumFormHostElem
  * a mock, so "never requested" is asserted, not assumed.
  */
 
-const pdfService = vi.hoisted(() => ({ loads: 0 }));
+const pdfService = vi.hoisted(() => ({ loads: 0, runtimes: [] as Array<{ journeyView?: unknown; journeyRenderRoot?: unknown }> }));
 
 vi.mock("../form-engine/render/pdf/pdf-service.js", () => {
   pdfService.loads += 1;
-  return { renderFormPdf: async () => ({ bytes: new Uint8Array([37, 80, 68, 70]), warnings: [], fileName: "form.pdf", layoutId: "x", layoutChoice: "derived", pageCount: 1 }) };
+  return {
+    renderFormPdf: async (runtime: { journeyView?: unknown; journeyRenderRoot?: unknown }) => {
+      pdfService.runtimes.push(runtime);
+      return { bytes: new Uint8Array([37, 80, 68, 70]), warnings: [], fileName: "form.pdf", layoutId: "x", layoutChoice: "derived", pageCount: 1 };
+    }
+  };
 });
 
 afterEach(() => {
@@ -300,6 +305,27 @@ describe("<datum-form-renderer features>: pdf", () => {
     const result = await element.renderPdf();
     expect(result?.bytes).toBeInstanceOf(Uint8Array);
     expect(pdfService.loads).toBe(before + 1);
+  });
+});
+
+describe("<datum-form-renderer features>: pdf with journeys left out", () => {
+  it("hands the PDF the runtime without its journey, as the form and print read it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const left = mount(journeyForm(), { features: "pdf" }, (el) => {
+      el.pdfProvider = {} as never;
+    });
+    await painted(left.root);
+    await left.element.renderPdf();
+    const without = pdfService.runtimes.at(-1)!;
+    expect(without.journeyView).toBeUndefined();
+    expect(without.journeyRenderRoot).toBeUndefined();
+
+    const listed = mount(journeyForm(), { features: "pdf journeys" }, (el) => {
+      el.pdfProvider = {} as never;
+    });
+    await painted(listed.root);
+    await listed.element.renderPdf();
+    expect(pdfService.runtimes.at(-1)!.journeyView).toBeTypeOf("function");
   });
 });
 

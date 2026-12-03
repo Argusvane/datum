@@ -132,6 +132,23 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- Live form: a feature's `reveal` that throws is reported as `<feature id>.reveal`, as every other feature hook is,
+  so one feature's failure no longer hides another's on the same component.
+- Live form: on a Check answers page, a Change pressed while an earlier one is still moving keeps its own way back.
+  The earlier press's refusal no longer forgets the row to come back to.
+- `<datum-form-host>`'s PDF layout picker words the layouts' names again when the form's locale changes, and when
+  the host is put back on the page. Its Automatic choice is a form text, `pdfLayoutAutomatic`, instead of fixed
+  English.
+- `<datum-form-renderer>` with `journeys` left out of `features` hands `renderPdf` and `downloadPdf` the runtime
+  without its journey, as the form and `print()` read it, so the PDF no longer prints a journey the page ignores.
+- Live form: a `headingLevel` that is not a finite number heads the form's title at level 1, as when it is left out,
+  instead of at level 6, and the chrome's parts read the same level.
+- Live form: a file field that holds one file keeps the latest pick. An earlier pick whose storage answers after it
+  no longer replaces it, and its failure is not reported once a newer pick was made.
+- Live form: a steps container that no adapter of the binding draws warns once in the console, as tabs and a data
+  grid do, besides being listed by `unsupported()`.
+- PDF: an answer of spaces alone, or a number that is not finite, prints the theme's empty word, as print and Check
+  answers read it, instead of blank space or `NaN`.
 - PDF: a collection row with no answer at a key no longer prints the top-level answer at that key; hidden and
   excluded row fields are left out of tables; the browser PDF reads the definition's `kinds`; choice answers no
   option lists are kept; grid fields are tagged content; page breaks keep the document's margins and bands.

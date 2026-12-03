@@ -59,11 +59,17 @@ const DEFAULT_TEXTS: PdfValueTexts = { yes: "Yes", no: "No" };
 
 const CHOICE_TYPES = new Set(["select", "radio", "checkboxes", "multiselect"]);
 
+/**
+ * No answer given, as validation reads one (`isEmptyValue`) and print words it: text of spaces
+ * alone and a number that is not finite are no answer, so the theme's empty word stands in their
+ * place rather than blank space or `NaN`.
+ */
 function isEmptyValue(value: unknown): boolean {
   return (
     value === undefined ||
     value === null ||
-    value === "" ||
+    (typeof value === "string" && value.trim() === "") ||
+    (typeof value === "number" && !Number.isFinite(value)) ||
     (Array.isArray(value) && value.length === 0)
   );
 }
@@ -192,7 +198,7 @@ function formatPdfValueRaw(model: RenderComponentModel, texts: PdfValueTexts, va
     // A locale entry that is not text (a stored draft can hold anything) falls back to the default.
     const resolved = resolveLocalizedText(value, locale ?? "en");
     const text = typeof resolved === "string" ? resolved : value.default;
-    return { text, empty: text === "" };
+    return { text, empty: text.trim() === "" };
   }
   return { text: formatPlain(value), empty: false };
 }

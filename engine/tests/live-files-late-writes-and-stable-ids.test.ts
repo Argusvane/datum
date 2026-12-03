@@ -19,8 +19,8 @@ afterEach(cleanUp);
 
 const file = (name: string): File => new File(["x"], name, { type: "text/plain" });
 
-/** A storage that answers when the test says so, in the order the files came. */
-function slowStorage(): { storage: FileStorage; answer(): void } {
+/** A storage that answers when the test says so: in the order the files came, or the latest first. */
+function slowStorage(): { storage: FileStorage; answer(): void; answerLatest(): void } {
   const waiting: Array<() => void> = [];
   const storage: FileStorage = {
     kind: "bucket",
@@ -29,7 +29,7 @@ function slowStorage(): { storage: FileStorage; answer(): void } {
         waiting.push(() => done({ storage: "bucket", name: picked.name, type: picked.type, size: picked.size }));
       })
   };
-  return { storage, answer: () => waiting.shift()?.() };
+  return { storage, answer: () => waiting.shift()?.(), answerLatest: () => waiting.pop()?.() };
 }
 
 async function drained(form: Parameters<typeof settled>[0]): Promise<void> {
@@ -89,6 +89,39 @@ describe("live files: the write guard is asked again when the storage answers", 
     await drained(form);
     expect(event.defaultPrevented).toBe(false);
     expect(runtime.state().values["doc"]).toBeUndefined();
+  });
+
+  it("keeps the latest pick of a single-file field when an earlier pick's storage answers after it", async () => {
+    quiet();
+    const slow = slowStorage();
+    const { runtime, form, errors } = await mounted(single(), { features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    handed.get("doc")?.files?.([file("old.txt")]);
+    await settled(form);
+    handed.get("doc")?.files?.([file("new.txt")]);
+    await settled(form);
+    slow.answerLatest();
+    await drained(form);
+    expect(runtime.state().values["doc"]).toMatchObject({ name: "new.txt" });
+    slow.answer();
+    await drained(form);
+    expect(runtime.state().values["doc"]).toMatchObject({ name: "new.txt" });
+    expect(errors.filter((error) => error.hook === "files")).toEqual([]);
+  });
+
+  it("keeps every pick of a field that holds several, whichever storage answers first", async () => {
+    quiet();
+    const slow = slowStorage();
+    const definition = single({ configuration: { label: "Doc", storage: "bucket", multiple: true } });
+    const { runtime, form } = await mounted(definition, { features: [createFilesFeature({ storage: createFileStorageResolver([slow.storage]) })] });
+    handed.get("doc")?.files?.([file("one.txt")]);
+    await settled(form);
+    handed.get("doc")?.files?.([file("two.txt")]);
+    await settled(form);
+    slow.answerLatest();
+    await drained(form);
+    slow.answer();
+    await drained(form);
+    expect((runtime.state().values["doc"] as Array<{ name: string }>).map((attachment) => attachment.name)).toEqual(["two.txt", "one.txt"]);
   });
 
   it("still writes a pick that lands while the form takes answers", async () => {

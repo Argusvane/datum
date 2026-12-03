@@ -219,6 +219,12 @@ describe("live chrome: the form's title", () => {
     expect(form.firstElementChild).toBe(title);
   });
 
+  it("heads the form at level 1 when the host's level is not a finite number", async () => {
+    quiet();
+    const { root } = await mounted(formWith({ title: "Grant application" }), { headingLevel: () => Number.NaN });
+    expect(root.querySelector(".datum-form__title")?.tagName).toBe("H1");
+  });
+
   it("does not read the title twice when a form-title part already says it, and draws that part as a heading", async () => {
     quiet();
     const { root } = await mounted(formWith({ title: "Grant application", chrome: { header: [{ id: "t", type: "form-title" }, { id: "d", type: "form-description" }], footer: [] }, description: "Apply here." }));

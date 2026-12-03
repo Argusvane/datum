@@ -103,14 +103,21 @@ async function change(live: LiveContext, action: ReviewAction, reviewPageId: str
   }
   ownMove();
   const memory = memoryOf(live);
-  memory.returning = { reviewPageId, key };
+  const returning = { reviewPageId, key };
+  memory.returning = returning;
+  // A refused move forgets only its own way back: a later press made meanwhile keeps its row.
+  const forget = (): void => {
+    if (memory.returning === returning) {
+      memory.returning = undefined;
+    }
+  };
   try {
     const result = await runtime.goToPage(action.pageId, { direction: "change" });
     if (!result.ok) {
-      memory.returning = undefined;
+      forget();
     }
   } catch (thrown) {
-    memory.returning = undefined;
+    forget();
     live.error({ hook: "journey", id: action.pageId, message: messageOf(thrown) });
   }
 }

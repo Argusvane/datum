@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { TabsAdapter } from "../form-engine/render/live/contract.js";
 import { lit } from "../form-engine/render/live/lit.js";
+import type { LiveFeature } from "../form-engine/render/live/mount.js";
 import { createTabsFeature } from "../form-engine/render/live/tabs.js";
 import { createBinding, definitionOf, inputOf, mounted, quiet, settled, type, unmountAll, wrapper } from "./live-chrome-harness.js";
 
@@ -89,6 +90,22 @@ describe("tabs: which tab shows", () => {
     const draws = m.form.draws();
     m.form.focusField("c");
     expect(m.form.draws()).toBe(draws);
+  });
+
+  it("reports each feature's reveal that throws under that feature's own name", async () => {
+    quiet();
+    const throwing = (id: string): LiveFeature => ({
+      id,
+      reveal: () => {
+        throw new Error(`${id} failed`);
+      }
+    });
+    const m = await mounted(tabsForm(), { features: [createTabsFeature(), throwing("first"), throwing("second")] });
+    expect(m.form.reveal("c")).toBe(true);
+    expect(m.errors.filter((error) => error.hook.endsWith("reveal")).map((error) => [error.hook, error.id, error.message])).toEqual([
+      ["first.reveal", "c", "first failed"],
+      ["second.reveal", "c", "second failed"]
+    ]);
   });
 
   it("reveals a field's tab without taking focus: focus stays where the person or the host left it", async () => {

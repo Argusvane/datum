@@ -369,6 +369,12 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
     }
   };
 
+  /** The host's heading level for the form; 1 when left out or not a finite number. */
+  const headingLevel = (): number => {
+    const level = options.headingLevel?.();
+    return typeof level === "number" && Number.isFinite(level) ? level : 1;
+  };
+
   const regionDraw = (region: FormChromeRegion, draw: DrawContext): RegionDraw => {
     const live = draw.live;
     const runtime = live.runtime as unknown as ChromeRuntime;
@@ -376,11 +382,11 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
     return {
       draw,
       region,
-      headingLevel: options.headingLevel?.() ?? 1,
+      headingLevel: headingLevel(),
       sources: { translations: live.runtime.translations?.(), catalog: live.runtime.translationCatalog?.() },
       // A switcher over fewer than two locales draws nothing: with `translations` left out of the host's features the form offers none.
       localization: options.translations?.() === false ? undefined : runtime.localization?.(),
-      journey: journey !== undefined && journey.heading !== "hidden" ? { headingLevel: options.headingLevel?.() ?? 1 } : undefined,
+      journey: journey !== undefined && journey.heading !== "hidden" ? { headingLevel: headingLevel() } : undefined,
       rootConfiguration: rootConfigurationOf(live),
       switchers: 0,
       switchTo: switcher(live)
@@ -416,7 +422,7 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
       return nothing;
     }
     const title = formTextOf("title", regionDraw("header", draw));
-    return title === undefined ? nothing : draw.fallback(headingElement(options.headingLevel?.() ?? 1, "datum-form__title", undefined, title));
+    return title === undefined ? nothing : draw.fallback(headingElement(headingLevel(), "datum-form__title", undefined, title));
   };
 
   return {

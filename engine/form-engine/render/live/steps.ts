@@ -337,6 +337,7 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
   let via = resolved?.via ?? node.type;
   if (resolved === undefined || resolved.from === "datum" || resolved.from === "datum-base") {
     live.report(`${node.id}: component "${node.type}"`);
+    live.warnOnce(`type:${node.type}`, `No adapter of this binding draws "${node.type}" (component "${node.id}"): Datum's draws it.`);
   }
   let drawn = live.call("template", node.key, () => adapter.template(state));
   if (drawn === undefined && adapter !== defaultStepsAdapter) {

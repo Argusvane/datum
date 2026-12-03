@@ -70,6 +70,8 @@ export interface FormTextCatalog {
   /** The Retry button on that alert. */
   retry?: LocalizedText | undefined;
   pdfLayoutLabel?: LocalizedText | undefined;
+  /** The PDF layout picker's first choice once a layout has a `when`: no layout is named, and the answers choose. */
+  pdfLayoutAutomatic?: LocalizedText | undefined;
   localeLabel?: LocalizedText | undefined;
   /** One entry of the error summary; `{{label}}` the field's, `{{message}}` the error's. */
   summaryEntry?: LocalizedText | undefined;
@@ -260,6 +262,7 @@ export type EngineFormTextKey =
   | "journeysUnavailable"
   | "retry"
   | "pdfLayoutLabel"
+  | "pdfLayoutAutomatic"
   | "localeLabel"
   | "summaryEntry"
   | "fileRemove"
@@ -387,6 +390,7 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   journeysUnavailable: "This form could not be loaded because part of it did not arrive. Check the connection and try again.",
   retry: "Try again",
   pdfLayoutLabel: "PDF layout",
+  pdfLayoutAutomatic: "Automatic (by the answers)",
   localeLabel: "Form locale",
   summaryEntry: "{{label}}: {{message}}",
   fileRemove: "Remove",

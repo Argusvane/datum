@@ -1695,7 +1695,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       effective = { ...effective, signature: { signer: this.pdfSignerValue, ...this.pdfSignatureValue } };
     }
     return renderFormPdf(
-      runtime,
+      this.drawnRuntime(runtime),
       {
         provider,
         fonts: this.pdfFontsValue,

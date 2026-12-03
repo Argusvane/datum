@@ -200,6 +200,7 @@ export class DatumFormHostElement extends HTMLElementBase {
     } else {
       this.refreshPrintControls();
       this.applyToolbarTexts();
+      this.refreshPdfControls();
     }
     this.followLocale();
     // The binding this host names by id may be registered (or replaced) later: the toolbar takes its words then.
@@ -228,7 +229,13 @@ export class DatumFormHostElement extends HTMLElementBase {
     this.stopFollowingLocale();
     const events = this.isConnected ? this.runtimeRef?.events?.() : undefined;
     if (events) {
-      this.unsubLocale.push(events.subscribe(FormEventType.LOCALE_CHANGED, () => this.applyToolbarTexts()));
+      // The layout picker's names are the layouts' own, worded in the locale too.
+      this.unsubLocale.push(
+        events.subscribe(FormEventType.LOCALE_CHANGED, () => {
+          this.applyToolbarTexts();
+          this.refreshPdfControls();
+        })
+      );
     }
   }
 
@@ -238,13 +245,7 @@ export class DatumFormHostElement extends HTMLElementBase {
    * page's texts or the theme change, since the markup is built before any of them is known.
    */
   private applyToolbarTexts(): void {
-    const runtime = this.runtimeRef;
-    const text = createFormTextResolver(
-      runtime?.state?.().locale ?? "en",
-      this.textsValue,
-      undefined,
-      { translations: runtime?.translations?.(), catalog: runtime?.translationCatalog?.(), pack: this.bindingPack() }
-    );
+    const text = this.toolbarText();
     const name = (selector: string, label: string, visible?: { selector: string; text: string }): void => {
       const el = this.root.querySelector<HTMLElement>(selector);
       if (!el) {
@@ -276,6 +277,17 @@ export class DatumFormHostElement extends HTMLElementBase {
     }
     name("[data-pdf-layout]", text("pdfLayoutLabel"));
     name("[data-pdf]", text("downloadPdfLabel"), { selector: '[part="pdf-label"]', text: text("pdfLabel") });
+  }
+
+  /** The form texts in the form's current locale, with the page's catalog, the form's translations and the binding's pack. */
+  private toolbarText(): ReturnType<typeof createFormTextResolver> {
+    const runtime = this.runtimeRef;
+    return createFormTextResolver(
+      runtime?.state?.().locale ?? "en",
+      this.textsValue,
+      undefined,
+      { translations: runtime?.translations?.(), catalog: runtime?.translationCatalog?.(), pack: this.bindingPack() }
+    );
   }
 
   public set runtime(value: DatumFormHostRuntime | undefined) {
@@ -947,7 +959,7 @@ export class DatumFormHostElement extends HTMLElementBase {
     const layouts = hasProvider ? this.rendererEl.pdfLayouts() : [];
     const automatic = layouts.some((layout) => layout.conditional);
     select.innerHTML = [
-      ...(automatic ? [`<option value="">${escapeAttribute(PDF_AUTOMATIC_LAYOUT_LABEL)}</option>`] : []),
+      ...(automatic ? [`<option value="">${escapeAttribute(this.toolbarText()("pdfLayoutAutomatic"))}</option>`] : []),
       ...layouts.map((layout) => `<option value="${escapeAttribute(layout.id)}">${escapeAttribute(layout.label)}</option>`)
     ].join("");
     const offered = (value: string): boolean => (value === "" ? automatic : layouts.some((layout) => layout.id === value));
@@ -1092,9 +1104,6 @@ export class DatumFormHostElement extends HTMLElementBase {
     });
   }
 }
-
-/** The picker's first option once a layout has a `when`: no id is sent, and the answers choose. */
-const PDF_AUTOMATIC_LAYOUT_LABEL = "Automatic (by the answers)";
 
 function escapeAttribute(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

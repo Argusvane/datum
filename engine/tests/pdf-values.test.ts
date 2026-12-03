@@ -55,6 +55,16 @@ describe("formatPdfValue", () => {
     expect(formatPdfValue(model("date", { y: 1 }))).toEqual({ text: '{"y":1}', empty: false });
   });
 
+  it("reads text of spaces and a number that is not finite as no answer, as print and validation do", () => {
+    expect(formatPdfValue(model("text", "   "))).toEqual({ text: "", empty: true });
+    expect(formatPdfValue(model("textarea", "\n\t "))).toEqual({ text: "", empty: true });
+    expect(formatPdfValue(model("number", Number.NaN))).toEqual({ text: "", empty: true });
+    expect(formatPdfValue(model("number", Number.POSITIVE_INFINITY))).toEqual({ text: "", empty: true });
+    expect(formatPdfValue(model("text", { default: "  " }))).toMatchObject({ empty: true });
+    expect(formatPdfValue(model("number", 0))).toEqual({ text: "0", empty: false });
+    expect(formatPdfValue(model("text", " a "))).toEqual({ text: " a ", empty: false });
+  });
+
   it("prints a checkbox as yes / no in the theme's words", () => {
     expect(formatPdfValue(model("checkbox", true))).toEqual({ text: "Yes", checked: true, empty: false });
     expect(formatPdfValue(model("checkbox", undefined), { yes: "Oui", no: "Non" })).toEqual({ text: "Non", checked: false, empty: false });
