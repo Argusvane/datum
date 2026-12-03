@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { defineDataSources } from "../form-engine/data/host/data-source-set.js";
 import { StaticDataSourceProvider } from "../form-engine/data/providers/static-data-source-provider.js";
@@ -114,6 +114,15 @@ describe("host data sources in the render bridge", () => {
     expect((await resolver.resolveDataSource({ componentId: "country" }))?.items).toEqual(COUNTRIES);
     expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([{ value: "email", label: "Email" }]);
     expect(await resolver.resolveDataSource({ componentId: "answer" })).toBeUndefined();
+  });
+
+  it("with no set, answers through the runtime's own resolver without looking the component up", async () => {
+    const runtime = makeRuntime(root, registered());
+    const find = vi.fn(() => undefined);
+    const resolver = createHostDataSourceResolver(runtime, undefined, () => ({ find }));
+    expect((await resolver.resolveDataSource({ componentId: "method" }))?.items).toEqual([{ value: "email", label: "Email" }]);
+    expect(await resolver.resolveDataSource({ componentId: "answer" })).toBeUndefined();
+    expect(find).not.toHaveBeenCalled();
   });
 
   it("hands a loader the form's locale and values", async () => {

@@ -68,13 +68,17 @@ export function createHostDataSourceResolver(
     resolveDataSource: (request) => {
       const state = runtime.state();
       const asked = request.locale ?? locale;
+      // The component is looked up only when there is a set to ask: the lookup walks the tree,
+      // and a render asks once per component.
       return (
-        resolveThroughDataSourceSet(dataSources, {
-          node: tree().find(request.componentId),
-          request,
-          locale: asked ?? state.locale,
-          values: dataSources ? (runtime.formValues?.() ?? state.values) : state.values
-        }) ?? runtime.resolveDataSource(asked !== undefined ? { ...request, locale: asked } : request)
+        (dataSources
+          ? resolveThroughDataSourceSet(dataSources, {
+              node: tree().find(request.componentId),
+              request,
+              locale: asked ?? state.locale,
+              values: runtime.formValues?.() ?? state.values
+            })
+          : undefined) ?? runtime.resolveDataSource(asked !== undefined ? { ...request, locale: asked } : request)
       );
     }
   };
