@@ -40,7 +40,7 @@ const MODULE_FIELDS: Record<string, string[]> = {
 /**
  * Modules that mention the functions without being a themed host: the two that define them.
  */
-const NOT_HOSTS = ["web-component/builder-shared.ts", "web-component/studio-tokens.ts"];
+const NOT_HOSTS = ["web-component/shared/styles.ts", "web-component/studio-tokens.ts"];
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
