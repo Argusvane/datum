@@ -446,6 +446,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Journeys builder: a rule the map asked the Logic workspace to open while Logic was still loading is forgotten when
   the journeys are reseeded (`journeyConfiguration` set, another form loaded), so Logic no longer opens whatever rule
   of the new journeys sits at the old journey, step and route.
+- Builder: of two files picked one after the other, the newer one wins. File > Open drops the older pick still being
+  read or checked by the host, so it no longer asks to replace the form a second time after the newer one was opened,
+  and a file picked into an inspector's file control no longer lands over a newer pick into the same control.
 
 ## [0.1.0] - 2026-11-26
 

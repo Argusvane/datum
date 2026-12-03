@@ -16,7 +16,7 @@ import {
 } from "../../property-editor/inspector-model.js";
 import { FILE_CHOICE_NONE, FILE_CHOICE_UPLOAD } from "../builder-shared.js";
 import type { InspectorInternals } from "./inspector-shared.js";
-import { formLoad, hold } from "../../held.js";
+import { formLoad, hold, newest } from "../../held.js";
 
 export function fileErrors(panel: InspectorInternals, nodeId: string): Map<string, string> {
   panel.followController();
@@ -31,7 +31,8 @@ export function fileErrors(panel: InspectorInternals, nodeId: string): Map<strin
  * (`{ storage: "base64", name, type, size, data }`) and lands on the draft, unless it is not
  * what the field accepts — then the row says so and the draft is left alone. An ICC profile
  * field checks the bytes themselves (the `acsp` signature), since a `.icc` extension proves
- * nothing. The input is reset so the same file can be picked again after a fix.
+ * nothing. The input is reset so the same file can be picked again after a fix. A file picked
+ * into the same control after it wins: this one, still being read, is dropped.
  */
 export async function applyFileEdit(panel: InspectorInternals, nodeId: string, path: string, input: HTMLInputElement): Promise<void> {
   const file = input.files?.[0];
@@ -49,13 +50,16 @@ export async function applyFileEdit(panel: InspectorInternals, nodeId: string, p
     refuse(`"${file.name}" is not a file this property takes (${accept.join(", ")}).`);
     return;
   }
-  // Picked for this form's component: another form loaded while the file is read gets none of it.
-  const ticket = hold(formLoad(() => panel.ctrl));
+  // Picked for this form's component: another form loaded while the file is read gets none of
+  // it, and neither does a newer pick into the same control.
+  const ticket = hold(formLoad(() => panel.ctrl), newest(panel, `file\u0000${nodeId}\u0000${path}`));
   let data: string;
   try {
     data = await encodeBase64(file);
   } catch (error) {
-    refuse(`"${file.name}" could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    if (ticket()) {
+      refuse(`"${file.name}" could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
     return;
   }
   if (!ticket()) {

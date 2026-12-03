@@ -520,6 +520,39 @@ describe("<datum-form-builder> file actions", () => {
     expect(q(element, "[data-file-error-message]").textContent).toBe("");
   });
 
+  it("lets the newer of two picks win: the older one, checked more slowly, is dropped without a second prompt", async () => {
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => undefined);
+    const element = mount((el) => {
+      el.definition = sampleDefinition();
+    });
+    await ready(element);
+    const own = element.fileActions.open!;
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // The host checks the first file more slowly than the second.
+    element.fileActions = {
+      open: async (file) => {
+        if (file.name === "older.json") {
+          await slow;
+        }
+        return own(file);
+      }
+    };
+    const form = (id: string): File => new File([JSON.stringify({ id, root: EMPTY_ROOT })], `${id}.json`);
+    chooseFile(element, form("older"));
+    chooseFile(element, form("newer"));
+    await until(() => confirmOpen(element));
+    expect(q(element, "[data-file-confirm-message]").textContent).toContain('"newer.json"');
+    q<HTMLButtonElement>(element, "[data-file-confirm-ok]").click();
+    expect(element.definition.id).toBe("newer");
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(confirmOpen(element)).toBe(false);
+    expect(element.definition.id).toBe("newer");
+  });
+
   it("downloads the whole definition as JSON with a trailing newline, named after the form's id when it has no title", async () => {
     const saved = captureDownloads();
     const element = mount((el) => {

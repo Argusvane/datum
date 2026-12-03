@@ -59,13 +59,9 @@ describe("held work in the builder", () => {
    */
   const NEEDS_NO_TICKET: Record<string, string> = {
     "shell/file-actions.ts: shell.activeController.requestLeave(() => {":
-      "Save, New, Open's confirmation and Download read the host's file actions and the form live when the prompt lets them run; nothing is decided before it.",
+      "Save, New and Download read the host's file actions and the form live when the prompt lets them run; nothing is decided before it.",
     "shell/file-actions.ts: return result.then(":
       "The host's own save settling: the Saving… latch and the languages baseline it puts back belong to this save, whatever happened since.",
-    "shell/file-actions.ts: text = await readFileText(file, shell.words.text(\"shell.file.unreadable\"));":
-      "Open reads the file the author chose; the host's check, the prompt and the confirmation naming the file decide against the page as it stands after.",
-    "shell/file-actions.ts: apply = await open({ name, text });":
-      "As the read above: what the host hands back replaces whatever form is on the page, only after the confirmation naming the file.",
     "shell/inspection.ts: holdInspected(shell,":
       "holdInspected is the shell's own slot over the inspected component's prompt: a newer move replaces one waiting, and the controller's events settle it.",
     "shell/inspection.ts: holdInspected(shell, () => action.run());": "As above: the inspector's own action through the slot.",
