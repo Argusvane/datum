@@ -10,7 +10,7 @@ import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { printAnswerText } from "./answer-text.js";
-import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model.js";
+import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model-types.js";
 import { asRecord } from "../../core/util/values.js";
 import { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES } from "../core/answer-mask.js";
 
