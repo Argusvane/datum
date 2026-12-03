@@ -164,6 +164,31 @@ jobs:
         run: npx vitest run tests/process-references.test.ts
         working-directory: packages/datum
 
+  # The formatting of the sources: Prettier for the JavaScript and TypeScript (.prettierrc.json,
+  # .prettierignore). Like process-references it is not gated by `changes`: every unit's sources are
+  # formatted, so every push and pull request is checked. It installs the root's own dependencies only,
+  # and builds nothing.
+  style:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install the root's dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check the JavaScript and TypeScript formatting
+        run: npm run format:check
+
   engine:
     needs: changes
     if: needs.changes.outputs.engine == 'true'
@@ -1468,6 +1493,7 @@ jobs:
       - changes
       - secret-scan
       - process-references
+      - style
       - engine
       - packages
       - piv-agent

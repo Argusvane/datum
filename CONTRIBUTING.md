@@ -91,6 +91,7 @@ unless a directory is named, and assumes the installs above are done.
 |---|---|---|
 | `secret-scan` | no credential in the tree | `gitleaks dir . --config .gitleaks.toml --redact` |
 | `process-references` | tracked text names no records of how the code came to be | `cd packages/datum && npx vitest run --root . tests/process-references.test.ts` |
+| `style` | the JavaScript and TypeScript are formatted by Prettier | `npm run format:check` (`npm run format` rewrites the files) |
 | `engine` | architecture lint, feature matrix, agent-tools reference, typecheck, tests, integration suites, release gates | `cd engine && npm run ci && npm run test:integration && npm run gates` |
 | `feature-coverage` | the feature scenarios on both hosts, in a browser | `cd engine && node feature-coverage/selfcheck.mjs && npm run test:features` |
 | `plugin-<id>` | one plugin: typecheck, tests, bundle | `cd plugins/<id> && npm run typecheck && npm test && npm run build` |
@@ -164,6 +165,27 @@ shape of a recent ADR.
 
 Comments, docs and test titles state the logic itself, neutrally. They do not cite ADR numbers (outside Markdown
 links), review or finding ids, dates or who asked. The `process-references` job enforces it.
+
+## Code style
+
+Prettier formats every JavaScript and TypeScript file (`.prettierrc.json`): 120 columns, double quotes, semicolons,
+no trailing commas. Run `npm run format` at the root before you commit, or let your editor format on save with the
+root's Prettier; the `style` job fails on a file Prettier would change. `npm run setup` installs it with the other
+units. `.prettierignore` names the few files left as written, such as the program fixtures that hosts load as text.
+
+Prettier leaves the inside of a template literal alone (`embeddedLanguageFormatting` is off), because its whitespace
+is part of the HTML, CSS or text it makes. So markup written as a template stays as readable as it is written:
+
+- Work a value out before the template rather than inside it. A ternary inside a ternary, or a long `.map()`
+  callback in the middle of the markup, becomes a named constant above, or a small function that returns that part
+  of the markup (`tabButton(tab)`).
+- Give each piece that repeats its own function, and build the markup from those functions.
+- Write a list of style sheets or class names as an array joined once, not as one long run of `${…}`.
+- Keep an icon's SVG in the icon set rather than in a constant at the top of a panel.
+
+A test that reads source text should not depend on how a statement is wrapped: Prettier may break a long call or
+import over several lines. A `@ts-expect-error` goes on the line just above the one TypeScript reports, which for a
+wrapped import is its `} from "…"` line.
 
 ## Commits and pull requests
 

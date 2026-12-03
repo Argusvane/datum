@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Installs the JavaScript units of the repository, in dependency order, so a fresh clone can build and
-// test. There is no root install: every unit has its own package.json and lockfile, and the units that
-// import another one (`file:` dependencies) are symlinks to it, which do not install the dependency's
-// own dependencies. Each unit therefore needs its own `npm ci`, and the order below is the order in
-// which one unit is a dependency of the next.
+// test. Every unit has its own package.json and lockfile, and the units that import another one (`file:`
+// dependencies) are symlinks to it, which do not install the dependency's own dependencies. Each unit
+// therefore needs its own `npm ci`, and the order below is the order in which one unit is a dependency
+// of the next. The root (`.`) is a unit too: it holds the formatter, which no other unit imports.
 //
 //   node scripts/setup.mjs [--force] [<unit> ...]
 //
-// With no unit, every unit is installed: the engine, the packages, the plugins, the reference bindings
-// and the site. With units (folders as listed below, for example `engine packages/datum`) only those
+// With no unit, every unit is installed: the root, the engine, the packages, the plugins, the reference
+// bindings and the site. With units (folders as listed below, for example `engine packages/datum`) only those
 // are, still in dependency order; `plugins` and `bindings` stand for every folder under them. A unit whose node_modules is already newer than its lockfile is
 // skipped, so a second run, and the root `npm run ci`, costs seconds; --force runs `npm ci` again.
 //
@@ -30,12 +30,14 @@ const subfolders = (parent, root) =>
     : [];
 
 /**
- * The units in dependency order: everything imports the engine; the PDF kernel, the submissions package and
- * the conformance suite import the ones before them; the web components import all of those; the plugins
- * build from the web components; the bindings and the site import the engine and nothing built. `root` is
- * the checkout to list the plugins and bindings of (scripts/worktree.mjs passes a worktree's).
+ * The units in dependency order: the root, whose formatter imports nothing here; then everything imports
+ * the engine; the PDF kernel, the submissions package and the conformance suite import the ones before
+ * them; the web components import all of those; the plugins build from the web components; the bindings
+ * and the site import the engine and nothing built. `root` is the checkout to list the plugins and
+ * bindings of (scripts/worktree.mjs passes a worktree's).
  */
 export const units = (root = repo) => [
+  ".",
   "engine",
   "packages/quickjs-wasm-host",
   "packages/pdf-kernel",
@@ -62,7 +64,9 @@ export const isInstalled = (unit) => {
 export const npm = (unit, args, root = repo) => {
   const result = spawnSync("npm", args, { cwd: join(root, unit), stdio: "inherit" });
   if (result.error || result.status !== 0) {
-    console.error(`setup: \`npm ${args.join(" ")}\` failed in ${unit}${result.error ? `: ${result.error.message}` : ` (exit ${result.status})`}.`);
+    console.error(
+      `setup: \`npm ${args.join(" ")}\` failed in ${unit}${result.error ? `: ${result.error.message}` : ` (exit ${result.status})`}.`
+    );
     process.exit(result.status ?? 1);
   }
 };
@@ -73,7 +77,9 @@ export const main = (argv) => {
   const asked = argv
     .filter((arg) => !arg.startsWith("--"))
     .map((arg) => arg.replace(/\/+$/, ""))
-    .flatMap((arg) => (arg === "plugins" || arg === "bindings" ? all.filter((unit) => unit.startsWith(`${arg}/`)) : [arg]));
+    .flatMap((arg) =>
+      arg === "plugins" || arg === "bindings" ? all.filter((unit) => unit.startsWith(`${arg}/`)) : [arg]
+    );
   const unknown = asked.filter((unit) => !all.includes(unit));
   if (unknown.length > 0) {
     console.error(`setup: unknown unit ${unknown.join(", ")}; the units are ${all.join(", ")}.`);
