@@ -3,7 +3,8 @@
 // test. Every unit has its own package.json and lockfile, and the units that import another one (`file:`
 // dependencies) are symlinks to it, which do not install the dependency's own dependencies. Each unit
 // therefore needs its own `npm ci`, and the order below is the order in which one unit is a dependency
-// of the next. The root (`.`) is a unit too: it holds the formatter, which no other unit imports.
+// of the next. The root (`.`) is a unit too: it holds the formatter and the linter, which no other unit
+// imports.
 //
 //   node scripts/setup.mjs [--force] [<unit> ...]
 //
@@ -30,7 +31,7 @@ const subfolders = (parent, root) =>
     : [];
 
 /**
- * The units in dependency order: the root, whose formatter imports nothing here; then everything imports
+ * The units in dependency order: the root, whose tools import nothing here; then everything imports
  * the engine; the PDF kernel, the submissions package and the conformance suite import the ones before
  * them; the web components import all of those; the plugins build from the web components; the bindings
  * and the site import the engine and nothing built. `root` is the checkout to list the plugins and

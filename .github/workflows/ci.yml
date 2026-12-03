@@ -57,6 +57,8 @@ jobs:
   #                                                             site/scripts, packages/conformance-suite/binding-check
   #   offline                 offline                           scripts/offline, site/scripts, bindings, plugins,
   #                                                             packages/{datum,conformance-suite}, + pdf_kernel paths
+  #   lint                    lint                              every unit, the root's package and ESLint files, scripts/,
+  #                                                             .github/scripts, integrations/shared, the hosts' scripts
   #   piv_agent               piv-agent (4 Python)              tools/piv-agent
   #   engine                  engine                            engine, docs, plugins, packages
   #   datum                   datum, datum-tests (4 shards)     packages/datum, + pdf_kernel paths, bindings,
@@ -85,6 +87,7 @@ jobs:
       form_test: ${{ steps.areas.outputs.form_test }}
       host_scripts: ${{ steps.areas.outputs.host_scripts }}
       offline: ${{ steps.areas.outputs.offline }}
+      lint: ${{ steps.areas.outputs.lint }}
       piv_agent: ${{ steps.areas.outputs.piv_agent }}
       engine: ${{ steps.areas.outputs.engine }}
       datum: ${{ steps.areas.outputs.datum }}
@@ -213,6 +216,32 @@ jobs:
       - name: Check the Java formatting
         run: ./mvnw -B -q spotless:check
         working-directory: integrations/jvm
+
+  # ESLint over the JavaScript and TypeScript (eslint.config.mjs). The TypeScript is linted with type
+  # information, read through each unit's tsconfig, so every unit is installed first. Findings older than
+  # a rule are in eslint-suppressions.json: the run fails on a new finding, and on a suppression that no
+  # longer matches (`npm run lint:prune` drops those).
+  lint:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+
+      - name: Install every unit
+        run: node scripts/setup.mjs
+
+      - name: Lint
+        run: npm run lint
 
   engine:
     needs: changes
@@ -1523,6 +1552,7 @@ jobs:
       - secret-scan
       - process-references
       - style
+      - lint
       - engine
       - packages
       - piv-agent
