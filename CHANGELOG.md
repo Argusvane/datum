@@ -132,6 +132,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- Live form: a file field that holds one file keeps the latest pick. An earlier pick whose storage answers after it
+  no longer replaces it, and its failure is not reported once a newer pick was made.
 - Live form: a steps container that no adapter of the binding draws warns once in the console, as tabs and a data
   grid do, besides being listed by `unsupported()`.
 - PDF: an answer of spaces alone, or a number that is not finite, prints the theme's empty word, as print and Check

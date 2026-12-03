@@ -133,6 +133,8 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
   const stores = new Map<string, (files: readonly File[]) => void>();
   /** The status regions holding words to clear, with the timer that clears them. */
   const clearing = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
+  /** How many picks each form's single-file fields have taken, by instance key: the latest is the one that lands. */
+  const picks = new WeakMap<LiveContext, Map<string, number>>();
 
   /**
    * Once the draw that follows has landed, writes `words` into the field's status region. A pick
@@ -264,17 +266,30 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           return;
         }
         const taken = configuration.multiple ? list : list.slice(0, 1);
+        // A field that holds one file holds the latest pick: an earlier pick whose storage answers
+        // after it writes nothing. A field that holds several keeps every pick.
+        let counts = picks.get(live);
+        if (counts === undefined) {
+          counts = new Map();
+          picks.set(live, counts);
+        }
+        const pick = (counts.get(key) ?? 0) + 1;
+        counts.set(key, pick);
+        const latest = (): boolean => configuration.multiple || counts.get(key) === pick;
         let stored: FileAttachment[];
         try {
           stored = await Promise.all(taken.map((item) => storage.store(item, { componentId: state.componentId, valuePath: path, configuration })));
         } catch (thrown) {
-          live.error({ hook: "files", id: key, message: `Storing a file failed; the field is unchanged. ${thrown instanceof Error ? thrown.message : String(thrown)}` });
+          if (latest()) {
+            live.error({ hook: "files", id: key, message: `Storing a file failed; the field is unchanged. ${thrown instanceof Error ? thrown.message : String(thrown)}` });
+          }
           return;
         }
-        // The runtime a host swapped while a large file was being read is not this one, and a
-        // row removed meanwhile takes its answer with it: nothing to write.
+        // A form taken off the page (a host that swaps the runtime mounts the form again) or a
+        // newer pick made while this file was being stored, and a row removed meanwhile that took
+        // its answer with it: nothing to write.
         const at = target();
-        if (!live.mounted() || live.runtime !== runtime || at === undefined) {
+        if (!live.mounted() || !latest() || at === undefined) {
           return;
         }
         // What the field took when the pick was made may not hold now: a submission started, or
