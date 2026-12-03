@@ -953,7 +953,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (field.state.reveal.length > 0) {
       let changed = false;
       for (const feature of features) {
-        if (feature.reveal && call("reveal", key, () => feature.reveal?.(field.state.reveal, context)) === true) {
+        if (feature.reveal && call(`${feature.id}.reveal`, key, () => feature.reveal?.(field.state.reveal, context)) === true) {
           changed = true;
         }
       }
@@ -1042,7 +1042,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (steps.length > 0) {
       let changed = false;
       for (const feature of features) {
-        if (feature.reveal && call("reveal", componentId, () => feature.reveal?.(steps, context)) === true) {
+        if (feature.reveal && call(`${feature.id}.reveal`, componentId, () => feature.reveal?.(steps, context)) === true) {
           changed = true;
         }
       }
