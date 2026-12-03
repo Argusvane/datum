@@ -27,6 +27,7 @@ import { normalizeDataGrids } from "../form-engine/core/schema/data-grid.js";
 import { chromePartIdProblems } from "../form-engine/core/schema/form-chrome.js";
 import { PORTABLE_KERNEL_FUNCTIONS, kernelIsJourney, runInspect } from "../form-engine/validation/wasm/portable-kernel.js";
 import { WASM_ABI_VERSION, stableStringify } from "../form-engine/validation/wasm/wasm-validation-host.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 /**
  * The kernel's structural check of a definition (`core/expressions/definition-structure.ts`):
@@ -71,6 +72,8 @@ function form(content: unknown[] = [field("a")], extra: Json = {}, root: Json = 
 
 /** A definition built from JSON text, so `__proto__` and repeated keys are as a host's parser leaves them. */
 const fromText = (text: string): Json => JSON.parse(text) as Json;
+
+reportSeedOnFailure(import.meta.url);
 
 describe("a clean definition", () => {
   it("has empty structure lists, the limits in force and verdict ok", () => {
@@ -857,9 +860,9 @@ describe("parity with the engine helpers the rules mirror", () => {
     return root;
   }
 
-  it("ids: rule 14 is !isValidComponentId, rule 15 is duplicateComponentIds, over 300 generated trees", () => {
-    const next = random(7);
-    for (let round = 0; round < 300; round += 1) {
+  it(seeded(`ids: rule 14 is !isValidComponentId, rule 15 is duplicateComponentIds, over ${runsOf(300)} generated trees`), () => {
+    const next = random(seedFor(7));
+    for (let round = 0; round < runsOf(300); round += 1) {
       const root = tree(next, 3 + Math.floor(next() * 12));
       const answer = check({ id: "f", version: "1", schemaVersion: "1", root });
       const flat: ComponentNode[] = [];
@@ -878,11 +881,11 @@ describe("parity with the engine helpers the rules mirror", () => {
     }
   });
 
-  it("data keys and places: rules 19, 22 and 23 match findDataKeyProblems over 400 generated trees", () => {
-    const next = random(11);
+  it(seeded(`data keys and places: rules 19, 22 and 23 match findDataKeyProblems over ${runsOf(400)} generated trees`), () => {
+    const next = random(seedFor(11));
     let sawDuplicate = 0;
     let sawConflict = 0;
-    for (let round = 0; round < 400; round += 1) {
+    for (let round = 0; round < runsOf(400); round += 1) {
       const root = tree(next, 3 + Math.floor(next() * 12));
       // Unique valid ids isolate the data-key rules from the id rules.
       let counter = 0;
@@ -1033,15 +1036,15 @@ describe("chrome part ids: the key a part's translations live under", () => {
     expect(answer.verdict).toBe("fail");
   });
 
-  it("unique safe ids pass, and the problems found are the reader's own (chromePartIdProblems)", () => {
+  it(seeded("unique safe ids pass, and the problems found are the reader's own (chromePartIdProblems)"), () => {
     expect(check(withChrome({ header: [text("h1"), group("g", [text("g1")])], footer: [text("f1")] })).structure).toEqual([]);
-    let state = 23;
+    let state = seedFor(23);
     const next = (): number => {
       state = (state * 1664525 + 1013904223) % 4294967296;
       return state / 4294967296;
     };
     const ids = ["a", "b", "a", "", "__proto__", "prototype", undefined, 5, "c"];
-    for (let round = 0; round < 200; round += 1) {
+    for (let round = 0; round < runsOf(200); round += 1) {
       const parts = (depth: number): Json[] =>
         Array.from({ length: Math.floor(next() * 4) }, () => (depth < 3 && next() < 0.3 ? group(ids[Math.floor(next() * ids.length)], parts(depth + 1)) : text(ids[Math.floor(next() * ids.length)])));
       const chrome = { header: parts(1), footer: parts(1) };

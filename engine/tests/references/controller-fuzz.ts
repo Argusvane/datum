@@ -145,8 +145,17 @@ function designersState(open: OpenDesigners): unknown {
   ]);
 }
 
+/**
+ * What a run leaves for a caller that checks more than its digests: the form's controller as the
+ * run left it, and every error an edit threw (each is in the digests too).
+ */
+export interface ControllerFuzzProbe {
+  controller?: BuilderController;
+  errors: unknown[];
+}
+
 /** The digests of one seeded run, one per step, the starting state first; `extended` as the module says. */
-export function controllerFuzz(seed: number, steps: number, extended = false): string[] {
+export function controllerFuzz(seed: number, steps: number, extended = false, probe?: ControllerFuzzProbe): string[] {
   const definition = generatedDefinition(seed);
   const r = rng(seed * 7919 + 17);
   if (extended) {
@@ -172,6 +181,9 @@ export function controllerFuzz(seed: number, steps: number, extended = false): s
     setDefaults: (value) => value
   }));
   ctrl.setOutsideDocuments(() => documents);
+  if (probe) {
+    probe.controller = ctrl;
+  }
   const heard: unknown[] = [];
   const followPdf = (from: string, to: string, moves: readonly ValuePathMove[] | undefined): void => {
     if (held.pdf!.value === undefined) {
@@ -315,9 +327,44 @@ export function controllerFuzz(seed: number, steps: number, extended = false): s
         }
       }
     } catch (error) {
+      probe?.errors.push(error);
       heard.push({ error: error instanceof Error ? error.message : String(error) });
     }
     out.push(digest());
   }
   return out;
+}
+
+/**
+ * What fails to hold on the run of `seed` on any seed, recorded or not: a run is the same twice,
+ * an edit refuses only with a plain Error (never a TypeError or the like), and every step the
+ * history holds, undone and then redone, gives back the tree and translations the run ended on.
+ * None, when all of it holds. For fresh seeds, which no golden was recorded for.
+ */
+export function controllerFuzzProblems(seed: number, steps: number, extended: boolean): string[] {
+  const problems: string[] = [];
+  const probe: ControllerFuzzProbe = { errors: [] };
+  const digests = controllerFuzz(seed, steps, extended, probe);
+  if (JSON.stringify(controllerFuzz(seed, steps, extended)) !== JSON.stringify(digests)) {
+    problems.push("a second run of the same seed differs");
+  }
+  for (const error of probe.errors) {
+    if (!(error instanceof Error) || error.constructor !== Error) {
+      problems.push(`an edit threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`);
+    }
+  }
+  const controller = probe.controller!;
+  const end = JSON.stringify([controller.snapshot(), controller.translations() ?? null, controller.canRedo()]);
+  let undone = 0;
+  while (controller.canUndo() && undone < 10_000) {
+    controller.undo();
+    undone += 1;
+  }
+  for (let step = 0; step < undone; step += 1) {
+    controller.redo();
+  }
+  if (JSON.stringify([controller.snapshot(), controller.translations() ?? null, controller.canRedo()]) !== end) {
+    problems.push(`${undone} steps undone and redone do not give back the end of the run`);
+  }
+  return problems;
 }

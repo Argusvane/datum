@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { controllerFuzz } from "./controller-fuzz.js";
+import { FRESH_SEED, reportSeedOnFailure, runsOf, seeded, seedFor } from "../fuzz-seed.js";
+import { controllerFuzz, controllerFuzzProblems } from "./controller-fuzz.js";
 
 /**
  * The builder's renames, moves of data, removals and their follow-ups, run through the controller
@@ -13,6 +14,12 @@ import { controllerFuzz } from "./controller-fuzz.js";
  * code before the reference index gave. That code's digests are recorded in
  * `golden/controller-fuzz.json` (written by running this file with `REFERENCE_FUZZ_RECORD` set,
  * on that code, never on the code under test).
+ *
+ * The goldens fit their recorded seeds only, so with `DATUM_FUZZ_SEED` set (see `../fuzz-seed.ts`)
+ * the comparison is skipped and fresh seeds are held to what holds on any seed instead: a run is
+ * the same twice, an edit refuses only with a plain Error (never a TypeError or the like), and
+ * every step the history holds, undone and then redone, gives back the tree and translations the
+ * run ended on.
  */
 
 export const SEEDS = 150;
@@ -41,12 +48,25 @@ function matchesGolden(file: string, extended: boolean): void {
   });
 }
 
-describe("the controller's rewrites on the reference index", () => {
-  it(`match the recorded run of the code before it: ${SEEDS} seeds × ${STEPS} edits`, () => {
+reportSeedOnFailure(import.meta.url);
+
+describe(seeded("the controller's rewrites on the reference index"), () => {
+  it.skipIf(FRESH_SEED)(`match the recorded run of the code before it: ${SEEDS} seeds × ${STEPS} edits`, () => {
     matchesGolden(GOLDEN, false);
   }, 120_000);
 
-  it(`match the recorded run of the code before it with copies, languages and open designers: ${SEEDS} seeds × ${STEPS} edits`, () => {
+  it.skipIf(FRESH_SEED)(`match the recorded run of the code before it with copies, languages and open designers: ${SEEDS} seeds × ${STEPS} edits`, () => {
     matchesGolden(EXTENDED_GOLDEN, true);
   }, 180_000);
+
+  it.runIf(FRESH_SEED)(`hold their invariants on fresh seeds: ${runsOf(SEEDS)} seeds × ${STEPS} edits, plain and extended`, () => {
+    const problems: string[] = [];
+    for (let at = 0; at < runsOf(SEEDS); at += 1) {
+      const seed = seedFor(at + 1);
+      for (const extended of [false, true]) {
+        problems.push(...controllerFuzzProblems(seed, STEPS, extended).map((problem) => `controllerFuzz(${seed}, ${STEPS}, ${extended}): ${problem}`));
+      }
+    }
+    expect(problems).toEqual([]);
+  }, 600_000);
 });

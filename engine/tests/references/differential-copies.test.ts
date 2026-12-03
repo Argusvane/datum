@@ -10,7 +10,8 @@ import { treeFromJourney } from "../../form-engine/builder/journey-designer/jour
 import { validateJourneyShape, type Journey } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
-import { generatedDefinition, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
+import { generatedDefinitions, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
+import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import {
   copyOf as legacyCopyOf,
   followCopy as legacyFollowCopy,
@@ -31,7 +32,7 @@ import {
 const GENERATED = 300;
 
 function definitions(): Array<{ name: string; definition: FormDefinition }> {
-  return [...repositoryDefinitions(), ...Array.from({ length: GENERATED }, (_, seed) => ({ name: `generated #${seed}`, definition: generatedDefinition(seed + 1) }))];
+  return [...repositoryDefinitions(), ...generatedDefinitions(GENERATED)];
 }
 
 function internalsOf(controller: BuilderController): ControllerInternals {
@@ -53,7 +54,9 @@ function find(root: ComponentNode, id: string): ComponentNode | undefined {
   return undefined;
 }
 
-describe("the copies and re-seats on the reference index copy as before", () => {
+reportSeedOnFailure(import.meta.url);
+
+describe(seeded("the copies and re-seats on the reference index copy as before"), () => {
   const all = definitions();
 
   it("copyOf and repointRulePaths: a duplicate of every component of every fixture", () => {
@@ -96,7 +99,7 @@ describe("the copies and re-seats on the reference index copy as before", () => 
         }
         const tree = treeFromJourney(journey, { formIds: idsOf(definition.root) });
         // A worked-out value reads the page's own fields: now and then one of the tree's own nodes, by its id.
-        const r = rng(operations + 61);
+        const r = rng(seedFor(operations + 61));
         const own = idsOf(tree).filter((id) => /^own_/.test(id));
         for (const id of own) {
           const node = find(tree, id)!;
@@ -147,7 +150,7 @@ describe("the copies and re-seats on the reference index copy as before", () => 
       } catch {
         return;
       }
-      const r = rng(at + 41);
+      const r = rng(seedFor(at + 41));
       const done: Array<[ReturnType<typeof renameNodeCommand>, ReturnType<typeof renameNodeCommand>]> = [];
       const same = (label: string): void => {
         expect(JSON.stringify(current.getRoot()), `${name} ${label}`).toBe(JSON.stringify(legacy.getRoot()));
@@ -211,7 +214,7 @@ describe("the copies and re-seats on the reference index copy as before", () => 
     let operations = 0;
     let renamed = 0;
     all.forEach(({ name, definition }, at) => {
-      const r = rng(at + 53);
+      const r = rng(seedFor(at + 53));
       const pdf = structuredClone(definition.pdf) as { layouts?: Array<Record<string, unknown>> } | undefined;
       // Each layout's language now and then another code, or none, or not a code at all.
       for (const layout of pdf?.layouts ?? []) {

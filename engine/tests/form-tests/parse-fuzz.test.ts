@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import { kernelParseFormTests } from "../../form-engine/core/form-tests/form-test-parse.js";
 import type { FormTestParseResult } from "../../form-engine/core/form-tests/form-test-types.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "../fuzz-seed.js";
 
 // A mutation fuzz over valid scenarios: whatever the text, the parser
 // returns a well-formed result and never throws. The generator is a small LCG so a failing run
@@ -129,6 +130,8 @@ function checkShape(result: FormTestParseResult, source: string, label: string):
   }
 }
 
+reportSeedOnFailure(import.meta.url);
+
 describe("the form-test parser under mutation", () => {
   it("parses the unmutated blocks cleanly", () => {
     for (const block of VALID) {
@@ -141,9 +144,9 @@ describe("the form-test parser under mutation", () => {
     expect(all.scenarios).toHaveLength(5);
   });
 
-  it("returns a well-formed result for 2,000 seeded mutations and never throws", () => {
-    const next = lcg(20261023);
-    for (let i = 0; i < 2000; i += 1) {
+  it(seeded(`returns a well-formed result for ${runsOf(2000).toLocaleString("en")} seeded mutations and never throws`), () => {
+    const next = lcg(seedFor(20261023));
+    for (let i = 0; i < runsOf(2000); i += 1) {
       const base = VALID[i % VALID.length]!;
       const source = i % 7 === 0 ? mutate(VALID.join("\n"), next) : mutate(base, next);
       let result: FormTestParseResult | undefined;

@@ -96,6 +96,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:fuzz": "vitest run tests/references tests/feel-print.test.ts tests/flowmap-flow.test.ts tests/flowmap-layout.test.ts tests/formula.test.ts tests/form-tests/parse-fuzz.test.ts tests/portable-options.test.ts tests/portable-kernel.test.ts tests/data-grid-schema.test.ts tests/languages-roundtrip.test.ts tests/compile.test.ts tests/definition-structure.test.ts tests/journey-path.test.ts --testTimeout=900000 -t DATUM_FUZZ_SEED=",
     "lint:arch": "node ./scripts/check-architecture-boundaries.mjs",
     "check:traceability": "node ./scripts/gen-feature-matrix.mjs --check",
     "docs:agent-tools": "node ./scripts/gen-agent-tools-reference.mjs",
