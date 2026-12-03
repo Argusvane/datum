@@ -47,7 +47,7 @@ import {
   type LiveMountOptions
 } from "../live/renderer.js";
 import { hold, holds, newest, type Ticket } from "../../core/util/held.js";
-import { lazyChunk } from "../core/lazy-chunk.js";
+import { lazyChunk, type ChunkSlot } from "../core/lazy-chunk.js";
 import { printRenditionsOf } from "../../core/schema/print.js";
 import type { DatumPrintDetail, FormRendererBinding, FormRendererMode, PdfLayoutOption, PdfSignatureOptions, PrintCallOptions, PrintRenditionsOffered, RenderHostRuntime } from "./form-renderer-types.js";
 
@@ -114,10 +114,18 @@ function withoutJourneyReadings<R extends object>(runtime: R): R {
  * The PDF pipeline, loaded on the first PDF and never before: an HTML renderer that
  * produces no PDF carries none of it, and a bundler splits it into its own chunk.
  */
-const loadPdfPipeline = lazyChunk("The PDF service (datum-form-pdf-service-*.js)", () => import("../pdf/pdf-service.js"));
+const pdfPipeline: ChunkSlot<typeof import("../pdf/pdf-service.js")> = {};
+
+function loadPdfPipeline(): Promise<typeof import("../pdf/pdf-service.js")> {
+  return lazyChunk(pdfPipeline, "The PDF service (datum-form-pdf-service-*.js)", () => import("../pdf/pdf-service.js"));
+}
 
 /** The print pipeline, loaded on the first `print()` and never before, as the PDF pipeline is. */
-const loadPrintPipeline = lazyChunk("The print pipeline (datum-form-print-pipeline-*.js)", () => import("./print-pipeline.js"));
+const printPipeline: ChunkSlot<typeof import("./print-pipeline.js")> = {};
+
+function loadPrintPipeline(): Promise<typeof import("./print-pipeline.js")> {
+  return lazyChunk(printPipeline, "The print pipeline (datum-form-print-pipeline-*.js)", () => import("./print-pipeline.js"));
+}
 
 /** The Datum binding every element draws with when it names no other, and the fallback behind every other: one per page. */
 let datumBindingInstance: DatumBinding | undefined;
