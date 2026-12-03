@@ -26,7 +26,7 @@ function moduleRefs(source: string): Array<{ typeOnly: boolean; from: string }> 
 const JOURNEY_MODULES = /(^|\/)(journey-render|presentation)\.js$/;
 
 describe("the journey modules are reached through the kit only", () => {
-  for (const file of ["core/runtime-render-bridge.ts", "core/journey-render-kit.ts", "core/journey-render-kit-default.ts", "web-component/form-renderer-element.ts"]) {
+  for (const file of ["core/runtime-render-bridge.ts", "core/journey-render-kit.ts", "core/journey-render-kit-default.ts", "web-component/form-renderer-element.ts", "web-component/form-renderer-types.ts"]) {
     it(`${file} imports journey-render and presentation as types only`, () => {
       const offenders = moduleRefs(read(file)).filter((ref) => JOURNEY_MODULES.test(ref.from) && !ref.typeOnly);
       expect(offenders).toEqual([]);
@@ -55,8 +55,8 @@ describe("the journey modules are reached through the kit only", () => {
     expect(importers(/(^|\/)core\/journey-review\.js$/).filter((file) => file.startsWith("render/live/"))).toEqual(["render/live/journey-review.ts"]);
     // The real Check answers kit: the full eager kit alone (the page kit and the page module take one handed in).
     expect(importers(/(^|\/)journey-review-kit-eager\.js$/)).toEqual(["render/core/journey-render-kit-eager.ts", "render/index.ts"]);
-    // The answer-as-text module is the print model's and the list's, never the eager print theme's.
-    expect(importers(/(^|\/)field-answer\.js$/)).toEqual(["render/core/journey-review.ts", "render/print/model.ts"]);
+    // The answer-as-text module is the print model's (with the print source's beside it) and the list's, never the eager print theme's.
+    expect(importers(/(^|\/)field-answer\.js$/)).toEqual(["render/core/journey-review.ts", "render/print/model.ts", "render/print/print-source.ts"]);
   });
 
   it("the kit file imports nothing by value but types (the Noop is its only code)", () => {

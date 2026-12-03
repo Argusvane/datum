@@ -1,4 +1,4 @@
-import type { PrintField } from "./model.js";
+import type { PrintField } from "./model-types.js";
 
 // Its own module: the print themes a page imports eagerly (basicPrintTheme) read it, and the print
 // model it would otherwise sit in loads with print() (render/web-component/print-pipeline.ts).

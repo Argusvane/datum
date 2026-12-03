@@ -11,18 +11,13 @@
 import type { TextDirection } from "../../core/accessibility/accessibility-semantics.js";
 import { isRtlLocale, resolveLocalizedText } from "../../core/localization/localized-text.js";
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
-import { pdfLayoutTextAddress, pdfNodeTextAddress } from "./pdf-text-addresses.js";
+import { pdfNodeTextAddress } from "./pdf-text-addresses.js";
 import type { LocalizedText, ThemeFontFace } from "../../core/schema/contracts.js";
 import type { Expression, FormulaErrorPolicy } from "../../core/expressions/expression.js";
-import { kernelCompileDefinition, kernelFormulaPolicy } from "../../core/expressions/compile.js";
-import { kernelParseFormula } from "../../core/expressions/formula.js";
-import type { FormulaProblem } from "../../core/expressions/formula-types.js";
 import { FILE_COMPONENT_TYPE, readFileAttachments } from "../../core/schema/file-upload.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { FormState } from "../../core/state/form-state.js";
-import { kernelJsonAnswers } from "../../core/state/submittable-fold.js";
 import {
-  DEFAULT_PDF_ATTACHMENT_NAME,
   DEFAULT_PDF_ATTACHMENT_POLICY,
   PDF_BOX_COMPONENT_TYPE,
   PDF_DOCUMENT_BODY_SLOT,
@@ -40,13 +35,10 @@ import {
   PDF_TABLE_COMPONENT_TYPE,
   PDF_TEXT_COMPONENT_TYPE,
   isPdfTemplateLayout,
-  pdfFormulaSignatures,
   pdfTableRowSlotIds,
   readComponentPdfOptions,
   readPdfBoxAnchor,
   readPdfTableSpec,
-  builtinProfileOf,
-  pdfAPart,
   resolvePdfAccessibility,
   resolvePdfAttachmentPolicy,
   resolvePdfConformance,
@@ -58,13 +50,8 @@ import {
   type PdfLayoutChoice,
   type PdfLayoutDocument,
   type PdfLayoutSelection,
-  type PdfOutputIntentConfiguration,
-  type PdfTemplateLayout,
-  type ResolvedPdfConformance,
   type ResolvedPdfPageSetup
 } from "../../core/schema/pdf-layout.js";
-import { resolvePdfSignatureConfiguration } from "../../core/schema/pdf-signature-configuration.js";
-import { kernelStableStringify } from "../../validation/wasm/portable-kernel.js";
 import type { RuleEvaluationContext } from "../../rules/evaluator/evaluator.js";
 import {
   buildComponentModels,
@@ -77,17 +64,14 @@ import { readLegendMark } from "../../core/schema/legend-mark.js";
 import { configuredSlotIds } from "../core/tab-slots.js";
 import { deriveDefaultPdfLayout } from "./default-layout.js";
 import { selectPdfLayoutForValues, type PdfFormulaFunctions } from "./pdf-layout-selection.js";
-import { DEFAULT_PDF_UNKNOWN_COMPONENT_POLICY, PdfKernelError, type PdfSignatureSettings, type PdfUnknownComponentPolicy } from "./pdf-abi.js";
+import { DEFAULT_PDF_UNKNOWN_COMPONENT_POLICY, PdfKernelError, type PdfUnknownComponentPolicy } from "./pdf-abi.js";
 import type {
   PdfAnchoredBox,
-  PdfAttachment,
   PdfBlock,
   PdfBoxBlock,
   PdfDocument,
   PdfDocumentAttachment,
-  PdfDocumentConformance,
   PdfImageResource,
-  PdfOutputIntent,
   PdfTableCell,
   PdfTableRow,
   PdfTextRun,
@@ -95,7 +79,6 @@ import type {
 } from "./pdf-document.js";
 import { DEFAULT_PDF_RENDER_LIMITS, PDF_DOCUMENT_MODEL_VERSION, PDF_RENDER_LIMIT_CEILING, pdfRenderLimitsOverCeiling, resolvePdfRenderLimits, runsText, walkPdfBlocks, pdfBlocksPrint } from "./pdf-document.js";
 import { PdfAttachmentCollector, collectFormAttachments } from "./pdf-attachments.js";
-import { bytesToBase64 } from "./pdf-provider.js";
 import {
   asPdfRenderer,
   createPdfRenditionResolver,
@@ -119,8 +102,6 @@ import {
   type ResolvedPdfTheme
 } from "./pdf-theme.js";
 import { dataGridDefaultRendition } from "../../core/schema/pdf-renditions.js";
-import { normalizeDataGrids } from "../../core/schema/data-grid.js";
-import { withBaseTypes } from "../../registry/kinds.js";
 import { STEP_COMPONENT_TYPE, STEPS_COMPONENT_TYPE } from "../../core/schema/steps.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import { PdfModelIndex, formatPdfValue, isMaskedPdfAnswer, readCollectionRows, stripAnswerBidi, type PdfFormattedValue } from "./pdf-values.js";
@@ -134,6 +115,20 @@ import {
 import { evaluateTemplateExpression, pdfRegexCache, renderTemplateText, templateSegmentsToRuns } from "./template-text.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
+import { compilePdfDefinition } from "./pdf-definition-compile.js";
+import {
+  documentConformance,
+  layoutSelectionWarnings,
+  layoutText,
+  optionWarnings,
+  overPageSetting,
+  readLayoutSetting,
+  signatureSettings
+} from "./pdf-document-settings.js";
+import { printedAnswers } from "./pdf-printed-answers.js";
+
+// The formula compile point has its own module; its importers still find it here.
+export { compilePdfDefinition, type CompiledPdfDefinition } from "./pdf-definition-compile.js";
 
 export interface PdfRenderModelOptions {
   /** The layout to render, as authored. Wins over `pdf` + `layoutId`, and no condition is tried. */
@@ -202,90 +197,6 @@ export interface PdfRenderModelOptions {
   kinds?: Readonly<Record<string, string>> | undefined;
 }
 
-/** The compiled copies of what a PDF reads, with the warnings the policy asks for. */
-export interface CompiledPdfDefinition {
-  root: ComponentNode;
-  pdf: PdfConfiguration | undefined;
-  layout: PdfLayoutDocument | undefined;
-  warnings: PdfWarning[];
-}
-
-/** The component a problem sits on, from a `where` of the form `rules:<id>:<key>`. */
-function problemComponentId(problem: FormulaProblem): string | undefined {
-  const match = /^rules:(.+):[^:]+$/.exec(problem.where);
-  return match ? match[1] : undefined;
-}
-
-function problemMessage(problem: FormulaProblem): string {
-  return `${problem.where}: ${problem.message}${problem.text !== undefined ? ` (in "${problem.text}")` : ""}`;
-}
-
-/**
- * The one compile point for a PDF (formulas): the form tree, the `pdf` block and a
- * layout handed over are compiled into copies whose formula strings are trees, through the
- * same parser the sandbox runs, with the plugin functions' names beside the built-ins. The
- * author's objects are never changed. The policy then applies: `fail` (the default, over
- * the form's `configuration.formulaErrors`) throws `PdfKernelError` with the `formula_invalid`
- * code; `warn`, the explicit opt-in, reports `formula.invalid` once per problem. A rule the parser
- * rejected, or one written as a tree, is absent from the copies under every policy. With
- * `recompile` the form tree and the `pdf` block are a compiled copy already (a runtime's, the
- * program's), whose trees pass through; the layout handed over is always read as authored.
- */
-export function compilePdfDefinition(
-  root: ComponentNode,
-  pdf: PdfConfiguration | undefined,
-  layout: PdfLayoutDocument | undefined,
-  options: {
-    formulaErrors?: FormulaErrorPolicy | undefined;
-    functions?: PdfFormulaFunctions | undefined;
-    /** `"allow"` lets a literal `matches` pattern of a catastrophic shape compile; default `"refuse"`. */
-    riskyPatterns?: "refuse" | "allow" | undefined;
-    /** The definition's `kinds` map: a component of a type it names is read as its base engine type. */
-    kinds?: Readonly<Record<string, string>> | undefined;
-    /** The form tree and the `pdf` block are a compiled copy: a tree in them is a compiled rule, not an authored one. */
-    recompile?: boolean | undefined;
-  } = {}
-): CompiledPdfDefinition {
-  const signatures = pdfFormulaSignatures(options.functions ? Object.keys(options.functions) : undefined);
-  // A data grid written as columns is rewritten into children and a collection binding before
-  // anything reads the tree: this is the one compile point both a browser host and
-  // the server's program come through, so the PDF sees the shape the kernel and the form do.
-  root = normalizeDataGrids(root);
-  // A plugin's or a binding's type the definition's `kinds` map names is read as its base from
-  // here on: every rendition, value format and unknown-component check below switches on types,
-  // and prints a `gcds-date` as the date it is. A tree the map renames nothing in is kept as is.
-  root = withBaseTypes(root, options.kinds);
-  const compiled = kernelCompileDefinition(root, undefined, pdf, kernelParseFormula, signatures, options.riskyPatterns, options.recompile === true);
-  const problems = [...compiled.problems];
-  let compiledLayout = layout;
-  if (layout) {
-    const one = kernelCompileDefinition(root, undefined, { layouts: [layout] }, kernelParseFormula, signatures, options.riskyPatterns);
-    compiledLayout = (one.definition.pdf as { layouts: PdfLayoutDocument[] }).layouts[0];
-    problems.push(...one.problems.filter((problem) => !problem.where.startsWith("rules:")));
-  }
-  const policy = kernelFormulaPolicy(root.configuration, options.formulaErrors);
-  if (problems.length > 0 && policy === "fail") {
-    const first = problems[0]!;
-    throw new PdfKernelError(
-      "formula_invalid",
-      `${problems.length === 1 ? "A formula" : `${problems.length} formulas`} could not be read${problems.length === 1 ? "" : "; the first"}: ${problemMessage(first)}`
-    );
-  }
-  const warnings: PdfWarning[] =
-    policy === "warn"
-      ? problems.map((problem) => {
-          const componentId = problemComponentId(problem);
-          return { code: "formula.invalid", message: problemMessage(problem), ...(componentId !== undefined ? { componentId } : {}) };
-        })
-      : [];
-  return {
-    root: compiled.definition.root,
-    pdf: compiled.definition.pdf as PdfConfiguration | undefined,
-    layout: compiledLayout,
-    warnings
-  };
-}
-
 export interface PdfRenderModel {
   mode: "pdf";
   layoutId: string;
@@ -321,15 +232,6 @@ function readConfig(node: ComponentNode): Record<string, unknown> {
 /** A text a layout authors: a string in the form's default language. */
 function readText(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-/**
- * A layout's text in `locale`, from the `pdf › <layoutId> › <path>` entry of the form's map or
- * the host's catalog, else the authored string. The path is built from the layout's own ids and
- * property names (see pdf-text-addresses.ts); never an index.
- */
-function layoutText(authored: string | undefined, layoutId: string, propertyPath: string, locale: string, sources: TextSources): string | undefined {
-  return authored === undefined ? undefined : resolveText(authored, pdfLayoutTextAddress(layoutId, propertyPath), locale, sources);
 }
 
 function readNumber(value: unknown, fallback: number, min = 0): number {
@@ -1338,264 +1240,6 @@ class LayoutRenderer {
       }
     ];
   }
-}
-
-/**
- * A page setting over another, field by field: what `over` sets wins, the rest is `under`'s, and
- * the margins merge side by side. Either may be absent or not a record (then the other stands).
- */
-function overPageSetting(over: unknown, under: unknown): unknown {
-  if (!isRecord(over)) {
-    return under;
-  }
-  if (!isRecord(under)) {
-    return over;
-  }
-  const merged: Record<string, unknown> = { ...under };
-  for (const [key, value] of Object.entries(over)) {
-    if (value !== undefined) {
-      merged[key] = value;
-    }
-  }
-  if (isRecord(over.margins) && isRecord(under.margins)) {
-    const margins: Record<string, unknown> = { ...under.margins };
-    for (const [side, value] of Object.entries(over.margins)) {
-      if (value !== undefined) {
-        margins[side] = value;
-      }
-    }
-    merged.margins = margins;
-  }
-  return merged;
-}
-
-function readLayoutSetting<T>(layout: PdfGeneratedLayout, key: "page" | "accessibility" | "conformance" | "attachments" | "signature" | "limits" | "renditionDefaults" | "theme" | "name"): T | undefined {
-  const own = (layout as unknown as Record<string, unknown>)[key];
-  if (own !== undefined) {
-    return own as T;
-  }
-  const root = isRecord(layout.root.configuration) ? layout.root.configuration : {};
-  return root[key] as T | undefined;
-}
-
-/**
- * The layout's signature settings as the kernel takes them: the tolerant read,
- * the reason in the document's locale. `undefined` when the layout says nothing.
- */
-function signatureSettings(
-  setting: unknown,
-  layoutId: string,
-  locale: string,
-  sources: TextSources,
-  knownFields: readonly string[] | undefined,
-  warnings: PdfWarning[]
-): PdfSignatureSettings | undefined {
-  const configuration = resolvePdfSignatureConfiguration(setting);
-  if (!configuration) {
-    return undefined;
-  }
-  const { reason, ...rest } = configuration;
-  const resolvedReason = layoutText(reason, layoutId, "signature.reason", locale, sources);
-  if (configuration.field !== undefined && knownFields !== undefined && !knownFields.includes(configuration.field)) {
-    warnings.push({
-      code: "signature.fieldMissing",
-      message: `The layout signs into the field "${configuration.field}", but no pdf-signature block in it is named so; a new field will be made instead.`
-    });
-  }
-  return { ...rest, ...(resolvedReason !== undefined && resolvedReason !== "" ? { reason: resolvedReason } : {}) };
-}
-
-/** The output intent as the kernel takes it: an inline profile resolved to bytes here, any other left for the host. */
-function outputIntentFor(configuration: PdfOutputIntentConfiguration): PdfOutputIntent {
-  const source = configuration.profile;
-  // A built-in profile brings its own names as a set (the kernel has the bytes), unless the
-  // layout names the condition itself; an uploaded one is named after its file.
-  const builtin = configuration.identifier === undefined ? builtinProfileOf(source) : undefined;
-  const identifier = configuration.identifier ?? builtin?.identifier ?? source.name.replace(/\.[^.]+$/, "");
-  const registry = configuration.registry ?? builtin?.registry;
-  return {
-    profile: source.storage === "base64" && typeof source.data === "string" ? { data: source.data } : { source },
-    identifier,
-    info: configuration.info ?? builtin?.info ?? identifier,
-    ...(registry ? { registry } : {})
-  };
-}
-
-/**
- * The archival profile a layout asks for: the layout's own `conformance`, else the
- * theme's level and output condition — each tier on its own, so a layout may set the level
- * and inherit the theme's profile. `undefined` when neither asks for PDF/A.
- */
-function resolveConformanceFor(
-  setting: unknown,
-  theme: ResolvedPdfTheme,
-  warnings: PdfWarning[]
-): { resolved: ResolvedPdfConformance; conformance: PdfDocumentConformance } | undefined {
-  const declared = resolvePdfConformance(setting);
-  const pdfa = declared?.pdfa ?? theme.pdfa;
-  if (!pdfa) {
-    return undefined;
-  }
-  const resolved: ResolvedPdfConformance = declared ?? { pdfa, attachData: false, attachment: { name: DEFAULT_PDF_ATTACHMENT_NAME } };
-  const outputIntent = declared?.outputIntent ?? theme.outputIntent;
-  if (isRecord(setting) && setting.attachData === true && pdfAPart(pdfa) !== 3) {
-    warnings.push({
-      code: "pdfa.attachments",
-      message: `The submission data is only embedded under PDF/A-3; the layout asks for PDF/A-${pdfa}, so nothing was attached.`
-    });
-  }
-  return {
-    resolved,
-    conformance: { pdfa, ...(outputIntent ? { outputIntent: outputIntentFor(outputIntent) } : {}) }
-  };
-}
-
-/** The submission values as an associated file: stable-key JSON, so the same answers give the same bytes on every host. */
-function submissionAttachment(
-  root: ComponentNode,
-  layoutId: string,
-  locale: string,
-  values: Record<string, unknown>,
-  attachment: ResolvedPdfConformance["attachment"],
-  sources: TextSources,
-  fallbackDescription: LocalizedText | undefined
-): PdfAttachment {
-  const json = kernelStableStringify({ form: root.id, layout: layoutId, locale, values });
-  return {
-    name: attachment.name,
-    mimeType: "application/json",
-    // The layout's own description is a string translated under the layout; the theme's fallback is host data.
-    description:
-      layoutText(attachment.description, layoutId, "conformance.attachment.description", locale, sources) ??
-      resolveLocalizedText(fallbackDescription, locale) ??
-      "Submission data",
-    relationship: "Data",
-    data: bytesToBase64(new TextEncoder().encode(json))
-  };
-}
-
-/** A layout's conformance with the submission attached when it asks for that. */
-function documentConformance(
-  layout: PdfGeneratedLayout | PdfTemplateLayout,
-  setting: unknown,
-  theme: ResolvedPdfTheme,
-  root: ComponentNode,
-  locale: string,
-  values: Record<string, unknown>,
-  sources: TextSources,
-  warnings: PdfWarning[]
-): PdfDocumentConformance | undefined {
-  const found = resolveConformanceFor(setting, theme, warnings);
-  if (!found) {
-    return undefined;
-  }
-  if (!found.resolved.attachData) {
-    return found.conformance;
-  }
-  return {
-    ...found.conformance,
-    attachments: [submissionAttachment(root, layout.id, locale, values, found.resolved.attachment, sources, theme.texts.attachmentDescription)]
-  };
-}
-
-/**
- * What the choice of layout has to say: an id asked for that names no usable layout
- * (the form lacks it, or has it but cannot render it), and each condition that could not be
- * evaluated — counted as not holding, so the next layout, the default or the first printed.
- */
-function layoutSelectionWarnings(selection: PdfLayoutSelection, layoutId: string | undefined): PdfWarning[] {
-  const warnings: PdfWarning[] = [];
-  if (!selection.layout && layoutId !== undefined) {
-    warnings.push({ code: "layout.notFound", message: `The form has no usable PDF layout "${layoutId}"; a layout derived from the form was used.` });
-  }
-  for (const failure of selection.failed) {
-    warnings.push(
-      failure.reason === "invalid"
-        ? { code: "layout.conditionInvalid", message: `The condition of PDF layout "${failure.layoutId}" is not one the evaluator can run; it counted as not holding.` }
-        : { code: "layout.conditionFailed", message: `The condition of PDF layout "${failure.layoutId}" could not be evaluated (${failure.message ?? "unknown error"}); it counted as not holding.` }
-    );
-  }
-  return warnings;
-}
-
-/**
- * A component whose option source failed (or had not answered) when the PDF was built prints
- * with no options to list: a checklist shows none of them, and a picked answer reads as its
- * stored value rather than its label. `options.unavailable` says so, once per component the PDF
- * does not leave out.
- */
-function optionWarnings(components: readonly RenderComponentModel[]): PdfWarning[] {
-  const warnings: PdfWarning[] = [];
-  for (const model of components) {
-    const status = model.optionState.status;
-    if ((status !== "error" && status !== "loading") || readComponentPdfOptions(model.node.configuration).exclude) {
-      continue;
-    }
-    const source = model.optionState.sourceId !== undefined ? ` "${model.optionState.sourceId}"` : "";
-    const why =
-      status === "loading"
-        ? "had not answered"
-        : `failed${model.optionState.error !== undefined && model.optionState.error !== "" ? ` (${model.optionState.error})` : ""}`;
-    warnings.push({
-      code: "options.unavailable",
-      message: `The option source${source} of "${model.id}" ${why}; the PDF lists none of its options, and its answer prints as stored.`,
-      componentId: model.id
-    });
-  }
-  return warnings;
-}
-
-/**
- * The answers as printed: each read as the envelope's JSON carries it (`kernelJsonAnswers`), and
- * every collection holding a drawn row with no answer yet (its keys hold `undefined`, which JSON
- * leaves out) given its rows whole at its path too, `{}` for that row, so the row is
- * printed as the server's PDF of the same submission prints it — which reads the rows posted
- * whole — rather than collapsing into the next. A form whose rows all hold an answer, or that has
- * no collection, prints from the answers unchanged.
- */
-function printedAnswers(root: ComponentNode, values: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...kernelJsonAnswers(values) };
-  const paths = new Set<string>();
-  const visit = (node: ComponentNode): void => {
-    for (const group of Object.values(node.children ?? {})) {
-      for (const child of group) {
-        const path = collectionPathOf(child);
-        if (path !== undefined) {
-          paths.add(path);
-        }
-        visit(child);
-      }
-    }
-  };
-  visit(root);
-  for (const path of paths) {
-    if (Object.prototype.hasOwnProperty.call(out, path)) {
-      continue;
-    }
-    const prefix = `${path}[`;
-    const rows = new Map<number, Record<string, unknown>>();
-    for (const key of Object.keys(values)) {
-      if (!key.startsWith(prefix)) {
-        continue;
-      }
-      const close = key.indexOf("]", prefix.length);
-      const digits = close > prefix.length ? key.slice(prefix.length, close) : "";
-      if (!/^\d+$/.test(digits) || key.charAt(close + 1) !== "." || close + 2 >= key.length) {
-        continue;
-      }
-      const index = Number(digits);
-      const row = rows.get(index) ?? {};
-      rows.set(index, row);
-      if (Object.prototype.hasOwnProperty.call(out, key)) {
-        row[key.slice(close + 2)] = out[key];
-      }
-    }
-    const ordered = [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row);
-    if (ordered.some((row) => Object.keys(row).length === 0)) {
-      out[path] = ordered;
-    }
-  }
-  return out;
 }
 
 export async function buildPdfRenderModel(
