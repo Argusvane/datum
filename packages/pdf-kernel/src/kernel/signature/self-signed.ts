@@ -9,7 +9,9 @@
  */
 import { sha256 } from "@argusvane/datum-engine";
 
-import { OID, TAG, boolean, children, concat, explicit, integer, octetString, oid, read, sequence, setOf, tlv, time, utf8String } from "./der.js";
+import { ecdsaToP1363 } from "./cms.js";
+import { OID, TAG, boolean, children, concat, content, explicit, integer, octetString, oid, raw, read, readOid, sequence, setOf, tlv, time, utf8String } from "./der.js";
+import { parseCertificate } from "./x509.js";
 
 export interface SelfSignedCertificateSubject {
   commonName: string;
@@ -149,4 +151,41 @@ export async function mintSelfSignedCertificate(options: MintSelfSignedCertifica
   );
   const signature = ecdsaSignatureToDer(await options.sign(tbs));
   return sequence(tbs, signatureAlgorithm, bitString(signature));
+}
+
+/**
+ * Whether `der` is a sound self-signed certificate of the kind {@link mintSelfSignedCertificate}
+ * writes: one Certificate and nothing after it, ECDSA-with-SHA256 over a P-256 key, issuer =
+ * subject, its signature value exactly a DER `SEQUENCE { INTEGER, INTEGER }` (the strict reading
+ * {@link ecdsaSignatureToDer} applies, so a bare `r‖s` never passes), and that signature verifying
+ * over its TBSCertificate under its own key through `subtle`. `false` for anything else, bytes that
+ * do not parse among them. A certificate minted before `r‖s` was always read as `r‖s` fails here.
+ */
+export async function verifySelfSignedCertificate(der: Uint8Array, subtle: SubtleCrypto): Promise<boolean> {
+  try {
+    const certificate = read(der, 0);
+    const [tbs, algorithm, value] = children(der, certificate, 0);
+    if (certificate.tag !== TAG.sequence || certificate.end !== der.length || !tbs || !algorithm || value?.tag !== TAG.bitString) {
+      return false;
+    }
+    const [algorithmOid] = children(der, algorithm, 1);
+    const bits = content(der, value);
+    const signature = bits.subarray(1);
+    const parsed = parseCertificate(der);
+    if (
+      !algorithmOid ||
+      readOid(der, algorithmOid) !== OID.ecdsaWithSHA256 ||
+      bits[0] !== 0 ||
+      RAW_ECDSA_LENGTHS.has(signature.length) ||
+      !isDerEcdsaSignature(signature) ||
+      !parsed.selfSigned ||
+      parsed.curve !== OID.prime256v1
+    ) {
+      return false;
+    }
+    const key = await subtle.importKey("spki", parsed.spki as BufferSource, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, ecdsaToP1363(signature, 32) as BufferSource, raw(der, tbs) as BufferSource);
+  } catch {
+    return false;
+  }
 }

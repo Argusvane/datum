@@ -425,6 +425,10 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   opts in to both `hiddenRequiredBehavior: "required"` and `hiddenValidationBehavior: "validate"`. A hidden field
   with neither, or with `hiddenRequiredBehavior: "required"` alone, is no longer reported as required. Shown fields,
   and `isRequired`, are unchanged.
+- Submissions server: a signing certificate stored before the PDF kernel's r‖s fix, whose signature value is a bare
+  r‖s that never verifies, is no longer kept. `createServerKeys` checks the stored certificate when it first reads it
+  (`verifySelfSignedCertificate`, new in the PDF kernel: strict DER, then the signature under its own key) and, when it
+  fails, mints a new key and certificate in its place and logs a warning saying why.
 
 ## [0.1.0] - 2026-11-26
 
