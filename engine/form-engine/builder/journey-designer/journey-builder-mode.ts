@@ -1080,11 +1080,13 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   }
 
   private async createDesigner(): Promise<void> {
+    // Said only while the mode is in use: a host that disposed of it meanwhile hears nothing.
+    const ticket = hold(holds(() => !this.disposed));
     let module: JourneyDesignerModule;
     try {
       module = await loadJourneyDesigner();
     } catch (error) {
-      this.options.onError?.("The Journeys designer could not load", error);
+      whileHeld(ticket, () => this.options.onError?.("The Journeys designer could not load", error))();
       throw error;
     }
     if (!this.designer) {
