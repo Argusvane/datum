@@ -106,6 +106,7 @@ import {
 import { errorFieldOf } from "./error-target.js";
 import { installReadOnlyGuard, markReadOnly } from "./guards.js";
 import { html, ifDefined, nothing, render, repeat, type TemplateResult } from "./lit.js";
+import { messageOf } from "../core/thrown.js";
 
 // ── What the renderer needs of the runtime ─────────────────────────────────────────────────
 
@@ -611,10 +612,6 @@ function adapterIdOf(adapter: object): number {
     adapterIds.set(adapter, id);
   }
   return id;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {

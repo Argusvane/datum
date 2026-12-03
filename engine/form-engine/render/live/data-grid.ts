@@ -35,6 +35,7 @@ import type { PresentationGrid, PresentationGridRow } from "../core/presentation
 import { html, repeat, type TemplateResult } from "./lit.js";
 import type { DrawContext, DrawnField, LiveContext, LiveFeature, LiveRuntime } from "./mount.js";
 import { isRecord } from "../../core/util/values.js";
+import { messageOf } from "../core/thrown.js";
 
 const OWNER = "data-grid";
 
@@ -76,8 +77,6 @@ interface GridMemory {
 function memoryOf(live: LiveContext): GridMemory {
   return live.memory<GridMemory>(OWNER, () => ({ rows: new Map(), tableCells: new Map(), pending: undefined }));
 }
-
-const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown));
 
 function isDisabled(element: HTMLElement): boolean {
   return (element as HTMLButtonElement).disabled === true || element.getAttribute("aria-disabled") === "true";

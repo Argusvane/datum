@@ -35,6 +35,7 @@
  */
 import { ASSETS_TRUSTED_TYPES_POLICY } from "./assets-policy.js";
 import type { AssetSource, LiveAssets, ScriptSource } from "./contract.js";
+import { messageOf } from "../core/thrown.js";
 
 // ── Errors ─────────────────────────────────────────────────────────────────────────────────
 
@@ -57,10 +58,6 @@ function checkedIntegrity(integrity: string | undefined, what: string, address: 
     throw new AssetLoadError(`${what} ${address} names integrity "${integrity}", which is not a sha256, sha384 or sha512 digest.`, address);
   }
   return integrity;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function absolute(url: string, base: string): string {

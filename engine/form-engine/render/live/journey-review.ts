@@ -22,6 +22,7 @@ import type { RenderOutput } from "../core/render-orchestrator.js";
 import type { LiveBinding, ReviewCardState, ReviewItemState, ReviewLinkState, ReviewRowState, ReviewState, View } from "./contract.js";
 import { html, nothing, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveContext, LiveRuntime } from "./mount.js";
+import { messageOf } from "../core/thrown.js";
 
 const OWNER = "journey-review";
 
@@ -41,8 +42,6 @@ interface ReviewMemory {
 function memoryOf(live: LiveContext): ReviewMemory {
   return live.memory<ReviewMemory>(OWNER, () => ({ returning: undefined, sheet: undefined }));
 }
-
-const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown));
 
 /** The id of a page's heading (`journey-page.ts` `pageHeadingId`): where a link to a step points. */
 const headingIdOf = (pageId: string): string => `${pageId}__page-heading`;

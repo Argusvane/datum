@@ -39,6 +39,7 @@ import { html, nothing, type TemplateResult } from "./lit.js";
 import type { DrawContext, FormRegion, LiveContext, LiveRuntime } from "./mount.js";
 import type { SummaryTargetFeature } from "./summary.js";
 import type { ErrorSummaryEntry } from "../core/error-summary.js";
+import { messageOf } from "../core/thrown.js";
 
 const OWNER = "journey-page";
 
@@ -85,8 +86,6 @@ interface PageMemory {
 function memoryOf(live: LiveContext): PageMemory {
   return live.memory<PageMemory>(OWNER, () => ({ queued: undefined, quiet: false, generation: 0, running: false, redirected: false }));
 }
-
-const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown));
 
 /** The id of a page's heading: what focus goes to after a page change. */
 export const pageHeadingId = (pageId: string): string => `${pageId}__page-heading`;

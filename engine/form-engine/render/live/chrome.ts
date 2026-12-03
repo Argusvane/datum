@@ -51,6 +51,7 @@ import type { ChromeAdapter, ChromeState, GroupAdapter, LanguageSwitcherState, V
 import { frameClassName, isKnownFrame } from "./datum/frames.js";
 import { html, ifDefined, live, nothing, unsafeHTML, type TemplateResult } from "./lit.js";
 import type { DrawContext, FormDecor, FormRegion, LiveContext, LiveFeature } from "./mount.js";
+import { messageOf } from "../core/thrown.js";
 
 /** What the host gives the feature; each is read at every draw, so a later change shows on the next one. */
 export interface ChromeFeatureOptions {
@@ -362,7 +363,7 @@ export function chromeFeature(options: ChromeFeatureOptions = {}): LiveFeature {
       live.emit(LOCALE_APPLIED_EVENT, { locale: code });
       return true;
     } catch (thrown) {
-      live.emit(LOCALE_REJECTED_EVENT, { locale: code, message: thrown instanceof Error ? thrown.message : String(thrown) });
+      live.emit(LOCALE_REJECTED_EVENT, { locale: code, message: messageOf(thrown) });
       // A select shows the pick; the draw puts it back to the locale the form is still in.
       live.redraw();
       return false;
