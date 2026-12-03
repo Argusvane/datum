@@ -10,6 +10,7 @@
 import { html, ifDefined, nothing, type TemplateResult } from "../lit.js";
 import type { GridState, GroupState, View } from "../contract.js";
 import { drawPart, type DatumParts } from "./parts.js";
+import { headingElement } from "../heading.js";
 
 // ── Controls ───────────────────────────────────────────────────────────────────────────────
 
@@ -103,29 +104,9 @@ export function containerErrorView(s: GridState, inlineErrors: "alert" | "plain"
 
 // ── Headings and classes ───────────────────────────────────────────────────────────────────
 
-/** The heading level clamped to what HTML has: a form nested deep still gets a real heading. */
-export function headingLevel(level: number): 1 | 2 | 3 | 4 | 5 | 6 {
-  return Math.min(6, Math.max(1, Math.round(level))) as 1 | 2 | 3 | 4 | 5 | 6;
-}
-
 /** A heading element of `level`; `focusable` makes it `tabindex="-1"`, a target for the renderer's focus. */
 export function heading(level: number, attributes: { id?: string | undefined; className: string; focusable?: boolean }, content: View | string): TemplateResult {
-  const id = ifDefined(attributes.id);
-  const tabindex = attributes.focusable ? "-1" : nothing;
-  switch (headingLevel(level)) {
-    case 1:
-      return html`<h1 id=${id} class=${attributes.className} tabindex=${tabindex}>${content}</h1>`;
-    case 2:
-      return html`<h2 id=${id} class=${attributes.className} tabindex=${tabindex}>${content}</h2>`;
-    case 3:
-      return html`<h3 id=${id} class=${attributes.className} tabindex=${tabindex}>${content}</h3>`;
-    case 4:
-      return html`<h4 id=${id} class=${attributes.className} tabindex=${tabindex}>${content}</h4>`;
-    case 5:
-      return html`<h5 id=${id} class=${attributes.className} tabindex=${tabindex}>${content}</h5>`;
-    default:
-      return html`<h6 id=${id} class=${attributes.className} tabindex=${tabindex}>${content}</h6>`;
-  }
+  return headingElement(level, attributes, content);
 }
 
 /** A class list from names, skipping empty ones: the leaf kit's one helper. */

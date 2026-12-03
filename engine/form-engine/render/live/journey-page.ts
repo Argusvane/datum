@@ -40,6 +40,7 @@ import type { DrawContext, FormRegion, LiveContext, LiveRuntime } from "./mount.
 import type { SummaryTargetFeature } from "./summary.js";
 import type { ErrorSummaryEntry } from "../core/error-summary.js";
 import { messageOf } from "../core/thrown.js";
+import { headingLevelOf as levelOf } from "./heading.js";
 
 const OWNER = "journey-page";
 
@@ -230,7 +231,7 @@ const IMPLICIT_SUBMIT_TYPES = new Set(["text", "search", "tel", "url", "email", 
 
 /** The host's heading level as a whole level HTML has (1 to 6); 1 for none or one that is no number. */
 function headingLevelOf(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.min(6, Math.max(1, Math.round(value))) : 1;
+  return typeof value === "number" ? levelOf(value, 1) : 1;
 }
 
 function pageState(draw: DrawContext, page: PresentationPage): PageState | undefined {

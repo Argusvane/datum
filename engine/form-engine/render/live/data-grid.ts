@@ -28,7 +28,8 @@
  * cell error no row owns goes there. `defaultGridAdapter` is the look Datum draws when neither the
  * binding nor the Datum binding has a grid adapter.
  */
-import { gridLayoutFor, usedContainerCapabilities, type GridAdapter, type GridColumn, type GridRow, type GridState } from "./contract.js";
+import { gridLayoutFor, type GridAdapter, type GridColumn, type GridRow, type GridState } from "./contract.js";
+import { drawContainer } from "./container-draw.js";
 import { componentTextOf } from "./component-text.js";
 import { datumGridAdapter } from "./datum/grid.js";
 import type { PresentationGrid, PresentationGridRow } from "../core/presentation-tree.js";
@@ -208,30 +209,11 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
     });
   }
 
-  let adapter: GridAdapter = resolved?.adapter ?? defaultGridAdapter;
-  let from: "binding" | "binding-base" | "datum" | "datum-base" | "renderer" = resolved?.from ?? "renderer";
-  let via = resolved?.via ?? node.type;
-  if (resolved === undefined || resolved.from === "datum" || resolved.from === "datum-base") {
-    live.report(`${node.id}: component "${node.type}"`);
-    live.warnOnce(`type:${node.type}`, `No adapter of this binding draws "${node.type}" (component "${node.id}"): Datum's draws it.`);
-  }
-  let drawn = live.call("template", node.key, () => adapter.template(state));
-  if (drawn === undefined && adapter !== defaultGridAdapter) {
-    // The binding's template threw: Datum's draws the container, never nothing.
-    adapter = defaultGridAdapter;
-    from = "renderer";
-    via = node.type;
-    drawn = live.call("template", node.key, () => adapter.template(state));
-  }
-  live.recordAdapter(node.id, { from, via, ...(adapter.name !== undefined ? { name: adapter.name } : {}) });
-  live.reportCapabilities(node.id, adapter, usedContainerCapabilities("collection", state));
-
-  let inner: TemplateResult = drawn ?? html`${rows.map((row) => row.cells.map((cell) => cell.content))}`;
-  const canvas = live.options.canvasHooks?.renderContainer;
-  if (canvas) {
-    const base = inner;
-    inner = live.call("renderContainer", node.key, () => canvas({ model: node.model, kind: "grid", label: node.legend, slots: new Map() }, base)) ?? base;
-  }
+  const { from, inner } = drawContainer(live, node, resolved, defaultGridAdapter, state, "collection", () => html`${rows.map((row) => row.cells.map((cell) => cell.content))}`, {
+    kind: "grid",
+    label: node.legend,
+    slots: () => new Map()
+  });
   // Datum's look (its adapter, or the renderer's own default, which is Datum's) inside another binding is tinted by its tokens.
   return draw.container(node, node.base, inner, undefined, from !== "binding" && from !== "binding-base");
 }

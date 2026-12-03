@@ -32,7 +32,8 @@ import type { ComponentPath } from "../../core/schema/types.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
 import { stepStatus } from "../../core/schema/steps.js";
 import type { PresentationReveal, PresentationStep, PresentationSteps } from "../core/presentation-tree.js";
-import { usedContainerCapabilities, type StepsAdapter, type StepsState, type StepState } from "./contract.js";
+import type { StepsAdapter, StepsState, StepState } from "./contract.js";
+import { drawContainer } from "./container-draw.js";
 import { componentTextOf } from "./component-text.js";
 import { datumStepsAdapter } from "./datum/steps.js";
 import { html, nothing, repeat, type TemplateResult } from "./lit.js";
@@ -333,30 +334,11 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
   };
 
   const resolved = live.resolve<StepsAdapter>("steps", node.type, "steps", state);
-  let adapter: StepsAdapter = resolved?.adapter ?? defaultStepsAdapter;
-  let from: "binding" | "binding-base" | "datum" | "datum-base" | "renderer" = resolved?.from ?? "renderer";
-  let via = resolved?.via ?? node.type;
-  if (resolved === undefined || resolved.from === "datum" || resolved.from === "datum-base") {
-    live.report(`${node.id}: component "${node.type}"`);
-    live.warnOnce(`type:${node.type}`, `No adapter of this binding draws "${node.type}" (component "${node.id}"): Datum's draws it.`);
-  }
-  let drawn = live.call("template", node.key, () => adapter.template(state));
-  if (drawn === undefined && adapter !== defaultStepsAdapter) {
-    // The binding's template threw: Datum's draws the container, never nothing.
-    adapter = defaultStepsAdapter;
-    from = "renderer";
-    via = node.type;
-    drawn = live.call("template", node.key, () => adapter.template(state));
-  }
-  live.recordAdapter(node.id, { from, via, ...(adapter.name !== undefined ? { name: adapter.name } : {}) });
-  live.reportCapabilities(node.id, adapter, usedContainerCapabilities("group", state));
-
-  let inner: TemplateResult = drawn ?? html`${steps.map((step) => (step.shown ? step.content : nothing))}${state.others}`;
-  const canvas = live.options.canvasHooks?.renderContainer;
-  if (canvas) {
-    const base = inner;
-    inner = live.call("renderContainer", node.key, () => canvas({ model: node.model, kind: "steps", label: undefined, slots: new Map(steps.map((step) => [step.id, step.content])) }, base)) ?? base;
-  }
+  const { from, inner } = drawContainer(live, node, resolved, defaultStepsAdapter, state, "group", () => html`${steps.map((step) => (step.shown ? step.content : nothing))}${state.others}`, {
+    kind: "steps",
+    label: undefined,
+    slots: () => new Map(steps.map((step) => [step.id, step.content]))
+  });
   // Datum's look (its adapter, or the renderer's own default, which is Datum's) inside another binding is tinted by its tokens.
   return draw.container(node, "steps", inner, undefined, from !== "binding" && from !== "binding-base");
 }
