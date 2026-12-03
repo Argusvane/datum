@@ -156,3 +156,33 @@ describe("the host's PDF layout picker", () => {
     expect(picker.value).toBe("");
   });
 });
+
+describe("the host's PDF layout picker in the form's locale", () => {
+  const bilingual = (pdf: () => PdfBlock): FormRuntime => {
+    const modes = new SubmissionModeRegistry();
+    modes.register({ id: "m", validate: true, sign: false, serverValidation: false });
+    const root = { ...ROOT, configuration: { localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] } } } as unknown as ComponentNode;
+    const form = { id: "f1", version: "1", schemaVersion: "1", root } as unknown as FormDefinition;
+    return new FormRuntime(form, { submissionModes: modes, validationPipeline: new ValidationPipeline([]), pdfConfiguration: pdf as never });
+  };
+  const automatic = (picker: HTMLSelectElement): string | null | undefined => picker.options[0]?.textContent;
+
+  it("words Automatic through the form texts, and again when the locale changes, on the page or off it", () => {
+    const el = newHost();
+    el.texts = { pdfLayoutAutomatic: { default: "Automatic (by the answers)", locales: { fr: "Automatique (selon les réponses)" } } };
+    const runtime = bilingual(() => ({ layouts: [layoutOf("a"), layoutOf("b", QUEBEC)], defaultLayoutId: "a" }));
+    el.runtime = runtime;
+    el.pdfProvider = FAKE_PROVIDER;
+    const picker = el.shadowRoot!.querySelector<HTMLSelectElement>("[data-pdf-layout]")!;
+    expect(automatic(picker)).toBe("Automatic (by the answers)");
+
+    runtime.setLocale("fr");
+    expect(automatic(picker)).toBe("Automatique (selon les réponses)");
+
+    // Taken off the page, the host hears no locale change; put back, it words the picker again.
+    el.remove();
+    runtime.setLocale("en");
+    document.body.append(el);
+    expect(automatic(picker)).toBe("Automatic (by the answers)");
+  });
+});

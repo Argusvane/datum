@@ -132,6 +132,9 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- `<datum-form-host>`'s PDF layout picker words the layouts' names again when the form's locale changes, and when
+  the host is put back on the page. Its Automatic choice is a form text, `pdfLayoutAutomatic`, instead of fixed
+  English.
 - `<datum-form-renderer>` with `journeys` left out of `features` hands `renderPdf` and `downloadPdf` the runtime
   without its journey, as the form and `print()` read it, so the PDF no longer prints a journey the page ignores.
 - Live form: a `headingLevel` that is not a finite number heads the form's title at level 1, as when it is left out,

@@ -146,9 +146,10 @@ side of it under "Conditions in the builder").
     controller, the panels and `currentLayout()` out from under the canvas.
 
 12. **The host picker.** `<datum-form-host>` records whether the person changed its select and
-    restores only a choice the person made. Otherwise it shows *Automatic (by the answers)* —
-    first, sending no id — whenever any layout has a `when`, else the declared default, else the
-    first.
+    restores only a choice the person made. Otherwise it shows *Automatic (by the answers)* (the
+    form text `pdfLayoutAutomatic`) — first, sending no id — whenever any layout has a `when`, else
+    the declared default, else the first. The layouts' names and that choice are worded again when
+    the form's locale changes.
 
 13. **Where the answers come from.** In the browser, `FormRuntime.submittableValues()`, the
     runtime's own fold output (journey placement, the hidden-value policy, calculations); a

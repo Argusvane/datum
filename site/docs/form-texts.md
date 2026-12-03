@@ -218,6 +218,7 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 | `pdfLabel` | `PDF` | none | The PDF button. |
 | `downloadPdfLabel` | `Download PDF` | none | The Download PDF button. |
 | `pdfLayoutLabel` | `PDF layout` | none | The label of its PDF layout picker. |
+| `pdfLayoutAutomatic` | `Automatic (by the answers)` | none | The picker's first choice once a layout has a `when`: it names no layout, and the answers choose. |
 
 ### Browser assistants
 
