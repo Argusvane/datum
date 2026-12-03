@@ -219,6 +219,33 @@ describe("naming a layout when it is made", () => {
     expect(made).toEqual([{ kind: "template", name: "Customer intake v2" }]);
   });
 
+  it("names the newer of two uploaded PDFs: the older one, read more slowly, asks for no name", async () => {
+    const { host, made, input } = popover();
+    const file = host.querySelector<HTMLInputElement>("[data-add-file]")!;
+    const bytes = new TextEncoder().encode("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n").buffer;
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const older = new File([bytes], "older-form.pdf", { type: "application/pdf" });
+    const newer = new File([bytes], "newer-form.pdf", { type: "application/pdf" });
+    Object.defineProperty(older, "arrayBuffer", { configurable: true, value: async () => (await slow, bytes) });
+    Object.defineProperty(newer, "arrayBuffer", { configurable: true, value: async () => bytes });
+    const pick = (picked: File): void => {
+      Object.defineProperty(file, "files", { configurable: true, value: [picked] });
+      file.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    pick(older);
+    pick(newer);
+    await until(() => input());
+    expect(input()!.value).toBe("Newer form");
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(input()!.value).toBe("Newer form");
+    input()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(made).toEqual([{ kind: "template", name: "Newer form" }]);
+  });
+
   it("makes nothing on Escape, and the flow is dismissed", () => {
     const { host, made, input, pop, dismissed } = popover();
     host.querySelector<HTMLButtonElement>('[data-add-custom="blank"]')!.click();

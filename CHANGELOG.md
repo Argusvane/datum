@@ -451,6 +451,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 - Builder: of two files picked one after the other, the newer one wins. File > Open drops the older pick still being
   read or checked by the host, so it no longer asks to replace the form a second time after the newer one was opened,
   and a file picked into an inspector's file control no longer lands over a newer pick into the same control.
+- PDF builder: of two PDFs uploaded one after the other in the Add popover, the newer one wins. The older one, still
+  being read, is dropped and no longer replaces the newer one's name prompt with its own.
 
 ## [0.1.0] - 2026-11-26
 
