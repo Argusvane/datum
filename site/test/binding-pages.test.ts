@@ -12,12 +12,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-// @ts-expect-error the spec is a plain module shared with the copy script
 import {
   BINDING_ASSETS,
   NOT_SERVED_FONTS,
   PACKAGE_NOTICES,
   REFERENCE_BINDINGS
+  // @ts-expect-error the spec is a plain module shared with the copy script
 } from "../scripts/binding-assets-spec.mjs";
 // @ts-expect-error a plain module shared with the copy scripts
 import { scanPublished } from "../scripts/published-scan.mjs";
