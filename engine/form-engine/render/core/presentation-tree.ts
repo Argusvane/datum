@@ -35,6 +35,7 @@ import type { RenderJourneyMeta } from "./journey-render.js";
 import type { JourneyRenderKit } from "./journey-render-kit.js";
 import { defaultJourneyRenderKit } from "./journey-render-kit-default.js";
 import { containerCaptionOf, gridOfCellError, rowHeadingOf, rowModelsByValuePath } from "./error-wording.js";
+import { asRecord, isRecord } from "../../core/util/values.js";
 
 /**
  * The presentation fold: the render output (a flat, depth-first model list with parent links)
@@ -389,16 +390,13 @@ const ENGINE_CONTAINER_TYPES: ReadonlySet<string> = new Set([...ALWAYS_CONTAINER
 const FALLBACK_SLOT_ID = "content";
 
 function configurationOf(node: ComponentNode): Record<string, unknown> {
-  const configuration = node.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration)
-    ? (configuration as Record<string, unknown>)
-    : {};
+  return asRecord(node.configuration);
 }
 
 /** Whether the author gave the component a label (`model.label` falls back to the id). */
-function hasConfiguredLabel(node: ComponentNode): boolean {
+export function hasConfiguredLabel(node: ComponentNode): boolean {
   const raw = configurationOf(node)["label"];
-  return (typeof raw === "string" && raw.length > 0) || (raw !== null && typeof raw === "object" && !Array.isArray(raw));
+  return (typeof raw === "string" && raw.length > 0) || isRecord(raw);
 }
 
 function legendMarkOf(node: ComponentNode): "required" | "optional" | undefined {
@@ -528,6 +526,33 @@ export function foldPresentation(
     }
   }
   const rowModels = rowModelsByValuePath(output);
+  /**
+   * Each grid's cell errors that no drawn row owns, worded by the field's catalog, in the order
+   * the components and their errors come: sorted by grid once, when the first grid asks.
+   */
+  let cellMessagesByGrid: Map<string, string[]> | undefined;
+  const cellMessagesOf = (gridId: string): string[] => {
+    if (cellMessagesByGrid === undefined) {
+      const byGrid = new Map<string, string[]>();
+      for (const child of output.components) {
+        child.blockingErrors.forEach((error, at) => {
+          const grid = gridOfCellError(byId, rowModels, error);
+          if (grid === undefined) {
+            return;
+          }
+          const message = child.errorMessages?.[at] ?? error.code;
+          const list = byGrid.get(grid.id);
+          if (list) {
+            list.push(message);
+          } else {
+            byGrid.set(grid.id, [message]);
+          }
+        });
+      }
+      cellMessagesByGrid = byGrid;
+    }
+    return cellMessagesByGrid.get(gridId) ?? [];
+  };
   const fields: PresentationField[] = [];
   const unknownContainers: Array<{ componentId: string; type: string }> = [];
   const reported = new Set<string>();
@@ -763,11 +788,7 @@ export function foldPresentation(
     });
     // The grid's own errors, then each cell error no drawn row owns, worded by its field's catalog.
     const own = model.errorMessages ?? [];
-    const cellMessages = output.components.flatMap((child) =>
-      child.blockingErrors.flatMap((error, at) =>
-        gridOfCellError(byId, rowModels, error)?.id === model.id ? [child.errorMessages?.[at] ?? error.code] : []
-      )
-    );
+    const cellMessages = cellMessagesOf(model.id);
     const { legend, hint, hideLegend, legendMark } = legendOf(model);
     return {
       kind: "grid",

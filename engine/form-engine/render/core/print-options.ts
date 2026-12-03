@@ -8,6 +8,7 @@
 import { resolveText, type TextAddress, type TextSources } from "../../core/localization/translations.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { drawnBaseOf, kindOf } from "../../registry/kinds.js";
+import { asRecord } from "../../core/util/values.js";
 
 /**
  * `auto` (absent): as on screen — a field a rule hides is left off. `always`: printed whatever
@@ -36,8 +37,7 @@ const SHOWS: readonly ComponentPrintShow[] = ["auto", "always", "answered"];
 const ONS: readonly ComponentPrintOn[] = ["both", "screen", "paper"];
 
 function printBlock(configuration: unknown): Record<string, unknown> {
-  const own = (configuration as Record<string, unknown> | undefined)?.print;
-  return own && typeof own === "object" && !Array.isArray(own) ? (own as Record<string, unknown>) : {};
+  return asRecord((configuration as Record<string, unknown> | undefined)?.print);
 }
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

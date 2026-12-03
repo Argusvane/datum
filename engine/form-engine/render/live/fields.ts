@@ -30,13 +30,13 @@ import type {
 } from "./contract.js";
 import type { DrawContext, LiveFeature } from "./mount.js";
 import { readTypedNumber } from "../web-component/typed-answers.js";
+import { asRecord } from "../../core/util/values.js";
 
 /** Builds the per-kind state of one field from its common state. */
 export type FieldStateBuilder = (state: FieldState, node: PresentationField, draw: DrawContext) => FieldState;
 
 function configurationOf(node: PresentationField): Record<string, unknown> {
-  const configuration = node.model.node.configuration;
-  return configuration !== null && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return asRecord(node.model.node.configuration);
 }
 
 /** A configuration number: finite, or a numeric string; anything else is no bound. */

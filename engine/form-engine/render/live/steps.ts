@@ -37,6 +37,7 @@ import { componentTextOf } from "./component-text.js";
 import { datumStepsAdapter } from "./datum/steps.js";
 import { html, nothing, repeat, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveContext, LiveFeature } from "./mount.js";
+import { messageOf } from "../core/thrown.js";
 
 const OWNER = "steps";
 
@@ -161,7 +162,7 @@ async function moving(live: LiveContext, move: () => Promise<void>): Promise<voi
   try {
     await move();
   } catch (thrown) {
-    live.error({ hook: "steps", message: thrown instanceof Error ? thrown.message : String(thrown) });
+    live.error({ hook: "steps", message: messageOf(thrown) });
   } finally {
     memory.moving = false;
     live.setBusy("navigating", false);

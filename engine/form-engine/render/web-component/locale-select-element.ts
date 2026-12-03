@@ -2,16 +2,9 @@ import { HTMLElementBase, canDefineCustomElements } from "./custom-element-base.
 import type { LocaleOption } from "../../core/localization/supported-locales.js";
 import { resolveFormText } from "../../core/localization/form-texts.js";
 import { rootStyleMarkup } from "./root-styles.js";
+import { escapeHtml } from "../core/escape-html.js";
 
 export const DATUM_LOCALE_SELECT_TAG = "datum-locale-select";
-
-function esc(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 const LOCALE_SELECT_STYLES = `
   select {
@@ -73,10 +66,10 @@ export class DatumLocaleSelectElement extends HTMLElementBase {
     const optionsHtml = this.opts
       .map(
         (entry) =>
-          `<option value="${esc(entry.code)}"${entry.code === this.current ? " selected" : ""}>${esc(entry.label)}</option>`
+          `<option value="${escapeHtml(entry.code)}"${entry.code === this.current ? " selected" : ""}>${escapeHtml(entry.label)}</option>`
       )
       .join("");
-    const name = esc(this.getAttribute("label") ?? resolveFormText(undefined, "localeLabel", this.current || "en"));
+    const name = escapeHtml(this.getAttribute("label") ?? resolveFormText(undefined, "localeLabel", this.current || "en"));
     const showLabel = this.hasAttribute("show-label");
     this.root.innerHTML = `
       ${rootStyleMarkup(this.root, "locale-select", LOCALE_SELECT_STYLES)}

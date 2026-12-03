@@ -1,5 +1,6 @@
 import { BUILTIN_GLYPHS, BUILTIN_ICON_ATTRS } from "./builtin-icons.js";
 import type { DatumIconName } from "./icon-names.js";
+import { escapeHtml } from "../core/escape-html.js";
 
 /**
  * Pluggable icons for the engine's chrome. The builder shell, the canvas toolbar,
@@ -68,17 +69,13 @@ export const DEFAULT_ICON_SIZE = 16;
  */
 export const ICON_FALLBACK_CLASS = "datum-icon-fallback";
 
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 /** Wraps one glyph the way every SVG set draws: decorative, square, on `currentColor` by default. */
 export function svgIconMarkup(glyph: SvgGlyph, options: IconRenderOptions, attrs?: string): string {
-  const cls = options.className ? ` class="${escapeAttribute(options.className)}"` : "";
+  const cls = options.className ? ` class="${escapeHtml(options.className)}"` : "";
   const extra = glyph.attrs ?? attrs;
   const svgAttrs = extra ? ` ${extra}` : "";
   return (
-    `<svg${cls} viewBox="${escapeAttribute(glyph.viewBox)}" width="${options.size}" height="${options.size}"` +
+    `<svg${cls} viewBox="${escapeHtml(glyph.viewBox)}" width="${options.size}" height="${options.size}"` +
     ` aria-hidden="true" focusable="false"${svgAttrs}>${glyph.body}</svg>`
   );
 }

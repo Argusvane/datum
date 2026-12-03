@@ -5,6 +5,7 @@ import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
 import { workedOutTextOwner } from "../../core/journey/worked-out-text.js";
 import type { FormTranslations } from "../../core/localization/translations.js";
+import { isRecord } from "../../core/util/values.js";
 
 /**
  * The most items one data source may offer a component. A longer answer is cut to
@@ -81,7 +82,7 @@ function walk(node: ComponentNode, out: ComponentNode[]): void {
 // A data source is host data: its texts are a string or a host's `LocalizedText`.
 const isText = (text: unknown): boolean =>
   typeof text === "string" ||
-  (typeof text === "object" && text !== null && !Array.isArray(text) && typeof (text as { default?: unknown }).default === "string");
+  (isRecord(text) && typeof text.default === "string");
 
 const isSourceItem = (item: unknown): item is DataSourceResult["items"][number] =>
   typeof item === "object" &&

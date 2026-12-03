@@ -32,6 +32,7 @@
 import { FormEventType } from "../../core/events/event-types.js";
 import type { FormNoticePlacement } from "../../core/submission/form-notice.js";
 import type { ErrorSummaryEntry, ErrorSummaryWording } from "../core/error-summary.js";
+import type { PresentationField } from "../core/presentation-tree.js";
 import type { LiveBinding, SummaryEntry, SummaryState } from "./contract.js";
 import { focusGridOwner } from "./data-grid.js";
 import { errorFieldOf } from "./error-target.js";
@@ -127,12 +128,19 @@ function ownTarget(entry: ErrorSummaryEntry, draw: DrawContext): { href: string;
 function summaryEntries(draw: DrawContext): SummaryEntry[] {
   const live = draw.live;
   const byId = new Map(draw.output.components.map((model) => [model.id, model]));
+  /** The first drawn field at each value path, as a search of the tree's fields in order finds it. */
+  const fieldAt = new Map<string, PresentationField>();
+  for (const candidate of draw.tree.fields) {
+    if (!fieldAt.has(candidate.model.valuePath)) {
+      fieldAt.set(candidate.model.valuePath, candidate);
+    }
+  }
   return draw.output.meta.errorSummary.entries.map((entry) => {
     const own = ownTarget(entry, draw);
     if (own !== undefined) {
       return { href: own.href, targetPath: entry.targetPath, componentId: entry.componentId, label: entry.label, message: entry.message, text: entry.text, authored: entry.authored, focus: own.focus };
     }
-    const field = draw.tree.fields.find((candidate) => candidate.model.valuePath === entry.targetPath);
+    const field = fieldAt.get(entry.targetPath);
     const owner = byId.get(entry.componentId);
     const control = field?.model.accessibility.fieldId ?? owner?.accessibility.fieldId ?? entry.componentId;
     return {

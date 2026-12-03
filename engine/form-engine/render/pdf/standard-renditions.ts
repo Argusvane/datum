@@ -49,20 +49,19 @@ import { pdfBlocksPrint } from "./pdf-document.js";
 import type { PdfRenditionContext, PdfRenditionRenderer } from "./pdf-renditions.js";
 import { stripAnswerBidi, type PdfChoiceItem, type PdfFormattedValue } from "./pdf-values.js";
 import { slotChildren } from "../../core/tree/slots.js";
+import { isRecord } from "../../core/util/values.js";
+import { ANSWER_MASK, isMaskedAnswerType } from "../core/answer-mask.js";
 
 export const GENERIC_PDF_RENDITION_ID = "text";
 
 type Renderer = PdfRenditionRenderer;
 
-/** Component types whose answer is never printed back: what a reader of the paper sees is a mask. */
-const MASKED_TYPES: ReadonlySet<string> = new Set(["password"]);
-
 /** What a given masked answer prints in its place, the mask the review and print surfaces show. */
-export const PDF_ANSWER_MASK = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+export const PDF_ANSWER_MASK = ANSWER_MASK;
 
 /** Whether a component's answer prints as {@link PDF_ANSWER_MASK}: by its type (after the `kinds` map was applied), as the review masks it. */
 function isMasked(model: RenderComponentModel): boolean {
-  return MASKED_TYPES.has(model.type);
+  return isMaskedAnswerType(model.type);
 }
 
 /** A formatted answer as the text drawn for it: the theme's empty word for none, the mask for a masked type. */
@@ -766,7 +765,7 @@ function groupRendition(keepTogether: boolean): Renderer {
 /** A label the author gave a component, as authored (before any translation). */
 function configuredLabel(node: ComponentNode): string | undefined {
   const configuration = node.configuration;
-  const raw = configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>)["label"] : undefined;
+  const raw = isRecord(configuration) ? configuration["label"] : undefined;
   return typeof raw === "string" && raw !== "" ? raw : undefined;
 }
 

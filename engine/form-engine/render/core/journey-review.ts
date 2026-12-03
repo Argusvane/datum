@@ -3,7 +3,7 @@ import type { FormTextResolver } from "../../core/localization/form-texts.js";
 import { addressOf, resolveText, type TextSources } from "../../core/localization/translations.js";
 import { journeyPageKind, journeyReviewSettings, PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
 import { baseTypeOf } from "../../registry/kinds.js";
-import { ANSWER_MASK, answerTextOf, MASKED_ANSWER_TYPES } from "../print/field-answer.js";
+import { ANSWER_MASK, answerTextOf, isMaskedAnswerType } from "../print/field-answer.js";
 import type { RenderComponentModel } from "./component-model.js";
 import { rowHeadingOf } from "./error-wording.js";
 import { asRecord } from "../../core/util/values.js";
@@ -195,9 +195,6 @@ export function journeyReviewComponentIds(view: Pick<JourneyView, "path" | "jour
   return journeyReviewListed(view).flatMap((entry) => entry.ids.flatMap((id) => (entry.askedBy[id] !== undefined ? [id, entry.askedBy[id] as string] : [id])));
 }
 
-/** The base types whose answer is never shown back: a password reads as a mask (print reads the same set). */
-const MASKED_TYPES: ReadonlySet<string> = MASKED_ANSWER_TYPES;
-
 /** What a given masked answer shows in its place. */
 export const REVIEW_MASK = ANSWER_MASK;
 
@@ -270,7 +267,7 @@ export function buildReviewModel(input: ReviewModelInput): ReviewModel | undefin
       return undefined;
     }
     // A password is never shown back, on a screen anyone at the device can read.
-    const masked = MASKED_TYPES.has(base) || MASKED_TYPES.has(model.type);
+    const masked = isMaskedAnswerType(model.type, base);
     const row: ReviewRow = {
       kind: "row",
       key: model.valuePath,

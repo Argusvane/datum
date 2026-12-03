@@ -11,11 +11,12 @@ import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { printAnswerText } from "./answer-text.js";
 import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model.js";
+import { asRecord } from "../../core/util/values.js";
+import { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES } from "../core/answer-mask.js";
 
 /** A configuration as a record (never `null`, never an array). */
 function configurationOf(node: ComponentNode | undefined): Record<string, unknown> {
-  const configuration = node?.configuration;
-  return configuration && typeof configuration === "object" && !Array.isArray(configuration) ? (configuration as Record<string, unknown>) : {};
+  return asRecord(node?.configuration);
 }
 
 /** No answer given, as validation reads one (`isEmptyValue`): text of spaces alone is none. */
@@ -171,16 +172,7 @@ export interface FieldContext {
   signGap: string;
 }
 
-/** The types whose answer is a secret, shown as {@link ANSWER_MASK} wherever an answer is worded (print, Check answers). */
-export const MASKED_ANSWER_TYPES: ReadonlySet<string> = new Set(["password"]);
-
-/** What a given secret answer shows in its place. */
-export const ANSWER_MASK = "••••••••";
-
-/** Whether a component of `type` (with base type `base`) holds a secret answer. */
-export function isMaskedAnswerType(type: string, base: string): boolean {
-  return MASKED_ANSWER_TYPES.has(base) || MASKED_ANSWER_TYPES.has(type);
-}
+export { ANSWER_MASK, isMaskedAnswerType, MASKED_ANSWER_TYPES };
 
 /** The base types print draws no field for: nothing to answer on paper (a button, a picture), or not covered yet (a signature). */
 const NOT_PRINTED: ReadonlySet<string> = new Set(["button", "button-group", "image", "signature", "pdf-signature"]);

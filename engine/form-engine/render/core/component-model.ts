@@ -41,6 +41,7 @@ import { resolveFieldLocking } from "./render-policy.js";
 import { isBlockingError, wordComponentErrors, type ErrorWordingSources } from "./error-wording.js";
 
 import { LAYOUT_CONTAINER_TYPES } from "../../registry/engine-component-types.js";
+import { asRecord } from "../../core/util/values.js";
 
 export interface LayoutSpec {
   /** `stack` = one item per row (default). `grid` = several per row. */
@@ -299,14 +300,6 @@ export interface RenderFileModel extends FileUploadConfiguration {
   attachments: FileAttachment[];
 }
 
-function readNumberConfiguration(configuration: unknown, key: string): number | undefined {
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return undefined;
-  }
-  const value = (configuration as Record<string, unknown>)[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
 export function layoutForNode(node: ComponentNode): LayoutSpec {
   if (!LAYOUT_CONTAINER_TYPES.has(node.type)) {
     return { kind: "stack" };
@@ -410,27 +403,17 @@ export function flattenComponentTree(root: ComponentNode): ComponentNode[] {
 
 /** A plain (non-localized) string configuration value; `undefined` when absent or empty. */
 function readStringConfiguration(configuration: unknown, key: string): string | undefined {
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return undefined;
-  }
-  const value = (configuration as Record<string, unknown>)[key];
+  const value = asRecord(configuration)[key];
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
 function readBooleanConfiguration(configuration: unknown, key: string): boolean {
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return false;
-  }
-  return (configuration as Record<string, unknown>)[key] === true;
+  return asRecord(configuration)[key] === true;
 }
 
 /** Reads a text a component authors: a non-empty string in the form's default language. */
 function readTextConfiguration(configuration: unknown, key: string): string | undefined {
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return undefined;
-  }
-  const value = (configuration as Record<string, unknown>)[key];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+  return readStringConfiguration(configuration, key);
 }
 
 export function buildComponentModels(

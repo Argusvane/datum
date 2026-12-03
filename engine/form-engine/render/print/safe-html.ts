@@ -1,3 +1,4 @@
+import { escapeHtml } from "../core/escape-html.js";
 /**
  * Markup a print theme hands the renderer. A print theme draws strings, but never
  * raw ones: every drawer returns a {@link SafeHtml}, and the only way to make one is the
@@ -37,14 +38,7 @@ export function isSafeHtml(value: unknown): value is SafeHtml {
 }
 
 /** Escapes text for an HTML text node or an attribute value, single- or double-quoted. */
-export function escapePrintText(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export const escapePrintText = escapeHtml;
 
 function valueHtml(value: PrintHtmlValue): string {
   if (value === null || value === undefined || value === false || value === true) {

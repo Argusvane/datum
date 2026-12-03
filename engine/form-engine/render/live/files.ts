@@ -52,6 +52,7 @@ import {
   type Words
 } from "./contract.js";
 import type { LiveContext, LiveFeature } from "./mount.js";
+import { messageOf } from "../core/thrown.js";
 
 /** What the files feature takes from the host. */
 export interface FilesOptions {
@@ -281,7 +282,7 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
           stored = await Promise.all(taken.map((item) => storage.store(item, { componentId: state.componentId, valuePath: path, configuration })));
         } catch (thrown) {
           if (latest()) {
-            live.error({ hook: "files", id: key, message: `Storing a file failed; the field is unchanged. ${thrown instanceof Error ? thrown.message : String(thrown)}` });
+            live.error({ hook: "files", id: key, message: `Storing a file failed; the field is unchanged. ${messageOf(thrown)}` });
           }
           return;
         }

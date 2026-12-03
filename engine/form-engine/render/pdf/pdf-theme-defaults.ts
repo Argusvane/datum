@@ -590,6 +590,3 @@ export interface ResolvedPdfTheme {
 export function isPdfTheme(theme: { readonly target?: string } | undefined): theme is PdfThemeDefinition {
   return !!theme && theme.target === "pdf";
 }
-
-// --- Reading what a theme says ----------------------------------------------------------------
-
