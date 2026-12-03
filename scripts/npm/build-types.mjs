@@ -73,7 +73,85 @@ export function packageOf(specifier) {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
-const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(["'])([^"'\s]+)\2/g;
+/** The code just before a string that makes the string a module specifier: `from`, `import`, `import(`, `require(`. */
+const SPECIFIER_LEAD = /(?:\bfrom|\bimport|\b(?:import|require)\s*\()\s*$/;
+
+/**
+ * The module specifiers of a declaration file, each with the offsets of its text inside the quotes. The
+ * file is scanned as code: comments are skipped, and every string and template literal is read whole, so
+ * a string is a specifier only where the code before it is `from`, `import`, `import(` or `require(`.
+ * The text inside a string, a string literal type or a comment that reads like an import (`'filled from
+ * "{source}"'`, `* import { x } from "@argusvane/datum"`) is therefore never taken for one. A declaration
+ * file holds no regular expression literal, so a `/` is only ever a comment's start or an operator.
+ */
+function moduleSpecifiers(text) {
+  const found = [];
+  // The last characters of code read: comments left out, each string written as `""`.
+  let tail = "";
+  const code = (chunk) => {
+    tail = (tail + chunk).slice(-32);
+  };
+  // For each template `${` still open, the depth of braces outside it; `braces` counts those inside.
+  const templates = [];
+  let braces = 0;
+  let inTemplate = false;
+  let at = 0;
+  while (at < text.length) {
+    const char = text[at];
+    if (inTemplate) {
+      if (char === "\\") {
+        at += 2;
+      } else if (char === "`") {
+        inTemplate = false;
+        code("``");
+        at += 1;
+      } else if (char === "$" && text[at + 1] === "{") {
+        templates.push(braces);
+        braces = 0;
+        inTemplate = false;
+        at += 2;
+      } else {
+        at += 1;
+      }
+    } else if (char === "/" && text[at + 1] === "/") {
+      const end = text.indexOf("\n", at);
+      at = end < 0 ? text.length : end;
+    } else if (char === "/" && text[at + 1] === "*") {
+      const end = text.indexOf("*/", at + 2);
+      at = end < 0 ? text.length : end + 2;
+      code(" ");
+    } else if (char === '"' || char === "'") {
+      let end = at + 1;
+      while (end < text.length && text[end] !== char && text[end] !== "\n") {
+        end += text[end] === "\\" ? 2 : 1;
+      }
+      const specifier = text.slice(at + 1, end);
+      if (SPECIFIER_LEAD.test(tail) && /^[^\s\\]+$/.test(specifier)) {
+        found.push({ start: at + 1, end, specifier });
+      }
+      code('""');
+      at = end + 1;
+    } else if (char === "`") {
+      inTemplate = true;
+      at += 1;
+    } else {
+      if (char === "{") {
+        braces += 1;
+      } else if (char === "}") {
+        if (braces === 0 && templates.length > 0) {
+          braces = templates.pop();
+          inTemplate = true;
+          at += 1;
+          continue;
+        }
+        braces -= 1;
+      }
+      code(char);
+      at += 1;
+    }
+  }
+  return found;
+}
 
 /**
  * Rewrites the specifiers of one declaration file. `table` maps a private specifier to the absolute
@@ -83,32 +161,31 @@ const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(["
 export function rewriteSpecifiers(text, file, table) {
   const left = new Set();
   const missing = new Set();
-  const out = text.replace(SPECIFIER, (whole, lead, quote, specifier, offset) => {
+  let out = "";
+  let at = 0;
+  for (const { start, end, specifier } of moduleSpecifiers(text)) {
     if (specifier.startsWith(".") || specifier.startsWith("/")) {
-      return whole;
-    }
-    // A line of a doc comment may show an import (`import { x } from "@argusvane/datum"`); it names no dependency.
-    if (/^\s*(\*|\/\/)/.test(text.slice(text.lastIndexOf("\n", offset) + 1, offset))) {
-      return whole;
+      continue;
     }
     const target = table.get(specifier);
     if (target !== undefined) {
       if (!existsSync(target)) {
         missing.add(`${specifier} -> ${target}`);
-        return whole;
+        continue;
       }
       let path = relative(dirname(file), target).split(sep).join("/").replace(/\.d\.ts$/, ".js");
       if (!path.startsWith(".")) {
         path = `./${path}`;
       }
-      return `${lead}${quote}${path}${quote}`;
+      out += text.slice(at, start) + path;
+      at = end;
+      continue;
     }
     if (!specifier.startsWith("node:") && !builtinModules.includes(specifier)) {
       left.add(specifier);
     }
-    return whole;
-  });
-  return { text: out, left, missing };
+  }
+  return { text: out + text.slice(at), left, missing };
 }
 
 function walk(dir, found = []) {
