@@ -17,9 +17,9 @@ import { controllerFuzz, controllerFuzzProblems } from "./controller-fuzz.js";
  *
  * The goldens fit their recorded seeds only, so with `DATUM_FUZZ_SEED` set (see `../fuzz-seed.ts`)
  * the comparison is skipped and fresh seeds are held to what holds on any seed instead: a run is
- * the same twice, an edit refuses only with a plain Error (never a TypeError or the like), and
- * every step the history holds, undone and then redone, gives back the tree and translations the
- * run ended on.
+ * the same twice, an edit refuses only with a plain Error (never a TypeError or the like), every
+ * step the history holds undone gives back the tree and translations the run started from, and
+ * all of them redone again give back the ones it ended on.
  */
 
 export const SEEDS = 150;

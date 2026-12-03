@@ -147,11 +147,18 @@ function designersState(open: OpenDesigners): unknown {
 
 /**
  * What a run leaves for a caller that checks more than its digests: the form's controller as the
- * run left it, and every error an edit threw (each is in the digests too).
+ * run left it, the tree and translations it started from ({@link treeAndTranslations}), and every
+ * error an edit threw (each is in the digests too).
  */
 export interface ControllerFuzzProbe {
   controller?: BuilderController;
+  start?: string;
   errors: unknown[];
+}
+
+/** The controller's tree and translations, as one text to compare. */
+function treeAndTranslations(controller: BuilderController): string {
+  return JSON.stringify([controller.snapshot(), controller.translations() ?? null]);
 }
 
 /** The digests of one seeded run, one per step, the starting state first; `extended` as the module says. */
@@ -183,6 +190,7 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
   ctrl.setOutsideDocuments(() => documents);
   if (probe) {
     probe.controller = ctrl;
+    probe.start = treeAndTranslations(ctrl);
   }
   const heard: unknown[] = [];
   const followPdf = (from: string, to: string, moves: readonly ValuePathMove[] | undefined): void => {
@@ -337,9 +345,10 @@ export function controllerFuzz(seed: number, steps: number, extended = false, pr
 
 /**
  * What fails to hold on the run of `seed` on any seed, recorded or not: a run is the same twice,
- * an edit refuses only with a plain Error (never a TypeError or the like), and every step the
- * history holds, undone and then redone, gives back the tree and translations the run ended on.
- * None, when all of it holds. For fresh seeds, which no golden was recorded for.
+ * an edit refuses only with a plain Error (never a TypeError or the like), every step the history
+ * holds undone gives back the tree and translations the run started from, and all of them redone
+ * again give back the ones it ended on. None, when all of it holds. For fresh seeds, which no
+ * golden was recorded for.
  */
 export function controllerFuzzProblems(seed: number, steps: number, extended: boolean): string[] {
   const problems: string[] = [];
@@ -354,16 +363,27 @@ export function controllerFuzzProblems(seed: number, steps: number, extended: bo
     }
   }
   const controller = probe.controller!;
-  const end = JSON.stringify([controller.snapshot(), controller.translations() ?? null, controller.canRedo()]);
+  const end = JSON.stringify([treeAndTranslations(controller), controller.canRedo()]);
   let undone = 0;
-  while (controller.canUndo() && undone < 10_000) {
-    controller.undo();
-    undone += 1;
+  try {
+    while (controller.canUndo() && undone < 10_000) {
+      controller.undo();
+      undone += 1;
+    }
+  } catch (error) {
+    return [...problems, `undo ${undone + 1} of the history threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`];
   }
-  for (let step = 0; step < undone; step += 1) {
-    controller.redo();
+  if (treeAndTranslations(controller) !== probe.start) {
+    problems.push(`${undone} steps undone do not give back the start of the run`);
   }
-  if (JSON.stringify([controller.snapshot(), controller.translations() ?? null, controller.canRedo()]) !== end) {
+  try {
+    for (let step = 0; step < undone; step += 1) {
+      controller.redo();
+    }
+  } catch (error) {
+    return [...problems, `redo of the history threw ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`];
+  }
+  if (JSON.stringify([treeAndTranslations(controller), controller.canRedo()]) !== end) {
     problems.push(`${undone} steps undone and redone do not give back the end of the run`);
   }
   return problems;
