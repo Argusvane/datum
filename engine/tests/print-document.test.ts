@@ -1372,8 +1372,8 @@ describe("the print document", () => {
 
   it("hands a theme the renderer's tag: a theme built apart from the engine draws through context.html, never its own copy", async () => {
     // A second instance of the tag's module, as a theme bundling its own copy of the engine would hold.
-    // @ts-expect-error The query names a second instance of the module, which TypeScript cannot resolve.
     const copy =
+      // @ts-expect-error The query names a second instance of the module, which TypeScript cannot resolve.
       (await import("../form-engine/render/print/safe-html.js?theme-copy")) as typeof import("../form-engine/render/print/safe-html.js");
     expect(copy.printHtml).not.toBe(printHtml);
     const runtime = runtimeOf(definition([{ id: "name", type: "text", configuration: { label: "Name" } }]));

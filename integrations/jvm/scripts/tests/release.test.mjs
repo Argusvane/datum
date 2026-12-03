@@ -387,7 +387,7 @@ test("the security suite runs on the page's engine, then on the qjs-wasi.wasm th
   );
   // The second run follows the Maven verify that compiles the module and precedes the post-checks and any upload; the pin is the pom's.
   const body = source.slice(source.indexOf("const main = () =>"));
-  const verify = body.indexOf('"clean", "verify"]);');
+  const verify = body.indexOf('"clean",\n      "verify"\n    ]);');
   const serverRun = body.indexOf(
     "securitySuiteArgs({ ...suiteProgram, wasm: qjsWasmFile(mavenArgs), sha256: pin.sha256 })"
   );
@@ -399,7 +399,7 @@ test("the security suite runs on the page's engine, then on the qjs-wasi.wasm th
   assert.match(body.slice(verify, serverRun), /readJvmPin\(join\(jvm, "libs", "datum-sandbox-endive", "pom\.xml"\)\)/);
   assert.match(
     body.slice(serverRun, postChecks),
-    /fail\(`release: the security suite did not pass the sandbox program on qjs-wasi\.wasm/
+    /fail\(\s*`release: the security suite did not pass the sandbox program on qjs-wasi\.wasm/
   );
 });
 
@@ -407,7 +407,7 @@ test("the deploy re-checks the tree and the tag right before Maven deploys", () 
   const body = source.slice(source.indexOf("const main = () =>"));
   const upload = body.indexOf("if (!checkOnly && !dryRun) {\n    // The build must not have moved");
   const recheck = body.indexOf("const moved = releaseCommitProblems(tag);");
-  const deploy = body.indexOf('"deploy"]);');
+  const deploy = body.indexOf('"deploy"\n    ]);');
   assert.ok(
     upload > -1 && upload < recheck && recheck < deploy,
     "the re-check sits inside the upload branch, before the deploy run"
@@ -461,7 +461,7 @@ test("a staged run builds and stages unsigned, needs no Central token, and keeps
     "the settings.xml check is skipped when staged"
   );
   assert.ok(
-    body.includes('...(dryRun || stage ? ["-Dgpg.skip=true"] : []), "clean", "verify"'),
+    body.includes('...(dryRun || stage ? ["-Dgpg.skip=true"] : []),\n      "clean",\n      "verify"'),
     "verify signs nothing when staged"
   );
   assert.ok(

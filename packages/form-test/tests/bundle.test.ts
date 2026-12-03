@@ -8,13 +8,13 @@ import { promisify } from "node:util";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// @ts-expect-error The bundle settings are plain ESM shared with scripts/build-cli.mjs (no types).
 import {
   CLI_ENTRY,
   INDEX_BUDGET_BYTES,
   VITEST_BUDGET_BYTES,
   indexBuildOptions,
   vitestBuildOptions
+  // @ts-expect-error The bundle settings are plain ESM shared with scripts/build-cli.mjs (no types).
 } from "../scripts/bundle-options.mjs";
 import type { Report } from "../src/report/model.js";
 import { fixture, PACKAGE_ROOT } from "./helpers/paths.js";

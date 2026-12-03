@@ -9,13 +9,13 @@ import { afterAll, describe, expect, it } from "vitest";
 
 // @ts-expect-error plain .mjs script without typings
 import { renderLicenceFile } from "../scripts/notices-lib.mjs";
-// @ts-expect-error plain .mjs script without typings
 import {
   ALLOWED_PRIVATE_IMPORTS,
   dryRunPack,
   filesOf,
   packProblems,
   sizeReport
+  // @ts-expect-error plain .mjs script without typings
 } from "../../../scripts/npm/pack-check.mjs";
 // @ts-expect-error plain .mjs script without typings
 import { noticeText, entryTargets } from "../../../scripts/npm/prepack.mjs";
