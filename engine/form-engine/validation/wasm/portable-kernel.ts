@@ -39,8 +39,15 @@ import { NUMBER_FUNCTIONS } from "../../rules/evaluator/functions-number.js";
 import { LIST_FUNCTIONS } from "../../rules/evaluator/functions-list.js";
 import { DATE_FUNCTIONS } from "../../rules/evaluator/functions-date.js";
 import { PORTABLE_OPTIONS_FUNCTIONS, kernelCheckOptions, kernelOptionQuestions, type KernelOptionSnapshot } from "./portable-options.js";
-import { kernelDocumentDigest, KERNEL_SERIALIZATION_FUNCTIONS } from "./kernel/serialization.js";
-export { kernelSortKeys, kernelStableStringify, kernelUtf8Binary, kernelSha256Hex, kernelDocumentDigest } from "./kernel/serialization.js";
+import {
+  kernelSortKeys,
+  kernelStableStringify,
+  kernelUtf8Binary,
+  kernelSha256Hex,
+  kernelDocumentDigest,
+  KERNEL_SERIALIZATION_FUNCTIONS
+} from "./kernel/serialization.js";
+export { kernelSortKeys, kernelStableStringify, kernelUtf8Binary, kernelSha256Hex, kernelDocumentDigest };
 import {
   kernelKindsSlot,
   kernelCreateLog,
@@ -50,8 +57,9 @@ import {
   kernelValidatorFault,
   KERNEL_RUN_RECORD_FUNCTIONS
 } from "./kernel/run-records.js";
-export { kernelKindsSlot, kernelCreateLog, kernelFinishLog, kernelFrozenCopy, kernelValidatorErrorsCopy, kernelValidatorFault } from "./kernel/run-records.js";
+export { kernelKindsSlot, kernelCreateLog, kernelFinishLog, kernelFrozenCopy, kernelValidatorErrorsCopy, kernelValidatorFault };
 import {
+  kernelCreatePreparedCache,
   kernelPrepareDefinition,
   kernelPreparedKey,
   kernelPreparedLookup,
@@ -60,6 +68,7 @@ import {
   kernelPreparedGet,
   KERNEL_PREPARED_FUNCTIONS,
   type KernelPrepared,
+  type KernelPreparedEntry,
   type KernelPreparedCache
 } from "./kernel/prepared.js";
 export {
@@ -73,12 +82,36 @@ export {
   type KernelPrepared,
   type KernelPreparedEntry,
   type KernelPreparedCache
-} from "./kernel/prepared.js";
+};
 import {
+  kernelConfigurationOf,
+  kernelIsDataScopeContainer,
+  kernelIsValidDataKey,
+  kernelDataKeyOf,
+  kernelCollectionPathOf,
+  kernelGridCopy,
+  kernelDataGridNeedsNormal,
+  kernelNormalizeDataGrid,
+  kernelDataGridsPending,
   kernelNormalizeDataGrids,
+  kernelDataGridRowsCap,
+  kernelDataGridRowBounds,
+  kernelResolveDataGridRowBounds,
+  kernelValuePaths,
+  kernelKnownKeyShapes,
+  kernelKnownValuePaths,
+  kernelKeyShape,
+  kernelKeyShapeOnce,
+  kernelDefinesKey,
+  kernelNormalizePath,
+  kernelRowListPaths,
+  kernelContainerKeys,
   kernelFlattenRows,
   kernelPartitionValues,
+  kernelSanitizeValues,
   kernelTreeIndex,
+  kernelClaimsData,
+  kernelComponentIdsByPath,
   kernelValueIndex,
   kernelDefinitionPaths,
   KERNEL_DATA_SCOPE_FUNCTIONS,
@@ -116,8 +149,31 @@ export {
   kernelValueIndex,
   kernelDefinitionPaths,
   type KernelKeyMemo
-} from "./kernel/data-scope.js";
-import { kernelErrorCap, kernelRunFieldConstraints, KERNEL_FIELD_CONSTRAINT_FUNCTIONS } from "./kernel/field-constraints.js";
+};
+import {
+  kernelIsSafeSegment,
+  kernelTranslationLocaleKey,
+  kernelTranslationText,
+  kernelCatalogText,
+  kernelResolveText,
+  kernelCompilePattern,
+  kernelReadLengthLimits,
+  kernelCountCharacters,
+  kernelReadAcceptTokens,
+  kernelReadFileLimits,
+  kernelFileAttachments,
+  kernelMatchesAccept,
+  kernelBase64DecodedLength,
+  kernelErrorCap,
+  kernelFormatFileSize,
+  kernelRowFields,
+  kernelRowKeyParts,
+  kernelRowIndexes,
+  kernelRowValues,
+  kernelRunFieldConstraints,
+  KERNEL_FIELD_CONSTRAINT_FUNCTIONS,
+  type KernelTextAddress
+} from "./kernel/field-constraints.js";
 export {
   kernelIsSafeSegment,
   kernelTranslationLocaleKey,
@@ -140,8 +196,19 @@ export {
   kernelRowValues,
   kernelRunFieldConstraints,
   type KernelTextAddress
-} from "./kernel/field-constraints.js";
-import { KERNEL_RULE_FUNCTIONS } from "./kernel/rules.js";
+};
+import {
+  kernelMarkRule,
+  kernelRuleContext,
+  kernelResolveSemanticState,
+  kernelRuleRequired,
+  kernelRuleValid,
+  kernelRuleRowBound,
+  kernelCollectionOwners,
+  kernelReadMayBeWithheld,
+  kernelRecomputeCalculations,
+  KERNEL_RULE_FUNCTIONS
+} from "./kernel/rules.js";
 export {
   kernelMarkRule,
   kernelRuleContext,
@@ -152,14 +219,17 @@ export {
   kernelCollectionOwners,
   kernelReadMayBeWithheld,
   kernelRecomputeCalculations
-} from "./kernel/rules.js";
+};
 import {
+  kernelClientDerived,
   kernelPageComponentIds,
   kernelJourneyClockPages,
   kernelFoldSubmission,
+  kernelIsPresentationNode,
   kernelIsJourney,
   kernelErrorPassesFold,
-  KERNEL_FOLD_FUNCTIONS
+  KERNEL_FOLD_FUNCTIONS,
+  type KernelSubmissionFold
 } from "./kernel/fold.js";
 export {
   kernelClientDerived,
@@ -170,9 +240,8 @@ export {
   kernelIsJourney,
   kernelErrorPassesFold,
   type KernelSubmissionFold
-} from "./kernel/fold.js";
-import { FORM_TEST_KERNEL_DRIVER_FUNCTIONS } from "./kernel/form-test-server.js";
-export {
+};
+import {
   kernelFormTestServerIndex,
   kernelFormTestServerComponentIdOf,
   kernelFormTestServerAnswers,
@@ -235,7 +304,113 @@ export {
   type FormTestServerAnswers,
   type FormTestServerNavigation
 } from "./kernel/form-test-server.js";
-import { kernelFormTestOp, KERNEL_FORM_TEST_OP_FUNCTIONS } from "./kernel/form-test-op.js";
+export {
+  kernelFormTestServerIndex,
+  kernelFormTestServerComponentIdOf,
+  kernelFormTestServerAnswers,
+  kernelFormTestServerPut,
+  kernelFormTestServerHostValue,
+  kernelFormTestServerAnswerFor,
+  kernelFormTestServerNotScalar,
+  kernelFormTestServerRowNotScalar,
+  kernelFormTestServerOffered,
+  kernelFormTestServerRowAnswers,
+  kernelFormTestServerRowsOf,
+  kernelFormTestServerWrite,
+  kernelFormTestServerAddRow,
+  kernelFormTestServerRemoveRow,
+  kernelFormTestServerInitialRows,
+  kernelFormTestServerSeedRows,
+  kernelFormTestServerRowLimit,
+  kernelFormTestServerRowRoom,
+  kernelFormTestServerAllows,
+  kernelFormTestServerRowRefusal,
+  kernelFormTestServerRevealPage,
+  kernelFormTestServerOnReview,
+  kernelFormTestServerValues,
+  kernelFormTestServerRowCounts,
+  kernelFormTestServerBlocking,
+  kernelFormTestServerAnyBlocking,
+  kernelFormTestServerPageErrors,
+  kernelFormTestServerKeepShown,
+  kernelFormTestServerShownBlocks,
+  kernelFormTestServerSelectJourney,
+  kernelFormTestServerPageOrder,
+  kernelFormTestServerPage,
+  kernelFormTestServerDeferred,
+  kernelFormTestServerReconcile,
+  kernelFormTestServerNextPage,
+  kernelFormTestServerBackPage,
+  kernelFormTestServerComplete,
+  kernelFormTestServerReturning,
+  kernelFormTestServerMove,
+  kernelFormTestServerPageOf,
+  kernelFormTestServerChange,
+  kernelFormTestServerFoldValues,
+  kernelFormTestServerEvaluation,
+  kernelFormTestServerRequired,
+  kernelFormTestServerEffective,
+  kernelFormTestServerSkipReason,
+  kernelFormTestServerMark,
+  kernelFormTestServerReadId,
+  kernelFormTestServerMarkUnder,
+  kernelFormTestServerCloseReads,
+  kernelFormTestServerReadsReason,
+  kernelFormTestServerMarkTrace,
+  kernelFormTestServerMarkPage,
+  kernelFormTestServerCanRefuse,
+  kernelFormTestServerUnreplayable,
+  kernelFormTestServerVerdictReason,
+  kernelFormTestServerSnapshotError,
+  FORM_TEST_KERNEL_DRIVER_FUNCTIONS,
+  type FormTestServerIndex,
+  type FormTestServerAnswers,
+  type FormTestServerNavigation
+};
+import {
+  kernelFormTestOpMaxBytes,
+  kernelFormTestOpMaxScenarios,
+  kernelFormTestOpMaxSteps,
+  kernelFormTestOpUtf8Bytes,
+  kernelFormTestOpEntries,
+  kernelFormTestOpProblem,
+  kernelFormTestOpParse,
+  kernelFormTestOpMessagesEn,
+  kernelFormTestOpEngineCodes,
+  kernelFormTestOpHostWordedCodes,
+  kernelFormTestOpDefaultMessage,
+  kernelFormTestOpParameterless,
+  kernelFormTestOpInterpolate,
+  kernelFormTestOpOwnMessages,
+  kernelFormTestOpCatalogs,
+  kernelFormTestOpCatalogsFor,
+  kernelFormTestOpMessage,
+  kernelFormTestOpLocales,
+  kernelFormTestOpFinite,
+  kernelFormTestOpLayoutUsable,
+  kernelFormTestOpEvaluable,
+  kernelFormTestOpLayout,
+  kernelFormTestOpWire,
+  kernelFormTestOpShare,
+  kernelFormTestOpState,
+  kernelFormTestOpRun,
+  kernelFormTestOpCurrent,
+  kernelFormTestOpAnswersChanged,
+  kernelFormTestOpCheckPage,
+  kernelFormTestOpFold,
+  kernelFormTestOpRowBounds,
+  kernelFormTestOpStart,
+  kernelFormTestOpPerform,
+  kernelFormTestOpSnapshot,
+  kernelFormTestOpOutcome,
+  kernelFormTestOpThrown,
+  kernelFormTestOpScenario,
+  kernelFormTestOp,
+  KERNEL_FORM_TEST_OP_FUNCTIONS,
+  type FormTestOpSource,
+  type FormTestOpShared,
+  type FormTestOpState
+} from "./kernel/form-test-op.js";
 export {
   kernelFormTestOpMaxBytes,
   kernelFormTestOpMaxScenarios,
@@ -278,7 +453,7 @@ export {
   type FormTestOpSource,
   type FormTestOpShared,
   type FormTestOpState
-} from "./kernel/form-test-op.js";
+};
 
 /**
  * The portable validation kernel — the "core WASM".
