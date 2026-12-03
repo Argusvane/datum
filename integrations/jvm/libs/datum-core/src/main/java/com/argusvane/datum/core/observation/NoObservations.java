@@ -5,8 +5,7 @@ final class NoObservations implements DatumObservations, DatumObservation {
 
     static final NoObservations INSTANCE = new NoObservations();
 
-    private NoObservations() {
-    }
+    private NoObservations() {}
 
     @Override
     public DatumObservation start(String name, String contextualName, String... lowCardinality) {
@@ -34,8 +33,7 @@ final class NoObservations implements DatumObservations, DatumObservation {
     }
 
     @Override
-    public void close() {
-    }
+    public void close() {}
 
     @Override
     public String toString() {

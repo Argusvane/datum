@@ -60,7 +60,10 @@ public final class BuilderFiles {
             return false;
         }
         String folded = path.toLowerCase(Locale.ROOT);
-        return folded.equals("builder-files.json") || listed.contains(folded) || folded.startsWith("datum-builder") || folded.startsWith("builder-fonts/");
+        return folded.equals("builder-files.json")
+                || listed.contains(folded)
+                || folded.startsWith("datum-builder")
+                || folded.startsWith("builder-fonts/");
     }
 
     /** How many files the list names. */

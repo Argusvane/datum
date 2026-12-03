@@ -26,7 +26,10 @@ class SubmissionSignatureVerifierTest {
     private final Passkeys site = new Passkeys();
 
     private static FormSigning required(String statement) {
-        return FormSigning.builder().mode(FormSigning.Mode.REQUIRED).statement(statement).build();
+        return FormSigning.builder()
+                .mode(FormSigning.Mode.REQUIRED)
+                .statement(statement)
+                .build();
     }
 
     private static ObjectNode signature(ObjectNode document) {
@@ -58,66 +61,111 @@ class SubmissionSignatureVerifierTest {
         // The same signed document again: a replay.
         assertThat(site.verify(body, form, VISITOR).code()).isEqualTo("replay");
         // Unsigned: none.
-        assertThat(site.verify(SoftwareAuthenticator.envelope("petition", Map.of("fullName", "Ada")), form, VISITOR).status())
-            .isEqualTo(SignatureVerification.Status.NONE);
+        assertThat(site.verify(SoftwareAuthenticator.envelope("petition", Map.of("fullName", "Ada")), form, VISITOR)
+                        .status())
+                .isEqualTo(SignatureVerification.Status.NONE);
         // Another statement, or none, is not this form's.
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Bo"), Map.of("statement", "Something else.")), form, VISITOR).code())
-            .isEqualTo("statement");
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Bo")), form, VISITOR).code()).isEqualTo("statement");
+        assertThat(site.verify(
+                                site.signed(
+                                        authenticator,
+                                        Map.of("fullName", "Bo"),
+                                        Map.of("statement", "Something else.")),
+                                form,
+                                VISITOR)
+                        .code())
+                .isEqualTo("statement");
+        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Bo")), form, VISITOR)
+                        .code())
+                .isEqualTo("statement");
         // A counter that did not go up.
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Cy"), Map.of("statement", CONFIRM, "counter", 1L)), form, VISITOR).code())
-            .isEqualTo("counter");
+        assertThat(site.verify(
+                                site.signed(
+                                        authenticator,
+                                        Map.of("fullName", "Cy"),
+                                        Map.of("statement", CONFIRM, "counter", 1L)),
+                                form,
+                                VISITOR)
+                        .code())
+                .isEqualTo("counter");
         // Answers changed after signing.
         ObjectNode tampered = site.signed(authenticator, Map.of("fullName", "Di"), Map.of("statement", CONFIRM));
         ((ObjectNode) tampered.get("submission").get("values")).put("fullName", "Eve");
         assertThat(site.verify(tampered, form, VISITOR).code()).isEqualTo("challenge");
         // Signed too long ago (both of its times an hour back).
-        ObjectNode old = site.signed(authenticator, Map.of("fullName", "Fay"),
-            Map.of("statement", CONFIRM, "signedAt", (site.clock.instant().getEpochSecond() - 3600) * 1000));
-        ((ObjectNode) signature(old).get("webauthn")).put("signedAt",
-            DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(site.clock.instant().minusSeconds(3600).atOffset(ZoneOffset.UTC)));
+        ObjectNode old = site.signed(
+                authenticator,
+                Map.of("fullName", "Fay"),
+                Map.of("statement", CONFIRM, "signedAt", (site.clock.instant().getEpochSecond() - 3600) * 1000));
+        ((ObjectNode) signature(old).get("webauthn"))
+                .put(
+                        "signedAt",
+                        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+                                site.clock.instant().minusSeconds(3600).atOffset(ZoneOffset.UTC)));
         assertThat(site.verify(old, form, VISITOR).code()).isEqualTo("window");
         // Its two signing times disagree (the result's moved an hour earlier): changed after signing.
         ObjectNode moved2 = site.signed(authenticator, Map.of("fullName", "Fen"), Map.of("statement", CONFIRM));
-        signature(moved2).put("signedAt", DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'").withZone(ZoneOffset.UTC)
-            .format(site.clock.instant().minusSeconds(3600)));
+        signature(moved2)
+                .put(
+                        "signedAt",
+                        DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'")
+                                .withZone(ZoneOffset.UTC)
+                                .format(site.clock.instant().minusSeconds(3600)));
         SignatureVerification disagree = site.verify(moved2, form, VISITOR);
         assertThat(disagree.code()).isEqualTo("signed_at");
         assertThat(disagree.reason()).isEqualTo(SubmissionSignatureVerifier.REASONS.get("signed_at"));
         // Both the same moment, one as milliseconds: valid.
         ObjectNode agreed = site.signed(authenticator, Map.of("fullName", "Fen"), Map.of("statement", CONFIRM));
-        signature(agreed).put("signedAt", Instant.parse(signature(agreed).get("webauthn").get("signedAt").asString()).getEpochSecond() * 1000);
+        signature(agreed)
+                .put(
+                        "signedAt",
+                        Instant.parse(signature(agreed)
+                                                .get("webauthn")
+                                                .get("signedAt")
+                                                .asString())
+                                        .getEpochSecond()
+                                * 1000);
         assertThat(site.verify(agreed, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
         // A passkey this site never registered.
-        SignatureVerification unknown = site.verify(site.signed(new SoftwareAuthenticator(), Map.of("fullName", "Gus"), Map.of("statement", CONFIRM)), form, VISITOR);
+        SignatureVerification unknown = site.verify(
+                site.signed(new SoftwareAuthenticator(), Map.of("fullName", "Gus"), Map.of("statement", CONFIRM)),
+                form,
+                VISITOR);
         assertThat(unknown.code()).isEqualTo("unknown");
         assertThat(unknown.reason()).isEqualTo("the passkey is not registered on this site");
-        assertThat(unknown.digest()).as("What is known so far goes with the reason.").isNotNull();
+        assertThat(unknown.digest())
+                .as("What is known so far goes with the reason.")
+                .isNotNull();
         // A format naming another key order, a format naming none, and no format at all: invalid (this form signs
         // in JCS), never merely unverifiable.
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Hal"), Map.of("statement", CONFIRM, "canonicalization", "sorted-keys")), form, VISITOR))
-            .extracting(SignatureVerification::status, SignatureVerification::code)
-            .containsExactly(SignatureVerification.Status.INVALID, "format");
+        assertThat(site.verify(
+                        site.signed(
+                                authenticator,
+                                Map.of("fullName", "Hal"),
+                                Map.of("statement", CONFIRM, "canonicalization", "sorted-keys")),
+                        form,
+                        VISITOR))
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.INVALID, "format");
         ObjectNode unnamed = site.signed(authenticator, Map.of("fullName", "Cal"), Map.of("statement", CONFIRM));
         ((ObjectNode) signature(unnamed).get("format")).remove("canonicalization");
         assertThat(site.verify(unnamed, form, VISITOR))
-            .extracting(SignatureVerification::status, SignatureVerification::code)
-            .containsExactly(SignatureVerification.Status.INVALID, "format");
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.INVALID, "format");
         ObjectNode formatless = site.signed(authenticator, Map.of("fullName", "Dot"), Map.of("statement", CONFIRM));
         signature(formatless).remove("format");
         SignatureVerification noFormat = site.verify(formatless, form, VISITOR);
         assertThat(noFormat)
-            .extracting(SignatureVerification::status, SignatureVerification::code)
-            .containsExactly(SignatureVerification.Status.INVALID, "format");
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.INVALID, "format");
         assertThat(noFormat.reason()).isEqualTo(SubmissionSignatureVerifier.REASONS.get("format"));
         // The format is read strictly, as the engine reads it: no member falls back to a default.
         for (String missing : List.of("scope", "placement", "digest")) {
             ObjectNode partial = site.signed(authenticator, Map.of("fullName", "Eve"), Map.of("statement", CONFIRM));
             ((ObjectNode) signature(partial).get("format")).remove(missing);
             assertThat(site.verify(partial, form, VISITOR))
-                .as("a format with no %s", missing)
-                .extracting(SignatureVerification::status, SignatureVerification::code)
-                .containsExactly(SignatureVerification.Status.INVALID, "format");
+                    .as("a format with no %s", missing)
+                    .extracting(SignatureVerification::status, SignatureVerification::code)
+                    .containsExactly(SignatureVerification.Status.INVALID, "format");
         }
         ObjectNode otherDigest = site.signed(authenticator, Map.of("fullName", "Fay"), Map.of("statement", CONFIRM));
         ((ObjectNode) signature(otherDigest).get("format")).put("digest", "sha-1");
@@ -127,21 +175,43 @@ class SubmissionSignatureVerifierTest {
         assertThat(site.verify(otherPlacement, form, VISITOR).code()).isEqualTo("format");
 
         // The wrapper placement, and the submission scope.
-        FormSigning wrapperForm = FormSigning.builder().mode(FormSigning.Mode.REQUIRED).scope("submission").placement("wrapper").build();
-        ObjectNode wrapped = site.signed(authenticator, Map.of("fullName", "Ivy"), Map.of("scope", "submission", "placement", "wrapper"));
+        FormSigning wrapperForm = FormSigning.builder()
+                .mode(FormSigning.Mode.REQUIRED)
+                .scope("submission")
+                .placement("wrapper")
+                .build();
+        ObjectNode wrapped = site.signed(
+                authenticator, Map.of("fullName", "Ivy"), Map.of("scope", "submission", "placement", "wrapper"));
         SignatureVerification wrappedVerdict = site.verify(wrapped, wrapperForm, VISITOR);
-        assertThat(wrappedVerdict.status()).as(String.valueOf(wrappedVerdict.reason())).isEqualTo(SignatureVerification.Status.VALID);
+        assertThat(wrappedVerdict.status())
+                .as(String.valueOf(wrappedVerdict.reason()))
+                .isEqualTo(SignatureVerification.Status.VALID);
         assertThat(wrappedVerdict.scope()).isEqualTo("submission");
         // The scope must be the form's: a page opened before it changed.
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Jo"), Map.of("scope", "values", "placement", "wrapper")), wrapperForm, VISITOR).code())
-            .isEqualTo("scope");
+        assertThat(site.verify(
+                                site.signed(
+                                        authenticator,
+                                        Map.of("fullName", "Jo"),
+                                        Map.of("scope", "values", "placement", "wrapper")),
+                                wrapperForm,
+                                VISITOR)
+                        .code())
+                .isEqualTo("scope");
 
         // Revoked: signs nothing new.
-        assertThat(site.repository.revoke(passkey.id(), "1", site.clock.instant())).isTrue();
-        SignatureVerification revoked = site.verify(site.signed(authenticator, Map.of("fullName", "Kim"), Map.of("scope", "submission", "placement", "wrapper")),
-            wrapperForm, VISITOR);
+        assertThat(site.repository.revoke(passkey.id(), "1", site.clock.instant()))
+                .isTrue();
+        SignatureVerification revoked = site.verify(
+                site.signed(
+                        authenticator,
+                        Map.of("fullName", "Kim"),
+                        Map.of("scope", "submission", "placement", "wrapper")),
+                wrapperForm,
+                VISITOR);
         assertThat(revoked.code()).isEqualTo("revoked");
-        assertThat(revoked.passkey()).as("A visitor's passkey is never named on an invalid verdict.").isNull();
+        assertThat(revoked.passkey())
+                .as("A visitor's passkey is never named on an invalid verdict.")
+                .isNull();
     }
 
     /** One passkey signature per submission; not set up; verification required; the stored algorithm. */
@@ -155,13 +225,24 @@ class SubmissionSignatureVerifierTest {
         assertThat(site.verify(twice, form, VISITOR).code()).isEqualTo("multiple");
         // A signature from another provider is not a passkey signature.
         ObjectNode other = site.signed(authenticator, Map.of("fullName", "Ada"));
-        ((ArrayNode) other.get("signatures")).add(SoftwareAuthenticator.JSON.createObjectNode().put("algorithm", "ed25519"));
+        ((ArrayNode) other.get("signatures"))
+                .add(SoftwareAuthenticator.JSON.createObjectNode().put("algorithm", "ed25519"));
         assertThat(site.verify(other, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
 
-        FormSigning uv = FormSigning.builder().mode(FormSigning.Mode.REQUIRED).userVerification("required").build();
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Bo"), Map.of("uv", false)), uv, VISITOR).code()).isEqualTo("userVerified");
+        FormSigning uv = FormSigning.builder()
+                .mode(FormSigning.Mode.REQUIRED)
+                .userVerification("required")
+                .build();
+        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Bo"), Map.of("uv", false)), uv, VISITOR)
+                        .code())
+                .isEqualTo("userVerified");
         // A frame of another site: the origin check.
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Cy"), Map.of("crossOrigin", true)), form, VISITOR).code()).isEqualTo("origin");
+        assertThat(site.verify(
+                                site.signed(authenticator, Map.of("fullName", "Cy"), Map.of("crossOrigin", true)),
+                                form,
+                                VISITOR)
+                        .code())
+                .isEqualTo("origin");
         // A credential id past 1400 characters is no passkey's.
         ObjectNode long1 = site.signed(authenticator, Map.of("fullName", "Di"));
         ((ObjectNode) signature(long1).get("webauthn")).put("credentialId", "A".repeat(1500));
@@ -174,9 +255,11 @@ class SubmissionSignatureVerifierTest {
 
         // Not set up: unverifiable, whatever arrives.
         site.configure(new WebAuthnSettings("", "Petition", List.of(), null, true, false, null, null, null, null));
-        SignatureVerification notSetUp = site.verify(site.signed(authenticator, Map.of("fullName", "Eve")), form, VISITOR);
-        assertThat(notSetUp).extracting(SignatureVerification::status, SignatureVerification::code)
-            .containsExactly(SignatureVerification.Status.UNVERIFIABLE, "not_set_up");
+        SignatureVerification notSetUp =
+                site.verify(site.signed(authenticator, Map.of("fullName", "Eve")), form, VISITOR);
+        assertThat(notSetUp)
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.UNVERIFIABLE, "not_set_up");
     }
 
     /** The algorithm is the stored passkey's: an RS256 document naming -7 (the engine fixture's quirk) verifies. */
@@ -193,27 +276,35 @@ class SubmissionSignatureVerifierTest {
     /** Per-form passkeys sign their form only; another account's passkey signs nothing for this one. */
     @Test
     void scopeAndOwners() {
-        site.configure(new WebAuthnSettings("localhost", "Petition", List.of("http://localhost"), null, true, true, null, null, null, null));
+        site.configure(new WebAuthnSettings(
+                "localhost", "Petition", List.of("http://localhost"), null, true, true, null, null, null, null));
         FormSigning form = required("");
         SoftwareAuthenticator authenticator = new SoftwareAuthenticator();
         PasskeyRecord passkey = site.register(authenticator);
         assertThat(passkey.formId()).isEqualTo("petition");
-        ObjectNode body = authenticator.signSubmission(SoftwareAuthenticator.envelope("other", Map.of("fullName", "Ada")));
-        assertThat(site.signatures.verify("other", form, body, body, VISITOR).code()).as("A per-form passkey signs its own form only.").isEqualTo("form");
+        ObjectNode body =
+                authenticator.signSubmission(SoftwareAuthenticator.envelope("other", Map.of("fullName", "Ada")));
+        assertThat(site.signatures.verify("other", form, body, body, VISITOR).code())
+                .as("A per-form passkey signs its own form only.")
+                .isEqualTo("form");
 
         PasskeySubject owner = new PasskeySubject("7", "ada", "Ada");
         SoftwareAuthenticator owned = new SoftwareAuthenticator();
         site.register(owned, "Phone", owner);
-        SignatureVerification foreign = site.verify(site.signed(owned, Map.of("fullName", "Bo")), form, new PasskeySubject("8", "bo", "Bo"));
+        SignatureVerification foreign =
+                site.verify(site.signed(owned, Map.of("fullName", "Bo")), form, new PasskeySubject("8", "bo", "Bo"));
         assertThat(foreign.code()).isEqualTo("owner");
-        assertThat(foreign.passkey()).as("Another account's passkey is never named.").isNull();
+        assertThat(foreign.passkey())
+                .as("Another account's passkey is never named.")
+                .isNull();
         SignatureVerification anonymous = site.verify(site.signed(owned, Map.of("fullName", "Bo")), form, VISITOR);
         assertThat(anonymous.code()).isEqualTo("owner");
         SignatureVerification own = site.verify(site.signed(owned, Map.of("fullName", "Bo")), form, owner);
         assertThat(own.status()).isEqualTo(SignatureVerification.Status.VALID);
         site.signatures.recordUse(own, "SUB-1");
         // The owner's own passkey is named on an invalid verdict.
-        SignatureVerification ownInvalid = site.verify(site.signed(owned, Map.of("fullName", "Cy"), Map.of("counter", 1L)), form, owner);
+        SignatureVerification ownInvalid =
+                site.verify(site.signed(owned, Map.of("fullName", "Cy"), Map.of("counter", 1L)), form, owner);
         assertThat(ownInvalid.code()).isEqualTo("counter");
         assertThat(ownInvalid.passkey()).isNotNull();
     }
@@ -231,7 +322,8 @@ class SubmissionSignatureVerifierTest {
         SignatureVerification first = site.verify(signed, form, VISITOR);
         assertThat(first.status()).isEqualTo(SignatureVerification.Status.VALID);
         site.signatures.recordUse(first, "SUB-1");
-        assertThat(original.publicKeyHash()).isEqualTo(java.util.HexFormat.of().formatHex(SoftwareAuthenticator.sha256(victim.spki)));
+        assertThat(original.publicKeyHash())
+                .isEqualTo(java.util.HexFormat.of().formatHex(SoftwareAuthenticator.sha256(victim.spki)));
 
         // Once the original record is gone, the key may be registered again: what it signed is still claimed.
         assertThat(site.uses.signedCount(original.id())).isEqualTo(1);
@@ -266,7 +358,9 @@ class SubmissionSignatureVerifierTest {
         assertThat(site.repository.delete(unused.id())).isTrue();
         assertThat(site.uses.signedCount(used.id())).isEqualTo(1);
         assertThat(site.repository.revoke(used.id(), "7", site.clock.instant())).isTrue();
-        assertThat(site.repository.revoke(used.id(), "1", site.clock.instant())).as("A revocation stays as it was.").isFalse();
+        assertThat(site.repository.revoke(used.id(), "1", site.clock.instant()))
+                .as("A revocation stays as it was.")
+                .isFalse();
         assertThat(site.repository.markRemoved(used.id(), site.clock.instant())).isTrue();
         PasskeyRecord kept = site.repository.findById(used.id()).orElseThrow();
         assertThat(kept.isRevoked()).isTrue();
@@ -279,8 +373,14 @@ class SubmissionSignatureVerifierTest {
         // It leaves its owner's list, and its signature still verifies with the kept key.
         assertThat(site.repository.ofOwner("7")).isEmpty();
         assertThat(site.repository.ownActive("7", null)).isEmpty();
-        WebAuthnVerdict check = site.verifier.verifyAssertion(signature(signed).get("webauthn"), SignedText.digest(SignedText.text(signed, "envelope", null)),
-            List.of("http://localhost"), "localhost", kept.publicKey(), kept.algorithm(), false);
+        WebAuthnVerdict check = site.verifier.verifyAssertion(
+                signature(signed).get("webauthn"),
+                SignedText.digest(SignedText.text(signed, "envelope", null)),
+                List.of("http://localhost"),
+                "localhost",
+                kept.publicKey(),
+                kept.algorithm(),
+                false);
         assertThat(check.valid()).as(String.valueOf(check.reason())).isTrue();
     }
 
@@ -295,29 +395,43 @@ class SubmissionSignatureVerifierTest {
 
         // Two signatures judged before either is stored; the later one (a higher counter) stores first: the
         // earlier is refused, the counter never goes down.
-        SignatureVerification earlier = site.verify(site.signed(authenticator, Map.of("fullName", "Ada")), form, VISITOR);
+        SignatureVerification earlier =
+                site.verify(site.signed(authenticator, Map.of("fullName", "Ada")), form, VISITOR);
         SignatureVerification later = site.verify(site.signed(authenticator, Map.of("fullName", "Bo")), form, VISITOR);
         assertThat(List.of(earlier.status(), later.status())).containsOnly(SignatureVerification.Status.VALID);
         site.signatures.recordUse(later, "SUB-2");
         assertThatThrownBy(() -> site.signatures.recordUse(earlier, "SUB-1"))
-            .isInstanceOfSatisfying(SignatureReplayException.class, e -> assertThat(e.reason()).isEqualTo("counter"));
-        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount()).isEqualTo(later.signCount());
-        assertThat(site.uses.used(passkey.publicKeyHash(), earlier.digest())).as("A refused use claims nothing.").isFalse();
+                .isInstanceOfSatisfying(
+                        SignatureReplayException.class,
+                        e -> assertThat(e.reason()).isEqualTo("counter"));
+        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount())
+                .isEqualTo(later.signCount());
+        assertThat(site.uses.used(passkey.publicKeyHash(), earlier.digest()))
+                .as("A refused use claims nothing.")
+                .isFalse();
 
         // Two posts of one signature at the same moment: one is stored.
         SignatureVerification same = site.verify(site.signed(authenticator, Map.of("fullName", "Cy")), form, VISITOR);
         site.signatures.recordUse(same, "SUB-3");
         assertThatThrownBy(() -> site.signatures.recordUse(same, "SUB-4"))
-            .isInstanceOfSatisfying(SignatureReplayException.class, e -> assertThat(e.reason()).isEqualTo("replay"));
+                .isInstanceOfSatisfying(
+                        SignatureReplayException.class,
+                        e -> assertThat(e.reason()).isEqualTo("replay"));
 
         // Judged, then revoked by an administrator before the store: refused, and the revocation stands.
-        SignatureVerification pending = site.verify(site.signed(authenticator, Map.of("fullName", "Di")), form, VISITOR);
+        SignatureVerification pending =
+                site.verify(site.signed(authenticator, Map.of("fullName", "Di")), form, VISITOR);
         assertThat(pending.status()).isEqualTo(SignatureVerification.Status.VALID);
         site.repository.revoke(passkey.id(), "1", site.clock.instant());
         assertThatThrownBy(() -> site.signatures.recordUse(pending, "SUB-5"))
-            .isInstanceOfSatisfying(SignatureReplayException.class, e -> assertThat(e.reason()).isEqualTo("revoked"));
-        assertThat(site.repository.findById(passkey.id()).orElseThrow().isRevoked()).isTrue();
-        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Eve")), form, VISITOR).code()).isEqualTo("revoked");
+                .isInstanceOfSatisfying(
+                        SignatureReplayException.class,
+                        e -> assertThat(e.reason()).isEqualTo("revoked"));
+        assertThat(site.repository.findById(passkey.id()).orElseThrow().isRevoked())
+                .isTrue();
+        assertThat(site.verify(site.signed(authenticator, Map.of("fullName", "Eve")), form, VISITOR)
+                        .code())
+                .isEqualTo("revoked");
     }
 
     /** A use given back (the handler did not store the submission) leaves the document sendable again. */
@@ -331,35 +445,42 @@ class SubmissionSignatureVerifierTest {
         PasskeyUseStore.PasskeyUse use = site.signatures.recordUse(verdict, "");
         assertThat(site.verify(body, form, VISITOR).code()).isEqualTo("replay");
         site.signatures.releaseUse(use);
-        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount()).isEqualTo(passkey.signCount());
+        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount())
+                .isEqualTo(passkey.signCount());
         SignatureVerification again = site.verify(body, form, VISITOR);
         assertThat(again.status()).isEqualTo(SignatureVerification.Status.VALID);
         assertThat(site.signatures.recordUse(again, "SUB-1")).isNotNull();
         // Nothing is recorded for a verdict that is not valid.
-        assertThat(site.signatures.recordUse(site.verify(body, form, VISITOR), "SUB-2")).isNull();
+        assertThat(site.signatures.recordUse(site.verify(body, form, VISITOR), "SUB-2"))
+                .isNull();
     }
 
     /** An authenticator that keeps no counter (0 on both sides) is taken; a later 0 after a count is not. */
     @Test
     void aCounterOfZero() {
         FormSigning form = required("");
-        SoftwareAuthenticator noCounter = new SoftwareAuthenticator("localhost", "http://localhost", CoseKey.ES256, new byte[] {1}, false);
+        SoftwareAuthenticator noCounter =
+                new SoftwareAuthenticator("localhost", "http://localhost", CoseKey.ES256, new byte[] {1}, false);
         PasskeyRecord passkey = site.register(noCounter);
         for (String name : List.of("Ada", "Bo")) {
-            SignatureVerification verdict = site.verify(site.signed(noCounter, Map.of("fullName", name)), form, VISITOR);
+            SignatureVerification verdict =
+                    site.verify(site.signed(noCounter, Map.of("fullName", name)), form, VISITOR);
             assertThat(verdict.status()).as(name).isEqualTo(SignatureVerification.Status.VALID);
             assertThat(verdict.signCount()).isZero();
             site.signatures.recordUse(verdict, name);
         }
-        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount()).isZero();
+        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount())
+                .isZero();
 
         // A counting authenticator's copy that reports 0 once the counter has risen: refused.
         SoftwareAuthenticator counting = new SoftwareAuthenticator();
         PasskeyRecord counted = site.register(counting);
         SignatureVerification first = site.verify(site.signed(counting, Map.of("fullName", "Cy")), form, VISITOR);
         site.signatures.recordUse(first, "SUB-1");
-        assertThat(site.repository.findById(counted.id()).orElseThrow().signCount()).isPositive();
-        SignatureVerification zero = site.verify(site.signed(counting, Map.of("fullName", "Di"), Map.of("counter", 0L)), form, VISITOR);
+        assertThat(site.repository.findById(counted.id()).orElseThrow().signCount())
+                .isPositive();
+        SignatureVerification zero =
+                site.verify(site.signed(counting, Map.of("fullName", "Di"), Map.of("counter", 0L)), form, VISITOR);
         assertThat(zero.code()).isEqualTo("counter");
     }
 
@@ -372,10 +493,14 @@ class SubmissionSignatureVerifierTest {
         ObjectNode document = site.signed(authenticator, Map.of("fullName", "Ada"));
         ((ObjectNode) signature(document).get("format")).putObject("scope");
         ((ObjectNode) signature(document).get("webauthn")).putObject("clientDataJSON");
-        assertThat(site.verify(document, form, VISITOR)).extracting(SignatureVerification::status, SignatureVerification::code)
-            .containsExactly(SignatureVerification.Status.INVALID, "format");
+        assertThat(site.verify(document, form, VISITOR))
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.INVALID, "format");
         ObjectNode notText = site.signed(authenticator, Map.of("fullName", "Ada"));
-        ((ObjectNode) signature(notText).get("webauthn")).putArray("signature").add("not").add("text");
+        ((ObjectNode) signature(notText).get("webauthn"))
+                .putArray("signature")
+                .add("not")
+                .add("text");
         assertThat(site.verify(notText, form, VISITOR).code()).isEqualTo("readable");
         ObjectNode statement = site.signed(authenticator, Map.of("fullName", "Ada"));
         signature(statement).put("statement", 5);
@@ -383,8 +508,9 @@ class SubmissionSignatureVerifierTest {
         // A JSON null scope names no scope: the format is unreadable.
         ObjectNode nullScope = site.signed(authenticator, Map.of("fullName", "Bo"));
         ((ObjectNode) signature(nullScope).get("format")).putNull("scope");
-        assertThat(site.verify(nullScope, form, VISITOR)).extracting(SignatureVerification::status, SignatureVerification::code)
-            .containsExactly(SignatureVerification.Status.INVALID, "format");
+        assertThat(site.verify(nullScope, form, VISITOR))
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.INVALID, "format");
 
         // Garbage naming a visitor's passkey: invalid, naming no one.
         ObjectNode forged = site.signed(new SoftwareAuthenticator(), Map.of("fullName", "Bo"));
@@ -402,7 +528,17 @@ class SubmissionSignatureVerifierTest {
     /** The window is the site's, both ways round. */
     @Test
     void theWindow() {
-        site.configure(new WebAuthnSettings("localhost", "Petition", List.of("http://localhost"), Duration.ofSeconds(120), true, false, null, null, null, null));
+        site.configure(new WebAuthnSettings(
+                "localhost",
+                "Petition",
+                List.of("http://localhost"),
+                Duration.ofSeconds(120),
+                true,
+                false,
+                null,
+                null,
+                null,
+                null));
         FormSigning form = required("");
         SoftwareAuthenticator authenticator = new SoftwareAuthenticator();
         site.register(authenticator);
@@ -413,7 +549,9 @@ class SubmissionSignatureVerifierTest {
         site.clock.advance(Duration.ofSeconds(1));
         assertThat(site.verify(body, form, VISITOR).code()).isEqualTo("window");
         site.clock.advance(Duration.ofSeconds(-242));
-        assertThat(site.verify(body, form, VISITOR).code()).as("A signing time ahead of the server too.").isEqualTo("window");
+        assertThat(site.verify(body, form, VISITOR).code())
+                .as("A signing time ahead of the server too.")
+                .isEqualTo("window");
         site.clock.advance(Duration.ofSeconds(1));
         assertThat(site.verify(body, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
         site.clock.advance(Duration.ofSeconds(120));
@@ -437,7 +575,8 @@ class SubmissionSignatureVerifierTest {
         site.clock.advance(Duration.ofSeconds(1));
         assertThat(site.verify(body, form, VISITOR).code()).isEqualTo("window");
 
-        // The verifier's order: replay, then the counter, then the window. A stored document sent again late is a replay.
+        // The verifier's order: replay, then the counter, then the window. A stored document sent again late is a
+        // replay.
         site.clock.advance(Duration.ofSeconds(-601));
         site.signatures.recordUse(site.verify(body, form, VISITOR), "SUB-1");
         ObjectNode lower = site.signed(authenticator, Map.of("fullName", "Bo"), Map.of("counter", 1L));
@@ -454,7 +593,9 @@ class SubmissionSignatureVerifierTest {
         site.register(authenticator);
         for (long apart : new long[] {60, -60, 61, -61}) {
             ObjectNode body = site.signed(authenticator, Map.of("fullName", "Ada " + apart));
-            long inner = Instant.parse(signature(body).get("webauthn").get("signedAt").asString()).getEpochSecond();
+            long inner = Instant.parse(
+                            signature(body).get("webauthn").get("signedAt").asString())
+                    .getEpochSecond();
             signature(body).put("signedAt", (inner - apart) * 1000);
             SignatureVerification verdict = site.verify(body, form, VISITOR);
             if (Math.abs(apart) <= 60) {
@@ -471,13 +612,15 @@ class SubmissionSignatureVerifierTest {
      */
     @Test
     void formIsCheckedBeforeOwner() {
-        site.configure(new WebAuthnSettings("localhost", "Petition", List.of("http://localhost"), null, true, true, null, null, null, null));
+        site.configure(new WebAuthnSettings(
+                "localhost", "Petition", List.of("http://localhost"), null, true, true, null, null, null, null));
         SoftwareAuthenticator owned = new SoftwareAuthenticator();
         PasskeyRecord passkey = site.register(owned, "Phone", new PasskeySubject("7", "ada", "Ada"));
         assertThat(passkey.formId()).isEqualTo("petition");
         owned.clock = site.clock;
         ObjectNode body = owned.signSubmission(SoftwareAuthenticator.envelope("other", Map.of("fullName", "Bo")));
-        SignatureVerification verdict = site.signatures.verify("other", required(""), body, body, new PasskeySubject("8", "bo", "Bo"));
+        SignatureVerification verdict =
+                site.signatures.verify("other", required(""), body, body, new PasskeySubject("8", "bo", "Bo"));
         assertThat(verdict.code()).isEqualTo("form");
         assertThat(verdict.passkey()).isNull();
     }
@@ -500,19 +643,25 @@ class SubmissionSignatureVerifierTest {
         PasskeyUseStore.PasskeyUse useA = site.signatures.recordUse(a, "SUB-A");
         PasskeyUseStore.PasskeyUse useB = site.signatures.recordUse(b, "SUB-B");
         site.signatures.releaseUse(useB);
-        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount()).as("Back to A's, not to the judged one.").isEqualTo(countA);
+        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount())
+                .as("Back to A's, not to the judged one.")
+                .isEqualTo(countA);
         // A copy signing with A's count is refused.
-        SignatureVerification clone = site.verify(site.signed(authenticator, Map.of("fullName", "Cy"), Map.of("counter", countA)), form, VISITOR);
+        SignatureVerification clone = site.verify(
+                site.signed(authenticator, Map.of("fullName", "Cy"), Map.of("counter", countA)), form, VISITOR);
         assertThat(clone.code()).isEqualTo("counter");
         // B sent again goes through: its claim was given back, and its count is above A's.
         assertThat(site.verify(bodyB, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
 
         // A released after a later use moved the counter on: the counter stays where the later use put it.
         PasskeyUseStore.PasskeyUse useD = site.signatures.recordUse(
-            site.verify(site.signed(authenticator, Map.of("fullName", "Eve")), form, VISITOR), "SUB-E");
+                site.verify(site.signed(authenticator, Map.of("fullName", "Eve")), form, VISITOR), "SUB-E");
         site.signatures.releaseUse(useA);
-        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount()).isEqualTo(useD.signCount());
-        assertThat(site.uses.used(passkey.publicKeyHash(), a.digest())).as("A's claim is given back.").isFalse();
+        assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount())
+                .isEqualTo(useD.signCount());
+        assertThat(site.uses.used(passkey.publicKeyHash(), a.digest()))
+                .as("A's claim is given back.")
+                .isFalse();
     }
 
     /** A release names its own use: one that differs (another time, count or passkey) leaves the claim. */
@@ -521,15 +670,26 @@ class SubmissionSignatureVerifierTest {
         FormSigning form = required("");
         SoftwareAuthenticator authenticator = new SoftwareAuthenticator();
         PasskeyRecord passkey = site.register(authenticator);
-        SignatureVerification verdict = site.verify(site.signed(authenticator, Map.of("fullName", "Ada")), form, VISITOR);
+        SignatureVerification verdict =
+                site.verify(site.signed(authenticator, Map.of("fullName", "Ada")), form, VISITOR);
         PasskeyUseStore.PasskeyUse use = site.signatures.recordUse(verdict, "SUB-1");
         for (PasskeyUseStore.PasskeyUse other : List.of(
-            new PasskeyUseStore.PasskeyUse(use.keySha256(), use.digest(), use.passkeyId(), "", use.signCount(), use.at().plusSeconds(1)),
-            new PasskeyUseStore.PasskeyUse(use.keySha256(), use.digest(), use.passkeyId(), "", use.signCount() + 1, use.at()),
-            new PasskeyUseStore.PasskeyUse(use.keySha256(), use.digest(), use.passkeyId() + 1, "", use.signCount(), use.at()))) {
+                new PasskeyUseStore.PasskeyUse(
+                        use.keySha256(),
+                        use.digest(),
+                        use.passkeyId(),
+                        "",
+                        use.signCount(),
+                        use.at().plusSeconds(1)),
+                new PasskeyUseStore.PasskeyUse(
+                        use.keySha256(), use.digest(), use.passkeyId(), "", use.signCount() + 1, use.at()),
+                new PasskeyUseStore.PasskeyUse(
+                        use.keySha256(), use.digest(), use.passkeyId() + 1, "", use.signCount(), use.at()))) {
             site.signatures.releaseUse(other);
-            assertThat(site.uses.used(passkey.publicKeyHash(), verdict.digest())).isTrue();
-            assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount()).isEqualTo(use.signCount());
+            assertThat(site.uses.used(passkey.publicKeyHash(), verdict.digest()))
+                    .isTrue();
+            assertThat(site.repository.findById(passkey.id()).orElseThrow().signCount())
+                    .isEqualTo(use.signCount());
         }
     }
 
@@ -537,9 +697,23 @@ class SubmissionSignatureVerifierTest {
     @Test
     void aValidVerdictWithoutAStoredPasskeyFailsClosed() {
         SoftwareAuthenticator authenticator = new SoftwareAuthenticator();
-        PasskeyRecord unsaved = PasskeyRecord.builder().credentialId("abc").publicKey(authenticator.spki).created(site.clock.instant()).build();
-        SignatureVerification valid = new SignatureVerification(SignatureVerification.Status.VALID, null, null, unsaved, "abc", null, "envelope",
-            null, "0".repeat(64), 2, Map.of());
+        PasskeyRecord unsaved = PasskeyRecord.builder()
+                .credentialId("abc")
+                .publicKey(authenticator.spki)
+                .created(site.clock.instant())
+                .build();
+        SignatureVerification valid = new SignatureVerification(
+                SignatureVerification.Status.VALID,
+                null,
+                null,
+                unsaved,
+                "abc",
+                null,
+                "envelope",
+                null,
+                "0".repeat(64),
+                2,
+                Map.of());
         assertThatThrownBy(() -> site.signatures.recordUse(valid, "SUB-1")).isInstanceOf(IllegalStateException.class);
     }
 
@@ -548,7 +722,10 @@ class SubmissionSignatureVerifierTest {
     void theRepositoryRefusesAStoredKeyUnderAnotherCredentialId() {
         SoftwareAuthenticator victim = new SoftwareAuthenticator();
         PasskeyRecord stored = site.register(victim);
-        PasskeyRecord copy = stored.toBuilder().id(null).credentialId(Base64Url.encode(SoftwareAuthenticator.random(16))).build();
+        PasskeyRecord copy = stored.toBuilder()
+                .id(null)
+                .credentialId(Base64Url.encode(SoftwareAuthenticator.random(16)))
+                .build();
         assertThatThrownBy(() -> site.repository.create(copy)).isInstanceOf(DuplicatePasskeyException.class);
         // Revoked and removed included.
         site.repository.revoke(stored.id(), "1", site.clock.instant());
@@ -565,11 +742,15 @@ class SubmissionSignatureVerifierTest {
         FormSigning form = required("");
         SoftwareAuthenticator authenticator = new SoftwareAuthenticator();
         site.register(authenticator);
-        ObjectNode body = site.signed(authenticator, Map.of("tiny", Math.scalb(1.0, -24), "huge", Math.scalb(1.0, 89), "small", Math.scalb(1.0, -44)));
-        assertThat(SignedText.text(body, "envelope", null)).contains("5.960464477539063e-8", "6.189700196426902e+26", "5.684341886080802e-14");
+        ObjectNode body = site.signed(
+                authenticator,
+                Map.of("tiny", Math.scalb(1.0, -24), "huge", Math.scalb(1.0, 89), "small", Math.scalb(1.0, -44)));
+        assertThat(SignedText.text(body, "envelope", null))
+                .contains("5.960464477539063e-8", "6.189700196426902e+26", "5.684341886080802e-14");
         SignatureVerification verdict = site.verify(body, form, VISITOR);
         assertThat(verdict.status()).as(String.valueOf(verdict.reason())).isEqualTo(SignatureVerification.Status.VALID);
-        ObjectNode read = (ObjectNode) SoftwareAuthenticator.JSON.readTree(SoftwareAuthenticator.JSON.writeValueAsString(body));
+        ObjectNode read =
+                (ObjectNode) SoftwareAuthenticator.JSON.readTree(SoftwareAuthenticator.JSON.writeValueAsString(body));
         assertThat(site.verify(read, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
     }
 }

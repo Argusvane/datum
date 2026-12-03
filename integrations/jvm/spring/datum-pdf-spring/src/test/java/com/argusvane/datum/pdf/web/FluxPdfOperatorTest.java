@@ -5,10 +5,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /** Another API base path, with sign and the certificate switched off: those routes are simply absent. */
-@SpringBootTest(classes = PdfWebTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.web-application-type=reactive", "datum.web.api.path=/ops/api", "datum.web.api.endpoints.pdf=true", "datum.web.api.endpoints.fill=true", "datum.web.api.endpoints.verify=true",
-        "datum.web.api.endpoints.sign=false",
-        "datum.web.api.endpoints.certificate=false"})
+@SpringBootTest(
+        classes = PdfWebTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.main.web-application-type=reactive",
+            "datum.web.api.path=/ops/api",
+            "datum.web.api.endpoints.pdf=true",
+            "datum.web.api.endpoints.fill=true",
+            "datum.web.api.endpoints.verify=true",
+            "datum.web.api.endpoints.sign=false",
+            "datum.web.api.endpoints.certificate=false"
+        })
 class FluxPdfOperatorTest extends PdfWebContract {
 
     @LocalServerPort

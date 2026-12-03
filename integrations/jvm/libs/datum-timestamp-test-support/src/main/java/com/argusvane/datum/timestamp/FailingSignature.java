@@ -14,8 +14,7 @@ public final class FailingSignature {
         void accept(TimestampAuthority authority) throws Exception;
     }
 
-    private FailingSignature() {
-    }
+    private FailingSignature() {}
 
     public static void run(TsaSerialAllocator real, Body body) throws Exception {
         TsaKey good = Fixtures.key("tsa");
@@ -26,7 +25,8 @@ public final class FailingSignature {
             return serial;
         };
         try (AutoCloseable installed = FlakySigning.install()) {
-            body.accept(new TimestampAuthority(TsaKeyMaterial.of(flaky), null, null, Fixtures.clock(Fixtures.OCT_5), failFirst));
+            body.accept(new TimestampAuthority(
+                    TsaKeyMaterial.of(flaky), null, null, Fixtures.clock(Fixtures.OCT_5), failFirst));
         }
     }
 

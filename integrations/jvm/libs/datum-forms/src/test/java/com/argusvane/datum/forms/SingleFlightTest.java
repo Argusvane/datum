@@ -65,9 +65,11 @@ class SingleFlightTest {
         SingleFlight<String> cache = new SingleFlight<>(4);
         AtomicInteger runs = new AtomicInteger();
         assertThatThrownBy(() -> cache.get("k", () -> {
-            runs.incrementAndGet();
-            throw new IllegalStateException("busy");
-        })).isInstanceOf(IllegalStateException.class).hasMessage("busy");
+                    runs.incrementAndGet();
+                    throw new IllegalStateException("busy");
+                }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("busy");
         assertThat(cache.get("k", () -> "recovered")).isEqualTo("recovered");
         assertThat(runs).hasValue(1);
     }
@@ -92,8 +94,10 @@ class SingleFlightTest {
             Future<String> waiter = pool.submit(() -> cache.get("k", () -> "mine"));
             Thread.sleep(100);
             release.countDown();
-            assertThatThrownBy(() -> first.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> waiter.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> first.get(10, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> waiter.get(10, TimeUnit.SECONDS))
+                    .hasCauseInstanceOf(IllegalArgumentException.class);
         } finally {
             pool.shutdownNow();
         }

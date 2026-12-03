@@ -5,8 +5,9 @@ import org.springframework.test.context.TestPropertySource;
 
 /** datum.webauthn.path=/passkeys-v2/: every expectation holds at the new path. */
 @FluxApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = {"datum.webauthn.allow-memory-stores=true",
-    "datum.webauthn.path=/passkeys-v2/"})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = {"datum.webauthn.allow-memory-stores=true", "datum.webauthn.path=/passkeys-v2/"})
 class FluxCustomPathPasskeysTest extends CustomPathContract {
 
     @LocalServerPort

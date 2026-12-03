@@ -2,11 +2,11 @@ package com.argusvane.datum.pdf;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import com.argusvane.datum.sandbox.wasi.EngineSettings;
-import com.argusvane.datum.sandbox.runtime.Engines;
-import com.argusvane.datum.sandbox.wasi.GuestRuntimes;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.runtime.Engines;
+import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.wasi.GuestRuntimes;
 
 /**
  * {@link KernelScenarios} on the production runtime: datum-sandbox-endive's {@code EndiveGuestRuntime} (QuickJS
@@ -20,11 +20,15 @@ class PdfRealRuntimeIT extends KernelScenarios {
     @Override
     GuestRuntime engine() {
         String engine = System.getProperty("datum.engine", "");
-        assumeTrue("endive".equals(engine), "The real-runtime IT runs with -Ddatum.engine=endive (datum-sandbox-endive and its JFFI selector "
-            + "installed): skipped.");
+        assumeTrue(
+                "endive".equals(engine),
+                "The real-runtime IT runs with -Ddatum.engine=endive (datum-sandbox-endive and its JFFI selector "
+                        + "installed): skipped.");
         // Through the engine SPI, as a host binding selects it: a missing or unavailable engine is a failure
         // naming the ids found, not a skip.
-        return Engines.create(GuestRuntimes.select(engine, PdfRealRuntimeIT.class.getClassLoader()),
-            ProgramLimits.builder().pdfSeconds(60).build(), EngineSettings.defaults());
+        return Engines.create(
+                GuestRuntimes.select(engine, PdfRealRuntimeIT.class.getClassLoader()),
+                ProgramLimits.builder().pdfSeconds(60).build(),
+                EngineSettings.defaults());
     }
 }

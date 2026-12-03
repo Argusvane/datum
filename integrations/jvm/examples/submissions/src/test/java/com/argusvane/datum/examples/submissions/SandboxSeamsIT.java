@@ -48,15 +48,18 @@ class SandboxSeamsIT implements HostContract {
         /** A guest that writes one warn entry with data for the fixture form, and judges nothing. */
         @Bean
         SandboxRulesProvider loggingRules() {
-            RuleModule module = new RuleModule("datum-it-log", "1",
-                "({ validators: [ function (context) { context.log.warn(\"seam check\", { field: \"name\" }); return { errors: [] }; } ] })");
+            RuleModule module = new RuleModule(
+                    "datum-it-log",
+                    "1",
+                    "({ validators: [ function (context) { context.log.warn(\"seam check\", { field: \"name\" }); return { errors: [] }; } ] })");
             return (formKey, definition, submission) -> TckFixtures.FORM.equals(formKey) ? List.of(module) : List.of();
         }
 
         /** The application's run log: one line per entry, as it chooses to write them. */
         @Bean
         RunLog capturingRunLog() {
-            return (form, level, message, data) -> LOGGED.add(form + "|" + level + "|" + message + "|" + (data == null ? "" : data.toString()));
+            return (form, level, message, data) ->
+                    LOGGED.add(form + "|" + level + "|" + message + "|" + (data == null ? "" : data.toString()));
         }
 
         /** A decorator in front of every sandbox run: counts each call by name, then delegates. */
@@ -74,14 +77,16 @@ class SandboxSeamsIT implements HostContract {
         }
 
         static Sandbox counting(Sandbox service, Map<String, AtomicInteger> counts) {
-            return (Sandbox) Proxy.newProxyInstance(Sandbox.class.getClassLoader(), new Class<?>[] {Sandbox.class}, (proxy, method, args) -> {
-                counts.computeIfAbsent(method.getName(), name -> new AtomicInteger()).incrementAndGet();
-                try {
-                    return method.invoke(service, args);
-                } catch (InvocationTargetException e) {
-                    throw e.getCause();
-                }
-            });
+            return (Sandbox) Proxy.newProxyInstance(
+                    Sandbox.class.getClassLoader(), new Class<?>[] {Sandbox.class}, (proxy, method, args) -> {
+                        counts.computeIfAbsent(method.getName(), name -> new AtomicInteger())
+                                .incrementAndGet();
+                        try {
+                            return method.invoke(service, args);
+                        } catch (InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    });
         }
     }
 
@@ -100,21 +105,28 @@ class SandboxSeamsIT implements HostContract {
 
     @Test
     void theRunLogGetsTheGuestsLineAndOneDecoratorCountsTheReceiverAndTheDefinitionService() {
-        assertThat(runs("proveAbi")).as("the runtime's ABI proof went through the decorator").isEqualTo(1);
+        assertThat(runs("proveAbi"))
+                .as("the runtime's ABI proof went through the decorator")
+                .isEqualTo(1);
         assertThat(runs("smoke")).as("and its warm-up run").isEqualTo(1);
 
-        Reply accepted = http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
+        Reply accepted =
+                http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
         assertThat(accepted.status()).as(accepted.toString()).isEqualTo(200);
         assertThat(runs("validate")).as("the receiver's run").isEqualTo(1);
-        // The kernel logs its own warnings too (the fixture form's risky pattern), so the rule module's line is one of them.
-        assertThat(LOGGED).as("the guest's context.log line reached the application's RunLog")
-            .contains(TckFixtures.FORM + "|warn|seam check|{\"field\":\"name\"}");
+        // The kernel logs its own warnings too (the fixture form's risky pattern), so the rule module's line is one of
+        // them.
+        assertThat(LOGGED)
+                .as("the guest's context.log line reached the application's RunLog")
+                .contains(TckFixtures.FORM + "|warn|seam check|{\"field\":\"name\"}");
 
         Reply definition = http().get(target().api("/forms/" + TckFixtures.FORM + "/definition"));
         assertThat(definition.status()).as(definition.toString()).isEqualTo(200);
         assertThat(definition.text()).doesNotContain(TckFixtures.SECRET_MARKER);
         assertThat(runs("publicCopy")).as("the definition service's run").isEqualTo(1);
-        assertThat(AUDITED.get("validate")).as("the second decorator saw the receiver's run too").hasValue(1);
+        assertThat(AUDITED.get("validate"))
+                .as("the second decorator saw the receiver's run too")
+                .hasValue(1);
         assertThat(AUDITED.get("publicCopy")).hasValue(1);
         assertThat(AUDITED.get("proveAbi")).hasValue(1);
     }

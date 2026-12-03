@@ -40,8 +40,13 @@ public class SubmissionsExampleApplication {
         AtomicInteger sequence = new AtomicInteger();
         return (AcceptedSubmission submission) -> {
             String reference = "SUB-%04d".formatted(sequence.incrementAndGet());
-            LOG.info("Accepted {} for {} on {} (digest {}, {} values).", reference, submission.formKey().toUpperCase(Locale.ROOT),
-                submission.channel(), submission.digest(), submission.values().size());
+            LOG.info(
+                    "Accepted {} for {} on {} (digest {}, {} values).",
+                    reference,
+                    submission.formKey().toUpperCase(Locale.ROOT),
+                    submission.channel(),
+                    submission.digest(),
+                    submission.values().size());
             return new SubmissionReceipt(UUID.randomUUID().toString(), reference, null);
         };
     }

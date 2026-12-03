@@ -18,45 +18,76 @@ public interface SubmissionsDryRunContract extends HostContract {
     @Test
     @Order(1150)
     default void aDryRunReportsTheValuesTheKernelKeptForTheGoldenDocument() {
-        Reply reply = http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
+        Reply reply =
+                http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode report = reply.json();
         assertThat(report.path("outcome").asString()).isEqualTo("accepted");
-        assertThat(report.path("values")).isEqualTo(TckFixtures.golden().path("controls").path("CTL-01").path("values"));
+        assertThat(report.path("values"))
+                .isEqualTo(TckFixtures.golden().path("controls").path("CTL-01").path("values"));
     }
 
     /** The report's members, in the order the wire page lists them. No other member is allowed. */
-    List<String> DRY_RUN_MEMBERS = List.of("outcome", "stage", "errors", "sent", "values", "clientDerived", "clockDependent",
-        "serverRules", "visibilitySkipped", "document", "digest", "logs", "sandbox", "signature");
+    List<String> DRY_RUN_MEMBERS = List.of(
+            "outcome",
+            "stage",
+            "errors",
+            "sent",
+            "values",
+            "clientDerived",
+            "clockDependent",
+            "serverRules",
+            "visibilitySkipped",
+            "document",
+            "digest",
+            "logs",
+            "sandbox",
+            "signature");
 
     @Test
     @Order(1151)
     default void anAcceptedDryRunIsOneFlatReportOfFourteenMembers() {
-        Reply reply = http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
+        Reply reply =
+                http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode report = reply.json();
         assertTheReportShape(report);
         assertThat(report.path("outcome").asString()).isEqualTo("accepted");
-        assertThat(report.get("stage").isNull()).as("stage is null when accepted: " + report).isTrue();
+        assertThat(report.get("stage").isNull())
+                .as("stage is null when accepted: " + report)
+                .isTrue();
         assertThat(report.get("values").isObject()).as("values: " + report).isTrue();
-        assertThat(report.get("document").isString()).as("a run happened, so there is a document: " + report).isTrue();
-        assertThat(report.get("digest").isString()).as("a run happened, so there is a digest: " + report).isTrue();
+        assertThat(report.get("document").isString())
+                .as("a run happened, so there is a document: " + report)
+                .isTrue();
+        assertThat(report.get("digest").isString())
+                .as("a run happened, so there is a digest: " + report)
+                .isTrue();
         assertThat(report.get("digest").asString()).matches("^[0-9a-f]{64}$");
-        assertThat(report.get("sandbox").isObject()).as("a run happened, so there is a sandbox: " + report).isTrue();
+        assertThat(report.get("sandbox").isObject())
+                .as("a run happened, so there is a sandbox: " + report)
+                .isTrue();
     }
 
     @Test
     @Order(1152)
     default void aRefusedDryRunKeepsTheSameShapeAndNamesTheStage() {
-        Reply reply = http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-02")));
+        Reply reply =
+                http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-02")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode report = reply.json();
         assertTheReportShape(report);
         assertThat(report.path("outcome").asString()).isEqualTo("rejected");
         assertThat(report.path("stage").asString()).as(report.toString()).isEqualTo("sandbox");
-        assertThat(report.get("errors").size()).as("a refusal lists its findings: " + report).isPositive();
-        assertThat(report.get("values").isNull() || report.get("values").isObject()).as("values: " + report).isTrue();
-        assertThat(report.get("digest").asString()).as("the run happened, so there is a digest: " + report).matches("^[0-9a-f]{64}$");
+        assertThat(report.get("errors").size())
+                .as("a refusal lists its findings: " + report)
+                .isPositive();
+        assertThat(report.get("values").isNull() || report.get("values").isObject())
+                .as("values: " + report)
+                .isTrue();
+        assertThat(report.get("digest").asString())
+                .as("the run happened, so there is a digest: " + report)
+                .matches("^[0-9a-f]{64}$");
     }
 
     /**
@@ -78,9 +109,13 @@ public interface SubmissionsDryRunContract extends HostContract {
         for (JsonNode error : report.get("errors")) {
             List<String> keys = new ArrayList<>();
             error.propertyNames().forEach(keys::add);
-            assertThat(keys).as(error.toString()).containsExactlyInAnyOrder("field", "code", "message", "severity", "stage", "source");
+            assertThat(keys)
+                    .as(error.toString())
+                    .containsExactlyInAnyOrder("field", "code", "message", "severity", "stage", "source");
             assertThat(error.get("code").isString()).as(error.toString()).isTrue();
-            assertThat(error.get("severity").isString()).as("severity defaults to error: " + error).isTrue();
+            assertThat(error.get("severity").isString())
+                    .as("severity defaults to error: " + error)
+                    .isTrue();
         }
         assertThat(report.get("sent").isObject()).as("sent: " + report).isTrue();
         JsonNode values = report.get("values");
@@ -91,7 +126,9 @@ public interface SubmissionsDryRunContract extends HostContract {
                 assertThat(id.isString()).as(list + ": " + report).isTrue();
             }
         }
-        assertThat(report.get("document").isNull() || report.get("document").isString()).as(report.toString()).isTrue();
+        assertThat(report.get("document").isNull() || report.get("document").isString())
+                .as(report.toString())
+                .isTrue();
         JsonNode digest = report.get("digest");
         assertThat(digest.isNull() || digest.isString()).as(report.toString()).isTrue();
         if (digest.isString()) {
@@ -106,10 +143,16 @@ public interface SubmissionsDryRunContract extends HostContract {
             assertThat(keys).containsExactlyInAnyOrder("elapsedMs", "rules", "unknownFields", "logLevel");
         }
         JsonNode signature = report.get("signature");
-        assertThat(signature.isNull() || signature.isObject()).as(report.toString()).isTrue();
+        assertThat(signature.isNull() || signature.isObject())
+                .as(report.toString())
+                .isTrue();
         if (signature.isObject()) {
-            assertThat(signature.get("status").isString()).as(signature.toString()).isTrue();
-            assertThat(signature.get("errors").isArray()).as(signature.toString()).isTrue();
+            assertThat(signature.get("status").isString())
+                    .as(signature.toString())
+                    .isTrue();
+            assertThat(signature.get("errors").isArray())
+                    .as(signature.toString())
+                    .isTrue();
         }
     }
 }

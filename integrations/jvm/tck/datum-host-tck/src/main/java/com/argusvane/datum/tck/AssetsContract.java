@@ -43,7 +43,8 @@ public interface AssetsContract extends HostContract {
         Reply form = http().get(base + "/datum-form.js");
         assertThat(form.status()).as(form.toString()).isEqualTo(200);
         assertThat(form.mediaType()).isEqualTo("text/javascript");
-        assertThat(form.header("Cache-Control")).hasValueSatisfying(value -> assertThat(value).contains("immutable"));
+        assertThat(form.header("Cache-Control"))
+                .hasValueSatisfying(value -> assertThat(value).contains("immutable"));
         assertThat(form.body()).isNotEmpty();
         assertThat(http().get(base + "/datum-wasm.js").status()).isEqualTo(200);
     }
@@ -63,11 +64,17 @@ public interface AssetsContract extends HostContract {
         String base = assetsBase();
         assertThat(http().get(base + "/datum-builder.js").status()).isEqualTo(target().builderEnabled() ? 200 : 404);
         if (!target().builderEnabled()) {
-            for (String spelling : new String[] {"DATUM-BUILDER.JS", "datum-builder-not-in-the-list.js", "builder-fonts/geist-variable.woff2"}) {
-                assertThat(http().get(base + "/" + spelling).status()).as(spelling).isEqualTo(404);
+            for (String spelling : new String[] {
+                "DATUM-BUILDER.JS", "datum-builder-not-in-the-list.js", "builder-fonts/geist-variable.woff2"
+            }) {
+                assertThat(http().get(base + "/" + spelling).status())
+                        .as(spelling)
+                        .isEqualTo(404);
             }
             for (String spelling : new String[] {"sub/../datum-builder.js", "datum-builder.js%2e"}) {
-                assertThat(http().get(base + "/" + spelling).status()).as(spelling).isIn(400, 404);
+                assertThat(http().get(base + "/" + spelling).status())
+                        .as(spelling)
+                        .isIn(400, 404);
             }
         }
     }
@@ -75,9 +82,11 @@ public interface AssetsContract extends HostContract {
     @Test
     @Order(1305)
     default void aWrongBuildIdAndAPathOutOfTheAssetsAreNotFound() {
-        assertThat(http().get(target().assetsPath() + "/nope/datum-form.js").status()).isEqualTo(404);
+        assertThat(http().get(target().assetsPath() + "/nope/datum-form.js").status())
+                .isEqualTo(404);
         String base = assetsBase();
-        // Over the wire a server may refuse a dot segment itself (400) before Datum sees it; either way nothing is served.
+        // Over the wire a server may refuse a dot segment itself (400) before Datum sees it; either way nothing is
+        // served.
         for (String path : new String[] {"/../manifest.json", "/%2e%2e/manifest.json", "/sub/../../manifest.json"}) {
             assertThat(http().get(base + path).status()).as(path).isIn(400, 404);
         }

@@ -11,8 +11,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Base64Url {
 
-    private Base64Url() {
-    }
+    private Base64Url() {}
 
     /** Bytes as base64url, without padding. */
     public static String encode(byte[] bytes) {

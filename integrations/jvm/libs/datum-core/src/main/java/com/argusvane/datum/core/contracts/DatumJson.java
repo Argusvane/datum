@@ -14,14 +14,13 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class DatumJson {
 
-    private DatumJson() {
-    }
+    private DatumJson() {}
 
     /** A new strict-scalar mapper; share the instance, it is thread-safe once built. */
     public static JsonMapper mapper() {
         return JsonMapper.builder()
-            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-            .build();
+                .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                .build();
     }
 }

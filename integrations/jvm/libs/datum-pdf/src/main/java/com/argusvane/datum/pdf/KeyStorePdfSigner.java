@@ -48,11 +48,13 @@ public final class KeyStorePdfSigner implements PdfSigner {
         this.chain = List.copyOf(chain);
         this.algorithm = TsaCertificateRules.algorithm(this.chain.get(0));
         if (algorithm == null) {
-            throw new IllegalArgumentException("The PDF signing certificate's key (" + TsaCertificateRules.algorithmText(this.chain.get(0))
-                + ") is not one PDF signatures use here: RSA of 2048 bits or more, or ECDSA on P-256 or P-384.");
+            throw new IllegalArgumentException(
+                    "The PDF signing certificate's key (" + TsaCertificateRules.algorithmText(this.chain.get(0))
+                            + ") is not one PDF signatures use here: RSA of 2048 bits or more, or ECDSA on P-256 or P-384.");
         }
         if (!matches()) {
-            throw new IllegalArgumentException("The PDF signing key does not belong to the first certificate of its chain.");
+            throw new IllegalArgumentException(
+                    "The PDF signing key does not belong to the first certificate of its chain.");
         }
     }
 
@@ -68,7 +70,8 @@ public final class KeyStorePdfSigner implements PdfSigner {
             String chosen = alias != null ? alias : onlyKeyAlias(store);
             Key key = store.getKey(chosen, keyPassword);
             if (!(key instanceof PrivateKey privateKey)) {
-                throw new IllegalArgumentException("The key store has no private key under the alias \"" + chosen + "\".");
+                throw new IllegalArgumentException(
+                        "The key store has no private key under the alias \"" + chosen + "\".");
             }
             Certificate[] certificates = store.getCertificateChain(chosen);
             List<X509Certificate> chain = new ArrayList<>();
@@ -79,7 +82,8 @@ public final class KeyStorePdfSigner implements PdfSigner {
             }
             return new KeyStorePdfSigner(privateKey, chain);
         } catch (GeneralSecurityException e) {
-            throw new IllegalArgumentException("The PDF signing key cannot be read from the key store: " + e.getMessage(), e);
+            throw new IllegalArgumentException(
+                    "The PDF signing key cannot be read from the key store: " + e.getMessage(), e);
         }
     }
 
@@ -91,7 +95,8 @@ public final class KeyStorePdfSigner implements PdfSigner {
      * @param alias the entry, or null for the only key entry
      * @param keyPassword the key's password, the store's when null
      */
-    public static KeyStorePdfSigner load(InputStream in, String type, char[] storePassword, String alias, char[] keyPassword) {
+    public static KeyStorePdfSigner load(
+            InputStream in, String type, char[] storePassword, String alias, char[] keyPassword) {
         Objects.requireNonNull(in, "in");
         try {
             KeyStore store = KeyStore.getInstance(type == null || type.isBlank() ? "PKCS12" : type);
@@ -108,7 +113,8 @@ public final class KeyStorePdfSigner implements PdfSigner {
             String alias = aliases.nextElement();
             if (store.isKeyEntry(alias)) {
                 if (found != null) {
-                    throw new IllegalArgumentException("The key store holds more than one key: name the alias (the SSL bundle's key.alias).");
+                    throw new IllegalArgumentException(
+                            "The key store holds more than one key: name the alias (the SSL bundle's key.alias).");
                 }
                 found = alias;
             }
@@ -153,19 +159,23 @@ public final class KeyStorePdfSigner implements PdfSigner {
         return switch (wanted) {
             case "RSASSA-PKCS1-v1_5-SHA256" -> {
                 if (!rsa) {
-                    throw PdfException.signature("The PDF asks for an RSA signature, and the server's key is " + keyAlgorithm + ".");
+                    throw PdfException.signature(
+                            "The PDF asks for an RSA signature, and the server's key is " + keyAlgorithm + ".");
                 }
                 yield "SHA256withRSA";
             }
             case "ECDSA-P256-SHA256", "ECDSA-P384-SHA256" -> {
                 String curve = wanted.equals("ECDSA-P256-SHA256") ? "EC-P256" : "EC-P384";
                 if (!curve.equals(keyAlgorithm)) {
-                    throw PdfException.signature("The PDF asks for " + wanted + ", and the server's key is " + keyAlgorithm + ".");
+                    throw PdfException.signature(
+                            "The PDF asks for " + wanted + ", and the server's key is " + keyAlgorithm + ".");
                 }
                 // DER, never P1363 ("SHA256withECDSAinP1363Format"): the CMS SignerInfo carries ECDSA-Sig-Value.
                 yield "SHA256withECDSA";
             }
-            default -> throw PdfException.signature("The PDF asks for a signature algorithm this server does not make: " + wanted + ".");
+            default ->
+                throw PdfException.signature(
+                        "The PDF asks for a signature algorithm this server does not make: " + wanted + ".");
         };
     }
 
@@ -189,6 +199,7 @@ public final class KeyStorePdfSigner implements PdfSigner {
     /** Never prints the key. */
     @Override
     public String toString() {
-        return "KeyStorePdfSigner[" + algorithm + ", " + chain.get(0).getSubjectX500Principal().getName() + "]";
+        return "KeyStorePdfSigner[" + algorithm + ", "
+                + chain.get(0).getSubjectX500Principal().getName() + "]";
     }
 }

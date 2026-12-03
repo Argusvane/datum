@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -42,13 +42,25 @@ class StandaloneIntegrationTest {
     private static final Set<String> SKIPPED_DIRECTORIES = Set.of("target", "node_modules");
     /** Skipped only directly under integrations/jvm: the release output. */
     private static final Set<String> SKIPPED_ROOT_DIRECTORIES = Set.of("dist");
+
     private static final Set<String> SKIPPED_FILES = Set.of(".flattened-pom.xml", ".DS_Store");
     /** This test's own source, which names the words it looks for. */
-    private static final Path SELF = Path.of("libs", "datum-core", "src", "test", "java", "com", "argusvane", "datum", "core",
-        "StandaloneIntegrationTest.java");
+    private static final Path SELF = Path.of(
+            "libs",
+            "datum-core",
+            "src",
+            "test",
+            "java",
+            "com",
+            "argusvane",
+            "datum",
+            "core",
+            "StandaloneIntegrationTest.java");
+
     private static final Pattern RUN = Pattern.compile("[A-Za-z0-9]+");
     /** Where an identifier splits: lower to upper, an acronym's end (PHPTrim), letters to digits and back. */
-    private static final Pattern PARTS = Pattern.compile("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])");
+    private static final Pattern PARTS = Pattern.compile(
+            "(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])");
 
     /** The integrations/jvm directory: the nearest parent of the working directory holding this module. */
     static Path jvmRoot() {
@@ -59,7 +71,8 @@ class StandaloneIntegrationTest {
             }
             dir = dir.getParent();
         }
-        throw new IllegalStateException("integrations/jvm was not found above " + Path.of("").toAbsolutePath());
+        throw new IllegalStateException(
+                "integrations/jvm was not found above " + Path.of("").toAbsolutePath());
     }
 
     /** Whether a line names one of the words, as a word or as a part of an identifier. */
@@ -69,7 +82,8 @@ class StandaloneIntegrationTest {
             String[] parts = PARTS.split(run.group());
             for (int i = 0; i < parts.length; i++) {
                 String part = parts[i].toLowerCase(Locale.ROOT);
-                if (WORDS.contains(part) || i + 1 < parts.length && WORDS.contains(part + parts[i + 1].toLowerCase(Locale.ROOT))) {
+                if (WORDS.contains(part)
+                        || i + 1 < parts.length && WORDS.contains(part + parts[i + 1].toLowerCase(Locale.ROOT))) {
                     return true;
                 }
             }
@@ -86,8 +100,12 @@ class StandaloneIntegrationTest {
                     return null;
                 }
             }
-            return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
+            return StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
         } catch (CharacterCodingException e) {
             return null;
         } catch (IOException e) {
@@ -97,7 +115,8 @@ class StandaloneIntegrationTest {
 
     /** Whether a file, given relative to integrations/jvm, is scanned. */
     static boolean scanned(Path relative) {
-        if (relative.getNameCount() > 1 && SKIPPED_ROOT_DIRECTORIES.contains(relative.getName(0).toString())) {
+        if (relative.getNameCount() > 1
+                && SKIPPED_ROOT_DIRECTORIES.contains(relative.getName(0).toString())) {
             return false;
         }
         for (int i = 0; i < relative.getNameCount() - 1; i++) {
@@ -118,7 +137,8 @@ class StandaloneIntegrationTest {
         List<String> found = new ArrayList<>();
         int files = 0;
         try (Stream<Path> walk = Files.walk(root)) {
-            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile).filter(file -> scanned(root, file))::iterator) {
+            for (Path file :
+                    (Iterable<Path>) walk.filter(Files::isRegularFile).filter(file -> scanned(root, file))::iterator) {
                 String text = text(file);
                 if (text == null) {
                     continue;
@@ -133,27 +153,50 @@ class StandaloneIntegrationTest {
             }
         }
         assertThat(files).as("the scan read the tree").isGreaterThan(500);
-        assertThat(found).as("lines of integrations/jvm that name another integration (name the contract instead)").isEmpty();
+        assertThat(found)
+                .as("lines of integrations/jvm that name another integration (name the contract instead)")
+                .isEmpty();
     }
 
     /** Only build output is skipped: an assets or dist directory below the root is source and is read. */
     @Test
     void onlyBuildOutputIsSkipped() {
-        for (String path : List.of("libs/x/src/main/java/a/assets/B.java", "libs/datum-core/src/main/java/com/argusvane/datum/core/assets/AssetManifest.java",
-            "libs/datum-web-core/src/test/resources/META-INF/datum/assets/x.js", "libs/x/dist/y.md", "examples/ui/assets/z.txt",
-            "pom.xml", "README.md")) {
+        for (String path : List.of(
+                "libs/x/src/main/java/a/assets/B.java",
+                "libs/datum-core/src/main/java/com/argusvane/datum/core/assets/AssetManifest.java",
+                "libs/datum-web-core/src/test/resources/META-INF/datum/assets/x.js",
+                "libs/x/dist/y.md",
+                "examples/ui/assets/z.txt",
+                "pom.xml",
+                "README.md")) {
             assertThat(scanned(Path.of(path))).as(path).isTrue();
         }
-        for (String path : List.of("target/x.txt", "libs/x/target/classes/y.properties", "dist/datum-1.0.0/README.md",
-            "libs/x/node_modules/y/index.js", "libs/x/.flattened-pom.xml", SELF.toString())) {
+        for (String path : List.of(
+                "target/x.txt",
+                "libs/x/target/classes/y.properties",
+                "dist/datum-1.0.0/README.md",
+                "libs/x/node_modules/y/index.js",
+                "libs/x/.flattened-pom.xml",
+                SELF.toString())) {
             assertThat(scanned(Path.of(path))).as(path).isFalse();
         }
     }
 
     @Test
     void theWordsAreFoundAsWordsAndAsIdentifierParts() {
-        for (String line : List.of("as Drupal does", "drupal:assets", "integrations/drupal/datum", "PHP's trim()", "ensureDrupalShape",
-            "isPhpTrimmed", "phpDepth", "PHP_INT_MAX", "WordPress", "wordpress.org", "a PHPTrim helper", "Drupal8")) {
+        for (String line : List.of(
+                "as Drupal does",
+                "drupal:assets",
+                "integrations/drupal/datum",
+                "PHP's trim()",
+                "ensureDrupalShape",
+                "isPhpTrimmed",
+                "phpDepth",
+                "PHP_INT_MAX",
+                "WordPress",
+                "wordpress.org",
+                "a PHPTrim helper",
+                "Drupal8")) {
             assertThat(names(line)).as(line).isTrue();
         }
         for (String line : List.of("phpunit", "graphpaper", "drupalish", "Datum's own rule")) {

@@ -15,8 +15,7 @@ public final class InMemoryPasskeyUseStore implements PasskeyUseStore {
     private final Map<String, Held> uses = new HashMap<>();
 
     /** A claim, with the counter its counter move replaced (what a release puts back). */
-    private record Held(PasskeyUse use, long replaced) {
-    }
+    private record Held(PasskeyUse use, long replaced) {}
 
     public InMemoryPasskeyUseStore(InMemoryPasskeyRepository passkeys) {
         this.passkeys = Objects.requireNonNull(passkeys, "passkeys");
@@ -58,8 +57,10 @@ public final class InMemoryPasskeyUseStore implements PasskeyUseStore {
             String key = key(use.keySha256(), use.digest());
             Held held = uses.get(key);
             // Only this use's claim: never another request's of the same digest.
-            if (held != null && held.use().passkeyId() == use.passkeyId() && held.use().at().equals(use.at())
-                && held.use().signCount() == use.signCount()) {
+            if (held != null
+                    && held.use().passkeyId() == use.passkeyId()
+                    && held.use().at().equals(use.at())
+                    && held.use().signCount() == use.signCount()) {
                 uses.remove(key);
                 passkeys.restoreCounter(use.passkeyId(), use.signCount(), held.replaced());
             }
@@ -69,7 +70,9 @@ public final class InMemoryPasskeyUseStore implements PasskeyUseStore {
     @Override
     public long signedCount(long passkeyId) {
         synchronized (passkeys.lock()) {
-            return uses.values().stream().filter(held -> held.use().passkeyId() == passkeyId).count();
+            return uses.values().stream()
+                    .filter(held -> held.use().passkeyId() == passkeyId)
+                    .count();
         }
     }
 }

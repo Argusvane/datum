@@ -35,6 +35,7 @@ public final class BoundedOutputStream extends OutputStream {
     private int size;
     /** Bytes allocated across the chunks, at most the cap. */
     private long allocated;
+
     private boolean exceeded;
 
     /**

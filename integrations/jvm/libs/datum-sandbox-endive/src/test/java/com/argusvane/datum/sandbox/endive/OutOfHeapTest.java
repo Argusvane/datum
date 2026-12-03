@@ -16,18 +16,25 @@ class OutOfHeapTest {
 
     @Test
     void theJvmsOwnOutOfMemoryAndTheEnginesWrapOfItAreTheHosts() {
-        assertThat(EndiveGuestRuntime.outOfHeap(new OutOfMemoryError("Java heap space"))).isTrue();
+        assertThat(EndiveGuestRuntime.outOfHeap(new OutOfMemoryError("Java heap space")))
+                .isTrue();
         // Endive's interpreter and constant evaluators wrap a caught OutOfMemoryError this way.
-        assertThat(EndiveGuestRuntime.outOfHeap(new WasmEngineException("out of memory", new OutOfMemoryError()))).isTrue();
-        assertThat(EndiveGuestRuntime.outOfHeap(new WasmEngineException("out of memory"))).isTrue();
-        assertThat(EndiveGuestRuntime.outOfHeap(new ExecutionException(new OutOfMemoryError()))).isTrue();
+        assertThat(EndiveGuestRuntime.outOfHeap(new WasmEngineException("out of memory", new OutOfMemoryError())))
+                .isTrue();
+        assertThat(EndiveGuestRuntime.outOfHeap(new WasmEngineException("out of memory")))
+                .isTrue();
+        assertThat(EndiveGuestRuntime.outOfHeap(new ExecutionException(new OutOfMemoryError())))
+                .isTrue();
     }
 
     @Test
     void trapsAndOtherFaultsAreNot() {
-        assertThat(EndiveGuestRuntime.outOfHeap(new TrapException("call stack exhausted"))).isFalse();
-        assertThat(EndiveGuestRuntime.outOfHeap(new WasmRuntimeException("out of bounds memory access"))).isFalse();
+        assertThat(EndiveGuestRuntime.outOfHeap(new TrapException("call stack exhausted")))
+                .isFalse();
+        assertThat(EndiveGuestRuntime.outOfHeap(new WasmRuntimeException("out of bounds memory access")))
+                .isFalse();
         assertThat(EndiveGuestRuntime.outOfHeap(new StackOverflowError())).isFalse();
-        assertThat(EndiveGuestRuntime.outOfHeap(new IllegalStateException("out of memory"))).isFalse();
+        assertThat(EndiveGuestRuntime.outOfHeap(new IllegalStateException("out of memory")))
+                .isFalse();
     }
 }

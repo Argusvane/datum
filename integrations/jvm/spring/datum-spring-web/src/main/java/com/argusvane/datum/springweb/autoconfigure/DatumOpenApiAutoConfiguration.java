@@ -13,10 +13,13 @@ import org.springframework.context.annotation.Bean;
  * Provides {@link DatumOpenApiSupport} when springdoc is on the classpath, ordered before springdoc's own
  * auto-configurations so the groups the capability modules define after it are seen.
  */
-@AutoConfiguration(after = DatumWebAutoConfiguration.class, beforeName = {
-    DatumOpenApi.SPRINGDOC_CONFIGURATION,
-    DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
-    DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE})
+@AutoConfiguration(
+        after = DatumWebAutoConfiguration.class,
+        beforeName = {
+            DatumOpenApi.SPRINGDOC_CONFIGURATION,
+            DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
+            DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE
+        })
 @ConditionalOnClass(name = DatumOpenApi.GROUPED_OPEN_API)
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "datum.web.openapi", name = "enabled", matchIfMissing = true)

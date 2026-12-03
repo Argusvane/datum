@@ -28,16 +28,20 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class TsaJdbcSchemaWiringTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumJdbcAutoConfiguration.class, DatumTimestampAutoConfiguration.class))
-        .withPropertyValues("datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true", "datum.tsa.access=open");
+            .withConfiguration(
+                    AutoConfigurations.of(DatumJdbcAutoConfiguration.class, DatumTimestampAutoConfiguration.class))
+            .withPropertyValues("datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true", "datum.tsa.access=open");
 
     private static DriverManagerDataSource memory(String name) {
-        return new DriverManagerDataSource("jdbc:h2:mem:" + name + "-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        return new DriverManagerDataSource(
+                "jdbc:h2:mem:" + name + "-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
     }
 
     private static int tables(DataSource dataSource) {
-        return new JdbcTemplate(dataSource).queryForObject(
-            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('DATUM_TSA_LOG', 'DATUM_TSA_CLIENT')", Integer.class);
+        return new JdbcTemplate(dataSource)
+                .queryForObject(
+                        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME IN ('DATUM_TSA_LOG', 'DATUM_TSA_CLIENT')",
+                        Integer.class);
     }
 
     @Test
@@ -47,17 +51,22 @@ class TsaJdbcSchemaWiringTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(TsaSerialAllocator.class)).isInstanceOf(JdbcTsaSerialAllocator.class);
             assertThat(tables(source)).isEqualTo(2);
-            assertThat(context.getBean(TimestampAuthority.class).stamp("x".getBytes(), "sealing")).isNotEmpty();
-            assertThat(context.getBean(com.argusvane.datum.timestamp.TsaLog.class).count()).isEqualTo(1);
+            assertThat(context.getBean(TimestampAuthority.class).stamp("x".getBytes(), "sealing"))
+                    .isNotEmpty();
+            assertThat(context.getBean(com.argusvane.datum.timestamp.TsaLog.class)
+                            .count())
+                    .isEqualTo(1);
         });
     }
 
     @Test
     void neverLeavesTheTablesToTheApplication() {
         DriverManagerDataSource source = memory("never");
-        runner.withBean("only", DataSource.class, () -> source).withPropertyValues("datum.jdbc.initialize-schema=never").run(context -> {
-            assertThat(tables(source)).isZero();
-        });
+        runner.withBean("only", DataSource.class, () -> source)
+                .withPropertyValues("datum.jdbc.initialize-schema=never")
+                .run(context -> {
+                    assertThat(tables(source)).isZero();
+                });
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -93,11 +102,15 @@ class TsaJdbcSchemaWiringTest {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("memory", new InMemoryTsaLog(Clock.systemUTC()));
         beans.registerSingleton("mine", (TsaSerialAllocator) entry -> 41);
-        DatumStartupCheck check = new DatumTimestampAutoConfiguration().datumTsaSerialsStartupCheck(beans.getBeanProvider(TsaSerialAllocator.class));
+        DatumStartupCheck check = new DatumTimestampAutoConfiguration()
+                .datumTsaSerialsStartupCheck(beans.getBeanProvider(TsaSerialAllocator.class));
         assertThat(check.check()).hasSize(1);
 
         DefaultListableBeanFactory only = new DefaultListableBeanFactory();
         only.registerSingleton("mine", (TsaSerialAllocator) entry -> 41);
-        assertThat(new DatumTimestampAutoConfiguration().datumTsaSerialsStartupCheck(only.getBeanProvider(TsaSerialAllocator.class)).check()).isEmpty();
+        assertThat(new DatumTimestampAutoConfiguration()
+                        .datumTsaSerialsStartupCheck(only.getBeanProvider(TsaSerialAllocator.class))
+                        .check())
+                .isEmpty();
     }
 }

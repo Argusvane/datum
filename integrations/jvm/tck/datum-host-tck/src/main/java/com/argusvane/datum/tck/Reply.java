@@ -47,7 +47,9 @@ public record Reply(int status, HttpHeaders headers, byte[] body) {
     /** For assertion messages: the status and the start of the body. */
     @Override
     public String toString() {
-        String text = mediaType().startsWith("text/") || mediaType().endsWith("json") ? text() : "<" + body.length + " bytes>";
+        String text = mediaType().startsWith("text/") || mediaType().endsWith("json")
+                ? text()
+                : "<" + body.length + " bytes>";
         return status + " " + (text.length() > 600 ? text.substring(0, 600) + "..." : text);
     }
 }

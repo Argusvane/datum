@@ -43,13 +43,15 @@ public final class SoftwareAuthenticator {
 
     static final JsonMapper JSON = JsonMapper.builder().build();
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final DateTimeFormatter SIGNED_AT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter SIGNED_AT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'.000Z'").withZone(ZoneOffset.UTC);
 
     final KeyPair keys;
     byte[] credentialId;
     final byte[] spki;
     /** The signature counter; 0 keeps none. */
     long counter;
+
     final String rpId;
     final String origin;
     final int algorithm;
@@ -188,16 +190,16 @@ public final class SoftwareAuthenticator {
      */
     ObjectNode register(String challenge, Map<String, Object> options) {
         int flags = options.containsKey("flags")
-            ? (Integer) options.get("flags")
-            : 0x01 | 0x40 | (bool(options, "uv", true) ? 0x04 : 0) | 0x08 | 0x10;
+                ? (Integer) options.get("flags")
+                : 0x01 | 0x40 | (bool(options, "uv", true) ? 0x04 : 0) | 0x08 | 0x10;
         byte[] authData = concat(
-            sha256(text(options, "rpId", rpId)),
-            new byte[] {(byte) flags},
-            u32(0),
-            options.containsKey("aaguid") ? (byte[]) options.get("aaguid") : new byte[16],
-            u16(credentialId.length),
-            credentialId,
-            Cbor.encode(options.containsKey("cose") ? options.get("cose") : cose()));
+                sha256(text(options, "rpId", rpId)),
+                new byte[] {(byte) flags},
+                u32(0),
+                options.containsKey("aaguid") ? (byte[]) options.get("aaguid") : new byte[16],
+                u16(credentialId.length),
+                credentialId,
+                Cbor.encode(options.containsKey("cose") ? options.get("cose") : cose()));
         ObjectNode clientData = JSON.createObjectNode();
         clientData.put("type", text(options, "type", "webauthn.create"));
         clientData.put("challenge", challenge);
@@ -223,7 +225,9 @@ public final class SoftwareAuthenticator {
             record.put("userHandle", (String) options.get("userHandle"));
         }
         ObjectNode response = record.putObject("response");
-        response.put("clientDataJSON", Base64Url.encode(JSON.writeValueAsString(clientData).getBytes(StandardCharsets.UTF_8)));
+        response.put(
+                "clientDataJSON",
+                Base64Url.encode(JSON.writeValueAsString(clientData).getBytes(StandardCharsets.UTF_8)));
         response.put("authenticatorData", Base64Url.encode(authData));
         response.put("attestationObject", Base64Url.encode(Cbor.encode(attestation)));
         response.set("transports", JSON.createArrayNode().add("internal").add("hybrid"));
@@ -247,11 +251,14 @@ public final class SoftwareAuthenticator {
         }
         long count = options.containsKey("counter") ? ((Number) options.get("counter")).longValue() : counter;
         byte[] authData = concat(
-            sha256(text(options, "rpId", rpId)),
-            new byte[] {(byte) (options.containsKey("flags")
-                ? (Integer) options.get("flags")
-                : 0x01 | (bool(options, "uv", true) ? 0x04 : 0) | 0x08 | 0x10)},
-            u32(count));
+                sha256(text(options, "rpId", rpId)),
+                new byte[] {
+                    (byte)
+                            (options.containsKey("flags")
+                                    ? (Integer) options.get("flags")
+                                    : 0x01 | (bool(options, "uv", true) ? 0x04 : 0) | 0x08 | 0x10)
+                },
+                u32(count));
         ObjectNode clientData = JSON.createObjectNode();
         clientData.put("type", text(options, "type", "webauthn.get"));
         clientData.put("challenge", Base64Url.encode(challenge));
@@ -330,7 +337,11 @@ public final class SoftwareAuthenticator {
         signature.put("participantId", "submitter");
         signature.put("algorithm", algorithm == CoseKey.RS256 ? "webauthn-rs256" : "webauthn-es256");
         signature.put("signature", assertion.get("signature").asString());
-        signature.put("signedAt", options.containsKey("signedAt") ? ((Number) options.get("signedAt")).longValue() : Instant.now(clock).toEpochMilli());
+        signature.put(
+                "signedAt",
+                options.containsKey("signedAt")
+                        ? ((Number) options.get("signedAt")).longValue()
+                        : Instant.now(clock).toEpochMilli());
         signature.set("format", format);
         signature.set("webauthn", assertion);
         if (statement != null) {
@@ -395,8 +406,7 @@ public final class SoftwareAuthenticator {
     }
 
     /** A CBOR byte string (major type 2), kept apart from text: the COSE key and the attestation object tell them apart. */
-    record CborBytes(byte[] bytes) {
-    }
+    record CborBytes(byte[] bytes) {}
 
     /**
      * The little CBOR (RFC 8949) a software authenticator writes: integers, text, byte strings, booleans, null, lists
@@ -405,8 +415,7 @@ public final class SoftwareAuthenticator {
      */
     static final class Cbor {
 
-        private Cbor() {
-        }
+        private Cbor() {}
 
         static byte[] encode(Object value) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -441,7 +450,8 @@ public final class SoftwareAuthenticator {
                     write(out, entry.getValue());
                 }
             } else {
-                throw new IllegalArgumentException("CBOR: a " + value.getClass().getSimpleName() + " is not written here.");
+                throw new IllegalArgumentException(
+                        "CBOR: a " + value.getClass().getSimpleName() + " is not written here.");
             }
         }
 

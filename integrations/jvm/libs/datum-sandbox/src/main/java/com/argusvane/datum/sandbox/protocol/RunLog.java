@@ -34,7 +34,9 @@ public interface RunLog {
         Logger log = LoggerFactory.getLogger(LOGGER);
         return (formId, level, message, data) -> {
             String text = "[" + oneLine(formId == null ? "-" : formId) + "] " + oneLine(message == null ? "" : message)
-                + (data == null || data.isNull() || data.isMissingNode() ? "" : " " + oneLine(StrictJson.mapper().writeValueAsString(data)));
+                    + (data == null || data.isNull() || data.isMissingNode()
+                            ? ""
+                            : " " + oneLine(StrictJson.mapper().writeValueAsString(data)));
             org.slf4j.event.Level at = switch (level == null ? "" : level) {
                 case "debug" -> org.slf4j.event.Level.DEBUG;
                 case "warn" -> org.slf4j.event.Level.WARN;
@@ -43,7 +45,9 @@ public interface RunLog {
             };
             // The form id is a field too: under a structured log format an operator filters guest lines by form. The
             // message keeps the [formId] prefix and the oneLine escaping, so pattern logs read the same.
-            log.atLevel(at).addKeyValue("formId", oneLine(formId == null ? "-" : formId)).log("{}", text);
+            log.atLevel(at)
+                    .addKeyValue("formId", oneLine(formId == null ? "-" : formId))
+                    .log("{}", text);
         };
     }
 

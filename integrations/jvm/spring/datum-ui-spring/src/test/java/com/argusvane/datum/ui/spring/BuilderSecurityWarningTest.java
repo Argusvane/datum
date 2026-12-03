@@ -26,48 +26,69 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 class BuilderSecurityWarningTest {
 
     final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class, DatumSecurityAutoConfiguration.class,
-            DatumFormsAutoConfiguration.class, DatumUiAutoConfiguration.class, DatumBuilderServiceAutoConfiguration.class, DatumBuilderAutoConfiguration.class))
-        .withPropertyValues("datum.builder.enabled=true");
+            .withConfiguration(AutoConfigurations.of(
+                    DatumWebAutoConfiguration.class,
+                    DatumSecurityAutoConfiguration.class,
+                    DatumFormsAutoConfiguration.class,
+                    DatumUiAutoConfiguration.class,
+                    DatumBuilderServiceAutoConfiguration.class,
+                    DatumBuilderAutoConfiguration.class))
+            .withPropertyValues("datum.builder.enabled=true");
 
     @Test
     void theBuilderWithoutASecurityChainIsWarnedAbout(CapturedOutput output) {
         runner.run(context -> {
             assertThat(context).hasSingleBean(BuilderApi.class);
-            assertThat(output).contains("The Datum builder is enabled")
-                .contains("these routes are open: add spring-boot-starter-security and secure DatumRequestMatchers")
-                .contains("builderWrites()");
+            assertThat(output)
+                    .contains("The Datum builder is enabled")
+                    .contains("these routes are open: add spring-boot-starter-security and secure DatumRequestMatchers")
+                    .contains("builderWrites()");
         });
     }
 
     @Test
     void aSecurityChainSilencesTheWarn(CapturedOutput output) {
-        runner.withBean("chain", SecurityFilterChain.class, () -> new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE)).run(context -> {
-            assertThat(context).hasSingleBean(BuilderApi.class);
-            assertThat(output).contains("The Datum builder is enabled").doesNotContain("these routes are open");
-        });
+        runner.withBean(
+                        "chain",
+                        SecurityFilterChain.class,
+                        () -> new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE))
+                .run(context -> {
+                    assertThat(context).hasSingleBean(BuilderApi.class);
+                    assertThat(output).contains("The Datum builder is enabled").doesNotContain("these routes are open");
+                });
     }
 
     @Test
     void theBuilderOffMeansNoWriteEndpointsAndNoWarn(CapturedOutput output) {
         new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class, DatumSecurityAutoConfiguration.class,
-                DatumFormsAutoConfiguration.class, DatumUiAutoConfiguration.class, DatumBuilderServiceAutoConfiguration.class, DatumBuilderAutoConfiguration.class))
-            .run(context -> {
-                assertThat(context).doesNotHaveBean(BuilderApi.class);
-                assertThat(output).doesNotContain("these routes are open").doesNotContain("The Datum builder is enabled");
-            });
+                .withConfiguration(AutoConfigurations.of(
+                        DatumWebAutoConfiguration.class,
+                        DatumSecurityAutoConfiguration.class,
+                        DatumFormsAutoConfiguration.class,
+                        DatumUiAutoConfiguration.class,
+                        DatumBuilderServiceAutoConfiguration.class,
+                        DatumBuilderAutoConfiguration.class))
+                .run(context -> {
+                    assertThat(context).doesNotHaveBean(BuilderApi.class);
+                    assertThat(output)
+                            .doesNotContain("these routes are open")
+                            .doesNotContain("The Datum builder is enabled");
+                });
     }
 
     /** A definition cap that cannot work stops the start naming the property, rather than reading as the default. */
     @Test
     void aDefinitionSizeBelowOneByteStopsTheStartNamingTheProperty() {
         for (String size : new String[] {"0B", "-1B"}) {
-            runner.withPropertyValues("datum.builder.max-definition-size=" + size).run(context -> {
-                assertThat(context).as(size).hasFailed();
-                assertThat(context.getStartupFailure()).as(size).hasStackTraceContaining("datum.builder.max-definition-size");
-            });
+            runner.withPropertyValues("datum.builder.max-definition-size=" + size)
+                    .run(context -> {
+                        assertThat(context).as(size).hasFailed();
+                        assertThat(context.getStartupFailure())
+                                .as(size)
+                                .hasStackTraceContaining("datum.builder.max-definition-size");
+                    });
         }
-        runner.withPropertyValues("datum.builder.max-definition-size=2MB").run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues("datum.builder.max-definition-size=2MB")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 }

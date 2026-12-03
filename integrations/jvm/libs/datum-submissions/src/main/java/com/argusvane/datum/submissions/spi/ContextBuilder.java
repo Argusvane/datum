@@ -25,7 +25,8 @@ public final class ContextBuilder {
     private final ObjectNode context;
     private final List<RuleModule> rules;
 
-    public ContextBuilder(String formKey, SubmissionMode mode, ObjectNode definition, ObjectNode context, List<RuleModule> rules) {
+    public ContextBuilder(
+            String formKey, SubmissionMode mode, ObjectNode definition, ObjectNode context, List<RuleModule> rules) {
         this.formKey = Objects.requireNonNull(formKey, "formKey");
         this.mode = Objects.requireNonNull(mode, "mode");
         this.definition = Objects.requireNonNull(definition, "definition");

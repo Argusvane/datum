@@ -32,7 +32,9 @@ class CsrfRecipeTest {
     void host() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
-            String caller = exchange.getRequestHeaders().getFirst("X-Person") == null ? "visitor" : exchange.getRequestHeaders().getFirst("X-Person");
+            String caller = exchange.getRequestHeaders().getFirst("X-Person") == null
+                    ? "visitor"
+                    : exchange.getRequestHeaders().getFirst("X-Person");
             int status = 200;
             if (exchange.getRequestMethod().equals("GET")) {
                 String token = tokenOfCaller.computeIfAbsent(caller, key -> "tok" + issued.incrementAndGet());
@@ -59,7 +61,8 @@ class CsrfRecipeTest {
 
     private HostTarget target(String csrf) {
         Properties properties = new Properties();
-        properties.setProperty("datum.tck.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
+        properties.setProperty(
+                "datum.tck.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
         properties.setProperty("datum.tck.capabilities", "submissions");
         properties.setProperty("datum.tck.person.header.X-Person", "ada");
         properties.setProperty("datum.tck.other-person.header.X-Person", "grace");
@@ -71,13 +74,15 @@ class CsrfRecipeTest {
 
     @Test
     void withoutTheRecipeAWriteIsRefusedByTheHost() {
-        assertThat(new HostHttp(target(null)).postJson("/anything", "{}").status()).isEqualTo(403);
+        assertThat(new HostHttp(target(null)).postJson("/anything", "{}").status())
+                .isEqualTo(403);
     }
 
     @Test
     void theRecipeFetchesTheTokenOnceAndEchoesItOnEveryWrite() {
         HostHttp http = new HostHttp(target("cookie:XSRF-TOKEN:X-XSRF-TOKEN"));
-        // The first write finds no token held, reads the cookie of GET <base>/, and echoes it as the header and the cookie.
+        // The first write finds no token held, reads the cookie of GET <base>/, and echoes it as the header and the
+        // cookie.
         assertThat(http.postJson("/anything", "{}").status()).isEqualTo(200);
         assertThat(http.postJson("/anything", "{}").status()).isEqualTo(200);
         assertThat(issued.get()).as("one token for the visitor").isEqualTo(1);
@@ -87,12 +92,27 @@ class CsrfRecipeTest {
     void eachPersonHasATokenOfHisOwn() {
         HostTarget target = target("cookie:XSRF-TOKEN:X-XSRF-TOKEN");
         HostHttp http = new HostHttp(target);
-        assertThat(http.send("POST", "/a", "application/json", "{}".getBytes(StandardCharsets.UTF_8), HostTarget.Who.PERSON, Map.of()).status())
-            .isEqualTo(200);
-        assertThat(http.send("POST", "/a", "application/json", "{}".getBytes(StandardCharsets.UTF_8), HostTarget.Who.OTHER_PERSON, Map.of())
-            .status()).isEqualTo(200);
+        assertThat(http.send(
+                                "POST",
+                                "/a",
+                                "application/json",
+                                "{}".getBytes(StandardCharsets.UTF_8),
+                                HostTarget.Who.PERSON,
+                                Map.of())
+                        .status())
+                .isEqualTo(200);
+        assertThat(http.send(
+                                "POST",
+                                "/a",
+                                "application/json",
+                                "{}".getBytes(StandardCharsets.UTF_8),
+                                HostTarget.Who.OTHER_PERSON,
+                                Map.of())
+                        .status())
+                .isEqualTo(200);
         assertThat(issued.get()).isEqualTo(2);
-        assertThat(target.csrf().token(HostTarget.Who.PERSON)).isNotEqualTo(target.csrf().token(HostTarget.Who.OTHER_PERSON));
+        assertThat(target.csrf().token(HostTarget.Who.PERSON))
+                .isNotEqualTo(target.csrf().token(HostTarget.Who.OTHER_PERSON));
     }
 
     @Test
@@ -113,14 +133,17 @@ class CsrfRecipeTest {
             exchange.close();
         });
         assertThatThrownBy(() -> new HostHttp(target("cookie:XSRF-TOKEN:X-XSRF-TOKEN")).postJson("/anything", "{}"))
-            .isInstanceOf(AssertionError.class).hasMessageContaining("no XSRF-TOKEN cookie on GET");
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("no XSRF-TOKEN cookie on GET");
     }
 
     @Test
     void theRecipeIsRefusedWhenItIsNotCookieColonNameColonHeader() {
         for (String bad : List.of("header:X:Y", "cookie:XSRF-TOKEN", "cookie:A B:C", "cookie:A:B:C", "XSRF-TOKEN")) {
-            assertThatThrownBy(() -> target(bad)).as(bad).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("datum.tck.csrf takes cookie:<cookie-name>:<header-name>");
+            assertThatThrownBy(() -> target(bad))
+                    .as(bad)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("datum.tck.csrf takes cookie:<cookie-name>:<header-name>");
         }
     }
 }

@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +38,8 @@ public final class HostOptions {
      * lower-case word the program reads and a configuration file carries.
      */
     public enum FormulaErrors {
-        WARN("warn"), FAIL("fail");
+        WARN("warn"),
+        FAIL("fail");
 
         private final String wire;
 
@@ -71,7 +71,8 @@ public final class HostOptions {
 
     /** What a regular expression that repeats a repeat does: the typed form of the pattern policy words. */
     public enum RiskyPatterns {
-        REFUSE("refuse"), ALLOW("allow");
+        REFUSE("refuse"),
+        ALLOW("allow");
 
         private final String wire;
 
@@ -118,18 +119,32 @@ public final class HostOptions {
      * @throws DatumConfigurationException when a policy word is not one the program reads
      * @throws IllegalArgumentException when {@code timeZone} is not a time zone id
      */
-    public HostOptions(@Nullable String formulaErrors, @Nullable String riskyPatterns, @Nullable String timeZone, Clock clock) {
+    public HostOptions(
+            @Nullable String formulaErrors, @Nullable String riskyPatterns, @Nullable String timeZone, Clock clock) {
         this(FormulaErrors.of(formulaErrors), RiskyPatterns.of(riskyPatterns), timeZone, clock, null);
     }
 
     /** Options from typed policies; null is the default of each. (A factory, not a constructor, so literal nulls stay unambiguous.) */
-    public static HostOptions of(@Nullable FormulaErrors formulaErrors, @Nullable RiskyPatterns riskyPatterns, @Nullable String timeZone, Clock clock) {
-        return new HostOptions(formulaErrors == null ? FormulaErrors.FAIL : formulaErrors,
-            riskyPatterns == null ? RiskyPatterns.REFUSE : riskyPatterns, timeZone, clock, null);
+    public static HostOptions of(
+            @Nullable FormulaErrors formulaErrors,
+            @Nullable RiskyPatterns riskyPatterns,
+            @Nullable String timeZone,
+            Clock clock) {
+        return new HostOptions(
+                formulaErrors == null ? FormulaErrors.FAIL : formulaErrors,
+                riskyPatterns == null ? RiskyPatterns.REFUSE : riskyPatterns,
+                timeZone,
+                clock,
+                null);
     }
 
     /** The one place the fields are set; the trailing parameter only tells it apart from the String constructor. */
-    private HostOptions(FormulaErrors formulaErrors, RiskyPatterns riskyPatterns, @Nullable String timeZone, Clock clock, @Nullable Void typed) {
+    private HostOptions(
+            FormulaErrors formulaErrors,
+            RiskyPatterns riskyPatterns,
+            @Nullable String timeZone,
+            Clock clock,
+            @Nullable Void typed) {
         this.formulaErrors = formulaErrors.wire();
         this.riskyPatterns = riskyPatterns.wire();
         this.zone = zoneOf(timeZone);
@@ -137,8 +152,10 @@ public final class HostOptions {
     }
 
     private static DatumConfigurationException unknown(String property, String word, List<String> allowed) {
-        return new DatumConfigurationException(property, property + " is '" + word + "', which is not one of " + allowed + ".",
-            "Set " + property + " to one of " + allowed + ", or leave it unset for the default.");
+        return new DatumConfigurationException(
+                property,
+                property + " is '" + word + "', which is not one of " + allowed + ".",
+                "Set " + property + " to one of " + allowed + ", or leave it unset for the default.");
     }
 
     /** The defaults: fail, refuse, the JVM's time zone, the system clock. */

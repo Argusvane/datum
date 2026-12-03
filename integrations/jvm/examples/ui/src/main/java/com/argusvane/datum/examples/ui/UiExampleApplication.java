@@ -35,7 +35,8 @@ public class UiExampleApplication {
         AtomicInteger sequence = new AtomicInteger();
         JsonMapper json = JsonMapper.builder().build();
         return (AcceptedSubmission submission) -> {
-            String reference = "%s-%04d".formatted(submission.formKey().toUpperCase(java.util.Locale.ROOT), sequence.incrementAndGet());
+            String reference = "%s-%04d"
+                    .formatted(submission.formKey().toUpperCase(java.util.Locale.ROOT), sequence.incrementAndGet());
             LOG.info("Accepted {} for {} (digest {}).", reference, submission.formKey(), submission.digest());
             var notice = json.createObjectNode();
             notice.put("title", "Thank you");

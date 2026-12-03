@@ -36,11 +36,10 @@ public final class RuntimeTckAssets {
 
     /** Where each fixture is in the repository, for the fallback. */
     private static final Map<String, String> REPO_FIXTURES = Map.of(
-        "golden.json", "packages/conformance-suite/golden/abi-1.0.json",
-        "fixture-form.json", "packages/conformance-suite/fixtures/endpoint-fixture.definition.json");
+            "golden.json", "packages/conformance-suite/golden/abi-1.0.json",
+            "fixture-form.json", "packages/conformance-suite/fixtures/endpoint-fixture.definition.json");
 
-    private RuntimeTckAssets() {
-    }
+    private RuntimeTckAssets() {}
 
     /** The real sandbox program. */
     public static Program sandboxProgram() {
@@ -62,7 +61,10 @@ public final class RuntimeTckAssets {
         try {
             return Files.readAllBytes(dist);
         } catch (IOException e) {
-            throw new UncheckedIOException("Neither datum-programs nor " + dist + " has " + name + ": put datum-programs on the test class path.", e);
+            throw new UncheckedIOException(
+                    "Neither datum-programs nor " + dist + " has " + name
+                            + ": put datum-programs on the test class path.",
+                    e);
         }
     }
 
@@ -70,7 +72,8 @@ public final class RuntimeTckAssets {
     public static byte[] font(String file) {
         byte[] bytes = resource(PROGRAMS + "fonts/" + file);
         if (bytes == null) {
-            throw new IllegalStateException("datum-programs has no font " + file + ": put datum-programs on the test class path.");
+            throw new IllegalStateException(
+                    "datum-programs has no font " + file + ": put datum-programs on the test class path.");
         }
         return bytes;
     }
@@ -86,16 +89,18 @@ public final class RuntimeTckAssets {
         if (bytes != null) {
             return bytes;
         }
-        String relative = REPO_FIXTURES.getOrDefault(name,
-            name.startsWith("documents/") ? "packages/pdf-kernel/tests/fixtures/" + name : null);
+        String relative = REPO_FIXTURES.getOrDefault(
+                name, name.startsWith("documents/") ? "packages/pdf-kernel/tests/fixtures/" + name : null);
         if (relative == null) {
             throw new IllegalStateException("The engine kit has no fixture " + name);
         }
         try {
             return Files.readAllBytes(repo().resolve(relative));
         } catch (IOException | IllegalStateException e) {
-            throw new IllegalStateException("The engine kit's fixture " + name + " is neither in its jar (" + FIXTURES + name + ") nor at "
-                + relative, e);
+            throw new IllegalStateException(
+                    "The engine kit's fixture " + name + " is neither in its jar (" + FIXTURES + name + ") nor at "
+                            + relative,
+                    e);
         }
     }
 

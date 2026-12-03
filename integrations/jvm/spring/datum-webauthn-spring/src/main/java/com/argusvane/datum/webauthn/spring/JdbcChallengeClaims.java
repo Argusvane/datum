@@ -51,7 +51,10 @@ public final class JdbcChallengeClaims implements ChallengeClaims {
         }
         jdbc.update("DELETE FROM " + TABLE + " WHERE nonce = ? AND expires <= ?", nonce, nowMillis);
         try {
-            jdbc.update("INSERT INTO " + TABLE + " (nonce, expires) VALUES (?, ?)", nonce, now.plus(ttl).toEpochMilli());
+            jdbc.update(
+                    "INSERT INTO " + TABLE + " (nonce, expires) VALUES (?, ?)",
+                    nonce,
+                    now.plus(ttl).toEpochMilli());
             return true;
         } catch (DuplicateKeyException e) {
             return false;

@@ -15,7 +15,8 @@ class BoundedOutputStreamTest {
         assertThat(Budget.STDOUT_LIMIT).isEqualTo(32L * 1024 * 1024);
         assertThat(Budget.STDOUT_LIMIT).isGreaterThan(20L * 1024 * 1024);
         assertThat(Budget.STDERR_LIMIT).isEqualTo(64L * 1024);
-        // That a validation run is held to them is the protocol's: ProgramLimitsTest.aValidationRunIsHeldToTheOutputCaps.
+        // That a validation run is held to them is the protocol's:
+        // ProgramLimitsTest.aValidationRunIsHeldToTheOutputCaps.
     }
 
     @Test
@@ -32,10 +33,10 @@ class BoundedOutputStreamTest {
         BoundedOutputStream out = new BoundedOutputStream("stderr", 5);
         out.write(new byte[] {1, 2, 3}, 0, 3);
         assertThatThrownBy(() -> out.write(new byte[] {4, 5, 6}, 0, 3))
-            .isInstanceOfSatisfying(OutputCapExceededException.class, e -> {
-                assertThat(e.stream()).isEqualTo("stderr");
-                assertThat(e.cap()).isEqualTo(5);
-            });
+                .isInstanceOfSatisfying(OutputCapExceededException.class, e -> {
+                    assertThat(e.stream()).isEqualTo("stderr");
+                    assertThat(e.cap()).isEqualTo(5);
+                });
         assertThat(out.exceeded()).isTrue();
         assertThat(out.toByteArray()).containsExactly(1, 2, 3, 4, 5);
         assertThat(out.size()).isEqualTo(5);
@@ -54,8 +55,14 @@ class BoundedOutputStreamTest {
     /** What the stream allocates never passes the cap, however the writes fall, and the bytes come back in order. */
     @Test
     void theBufferNeverHoldsMoreThanTheCap() {
-        for (long cap : new long[] {1, 100, BoundedOutputStream.FIRST_CHUNK, BoundedOutputStream.FIRST_CHUNK + 1,
-            3L * BoundedOutputStream.CHUNK + 5, Budget.STDERR_LIMIT}) {
+        for (long cap : new long[] {
+            1,
+            100,
+            BoundedOutputStream.FIRST_CHUNK,
+            BoundedOutputStream.FIRST_CHUNK + 1,
+            3L * BoundedOutputStream.CHUNK + 5,
+            Budget.STDERR_LIMIT
+        }) {
             for (int step : new int[] {1, 7, 4096, BoundedOutputStream.CHUNK + 3}) {
                 BoundedOutputStream out = new BoundedOutputStream("stdout", cap);
                 byte[] piece = new byte[step];
@@ -67,11 +74,15 @@ class BoundedOutputStreamTest {
                         }
                         out.write(piece, 0, step);
                         written += step;
-                        assertThat(out.allocated()).as("cap %d, step %d", cap, step).isLessThanOrEqualTo(cap)
-                            .isLessThanOrEqualTo(written + BoundedOutputStream.CHUNK);
+                        assertThat(out.allocated())
+                                .as("cap %d, step %d", cap, step)
+                                .isLessThanOrEqualTo(cap)
+                                .isLessThanOrEqualTo(written + BoundedOutputStream.CHUNK);
                     }
                 } catch (OutputCapExceededException e) {
-                    assertThat(out.allocated()).as("cap %d, step %d at the cap", cap, step).isEqualTo(cap);
+                    assertThat(out.allocated())
+                            .as("cap %d, step %d at the cap", cap, step)
+                            .isEqualTo(cap);
                 }
                 byte[] all = out.toByteArray();
                 assertThat(all).hasSize((int) cap);
@@ -109,8 +120,10 @@ class BoundedOutputStreamTest {
         assertThatThrownBy(() -> new Budget(1, 1, 0, 1)).isInstanceOf(IllegalArgumentException.class);
         // A cap past the longest array could never trigger: the buffer would fail first with an Error.
         assertThat(new Budget(1, 1, Budget.MAX_OUTPUT_CAP, 1).stdoutCap()).isEqualTo(Integer.MAX_VALUE - 8);
-        assertThatThrownBy(() -> new Budget(1, 1, Budget.MAX_OUTPUT_CAP + 1, 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Budget(1, 1, Budget.MAX_OUTPUT_CAP + 1, 1))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Budget(1, 1, 1, 4096L * 1024 * 1024)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new BoundedOutputStream("stdout", Budget.MAX_OUTPUT_CAP + 1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new BoundedOutputStream("stdout", Budget.MAX_OUTPUT_CAP + 1))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

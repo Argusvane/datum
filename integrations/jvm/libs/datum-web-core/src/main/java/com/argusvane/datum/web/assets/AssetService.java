@@ -63,8 +63,14 @@ public final class AssetService {
      * @param bindings     which design-system binding each form route is drawn by, published in {@code host.json} for the
      *                     page glue, or null for a host that configures none
      */
-    public AssetService(DatumAssets assets, WebSettings settings, List<WithheldAssets> withheld,
-                        ClassLoader loader, JsonMapper json, DatumCapabilities capabilities, HostBindings bindings) {
+    public AssetService(
+            DatumAssets assets,
+            WebSettings settings,
+            List<WithheldAssets> withheld,
+            ClassLoader loader,
+            JsonMapper json,
+            DatumCapabilities capabilities,
+            HostBindings bindings) {
         this.capabilities = capabilities;
         this.bindings = bindings;
         this.assets = assets;
@@ -73,7 +79,8 @@ public final class AssetService {
         this.loader = loader;
         this.json = json;
         if (assets.enabled()) {
-            // Read once at start, on the starting thread: the gate then does no I/O on a request (a reactive stack asks it on the event loop).
+            // Read once at start, on the starting thread: the gate then does no I/O on a request (a reactive stack asks
+            // it on the event loop).
             omittedFiles();
         }
     }
@@ -98,7 +105,8 @@ public final class AssetService {
 
     /** {@code GET {assets}/datum-host.js}: the glue, revalidated on every use (its URL carries no build id). */
     public AssetReply glueReply() {
-        return new AssetReply(200, Map.of("Content-Type", "text/javascript;charset=UTF-8", "Cache-Control", "no-cache"), glue());
+        return new AssetReply(
+                200, Map.of("Content-Type", "text/javascript;charset=UTF-8", "Cache-Control", "no-cache"), glue());
     }
 
     /**
@@ -195,7 +203,8 @@ public final class AssetService {
         if (cached == null) {
             try (InputStream in = AssetService.class.getClassLoader().getResourceAsStream(GLUE_RESOURCE)) {
                 if (in == null) {
-                    throw new IllegalStateException("The Datum glue script " + GLUE_RESOURCE + " is missing from the jar.");
+                    throw new IllegalStateException(
+                            "The Datum glue script " + GLUE_RESOURCE + " is missing from the jar.");
                 }
                 cached = in.readAllBytes();
             } catch (IOException e) {
@@ -243,7 +252,9 @@ public final class AssetService {
                 feature = features.get(feature.get("aliasOf").asString());
             }
             if (feature == null) {
-                LOG.warn("datum.web.assets.omit-features names {}, which feature-files.json does not list; nothing is withheld for it.", token);
+                LOG.warn(
+                        "datum.web.assets.omit-features names {}, which feature-files.json does not list; nothing is withheld for it.",
+                        token);
                 continue;
             }
             JsonNode listed = feature.get("files");

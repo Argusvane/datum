@@ -30,6 +30,7 @@ class ProviderSelectorTest {
     private static final String WORKING = WorkingProvider.class.getName();
     /** Initialisations of NeverInitialisedProvider: a class literal loads a class without initialising it. */
     static final AtomicInteger INITIALISED = new AtomicInteger();
+
     private static final String COUNTED = NeverInitialisedProvider.class.getName();
     private static final String BROKEN_INIT = BrokenInitProvider.class.getName();
     private static final String NO_NATIVE_LIB = UnlinkedProvider.class.getName();
@@ -40,7 +41,9 @@ class ProviderSelectorTest {
         assertThat(Class.forName("com.argusvane.datum.sandbox.endive.Qjs")).isSameAs(Qjs.class);
         assertThat(EndiveGuestRuntime.QJS_PAGES).isPositive();
         assertThat(EndiveGuestRuntime.minimumMemoryBytes()).isEqualTo(EndiveGuestRuntime.QJS_PAGES * 65536L);
-        assertThat(Qjs.loadNativeCode()).as("a Redline blob for " + ProviderSelector.platform()).isNotNull();
+        assertThat(Qjs.loadNativeCode())
+                .as("a Redline blob for " + ProviderSelector.platform())
+                .isNotNull();
     }
 
     @Test
@@ -62,7 +65,8 @@ class ProviderSelectorTest {
         assertThat(selection.runner()).isEqualTo(Runner.JFFI);
         assertThat(INITIALISED).as("not even Class.forName on 17-24").hasValue(0);
         assertThat(selection.reason()).contains("needs Java 25+");
-        assertThat(ProviderSelector.select(24, true, LOADER, COUNTED, WORKING).runner()).isEqualTo(Runner.JFFI);
+        assertThat(ProviderSelector.select(24, true, LOADER, COUNTED, WORKING).runner())
+                .isEqualTo(Runner.JFFI);
         assertThat(INITIALISED).hasValue(0);
     }
 
@@ -75,7 +79,8 @@ class ProviderSelectorTest {
 
     @Test
     void aMissingOrBrokenPanamaRunnerFallsToJffi() {
-        assertThat(ProviderSelector.select(25, true, LOADER, ABSENT, WORKING).runner()).isEqualTo(Runner.JFFI);
+        assertThat(ProviderSelector.select(25, true, LOADER, ABSENT, WORKING).runner())
+                .isEqualTo(Runner.JFFI);
         // A LinkageError (here ExceptionInInitializerError, on 17 an UnsupportedClassVersionError) is caught.
         ProviderSelector.Selection broken = ProviderSelector.select(26, true, LOADER, BROKEN_INIT, WORKING);
         assertThat(broken.runner()).isEqualTo(Runner.JFFI);
@@ -105,16 +110,19 @@ class ProviderSelectorTest {
 
     @Test
     void aSelectionPairsNativeRunnersWithProviders() {
-        assertThatThrownBy(() -> new ProviderSelector.Selection(Runner.JFFI, null, "x")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProviderSelector.Selection(Runner.JFFI, null, "x"))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ProviderSelector.Selection(Runner.BYTECODE, new WorkingProvider(), "x"))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void theLoaderReportsWhatItPassedOver() {
         List<String> passed = new ArrayList<>();
         assertThat(ProviderSelector.load(ABSENT, LOADER, passed)).isNull();
-        assertThat(ProviderSelector.load(String.class.getName(), LOADER, passed)).as("not a provider").isNull();
+        assertThat(ProviderSelector.load(String.class.getName(), LOADER, passed))
+                .as("not a provider")
+                .isNull();
         assertThat(passed).hasSize(2);
         assertThat(passed.get(0)).contains("not on the class path");
         assertThat(passed.get(1)).contains("cannot be constructed");
@@ -122,8 +130,7 @@ class ProviderSelectorTest {
 
     /** A provider that works (it never builds an instance here). */
     public static class WorkingProvider implements NativeMachineFactoryProvider {
-        public WorkingProvider() {
-        }
+        public WorkingProvider() {}
 
         @Override
         public Instance.Builder builder(WasmModule module, NativeCode code) {

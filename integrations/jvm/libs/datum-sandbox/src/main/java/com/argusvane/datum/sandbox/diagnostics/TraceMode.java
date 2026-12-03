@@ -15,7 +15,8 @@ public enum TraceMode {
     ALL;
 
     /** The words the property takes, in order. */
-    public static final List<String> WORDS = Arrays.stream(values()).map(TraceMode::word).toList();
+    public static final List<String> WORDS =
+            Arrays.stream(values()).map(TraceMode::word).toList();
 
     /** The property's word for this mode. */
     public String word() {

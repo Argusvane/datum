@@ -19,14 +19,22 @@ public final class DistinguishedNames {
 
     /** Attribute types as openssl's short names. */
     private static final Map<String, String> NAMES = Map.ofEntries(
-        Map.entry("2.5.4.3", "CN"), Map.entry("2.5.4.6", "C"), Map.entry("2.5.4.7", "L"), Map.entry("2.5.4.8", "ST"),
-        Map.entry("2.5.4.10", "O"), Map.entry("2.5.4.11", "OU"), Map.entry("2.5.4.5", "serialNumber"),
-        Map.entry("1.2.840.113549.1.9.1", "emailAddress"), Map.entry("2.5.4.4", "SN"), Map.entry("2.5.4.42", "GN"),
-        Map.entry("2.5.4.12", "title"), Map.entry("0.9.2342.19200300.100.1.25", "DC"),
-        Map.entry("0.9.2342.19200300.100.1.1", "UID"), Map.entry("2.5.4.97", "organizationIdentifier"));
+            Map.entry("2.5.4.3", "CN"),
+            Map.entry("2.5.4.6", "C"),
+            Map.entry("2.5.4.7", "L"),
+            Map.entry("2.5.4.8", "ST"),
+            Map.entry("2.5.4.10", "O"),
+            Map.entry("2.5.4.11", "OU"),
+            Map.entry("2.5.4.5", "serialNumber"),
+            Map.entry("1.2.840.113549.1.9.1", "emailAddress"),
+            Map.entry("2.5.4.4", "SN"),
+            Map.entry("2.5.4.42", "GN"),
+            Map.entry("2.5.4.12", "title"),
+            Map.entry("0.9.2342.19200300.100.1.25", "DC"),
+            Map.entry("0.9.2342.19200300.100.1.1", "UID"),
+            Map.entry("2.5.4.97", "organizationIdentifier"));
 
-    private DistinguishedNames() {
-    }
+    private DistinguishedNames() {}
 
     /** The certificate's subject. */
     public static String subject(X509Certificate certificate) {
@@ -44,7 +52,8 @@ public final class DistinguishedNames {
         List<String> out = new ArrayList<>();
         for (int i = rdns.length - 1; i >= 0; i--) {
             for (AttributeTypeAndValue value : rdns[i].getTypesAndValues()) {
-                out.add(NAMES.getOrDefault(value.getType().getId(), value.getType().getId()) + "=" + valueText(value.getValue()));
+                out.add(NAMES.getOrDefault(
+                                value.getType().getId(), value.getType().getId()) + "=" + valueText(value.getValue()));
             }
         }
         return String.join(", ", out);

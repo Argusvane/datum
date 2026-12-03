@@ -23,8 +23,7 @@ public final class JdbcTsaClientStore implements TsaClientStore {
     public static final String TABLE = "datum_tsa_client";
 
     /** A client just added with the key to hand over: shown once, never kept. */
-    public record Issued(TsaClient client, String key) {
-    }
+    public record Issued(TsaClient client, String key) {}
 
     private final DatumStoreJdbc jdbc;
     private final Clock clock;
@@ -46,8 +45,12 @@ public final class JdbcTsaClientStore implements TsaClientStore {
     public Issued add(String label) {
         String key = TsaClientKeys.generate();
         long now = clock.millis();
-        Object id = jdbc.insert("INSERT INTO " + TABLE + " (label, key_hash, key_hint, created) VALUES (?, ?, ?, ?)",
-            label, TsaClientKeys.hash(key), TsaClientKeys.hint(key), now);
+        Object id = jdbc.insert(
+                "INSERT INTO " + TABLE + " (label, key_hash, key_hint, created) VALUES (?, ?, ?, ?)",
+                label,
+                TsaClientKeys.hash(key),
+                TsaClientKeys.hint(key),
+                now);
         if (!(id instanceof Number number)) {
             throw new IllegalStateException("The database returned no generated id for the timestamp client.");
         }
@@ -58,7 +61,11 @@ public final class JdbcTsaClientStore implements TsaClientStore {
     public boolean revoke(String id) {
         Long number = number(id);
         return number != null
-            && jdbc.update("UPDATE " + TABLE + " SET revoked = ? WHERE id = ? AND revoked = 0", clock.millis(), number) > 0;
+                && jdbc.update(
+                                "UPDATE " + TABLE + " SET revoked = ? WHERE id = ? AND revoked = 0",
+                                clock.millis(),
+                                number)
+                        > 0;
     }
 
     @Override
@@ -66,8 +73,10 @@ public final class JdbcTsaClientStore implements TsaClientStore {
         if (key == null || key.isEmpty()) {
             return Optional.empty();
         }
-        List<TsaClient> found = jdbc.query("SELECT id, label FROM " + TABLE + " WHERE key_hash = ? AND revoked = 0",
-            (rs, row) -> new TsaClient(String.valueOf(rs.getLong("id")), rs.getString("label")), TsaClientKeys.hash(key));
+        List<TsaClient> found = jdbc.query(
+                "SELECT id, label FROM " + TABLE + " WHERE key_hash = ? AND revoked = 0",
+                (rs, row) -> new TsaClient(String.valueOf(rs.getLong("id")), rs.getString("label")),
+                TsaClientKeys.hash(key));
         return found.stream().findFirst();
     }
 

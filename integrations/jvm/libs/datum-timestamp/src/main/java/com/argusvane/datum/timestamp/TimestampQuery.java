@@ -50,14 +50,13 @@ public final class TimestampQuery {
     /** SHA-512, as an imprint algorithm. */
     public static final String SHA512 = "sha512";
 
-    private record Known(String name, int length, String jcaName) {
-    }
+    private record Known(String name, int length, String jcaName) {}
 
     /** The imprint algorithms taken: OID to name and digest length. */
     private static final Map<String, Known> ALGORITHMS = Map.of(
-        "2.16.840.1.101.3.4.2.1", new Known(SHA256, 32, "SHA-256"),
-        "2.16.840.1.101.3.4.2.2", new Known(SHA384, 48, "SHA-384"),
-        "2.16.840.1.101.3.4.2.3", new Known(SHA512, 64, "SHA-512"));
+            "2.16.840.1.101.3.4.2.1", new Known(SHA256, 32, "SHA-256"),
+            "2.16.840.1.101.3.4.2.2", new Known(SHA384, 48, "SHA-384"),
+            "2.16.840.1.101.3.4.2.3", new Known(SHA512, 64, "SHA-512"));
 
     /** SHA-1, named when it is refused. */
     private static final String SHA1 = "1.3.14.3.2.26";
@@ -70,8 +69,14 @@ public final class TimestampQuery {
     private final byte[] nonce;
     private final boolean certReq;
 
-    private TimestampQuery(String algorithm, String algorithmOid, byte[] hash, byte[] messageImprint, String policy, byte[] nonce,
-        boolean certReq) {
+    private TimestampQuery(
+            String algorithm,
+            String algorithmOid,
+            byte[] hash,
+            byte[] messageImprint,
+            String policy,
+            byte[] nonce,
+            boolean certReq) {
         this.algorithm = algorithm;
         this.algorithmOid = algorithmOid;
         this.hash = hash;
@@ -135,19 +140,23 @@ public final class TimestampQuery {
             }
             List<Der.Node> fields = Der.children(der, root);
             if (fields.size() < 2 || Der.readSmallInteger(der, fields.get(0)) != 1) {
-                throw new TimestampRefusedException(TimestampRefusal.FAIL_BAD_DATA_FORMAT, "Only version 1 timestamp requests are read.");
+                throw new TimestampRefusedException(
+                        TimestampRefusal.FAIL_BAD_DATA_FORMAT, "Only version 1 timestamp requests are read.");
             }
             imprintNode = fields.get(1);
             if (imprintNode.tag() != Der.SEQUENCE) {
                 throw new IllegalArgumentException("no MessageImprint");
             }
             List<Der.Node> imprint = Der.children(der, imprintNode);
-            if (imprint.size() != 2 || imprint.get(0).tag() != Der.SEQUENCE || imprint.get(1).tag() != Der.OCTET_STRING) {
+            if (imprint.size() != 2
+                    || imprint.get(0).tag() != Der.SEQUENCE
+                    || imprint.get(1).tag() != Der.OCTET_STRING) {
                 throw new IllegalArgumentException("a malformed MessageImprint");
             }
             List<Der.Node> algorithm = Der.children(der, imprint.get(0));
-            if (algorithm.isEmpty() || algorithm.size() > 2
-                || (algorithm.size() == 2 && !java.util.Arrays.equals(Der.raw(der, algorithm.get(1)), Der.nul()))) {
+            if (algorithm.isEmpty()
+                    || algorithm.size() > 2
+                    || (algorithm.size() == 2 && !java.util.Arrays.equals(Der.raw(der, algorithm.get(1)), Der.nul()))) {
                 throw new IllegalArgumentException("a malformed hash AlgorithmIdentifier");
             }
             oid = Der.readOid(der, algorithm.get(0));
@@ -173,25 +182,34 @@ public final class TimestampQuery {
                 } else if (rank == 3) {
                     certReq = Der.readBoolean(der, field);
                 } else {
-                    throw new TimestampRefusedException(TimestampRefusal.FAIL_UNACCEPTED_EXTENSION,
-                        "This timestamp server accepts no request extensions.");
+                    throw new TimestampRefusedException(
+                            TimestampRefusal.FAIL_UNACCEPTED_EXTENSION,
+                            "This timestamp server accepts no request extensions.");
                 }
             }
         } catch (IllegalArgumentException e) {
             // The wire's words, the reader's own full stop included.
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_BAD_DATA_FORMAT,
-                "The request is not a TimeStampReq: " + e.getMessage() + ".");
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_BAD_DATA_FORMAT,
+                    "The request is not a TimeStampReq: " + e.getMessage() + ".");
         }
         Known known = ALGORITHMS.get(oid);
         if (known == null) {
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_BAD_ALG, SHA1.equals(oid)
-                ? "SHA-1 imprints are refused: use SHA-256, SHA-384 or SHA-512."
-                : "The imprint algorithm " + oid + " is not taken: use SHA-256, SHA-384 or SHA-512.");
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_BAD_ALG,
+                    SHA1.equals(oid)
+                            ? "SHA-1 imprints are refused: use SHA-256, SHA-384 or SHA-512."
+                            : "The imprint algorithm " + oid + " is not taken: use SHA-256, SHA-384 or SHA-512.");
         }
         if (hash.length != known.length()) {
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_BAD_DATA_FORMAT,
-                String.format(Locale.ROOT, "A %s imprint is %d bytes; this one is %d.", known.name().toUpperCase(Locale.ROOT), known.length(),
-                    hash.length));
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_BAD_DATA_FORMAT,
+                    String.format(
+                            Locale.ROOT,
+                            "A %s imprint is %d bytes; this one is %d.",
+                            known.name().toUpperCase(Locale.ROOT),
+                            known.length(),
+                            hash.length));
         }
         return new TimestampQuery(known.name(), oid, hash, Der.raw(der, imprintNode), policy, nonce, certReq);
     }
@@ -235,12 +253,14 @@ public final class TimestampQuery {
         if (policy != null && !Der.validOid(policy)) {
             throw new IllegalArgumentException(String.format("DER: %s is not an object identifier.", policy));
         }
-        MessageImprint imprint = new MessageImprint(new AlgorithmIdentifier(new ASN1ObjectIdentifier(oid), DERNull.INSTANCE), digest);
-        TimeStampReq request = new TimeStampReq(imprint,
-            policy == null ? null : new ASN1ObjectIdentifier(policy),
-            nonce == null ? null : new ASN1Integer(new BigInteger(1, nonce)),
-            certReq ? ASN1Boolean.TRUE : null,
-            null);
+        MessageImprint imprint =
+                new MessageImprint(new AlgorithmIdentifier(new ASN1ObjectIdentifier(oid), DERNull.INSTANCE), digest);
+        TimeStampReq request = new TimeStampReq(
+                imprint,
+                policy == null ? null : new ASN1ObjectIdentifier(policy),
+                nonce == null ? null : new ASN1Integer(new BigInteger(1, nonce)),
+                certReq ? ASN1Boolean.TRUE : null,
+                null);
         try {
             return request.getEncoded(ASN1Encoding.DER);
         } catch (IOException e) {

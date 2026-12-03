@@ -32,7 +32,7 @@ class DefinitionSnapshotStoreTest {
         assertThat(notices.get(0).message()).contains("at most 7").contains("DefinitionSnapshotStore");
         DefinitionSnapshotStore mine = new DefinitionSnapshotStore() {
             @Override
-            public void record(String key, String sha256, ObjectNode definition) { }
+            public void record(String key, String sha256, ObjectNode definition) {}
 
             @Override
             public java.util.Optional<ObjectNode> find(String key, String sha256) {
@@ -61,9 +61,16 @@ class DefinitionSnapshotStoreTest {
     @Test
     void everyDialectShipsTheSameTable() throws IOException {
         for (String dialect : List.of("h2", "postgresql", "mysql")) {
-            String sql = new String(getClass().getClassLoader().getResourceAsStream("META-INF/datum/db/migration/" + dialect + "/V100__datum_forms.sql")
-                .readAllBytes(), StandardCharsets.UTF_8);
-            assertThat(sql).as(dialect).contains("CREATE TABLE datum_definition_snapshot").contains("PRIMARY KEY (form_key, sha256)");
+            String sql = new String(
+                    getClass()
+                            .getClassLoader()
+                            .getResourceAsStream("META-INF/datum/db/migration/" + dialect + "/V100__datum_forms.sql")
+                            .readAllBytes(),
+                    StandardCharsets.UTF_8);
+            assertThat(sql)
+                    .as(dialect)
+                    .contains("CREATE TABLE datum_definition_snapshot")
+                    .contains("PRIMARY KEY (form_key, sha256)");
         }
     }
 }

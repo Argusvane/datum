@@ -23,8 +23,14 @@ import tools.jackson.databind.JsonNode;
  */
 @MvcApp
 @Import(MvcPasskeySettingsBeanTest.Mine.class)
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = {"datum.webauthn.allow-memory-stores=true",
-    "datum.webauthn.path=/property-keys", "datum.webauthn.register-at-submit=true", "datum.webauthn.label-path=fromTheProperties"})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = {
+            "datum.webauthn.allow-memory-stores=true",
+            "datum.webauthn.path=/property-keys",
+            "datum.webauthn.register-at-submit=true",
+            "datum.webauthn.label-path=fromTheProperties"
+        })
 class MvcPasskeySettingsBeanTest {
 
     /** The properties' settings with the path, register-at-submit and label path an application's tenant store chose. */
@@ -34,9 +40,27 @@ class MvcPasskeySettingsBeanTest {
         @Bean
         PasskeySettings applicationPasskeySettings(DatumWebAuthnProperties properties) {
             PasskeySettings s = properties.toSettings();
-            return new PasskeySettings(s.enabled(), s.rpId(), s.rpName(), s.origins(), s.anonymous(), false, s.window(), s.challengeTtl(), "/keys",
-                s.passkeys(), s.secret(), "applicant.name", s.keepYears(), s.siteSigning(), s.forms(), s.allowMemoryStores(), s.residentKey(),
-                s.challengeSkew(), s.signedAtSkew(), s.anonymousGrace());
+            return new PasskeySettings(
+                    s.enabled(),
+                    s.rpId(),
+                    s.rpName(),
+                    s.origins(),
+                    s.anonymous(),
+                    false,
+                    s.window(),
+                    s.challengeTtl(),
+                    "/keys",
+                    s.passkeys(),
+                    s.secret(),
+                    "applicant.name",
+                    s.keepYears(),
+                    s.siteSigning(),
+                    s.forms(),
+                    s.allowMemoryStores(),
+                    s.residentKey(),
+                    s.challengeSkew(),
+                    s.signedAtSkew(),
+                    s.anonymousGrace());
         }
     }
 
@@ -50,8 +74,11 @@ class MvcPasskeySettingsBeanTest {
     void theRoutesAndTheMatchersBaseFollowTheBeansPath() {
         assertThat(context.getBeansOfType(PasskeySettings.class)).containsOnlyKeys("applicationPasskeySettings");
         assertThat(context.getBean(PasskeysRoutes.class).path()).isEqualTo("/keys");
-        assertThat(context.getBean("datumWebAuthnRouteBase", DatumRouteBase.class)).isEqualTo(new DatumRouteBase(Base.WEBAUTHN, "/keys"));
-        assertThat(MvcTransport.send(mvc, "GET", "/keys/passkeys?form=petition", null).status()).isEqualTo(200);
+        assertThat(context.getBean("datumWebAuthnRouteBase", DatumRouteBase.class))
+                .isEqualTo(new DatumRouteBase(Base.WEBAUTHN, "/keys"));
+        assertThat(MvcTransport.send(mvc, "GET", "/keys/passkeys?form=petition", null)
+                        .status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -59,7 +86,9 @@ class MvcPasskeySettingsBeanTest {
         Reply reply = MvcTransport.send(mvc, "GET", "/keys/passkeys?form=petition", null);
         assertThat(reply.status()).isEqualTo(200);
         JsonNode signing = reply.json().get("signing");
-        assertThat(signing.get("register").asBoolean()).as("the bean's registerAtSubmit=false, not the property's true").isFalse();
+        assertThat(signing.get("register").asBoolean())
+                .as("the bean's registerAtSubmit=false, not the property's true")
+                .isFalse();
         assertThat(signing.get("labelPath").asString()).isEqualTo("applicant.name");
     }
 
@@ -72,8 +101,10 @@ class MvcPasskeySettingsBeanTest {
     void aPasskeyAtTheFormIsRefusedAsTheBeanSays() {
         for (String context : new String[] {"submit", "amend"}) {
             for (String step : new String[] {"/keys/challenge", "/keys/register"}) {
-                byte[] body = ("{\"form\":\"petition\",\"context\":\"" + context + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                Reply reply = MvcTransport.send(mvc, "POST", step, body, "Content-Type", "application/json", "X-Test-User", "ada");
+                byte[] body = ("{\"form\":\"petition\",\"context\":\"" + context + "\"}")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                Reply reply = MvcTransport.send(
+                        mvc, "POST", step, body, "Content-Type", "application/json", "X-Test-User", "ada");
                 assertThat(reply.status()).as(step + " " + context).isEqualTo(403);
                 assertThat(reply.code()).as(step + " " + context).isEqualTo("signing.register_off");
             }

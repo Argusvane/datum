@@ -5,8 +5,9 @@ import org.springframework.test.context.TestPropertySource;
 
 /** No relying-party id or origins: the endpoints answer 503 signing.not_set_up. */
 @FluxApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = {"datum.webauthn.allow-memory-stores=true",
-    "datum.webauthn.rp-id=", "datum.webauthn.origins="})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = {"datum.webauthn.allow-memory-stores=true", "datum.webauthn.rp-id=", "datum.webauthn.origins="})
 class FluxNotSetUpPasskeysTest extends NotSetUpContract {
 
     @LocalServerPort

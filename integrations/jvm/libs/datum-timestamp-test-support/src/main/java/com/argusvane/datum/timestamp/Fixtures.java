@@ -22,8 +22,7 @@ final class Fixtures {
     /** A time inside every committed fixture certificate's validity (the openssl ones are valid from when they were generated). */
     static final Instant LATER = Instant.parse("2030-01-02T03:04:05Z");
 
-    private Fixtures() {
-    }
+    private Fixtures() {}
 
     static byte[] bytes(String name) {
         try (InputStream in = Fixtures.class.getResourceAsStream("/fixtures/" + name)) {
@@ -47,7 +46,8 @@ final class Fixtures {
 
     static X509Certificate certificate(String name) {
         try {
-            return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(bytes(name + ".cert.pem")));
+            return (X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new ByteArrayInputStream(bytes(name + ".cert.pem")));
         } catch (CertificateException e) {
             throw new IllegalStateException(e);
         }

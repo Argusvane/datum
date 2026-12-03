@@ -74,7 +74,11 @@ public final class DatumMockMvcTester {
 
     /** Posts a JSON object to any path. */
     public MvcTestResult post(String path, ObjectNode body) {
-        return mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON).content(DatumTestForms.bytes(body)).exchange();
+        return mvc.post()
+                .uri(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(DatumTestForms.bytes(body))
+                .exchange();
     }
 
     /** Gets any path. */

@@ -1,20 +1,14 @@
 package com.argusvane.datum.forms.web;
 
 import com.argusvane.datum.core.contracts.OptionItem;
-import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
-import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FakeGuestRuntime;
 import com.argusvane.datum.forms.Fixtures;
 import com.argusvane.datum.forms.FormDefinitionRepository;
 import com.argusvane.datum.forms.FormStoreReadOnlyException;
 import com.argusvane.datum.forms.SavedForm;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
-import java.security.Principal;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.springweb.mvc.DatumRequestMatchers;
 import com.argusvane.datum.springweb.mvc.DatumSecurityResponses;
 import com.argusvane.datum.springweb.webflux.DatumExchangeMatchers;
@@ -22,7 +16,12 @@ import com.argusvane.datum.springweb.webflux.DatumServerSecurityResponses;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.security.Principal;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
@@ -77,7 +76,9 @@ public class FormsTestBeans {
      * unless a test sets {@code forms-test.builder=false} to see the forms module on its own.
      */
     @Bean
-    @org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty(name = "forms-test.builder", matchIfMissing = true)
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty(
+            name = "forms-test.builder",
+            matchIfMissing = true)
     AuthorCopy testAuthorCopy() {
         return AuthorCopy.SERVED;
     }
@@ -121,7 +122,9 @@ public class FormsTestBeans {
 
     /** The per-form recipe: a data source's read reaches the form being filled through the request ({@code ?form=}). */
     static boolean mayReadSources(Authentication authentication, String form) {
-        return !"locked".equals(form) && authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("source"));
+        return !"locked".equals(form)
+                && authentication.getAuthorities().stream()
+                        .anyMatch(a -> a.getAuthority().equals("source"));
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -130,25 +133,32 @@ public class FormsTestBeans {
     static class ServletSecurity {
 
         @Bean
-        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
-            return http
-                .authorizeHttpRequests(requests -> requests
-                    .requestMatchers(datum.formsRead()).hasAuthority("read")
-                    .requestMatchers(datum.builderReads()).hasAuthority("build")
-                    .requestMatchers(datum.dataSources()).access((authentication, context) ->
-                        new AuthorizationDecision(mayReadSources(authentication.get(), context.getRequest().getParameter("form"))))
-                    .anyRequest().permitAll())
-                .csrf(csrf -> csrf.disable())
-                .addFilterBefore(new OncePerRequestFilter() {
-                    @Override
-                    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                        throws jakarta.servlet.ServletException, java.io.IOException {
-                        SecurityContextHolder.setContext(new SecurityContextImpl(caller(request.getHeader("X-Deny"))));
-                        chain.doFilter(request, response);
-                    }
-                }, AuthorizationFilter.class)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses)
+                throws Exception {
+            return http.authorizeHttpRequests(requests -> requests.requestMatchers(datum.formsRead())
+                            .hasAuthority("read")
+                            .requestMatchers(datum.builderReads())
+                            .hasAuthority("build")
+                            .requestMatchers(datum.dataSources())
+                            .access((authentication, context) -> new AuthorizationDecision(mayReadSources(
+                                    authentication.get(), context.getRequest().getParameter("form"))))
+                            .anyRequest()
+                            .permitAll())
+                    .csrf(csrf -> csrf.disable())
+                    .addFilterBefore(
+                            new OncePerRequestFilter() {
+                                @Override
+                                protected void doFilterInternal(
+                                        HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                                        throws jakarta.servlet.ServletException, java.io.IOException {
+                                    SecurityContextHolder.setContext(
+                                            new SecurityContextImpl(caller(request.getHeader("X-Deny"))));
+                                    chain.doFilter(request, response);
+                                }
+                            },
+                            AuthorizationFilter.class)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 
@@ -158,22 +168,31 @@ public class FormsTestBeans {
     static class ReactiveSecurity {
 
         @Bean
-        SecurityWebFilterChain testChain(ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
+        SecurityWebFilterChain testChain(
+                ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
             WebFilter caller = (exchange, chain) -> chain.filter(exchange)
-                .contextWrite(ReactiveSecurityContextHolder.withAuthentication(caller(exchange.getRequest().getHeaders().getFirst("X-Deny"))));
-            return http
-                .authorizeExchange(exchanges -> exchanges
-                    .matchers(datum.formsRead()).hasAuthority("read")
-                    .matchers(datum.builderReads()).hasAuthority("build")
-                    .matchers(datum.dataSources()).access((authentication, context) -> authentication
-                        .<AuthorizationResult>map(auth -> new AuthorizationDecision(
-                            mayReadSources(auth, context.getExchange().getRequest().getQueryParams().getFirst("form"))))
-                        .defaultIfEmpty(new AuthorizationDecision(false)))
-                    .anyExchange().permitAll())
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+                    .contextWrite(ReactiveSecurityContextHolder.withAuthentication(
+                            caller(exchange.getRequest().getHeaders().getFirst("X-Deny"))));
+            return http.authorizeExchange(exchanges -> exchanges
+                            .matchers(datum.formsRead())
+                            .hasAuthority("read")
+                            .matchers(datum.builderReads())
+                            .hasAuthority("build")
+                            .matchers(datum.dataSources())
+                            .access((authentication, context) -> authentication
+                                    .<AuthorizationResult>map(auth -> new AuthorizationDecision(mayReadSources(
+                                            auth,
+                                            context.getExchange()
+                                                    .getRequest()
+                                                    .getQueryParams()
+                                                    .getFirst("form"))))
+                                    .defaultIfEmpty(new AuthorizationDecision(false)))
+                            .anyExchange()
+                            .permitAll())
+                    .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                    .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 

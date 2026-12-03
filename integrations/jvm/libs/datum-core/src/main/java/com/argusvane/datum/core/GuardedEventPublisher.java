@@ -29,7 +29,10 @@ final class GuardedEventPublisher implements DatumEventPublisher {
         } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
             // The effect the event reports has happened (the submission stored, the PDF made, the token issued): a
             // listener's failure is the listener's, never the request's.
-            LOG.error("A listener of {} failed; Datum's answer is unchanged.", event == null ? "null" : event.getClass().getSimpleName(), e);
+            LOG.error(
+                    "A listener of {} failed; Datum's answer is unchanged.",
+                    event == null ? "null" : event.getClass().getSimpleName(),
+                    e);
         }
     }
 }

@@ -15,9 +15,7 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record InspectedPathCollection(
-    String collectionPath,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String collectionPath, @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public InspectedPathCollection {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

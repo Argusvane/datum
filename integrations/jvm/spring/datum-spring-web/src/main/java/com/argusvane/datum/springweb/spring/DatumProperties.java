@@ -26,7 +26,8 @@ import org.springframework.util.unit.DataSize;
  * @param web     {@code datum.web.*}
  */
 @ConfigurationProperties(prefix = "datum")
-public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultValue Web web) {
+public record DatumProperties(
+        @DefaultValue("true") boolean enabled, @DefaultValue Web web) {
 
     public DatumProperties {
         web = web == null ? Web.defaults() : web;
@@ -44,12 +45,18 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
         Web.Csrf csrf = web.csrf();
         Web.Throttle throttle = web.throttle();
         Web.Openapi openapi = web.openapi();
-        return new WebSettings(enabled,
-            new WebSettings.Api(api.path(), api.maxBodySize().toBytes(), api.problemDetails(), api.endpoints(), api.busyRetryAfter()),
-            new WebSettings.Assets(assets.enabled(), assets.path(), assets.cachePeriod(), assets.omitFeatures()),
-            new WebSettings.Csrf(csrf.headerName(), csrf.cookieName(), csrf.metaName()),
-            new WebSettings.Throttle(throttle.enabled(), throttle.limit(), throttle.window(), throttle.by()),
-            new WebSettings.OpenApi(openapi.enabled(), openapi.groupPrefix()));
+        return new WebSettings(
+                enabled,
+                new WebSettings.Api(
+                        api.path(),
+                        api.maxBodySize().toBytes(),
+                        api.problemDetails(),
+                        api.endpoints(),
+                        api.busyRetryAfter()),
+                new WebSettings.Assets(assets.enabled(), assets.path(), assets.cachePeriod(), assets.omitFeatures()),
+                new WebSettings.Csrf(csrf.headerName(), csrf.cookieName(), csrf.metaName()),
+                new WebSettings.Throttle(throttle.enabled(), throttle.limit(), throttle.window(), throttle.by()),
+                new WebSettings.OpenApi(openapi.enabled(), openapi.groupPrefix()));
     }
 
     /**
@@ -61,8 +68,12 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
      * @param throttle {@code datum.web.throttle.*}
      * @param openapi {@code datum.web.openapi.*}
      */
-    public record Web(@DefaultValue Api api, @DefaultValue Assets assets, @DefaultValue Csrf csrf, @DefaultValue Throttle throttle,
-                      @DefaultValue Openapi openapi) {
+    public record Web(
+            @DefaultValue Api api,
+            @DefaultValue Assets assets,
+            @DefaultValue Csrf csrf,
+            @DefaultValue Throttle throttle,
+            @DefaultValue Openapi openapi) {
 
         public Web {
             api = api == null ? Api.defaults() : api;
@@ -85,13 +96,17 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
          * @param endpoints      per endpoint switches ({@code submissions}, {@code validate}, {@code definition}, ...)
          * @param busyRetryAfter the {@code Retry-After} a {@code server.busy} 503 carries; whole seconds from 1 s to 1 h
          */
-        public record Api(@DefaultValue("/api") String path, @DefaultValue("1MB") DataSize maxBodySize,
-                          @DefaultValue("false") boolean problemDetails, Map<String, Boolean> endpoints,
-                          @DefaultValue("5s") Duration busyRetryAfter) {
+        public record Api(
+                @DefaultValue("/api") String path,
+                @DefaultValue("1MB") DataSize maxBodySize,
+                @DefaultValue("false") boolean problemDetails,
+                Map<String, Boolean> endpoints,
+                @DefaultValue("5s") Duration busyRetryAfter) {
 
             public Api {
                 path = WebSettings.normalise(path, WebSettings.Api.DEFAULT_PATH);
-                maxBodySize = maxBodySize == null ? DataSize.ofBytes(WebSettings.Api.DEFAULT_MAX_BODY_BYTES) : maxBodySize;
+                maxBodySize =
+                        maxBodySize == null ? DataSize.ofBytes(WebSettings.Api.DEFAULT_MAX_BODY_BYTES) : maxBodySize;
                 endpoints = endpoints == null ? Map.of() : Map.copyOf(endpoints);
                 busyRetryAfter = busyRetryAfter == null ? WebSettings.Api.DEFAULT_BUSY_RETRY_AFTER : busyRetryAfter;
             }
@@ -114,8 +129,11 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
          * @param cachePeriod  the max-age of the immutable asset responses
          * @param omitFeatures feature tokens whose files answer 404; added to what the build already left out
          */
-        public record Assets(@DefaultValue("false") boolean enabled, @DefaultValue("/datum/assets") String path,
-                             @DefaultValue("365d") Duration cachePeriod, List<String> omitFeatures) {
+        public record Assets(
+                @DefaultValue("false") boolean enabled,
+                @DefaultValue("/datum/assets") String path,
+                @DefaultValue("365d") Duration cachePeriod,
+                List<String> omitFeatures) {
 
             public Assets {
                 path = WebSettings.normalise(path, WebSettings.Assets.DEFAULT_PATH);
@@ -131,8 +149,10 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
         /**
          * {@code datum.web.csrf.*}: the names the page glue reads (the token itself is Spring Security's).
          */
-        public record Csrf(@DefaultValue("X-XSRF-TOKEN") String headerName, @DefaultValue("XSRF-TOKEN") String cookieName,
-                           @DefaultValue("_csrf") String metaName) {
+        public record Csrf(
+                @DefaultValue("X-XSRF-TOKEN") String headerName,
+                @DefaultValue("XSRF-TOKEN") String cookieName,
+                @DefaultValue("_csrf") String metaName) {
 
             static Csrf defaults() {
                 return new Csrf("X-XSRF-TOKEN", "XSRF-TOKEN", "_csrf");
@@ -152,9 +172,14 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
          *                counts too; at least 1, or 0 to keep no address limit. Ten times the default {@code limit}, so many people behind
          *                one NAT still get through. Binding-level: an application's own throttle bean keeps its own address limit or none
          */
-        public record Throttle(@DefaultValue("true") boolean enabled, @DefaultValue("60") int limit, @DefaultValue("1m") Duration window,
-                               @DefaultValue({"ip", "form"}) List<String> by, Map<String, Integer> limits,
-                               @DefaultValue("10000") int maxKeys, @DefaultValue("600") int addressLimit) {
+        public record Throttle(
+                @DefaultValue("true") boolean enabled,
+                @DefaultValue("60") int limit,
+                @DefaultValue("1m") Duration window,
+                @DefaultValue({"ip", "form"}) List<String> by,
+                Map<String, Integer> limits,
+                @DefaultValue("10000") int maxKeys,
+                @DefaultValue("600") int addressLimit) {
 
             /** The default {@code address-limit}: the development throttle's {@code DEFAULT_ADDRESS_LIMIT}. */
             public static final int DEFAULT_ADDRESS_LIMIT = 600;
@@ -176,7 +201,9 @@ public record DatumProperties(@DefaultValue("true") boolean enabled, @DefaultVal
          * @param enabled     register Datum's springdoc groups when springdoc is on the classpath
          * @param groupPrefix prefix of the group names ({@code datum-forms}, {@code datum-submissions}, ...)
          */
-        public record Openapi(@DefaultValue("true") boolean enabled, @DefaultValue("datum-") String groupPrefix) {
+        public record Openapi(
+                @DefaultValue("true") boolean enabled,
+                @DefaultValue("datum-") String groupPrefix) {
 
             static Openapi defaults() {
                 return new Openapi(true, "datum-");

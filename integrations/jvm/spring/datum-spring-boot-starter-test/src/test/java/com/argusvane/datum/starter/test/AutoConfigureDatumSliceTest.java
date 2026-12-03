@@ -19,8 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 class AutoConfigureDatumSliceTest {
 
     @SpringBootApplication
-    static class App {
-    }
+    static class App {}
 
     @RestController
     static class Hello {
@@ -40,7 +39,9 @@ class AutoConfigureDatumSliceTest {
     @Test
     void theSliceStartsWithTheFakeRuntimeAndNoFixtureForms() {
         assertThat(mvc.get().uri("/hello").exchange()).hasStatusOk().bodyText().isEqualTo("hi");
-        assertThat(context.getBeansOfType(GuestRuntime.class).values()).singleElement().isInstanceOf(FakeGuestRuntime.class);
+        assertThat(context.getBeansOfType(GuestRuntime.class).values())
+                .singleElement()
+                .isInstanceOf(FakeGuestRuntime.class);
         assertThat(context.getBeansOfType(DatumTestForms.Repository.class)).isEmpty();
     }
 }

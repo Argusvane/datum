@@ -24,9 +24,11 @@ import tools.jackson.databind.node.ObjectNode;
  * @param signature the passkey signature the stored document carries, as stored: one signature object, a list
  *     when there are more, {@code null} (JSON null) when there is none
  */
-public record ReceiptStatement(String form, String reference, long serial, Instant received, String digest, JsonNode signature) {
+public record ReceiptStatement(
+        String form, String reference, long serial, Instant received, String digest, JsonNode signature) {
 
-    private static final DateTimeFormatter RECEIVED = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter RECEIVED =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC);
 
     public ReceiptStatement {
         Objects.requireNonNull(form, "form");

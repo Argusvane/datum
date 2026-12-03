@@ -41,7 +41,8 @@ public final class TsaEndpoint {
     static final String ANY_COOKIE = "*";
 
     private static final String FAILED_KEYS = TsaFlood.KEY_EVENT + "_failed";
-    private static final Set<String> QUERY_TYPES = Set.of("application/timestamp-query", "application/timestamp-request");
+    private static final Set<String> QUERY_TYPES =
+            Set.of("application/timestamp-query", "application/timestamp-request");
 
     /** The answer to {@link #admit}: a client (or none, for an open request) to go on with, or a refusal to send. */
     public record Admission(TsaClient client, TsaHttpReply refusal) {
@@ -68,8 +69,14 @@ public final class TsaEndpoint {
      * @param extraSessionCookies session cookie names refused besides {@code settings}' own (the host's renamed cookie);
      *     empty for none
      */
-    public TsaEndpoint(TimestampAuthority authority, TsaClientStore clients, TsaFlood flood, TsaCertificates certificates,
-                       TsaSettings settings, DatumEventPublisher events, Set<String> extraSessionCookies) {
+    public TsaEndpoint(
+            TimestampAuthority authority,
+            TsaClientStore clients,
+            TsaFlood flood,
+            TsaCertificates certificates,
+            TsaSettings settings,
+            DatumEventPublisher events,
+            Set<String> extraSessionCookies) {
         this.authority = Objects.requireNonNull(authority, "authority");
         this.clients = Objects.requireNonNull(clients, "clients");
         this.flood = Objects.requireNonNull(flood, "flood");
@@ -79,9 +86,12 @@ public final class TsaEndpoint {
         this.failedKeysPerHour = settings.failedKeysPerHour();
         this.floodWindowSeconds = settings.floodWindow().toSeconds();
         this.maxBody = settings.maxRequestBytes();
-        this.sessionCookies = java.util.stream.Stream.concat(settings.sessionCookies().stream(), extraSessionCookies.stream())
-            .map(name -> name.strip().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
-        // "*" anywhere in the list means any cookie, as the FastAPI host reads datum.tsa.session_cookies; the host's own
+        this.sessionCookies = java.util.stream.Stream.concat(
+                        settings.sessionCookies().stream(), extraSessionCookies.stream())
+                .map(name -> name.strip().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        // "*" anywhere in the list means any cookie, as the FastAPI host reads datum.tsa.session_cookies; the host's
+        // own
         // renamed session cookie (extraSessionCookies) is then already covered, so it is redundant but harmless.
         this.anyCookieRefused = sessionCookies.contains(ANY_COOKIE);
         // As given: through the host's guarded default a listener never turns a signed token into a 500; an
@@ -102,23 +112,29 @@ public final class TsaEndpoint {
     /** Everything that is decided before the body is read. */
     public Admission admit(TsaRequest request) {
         boolean refusedCookie = anyCookieRefused
-            ? !request.cookieNames().isEmpty()
-            : request.cookieNames().stream().anyMatch(name -> sessionCookies.contains(name.toLowerCase(Locale.ROOT)));
+                ? !request.cookieNames().isEmpty()
+                : request.cookieNames().stream()
+                        .anyMatch(name -> sessionCookies.contains(name.toLowerCase(Locale.ROOT)));
         if (refusedCookie) {
-            return refuse(TsaHttpReply.plain(403,
-                "This timestamp server takes no browser session: send the request without cookies (and with a client key, if the server asks for one)."));
+            return refuse(
+                    TsaHttpReply.plain(
+                            403,
+                            "This timestamp server takes no browser session: send the request without cookies (and with a client key, if the server asks for one)."));
         }
         if (!QUERY_TYPES.contains(mediaType(request.contentType()))) {
             return refuse(TsaHttpReply.plain(415, "Send a TimeStampReq as application/timestamp-query."));
         }
-        // Both counters key an address as CountedAddress gives it: an IPv6 client by its /64, which one host commonly holds whole.
+        // Both counters key an address as CountedAddress gives it: an IPv6 client by its /64, which one host commonly
+        // holds whole.
         String address = CountedAddress.of(request.remote());
         TsaClient client = null;
         boolean credentials = TsaClientKeys.hasCredentials(request.authorization());
         if (credentials || access == TsaSettings.Access.CLIENTS) {
             if (!flood.isAllowed(FAILED_KEYS, failedKeysPerHour, 3600, address)) {
-                return refuse(TsaHttpReply.plain(429, "Too many requests with a wrong key from this address. Try again later.",
-                    Map.of("Retry-After", "3600")));
+                return refuse(TsaHttpReply.plain(
+                        429,
+                        "Too many requests with a wrong key from this address. Try again later.",
+                        Map.of("Retry-After", "3600")));
             }
             String key = TsaClientKeys.keyOf(request.authorization());
             client = key == null ? null : clients.authenticate(key).orElse(null);
@@ -126,17 +142,22 @@ public final class TsaEndpoint {
                 if (credentials) {
                     flood.register(FAILED_KEYS, 3600, address);
                 }
-                return refuse(TsaHttpReply.plain(401,
-                    "This timestamp server needs a client key: send it as a bearer token, or as the password of HTTP Basic authentication.",
-                    Map.of("WWW-Authenticate", "Bearer realm=\"timestamp server\", Basic realm=\"timestamp server\"")));
+                return refuse(TsaHttpReply.plain(
+                        401,
+                        "This timestamp server needs a client key: send it as a bearer token, or as the password of HTTP Basic authentication.",
+                        Map.of(
+                                "WWW-Authenticate",
+                                "Bearer realm=\"timestamp server\", Basic realm=\"timestamp server\"")));
             }
         }
         if (floodLimit > 0) {
             String event = client == null ? TsaFlood.OPEN_EVENT : TsaFlood.CLIENT_EVENT;
             String identifier = client == null ? address : "client:" + client.id();
             if (!flood.acquire(event, floodLimit, floodWindowSeconds, identifier)) {
-                return refuse(TsaHttpReply.plain(429, "Too many timestamp requests. Try again later.",
-                    Map.of("Retry-After", String.valueOf(floodWindowSeconds))));
+                return refuse(TsaHttpReply.plain(
+                        429,
+                        "Too many timestamp requests. Try again later.",
+                        Map.of("Retry-After", String.valueOf(floodWindowSeconds))));
             }
         }
         if (request.declaredLength() > maxBody) {
@@ -161,7 +182,8 @@ public final class TsaEndpoint {
             return tooLarge();
         }
         TimestampReply answer = authority.respond(body, client == null ? null : client.id());
-        TsaHttpReply reply = new TsaHttpReply(answer.status(), "application/timestamp-reply", Map.of("Cache-Control", "no-store"), answer.body());
+        TsaHttpReply reply = new TsaHttpReply(
+                answer.status(), "application/timestamp-reply", Map.of("Cache-Control", "no-store"), answer.body());
         // The token is signed and its serial spent: a failing usage count or event listener must not turn that into
         // a 500 with no token (use is counted after the response is built). A listener's failure is the host's guarded
         // default publisher's to log; the count's is logged here, and, as before, a token whose use could not be
@@ -175,10 +197,14 @@ public final class TsaEndpoint {
                     return reply;
                 }
             }
-            events.publish(new TimestampIssuedEvent(answer.issued().serial(), answer.issued().genTime(), answer.issued().algorithm(),
-                client == null ? null : client.id()));
+            events.publish(new TimestampIssuedEvent(
+                    answer.issued().serial(),
+                    answer.issued().genTime(),
+                    answer.issued().algorithm(),
+                    client == null ? null : client.id()));
         } else {
-            events.publish(new TimestampRefusedEvent(answer.refusal().failInfo(), answer.refusal().message()));
+            events.publish(new TimestampRefusedEvent(
+                    answer.refusal().failInfo(), answer.refusal().message()));
         }
         return reply;
     }
@@ -202,6 +228,8 @@ public final class TsaEndpoint {
             return "";
         }
         int semicolon = contentType.indexOf(';');
-        return (semicolon < 0 ? contentType : contentType.substring(0, semicolon)).strip().toLowerCase(Locale.ROOT);
+        return (semicolon < 0 ? contentType : contentType.substring(0, semicolon))
+                .strip()
+                .toLowerCase(Locale.ROOT);
     }
 }

@@ -35,7 +35,9 @@ public abstract class FloodContract extends TsaContract {
     void aRefusedRequestStillCountsAgainstTheLimitOnlyAfterItPassesTheEarlierChecks() {
         // 415 comes before the flood check: it spends nothing.
         for (int i = 0; i < 5; i++) {
-            assertThat(send("POST", path(), new byte[] {1}, "Content-Type", "text/plain").status()).isEqualTo(415);
+            assertThat(send("POST", path(), new byte[] {1}, "Content-Type", "text/plain")
+                            .status())
+                    .isEqualTo(415);
         }
     }
 }

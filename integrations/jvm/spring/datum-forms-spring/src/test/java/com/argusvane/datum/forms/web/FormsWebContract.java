@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpHeaders;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -48,7 +47,9 @@ public abstract class FormsWebContract {
 
     @Test
     void thePublicCopyHasNoServerSecretRuleAndPublicFalseKeepsIt() {
-        assertThat(Fixtures.endpointFixture().toString()).as("the fixture carries the marker").contains("server-secret");
+        assertThat(Fixtures.endpointFixture().toString())
+                .as("the fixture carries the marker")
+                .contains("server-secret");
 
         Reply publicCopy = get(api() + "/forms/endpoint/definition");
         assertThat(publicCopy.status()).isEqualTo(200);
@@ -70,13 +71,16 @@ public abstract class FormsWebContract {
 
     @Test
     void theCatalogKeyIdAtVersionNamesTheCurrentVersionOnly() {
-        // The submissions contract's page key (the security suite's SEC-02 asks for it): "id@version", "@" escaped or not.
+        // The submissions contract's page key (the security suite's SEC-02 asks for it): "id@version", "@" escaped or
+        // not.
         Reply byCatalogKey = get(api() + "/forms/endpoint@1/definition");
         assertThat(byCatalogKey.status()).as(byCatalogKey.text()).isEqualTo(200);
         assertThat(byCatalogKey.text()).doesNotContain("server-secret");
-        assertThat(byCatalogKey.json()).isEqualTo(get(api() + "/forms/endpoint/definition").json());
+        assertThat(byCatalogKey.json())
+                .isEqualTo(get(api() + "/forms/endpoint/definition").json());
         assertThat(get(api() + "/forms/endpoint%401/definition").status()).isEqualTo(200);
-        assertThat(get(api() + "/forms/endpoint@1/definition?public=false").text()).contains("server-secret");
+        assertThat(get(api() + "/forms/endpoint@1/definition?public=false").text())
+                .contains("server-secret");
         // Another version, an empty one, or a form that is not there is 404,.
         assertThat(get(api() + "/forms/endpoint@2/definition").status()).isEqualTo(404);
         assertThat(get(api() + "/forms/endpoint@/definition").status()).isEqualTo(404);
@@ -89,8 +93,15 @@ public abstract class FormsWebContract {
         long runsBefore = runtime().count("public");
         Reply plain = get(api() + "/forms/plain/definition");
         assertThat(plain.status()).isEqualTo(200);
-        assertThat(get(api() + "/forms/plain/definition", "If-None-Match", plain.headers().getFirst("ETag")).status()).isEqualTo(304);
-        assertThat(runtime().count("public")).as("no kernel run for a form without secret rules").isEqualTo(runsBefore);
+        assertThat(get(
+                                api() + "/forms/plain/definition",
+                                "If-None-Match",
+                                plain.headers().getFirst("ETag"))
+                        .status())
+                .isEqualTo(304);
+        assertThat(runtime().count("public"))
+                .as("no kernel run for a form without secret rules")
+                .isEqualTo(runsBefore);
         assertThat(plain.json().get("title").asString()).isEqualTo("A plain form");
     }
 
@@ -105,10 +116,18 @@ public abstract class FormsWebContract {
             assertThat(notModified.headers().getFirst("Cache-Control")).isEqualTo("no-store");
         }
         // One representation's tag is no proof of the other's: the full definition is not the public copy.
-        assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", quoted(FULL_SHA)).status()).isEqualTo(200);
-        assertThat(get(api() + "/forms/endpoint/definition?public=false", "If-None-Match", quoted(sha)).status()).isEqualTo(200);
-        assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", quoted("0".repeat(64))).status()).isEqualTo(200);
-        assertThat(get(api() + "/forms/endpoint/definition?public=false", "If-None-Match", quoted(FULL_SHA)).status()).isEqualTo(304);
+        assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", quoted(FULL_SHA))
+                        .status())
+                .isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition?public=false", "If-None-Match", quoted(sha))
+                        .status())
+                .isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", quoted("0".repeat(64)))
+                        .status())
+                .isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition?public=false", "If-None-Match", quoted(FULL_SHA))
+                        .status())
+                .isEqualTo(304);
     }
 
     @Test
@@ -118,13 +137,18 @@ public abstract class FormsWebContract {
         assertThat(byHash.status()).isEqualTo(200);
         assertThat(byHash.text()).doesNotContain("server-secret");
         assertThat(byHash.headers().getFirst("ETag")).isEqualTo(quoted(publicSha()));
-        assertThat(get(api() + "/forms/endpoint/definition?public=false&sha256=" + FULL_SHA).text()).contains("server-secret");
-        assertThat(get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA, "If-None-Match", quoted(publicSha())).status()).isEqualTo(304);
+        assertThat(get(api() + "/forms/endpoint/definition?public=false&sha256=" + FULL_SHA)
+                        .text())
+                .contains("server-secret");
+        assertThat(get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA, "If-None-Match", quoted(publicSha()))
+                        .status())
+                .isEqualTo(304);
 
         Reply unknown = get(api() + "/forms/endpoint/definition?sha256=" + "a".repeat(64));
         assertThat(unknown.status()).isEqualTo(404);
         assertThat(unknown.code()).isEqualTo("form.notFound");
-        assertThat(get(api() + "/forms/endpoint/definition?sha256=nothex").status()).isEqualTo(404);
+        assertThat(get(api() + "/forms/endpoint/definition?sha256=nothex").status())
+                .isEqualTo(404);
     }
 
     /**
@@ -135,13 +159,22 @@ public abstract class FormsWebContract {
     void everyDefinitionAnswerIsNoStoreByDefault() {
         Reply byHash = get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA);
         assertThat(byHash.headers().getFirst("Cache-Control")).isEqualTo("no-store");
-        Reply notModified = get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA, "If-None-Match", byHash.headers().getFirst("ETag"));
+        Reply notModified = get(
+                api() + "/forms/endpoint/definition?sha256=" + FULL_SHA,
+                "If-None-Match",
+                byHash.headers().getFirst("ETag"));
         assertThat(notModified.status()).isEqualTo(304);
         assertThat(notModified.headers().getFirst("Cache-Control")).isEqualTo("no-store");
-        assertThat(get(api() + "/forms/endpoint/definition").headers().getFirst("Cache-Control")).isEqualTo("no-store");
-        assertThat(get(api() + "/forms/endpoint/definition?public=false").headers().getFirst("Cache-Control")).isEqualTo("no-store");
+        assertThat(get(api() + "/forms/endpoint/definition").headers().getFirst("Cache-Control"))
+                .isEqualTo("no-store");
+        assertThat(get(api() + "/forms/endpoint/definition?public=false")
+                        .headers()
+                        .getFirst("Cache-Control"))
+                .isEqualTo("no-store");
         Reply fullByHash = get(api() + "/forms/endpoint/definition?public=false&sha256=" + FULL_SHA);
-        assertThat(fullByHash.headers().getFirst("Cache-Control")).as("a full copy is never shared").isEqualTo("no-store");
+        assertThat(fullByHash.headers().getFirst("Cache-Control"))
+                .as("a full copy is never shared")
+                .isEqualTo("no-store");
     }
 
     @Test
@@ -164,11 +197,17 @@ public abstract class FormsWebContract {
         assertThat(denied.status()).isEqualTo(403);
         assertThat(denied.code()).isEqualTo("access.denied");
         // A form that does not exist is also 403, not 404, for someone who may not read.
-        assertThat(get(api() + "/forms/nope/definition", "X-Deny", "read").status()).isEqualTo(403);
+        assertThat(get(api() + "/forms/nope/definition", "X-Deny", "read").status())
+                .isEqualTo(403);
         // public=false is the builder's read (builderReads()), never the public read (formsRead()).
-        assertThat(get(api() + "/forms/endpoint/definition?public=false", "X-Deny", "build").status()).isEqualTo(403);
-        assertThat(get(api() + "/forms/endpoint/definition?public=false", "X-Deny", "read").status()).isEqualTo(200);
-        assertThat(get(api() + "/forms/endpoint/definition", "X-Deny", "build").status()).isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition?public=false", "X-Deny", "build")
+                        .status())
+                .isEqualTo(403);
+        assertThat(get(api() + "/forms/endpoint/definition?public=false", "X-Deny", "read")
+                        .status())
+                .isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition", "X-Deny", "build").status())
+                .isEqualTo(200);
     }
 
     // ------------------------------------------------------------------ both stacks alike
@@ -179,15 +218,20 @@ public abstract class FormsWebContract {
         Reply bad = get(api() + "/forms/endpoint/definition?public=false&public=true");
         assertThat(bad.status()).isEqualTo(400);
         assertThat(bad.code()).isEqualTo("bad_request");
-        assertThat(get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA + "&sha256=" + FULL_SHA).status()).isEqualTo(404);
+        assertThat(get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA + "&sha256=" + FULL_SHA)
+                        .status())
+                .isEqualTo(404);
     }
 
     @Test
     void aWrongMethodIs405AndAnAcceptHeaderDoesNotChangeTheAnswer() {
         assertThat(send("POST", api() + "/forms/endpoint/definition").status()).isEqualTo(405);
-        assertThat(send("DELETE", api() + "/forms/endpoint/translations").status()).isEqualTo(405);
+        assertThat(send("DELETE", api() + "/forms/endpoint/translations").status())
+                .isEqualTo(405);
         assertThat(send("PUT", api() + "/data-sources/colours").status()).isEqualTo(405);
-        assertThat(get(api() + "/forms/endpoint/definition", "Accept", "text/html").status()).isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition", "Accept", "text/html")
+                        .status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -232,8 +276,20 @@ public abstract class FormsWebContract {
         assertThat(items.get(0).get("value").asString()).isEqualTo("red");
         assertThat(items.get(0).get("label").asString()).isEqualTo("Red [fr-CA]");
         // Anything that is not a locale code reads as the application's default.
-        assertThat(get(api() + "/data-sources/colours?locale=%3Cb%3E").json().get("items").get(0).get("label").asString()).isEqualTo("Red []");
-        assertThat(get(api() + "/data-sources/colours").json().get("items").get(0).get("label").asString()).isEqualTo("Red []");
+        assertThat(get(api() + "/data-sources/colours?locale=%3Cb%3E")
+                        .json()
+                        .get("items")
+                        .get(0)
+                        .get("label")
+                        .asString())
+                .isEqualTo("Red []");
+        assertThat(get(api() + "/data-sources/colours")
+                        .json()
+                        .get("items")
+                        .get(0)
+                        .get("label")
+                        .asString())
+                .isEqualTo("Red []");
     }
 
     @Test
@@ -258,7 +314,8 @@ public abstract class FormsWebContract {
         assertThat(get(api() + "/data-sources/colours?form=locked").status()).isEqualTo(403);
         assertThat(get(api() + "/data-sources/colours?form=locked").code()).isEqualTo("access.denied");
         assertThat(get(api() + "/data-sources/colours?form=endpoint").status()).isEqualTo(200);
-        assertThat(get(api() + "/data-sources/colours?form=locked%20x").status()).isEqualTo(200);
+        assertThat(get(api() + "/data-sources/colours?form=locked%20x").status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -282,7 +339,8 @@ public abstract class FormsWebContract {
 
     /** The paths this configuration documents. */
     protected Set<String> expectedPaths() {
-        Set<String> paths = new TreeSet<>(List.of(api() + "/forms/{key}/definition", api() + "/forms/{key}/translations", api() + "/data-sources/{id}"));
+        Set<String> paths = new TreeSet<>(List.of(
+                api() + "/forms/{key}/definition", api() + "/forms/{key}/translations", api() + "/data-sources/{id}"));
         return paths;
     }
 
@@ -299,7 +357,9 @@ public abstract class FormsWebContract {
         assertThat(definition.get("operationId").asString()).isEqualTo("getFormDefinition");
         assertThat(definition.get("tags").get(0).asString()).isEqualTo("datum-forms");
         assertThat(definition.get("responses").propertyNames()).contains("200", "304", "403", "404", "500", "503");
-        assertThat(definition.get("parameters")).extracting(p -> p.get("name").asString()).contains("key", "public", "sha256");
+        assertThat(definition.get("parameters"))
+                .extracting(p -> p.get("name").asString())
+                .contains("key", "public", "sha256");
         assertThat(doc.at("/components/schemas").propertyNames()).contains("ErrorsBody");
     }
 
@@ -307,9 +367,16 @@ public abstract class FormsWebContract {
     @Test
     void theDocumentHoldsToTheEndpointCatalog() {
         JsonNode doc = get("/v3/api-docs/datum-forms").json();
-        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases = java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, api());
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases)).isEmpty();
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "forms", bases,
-            endpoint -> endpoint.capability().equals("forms") && expectedPaths().contains(endpoint.path(api())))).isEmpty();
+        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases =
+                java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, api());
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases))
+                .isEmpty();
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(
+                        doc,
+                        "forms",
+                        bases,
+                        endpoint -> endpoint.capability().equals("forms")
+                                && expectedPaths().contains(endpoint.path(api()))))
+                .isEmpty();
     }
 }

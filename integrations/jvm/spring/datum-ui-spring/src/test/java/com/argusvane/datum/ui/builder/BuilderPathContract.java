@@ -21,8 +21,12 @@ public abstract class BuilderPathContract {
         repository.clear();
         repository.seed(BuilderFixtures.base());
         byte[] body = BuilderWebContract.bytes(BuilderFixtures.base());
-        assertThat(send("PUT", "/v2/forms/" + BuilderFixtures.KEY, body, "Content-Type", "application/json").status()).isEqualTo(200);
-        assertThat(send("PUT", "/api/forms/" + BuilderFixtures.KEY, body, "Content-Type", "application/json").status()).isEqualTo(404);
+        assertThat(send("PUT", "/v2/forms/" + BuilderFixtures.KEY, body, "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(200);
+        assertThat(send("PUT", "/api/forms/" + BuilderFixtures.KEY, body, "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(404);
         var paths = send("GET", "/v3/api-docs/datum-ui", null).json().get("paths");
         assertThat(paths.has("/v2/forms/{key}")).isTrue();
         assertThat(paths.has("/v2/forms")).isTrue();

@@ -60,11 +60,15 @@ public class MvcTestApp {
         }
 
         @PostMapping("/echo")
-        @Operation(summary = "Echo the number of members",
-            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json")),
-            responses = @ApiResponse(responseCode = "200", description = "the size"))
+        @Operation(
+                summary = "Echo the number of members",
+                requestBody =
+                        @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json")),
+                responses = @ApiResponse(responseCode = "200", description = "the size"))
         Map<String, Object> echo(HttpServletRequest request) {
-            JsonNode node = MvcBodies.readJson(request, properties.web().api().maxBodySize().toBytes(), json);
+            JsonNode node = MvcBodies.readJson(
+                    request, properties.web().api().maxBodySize().toBytes(), json);
             return Map.of("size", node.size());
         }
     }

@@ -9,8 +9,7 @@ final class NoopEventPublisher implements DatumEventPublisher {
     /** The one instance. */
     static final NoopEventPublisher INSTANCE = new NoopEventPublisher();
 
-    private NoopEventPublisher() {
-    }
+    private NoopEventPublisher() {}
 
     @Override
     public void publish(Object event) {

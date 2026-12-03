@@ -11,13 +11,14 @@ import org.springframework.web.server.WebHandler;
 class DatumMethodNotAllowedMappingTest {
 
     private final DatumMethodRules rules = new DatumMethodRules()
-        .allow("/api/forms/{key}/translations", "GET", "HEAD")
-        .allow("/api/forms/{key}/translations", "PUT")
-        .allow("/api/forms", "POST");
+            .allow("/api/forms/{key}/translations", "GET", "HEAD")
+            .allow("/api/forms/{key}/translations", "PUT")
+            .allow("/api/forms", "POST");
     private final DatumMethodNotAllowedMapping mapping = new DatumMethodNotAllowedMapping(rules);
 
     private MockServerWebExchange exchange(HttpMethod method, String path) {
-        return MockServerWebExchange.from(MockServerHttpRequest.method(method, path).build());
+        return MockServerWebExchange.from(
+                MockServerHttpRequest.method(method, path).build());
     }
 
     @Test
@@ -39,9 +40,15 @@ class DatumMethodNotAllowedMappingTest {
 
     @Test
     void aServedMethodAndAnUnknownPathAreLeftToTheRest() {
-        assertThat(mapping.getHandler(exchange(HttpMethod.PUT, "/api/forms/intake/translations")).block()).isNull();
-        assertThat(mapping.getHandler(exchange(HttpMethod.GET, "/api/forms/intake/translations")).block()).isNull();
-        assertThat(mapping.getHandler(exchange(HttpMethod.DELETE, "/somewhere/else")).block()).isNull();
+        assertThat(mapping.getHandler(exchange(HttpMethod.PUT, "/api/forms/intake/translations"))
+                        .block())
+                .isNull();
+        assertThat(mapping.getHandler(exchange(HttpMethod.GET, "/api/forms/intake/translations"))
+                        .block())
+                .isNull();
+        assertThat(mapping.getHandler(exchange(HttpMethod.DELETE, "/somewhere/else"))
+                        .block())
+                .isNull();
     }
 
     @Test

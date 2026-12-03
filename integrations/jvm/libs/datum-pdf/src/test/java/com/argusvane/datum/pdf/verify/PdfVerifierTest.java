@@ -101,11 +101,13 @@ class PdfVerifierTest {
 
         SignatureVerdict ec = plain().signature(report("p256", ECDSA_SHA256, sign("p256", "SHA256withECDSA", SIGNED)));
         assertThat(ec.value()).isEqualTo("valid");
-        SignatureVerdict p384 = plain().signature(report("p384", ECDSA_SHA256, sign("p384", "SHA256withECDSA", SIGNED)));
+        SignatureVerdict p384 =
+                plain().signature(report("p384", ECDSA_SHA256, sign("p384", "SHA256withECDSA", SIGNED)));
         assertThat(p384.value()).isEqualTo("valid");
 
         // rsaEncryption names no digest: every SHA-2 digest is tried.
-        SignatureVerdict bare = plain().signature(report("rsa2048", "1.2.840.113549.1.1.1", sign("rsa2048", "SHA384withRSA", SIGNED)));
+        SignatureVerdict bare =
+                plain().signature(report("rsa2048", "1.2.840.113549.1.1.1", sign("rsa2048", "SHA384withRSA", SIGNED)));
         assertThat(bare.value()).isEqualTo("valid");
     }
 
@@ -117,10 +119,12 @@ class PdfVerifierTest {
         assertThat(verdict.value()).isEqualTo("invalid");
         assertThat(verdict.intact()).isFalse();
         // Another key's value under this certificate.
-        SignatureVerdict other = plain().signature(report("rsa2048", SHA256_RSA, sign("chain-leaf", "SHA256withRSA", SIGNED)));
+        SignatureVerdict other =
+                plain().signature(report("rsa2048", SHA256_RSA, sign("chain-leaf", "SHA256withRSA", SIGNED)));
         assertThat(other.value()).isEqualTo("invalid");
         // An EC value under an RSA algorithm is an answer, not an error.
-        SignatureVerdict mismatched = plain().signature(report("p256", SHA256_RSA, sign("p256", "SHA256withECDSA", SIGNED)));
+        SignatureVerdict mismatched =
+                plain().signature(report("p256", SHA256_RSA, sign("p256", "SHA256withECDSA", SIGNED)));
         assertThat(mismatched.value()).isEqualTo("invalid");
     }
 
@@ -143,7 +147,8 @@ class PdfVerifierTest {
 
         ObjectNode empty = rsaReport();
         empty.put("toBeVerified", "");
-        assertThat(plain().signature(empty).valueDetail()).isEqualTo("The signature has no signed attributes to check.");
+        assertThat(plain().signature(empty).valueDetail())
+                .isEqualTo("The signature has no signed attributes to check.");
         ObjectNode notBase64 = rsaReport();
         notBase64.put("signature", "%%%");
         assertThat(plain().signature(notBase64).value()).isEqualTo("unchecked");
@@ -154,14 +159,18 @@ class PdfVerifierTest {
         ObjectNode tampered = rsaReport();
         tampered.put("digestMatches", false);
         SignatureVerdict digest = plain().signature(tampered);
-        assertThat(digest.value()).as("the value still verifies over the attributes").isEqualTo("valid");
+        assertThat(digest.value())
+                .as("the value still verifies over the attributes")
+                .isEqualTo("valid");
         assertThat(digest.intact()).isFalse();
         ObjectNode unbound = rsaReport();
         unbound.put("certificateMatches", false);
         assertThat(plain().signature(unbound).intact()).isFalse();
         ObjectNode notBoolean = rsaReport();
         notBoolean.put("digestMatches", "true");
-        assertThat(plain().signature(notBoolean).intact()).as("only a JSON true counts").isFalse();
+        assertThat(plain().signature(notBoolean).intact())
+                .as("only a JSON true counts")
+                .isFalse();
     }
 
     @Test
@@ -172,7 +181,8 @@ class PdfVerifierTest {
         assertThat(verdict.signer().commonName()).isEqualTo("Datum demo signer");
         assertThat(verdict.signer().serial()).matches("^[0-9A-F]+$");
         assertThat(verdict.signer().notAfter()).isGreaterThan(verdict.signer().notBefore());
-        assertThat(verdict.signer().fingerprint()).isEqualTo(Certificates.fingerprint(TestAssets.certificate("rsa2048")));
+        assertThat(verdict.signer().fingerprint())
+                .isEqualTo(Certificates.fingerprint(TestAssets.certificate("rsa2048")));
         assertThat(verdict.signerSource()).isEqualTo("signature");
         assertThat(verdict.field()).isEqualTo("Signature1");
         assertThat(verdict.byteRange()).containsExactly(0L, 100L, 200L, 50L);
@@ -181,18 +191,21 @@ class PdfVerifierTest {
         assertThat(verdict.reason()).isEqualTo("Submitted through the web form");
     }
 
-    // ------------------------------------------------------------------------------------------------- the signer's place
+    // ------------------------------------------------------------------------------------------------- the signer's
+    // place
 
     @Test
     void theSignerIsPlacedByFingerprintAnchorOrSelfSignature() throws Exception {
         X509Certificate rsa = TestAssets.certificate("rsa2048");
         assertThat(plain().signature(rsaReport()).trust()).isEqualTo("self_signed");
-        PdfVerifier site = verifier(new PdfTrust(() -> List.of(rsa), List.of(), List.of(), List::of, Clock.systemUTC()));
+        PdfVerifier site =
+                verifier(new PdfTrust(() -> List.of(rsa), List.of(), List.of(), List::of, Clock.systemUTC()));
         assertThat(site.signature(rsaReport()).trust()).isEqualTo("site");
         PdfVerifier retired = verifier(new PdfTrust(List::of, List.of(rsa), List.of(), List::of, Clock.systemUTC()));
         assertThat(retired.signature(rsaReport()).trust()).isEqualTo("site_retired");
 
-        // testForeignSigners: unknown, then trusted through the intermediate it carries, then another root vouches for nothing.
+        // testForeignSigners: unknown, then trusted through the intermediate it carries, then another root vouches for
+        // nothing.
         ObjectNode leaf = report("chain-leaf", SHA256_RSA, sign("chain-leaf", "SHA256withRSA", SIGNED));
         assertThat(plain().signature(leaf).trust()).isEqualTo("unknown");
         X509Certificate ca = TestAssets.certificate("demo-ca");
@@ -207,15 +220,20 @@ class PdfVerifierTest {
         bareLeaf.putArray("certificates").add(der(TestAssets.certificate("chain-leaf")));
         assertThat(anchored.signature(bareLeaf).trust()).isEqualTo("trusted");
         // An anchor that is the certificate itself holds while it is valid now.
-        assertThat(verifier(new PdfTrust(List::of, List.of(), List.of(rsa), List::of, Clock.systemUTC())).signature(rsaReport()).trust())
-            .isEqualTo("trusted");
+        assertThat(verifier(new PdfTrust(List::of, List.of(), List.of(rsa), List::of, Clock.systemUTC()))
+                        .signature(rsaReport())
+                        .trust())
+                .isEqualTo("trusted");
         X509Certificate expired = TestAssets.certificate("expired");
         ObjectNode old = report("expired", SHA256_RSA, sign("expired", "SHA256withRSA", SIGNED));
-        assertThat(verifier(new PdfTrust(List::of, List.of(), List.of(expired), List::of, Clock.systemUTC())).signature(old).trust())
-            .isEqualTo("self_signed");
+        assertThat(verifier(new PdfTrust(List::of, List.of(), List.of(expired), List::of, Clock.systemUTC()))
+                        .signature(old)
+                        .trust())
+                .isEqualTo("self_signed");
     }
 
-    // ------------------------------------------------------------------------------------------------- the details and later revisions
+    // ------------------------------------------------------------------------------------------------- the details and
+    // later revisions
 
     @Test
     void theSignedRevisionsDetailsWinAndWhatChangedAfterIsNamed() throws Exception {
@@ -235,7 +253,11 @@ class PdfVerifierTest {
         changed.putObject("certification").put("permissions", "noChanges");
         ObjectNode later = report.putObject("laterRevisions");
         later.put("revisions", 1);
-        later.putArray("changes").addObject().put("ref", "7 0 R").put("kind", "signature-dictionary").put("detail", "redefined");
+        later.putArray("changes")
+                .addObject()
+                .put("ref", "7 0 R")
+                .put("kind", "signature-dictionary")
+                .put("detail", "redefined");
         later.put("permitted", false);
         later.putArray("reliedOnSignatures");
         SignatureVerdict verdict = plain().signature(report);
@@ -243,9 +265,14 @@ class PdfVerifierTest {
         assertThat(verdict.signingTime()).isEqualTo("2026-09-05T10:11:12Z");
         assertThat(verdict.certification()).isEqualTo("formFilling");
         assertThat(verdict.details()).isEqualTo("signed");
-        assertThat(verdict.changedAfter()).containsEntry("reason", "Approved by the Director").containsEntry("signingTime", "2020-01-01T00:00:00Z")
-            .containsEntry("contactInfo", null).containsEntry("certification", "noChanges");
-        assertThat(verdict.laterRevisions().changes()).extracting(SignatureVerdict.Change::kind).containsExactly("signature-dictionary");
+        assertThat(verdict.changedAfter())
+                .containsEntry("reason", "Approved by the Director")
+                .containsEntry("signingTime", "2020-01-01T00:00:00Z")
+                .containsEntry("contactInfo", null)
+                .containsEntry("certification", "noChanges");
+        assertThat(verdict.laterRevisions().changes())
+                .extracting(SignatureVerdict.Change::kind)
+                .containsExactly("signature-dictionary");
         assertThat(verdict.laterRevisions().permitted()).isFalse();
         assertThat(verdict.certificationState()).isEqualTo("broken");
 
@@ -289,54 +316,114 @@ class PdfVerifierTest {
     @Test
     void certificationStateFollowsTheDocMdpRuleCaseForCase() {
         Map<String, String> none = Map.of();
-        assertThat(PdfVerifier.certificationState(null, false, none, null, true)).isNull();
-        assertThat(PdfVerifier.certificationState("formFilling", true, none, null, true)).isEqualTo("kept");
-        assertThat(PdfVerifier.certificationState("noChanges", true, none, null, true)).isEqualTo("kept");
+        assertThat(PdfVerifier.certificationState(null, false, none, null, true))
+                .isNull();
+        assertThat(PdfVerifier.certificationState("formFilling", true, none, null, true))
+                .isEqualTo("kept");
+        assertThat(PdfVerifier.certificationState("noChanges", true, none, null, true))
+                .isEqualTo("kept");
         // The later revisions could not be read: undecided, but nothing at all may follow a noChanges certification.
-        assertThat(PdfVerifier.certificationState("annotations", false, none, null, true)).isEqualTo("changed");
-        assertThat(PdfVerifier.certificationState("noChanges", false, none, null, true)).isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("annotations", false, none, null, true))
+                .isEqualTo("changed");
+        assertThat(PdfVerifier.certificationState("noChanges", false, none, null, true))
+                .isEqualTo("broken");
         // The signed dictionary says otherwise now, whatever the analysis.
         Map<String, String> reason = Map.of("reason", "x");
-        assertThat(PdfVerifier.certificationState("annotations", false, reason, null, true)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("annotations", false, reason, later(1, List.of("annotation"), true), true)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("annotations", false, none, later(1, List.of("annotation", "page-annots"), true), true))
-            .isEqualTo("allowed");
-        assertThat(PdfVerifier.certificationState("formFilling", false, none, later(1, List.of("annotation"), false), true)).isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("annotations", false, reason, null, true))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState(
+                        "annotations", false, reason, later(1, List.of("annotation"), true), true))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState(
+                        "annotations", false, none, later(1, List.of("annotation", "page-annots"), true), true))
+                .isEqualTo("allowed");
+        assertThat(PdfVerifier.certificationState(
+                        "formFilling", false, none, later(1, List.of("annotation"), false), true))
+                .isEqualTo("broken");
         // A rewritten signature, even were it called permitted.
-        assertThat(PdfVerifier.certificationState("annotations", false, none, later(1, List.of("signature-dictionary"), true), true)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("noChanges", false, none, later(1, List.of(), true), true)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("noChanges", false, none, later(0, List.of(), true), true)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("formFilling", false, none, later(1, List.of(), null), true)).isEqualTo("changed");
-        assertThat(PdfVerifier.certificationState(null, false, none, later(1, List.of("other"), null), true)).isNull();
+        assertThat(PdfVerifier.certificationState(
+                        "annotations", false, none, later(1, List.of("signature-dictionary"), true), true))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("noChanges", false, none, later(1, List.of(), true), true))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("noChanges", false, none, later(0, List.of(), true), true))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("formFilling", false, none, later(1, List.of(), null), true))
+                .isEqualTo("changed");
+        assertThat(PdfVerifier.certificationState(null, false, none, later(1, List.of("other"), null), true))
+                .isNull();
         // A later signature the program counted as permitted must hold itself.
         SignatureVerdict.LaterRevisions signing = later(1, List.of("signature-field", "acroform", "page-annots"), true);
-        assertThat(PdfVerifier.certificationState("formFilling", false, none, signing, true)).isEqualTo("allowed");
-        assertThat(PdfVerifier.certificationState("formFilling", false, none, signing, false)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("annotations", false, none, null, false)).isEqualTo("broken");
-        assertThat(PdfVerifier.certificationState("formFilling", true, none, null, false)).isEqualTo("kept");
+        assertThat(PdfVerifier.certificationState("formFilling", false, none, signing, true))
+                .isEqualTo("allowed");
+        assertThat(PdfVerifier.certificationState("formFilling", false, none, signing, false))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("annotations", false, none, null, false))
+                .isEqualTo("broken");
+        assertThat(PdfVerifier.certificationState("formFilling", true, none, null, false))
+                .isEqualTo("kept");
     }
 
-    private static SignatureVerdict one(List<Long> range, boolean intact, SignatureVerdict.LaterRevisions laterRevisions) {
-        return new SignatureVerdict("", "", range, intact ? "valid" : "invalid", null, true, true, false, intact, null, null, "unknown", null,
-            null, null, null, null, null, null, "signed", Map.of(), laterRevisions, true, null, null, null);
+    private static SignatureVerdict one(
+            List<Long> range, boolean intact, SignatureVerdict.LaterRevisions laterRevisions) {
+        return new SignatureVerdict(
+                "",
+                "",
+                range,
+                intact ? "valid" : "invalid",
+                null,
+                true,
+                true,
+                false,
+                intact,
+                null,
+                null,
+                "unknown",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "signed",
+                Map.of(),
+                laterRevisions,
+                true,
+                null,
+                null,
+                null);
     }
 
     @Test
     void laterSignaturesHoldWhenEveryLaterSignatureIsIntact() {
         SignatureVerdict first = one(List.of(0L, 100L, 200L, 50L), true, null);
         SignatureVerdict earlier = one(List.of(0L, 40L, 60L, 10L), false, null);
-        assertThat(PdfVerifier.laterSignaturesHold(first, List.of(first, one(List.of(0L, 300L, 400L, 10L), true, null)))).isTrue();
-        assertThat(PdfVerifier.laterSignaturesHold(first, List.of(first, one(List.of(0L, 300L, 400L, 10L), false, null)))).isFalse();
-        assertThat(PdfVerifier.laterSignaturesHold(first, List.of(earlier, first))).as("one signed before it does not count").isTrue();
+        assertThat(PdfVerifier.laterSignaturesHold(
+                        first, List.of(first, one(List.of(0L, 300L, 400L, 10L), true, null))))
+                .isTrue();
+        assertThat(PdfVerifier.laterSignaturesHold(
+                        first, List.of(first, one(List.of(0L, 300L, 400L, 10L), false, null))))
+                .isFalse();
+        assertThat(PdfVerifier.laterSignaturesHold(first, List.of(earlier, first)))
+                .as("one signed before it does not count")
+                .isTrue();
         List<Long> second = List.of(0L, 300L, 400L, 10L);
-        SignatureVerdict.LaterRevisions relied = new SignatureVerdict.LaterRevisions(1, List.of(new SignatureVerdict.Change("9 0 R", "signature-field", null)),
-            true, List.of(new SignatureVerdict.ReliedOn("Signature2", second)));
+        SignatureVerdict.LaterRevisions relied = new SignatureVerdict.LaterRevisions(
+                1,
+                List.of(new SignatureVerdict.Change("9 0 R", "signature-field", null)),
+                true,
+                List.of(new SignatureVerdict.ReliedOn("Signature2", second)));
         SignatureVerdict named = one(List.of(0L, 100L, 200L, 50L), true, relied);
         SignatureVerdict unrelated = one(List.of(0L, 500L, 600L, 10L), false, null);
         // Only the ones relied on, when named.
-        assertThat(PdfVerifier.laterSignaturesHold(named, List.of(named, one(second, true, null), unrelated))).isTrue();
-        assertThat(PdfVerifier.laterSignaturesHold(named, List.of(named, one(second, false, null)))).isFalse();
-        assertThat(PdfVerifier.laterSignaturesHold(named, List.of(named))).as("one relied on and not in the report").isFalse();
+        assertThat(PdfVerifier.laterSignaturesHold(named, List.of(named, one(second, true, null), unrelated)))
+                .isTrue();
+        assertThat(PdfVerifier.laterSignaturesHold(named, List.of(named, one(second, false, null))))
+                .isFalse();
+        assertThat(PdfVerifier.laterSignaturesHold(named, List.of(named)))
+                .as("one relied on and not in the report")
+                .isFalse();
     }
 
     @Test
@@ -353,7 +440,8 @@ class PdfVerifierTest {
         assertThat(PdfVerifier.laterRevisions(noCount)).isNull();
     }
 
-    // ------------------------------------------------------------------------------------------------- the whole answer
+    // ------------------------------------------------------------------------------------------------- the whole
+    // answer
 
     @Test
     void theReportCarriesTheDocumentKeyAnIntactSignatureSignedElseTheFilesOwn() throws Exception {
@@ -362,9 +450,16 @@ class PdfVerifierTest {
         answer.put("op", "verify");
         ArrayNode signatures = answer.putArray("signatures");
         signatures.add(rsaReport());
-        answer.putArray("attachments").addObject().put("name", "submission.json").put("sha256", "q83vEjRWeJA=").put("size", 42)
-            .put("relationship", "Data");
-        answer.putArray("warnings").addObject().put("code", "signature.certificate").put("message", "The certificate is self-signed.");
+        answer.putArray("attachments")
+                .addObject()
+                .put("name", "submission.json")
+                .put("sha256", "q83vEjRWeJA=")
+                .put("size", 42)
+                .put("relationship", "Data");
+        answer.putArray("warnings")
+                .addObject()
+                .put("code", "signature.certificate")
+                .put("message", "The certificate is self-signed.");
         answer.put("documentId", "ffffffffffffffffffffffffffffffff");
         PdfVerification report = plain().complete("abc", 1234, answer);
         assertThat(report.sha256()).isEqualTo("abc");
@@ -395,7 +490,13 @@ class PdfVerifierTest {
         later.putArray("changes").addObject().put("ref", "12 0 R").put("kind", "signature-field");
         later.put("permitted", true);
         ArrayNode relied = later.putArray("reliedOnSignatures");
-        relied.addObject().put("field", "Signature2").putArray("byteRange").add(0).add(300).add(400).add(10);
+        relied.addObject()
+                .put("field", "Signature2")
+                .putArray("byteRange")
+                .add(0)
+                .add(300)
+                .add(400)
+                .add(10);
         ObjectNode second = report("p256", ECDSA_SHA256, sign("p256", "SHA256withECDSA", SIGNED));
         second.put("field", "Signature2");
         second.putArray("byteRange").add(0).add(300).add(400).add(10);
@@ -415,7 +516,12 @@ class PdfVerifierTest {
     // ------------------------------------------------------------------------------------------------- timestamps
 
     static TimestampAuthority authority() {
-        return new TimestampAuthority(TsaKeyMaterial.of(TestAssets.identity("tsa")), null, null, Clock.systemUTC(), new InMemoryTsaLog(Clock.systemUTC()));
+        return new TimestampAuthority(
+                TsaKeyMaterial.of(TestAssets.identity("tsa")),
+                null,
+                null,
+                Clock.systemUTC(),
+                new InMemoryTsaLog(Clock.systemUTC()));
     }
 
     /** A signature report with a timestamp report over its value, shaped as the kernel's. */
@@ -426,7 +532,9 @@ class PdfVerifierTest {
         ObjectNode timestamp = report.putObject("timestamp");
         timestamp.put("time", token.genTime().toString());
         timestamp.put("tsa", "C=CA, O=Datum, CN=Datum demo TSA");
-        timestamp.put("coversSignature", token.covers(Base64.getDecoder().decode(report.path("signature").asString())));
+        timestamp.put(
+                "coversSignature",
+                token.covers(Base64.getDecoder().decode(report.path("signature").asString())));
         timestamp.put("token", b64(token.der()));
         timestamp.put("imprintAlgorithm", SHA256);
         timestamp.put("digestAlgorithm", SHA256);
@@ -459,10 +567,16 @@ class PdfVerifierTest {
         assertThat(unknown.time()).matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*");
 
         X509Certificate tsa = TestAssets.certificate("tsa");
-        TimestampVerdict site = verifier(new PdfTrust(List::of, List.of(), List.of(), () -> List.of(tsa), Clock.systemUTC())).signature(report).timestamp();
+        TimestampVerdict site = verifier(
+                        new PdfTrust(List::of, List.of(), List.of(), () -> List.of(tsa), Clock.systemUTC()))
+                .signature(report)
+                .timestamp();
         assertThat(site.trust()).isEqualTo("site");
         assertThat(site.site()).isTrue();
-        TimestampVerdict trusted = verifier(new PdfTrust(List::of, List.of(), List.of(tsa), List::of, Clock.systemUTC())).signature(report).timestamp();
+        TimestampVerdict trusted = verifier(
+                        new PdfTrust(List::of, List.of(), List.of(tsa), List::of, Clock.systemUTC()))
+                .signature(report)
+                .timestamp();
         assertThat(trusted.trust()).isEqualTo("trusted");
         assertThat(trusted.verified()).isTrue();
     }
@@ -475,7 +589,8 @@ class PdfVerifierTest {
         assertThat(verdict.problem()).isEqualTo("imprint");
         assertThat(verdict.verified()).isFalse();
         assertThat(verdict.trust()).isEqualTo("invalid");
-        // The signer is reported whenever the TSA's signature holds, the imprint aside: who stamped is a fact of its own.
+        // The signer is reported whenever the TSA's signature holds, the imprint aside: who stamped is a fact of its
+        // own.
         assertThat(verdict.signer()).isNotNull();
         // The program says it covers, the token says not: both must agree.
         ((ObjectNode) report.get("timestamp")).put("coversSignature", true);
@@ -515,14 +630,19 @@ class PdfVerifierTest {
     void aTokenWhoseTsaSignatureIsForgedIsRefusedWhateverTheProgramsFlagsSay() throws Exception {
         // The host's own check of the token is what stands here: the program's flags all say true.
         byte[] value = sign("rsa2048", "SHA256withRSA", SIGNED);
-        byte[] der = TimestampToken.fromResponse(authority().stamp(value, "sealing")).der();
+        byte[] der =
+                TimestampToken.fromResponse(authority().stamp(value, "sealing")).der();
         // The token ends with its SignerInfo's signature value (no unsigned attributes): flip a bit of it.
         der[der.length - 1] ^= 0x01;
-        assertThat(TimestampToken.parse(der).covers(value)).as("still a token over this value").isTrue();
+        assertThat(TimestampToken.parse(der).covers(value))
+                .as("still a token over this value")
+                .isTrue();
         X509Certificate tsa = TestAssets.certificate("tsa");
         ObjectNode report = withToken(value, der);
-        TimestampVerdict verdict = verifier(new PdfTrust(List::of, List.of(), List.of(tsa), () -> List.of(tsa), Clock.systemUTC()))
-            .signature(report).timestamp();
+        TimestampVerdict verdict = verifier(
+                        new PdfTrust(List::of, List.of(), List.of(tsa), () -> List.of(tsa), Clock.systemUTC()))
+                .signature(report)
+                .timestamp();
         assertThat(verdict.problem()).isEqualTo("signature");
         assertThat(verdict.verified()).isFalse();
         assertThat(verdict.trust()).isEqualTo("invalid");
@@ -537,27 +657,45 @@ class PdfVerifierTest {
         byte[] value = sign("rsa2048", "SHA256withRSA", SIGNED);
         TsaKey tsa = TestAssets.identity("tsa");
         X509Certificate real = tsa.leaf();
-        org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder twin = new org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(
-            real.getSubjectX500Principal(), java.math.BigInteger.valueOf(4242), real.getNotBefore(), real.getNotAfter(),
-            real.getSubjectX500Principal(), real.getPublicKey());
-        twin.addExtension(org.bouncycastle.asn1.x509.Extension.extendedKeyUsage, true,
-            new org.bouncycastle.asn1.x509.ExtendedKeyUsage(org.bouncycastle.asn1.x509.KeyPurposeId.id_kp_timeStamping));
-        X509Certificate other = new org.bouncycastle.cert.jcajce.JcaX509CertificateConverter().getCertificate(
-            twin.build(new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SHA256withRSA").build(tsa.privateKey())));
-        org.bouncycastle.operator.DigestCalculatorProvider digests = new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder().build();
+        org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder twin =
+                new org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(
+                        real.getSubjectX500Principal(),
+                        java.math.BigInteger.valueOf(4242),
+                        real.getNotBefore(),
+                        real.getNotAfter(),
+                        real.getSubjectX500Principal(),
+                        real.getPublicKey());
+        twin.addExtension(
+                org.bouncycastle.asn1.x509.Extension.extendedKeyUsage,
+                true,
+                new org.bouncycastle.asn1.x509.ExtendedKeyUsage(
+                        org.bouncycastle.asn1.x509.KeyPurposeId.id_kp_timeStamping));
+        X509Certificate other = new org.bouncycastle.cert.jcajce.JcaX509CertificateConverter()
+                .getCertificate(twin.build(new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SHA256withRSA")
+                        .build(tsa.privateKey())));
+        org.bouncycastle.operator.DigestCalculatorProvider digests =
+                new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder().build();
         org.bouncycastle.tsp.TimeStampTokenGenerator generator = new org.bouncycastle.tsp.TimeStampTokenGenerator(
-            new org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoGeneratorBuilder().build("SHA256withRSA", tsa.privateKey(), other),
-            digests.get(new org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256)),
-            new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.3.6.1.4.1.99999.1"));
+                new org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoGeneratorBuilder()
+                        .build("SHA256withRSA", tsa.privateKey(), other),
+                digests.get(new org.bouncycastle.asn1.x509.AlgorithmIdentifier(
+                        org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256)),
+                new org.bouncycastle.asn1.ASN1ObjectIdentifier("1.3.6.1.4.1.99999.1"));
         // Carries the real TSA certificate, not the one the attribute names.
         generator.addCertificates(new org.bouncycastle.cert.jcajce.JcaCertStore(List.of(real)));
         org.bouncycastle.tsp.TimeStampRequestGenerator requests = new org.bouncycastle.tsp.TimeStampRequestGenerator();
         requests.setCertReq(true);
         byte[] imprint = java.security.MessageDigest.getInstance("SHA-256").digest(value);
-        byte[] der = generator.generate(requests.generate(org.bouncycastle.tsp.TSPAlgorithms.SHA256, imprint), java.math.BigInteger.TEN,
-            new java.util.Date()).getEncoded();
+        byte[] der = generator
+                .generate(
+                        requests.generate(org.bouncycastle.tsp.TSPAlgorithms.SHA256, imprint),
+                        java.math.BigInteger.TEN,
+                        new java.util.Date())
+                .getEncoded();
         TimestampToken parsed = TimestampToken.parse(der);
-        assertThat(parsed.signer(List.of())).as("the signature holds with the carried certificate").isEqualTo(real);
+        assertThat(parsed.signer(List.of()))
+                .as("the signature holds with the carried certificate")
+                .isEqualTo(real);
         assertThat(parsed.names(real)).isFalse();
         ObjectNode report = withToken(value, der);
         TimestampVerdict verdict = plain().signature(report).timestamp();
@@ -588,14 +726,16 @@ class PdfVerifierTest {
     void theKnownCertificatesAreTheTimestampServersAndTheAnchorsOnce() throws Exception {
         X509Certificate tsa = TestAssets.certificate("tsa");
         X509Certificate ca = TestAssets.certificate("demo-ca");
-        PdfVerifier verifier = verifier(new PdfTrust(List::of, List.of(), List.of(ca, tsa), () -> List.of(tsa), Clock.systemUTC()));
+        PdfVerifier verifier =
+                verifier(new PdfTrust(List::of, List.of(), List.of(ca, tsa), () -> List.of(tsa), Clock.systemUTC()));
         assertThat(verifier.knownCertificates()).containsExactly(der(tsa), der(ca));
         assertThat(plain().knownCertificates()).isEmpty();
     }
 
     @Test
     void certificatesReadInTheVerifyReportsFormat() throws Exception {
-        String pem = TestAssets.signingPem("chain-leaf.cert.pem") + "junk\n" + TestAssets.signingPem("demo-ca.cert.pem");
+        String pem =
+                TestAssets.signingPem("chain-leaf.cert.pem") + "junk\n" + TestAssets.signingPem("demo-ca.cert.pem");
         List<X509Certificate> both = com.argusvane.datum.timestamp.PemCertificates.read(pem);
         assertThat(both).hasSize(2);
         assertThat(Certificates.selfSigned(both.get(0))).isFalse();

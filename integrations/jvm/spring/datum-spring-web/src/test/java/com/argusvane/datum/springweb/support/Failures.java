@@ -3,16 +3,15 @@ package com.argusvane.datum.springweb.support;
 import com.argusvane.datum.core.DefinitionTooDeepException;
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.core.RequestTooLargeException;
-import com.argusvane.datum.sandbox.protocol.SandboxException.Reason;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.argusvane.datum.sandbox.protocol.SandboxException.Reason;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /** One exception per kind name, shared by both stacks' test routes. */
 public final class Failures {
 
-    private Failures() {
-    }
+    private Failures() {}
 
     public static RuntimeException of(String kind) {
         return switch (kind) {
@@ -23,7 +22,8 @@ public final class Failures {
             case "interrupted" -> new SandboxException(Reason.INTERRUPTED, "cancelled");
             case "budget" -> new SandboxException(Reason.BUDGET, "ran too long", "SECRET GUEST STDERR");
             case "outcomeTooLarge" -> new SandboxException(Reason.OUTCOME_TOO_LARGE, "outcome");
-            case "tooCostly" -> SandboxException.checkTooCostly(new SandboxException(Reason.BUDGET, "ran too long", "SECRET"));
+            case "tooCostly" ->
+                SandboxException.checkTooCostly(new SandboxException(Reason.BUDGET, "ran too long", "SECRET"));
             case "rejected" -> new RejectedException();
             case "notFound" -> new ResponseStatusException(HttpStatus.NOT_FOUND);
             case "unknown" -> new IllegalStateException("secret detail the client must not see");

@@ -19,8 +19,14 @@ import java.util.Map;
 public final class RecordingObservations {
 
     /** One stopped observation. */
-    public record Recorded(String name, String contextualName, Map<String, String> low, Map<String, String> high, Throwable error,
-                           String parent, String thread) {
+    public record Recorded(
+            String name,
+            String contextualName,
+            Map<String, String> low,
+            Map<String, String> high,
+            Throwable error,
+            String parent,
+            String thread) {
 
         public String low(String key) {
             return low.get(key);
@@ -48,8 +54,14 @@ public final class RecordingObservations {
                     high.put(value.getKey(), value.getValue());
                 }
                 ObservationView parent = context.getParentObservation();
-                stopped.add(new Recorded(context.getName(), context.getContextualName(), low, high, context.getError(),
-                    parent == null ? null : parent.getContextView().getName(), Thread.currentThread().getName()));
+                stopped.add(new Recorded(
+                        context.getName(),
+                        context.getContextualName(),
+                        low,
+                        high,
+                        context.getError(),
+                        parent == null ? null : parent.getContextView().getName(),
+                        Thread.currentThread().getName()));
             }
         });
     }

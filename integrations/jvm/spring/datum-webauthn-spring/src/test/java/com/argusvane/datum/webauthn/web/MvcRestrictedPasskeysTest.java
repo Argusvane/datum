@@ -6,8 +6,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** Visitors may not make passkeys and nobody may at a form (the Test context still may). */
 @MvcApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = {"datum.webauthn.allow-memory-stores=true",
-    "datum.webauthn.anonymous=false", "datum.webauthn.register-at-submit=false"})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = {
+            "datum.webauthn.allow-memory-stores=true",
+            "datum.webauthn.anonymous=false",
+            "datum.webauthn.register-at-submit=false"
+        })
 class MvcRestrictedPasskeysTest extends RestrictedContract {
 
     @Autowired

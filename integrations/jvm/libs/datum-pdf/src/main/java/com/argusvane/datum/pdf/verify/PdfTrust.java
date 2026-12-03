@@ -20,8 +20,12 @@ import java.util.function.Supplier;
  * @param siteTimestampCertificates the server's own timestamp authority's certificates, current and retired
  * @param clock what "now" is for validity and chains
  */
-public record PdfTrust(Supplier<List<X509Certificate>> siteSigners, List<X509Certificate> retiredSigners, List<X509Certificate> anchors,
-                       Supplier<List<X509Certificate>> siteTimestampCertificates, Clock clock) {
+public record PdfTrust(
+        Supplier<List<X509Certificate>> siteSigners,
+        List<X509Certificate> retiredSigners,
+        List<X509Certificate> anchors,
+        Supplier<List<X509Certificate>> siteTimestampCertificates,
+        Clock clock) {
 
     public PdfTrust {
         siteSigners = siteSigners == null ? List::of : siteSigners;
@@ -39,11 +43,17 @@ public record PdfTrust(Supplier<List<X509Certificate>> siteSigners, List<X509Cer
     public PdfTrust withSiteSigner(X509Certificate current) {
         Objects.requireNonNull(current, "current");
         Supplier<List<X509Certificate>> given = siteSigners;
-        return new PdfTrust(() -> {
-            List<X509Certificate> signers = new java.util.ArrayList<>(given.get() == null ? List.of() : given.get());
-            signers.add(current);
-            return signers;
-        }, retiredSigners, anchors, siteTimestampCertificates, clock);
+        return new PdfTrust(
+                () -> {
+                    List<X509Certificate> signers =
+                            new java.util.ArrayList<>(given.get() == null ? List.of() : given.get());
+                    signers.add(current);
+                    return signers;
+                },
+                retiredSigners,
+                anchors,
+                siteTimestampCertificates,
+                clock);
     }
 
     /** Nothing known: every signer is self-signed or unknown. */

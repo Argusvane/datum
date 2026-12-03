@@ -45,13 +45,16 @@ import tools.jackson.databind.json.JsonMapper;
  * integration phase beside {@link PdfExampleIT}.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.web.throttle.limit=100",
-    "datum.runtime.pdf.time-limit=60s",
-    "datum.pdf.seal.enabled=true",
-    "datum.pdf.seal.timestamp=true",
-    // Nobody listens here: a seal that reached for the named server would carry no timestamp.
-    "datum.pdf.signing.tsa.url=http://127.0.0.1:9/tsa"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.web.throttle.limit=100",
+            "datum.runtime.pdf.time-limit=60s",
+            "datum.pdf.seal.enabled=true",
+            "datum.pdf.seal.timestamp=true",
+            // Nobody listens here: a seal that reached for the named server would carry no timestamp.
+            "datum.pdf.signing.tsa.url=http://127.0.0.1:9/tsa"
+        })
 class TimestamperBeanSealIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -65,8 +68,13 @@ class TimestamperBeanSealIT {
             Path dir = Files.createTempDirectory("datum-example-pdf-timestamper");
             Path script = Path.of(System.getProperty("user.dir")).resolve("scripts/make-dev-keystore.sh");
             assumeTrue(Files.isRegularFile(script), "scripts/make-dev-keystore.sh is not under the working directory.");
-            ProcessBuilder builder = new ProcessBuilder("sh", script.toString(), dir.toString()).redirectErrorStream(true);
-            builder.environment().put("KEYTOOL", Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
+            ProcessBuilder builder =
+                    new ProcessBuilder("sh", script.toString(), dir.toString()).redirectErrorStream(true);
+            builder.environment()
+                    .put(
+                            "KEYTOOL",
+                            Path.of(System.getProperty("java.home"), "bin", "keytool")
+                                    .toString());
             Process process = builder.start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(process.waitFor(60, TimeUnit.SECONDS)).as(output).isTrue();
@@ -83,7 +91,8 @@ class TimestamperBeanSealIT {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        registry.add("spring.ssl.bundle.jks.pdf-signer.keystore.location", () -> "file:" + DIR.resolve("dev-signer.p12"));
+        registry.add(
+                "spring.ssl.bundle.jks.pdf-signer.keystore.location", () -> "file:" + DIR.resolve("dev-signer.p12"));
         registry.add("spring.ssl.bundle.jks.pdf-signer.keystore.password", () -> "changeit");
         registry.add("datum.pdf.signing.trust-anchors", () -> "file:" + DIR.resolve("anchor.pem"));
     }
@@ -94,8 +103,8 @@ class TimestamperBeanSealIT {
         /** The application's timestamp service: records who asked, then asks an authority of its own. */
         @Bean
         Timestamper recordingTimestamper() {
-            TimestampAuthority own = new TimestampAuthority(TsaKeyMaterial.of(OWN_TSA), null, null, Clock.systemUTC(),
-                new InMemoryTsaLog(Clock.systemUTC()));
+            TimestampAuthority own = new TimestampAuthority(
+                    TsaKeyMaterial.of(OWN_TSA), null, null, Clock.systemUTC(), new InMemoryTsaLog(Clock.systemUTC()));
             return (data, channel) -> {
                 CHANNELS.add(channel);
                 return own.stamp(data, channel);
@@ -115,33 +124,58 @@ class TimestamperBeanSealIT {
     @Test
     void theSealIsTimestampedByTheApplicationsTimestamperAndVerifiedUnderItsPolicy() throws Exception {
         String envelope = "{\"versionContext\":{\"form\":{\"id\":\"intake\",\"version\":\"1\"},"
-            + "\"client\":{\"runtimeVersion\":\"x\",\"rendererVersion\":\"x\",\"schemaVersion\":\"1\"}},"
-            + "\"submission\":{\"locale\":\"en\",\"values\":{\"name\":\"Ada Lovelace\",\"email\":\"ada@example.org\",\"request\":\"A copy of my file.\"}}}";
+                + "\"client\":{\"runtimeVersion\":\"x\",\"rendererVersion\":\"x\",\"schemaVersion\":\"1\"}},"
+                + "\"submission\":{\"locale\":\"en\",\"values\":{\"name\":\"Ada Lovelace\",\"email\":\"ada@example.org\",\"request\":\"A copy of my file.\"}}}";
         HttpClient http = HttpClient.newHttpClient();
-        HttpResponse<byte[]> accepted = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/submissions"))
-            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"document\":" + envelope + ",\"submissionKey\":\"" + UUID.randomUUID() + "\"}")).build(), HttpResponse.BodyHandlers.ofByteArray());
-        assertThat(accepted.statusCode()).as(new String(accepted.body(), StandardCharsets.UTF_8)).isEqualTo(200);
+        HttpResponse<byte[]> accepted = http.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/submissions"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"document\":" + envelope + ",\"submissionKey\":\"" + UUID.randomUUID() + "\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(accepted.statusCode())
+                .as(new String(accepted.body(), StandardCharsets.UTF_8))
+                .isEqualTo(200);
         String id = JSON.readTree(accepted.body()).path("id").asString();
 
-        HttpResponse<byte[]> receipt = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/receipts/" + id + ".pdf")).GET().build(),
-            HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> receipt = http.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/receipts/" + id + ".pdf"))
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofByteArray());
         assertThat(receipt.statusCode()).isEqualTo(200);
         assertThat(receipt.headers().firstValue("X-Sealed")).hasValue("true");
-        assertThat(receipt.headers().firstValue("X-Timestamped")).as("the token came from the application's Timestamper").hasValue("true");
+        assertThat(receipt.headers().firstValue("X-Timestamped"))
+                .as("the token came from the application's Timestamper")
+                .hasValue("true");
         assertThat(CHANNELS).as("asked for the seal, by the seal").contains("sealing");
 
-        HttpResponse<byte[]> report = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/pdf/verify"))
-            .header("Content-Type", "application/pdf").POST(HttpRequest.BodyPublishers.ofByteArray(receipt.body())).build(),
-            HttpResponse.BodyHandlers.ofByteArray());
-        assertThat(report.statusCode()).as(new String(report.body(), StandardCharsets.UTF_8)).isEqualTo(200);
+        HttpResponse<byte[]> report = http.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/pdf/verify"))
+                        .header("Content-Type", "application/pdf")
+                        .POST(HttpRequest.BodyPublishers.ofByteArray(receipt.body()))
+                        .build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(report.statusCode())
+                .as(new String(report.body(), StandardCharsets.UTF_8))
+                .isEqualTo(200);
         JsonNode body = JSON.readTree(report.body());
-        assertThat(body.path("trustPolicy").path("name").asString()).as(body.toString()).isEqualTo("example-policy");
+        assertThat(body.path("trustPolicy").path("name").asString())
+                .as(body.toString())
+                .isEqualTo("example-policy");
         JsonNode signature = body.path("signatures").path(0);
-        assertThat(signature.path("intact").asBoolean()).as(signature.toString()).isTrue();
+        assertThat(signature.path("intact").asBoolean())
+                .as(signature.toString())
+                .isTrue();
         assertThat(signature.path("trust").asString()).as(signature.toString()).isEqualTo("site");
         JsonNode timestamp = signature.path("timestamp");
-        assertThat(timestamp.path("verified").asBoolean()).as(timestamp.toString()).isTrue();
-        assertThat(timestamp.path("trust").asString()).as("the application's authority, anchored, not the site's").isEqualTo("trusted");
+        assertThat(timestamp.path("verified").asBoolean())
+                .as(timestamp.toString())
+                .isTrue();
+        assertThat(timestamp.path("trust").asString())
+                .as("the application's authority, anchored, not the site's")
+                .isEqualTo("trusted");
         assertThat(timestamp.path("signer").path("commonName").asString()).isEqualTo("Application TSA");
     }
 }

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.webauthn.WebAuthnTestKit.Authenticator;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -52,19 +51,24 @@ public abstract class PasskeysSupport {
     // ------------------------------------------------------------------------------------------ helpers
 
     Reply post(String path, Object body, String user) {
-        byte[] bytes = body instanceof byte[] raw ? raw : (body instanceof String text ? text.getBytes(StandardCharsets.UTF_8) : JSON.writeValueAsBytes(body));
+        byte[] bytes = body instanceof byte[] raw
+                ? raw
+                : (body instanceof String text ? text.getBytes(StandardCharsets.UTF_8) : JSON.writeValueAsBytes(body));
         return user == null
-            ? send("POST", base() + path, bytes, "Content-Type", "application/json")
-            : send("POST", base() + path, bytes, "Content-Type", "application/json", "X-Test-User", user);
+                ? send("POST", base() + path, bytes, "Content-Type", "application/json")
+                : send("POST", base() + path, bytes, "Content-Type", "application/json", "X-Test-User", user);
     }
 
     Reply get(String path, String user) {
-        return user == null ? send("GET", base() + path, null, "Accept", "application/json")
-            : send("GET", base() + path, null, "Accept", "application/json", "X-Test-User", user);
+        return user == null
+                ? send("GET", base() + path, null, "Accept", "application/json")
+                : send("GET", base() + path, null, "Accept", "application/json", "X-Test-User", user);
     }
 
     Reply delete(String path, String user) {
-        return user == null ? send("DELETE", base() + path, null) : send("DELETE", base() + path, null, "X-Test-User", user);
+        return user == null
+                ? send("DELETE", base() + path, null)
+                : send("DELETE", base() + path, null, "X-Test-User", user);
     }
 
     static ObjectNode body(String form, String context) {
@@ -85,7 +89,8 @@ public abstract class PasskeysSupport {
         return registerFrom(authenticator, challenge.json(), form, context, user, label);
     }
 
-    Reply registerFrom(Authenticator authenticator, JsonNode options, String form, String context, String user, String label) {
+    Reply registerFrom(
+            Authenticator authenticator, JsonNode options, String form, String context, String user, String label) {
         ObjectNode posted = body(form, context);
         posted.put("token", options.get("token").asString());
         if (label != null) {

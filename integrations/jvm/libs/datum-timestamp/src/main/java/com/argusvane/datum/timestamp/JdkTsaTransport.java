@@ -36,7 +36,10 @@ public final class JdkTsaTransport implements TsaTransport {
 
     /** A transport over a client built here: no redirects, a five-second connect timeout. */
     public JdkTsaTransport() {
-        this(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(5)).build());
+        this(HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(Duration.ofSeconds(5))
+                .build());
     }
 
     /**
@@ -47,7 +50,7 @@ public final class JdkTsaTransport implements TsaTransport {
         this.http = Objects.requireNonNull(http, "http");
         if (http.followRedirects() != HttpClient.Redirect.NEVER) {
             throw new IllegalArgumentException("The HTTP client for a timestamp server must not follow redirects "
-                + "(HttpClient.Redirect.NEVER): a credential goes to the URL named and nowhere else.");
+                    + "(HttpClient.Redirect.NEVER): a credential goes to the URL named and nowhere else.");
         }
     }
 
@@ -57,18 +60,28 @@ public final class JdkTsaTransport implements TsaTransport {
         CompletableFuture<HttpResponse<byte[]>> exchange = null;
         try {
             HttpRequest.Builder request = HttpRequest.newBuilder(url)
-                .version(HttpClient.Version.HTTP_1_1)
-                .timeout(timeout)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(query));
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .timeout(timeout)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(query));
             headers.forEach(request::header);
             // The body handler reads a 200 reply up to the cap and drops any other; the future completes when the
             // body has been read, so one deadline bounds headers and body alike.
-            exchange = http.sendAsync(request.build(), info -> info.statusCode() == 200
-                ? new CappedBody(MAX_REPLY_BYTES, info.headers().firstValueAsLong("Content-Length").orElse(-1))
-                : HttpResponse.BodySubscribers.replacing((byte[]) null));
-            HttpResponse<byte[]> response = exchange.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+            exchange = http.sendAsync(
+                    request.build(),
+                    info -> info.statusCode() == 200
+                            ? new CappedBody(
+                                    MAX_REPLY_BYTES,
+                                    info.headers()
+                                            .firstValueAsLong("Content-Length")
+                                            .orElse(-1))
+                            : HttpResponse.BodySubscribers.replacing((byte[]) null));
+            HttpResponse<byte[]> response =
+                    exchange.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
             byte[] body = response.body();
-            return new Reply(response.statusCode(), response.headers().firstValue("Content-Type").orElse(null), body == null ? new byte[0] : body);
+            return new Reply(
+                    response.statusCode(),
+                    response.headers().firstValue("Content-Type").orElse(null),
+                    body == null ? new byte[0] : body);
         } catch (TimeoutException e) {
             exchange.cancel(true);
             throw TsaTransportException.timedOut(timeout, e);

@@ -27,6 +27,8 @@ class MvcRequestViewsTest {
         request.setUserPrincipal(ada);
         assertThat(MvcRequestViews.remoteAddress(request)).isEqualTo("203.0.113.7");
         assertThat(MvcRequestViews.principal(request)).isSameAs(ada);
-        assertThat(MvcRequestViews.principal(new MockHttpServletRequest())).as("anonymous").isNull();
+        assertThat(MvcRequestViews.principal(new MockHttpServletRequest()))
+                .as("anonymous")
+                .isNull();
     }
 }

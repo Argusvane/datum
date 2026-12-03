@@ -45,8 +45,7 @@ public final class FormSources {
         List<Source> resolve(String location) throws IOException;
     }
 
-    private FormSources() {
-    }
+    private FormSources() {}
 
     /**
      * A definition file's bytes as a definition: one JSON object.
@@ -65,7 +64,8 @@ public final class FormSources {
             if (e instanceof IllegalStateException) {
                 throw (IllegalStateException) e;
             }
-            throw new IllegalStateException("The form definition " + where + " cannot be read as JSON: " + e.getMessage(), e);
+            throw new IllegalStateException(
+                    "The form definition " + where + " cannot be read as JSON: " + e.getMessage(), e);
         }
     }
 }

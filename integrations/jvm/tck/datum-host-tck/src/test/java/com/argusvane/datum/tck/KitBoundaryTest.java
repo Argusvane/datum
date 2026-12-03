@@ -22,9 +22,17 @@ class KitBoundaryTest {
 
     private static final Path SOURCES = Path.of("src/main/java");
 
-    private static final List<String> FORBIDDEN = List.of("org.springframework.", "io.quarkus.", "jakarta.ws.rs.",
-        "jakarta.enterprise.", "io.vertx.", "jakarta.servlet.", "reactor.", "org.springdoc.", "io.smallrye.",
-        "org.eclipse.microprofile.");
+    private static final List<String> FORBIDDEN = List.of(
+            "org.springframework.",
+            "io.quarkus.",
+            "jakarta.ws.rs.",
+            "jakarta.enterprise.",
+            "io.vertx.",
+            "jakarta.servlet.",
+            "reactor.",
+            "org.springdoc.",
+            "io.smallrye.",
+            "org.eclipse.microprofile.");
 
     private static final Pattern DATUM_TYPE = Pattern.compile("com\\.argusvane\\.datum\\.[A-Za-z0-9_.$]+");
 
@@ -37,7 +45,9 @@ class KitBoundaryTest {
         String code = withoutComments(source);
         List<String> found = new ArrayList<>();
         for (String prefix : FORBIDDEN) {
-            if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix)).matcher(code).find()) {
+            if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix))
+                    .matcher(code)
+                    .find()) {
                 found.add(name + " names " + prefix + "*");
             }
         }
@@ -55,7 +65,8 @@ class KitBoundaryTest {
         List<String> found = new ArrayList<>();
         int files = 0;
         try (Stream<Path> walk = Files.walk(SOURCES)) {
-            for (Path file : walk.filter(path -> path.toString().endsWith(".java")).toList()) {
+            for (Path file :
+                    walk.filter(path -> path.toString().endsWith(".java")).toList()) {
                 files++;
                 found.addAll(findings(SOURCES.relativize(file).toString(), Files.readString(file)));
             }
@@ -66,9 +77,12 @@ class KitBoundaryTest {
 
     @Test
     void theScannerSeesWhatItLooksFor() {
-        assertThat(findings("A", "import com.argusvane.datum.web.error.ErrorMapper;")).hasSize(1);
+        assertThat(findings("A", "import com.argusvane.datum.web.error.ErrorMapper;"))
+                .hasSize(1);
         assertThat(findings("A", "String s = \"org.springframework.web.Foo\";")).hasSize(1);
-        assertThat(findings("A", "import org.eclipse.microprofile.config.Config;")).hasSize(1);
-        assertThat(findings("A", "// org.springframework.x\n/* io.quarkus.y */ import com.argusvane.datum.tck.Reply;")).isEmpty();
+        assertThat(findings("A", "import org.eclipse.microprofile.config.Config;"))
+                .hasSize(1);
+        assertThat(findings("A", "// org.springframework.x\n/* io.quarkus.y */ import com.argusvane.datum.tck.Reply;"))
+                .isEmpty();
     }
 }

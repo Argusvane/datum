@@ -32,23 +32,31 @@ public interface PdfRenderContract extends RuntimeUnderTest {
 
     /** The DejaVu pack in the font loader's order: id, family, weight, style, file. */
     List<String[]> PACK = List.of(
-        new String[] {"dejavu-sans", "sans-serif", "400", "normal", "DejaVuSans.ttf"},
-        new String[] {"dejavu-sans-bold", "sans-serif", "700", "normal", "DejaVuSans-Bold.ttf"},
-        new String[] {"dejavu-sans-oblique", "sans-serif", "400", "italic", "DejaVuSans-Oblique.ttf"},
-        new String[] {"dejavu-serif", "serif", "400", "normal", "DejaVuSerif.ttf"},
-        new String[] {"dejavu-serif-bold", "serif", "700", "normal", "DejaVuSerif-Bold.ttf"},
-        new String[] {"dejavu-mono", "monospace", "400", "normal", "DejaVuSansMono.ttf"},
-        new String[] {"dejavu-mono-bold", "monospace", "700", "normal", "DejaVuSansMono-Bold.ttf"});
+            new String[] {"dejavu-sans", "sans-serif", "400", "normal", "DejaVuSans.ttf"},
+            new String[] {"dejavu-sans-bold", "sans-serif", "700", "normal", "DejaVuSans-Bold.ttf"},
+            new String[] {"dejavu-sans-oblique", "sans-serif", "400", "italic", "DejaVuSans-Oblique.ttf"},
+            new String[] {"dejavu-serif", "serif", "400", "normal", "DejaVuSerif.ttf"},
+            new String[] {"dejavu-serif-bold", "serif", "700", "normal", "DejaVuSerif-Bold.ttf"},
+            new String[] {"dejavu-mono", "monospace", "400", "normal", "DejaVuSansMono.ttf"},
+            new String[] {"dejavu-mono-bold", "monospace", "700", "normal", "DejaVuSansMono-Bold.ttf"});
 
     @Test
     default void theParityDocumentsRenderToTheirPinnedHashes() {
-        assertThat(runtime().engineInfo().isBytecode()).as("the runtime under this contract is not on bytecode, where the PDF program does not "
-            + "run").isFalse();
+        assertThat(runtime().engineInfo().isBytecode())
+                .as("the runtime under this contract is not on bytecode, where the PDF program does not " + "run")
+                .isFalse();
         // A parity test, not a speed test: 60 s per render rather than the production 15 s, so a loaded CI runner (JFFI
         // renders took 10-12.5 s under contention) cannot fail it with BUDGET. The budget itself is
         // proved by the sandbox budget tests; the printed times stay as information.
-        PdfProgram pdf = new PdfProgram(ProgramRunner.on(runtime()), RuntimeTckAssets.pdfProgram(), ProgramLimits.builder().pdfSeconds(60).build(), new AbiProbe(), null);
-        assertThat(pdf.capabilities().kernelVersion()).as("the capabilities answer names the kernel's version").isNotEmpty();
+        PdfProgram pdf = new PdfProgram(
+                ProgramRunner.on(runtime()),
+                RuntimeTckAssets.pdfProgram(),
+                ProgramLimits.builder().pdfSeconds(60).build(),
+                new AbiProbe(),
+                null);
+        assertThat(pdf.capabilities().kernelVersion())
+                .as("the capabilities answer names the kernel's version")
+                .isNotEmpty();
         JsonNode hashes = RuntimeTckAssets.fixture("documents/hashes.json");
         ArrayNode fonts = fonts();
         List<String> times = new ArrayList<>();
@@ -67,10 +75,16 @@ public interface PdfRenderContract extends RuntimeUnderTest {
             ObjectNode answer = pdf.call(request);
             times.add(String.format("%s %.0f ms", theme, (System.nanoTime() - started) / 1e6));
             byte[] bytes = Base64.getDecoder().decode(answer.path("bytes").asString());
-            assertThat(RuntimeTckAssets.sha256(bytes)).as(theme).isEqualTo(entry.getValue().asString());
+            assertThat(RuntimeTckAssets.sha256(bytes))
+                    .as(theme)
+                    .isEqualTo(entry.getValue().asString());
         }
-        System.out.printf("[datum-sandbox-tck] PDF render (parity documents), engine %s (%s) on Java %d: %s%n", runtime().engineInfo().id(),
-            runtime().engineInfo().mode(), Runtime.version().feature(), String.join(", ", times));
+        System.out.printf(
+                "[datum-sandbox-tck] PDF render (parity documents), engine %s (%s) on Java %d: %s%n",
+                runtime().engineInfo().id(),
+                runtime().engineInfo().mode(),
+                Runtime.version().feature(),
+                String.join(", ", times));
     }
 
     private static ArrayNode fonts() {

@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumException;
-import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
-import com.argusvane.datum.submissions.Fixtures;
+import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
+import com.argusvane.datum.submissions.Fixtures;
 import com.argusvane.datum.submissions.idempotency.InMemorySubmissionIdempotencyStore;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
@@ -67,28 +67,34 @@ class HostContextTest {
     }
 
     private SubmissionService service() {
-        HostContextProvider recorded = provider == null ? null : request -> {
-            asked.add(request);
-            return provider.hostContext(request);
-        };
+        HostContextProvider recorded = provider == null
+                ? null
+                : request -> {
+                    asked.add(request);
+                    return provider.hostContext(request);
+                };
         return SubmissionService.builder()
-            .sandbox(() -> sandbox)
-            .definitions(DefinitionService.builder().repository(new Fixtures.Repository(Fixtures.contact(), Fixtures.trip()))
-                .snapshots(new InMemoryDefinitionSnapshotStore(100)).sandbox(() -> sandbox).events(event -> { })
-                .publicCacheSize(16).build())
-            .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
-            .handler(submission -> new SubmissionReceipt("id-" + UUID.randomUUID(), "REF", null))
-            .contributors(contributors)
-            .hostContext(recorded)
-            .idempotency(new InMemorySubmissionIdempotencyStore(100))
-            .events(event -> { })
-            .build();
+                .sandbox(() -> sandbox)
+                .definitions(DefinitionService.builder()
+                        .repository(new Fixtures.Repository(Fixtures.contact(), Fixtures.trip()))
+                        .snapshots(new InMemoryDefinitionSnapshotStore(100))
+                        .sandbox(() -> sandbox)
+                        .events(event -> {})
+                        .publicCacheSize(16)
+                        .build())
+                .dataSources(new DataSourceOptions(null, Duration.ofSeconds(2), null))
+                .handler(submission -> new SubmissionReceipt("id-" + UUID.randomUUID(), "REF", null))
+                .contributors(contributors)
+                .hostContext(recorded)
+                .idempotency(new InMemorySubmissionIdempotencyStore(100))
+                .events(event -> {})
+                .build();
     }
 
     private static SubmissionContext caller() {
         Principal ada = () -> "ada";
         return SubmissionContext.http("203.0.113.9", Map.of("X-Role", List.of("admin")), ada, null)
-            .withSubmissionKey(UUID.randomUUID().toString());
+                .withSubmissionKey(UUID.randomUUID().toString());
     }
 
     private static ObjectNode tripDocument(String values) {
@@ -104,39 +110,54 @@ class HostContextTest {
 
     @Test
     void withNoProviderNoRunCarriesAContextAndAContributorCannotAddOne() {
-        contributors.add((builder, submission) -> builder.context().putObject("hostContext").put("role", "admin"));
+        contributors.add((builder, submission) ->
+                builder.context().putObject("hostContext").put("role", "admin"));
         SubmissionService service = service();
-        assertThat(service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller())).isInstanceOf(Accepted.class);
-        assertThat(lastHostContext()).as("the host context is the provider's alone").isNull();
-        assertThat(service.validate(FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), caller())).isInstanceOf(Checked.class);
+        assertThat(service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))
+                .isInstanceOf(Accepted.class);
+        assertThat(lastHostContext())
+                .as("the host context is the provider's alone")
+                .isNull();
+        assertThat(service.validate(FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), caller()))
+                .isInstanceOf(Checked.class);
         assertThat(lastHostContext()).isNull();
     }
 
     @Test
     void theProvidersContextRidesInEveryRunAndItIsToldTheFormTheModeAndTheCaller() {
-        provider = request -> Optional.of(Map.of("role", request.submission().header("X-Role"), "user", Map.of("name", request.submission().principalName())));
+        provider = request -> Optional.of(Map.of(
+                "role",
+                request.submission().header("X-Role"),
+                "user",
+                Map.of("name", request.submission().principalName())));
         SubmissionService service = service();
 
-        assertThat(service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller())).isInstanceOf(Accepted.class);
+        assertThat(service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))
+                .isInstanceOf(Accepted.class);
         assertThat(lastHostContext().path("role").asString()).isEqualTo("admin");
         assertThat(lastHostContext().path("user").path("name").asString()).isEqualTo("ada");
         assertThat(lastHostContext().size()).isEqualTo(2);
-        assertThat(service.validate(FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), JourneyCheck.journey(), caller()))
-            .isInstanceOf(Checked.class);
+        assertThat(service.validate(
+                        FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), JourneyCheck.journey(), caller()))
+                .isInstanceOf(Checked.class);
         assertThat(lastHostContext().path("role").asString()).isEqualTo("admin");
         runtime.outcome = context -> {
             ObjectNode outcome = TestRuntime.accepting(context);
             outcome.putArray("pageComponentIds").add("name");
             return outcome;
         };
-        assertThat(service.validate(FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), JourneyCheck.page("p1"), caller()))
-            .isInstanceOf(Checked.class);
+        assertThat(service.validate(
+                        FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), JourneyCheck.page("p1"), caller()))
+                .isInstanceOf(Checked.class);
         assertThat(lastHostContext().path("role").asString()).isEqualTo("admin");
-        assertThat(service.test(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller())).isInstanceOf(DryRun.class);
+        assertThat(service.test(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))
+                .isInstanceOf(DryRun.class);
         assertThat(lastHostContext().path("role").asString()).isEqualTo("admin");
 
-        assertThat(asked).extracting(HostContextRequest::mode)
-            .containsExactly(SubmissionMode.SUBMIT, SubmissionMode.VALIDATE, SubmissionMode.VALIDATE, SubmissionMode.TEST);
+        assertThat(asked)
+                .extracting(HostContextRequest::mode)
+                .containsExactly(
+                        SubmissionMode.SUBMIT, SubmissionMode.VALIDATE, SubmissionMode.VALIDATE, SubmissionMode.TEST);
         assertThat(asked.get(0).formKey()).isEqualTo("contact");
         assertThat(asked.get(0).formVersion()).isEqualTo("1");
         assertThat(asked.get(1).formKey()).isEqualTo("trip");
@@ -154,7 +175,9 @@ class HostContextTest {
         provider = request -> Optional.of(Map.of());
         service = service();
         service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller());
-        assertThat(lastHostContext().toString()).as("a context with no keys: every host. read is no answer").isEqualTo("{}");
+        assertThat(lastHostContext().toString())
+                .as("a context with no keys: every host. read is no answer")
+                .isEqualTo("{}");
     }
 
     /** HCX-04's lib half: what a client writes, in the body or in the document, never reaches hostContext. */
@@ -162,8 +185,15 @@ class HostContextTest {
     void nothingTheClientWritesIsReadForTheContext() {
         provider = request -> Optional.of(Map.of("role", "user"));
         SubmissionService service = service();
-        SubmissionReceiver receiver = SubmissionReceiver.builder().service(service).json(DatumJsonMapper.create(1 << 20)).maxBodyBytes(1 << 20).build();
-        ObjectNode document = envelope("contact", "1", "{\"name\":\"Ada\",\"hostContext\":{\"role\":\"admin\"},\"host\":{\"role\":\"admin\"}}");
+        SubmissionReceiver receiver = SubmissionReceiver.builder()
+                .service(service)
+                .json(DatumJsonMapper.create(1 << 20))
+                .maxBodyBytes(1 << 20)
+                .build();
+        ObjectNode document = envelope(
+                "contact",
+                "1",
+                "{\"name\":\"Ada\",\"hostContext\":{\"role\":\"admin\"},\"host\":{\"role\":\"admin\"}}");
         document.putObject("hostContext").put("role", "admin");
         ObjectNode body = Fixtures.json("{}");
         body.set("document", document);
@@ -174,10 +204,16 @@ class HostContextTest {
 
         provider = null;
         service = service();
-        receiver = SubmissionReceiver.builder().service(service).json(DatumJsonMapper.create(1 << 20)).maxBodyBytes(1 << 20).build();
+        receiver = SubmissionReceiver.builder()
+                .service(service)
+                .json(DatumJsonMapper.create(1 << 20))
+                .maxBodyBytes(1 << 20)
+                .build();
         body.put("submissionKey", UUID.randomUUID().toString());
         receiver.submit(SubmissionRequest.json(), Fixtures.bytes(body));
-        assertThat(lastHostContext()).as("no provider: no context, whatever the body says").isNull();
+        assertThat(lastHostContext())
+                .as("no provider: no context, whatever the body says")
+                .isNull();
     }
 
     /** A retry of an accepted attempt is answered with its first receipt before any run: the context is not asked again. */
@@ -195,7 +231,8 @@ class HostContextTest {
         role.put("role", "admin");
         SubmissionOutcome again = service.submit(FormRef.fromDocument(), document.deepCopy(), attempt);
         assertThat(again).isInstanceOf(Redelivered.class);
-        assertThat(((Redelivered) again).receipt().id()).isEqualTo(((Accepted) first).receipt().id());
+        assertThat(((Redelivered) again).receipt().id())
+                .isEqualTo(((Accepted) first).receipt().id());
         assertThat(runtime.validations()).as("no second run").isEqualTo(runs);
         assertThat(asked).hasSize(1);
     }
@@ -218,43 +255,57 @@ class HostContextTest {
             SubmissionService service = service();
             int runs = runtime.validations();
             for (SubmissionOutcome outcome : List.of(
-                service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()),
-                service.validate(FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), caller()),
-                service.test(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))) {
+                    service.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()),
+                    service.validate(FormRef.fromDocument(), tripDocument("{\"name\":\"Ada\"}"), caller()),
+                    service.test(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))) {
                 assertThat(outcome).isInstanceOf(Unavailable.class);
                 assertThat(((Unavailable) outcome).code()).isEqualTo("server.unavailable");
             }
-            assertThat(runtime.validations()).as("no run without the context the host meant").isEqualTo(runs);
+            assertThat(runtime.validations())
+                    .as("no run without the context the host meant")
+                    .isEqualTo(runs);
         }
 
-        // Over the route: 503 server.unavailable (not validator_unavailable: the application's own provider is the host's
+        // Over the route: 503 server.unavailable (not validator_unavailable: the application's own provider is the
+        // host's
         // dependency, like a data source, and the answer names no validator).
         provider = broken.get(0);
-        SubmissionReceiver receiver = SubmissionReceiver.builder().service(service()).json(DatumJsonMapper.create(1 << 20)).maxBodyBytes(1 << 20).build();
-        assertThatThrownBy(() -> receiver.submit(SubmissionRequest.json(), Fixtures.delivered(envelope("contact", "1", "{\"name\":\"Ada\"}"))))
-            .isInstanceOfSatisfying(DatumException.class, e -> {
-                assertThat(e.code()).isEqualTo("server.unavailable");
-                assertThat(e.httpStatus()).isEqualTo(503);
-            });
+        SubmissionReceiver receiver = SubmissionReceiver.builder()
+                .service(service())
+                .json(DatumJsonMapper.create(1 << 20))
+                .maxBodyBytes(1 << 20)
+                .build();
+        assertThatThrownBy(() -> receiver.submit(
+                        SubmissionRequest.json(), Fixtures.delivered(envelope("contact", "1", "{\"name\":\"Ada\"}"))))
+                .isInstanceOfSatisfying(DatumException.class, e -> {
+                    assertThat(e.code()).isEqualTo("server.unavailable");
+                    assertThat(e.httpStatus()).isEqualTo(503);
+                });
 
         // A DatumException the provider throws answers as itself.
         provider = request -> {
             throw new DatumException("access.denied", 403, "No.");
         };
         SubmissionService refusing = service();
-        assertThatThrownBy(() -> refusing.submit(FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))
-            .isInstanceOfSatisfying(DatumException.class, e -> assertThat(e.code()).isEqualTo("access.denied"));
+        assertThatThrownBy(() -> refusing.submit(
+                        FormRef.fromDocument(), envelope("contact", "1", "{\"name\":\"Ada\"}"), caller()))
+                .isInstanceOfSatisfying(
+                        DatumException.class, e -> assertThat(e.code()).isEqualTo("access.denied"));
     }
 
     @Test
     void theBoundsAreTheAbis() {
         // 63 nested maps under the root measure 64 levels: accepted; one more is refused.
-        assertThat(HostContexts.checked(nested(HostContexts.MAX_DEPTH - 1), "f").isObject()).isTrue();
-        assertThatThrownBy(() -> HostContexts.checked(nested(HostContexts.MAX_DEPTH), "f")).isInstanceOf(HostContexts.Failed.class)
-            .hasMessageContaining("64 levels");
+        assertThat(HostContexts.checked(nested(HostContexts.MAX_DEPTH - 1), "f").isObject())
+                .isTrue();
+        assertThatThrownBy(() -> HostContexts.checked(nested(HostContexts.MAX_DEPTH), "f"))
+                .isInstanceOf(HostContexts.Failed.class)
+                .hasMessageContaining("64 levels");
         Map<String, Object> wide = new LinkedHashMap<>();
         wide.put("list", java.util.Collections.nCopies(HostContexts.MAX_VALUES, 1));
-        assertThatThrownBy(() -> HostContexts.checked(wide, "f")).isInstanceOf(HostContexts.Failed.class).hasMessageContaining("values");
+        assertThatThrownBy(() -> HostContexts.checked(wide, "f"))
+                .isInstanceOf(HostContexts.Failed.class)
+                .hasMessageContaining("values");
         // A copy: what the provider keeps cannot change the run.
         Map<String, Object> kept = new HashMap<>(Map.of("role", "user"));
         ObjectNode written = HostContexts.checked(kept, "f");

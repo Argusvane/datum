@@ -13,7 +13,8 @@ import java.util.Objects;
  * @param mode which call: a delivery, a journey's check, a dry run, or the dry run behind a PDF
  * @param submission who sent the document and through what
  */
-public record HostContextRequest(String formKey, String formVersion, SubmissionMode mode, SubmissionContext submission) {
+public record HostContextRequest(
+        String formKey, String formVersion, SubmissionMode mode, SubmissionContext submission) {
 
     public HostContextRequest {
         Objects.requireNonNull(formKey, "formKey");

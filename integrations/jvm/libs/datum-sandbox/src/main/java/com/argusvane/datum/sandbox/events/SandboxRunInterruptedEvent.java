@@ -14,5 +14,4 @@ import java.time.Duration;
  * @param reason {@code budget}, {@code memory}, {@code trap} or {@code output-cap}
  * @param elapsed the run's wall time
  */
-public record SandboxRunInterruptedEvent(String program, String reason, Duration elapsed) {
-}
+public record SandboxRunInterruptedEvent(String program, String reason, Duration elapsed) {}

@@ -26,6 +26,7 @@ public class SubmissionOutdatedException extends FormOutdatedException implement
 
     @Override
     public List<ErrorItem> errorItems() {
-        return List.of(new ErrorItem(null, "form.outdated", "This form changed while it was open. Reload it: your answers are kept."));
+        return List.of(new ErrorItem(
+                null, "form.outdated", "This form changed while it was open. Reload it: your answers are kept."));
     }
 }

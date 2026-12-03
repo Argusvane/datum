@@ -35,7 +35,9 @@ public final class RunSlots {
     private static final class Held {
 
         final long waitNanos;
-        @Nullable List<Runnable> afterRelease;
+
+        @Nullable
+        List<Runnable> afterRelease;
 
         Held(long waitNanos) {
             this.waitNanos = waitNanos;
@@ -87,7 +89,8 @@ public final class RunSlots {
 
     /** {@link #validation(ProgramLimits)} telling {@code onBusy} of each busy refusal ({@link #RunSlots(int, Duration, String, Runnable)}). */
     public static RunSlots validation(ProgramLimits limits, Runnable onBusy) {
-        return new RunSlots(limits.validationSlots(), Duration.ofSeconds(limits.validationWait()), "validation", onBusy);
+        return new RunSlots(
+                limits.validationSlots(), Duration.ofSeconds(limits.validationWait()), "validation", onBusy);
     }
 
     /** A taken slot; closing it frees the slot, once. */
@@ -122,15 +125,19 @@ public final class RunSlots {
         long asked = held != null ? System.nanoTime() : 0;
         boolean taken;
         try {
-            taken = within.isZero() ? semaphore.tryAcquire() : semaphore.tryAcquire(within.toNanos(), TimeUnit.NANOSECONDS);
+            taken = within.isZero()
+                    ? semaphore.tryAcquire()
+                    : semaphore.tryAcquire(within.toNanos(), TimeUnit.NANOSECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SandboxException(Reason.INTERRUPTED, "The wait for a " + what + " slot was interrupted.");
         }
         if (!taken) {
             busy();
-            throw new SandboxException(Reason.BUSY, "Every " + what + " slot (" + slots + ") is taken"
-                + (within.isZero() ? "" : " (waited " + within.toSeconds() + " s)") + ".");
+            throw new SandboxException(
+                    Reason.BUSY,
+                    "Every " + what + " slot (" + slots + ") is taken"
+                            + (within.isZero() ? "" : " (waited " + within.toSeconds() + " s)") + ".");
         }
         AtomicBoolean released = new AtomicBoolean();
         ThreadLocal<Held> waits = held;

@@ -34,11 +34,18 @@ class JcsTest {
 
     static Stream<Arguments> vectors() {
         List<Arguments> cases = new ArrayList<>();
-        for (String[] file : List.of(new String[] {"jcs-vectors.json", "engine: "}, new String[] {"jcs-vectors-rfc8785.json", ""})) {
+        for (String[] file :
+                List.of(new String[] {"jcs-vectors.json", "engine: "}, new String[] {"jcs-vectors-rfc8785.json", ""})) {
             try (InputStream in = JcsTest.class.getResourceAsStream("/datum-fixtures/" + file[0])) {
-                assertThat(in).as("Run ./mvnw -N generate-resources in integrations/jvm: datum-fixtures/" + file[0] + " is missing.").isNotNull();
+                assertThat(in)
+                        .as("Run ./mvnw -N generate-resources in integrations/jvm: datum-fixtures/" + file[0]
+                                + " is missing.")
+                        .isNotNull();
                 for (JsonNode vector : JSON.readTree(in)) {
-                    cases.add(Arguments.of(file[1] + vector.get("name").asString(), vector.get("input").asString(), vector.get("canonical").asString()));
+                    cases.add(Arguments.of(
+                            file[1] + vector.get("name").asString(),
+                            vector.get("input").asString(),
+                            vector.get("canonical").asString()));
                 }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -64,23 +71,26 @@ class JcsTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("powersOfTwo")
     void numbersNextToAPowerOfTwo(double value, String ecmascript) throws IOException {
-        assertThat(SignedText.canonicalize(JsonNodeFactory.instance.arrayNode().add(value))).isEqualTo("[" + ecmascript + "]");
-        assertThat(SignedText.canonicalize(JSON.readTree("[" + ecmascript + "]"))).isEqualTo("[" + ecmascript + "]");
+        assertThat(SignedText.canonicalize(JsonNodeFactory.instance.arrayNode().add(value)))
+                .isEqualTo("[" + ecmascript + "]");
+        assertThat(SignedText.canonicalize(JSON.readTree("[" + ecmascript + "]")))
+                .isEqualTo("[" + ecmascript + "]");
         assertThat(new JsonCanonicalizer("[" + value + "]").getEncodedString()).isEqualTo("[" + ecmascript + "]");
     }
 
     static Stream<Arguments> powersOfTwo() {
         return Stream.of(
-            Arguments.of(Math.scalb(1.0, -24), "5.960464477539063e-8"),
-            Arguments.of(Math.scalb(1.0, -44), "5.684341886080802e-14"),
-            Arguments.of(Math.scalb(1.0, 89), "6.189700196426902e+26"),
-            Arguments.of(6.617444900424222e-24, "6.617444900424222e-24"));
+                Arguments.of(Math.scalb(1.0, -24), "5.960464477539063e-8"),
+                Arguments.of(Math.scalb(1.0, -44), "5.684341886080802e-14"),
+                Arguments.of(Math.scalb(1.0, 89), "6.189700196426902e+26"),
+                Arguments.of(6.617444900424222e-24, "6.617444900424222e-24"));
     }
 
     /** Both vector files are here, so the engine, the module and this host agree. */
     @Test
     void bothVectorFilesAreRead() {
-        List<String> names = vectors().map(arguments -> (String) arguments.get()[0]).toList();
+        List<String> names =
+                vectors().map(arguments -> (String) arguments.get()[0]).toList();
         assertThat(names).anyMatch(name -> name.startsWith("engine: "));
         assertThat(names.size()).isGreaterThanOrEqualTo(10);
     }
@@ -89,15 +99,18 @@ class JcsTest {
     @Test
     void keyOrder() {
         assertThat(SignedText.canonicalize(JSON.readTree("{\"a_b\":6,\"a\":4,\"2\":2,\"B\":3,\"10\":1,\"a-b\":5}")))
-            .isEqualTo("{\"10\":1,\"2\":2,\"B\":3,\"a\":4,\"a-b\":5,\"a_b\":6}");
-        assertThat(SignedText.canonicalize(JsonNodeFactory.instance.objectNode())).isEqualTo("{}");
-        assertThat(SignedText.canonicalize(JsonNodeFactory.instance.arrayNode())).isEqualTo("[]");
+                .isEqualTo("{\"10\":1,\"2\":2,\"B\":3,\"a\":4,\"a-b\":5,\"a_b\":6}");
+        assertThat(SignedText.canonicalize(JsonNodeFactory.instance.objectNode()))
+                .isEqualTo("{}");
+        assertThat(SignedText.canonicalize(JsonNodeFactory.instance.arrayNode()))
+                .isEqualTo("[]");
         // A lone value (the values scope of an envelope without values signs null).
         assertThat(SignedText.canonicalize(JSON.readTree("null"))).isEqualTo("null");
         assertThat(SignedText.canonicalize(JSON.readTree("\"a\\u00e9\\n\""))).isEqualTo("\"a\u00e9\\n\"");
         assertThat(SignedText.canonicalize(JSON.readTree("1.50"))).isEqualTo("1.5");
         assertThat(SignedText.canonicalize(JSON.readTree("true"))).isEqualTo("true");
-        assertThat(SignedText.text(JSON.readTree("{\"submission\":{}}"), "values", null)).isEqualTo("null");
+        assertThat(SignedText.text(JSON.readTree("{\"submission\":{}}"), "values", null))
+                .isEqualTo("null");
     }
 
     /**
@@ -108,16 +121,18 @@ class JcsTest {
     @Test
     void refusesWhatHasNoCanonicalForm() {
         for (JsonNode bad : List.of(
-            JsonNodeFactory.instance.arrayNode().add(Double.POSITIVE_INFINITY),
-            JsonNodeFactory.instance.arrayNode().add(Double.NaN),
-            JsonNodeFactory.instance.arrayNode().add(Float.NEGATIVE_INFINITY),
-            JSON.readTree("[1" + "0".repeat(400) + "]"),
-            JsonNodeFactory.instance.arrayNode().add(new java.math.BigDecimal("1E+400")),
-            JsonNodeFactory.instance.arrayNode().add("\ud800"),
-            JsonNodeFactory.instance.objectNode().put("\udc00", 1),
-            JsonNodeFactory.instance.arrayNode().add(new byte[] {1, 2}),
-            JsonNodeFactory.instance.arrayNode().addPOJO(new Object()))) {
-            assertThatThrownBy(() -> SignedText.canonicalize(bad)).as(bad.toString()).isInstanceOf(IllegalArgumentException.class);
+                JsonNodeFactory.instance.arrayNode().add(Double.POSITIVE_INFINITY),
+                JsonNodeFactory.instance.arrayNode().add(Double.NaN),
+                JsonNodeFactory.instance.arrayNode().add(Float.NEGATIVE_INFINITY),
+                JSON.readTree("[1" + "0".repeat(400) + "]"),
+                JsonNodeFactory.instance.arrayNode().add(new java.math.BigDecimal("1E+400")),
+                JsonNodeFactory.instance.arrayNode().add("\ud800"),
+                JsonNodeFactory.instance.objectNode().put("\udc00", 1),
+                JsonNodeFactory.instance.arrayNode().add(new byte[] {1, 2}),
+                JsonNodeFactory.instance.arrayNode().addPOJO(new Object()))) {
+            assertThatThrownBy(() -> SignedText.canonicalize(bad))
+                    .as(bad.toString())
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -125,7 +140,9 @@ class JcsTest {
     @Test
     void largeIntegers() {
         assertThat(SignedText.canonicalize(JSON.readTree("9007199254740992"))).isEqualTo("9007199254740992");
-        assertThat(SignedText.canonicalize(JSON.readTree("1234567890123456789"))).isEqualTo("1234567890123456800");
-        assertThat(SignedText.canonicalize(JSON.readTree("[-0, 0.0, 1e21, 1e-7, 0.1]"))).isEqualTo("[0,0,1e+21,1e-7,0.1]");
+        assertThat(SignedText.canonicalize(JSON.readTree("1234567890123456789")))
+                .isEqualTo("1234567890123456800");
+        assertThat(SignedText.canonicalize(JSON.readTree("[-0, 0.0, 1e21, 1e-7, 0.1]")))
+                .isEqualTo("[0,0,1e+21,1e-7,0.1]");
     }
 }

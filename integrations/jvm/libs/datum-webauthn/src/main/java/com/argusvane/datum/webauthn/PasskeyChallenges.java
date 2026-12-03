@@ -37,6 +37,7 @@ public final class PasskeyChallenges {
 
     /** The shortest and longest lifetime a host may set: long enough to use a device, short enough to be a challenge. */
     public static final Duration MIN_LIFETIME = Duration.ofSeconds(10);
+
     public static final Duration MAX_LIFETIME = Duration.ofHours(1);
 
     /** How far ahead of the server's clock an issue time may be unless the host sets its own ({@code datum.webauthn.challenge-skew}). */
@@ -82,8 +83,9 @@ public final class PasskeyChallenges {
         this.skewSeconds = skew.getSeconds();
         Objects.requireNonNull(lifetime, "lifetime");
         if (lifetime.compareTo(MIN_LIFETIME) < 0 || lifetime.compareTo(MAX_LIFETIME) > 0) {
-            throw new IllegalArgumentException("The passkey challenge lifetime must be between " + MIN_LIFETIME.toSeconds() + " seconds and "
-                + MAX_LIFETIME.toMinutes() + " minutes (it is " + lifetime + ").");
+            throw new IllegalArgumentException(
+                    "The passkey challenge lifetime must be between " + MIN_LIFETIME.toSeconds() + " seconds and "
+                            + MAX_LIFETIME.toMinutes() + " minutes (it is " + lifetime + ").");
         }
         this.lifetime = Duration.ofSeconds(lifetime.toSeconds());
         if (secret.length < 32) {
@@ -95,8 +97,7 @@ public final class PasskeyChallenges {
     }
 
     /** A challenge handed out: the challenge (base64url, for the authenticator), the token to post back, and when it stops holding (epoch seconds). */
-    public record IssuedChallenge(String challenge, String token, long expires) {
-    }
+    public record IssuedChallenge(String challenge, String token, long expires) {}
 
     /**
      * A token read back and claimed.
@@ -116,8 +117,7 @@ public final class PasskeyChallenges {
         }
     }
 
-    private record Fields(String p, String f, String u, String h, String n, long t) {
-    }
+    private record Fields(String p, String f, String u, String h, String n, long t) {}
 
     /**
      * Issues a challenge.
@@ -138,8 +138,10 @@ public final class PasskeyChallenges {
         token.put("h", fields.h());
         token.put("n", fields.n());
         token.put("t", fields.t());
-        return new IssuedChallenge(Base64Url.encode(mac(fields)), Base64Url.encode(JSON.writeValueAsString(token).getBytes(StandardCharsets.UTF_8)),
-            fields.t() + lifetime.toSeconds());
+        return new IssuedChallenge(
+                Base64Url.encode(mac(fields)),
+                Base64Url.encode(JSON.writeValueAsString(token).getBytes(StandardCharsets.UTF_8)),
+                fields.t() + lifetime.toSeconds());
     }
 
     /**
@@ -160,16 +162,31 @@ public final class PasskeyChallenges {
         } catch (RuntimeException e) {
             read = null;
         }
-        if (read == null || !read.isObject()
-            || !isText(read, "p") || !isText(read, "f") || !isText(read, "u") || !isText(read, "h") || !isText(read, "n")
-            || read.get("t") == null || !read.get("t").isIntegralNumber() || !read.get("t").canConvertToLong()) {
+        if (read == null
+                || !read.isObject()
+                || !isText(read, "p")
+                || !isText(read, "f")
+                || !isText(read, "u")
+                || !isText(read, "h")
+                || !isText(read, "n")
+                || read.get("t") == null
+                || !read.get("t").isIntegralNumber()
+                || !read.get("t").canConvertToLong()) {
             return Optional.empty();
         }
-        Fields fields = new Fields(read.get("p").asString(), read.get("f").asString(), read.get("u").asString(), read.get("h").asString(),
-            read.get("n").asString(), read.get("t").longValue());
+        Fields fields = new Fields(
+                read.get("p").asString(),
+                read.get("f").asString(),
+                read.get("u").asString(),
+                read.get("h").asString(),
+                read.get("n").asString(),
+                read.get("t").longValue());
         long now = now();
-        if (!fields.p().equals(purpose) || !fields.f().equals(subject) || !fields.u().equals(uid)
-            || fields.t() > now + skewSeconds || now - fields.t() > lifetime.toSeconds()) {
+        if (!fields.p().equals(purpose)
+                || !fields.f().equals(subject)
+                || !fields.u().equals(uid)
+                || fields.t() > now + skewSeconds
+                || now - fields.t() > lifetime.toSeconds()) {
             return Optional.empty();
         }
         if (!claims.claim(fields.n(), Instant.ofEpochSecond(now), lifetime.plusSeconds(skewSeconds))) {
@@ -189,7 +206,9 @@ public final class PasskeyChallenges {
 
     /** The raw HMAC over a challenge's fields, in issue order. */
     private byte[] mac(Fields fields) {
-        String message = "datum-passkey|" + String.join("|", fields.p(), fields.f(), fields.u(), fields.h(), fields.n(), Long.toString(fields.t()));
+        String message = "datum-passkey|"
+                + String.join(
+                        "|", fields.p(), fields.f(), fields.u(), fields.h(), fields.n(), Long.toString(fields.t()));
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret, "HmacSHA256"));

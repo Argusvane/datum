@@ -11,8 +11,7 @@ public final class PasskeyLabels {
     /** The longest passkey name, in characters (code points). */
     public static final int LABEL_CHARACTERS = 128;
 
-    private PasskeyLabels() {
-    }
+    private PasskeyLabels() {}
 
     /** The name cleaned; null when nothing is left. */
     public static @Nullable String clean(@Nullable String label) {
@@ -24,7 +23,9 @@ public final class PasskeyLabels {
         for (int i = 0; i < label.length(); i++) {
             char c = label.charAt(i);
             // mb_scrub: what is not well-formed text becomes '?'.
-            if (Character.isHighSurrogate(c) && i + 1 < label.length() && Character.isLowSurrogate(label.charAt(i + 1))) {
+            if (Character.isHighSurrogate(c)
+                    && i + 1 < label.length()
+                    && Character.isLowSurrogate(label.charAt(i + 1))) {
                 out.append(c).append(label.charAt(++i));
                 inRun = false;
                 continue;
@@ -46,12 +47,14 @@ public final class PasskeyLabels {
             out.append(c);
         }
         // String.trim() cuts every character up to U+0020 at either end; the control-character fold above has
-        // already turned those into spaces, so it matches what the wire expects (strip() would also cut Unicode spaces).
+        // already turned those into spaces, so it matches what the wire expects (strip() would also cut Unicode
+        // spaces).
         String trimmed = out.toString().trim();
         if (trimmed.isEmpty()) {
             return null;
         }
-        int end = trimmed.offsetByCodePoints(0, Math.min(LABEL_CHARACTERS, trimmed.codePointCount(0, trimmed.length())));
+        int end =
+                trimmed.offsetByCodePoints(0, Math.min(LABEL_CHARACTERS, trimmed.codePointCount(0, trimmed.length())));
         return trimmed.substring(0, end);
     }
 }

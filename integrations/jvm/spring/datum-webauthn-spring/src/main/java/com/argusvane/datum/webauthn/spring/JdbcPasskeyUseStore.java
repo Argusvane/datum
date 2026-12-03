@@ -47,19 +47,24 @@ public final class JdbcPasskeyUseStore implements PasskeyUseStore {
 
     @Override
     public boolean used(String keySha256, String digest) {
-        return jdbc.number("SELECT COUNT(*) FROM " + TABLE + " WHERE key_sha256 = ? AND digest = ?", keySha256, digest) > 0;
+        return jdbc.number("SELECT COUNT(*) FROM " + TABLE + " WHERE key_sha256 = ? AND digest = ?", keySha256, digest)
+                > 0;
     }
 
     @Override
     public Outcome record(PasskeyUse use) {
         Outcome outcome = jdbc.inTransaction(status -> {
             JdbcClient client = jdbc.client();
-            List<long[]> rows = client.sql("SELECT sign_count, revoked FROM " + JdbcPasskeyRepository.TABLE + " WHERE id = ? FOR UPDATE")
-                .param(use.passkeyId())
-                .query((rs, row) -> new long[] {rs.getLong("sign_count"), rs.getObject("revoked") == null ? 0 : 1}).list();
+            List<long[]> rows = client.sql("SELECT sign_count, revoked FROM " + JdbcPasskeyRepository.TABLE
+                            + " WHERE id = ? FOR UPDATE")
+                    .param(use.passkeyId())
+                    .query((rs, row) -> new long[] {rs.getLong("sign_count"), rs.getObject("revoked") == null ? 0 : 1})
+                    .list();
             // In the same transaction as the lock, as before: a use recorded meanwhile by another process is seen.
             Long claimed = client.sql("SELECT COUNT(*) FROM " + TABLE + " WHERE key_sha256 = ? AND digest = ?")
-                .params(use.keySha256(), use.digest()).query(Long.class).single();
+                    .params(use.keySha256(), use.digest())
+                    .query(Long.class)
+                    .single();
             if (claimed != null && claimed > 0) {
                 return Outcome.REPLAY;
             }
@@ -73,16 +78,26 @@ public final class JdbcPasskeyUseStore implements PasskeyUseStore {
                 return Outcome.COUNTER;
             }
             try {
-                client.sql("INSERT INTO " + TABLE + " (key_sha256, digest, passkey_id, submission, sign_count, replaced_sign_count, used_at) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?)").params(use.keySha256(), use.digest(), use.passkeyId(), use.submission(), use.signCount(), stored,
-                    use.at().toEpochMilli()).update();
+                client.sql("INSERT INTO " + TABLE
+                                + " (key_sha256, digest, passkey_id, submission, sign_count, replaced_sign_count, used_at) "
+                                + "VALUES (?, ?, ?, ?, ?, ?, ?)")
+                        .params(
+                                use.keySha256(),
+                                use.digest(),
+                                use.passkeyId(),
+                                use.submission(),
+                                use.signCount(),
+                                stored,
+                                use.at().toEpochMilli())
+                        .update();
             } catch (DuplicateKeyException e) {
                 // Another process claimed the digest between the look-up and the insert: nothing of this use stays.
                 status.setRollbackOnly();
                 return Outcome.REPLAY;
             }
             client.sql("UPDATE " + JdbcPasskeyRepository.TABLE + " SET sign_count = ?, last_used = ? WHERE id = ?")
-                .params(use.signCount(), use.at().toEpochMilli(), use.passkeyId()).update();
+                    .params(use.signCount(), use.at().toEpochMilli(), use.passkeyId())
+                    .update();
             return Outcome.RECORDED;
         });
         return outcome == null ? Outcome.REVOKED : outcome;
@@ -93,20 +108,40 @@ public final class JdbcPasskeyUseStore implements PasskeyUseStore {
         jdbc.inTransaction(status -> {
             JdbcClient client = jdbc.client();
             // The same lock record() takes, so a release and a use of this key never interleave.
-            client.sql("SELECT id FROM " + JdbcPasskeyRepository.TABLE + " WHERE id = ? FOR UPDATE").param(use.passkeyId())
-                .query((rs, row) -> rs.getLong(1)).list();
-            List<Long> replaced = client.sql("SELECT replaced_sign_count FROM " + TABLE + " WHERE key_sha256 = ? AND digest = ? "
-                + "AND passkey_id = ? AND sign_count = ? AND used_at = ?").params(use.keySha256(), use.digest(), use.passkeyId(),
-                use.signCount(), use.at().toEpochMilli()).query((rs, row) -> rs.getLong(1)).list();
+            client.sql("SELECT id FROM " + JdbcPasskeyRepository.TABLE + " WHERE id = ? FOR UPDATE")
+                    .param(use.passkeyId())
+                    .query((rs, row) -> rs.getLong(1))
+                    .list();
+            List<Long> replaced = client.sql(
+                            "SELECT replaced_sign_count FROM " + TABLE + " WHERE key_sha256 = ? AND digest = ? "
+                                    + "AND passkey_id = ? AND sign_count = ? AND used_at = ?")
+                    .params(
+                            use.keySha256(),
+                            use.digest(),
+                            use.passkeyId(),
+                            use.signCount(),
+                            use.at().toEpochMilli())
+                    .query((rs, row) -> rs.getLong(1))
+                    .list();
             if (replaced.isEmpty()) {
                 return null;
             }
             // Only this use's claim: never another request's of the same digest.
-            int removed = client.sql("DELETE FROM " + TABLE + " WHERE key_sha256 = ? AND digest = ? AND passkey_id = ? AND sign_count = ? "
-                + "AND used_at = ?").params(use.keySha256(), use.digest(), use.passkeyId(), use.signCount(), use.at().toEpochMilli()).update();
+            int removed = client.sql("DELETE FROM " + TABLE
+                            + " WHERE key_sha256 = ? AND digest = ? AND passkey_id = ? AND sign_count = ? "
+                            + "AND used_at = ?")
+                    .params(
+                            use.keySha256(),
+                            use.digest(),
+                            use.passkeyId(),
+                            use.signCount(),
+                            use.at().toEpochMilli())
+                    .update();
             if (removed > 0) {
-                client.sql("UPDATE " + JdbcPasskeyRepository.TABLE + " SET sign_count = ? WHERE id = ? AND sign_count = ?")
-                    .params(replaced.get(0), use.passkeyId(), use.signCount()).update();
+                client.sql("UPDATE " + JdbcPasskeyRepository.TABLE
+                                + " SET sign_count = ? WHERE id = ? AND sign_count = ?")
+                        .params(replaced.get(0), use.passkeyId(), use.signCount())
+                        .update();
             }
             return null;
         });

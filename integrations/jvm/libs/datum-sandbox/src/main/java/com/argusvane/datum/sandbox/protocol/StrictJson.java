@@ -42,21 +42,20 @@ public final class StrictJson {
     public static final int MAX_DEPTH = 512;
 
     private static final JsonMapper MAPPER = JsonMapper.builder(JsonFactory.builder()
-            .streamReadConstraints(StreamReadConstraints.builder()
-                .maxNestingDepth(MAX_DEPTH - 1)
-                // What is read here is bounded by the run's stdout cap already (32 MiB for the sandbox, the
-                // memory budget for a PDF, whose base64 bytes are one string); Jackson's own defaults are
-                // smaller than a run legitimately answers (a PDF's base64 is one long string).
-                .maxStringLength(Integer.MAX_VALUE)
-                .maxNameLength(Integer.MAX_VALUE)
-                .build())
-            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-            .build())
-        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-        .build();
+                    .streamReadConstraints(StreamReadConstraints.builder()
+                            .maxNestingDepth(MAX_DEPTH - 1)
+                            // What is read here is bounded by the run's stdout cap already (32 MiB for the sandbox, the
+                            // memory budget for a PDF, whose base64 bytes are one string); Jackson's own defaults are
+                            // smaller than a run legitimately answers (a PDF's base64 is one long string).
+                            .maxStringLength(Integer.MAX_VALUE)
+                            .maxNameLength(Integer.MAX_VALUE)
+                            .build())
+                    .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                    .build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build();
 
-    private StrictJson() {
-    }
+    private StrictJson() {}
 
     /** The mapper behind this class: strict reading, plain writing. */
     public static JsonMapper mapper() {
@@ -81,11 +80,12 @@ public final class StrictJson {
     public static JsonNode decode(byte[] utf8) throws NotJsonException {
         String text;
         try {
-            text = StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(utf8))
-                .toString();
+            text = StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(utf8))
+                    .toString();
         } catch (CharacterCodingException e) {
             throw new NotJsonException("Malformed UTF-8.");
         }
@@ -136,7 +136,9 @@ public final class StrictJson {
         stack.push(root);
         while (!stack.isEmpty()) {
             JsonNode node = stack.pop();
-            if (node.isNumber() && (node.isDouble() || node.isFloat()) && !Double.isFinite(node.numberValue().doubleValue())) {
+            if (node.isNumber()
+                    && (node.isDouble() || node.isFloat())
+                    && !Double.isFinite(node.numberValue().doubleValue())) {
                 return "A number that is not finite (NaN or an infinity) has no JSON form.";
             }
             if (node.isString() && unpaired(node.stringValue())) {

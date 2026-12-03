@@ -14,7 +14,8 @@ class SandboxExceptionOutcomeTest {
 
     @Test
     void aSandboxFailureIsObservedAsItsReason() {
-        assertThat(DatumObservations.outcomeOf(new SandboxException(SandboxException.Reason.BUSY, "all taken"))).isEqualTo("busy");
+        assertThat(DatumObservations.outcomeOf(new SandboxException(SandboxException.Reason.BUSY, "all taken")))
+                .isEqualTo("busy");
         for (SandboxException.Reason reason : SandboxException.Reason.values()) {
             SandboxException failure = new SandboxException(reason, "m");
             assertThat(failure.observationOutcome()).isEqualTo(reason.name().toLowerCase(Locale.ROOT));

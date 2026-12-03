@@ -50,9 +50,9 @@ final class Programs {
     /** A programs.json text over these three files. */
     static String describe(String sandboxAbi, String sandbox, String pdf, String freeze) {
         return "{\"sandboxAbi\":\"" + sandboxAbi + "\",\"pdfAbi\":\"1.0.0\",\"files\":{"
-            + "\"datum-sandbox-program.js\":\"" + CanonicalJson.sha256Hex(sandbox) + "\","
-            + "\"datum-pdf-program.js\":\"" + CanonicalJson.sha256Hex(pdf) + "\","
-            + "\"freeze-intrinsics.js\":\"" + CanonicalJson.sha256Hex(freeze) + "\"}}";
+                + "\"datum-sandbox-program.js\":\"" + CanonicalJson.sha256Hex(sandbox) + "\","
+                + "\"datum-pdf-program.js\":\"" + CanonicalJson.sha256Hex(pdf) + "\","
+                + "\"freeze-intrinsics.js\":\"" + CanonicalJson.sha256Hex(freeze) + "\"}}";
     }
 
     /** A file's text, by its classpath name. */

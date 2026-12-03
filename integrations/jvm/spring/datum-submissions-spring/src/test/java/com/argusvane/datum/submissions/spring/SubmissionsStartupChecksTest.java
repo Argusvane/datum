@@ -30,12 +30,15 @@ class SubmissionsStartupChecksTest {
         for (int i = 0; i < handlers.length; i++) {
             beans.registerSingleton("handler" + i, handlers[i]);
         }
-        return new DatumSubmissionsAutoConfiguration().datumSubmissionHandlerStartupCheck(beans.getBeanProvider(SubmissionHandler.class));
+        return new DatumSubmissionsAutoConfiguration()
+                .datumSubmissionHandlerStartupCheck(beans.getBeanProvider(SubmissionHandler.class));
     }
 
     @Test
     void theLoggingHandlerAloneIsReported() {
-        assertThat(check(new LoggingSubmissionHandler()).check()).singleElement().satisfies(notice -> assertThat(notice.message()).contains("NOT STORED"));
+        assertThat(check(new LoggingSubmissionHandler()).check())
+                .singleElement()
+                .satisfies(notice -> assertThat(notice.message()).contains("NOT STORED"));
     }
 
     @Test

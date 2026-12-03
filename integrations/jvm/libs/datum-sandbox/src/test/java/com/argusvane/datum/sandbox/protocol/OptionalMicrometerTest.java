@@ -26,14 +26,29 @@ public class OptionalMicrometerTest {
     /** Runs inside the isolated loader: everything a host without Micrometer touches. */
     public static String withoutMicrometer() throws Exception {
         Program program = Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8));
-        SandboxService service = new SandboxService(FakeRuntime.answering("{\"errors\":[]}"), program, new RunScript("/* f */"),
-            ProgramLimits.defaults(), HostOptions.defaults(), new RunSlots(1, Duration.ZERO, "validation", () -> { }), new AbiProbe(),
-            RunLog.slf4j(), null);
-        Sandbox sandbox = SandboxDecorator.compose(List.of(GuestRunObservations.sandbox(DatumObservations.none(), "test"))).decorate(service);
+        SandboxService service = new SandboxService(
+                FakeRuntime.answering("{\"errors\":[]}"),
+                program,
+                new RunScript("/* f */"),
+                ProgramLimits.defaults(),
+                HostOptions.defaults(),
+                new RunSlots(1, Duration.ZERO, "validation", () -> {}),
+                new AbiProbe(),
+                RunLog.slf4j(),
+                null);
+        Sandbox sandbox = SandboxDecorator.compose(
+                        List.of(GuestRunObservations.sandbox(DatumObservations.none(), "test")))
+                .decorate(service);
         sandbox.proveAbi();
-        sandbox.validate((tools.jackson.databind.node.ObjectNode) StrictJson.decode("{\"formId\":\"f\",\"form\":{\"id\":\"root\","
-            + "\"type\":\"form\",\"configuration\":{},\"children\":{\"content\":[]}},\"values\":{},\"locale\":\"en\"}"), List.of(), false);
-        try (DatumObservation observation = DatumObservations.none().start("datum.submission", "datum submission", "mode", "submit")) {
+        sandbox.validate(
+                (tools.jackson.databind.node.ObjectNode)
+                        StrictJson.decode(
+                                "{\"formId\":\"f\",\"form\":{\"id\":\"root\","
+                                        + "\"type\":\"form\",\"configuration\":{},\"children\":{\"content\":[]}},\"values\":{},\"locale\":\"en\"}"),
+                List.of(),
+                false);
+        try (DatumObservation observation =
+                DatumObservations.none().start("datum.submission", "datum submission", "mode", "submit")) {
             observation.lowCardinality("outcome", DatumObservations.outcomeOf(new IllegalStateException()));
         }
         return sandbox == service ? "unwrapped" : "wrapped";
@@ -48,14 +63,22 @@ public class OptionalMicrometerTest {
                 urls.add(Path.of(entry).toUri().toURL());
             }
         }
-        try (URLClassLoader isolated = new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
+        try (URLClassLoader isolated =
+                new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
             assertThatThrownBy(() -> isolated.loadClass("io.micrometer.observation.ObservationRegistry"))
-                .as("the loader really has no Micrometer").isInstanceOf(ClassNotFoundException.class);
-            Object answer = isolated.loadClass(OptionalMicrometerTest.class.getName()).getMethod("withoutMicrometer").invoke(null);
-            assertThat(answer).as("with no observations the sandbox is the protocol itself").isEqualTo("unwrapped");
+                    .as("the loader really has no Micrometer")
+                    .isInstanceOf(ClassNotFoundException.class);
+            Object answer = isolated.loadClass(OptionalMicrometerTest.class.getName())
+                    .getMethod("withoutMicrometer")
+                    .invoke(null);
+            assertThat(answer)
+                    .as("with no observations the sandbox is the protocol itself")
+                    .isEqualTo("unwrapped");
             // A class that implements a Micrometer type cannot even load there: the libraries never touch those two.
-            assertThatThrownBy(() -> Class.forName("com.argusvane.datum.core.observation.DatumObservationDocumentation", true, isolated))
-                .as("the Micrometer-typed classes need Micrometer").isInstanceOf(NoClassDefFoundError.class);
+            assertThatThrownBy(() -> Class.forName(
+                            "com.argusvane.datum.core.observation.DatumObservationDocumentation", true, isolated))
+                    .as("the Micrometer-typed classes need Micrometer")
+                    .isInstanceOf(NoClassDefFoundError.class);
         }
     }
 }

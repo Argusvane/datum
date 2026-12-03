@@ -41,25 +41,26 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
      * a locale), and tolerant of members it does not know. The nesting limit is a stream constraint.
      */
     private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
-            .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(MAX_DEPTH).build())
-            .build())
-        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-        .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-        // Jackson still reads a boolean or a number as the text of a String: a locale is a string, so refuse them.
-        .withCoercionConfig(LogicalType.Textual, config -> config
-            .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
-            .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail))
-        .build();
+                    .streamReadConstraints(StreamReadConstraints.builder()
+                            .maxNestingDepth(MAX_DEPTH)
+                            .build())
+                    .build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+            // Jackson still reads a boolean or a number as the text of a String: a locale is a string, so refuse them.
+            .withCoercionConfig(
+                    LogicalType.Textual,
+                    config -> config.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
+                            .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail))
+            .build();
 
     /** One rename. */
-    public record Rename(String from, String to) {
-    }
+    public record Rename(String from, String to) {}
 
     /** The header as it is sent; either list may be absent or null. */
-    private record Wire(List<String> removed, List<Rename> renamed) {
-    }
+    private record Wire(List<String> removed, List<Rename> renamed) {}
 
     public LocaleChanges {
         removed = List.copyOf(removed);
@@ -105,8 +106,11 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
         }
         List<Rename> renamed = new ArrayList<>();
         for (Rename move : wire.renamed() == null ? List.<Rename>of() : wire.renamed()) {
-            if (move == null || move.from() == null || move.to() == null
-                || !TranslationCatalog.isLocale(move.from()) || !TranslationCatalog.isLocale(move.to())) {
+            if (move == null
+                    || move.from() == null
+                    || move.to() == null
+                    || !TranslationCatalog.isLocale(move.from())
+                    || !TranslationCatalog.isLocale(move.to())) {
                 return Optional.empty();
             }
             // A move onto itself is dropped.
@@ -129,7 +133,11 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
             JsonNode tree = out.get(move.from());
             if (tree != null && tree.isObject()) {
                 ObjectNode earlier = moved.get(move.to());
-                moved.put(move.to(), earlier == null ? (ObjectNode) tree : TranslationCatalog.mergeTrees(earlier, (ObjectNode) tree));
+                moved.put(
+                        move.to(),
+                        earlier == null
+                                ? (ObjectNode) tree
+                                : TranslationCatalog.mergeTrees(earlier, (ObjectNode) tree));
             }
         }
         if (moved.isEmpty()) {
@@ -140,7 +148,11 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
         }
         moved.forEach((to, tree) -> {
             JsonNode existing = out.get(to);
-            out.set(to, existing != null && existing.isObject() ? TranslationCatalog.mergeTrees((ObjectNode) existing, tree) : tree);
+            out.set(
+                    to,
+                    existing != null && existing.isObject()
+                            ? TranslationCatalog.mergeTrees((ObjectNode) existing, tree)
+                            : tree);
         });
         return TranslationCatalog.normalize(out);
     }

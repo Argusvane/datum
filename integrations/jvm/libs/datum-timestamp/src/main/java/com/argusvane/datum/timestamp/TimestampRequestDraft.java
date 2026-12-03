@@ -21,7 +21,13 @@ public final class TimestampRequestDraft {
     private String policy;
     private Duration accuracy;
 
-    TimestampRequestDraft(TimestampQuery query, String client, String channel, Set<String> acceptedPolicies, String policy, Duration accuracy) {
+    TimestampRequestDraft(
+            TimestampQuery query,
+            String client,
+            String channel,
+            Set<String> acceptedPolicies,
+            String policy,
+            Duration accuracy) {
         this.query = Objects.requireNonNull(query, "query");
         this.client = client;
         this.channel = Objects.requireNonNull(channel, "channel");
@@ -84,10 +90,12 @@ public final class TimestampRequestDraft {
     public void policy(String chosen) {
         String clean = chosen == null ? "" : chosen.trim();
         if (!acceptedPolicies.contains(clean)) {
-            throw new IllegalArgumentException("The timestamp server issues tokens under " + acceptedPolicies + " only, not " + clean + ".");
+            throw new IllegalArgumentException(
+                    "The timestamp server issues tokens under " + acceptedPolicies + " only, not " + clean + ".");
         }
         if (query.policy() != null && !query.policy().equals(clean)) {
-            throw new IllegalArgumentException("The request asked for policy " + query.policy() + ": its token names that one or none is issued.");
+            throw new IllegalArgumentException(
+                    "The request asked for policy " + query.policy() + ": its token names that one or none is issued.");
         }
         this.policy = clean;
     }
@@ -106,7 +114,8 @@ public final class TimestampRequestDraft {
     public void accuracy(Duration stated) {
         Objects.requireNonNull(stated, "accuracy");
         if (stated.isNegative() || stated.compareTo(TimestampAuthority.MAX_ACCURACY) > 0) {
-            throw new IllegalArgumentException("A token's accuracy is 0 to " + TimestampAuthority.MAX_ACCURACY.toSeconds() + " seconds, not " + stated + ".");
+            throw new IllegalArgumentException("A token's accuracy is 0 to "
+                    + TimestampAuthority.MAX_ACCURACY.toSeconds() + " seconds, not " + stated + ".");
         }
         this.accuracy = Duration.ofMillis(stated.toMillis());
     }

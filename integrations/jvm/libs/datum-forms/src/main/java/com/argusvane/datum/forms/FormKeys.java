@@ -13,8 +13,7 @@ public final class FormKeys {
     /** {@code ^[A-Za-z0-9_.-]{1,128}$}: {@link FormKeyRule#PATTERN}, the rule the binding table's route keys follow too. */
     public static final Pattern PATTERN = FormKeyRule.PATTERN;
 
-    private FormKeys() {
-    }
+    private FormKeys() {}
 
     /** Whether {@code key} is a form key. */
     public static boolean isValid(String key) {
@@ -29,8 +28,9 @@ public final class FormKeys {
      */
     public static String validate(String key, String where) {
         if (!isValid(key)) {
-            throw new IllegalStateException("The form definition " + where + " has the key \"" + key
-                + "\", which is not 1 to 128 letters, digits, dots, hyphens or underscores. Rename the file or change its id.");
+            throw new IllegalStateException(
+                    "The form definition " + where + " has the key \"" + key
+                            + "\", which is not 1 to 128 letters, digits, dots, hyphens or underscores. Rename the file or change its id.");
         }
         return key;
     }

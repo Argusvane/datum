@@ -11,8 +11,7 @@ import tools.jackson.databind.node.ObjectNode;
 /** Options as plain strings in a locale, as the option snapshot carries them. */
 public final class DataSourceItems {
 
-    private DataSourceItems() {
-    }
+    private DataSourceItems() {}
 
     /**
      * The items with label and description as plain strings. A data source's item text is host data, not form content:
@@ -72,8 +71,13 @@ public final class DataSourceItems {
         String primary = dash < 0 ? wanted : wanted.substring(0, dash);
         for (String step : new String[] {wanted, primary}) {
             for (var candidate : locales.properties()) {
-                if (candidate.getValue().isString() && !candidate.getValue().stringValue().isEmpty()
-                    && candidate.getKey().replace('_', '-').toLowerCase(Locale.ROOT).equals(step)) {
+                if (candidate.getValue().isString()
+                        && !candidate.getValue().stringValue().isEmpty()
+                        && candidate
+                                .getKey()
+                                .replace('_', '-')
+                                .toLowerCase(Locale.ROOT)
+                                .equals(step)) {
                     return candidate.getValue().stringValue();
                 }
             }

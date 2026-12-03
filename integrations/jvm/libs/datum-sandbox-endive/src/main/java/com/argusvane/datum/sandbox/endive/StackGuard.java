@@ -54,8 +54,7 @@ final class StackGuard {
     private final byte[] canary;
     private final List<Rodata> rodata;
 
-    private record Rodata(int offset, byte[] bytes) {
-    }
+    private record Rodata(int offset, byte[] bytes) {}
 
     private StackGuard(int pointer, int definedPointer, int floor, int top, int checks, List<Rodata> rodata) {
         this.pointer = pointer;
@@ -73,16 +72,18 @@ final class StackGuard {
         Properties facts = new Properties();
         try (InputStream in = StackGuard.class.getClassLoader().getResourceAsStream(RESOURCE)) {
             if (in == null) {
-                throw new IllegalStateException("datum-sandbox-endive carries no " + RESOURCE + ": the jar was not built by its pom, "
-                    + "which guards the C stack of the module it compiles.");
+                throw new IllegalStateException(
+                        "datum-sandbox-endive carries no " + RESOURCE + ": the jar was not built by its pom, "
+                                + "which guards the C stack of the module it compiles.");
             }
             facts.load(in);
         } catch (IOException e) {
             throw new IllegalStateException("datum-sandbox-endive could not read " + RESOURCE + ".", e);
         }
         if (!qjsSha256.equals(facts.getProperty("source.sha256"))) {
-            throw new IllegalStateException(RESOURCE + " was made from qjs-wasi.wasm sha256 " + facts.getProperty("source.sha256")
-                + ", not the pinned " + qjsSha256 + ": rebuild datum-sandbox-endive.");
+            throw new IllegalStateException(
+                    RESOURCE + " was made from qjs-wasi.wasm sha256 " + facts.getProperty("source.sha256")
+                            + ", not the pinned " + qjsSha256 + ": rebuild datum-sandbox-endive.");
         }
         List<Rodata> rodata = new ArrayList<>();
         for (String segment : facts.getProperty("rodata", "").split(",")) {
@@ -91,9 +92,13 @@ final class StackGuard {
             int length = Integer.parseInt(parts[1]);
             rodata.add(new Rodata(offset, segmentAt(module, offset, length)));
         }
-        StackGuard guard = new StackGuard(Integer.parseInt(facts.getProperty("pointer")),
-            Integer.parseInt(facts.getProperty("pointer.defined")), Integer.parseInt(facts.getProperty("floor")),
-            Integer.parseInt(facts.getProperty("top")), Integer.parseInt(facts.getProperty("checks")), rodata);
+        StackGuard guard = new StackGuard(
+                Integer.parseInt(facts.getProperty("pointer")),
+                Integer.parseInt(facts.getProperty("pointer.defined")),
+                Integer.parseInt(facts.getProperty("floor")),
+                Integer.parseInt(facts.getProperty("top")),
+                Integer.parseInt(facts.getProperty("checks")),
+                rodata);
         guard.verify(module);
         return guard;
     }
@@ -101,14 +106,16 @@ final class StackGuard {
     /** The bytes of the active data segment the module places at {@code offset}, of {@code length} bytes. */
     private static byte[] segmentAt(WasmModule module, int offset, int length) {
         for (DataSegment segment : module.dataSection().dataSegments()) {
-            if (segment instanceof ActiveDataSegment active && active.offsetInstructions().size() == 1
-                && active.offsetInstructions().get(0).opcode() == OpCode.I32_CONST
-                && active.offsetInstructions().get(0).operand(0) == offset && active.data().length == length) {
+            if (segment instanceof ActiveDataSegment active
+                    && active.offsetInstructions().size() == 1
+                    && active.offsetInstructions().get(0).opcode() == OpCode.I32_CONST
+                    && active.offsetInstructions().get(0).operand(0) == offset
+                    && active.data().length == length) {
                 return active.data();
             }
         }
-        throw new IllegalStateException("The compiled module has no .rodata segment of " + length + " bytes at " + offset + ", which "
-            + RESOURCE + " names: rebuild datum-sandbox-endive.");
+        throw new IllegalStateException("The compiled module has no .rodata segment of " + length + " bytes at "
+                + offset + ", which " + RESOURCE + " names: rebuild datum-sandbox-endive.");
     }
 
     /**
@@ -119,9 +126,11 @@ final class StackGuard {
     void verify(WasmModule module) {
         var global = module.globalSection().getGlobal(definedPointer);
         var init = global.initInstructions();
-        if (init.size() != 1 || init.get(0).opcode() != OpCode.I32_CONST || init.get(0).operand(0) != top) {
-            throw new IllegalStateException("The compiled module's stack pointer does not start at " + top + ", where " + RESOURCE
-                + " puts the stack's top: rebuild datum-sandbox-endive.");
+        if (init.size() != 1
+                || init.get(0).opcode() != OpCode.I32_CONST
+                || init.get(0).operand(0) != top) {
+            throw new IllegalStateException("The compiled module's stack pointer does not start at " + top + ", where "
+                    + RESOURCE + " puts the stack's top: rebuild datum-sandbox-endive.");
         }
         int checked = 0;
         for (FunctionBody body : module.codeSection().functionBodies()) {
@@ -131,18 +140,22 @@ final class StackGuard {
                 if (instruction.opcode() != OpCode.GLOBAL_SET || instruction.operand(0) != pointer) {
                     continue;
                 }
-                if (at < 3 || code.get(at - 1).opcode() != OpCode.LOCAL_GET || code.get(at - 2).opcode() != OpCode.END
-                    || code.get(at - 3).opcode() != OpCode.UNREACHABLE) {
-                    throw new IllegalStateException("The compiled module writes its stack pointer without the stack guard's check: "
-                        + "the Qjs class was compiled from the unrewritten qjs-wasi.wasm (a stale -Pendive-prebuilt compile?); "
-                        + "rebuild datum-sandbox-endive without -Pendive-prebuilt.");
+                if (at < 3
+                        || code.get(at - 1).opcode() != OpCode.LOCAL_GET
+                        || code.get(at - 2).opcode() != OpCode.END
+                        || code.get(at - 3).opcode() != OpCode.UNREACHABLE) {
+                    throw new IllegalStateException(
+                            "The compiled module writes its stack pointer without the stack guard's check: "
+                                    + "the Qjs class was compiled from the unrewritten qjs-wasi.wasm (a stale -Pendive-prebuilt compile?); "
+                                    + "rebuild datum-sandbox-endive without -Pendive-prebuilt.");
                 }
                 checked++;
             }
         }
         if (checked == 0) {
-            throw new IllegalStateException("The compiled module keeps no function body that writes its stack pointer, so the stack "
-                + "guard cannot be confirmed: rebuild datum-sandbox-endive.");
+            throw new IllegalStateException(
+                    "The compiled module keeps no function body that writes its stack pointer, so the stack "
+                            + "guard cannot be confirmed: rebuild datum-sandbox-endive.");
         }
     }
 
@@ -166,9 +179,11 @@ final class StackGuard {
 
     /** The engine-info note: the stack, the checked writes and how much constant data is compared. */
     String describe() {
-        long constant = rodata.stream().mapToLong(segment -> segment.bytes().length).sum();
-        return "C stack guard: " + floor + ".." + top + ", " + checks + " stack pointer writes held to " + (floor + LEAF_ROOM) + ".." + top
-            + ", canary " + CANARY + " bytes, " + constant + " bytes of .rodata compared after each run";
+        long constant =
+                rodata.stream().mapToLong(segment -> segment.bytes().length).sum();
+        return "C stack guard: " + floor + ".." + top + ", " + checks + " stack pointer writes held to "
+                + (floor + LEAF_ROOM) + ".." + top + ", canary " + CANARY + " bytes, " + constant
+                + " bytes of .rodata compared after each run";
     }
 
     int floor() {

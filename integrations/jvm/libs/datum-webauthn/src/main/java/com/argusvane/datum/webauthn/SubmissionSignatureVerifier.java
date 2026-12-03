@@ -59,7 +59,8 @@ public final class SubmissionSignatureVerifier {
     /** Why a signature is not valid, by code (fixed English for the record and the log); the assertion's own checks add {@link WebAuthnVerifier#REASONS}. */
     public static final Map<String, String> REASONS = reasons();
 
-    private static final Pattern ISO = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})");
+    private static final Pattern ISO =
+            Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})");
 
     private final WebAuthnSettings settings;
     private final PasskeyRepository passkeys;
@@ -73,8 +74,13 @@ public final class SubmissionSignatureVerifier {
      *
      * @param customizers the per-form policy, before the assertion is verified; empty for none
      */
-    public SubmissionSignatureVerifier(WebAuthnSettings settings, PasskeyRepository passkeys, PasskeyUseStore uses, WebAuthnVerifier verifier,
-                                       Clock clock, List<SignatureCheckCustomizer> customizers) {
+    public SubmissionSignatureVerifier(
+            WebAuthnSettings settings,
+            PasskeyRepository passkeys,
+            PasskeyUseStore uses,
+            WebAuthnVerifier verifier,
+            Clock clock,
+            List<SignatureCheckCustomizer> customizers) {
         this.customizers = List.copyOf(Objects.requireNonNull(customizers, "customizers"));
         this.settings = Objects.requireNonNull(settings, "settings");
         this.passkeys = Objects.requireNonNull(passkeys, "passkeys");
@@ -85,10 +91,14 @@ public final class SubmissionSignatureVerifier {
 
     private static Map<String, String> reasons() {
         Map<String, String> reasons = new LinkedHashMap<>();
-        reasons.put("not_set_up", "passkeys are not set up on this site (no passkey domain), so no signature can be checked");
+        reasons.put(
+                "not_set_up",
+                "passkeys are not set up on this site (no passkey domain), so no signature can be checked");
         reasons.put("multiple", "a submission carries one passkey signature, and this one carries more");
         reasons.put("unreadable", "the passkey signature could not be read");
-        reasons.put("format", "its signing format is not one this form signs in (a known scope and placement, SHA-256, the JCS key order of RFC 8785)");
+        reasons.put(
+                "format",
+                "its signing format is not one this form signs in (a known scope and placement, SHA-256, the JCS key order of RFC 8785)");
         reasons.put("scope", "it signs another part of the submission than this form asks for");
         reasons.put("statement", "its signing statement is not this form's");
         reasons.put("canonical", "its signed part has no canonical form");
@@ -115,13 +125,16 @@ public final class SubmissionSignatureVerifier {
         Map<String, Boolean> checks = Map.of();
 
         SignatureVerification fail(SignatureVerification.Status status, String code, PasskeyRecord passkey) {
-            String reason = REASONS.containsKey(code) ? REASONS.get(code)
-                : WebAuthnVerifier.REASONS.containsKey(code) ? WebAuthnVerifier.REASONS.get(code) : code;
+            String reason = REASONS.containsKey(code)
+                    ? REASONS.get(code)
+                    : WebAuthnVerifier.REASONS.containsKey(code) ? WebAuthnVerifier.REASONS.get(code) : code;
             return fail(status, code, reason, passkey);
         }
 
-        SignatureVerification fail(SignatureVerification.Status status, String code, String reason, PasskeyRecord passkey) {
-            return new SignatureVerification(status, reason, code, passkey, credentialId, signedAt, scope, statement, digest, signCount, checks);
+        SignatureVerification fail(
+                SignatureVerification.Status status, String code, String reason, PasskeyRecord passkey) {
+            return new SignatureVerification(
+                    status, reason, code, passkey, credentialId, signedAt, scope, statement, digest, signCount, checks);
         }
     }
 
@@ -134,7 +147,8 @@ public final class SubmissionSignatureVerifier {
      * @param envelope the envelope (the wrapper's payload; the document itself when embedded)
      * @param submitter who delivers it
      */
-    public SignatureVerification verify(String formKey, FormSigning form, JsonNode document, ObjectNode envelope, PasskeySubject submitter) {
+    public SignatureVerification verify(
+            String formKey, FormSigning form, JsonNode document, ObjectNode envelope, PasskeySubject submitter) {
         return verify(formKey, form, document, envelope, submitter, "http");
     }
 
@@ -144,8 +158,13 @@ public final class SubmissionSignatureVerifier {
      * @param channel {@code http}, or the submission context's channel word
      * @throws com.argusvane.datum.core.hooks.HookRefusedException when a customizer refuses the signature
      */
-    public SignatureVerification verify(String formKey, FormSigning form, JsonNode document, ObjectNode envelope, PasskeySubject submitter,
-                                        String channel) {
+    public SignatureVerification verify(
+            String formKey,
+            FormSigning form,
+            JsonNode document,
+            ObjectNode envelope,
+            PasskeySubject submitter,
+            String channel) {
         Known known = new Known();
         // Wrapped when the document is not the envelope itself (the receiver hands copies, so by content).
         boolean wrapped = document != null && !document.equals(envelope);
@@ -153,34 +172,50 @@ public final class SubmissionSignatureVerifier {
         List<JsonNode> passkeySignatures = new ArrayList<>();
         if (signatures != null && signatures.isArray()) {
             for (JsonNode signature : signatures) {
-                if (signature.isObject() && member(signature, "webauthn") != null && member(signature, "webauthn").isObject()) {
+                if (signature.isObject()
+                        && member(signature, "webauthn") != null
+                        && member(signature, "webauthn").isObject()) {
                     passkeySignatures.add(signature);
                 }
             }
         }
         if (passkeySignatures.isEmpty()) {
-            return new SignatureVerification(SignatureVerification.Status.NONE, null, null, null, null, null, null, null, null, 0, Map.of());
+            return new SignatureVerification(
+                    SignatureVerification.Status.NONE, null, null, null, null, null, null, null, null, 0, Map.of());
         }
         if (passkeySignatures.size() > 1) {
             return known.fail(SignatureVerification.Status.INVALID, "multiple", null);
         }
         JsonNode signature = passkeySignatures.get(0);
         JsonNode assertion = member(signature, "webauthn");
-        JsonNode format = member(signature, "format") != null && member(signature, "format").isObject() ? member(signature, "format")
-            : wrapped && member(document, "format") != null && member(document, "format").isObject() ? member(document, "format") : null;
+        JsonNode format = member(signature, "format") != null
+                        && member(signature, "format").isObject()
+                ? member(signature, "format")
+                : wrapped
+                                && member(document, "format") != null
+                                && member(document, "format").isObject()
+                        ? member(document, "format")
+                        : null;
         // Only text is read from the signature: anything else is unreadable, never an error. Every member is read as
         // the engine's readSigningFormat reads it, with no default for one that is missing.
         String scope = word(format, "scope", SCOPES);
-        boolean readableFormat = scope != null && word(format, "placement", PLACEMENTS) != null
-            && word(format, "digest", List.of("sha-256")) != null && word(format, "canonicalization", List.of("jcs")) != null;
+        boolean readableFormat = scope != null
+                && word(format, "placement", PLACEMENTS) != null
+                && word(format, "digest", List.of("sha-256")) != null
+                && word(format, "canonicalization", List.of("jcs")) != null;
         // An empty statement is none, as the engine reads it (signingStatementOf).
         JsonNode statementNode = member(signature, "statement");
-        String statement = statementNode != null && statementNode.isString() && !statementNode.asString().isEmpty() ? statementNode.asString() : null;
+        String statement = statementNode != null
+                        && statementNode.isString()
+                        && !statementNode.asString().isEmpty()
+                ? statementNode.asString()
+                : null;
         known.scope = scope;
         known.statement = statement;
         known.signedAt = signedAt(signature);
         JsonNode credentialNode = member(assertion, "credentialId");
-        known.credentialId = credentialNode != null && credentialNode.isString() ? clip(credentialNode.asString(), 1400) : null;
+        known.credentialId =
+                credentialNode != null && credentialNode.isString() ? clip(credentialNode.asString(), 1400) : null;
 
         if (!settings.ready()) {
             return known.fail(SignatureVerification.Status.UNVERIFIABLE, "not_set_up", null);
@@ -214,7 +249,8 @@ public final class SubmissionSignatureVerifier {
         byte[] digest = SignedText.digest(text);
         known.digest = HexFormat.of().formatHex(digest);
 
-        Optional<PasskeyRecord> found = known.credentialId != null ? passkeys.find(known.credentialId) : Optional.empty();
+        Optional<PasskeyRecord> found =
+                known.credentialId != null ? passkeys.find(known.credentialId) : Optional.empty();
         if (found.isEmpty()) {
             return known.fail(SignatureVerification.Status.INVALID, "unknown", null);
         }
@@ -236,13 +272,23 @@ public final class SubmissionSignatureVerifier {
         }
         JsonNode handleNode = member(assertion, "userHandle");
         String handle = handleNode != null && handleNode.isString() ? handleNode.asString() : "";
-        if (!handle.isEmpty() && !passkey.userHandle().isEmpty() && !handle.equals(passkey.userHandle())
-            && !Arrays.equals(Base64Url.decode(handle), passkey.userHandle().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+        if (!handle.isEmpty()
+                && !passkey.userHandle().isEmpty()
+                && !handle.equals(passkey.userHandle())
+                && !Arrays.equals(
+                        Base64Url.decode(handle),
+                        passkey.userHandle().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
             return known.fail(SignatureVerification.Status.INVALID, "handle", mine);
         }
         // The application's policy for this form, only for a signature this site judges: a visitor's while
         // visitors may not sign is answered signature.sign_in whatever it carries, so no hook is asked about it.
-        SignatureCheckDraft draft = new SignatureCheckDraft(formKey == null ? "" : formKey, form, submitter, passkey, channel == null ? "http" : channel, settings.window());
+        SignatureCheckDraft draft = new SignatureCheckDraft(
+                formKey == null ? "" : formKey,
+                form,
+                submitter,
+                passkey,
+                channel == null ? "http" : channel,
+                settings.window());
         if (settings.maySign(submitter)) {
             for (SignatureCheckCustomizer customizer : customizers) {
                 customizer.customize(draft);
@@ -250,13 +296,23 @@ public final class SubmissionSignatureVerifier {
         }
         // The stored key and the stored algorithm: never the document's (the engine's RS256 documents
         // carry webauthn.algorithm -7).
-        WebAuthnVerdict check = verifier.verifyAssertion(assertion, digest, settings.origins(), settings.rpId(), passkey.publicKey(),
-            passkey.algorithm(), draft.userVerificationRequired());
+        WebAuthnVerdict check = verifier.verifyAssertion(
+                assertion,
+                digest,
+                settings.origins(),
+                settings.rpId(),
+                passkey.publicKey(),
+                passkey.algorithm(),
+                draft.userVerificationRequired());
         known.signCount = check.signCount();
         known.checks = check.checks();
         if (!check.valid()) {
             String failed = check.failed() == null ? "signature" : check.failed();
-            return known.fail(SignatureVerification.Status.INVALID, failed, check.reason() == null ? WebAuthnVerifier.REASONS.get("signature") : check.reason(), mine);
+            return known.fail(
+                    SignatureVerification.Status.INVALID,
+                    failed,
+                    check.reason() == null ? WebAuthnVerifier.REASONS.get("signature") : check.reason(),
+                    mine);
         }
         // A document its key signed and this site stored before: said first, as the plainest reason a copy of
         // it fails.
@@ -267,11 +323,23 @@ public final class SubmissionSignatureVerifier {
             return known.fail(SignatureVerification.Status.INVALID, "counter", mine);
         }
         // The client's own claim, outside what is signed: a sanity check only.
-        if (known.signedAt == null || Math.abs(clock.instant().getEpochSecond() - known.signedAt) > draft.window().getSeconds()) {
+        if (known.signedAt == null
+                || Math.abs(clock.instant().getEpochSecond() - known.signedAt)
+                        > draft.window().getSeconds()) {
             return known.fail(SignatureVerification.Status.INVALID, "window", mine);
         }
-        return new SignatureVerification(SignatureVerification.Status.VALID, null, null, passkey, known.credentialId, known.signedAt,
-            known.scope, known.statement, known.digest, known.signCount, known.checks);
+        return new SignatureVerification(
+                SignatureVerification.Status.VALID,
+                null,
+                null,
+                passkey,
+                known.credentialId,
+                known.signedAt,
+                known.scope,
+                known.statement,
+                known.digest,
+                known.signCount,
+                known.checks);
     }
 
     /**
@@ -293,12 +361,20 @@ public final class SubmissionSignatureVerifier {
         if (verification == null || verification.status() != SignatureVerification.Status.VALID) {
             return null;
         }
-        if (verification.passkey() == null || verification.digest() == null || verification.passkey().id() == null) {
-            throw new IllegalStateException("A valid signature names no stored passkey or no digest, so its use cannot be recorded.");
+        if (verification.passkey() == null
+                || verification.digest() == null
+                || verification.passkey().id() == null) {
+            throw new IllegalStateException(
+                    "A valid signature names no stored passkey or no digest, so its use cannot be recorded.");
         }
         PasskeyRecord passkey = verification.passkey();
-        PasskeyUseStore.PasskeyUse use = new PasskeyUseStore.PasskeyUse(passkey.publicKeyHash(), verification.digest(), passkey.id(), submission,
-            verification.signCount(), clock.instant());
+        PasskeyUseStore.PasskeyUse use = new PasskeyUseStore.PasskeyUse(
+                passkey.publicKeyHash(),
+                verification.digest(),
+                passkey.id(),
+                submission,
+                verification.signCount(),
+                clock.instant());
         recordUse(use);
         return use;
     }
@@ -307,8 +383,7 @@ public final class SubmissionSignatureVerifier {
     public void recordUse(PasskeyUseStore.PasskeyUse use) {
         PasskeyUseStore.Outcome outcome = uses.record(use);
         switch (outcome) {
-            case RECORDED -> {
-            }
+            case RECORDED -> {}
             case REPLAY -> throw new SignatureReplayException("replay");
             case REVOKED -> throw new SignatureReplayException("revoked");
             case COUNTER -> throw new SignatureReplayException("counter");
@@ -358,14 +433,18 @@ public final class SubmissionSignatureVerifier {
             return true;
         }
         Double outerSeconds;
-        if (outer.isNumber() && Double.isFinite(outer.numberValue().doubleValue()) && Math.abs(outer.numberValue().doubleValue()) < 1.0E15) {
+        if (outer.isNumber()
+                && Double.isFinite(outer.numberValue().doubleValue())
+                && Math.abs(outer.numberValue().doubleValue()) < 1.0E15) {
             outerSeconds = outer.numberValue().doubleValue() / 1000;
         } else {
             Long parsed = iso(outer);
             outerSeconds = parsed == null ? null : parsed.doubleValue();
         }
         Long innerSeconds = iso(inner);
-        return outerSeconds != null && innerSeconds != null && Math.abs(outerSeconds - innerSeconds) <= toleranceSeconds;
+        return outerSeconds != null
+                && innerSeconds != null
+                && Math.abs(outerSeconds - innerSeconds) <= toleranceSeconds;
     }
 
     /** An ISO 8601 date and time in the engine's shape, as epoch seconds (strtotime: fractions dropped). */

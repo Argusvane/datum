@@ -28,10 +28,21 @@ import java.util.Set;
  * @param pdfBindings      whether the host routes the two fixture forms ({@link TckFixtures#FORM}, {@link TckFixtures#FORM_B}) to
  *                         bindings with different PDF themes ({@code datum.bindings.*}) and has both installed: the per-route case
  */
-public record HostTarget(String baseUrl, String apiPath, String assetsPath, String tsaPath, String webAuthnPath,
-                         boolean builderEnabled, boolean pdfSigning, String signingForm, String buildForm,
-                         Map<String, String> headers, Set<Capability> capabilities, RequestDecorator decorator, Csrf csrf,
-                         boolean pdfBindings) {
+public record HostTarget(
+        String baseUrl,
+        String apiPath,
+        String assetsPath,
+        String tsaPath,
+        String webAuthnPath,
+        boolean builderEnabled,
+        boolean pdfSigning,
+        String signingForm,
+        String buildForm,
+        Map<String, String> headers,
+        Set<Capability> capabilities,
+        RequestDecorator decorator,
+        Csrf csrf,
+        boolean pdfBindings) {
 
     /**
      * The cookie-token CSRF recipe, as the Node kit's {@code --csrf}: the token is the cookie the host sets (any reply, or a
@@ -57,14 +68,15 @@ public record HostTarget(String baseUrl, String apiPath, String assetsPath, Stri
         public static Csrf parse(String value) {
             java.util.regex.Matcher match = RECIPE.matcher(value == null ? "" : value.strip());
             if (!match.matches()) {
-                throw new IllegalArgumentException("datum.tck.csrf takes cookie:<cookie-name>:<header-name> (e.g. cookie:XSRF-TOKEN:X-XSRF-TOKEN), not \""
-                    + value + "\"");
+                throw new IllegalArgumentException(
+                        "datum.tck.csrf takes cookie:<cookie-name>:<header-name> (e.g. cookie:XSRF-TOKEN:X-XSRF-TOKEN), not \""
+                                + value + "\"");
             }
             return new Csrf(match.group(1), match.group(2));
         }
 
-        private static final java.util.regex.Pattern RECIPE = java.util.regex.Pattern.compile(
-            "^cookie:([!#$%&'*+.^_`|~0-9A-Za-z-]+):([!#$%&'*+.^_`|~0-9A-Za-z-]+)$");
+        private static final java.util.regex.Pattern RECIPE =
+                java.util.regex.Pattern.compile("^cookie:([!#$%&'*+.^_`|~0-9A-Za-z-]+):([!#$%&'*+.^_`|~0-9A-Za-z-]+)$");
 
         /** The token cookie's name. */
         public String cookie() {
@@ -93,9 +105,14 @@ public record HostTarget(String baseUrl, String apiPath, String assetsPath, Stri
                 for (int i = 1; i < parts.length; i++) {
                     String attribute = parts[i].strip();
                     int eq = attribute.indexOf('=');
-                    String key = (eq < 0 ? attribute : attribute.substring(0, eq)).strip().toLowerCase(java.util.Locale.ROOT);
-                    String attributeValue = eq < 0 ? "" : attribute.substring(eq + 1).strip();
-                    if (key.equals("max-age") && attributeValue.matches("-?\\d+") && Long.parseLong(attributeValue) <= 0) {
+                    String key = (eq < 0 ? attribute : attribute.substring(0, eq))
+                            .strip()
+                            .toLowerCase(java.util.Locale.ROOT);
+                    String attributeValue =
+                            eq < 0 ? "" : attribute.substring(eq + 1).strip();
+                    if (key.equals("max-age")
+                            && attributeValue.matches("-?\\d+")
+                            && Long.parseLong(attributeValue) <= 0) {
                         expired = true;
                     }
                 }
@@ -123,7 +140,7 @@ public record HostTarget(String baseUrl, String apiPath, String assetsPath, Stri
     public interface RequestDecorator {
 
         /** Nothing added: every request is a visitor's. */
-        RequestDecorator NONE = (request, method, who) -> { };
+        RequestDecorator NONE = (request, method, who) -> {};
 
         void decorate(HttpRequest.Builder request, String method, Who who);
     }
@@ -137,11 +154,34 @@ public record HostTarget(String baseUrl, String apiPath, String assetsPath, Stri
     }
 
     /** As before the CSRF recipe: none. */
-    public HostTarget(String baseUrl, String apiPath, String assetsPath, String tsaPath, String webAuthnPath,
-                      boolean builderEnabled, boolean pdfSigning, String signingForm, String buildForm,
-                      Map<String, String> headers, Set<Capability> capabilities, RequestDecorator decorator) {
-        this(baseUrl, apiPath, assetsPath, tsaPath, webAuthnPath, builderEnabled, pdfSigning, signingForm, buildForm, headers, capabilities,
-            decorator, null, false);
+    public HostTarget(
+            String baseUrl,
+            String apiPath,
+            String assetsPath,
+            String tsaPath,
+            String webAuthnPath,
+            boolean builderEnabled,
+            boolean pdfSigning,
+            String signingForm,
+            String buildForm,
+            Map<String, String> headers,
+            Set<Capability> capabilities,
+            RequestDecorator decorator) {
+        this(
+                baseUrl,
+                apiPath,
+                assetsPath,
+                tsaPath,
+                webAuthnPath,
+                builderEnabled,
+                pdfSigning,
+                signingForm,
+                buildForm,
+                headers,
+                capabilities,
+                decorator,
+                null,
+                false);
     }
 
     /** A host at {@code baseUrl} with every default path and nothing else declared. */
@@ -271,8 +311,21 @@ public record HostTarget(String baseUrl, String apiPath, String assetsPath, Stri
         }
 
         public HostTarget build() {
-            return new HostTarget(baseUrl, apiPath, assetsPath, tsaPath, webAuthnPath, builderEnabled, pdfSigning, signingForm, buildForm,
-                headers, capabilities, decorator, csrf, pdfBindings);
+            return new HostTarget(
+                    baseUrl,
+                    apiPath,
+                    assetsPath,
+                    tsaPath,
+                    webAuthnPath,
+                    builderEnabled,
+                    pdfSigning,
+                    signingForm,
+                    buildForm,
+                    headers,
+                    capabilities,
+                    decorator,
+                    csrf,
+                    pdfBindings);
         }
     }
 }

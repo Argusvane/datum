@@ -53,12 +53,10 @@ public final class FailedRunCapture {
     /** A queue's end of input: what stop() hands a writer last. */
     private static final Item END = new Item(null);
 
-    private record Item(@Nullable RunCapture capture) {
-    }
+    private record Item(@Nullable RunCapture capture) {}
 
     /** One start's writer and the queue only it reads. */
-    private record Generation(Thread thread, LinkedBlockingQueue<Item> queue) {
-    }
+    private record Generation(Thread thread, LinkedBlockingQueue<Item> queue) {}
 
     /**
      * What the capture has done since it started.
@@ -68,8 +66,7 @@ public final class FailedRunCapture {
      * @param written captures the sink stored
      * @param stored captures held now, counting those found at start
      */
-    public record Counts(long dropped, long failed, long written, int stored) {
-    }
+    public record Counts(long dropped, long failed, long written, int stored) {}
 
     private final CaptureSettings settings;
     private final RunCaptureSink sink;
@@ -83,6 +80,7 @@ public final class FailedRunCapture {
     private final AtomicLong lastFailureWarning = new AtomicLong(Long.MIN_VALUE);
     /** What the store holds, id to bytes, oldest first: the running writer thread's own. */
     private final TreeMap<String, Long> stored = new TreeMap<>();
+
     private long storedBytes;
     private volatile int storedCount;
     private final Object gate = new Object();
@@ -100,7 +98,8 @@ public final class FailedRunCapture {
      * A capture over a sink, its WARNs handed to {@code warnings} and the one-a-minute limit read from {@code nanos}: a host
      * with its own log, and the tests.
      */
-    public FailedRunCapture(CaptureSettings settings, RunCaptureSink sink, Consumer<String> warnings, LongSupplier nanos) {
+    public FailedRunCapture(
+            CaptureSettings settings, RunCaptureSink sink, Consumer<String> warnings, LongSupplier nanos) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.sink = Objects.requireNonNull(sink, "sink");
         this.warnings = Objects.requireNonNull(warnings, "warnings");
@@ -139,15 +138,20 @@ public final class FailedRunCapture {
             }
             Thread before = previous;
             if (before != null && before.isAlive()) {
-                throw new IllegalStateException("The failed-run capture's previous writer (" + before.getName() + ") is still finishing a "
-                    + "write after its stop (a sink that ignores interrupts); start the capture again once it has ended.");
+                throw new IllegalStateException(
+                        "The failed-run capture's previous writer (" + before.getName() + ") is still finishing a "
+                                + "write after its stop (a sink that ignores interrupts); start the capture again once it has ended.");
             }
             List<RunCaptureSink.Stored> existing;
             try {
                 existing = sink.open();
             } catch (IOException e) {
-                throw new DatumConfigurationException(DirectoryCaptureSink.PROPERTY, "The failed-run capture cannot read what " + describe()
-                    + " holds (" + e.getClass().getSimpleName() + ").", "Fix the capture's storage, or set datum.runtime.diagnostics.capture.enabled=false.", e);
+                throw new DatumConfigurationException(
+                        DirectoryCaptureSink.PROPERTY,
+                        "The failed-run capture cannot read what " + describe() + " holds ("
+                                + e.getClass().getSimpleName() + ").",
+                        "Fix the capture's storage, or set datum.runtime.diagnostics.capture.enabled=false.",
+                        e);
             }
             stored.clear();
             storedBytes = 0;
@@ -165,16 +169,24 @@ public final class FailedRunCapture {
         }
         try {
             int incomplete = sink instanceof DirectoryCaptureSink directory ? directory.incomplete() : 0;
-            warnings.accept("Datum: failed-run capture is ON, into " + describe() + " (at most " + settings.maxRuns() + " runs, "
-                + settings.maxBytes() + " bytes). Captured runs contain the submitted answers and the form definition (personal data) in "
-                + "clear text: turn datum.runtime.diagnostics.capture.enabled off after debugging."
-                + (sink instanceof DirectoryCaptureSink ? " The directory must stay the JVM user's alone: mode 700 and, on macOS, no access "
-                    + "control list (ls -lde lists none); either is checked again before every write." : "")
-                + (storedCount > 0 ? " " + storedCount + " capture(s) from before are kept." : "")
-                + (incomplete > 0 ? " " + incomplete + " incomplete capture(s) (.partial-* from a JVM that stopped mid-write, .evict-* from "
-                    + "a removal that failed) are left as they are; remove them by hand." : ""));
+            warnings.accept("Datum: failed-run capture is ON, into " + describe() + " (at most " + settings.maxRuns()
+                    + " runs, "
+                    + settings.maxBytes()
+                    + " bytes). Captured runs contain the submitted answers and the form definition (personal data) in "
+                    + "clear text: turn datum.runtime.diagnostics.capture.enabled off after debugging."
+                    + (sink instanceof DirectoryCaptureSink
+                            ? " The directory must stay the JVM user's alone: mode 700 and, on macOS, no access "
+                                    + "control list (ls -lde lists none); either is checked again before every write."
+                            : "")
+                    + (storedCount > 0 ? " " + storedCount + " capture(s) from before are kept." : "")
+                    + (incomplete > 0
+                            ? " " + incomplete
+                                    + " incomplete capture(s) (.partial-* from a JVM that stopped mid-write, .evict-* from "
+                                    + "a removal that failed) are left as they are; remove them by hand."
+                            : ""));
         } catch (Throwable e) {
-            // The writer is already running: a start that fails must not leave it behind, waiting on a queue nobody stops. Its
+            // The writer is already running: a start that fails must not leave it behind, waiting on a queue nobody
+            // stops. Its
             // queue is empty, so it takes its end at once.
             stop(INTERRUPT_WAIT);
             throw e;
@@ -215,8 +227,10 @@ public final class FailedRunCapture {
 
     private boolean drop(String why) {
         long count = dropped.incrementAndGet();
-        warnAtMostOnceAMinute(lastDropWarning, "Datum: a failed run's capture was dropped: " + why + " (" + count
-            + " dropped so far; at most one such WARN a minute). The run's answer is unchanged.");
+        warnAtMostOnceAMinute(
+                lastDropWarning,
+                "Datum: a failed run's capture was dropped: " + why + " (" + count
+                        + " dropped so far; at most one such WARN a minute). The run's answer is unchanged.");
         return false;
     }
 
@@ -252,8 +266,11 @@ public final class FailedRunCapture {
         }
         int left = 0;
         if (thread.isAlive()) {
-            // Out of time: what is still queued is dropped before the writer can take it, its end goes back for it to find.
-            for (Item item = stopping.queue().poll(); item != null; item = stopping.queue().poll()) {
+            // Out of time: what is still queued is dropped before the writer can take it, its end goes back for it to
+            // find.
+            for (Item item = stopping.queue().poll();
+                    item != null;
+                    item = stopping.queue().poll()) {
                 RunCapture capture = item.capture();
                 if (capture != null) {
                     left++;
@@ -273,7 +290,7 @@ public final class FailedRunCapture {
         if (left > 0) {
             long count = dropped.addAndGet(left);
             warn("Datum: " + left + " failed-run capture(s) were still waiting after the " + grace.toMillis()
-                + " ms the shutdown left them and were dropped (" + count + " dropped in all).");
+                    + " ms the shutdown left them and were dropped (" + count + " dropped in all).");
         }
         if (interrupted) {
             Thread.currentThread().interrupt();
@@ -320,11 +337,15 @@ public final class FailedRunCapture {
                 storedBytes += bytes - (before == null ? 0 : before);
                 evict(capture.id());
             } catch (Throwable e) {
-                // Whatever the sink throws (an Error included), the writer counts it and goes on: a writer that died here
+                // Whatever the sink throws (an Error included), the writer counts it and goes on: a writer that died
+                // here
                 // would leave every later capture counted as a full queue, and its pending bytes stuck.
                 long count = failed.incrementAndGet();
-                warnAtMostOnceAMinute(lastFailureWarning, "Datum: writing failed-run capture " + capture.id() + " failed ("
-                    + e.getClass().getName() + "; " + count + " failed so far; at most one such WARN a minute). The run's answer is unchanged.");
+                warnAtMostOnceAMinute(
+                        lastFailureWarning,
+                        "Datum: writing failed-run capture " + capture.id() + " failed ("
+                                + e.getClass().getName() + "; " + count
+                                + " failed so far; at most one such WARN a minute). The run's answer is unchanged.");
             } finally {
                 pending.addAndGet(-capture.bytes());
                 storedCount = stored.size();
@@ -370,8 +391,10 @@ public final class FailedRunCapture {
 
     private void removalFailed(String id, Throwable e) {
         long count = failed.incrementAndGet();
-        warnAtMostOnceAMinute(lastFailureWarning, "Datum: removing failed-run capture " + id + " failed (" + e.getClass().getName()
-            + "; " + count + " failed so far; at most one such WARN a minute).");
+        warnAtMostOnceAMinute(
+                lastFailureWarning,
+                "Datum: removing failed-run capture " + id + " failed ("
+                        + e.getClass().getName() + "; " + count + " failed so far; at most one such WARN a minute).");
     }
 
     private void warnAtMostOnceAMinute(AtomicLong last, String text) {

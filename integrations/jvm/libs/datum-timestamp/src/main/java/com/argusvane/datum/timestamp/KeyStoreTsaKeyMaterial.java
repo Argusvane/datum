@@ -55,14 +55,16 @@ public final class KeyStoreTsaKeyMaterial implements TsaKeyMaterial {
      * @param keyPassword the key's password, or {@code null} to use the store's
      * @throws TsaKeyException when the file cannot be opened
      */
-    public static KeyStoreTsaKeyMaterial open(Path path, String type, char[] storePassword, String alias, char[] keyPassword, Clock clock) {
+    public static KeyStoreTsaKeyMaterial open(
+            Path path, String type, char[] storePassword, String alias, char[] keyPassword, Clock clock) {
         try (InputStream in = Files.newInputStream(path)) {
             KeyStore store = KeyStore.getInstance(type == null ? "PKCS12" : type);
             store.load(in, storePassword);
             return new KeyStoreTsaKeyMaterial(store, alias, keyPassword != null ? keyPassword : storePassword, clock);
         } catch (IOException | GeneralSecurityException e) {
             // The message names the file, never a password.
-            throw new TsaKeyException("The timestamp server key store " + path + " cannot be opened: " + e.getMessage(), e);
+            throw new TsaKeyException(
+                    "The timestamp server key store " + path + " cannot be opened: " + e.getMessage(), e);
         }
     }
 
@@ -107,7 +109,8 @@ public final class KeyStoreTsaKeyMaterial implements TsaKeyMaterial {
             }
             return new TsaKey(privateKey, KeyChecks.chain(privateKey, certificates));
         } catch (GeneralSecurityException e) {
-            throw new TsaKeyException("The timestamp server key cannot be read from the key store: " + e.getMessage(), e);
+            throw new TsaKeyException(
+                    "The timestamp server key cannot be read from the key store: " + e.getMessage(), e);
         }
     }
 
@@ -119,9 +122,10 @@ public final class KeyStoreTsaKeyMaterial implements TsaKeyMaterial {
             }
         }
         if (keys.size() != 1) {
-            throw new TsaKeyException(keys.isEmpty()
-                ? "The key store holds no private key."
-                : "The key store holds " + keys.size() + " keys: name the timestamp server's alias.");
+            throw new TsaKeyException(
+                    keys.isEmpty()
+                            ? "The key store holds no private key."
+                            : "The key store holds " + keys.size() + " keys: name the timestamp server's alias.");
         }
         return keys.get(0);
     }

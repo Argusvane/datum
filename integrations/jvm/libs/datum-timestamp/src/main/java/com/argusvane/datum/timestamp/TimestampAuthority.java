@@ -4,8 +4,6 @@ import com.argusvane.datum.core.observation.DatumObservation;
 import com.argusvane.datum.core.observation.DatumObservationNames;
 import com.argusvane.datum.core.observation.DatumObservations;
 import java.io.IOException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -50,6 +48,8 @@ import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 import org.bouncycastle.tsp.TimeStampRequest;
 import org.bouncycastle.tsp.TimeStampToken;
 import org.bouncycastle.tsp.TimeStampTokenGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * An RFC 3161 Time-Stamp Authority (with RFC 5816's ESSCertIDv2), its tokens generated with Bouncy Castle's {@code tsp}
@@ -122,8 +122,7 @@ public final class TimestampAuthority implements Timestamper {
     /** The key and certificate last found to belong together (compared by identity), or {@code null}. */
     private volatile Matched matched;
 
-    private record Matched(PrivateKey key, X509Certificate leaf) {
-    }
+    private record Matched(PrivateKey key, X509Certificate leaf) {}
 
     /**
      * The common case: an authority on the server's clock (always available) that accepts its issuing policy only, runs no
@@ -132,9 +131,17 @@ public final class TimestampAuthority implements Timestamper {
      * @param clock the server's clock (see {@link TsaTimeSource} for a source that can refuse)
      * @throws IllegalArgumentException when the policy is not an object identifier the server can write and read
      */
-    public TimestampAuthority(TsaKeyMaterial keys, String policy, Duration accuracy, Clock clock, TsaSerialAllocator serials) {
-        this(keys, policy, accuracy, TsaTimeSource.of(Objects.requireNonNull(clock, "clock")), serials, List.of(), List.of(),
-            DatumObservations.none());
+    public TimestampAuthority(
+            TsaKeyMaterial keys, String policy, Duration accuracy, Clock clock, TsaSerialAllocator serials) {
+        this(
+                keys,
+                policy,
+                accuracy,
+                TsaTimeSource.of(Objects.requireNonNull(clock, "clock")),
+                serials,
+                List.of(),
+                List.of(),
+                DatumObservations.none());
     }
 
     /**
@@ -155,8 +162,15 @@ public final class TimestampAuthority implements Timestamper {
      *     operation that asked; {@link DatumObservations#none()} for none
      * @throws IllegalArgumentException when a policy is not an object identifier the server can write and read
      */
-    public TimestampAuthority(TsaKeyMaterial keys, String policy, Duration accuracy, TsaTimeSource time, TsaSerialAllocator serials,
-                              List<String> acceptedPolicies, List<TimestampRequestCustomizer> customizers, DatumObservations observations) {
+    public TimestampAuthority(
+            TsaKeyMaterial keys,
+            String policy,
+            Duration accuracy,
+            TsaTimeSource time,
+            TsaSerialAllocator serials,
+            List<String> acceptedPolicies,
+            List<TimestampRequestCustomizer> customizers,
+            DatumObservations observations) {
         this.observations = Objects.requireNonNull(observations, "observations");
         this.customizers = List.copyOf(Objects.requireNonNull(customizers, "customizers"));
         this.keys = Objects.requireNonNull(keys, "keys");
@@ -175,7 +189,8 @@ public final class TimestampAuthority implements Timestamper {
                 continue;
             }
             if (!Der.validOid(clean)) {
-                throw new IllegalArgumentException("The accepted timestamp policy " + clean + " (datum.tsa.accepted-policies) is not an object identifier.");
+                throw new IllegalArgumentException("The accepted timestamp policy " + clean
+                        + " (datum.tsa.accepted-policies) is not an object identifier.");
             }
             accepted.add(clean);
         }
@@ -209,10 +224,12 @@ public final class TimestampAuthority implements Timestamper {
      */
     public TimestampReply respond(byte[] query, String client) {
         try {
-            TimestampResponse issued = observed("http", () -> issueUnobserved(TimestampQuery.parse(query), client, "http"));
+            TimestampResponse issued =
+                    observed("http", () -> issueUnobserved(TimestampQuery.parse(query), client, "http"));
             return new TimestampReply(200, issued.response(), issued, null);
         } catch (TimestampRefusedException refused) {
-            return new TimestampReply(refused.refusal().httpStatus(), refused.refusal().toResponse(), null, refused.refusal());
+            return new TimestampReply(
+                    refused.refusal().httpStatus(), refused.refusal().toResponse(), null, refused.refusal());
         }
     }
 
@@ -226,7 +243,10 @@ public final class TimestampAuthority implements Timestamper {
     @Override
     public byte[] stamp(byte[] data, String channel) {
         Objects.requireNonNull(channel, "channel");
-        return observed(channel, () -> issueUnobserved(TimestampQuery.parse(TimestampQuery.forData(data)), null, channel)).response();
+        return observed(
+                        channel,
+                        () -> issueUnobserved(TimestampQuery.parse(TimestampQuery.forData(data)), null, channel))
+                .response();
     }
 
     /** Issues a token for an open request over HTTP. */
@@ -255,17 +275,22 @@ public final class TimestampAuthority implements Timestamper {
      * {@code systemFailure}, ...) as the outcome; the parse of the request is inside it, so a malformed one is observed too.
      */
     private TimestampResponse observed(String channel, java.util.function.Supplier<TimestampResponse> work) {
-        DatumObservation observation = observations.start(DatumObservationNames.TSA_ISSUE, "datum tsa issue",
-            DatumObservationNames.CHANNEL, channel);
+        DatumObservation observation = observations.start(
+                DatumObservationNames.TSA_ISSUE, "datum tsa issue", DatumObservationNames.CHANNEL, channel);
         try {
             TimestampResponse issued = work.get();
             observation.lowCardinality(DatumObservationNames.OUTCOME, "granted");
             return issued;
         } catch (TimestampRefusedException refused) {
-            observation.lowCardinality(DatumObservationNames.OUTCOME, refused.refusal().failName()).error(refused);
+            observation
+                    .lowCardinality(
+                            DatumObservationNames.OUTCOME, refused.refusal().failName())
+                    .error(refused);
             throw refused;
         } catch (RuntimeException | Error e) {
-            observation.lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e)).error(e);
+            observation
+                    .lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e))
+                    .error(e);
             throw e;
         } finally {
             observation.close();
@@ -276,9 +301,13 @@ public final class TimestampAuthority implements Timestamper {
         Objects.requireNonNull(query, "query");
         Objects.requireNonNull(channel, "channel");
         if (query.policy() != null && !acceptedPolicies.contains(query.policy())) {
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_UNACCEPTED_POLICY,
-                acceptedPolicies.size() == 1 ? String.format("This timestamp server issues tokens under policy %s only.", policy)
-                    : String.format("This timestamp server issues tokens under the policies %s only.", String.join(", ", acceptedPolicies)));
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_UNACCEPTED_POLICY,
+                    acceptedPolicies.size() == 1
+                            ? String.format("This timestamp server issues tokens under policy %s only.", policy)
+                            : String.format(
+                                    "This timestamp server issues tokens under the policies %s only.",
+                                    String.join(", ", acceptedPolicies)));
         }
         // The application's per-request policy, before anything is loaded or spent: it may refuse, choose the
         // policy (only the one asked for when the request names one) and the accuracy within the bounds.
@@ -298,7 +327,8 @@ public final class TimestampAuthority implements Timestamper {
             // On every token, whatever the material, in this order: the key is the certificate's, then the certificate
             // rules at the server's clock.
             if (!belongTogether(key)) {
-                throw new TsaKeyException("No certificate given is the private key’s: the key and the certificate do not match.");
+                throw new TsaKeyException(
+                        "No certificate given is the private key’s: the key and the certificate do not match.");
             }
             TsaCertificateRules.problem(key.leaf(), now).ifPresent(problem -> {
                 throw new TsaKeyException(problem);
@@ -309,7 +339,8 @@ public final class TimestampAuthority implements Timestamper {
             carriedAsGiven(key, certificate);
         } catch (RuntimeException | CertificateEncodingException | IOException e) {
             LOG.error("The timestamp server cannot issue tokens: {}", e.getMessage());
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server has no usable key.");
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server has no usable key.");
         }
 
         long seconds = now.getEpochSecond();
@@ -323,20 +354,28 @@ public final class TimestampAuthority implements Timestamper {
             generator = generator(key, certificate, seconds, milliseconds != null, issuedPolicy, statedMillis);
         } catch (Exception e) {
             LOG.error("The timestamp server cannot issue tokens: {}", e.getMessage());
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server has no usable key.");
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server has no usable key.");
         }
 
         String fingerprint = key.fingerprint();
         long serial;
         try {
-            serial = serials.allocate(new TsaLogEntry(genTimeText.length() > 32 ? genTimeText.substring(0, 32) : genTimeText,
-                query.algorithm(), HexFormat.of().formatHex(query.hash()), issuedPolicy, fingerprint, client, channel));
+            serial = serials.allocate(new TsaLogEntry(
+                    genTimeText.length() > 32 ? genTimeText.substring(0, 32) : genTimeText,
+                    query.algorithm(),
+                    HexFormat.of().formatHex(query.hash()),
+                    issuedPolicy,
+                    fingerprint,
+                    client,
+                    channel));
             if (serial < 1) {
                 throw new IllegalStateException("the allocator gave serial " + serial);
             }
         } catch (RuntimeException e) {
             LOG.error("The timestamp server could not take a serial number: {}", e.getMessage());
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server cannot issue tokens now.");
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server cannot issue tokens now.");
         }
 
         byte[] token;
@@ -344,11 +383,24 @@ public final class TimestampAuthority implements Timestamper {
             token = sign(generator, query, serial, genDate);
             checkIssued(token, query, key, certificate);
         } catch (Exception e) {
-            LOG.atError().addKeyValue("serial", serial).log("The timestamp server could not sign token {}: {}", serial, e.getMessage());
-            throw new TimestampRefusedException(TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server cannot sign now.");
+            LOG.atError()
+                    .addKeyValue("serial", serial)
+                    .log("The timestamp server could not sign token {}: {}", serial, e.getMessage());
+            throw new TimestampRefusedException(
+                    TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server cannot sign now.");
         }
-        return new TimestampResponse(granted(token), token, serial, Instant.ofEpochSecond(seconds, milliseconds == null ? 0 : milliseconds * 1_000_000L),
-            genTimeText, query.algorithm(), query.hash(), issuedPolicy, fingerprint, client, channel);
+        return new TimestampResponse(
+                granted(token),
+                token,
+                serial,
+                Instant.ofEpochSecond(seconds, milliseconds == null ? 0 : milliseconds * 1_000_000L),
+                genTimeText,
+                query.algorithm(),
+                query.hash(),
+                issuedPolicy,
+                fingerprint,
+                client,
+                channel);
     }
 
     /**
@@ -357,8 +409,13 @@ public final class TimestampAuthority implements Timestamper {
      * is {@code systemFailure}, its message in the log only.
      */
     private TimestampRequestDraft customized(TimestampQuery query, String client, String channel) {
-        TimestampRequestDraft draft = new TimestampRequestDraft(query, client, channel, acceptedPolicies,
-            query.policy() != null ? query.policy() : policy, Duration.ofMillis(accuracyMillis));
+        TimestampRequestDraft draft = new TimestampRequestDraft(
+                query,
+                client,
+                channel,
+                acceptedPolicies,
+                query.policy() != null ? query.policy() : policy,
+                Duration.ofMillis(accuracyMillis));
         for (TimestampRequestCustomizer customizer : customizers) {
             try {
                 // The endpoint's tokens only unless the customizer opts in: a client policy must not
@@ -369,13 +426,21 @@ public final class TimestampAuthority implements Timestamper {
             } catch (TimestampRefusedException refused) {
                 throw refused;
             } catch (com.argusvane.datum.core.hooks.HookRefusedException refused) {
-                LOG.atInfo().addKeyValue("channel", channel).addKeyValue("code", refused.code())
-                    .log("A timestamp request ({}) was refused by the application: {}", channel, refused.code());
-                throw new TimestampRefusedException(TimestampRefusal.FAIL_BAD_REQUEST,
-                    refused.getMessage() != null ? refused.getMessage() : "This timestamp server does not issue this token.");
+                LOG.atInfo()
+                        .addKeyValue("channel", channel)
+                        .addKeyValue("code", refused.code())
+                        .log("A timestamp request ({}) was refused by the application: {}", channel, refused.code());
+                throw new TimestampRefusedException(
+                        TimestampRefusal.FAIL_BAD_REQUEST,
+                        refused.getMessage() != null
+                                ? refused.getMessage()
+                                : "This timestamp server does not issue this token.");
             } catch (RuntimeException e) {
-                LOG.atError().addKeyValue("channel", channel).log("A TimestampRequestCustomizer failed ({}): {}", channel, e.toString());
-                throw new TimestampRefusedException(TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server cannot issue tokens now.");
+                LOG.atError()
+                        .addKeyValue("channel", channel)
+                        .log("A TimestampRequestCustomizer failed ({}): {}", channel, e.toString());
+                throw new TimestampRefusedException(
+                        TimestampRefusal.FAIL_SYSTEM_FAILURE, "The timestamp server cannot issue tokens now.");
             }
         }
         return draft;
@@ -398,8 +463,9 @@ public final class TimestampAuthority implements Timestamper {
         }
         String reason = reading instanceof TsaTimeSource.Unavailable unavailable ? unavailable.reason() : "no reading";
         LOG.warn("The timestamp server cannot issue tokens, its time source is not available: {}", reason);
-        throw new TimestampRefusedException(TimestampRefusal.FAIL_TIME_NOT_AVAILABLE,
-            "The timestamp server's time source is not available: " + reason + ".");
+        throw new TimestampRefusedException(
+                TimestampRefusal.FAIL_TIME_NOT_AVAILABLE,
+                "The timestamp server's time source is not available: " + reason + ".");
     }
 
     /** A granted TimeStampResp around a token (RFC 3161 2.4.2): {@code SEQ{SEQ{INTEGER 0}, token}}. */
@@ -426,34 +492,52 @@ public final class TimestampAuthority implements Timestamper {
      * SignerInfo, the ESSCertIDv2 or the tsa name as DER: the kernel matches the signer by the certificate's own bytes,
      * and a re-encoded certificate's signature would no longer hold.
      */
-    private static void carriedAsGiven(TsaKey key, TsaCertificate certificate) throws IOException, CertificateEncodingException {
+    private static void carriedAsGiven(TsaKey key, TsaCertificate certificate)
+            throws IOException, CertificateEncodingException {
         for (X509Certificate one : key.chain()) {
             byte[] raw = one.getEncoded();
-            if (!Arrays.equals(raw, new X509CertificateHolder(raw).toASN1Structure().getEncoded(ASN1Encoding.DL))) {
-                throw new TsaKeyException("The certificate " + one.getSubjectX500Principal().getName()
-                    + " is not in DER: it would not be carried in tokens byte for byte.");
+            if (!Arrays.equals(
+                    raw, new X509CertificateHolder(raw).toASN1Structure().getEncoded(ASN1Encoding.DL))) {
+                throw new TsaKeyException(
+                        "The certificate " + one.getSubjectX500Principal().getName()
+                                + " is not in DER: it would not be carried in tokens byte for byte.");
             }
         }
-        if (!Arrays.equals(certificate.issuer(), X500Name.getInstance(certificate.issuer()).getEncoded(ASN1Encoding.DER))
-            || !Arrays.equals(certificate.subject(), X500Name.getInstance(certificate.subject()).getEncoded(ASN1Encoding.DER))) {
-            throw new TsaKeyException("The certificate's issuer or subject name is not in DER: tokens would not name it byte for byte.");
+        if (!Arrays.equals(
+                        certificate.issuer(),
+                        X500Name.getInstance(certificate.issuer()).getEncoded(ASN1Encoding.DER))
+                || !Arrays.equals(
+                        certificate.subject(),
+                        X500Name.getInstance(certificate.subject()).getEncoded(ASN1Encoding.DER))) {
+            throw new TsaKeyException(
+                    "The certificate's issuer or subject name is not in DER: tokens would not name it byte for byte.");
         }
     }
 
-    private TimeStampTokenGenerator generator(TsaKey key, TsaCertificate certificate, long seconds, boolean milliseconds, String tokenPolicy,
-                                              long statedMillis) throws Exception {
+    private TimeStampTokenGenerator generator(
+            TsaKey key,
+            TsaCertificate certificate,
+            long seconds,
+            boolean milliseconds,
+            String tokenPolicy,
+            long statedMillis)
+            throws Exception {
         String algorithm = KeyChecks.signatureAlgorithm(key.privateKey());
         if (algorithm == null) {
-            throw new TsaKeyException("The key is " + key.privateKey().getAlgorithm() + ": tokens are signed with RSA or ECDSA keys.");
+            throw new TsaKeyException(
+                    "The key is " + key.privateKey().getAlgorithm() + ": tokens are signed with RSA or ECDSA keys.");
         }
         // Bouncy Castle's own attribute set, given the signing time so it is the token's time, not the system clock's.
-        AttributeTable signingTime = new AttributeTable(new Attribute(CMSAttributes.signingTime, new DERSet(new Time(new Date(seconds * 1000)))));
+        AttributeTable signingTime = new AttributeTable(
+                new Attribute(CMSAttributes.signingTime, new DERSet(new Time(new Date(seconds * 1000)))));
         SignerInfoGenerator signer = new JcaSignerInfoGeneratorBuilder(new JcaDigestCalculatorProviderBuilder().build())
-            .setSignedAttributeGenerator(new DefaultSignedAttributeTableGenerator(signingTime))
-            .build(new JcaContentSignerBuilder(algorithm).build(key.privateKey()), key.leaf());
-        DigestCalculator essCertIdDigest = new JcaDigestCalculatorProviderBuilder().build()
-            .get(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256));
-        TimeStampTokenGenerator generator = new TimeStampTokenGenerator(signer, essCertIdDigest, new ASN1ObjectIdentifier(tokenPolicy), true);
+                .setSignedAttributeGenerator(new DefaultSignedAttributeTableGenerator(signingTime))
+                .build(new JcaContentSignerBuilder(algorithm).build(key.privateKey()), key.leaf());
+        DigestCalculator essCertIdDigest = new JcaDigestCalculatorProviderBuilder()
+                .build()
+                .get(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256));
+        TimeStampTokenGenerator generator =
+                new TimeStampTokenGenerator(signer, essCertIdDigest, new ASN1ObjectIdentifier(tokenPolicy), true);
         if (statedMillis > 0) {
             if (statedMillis >= 1000) {
                 generator.setAccuracySeconds((int) (statedMillis / 1000));
@@ -462,7 +546,8 @@ public final class TimestampAuthority implements Timestamper {
                 generator.setAccuracyMillis((int) (statedMillis % 1000));
             }
         }
-        generator.setResolution(milliseconds ? TimeStampTokenGenerator.R_MILLISECONDS : TimeStampTokenGenerator.R_SECONDS);
+        generator.setResolution(
+                milliseconds ? TimeStampTokenGenerator.R_MILLISECONDS : TimeStampTokenGenerator.R_SECONDS);
         // The tsa [0] GeneralName: the directoryName [4] of the certificate's subject, from its bytes.
         generator.setTSA(new GeneralName(GeneralName.directoryName, X500Name.getInstance(certificate.subject())));
         // The chain as the key gives it, leaf first; Bouncy Castle keeps that order in its definite-length encoding.
@@ -470,15 +555,17 @@ public final class TimestampAuthority implements Timestamper {
         return generator;
     }
 
-    private static byte[] sign(TimeStampTokenGenerator generator, TimestampQuery query, long serial, Date genTime) throws Exception {
+    private static byte[] sign(TimeStampTokenGenerator generator, TimestampQuery query, long serial, Date genTime)
+            throws Exception {
         byte[] nonce = query.nonce();
         TimeStampReq request = new TimeStampReq(
-            MessageImprint.getInstance(query.messageImprint()),
-            query.policy() == null ? null : new ASN1ObjectIdentifier(query.policy()),
-            // By value: a request's INTEGER need not be in its shortest form, the token's is (RFC 3161 2.4.2: the same value).
-            nonce == null ? null : new ASN1Integer(nonceValue(nonce)),
-            query.certReq() ? ASN1Boolean.TRUE : ASN1Boolean.FALSE,
-            null);
+                MessageImprint.getInstance(query.messageImprint()),
+                query.policy() == null ? null : new ASN1ObjectIdentifier(query.policy()),
+                // By value: a request's INTEGER need not be in its shortest form, the token's is (RFC 3161 2.4.2: the
+                // same value).
+                nonce == null ? null : new ASN1Integer(nonceValue(nonce)),
+                query.certReq() ? ASN1Boolean.TRUE : ASN1Boolean.FALSE,
+                null);
         TimeStampToken token = generator.generate(new TimeStampRequest(request), BigInteger.valueOf(serial), genTime);
         // Definite-length, as Bouncy Castle wrote it: never re-encoded as DER (see the class comment).
         return token.getEncoded(ASN1Encoding.DL);
@@ -496,14 +583,18 @@ public final class TimestampAuthority implements Timestamper {
      * These are what a verifier binds the token to (the kernel's {@code certificateMatches}, openssl's ESS check), so
      * a generator that rewrote any of them is a failure to sign, not a token.
      */
-    static void checkIssued(byte[] token, TimestampQuery query, TsaKey key, TsaCertificate certificate) throws Exception {
+    static void checkIssued(byte[] token, TimestampQuery query, TsaKey key, TsaCertificate certificate)
+            throws Exception {
         TimestampToken parsed = TimestampToken.parse(token);
         byte[] echoed = parsed.nonce();
-        if (query.nonce() == null ? echoed != null : echoed == null || !nonceValue(query.nonce()).equals(nonceValue(echoed))) {
+        if (query.nonce() == null
+                ? echoed != null
+                : echoed == null || !nonceValue(query.nonce()).equals(nonceValue(echoed))) {
             throw new IllegalStateException("the token does not echo the nonce");
         }
         List<Der.Node> contentInfo = Der.children(token, Der.readAll(token));
-        List<Der.Node> fields = Der.children(token, Der.children(token, contentInfo.get(1)).get(0));
+        List<Der.Node> fields =
+                Der.children(token, Der.children(token, contentInfo.get(1)).get(0));
         byte[] carried = null;
         Der.Node signerInfos = null;
         for (Der.Node field : fields.subList(3, fields.size())) {
@@ -524,13 +615,16 @@ public final class TimestampAuthority implements Timestamper {
         } else if (carried != null) {
             throw new IllegalStateException("the token carries certificates no one asked for");
         }
-        List<Der.Node> signer = Der.children(token, Der.children(token, signerInfos).get(0));
+        List<Der.Node> signer =
+                Der.children(token, Der.children(token, signerInfos).get(0));
         if (!Arrays.equals(Der.raw(token, signer.get(1)), Der.sequence(certificate.issuer(), certificate.serial()))) {
-            throw new IllegalStateException("the token does not name its signer by the certificate's issuer and serial");
+            throw new IllegalStateException(
+                    "the token does not name its signer by the certificate's issuer and serial");
         }
         byte[] essCertId = Der.sequence(Der.sequence(Der.sequence(
-            Der.octetString(MessageDigest.getInstance("SHA-256").digest(key.leaf().getEncoded())),
-            Der.sequence(Der.sequence(Der.explicit(4, certificate.issuer())), certificate.serial()))));
+                Der.octetString(
+                        MessageDigest.getInstance("SHA-256").digest(key.leaf().getEncoded())),
+                Der.sequence(Der.sequence(Der.explicit(4, certificate.issuer())), certificate.serial()))));
         boolean named = false;
         for (Der.Node attribute : Der.children(token, signer.get(3))) {
             List<Der.Node> parts = Der.children(token, attribute);

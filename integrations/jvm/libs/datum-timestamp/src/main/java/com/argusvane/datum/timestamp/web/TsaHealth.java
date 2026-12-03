@@ -62,7 +62,8 @@ public final class TsaHealth {
             details.put("time", "available");
             now = available.now();
         } else {
-            String reason = reading instanceof TsaTimeSource.Unavailable unavailable ? unavailable.reason() : "no reading";
+            String reason =
+                    reading instanceof TsaTimeSource.Unavailable unavailable ? unavailable.reason() : "no reading";
             details.put("time", "unavailable (" + reason + ")");
             return down(details, "The time source is not available: " + reason + ".");
         }

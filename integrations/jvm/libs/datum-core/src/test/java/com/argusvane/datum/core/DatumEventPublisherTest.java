@@ -2,8 +2,8 @@ package com.argusvane.datum.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,36 +28,46 @@ class DatumEventPublisherTest {
     @Test
     void aListenersExceptionIsLoggedNotThrown() {
         assertThatCode(() -> DatumEventPublisher.guarded(event -> {
-            throw new IllegalStateException("a listener's bug");
-        }).publish(EVENT)).doesNotThrowAnyException();
+                            throw new IllegalStateException("a listener's bug");
+                        })
+                        .publish(EVENT))
+                .doesNotThrowAnyException();
     }
 
     @Test
     void aListenersCheckedExceptionIsLoggedNotThrown() {
-        assertThatCode(() -> DatumEventPublisher.guarded(event -> sneaky(new java.io.IOException("disk full"))).publish(EVENT))
-            .doesNotThrowAnyException();
+        assertThatCode(() -> DatumEventPublisher.guarded(event -> sneaky(new java.io.IOException("disk full")))
+                        .publish(EVENT))
+                .doesNotThrowAnyException();
     }
 
     @Test
     void aListenersAssertionLinkageAndStackOverflowErrorsAreLoggedNotThrown() {
-        for (Error error : List.of(new AssertionError("broken invariant"), new NoClassDefFoundError("missing"),
-            new StackOverflowError())) {
+        for (Error error : List.of(
+                new AssertionError("broken invariant"),
+                new NoClassDefFoundError("missing"),
+                new StackOverflowError())) {
             assertThatCode(() -> DatumEventPublisher.guarded(event -> {
-                throw error;
-            }).publish(EVENT)).as(error.getClass().getSimpleName()).doesNotThrowAnyException();
+                                throw error;
+                            })
+                            .publish(EVENT))
+                    .as(error.getClass().getSimpleName())
+                    .doesNotThrowAnyException();
         }
     }
 
     @Test
     void anyOtherErrorIsTheJvmsAndGoesOn() {
         assertThatThrownBy(() -> DatumEventPublisher.guarded(event -> {
-            throw new OutOfMemoryError("heap");
-        }).publish(EVENT)).isInstanceOf(OutOfMemoryError.class);
+                            throw new OutOfMemoryError("heap");
+                        })
+                        .publish(EVENT))
+                .isInstanceOf(OutOfMemoryError.class);
     }
 
     @Test
     void guardingTwiceIsOneGuard() {
-        DatumEventPublisher once = DatumEventPublisher.guarded(event -> { });
+        DatumEventPublisher once = DatumEventPublisher.guarded(event -> {});
         assertThat(DatumEventPublisher.guarded(once)).isSameAs(once);
         assertThat(DatumEventPublisher.guarded(DatumEventPublisher.noop())).isSameAs(DatumEventPublisher.noop());
         assertThatNullPointerException().isThrownBy(() -> DatumEventPublisher.guarded(null));

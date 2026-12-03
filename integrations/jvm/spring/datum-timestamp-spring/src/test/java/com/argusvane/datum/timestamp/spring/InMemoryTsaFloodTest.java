@@ -50,7 +50,9 @@ class InMemoryTsaFloodTest {
         assertThat(flood.isAllowed("k", 1, 3600, "ip")).isTrue();
         flood.register("k", 3600, "ip");
         assertThat(flood.isAllowed("k", 1, 3600, "ip")).isFalse();
-        assertThat(flood.isAllowed("k", 0, 3600, "other")).as("a limit of none allows nothing").isFalse();
+        assertThat(flood.isAllowed("k", 0, 3600, "other"))
+                .as("a limit of none allows nothing")
+                .isFalse();
     }
 
     @Test
@@ -61,7 +63,8 @@ class InMemoryTsaFloodTest {
         }
 
         // The newest identifier is counted; one old list made room for each.
-        assertThat(flood.isAllowed("e", 1, 3600, "ip" + (InMemoryTsaFlood.MAX_KEYS + 9))).isFalse();
+        assertThat(flood.isAllowed("e", 1, 3600, "ip" + (InMemoryTsaFlood.MAX_KEYS + 9)))
+                .isFalse();
     }
 
     @Test
@@ -73,8 +76,14 @@ class InMemoryTsaFloodTest {
             flood.acquire("datum.tsa", 1, 3600, "ip" + i);
         }
 
-        assertThat(flood.isAllowed("datum.tsa_key_failed", 1, 3600, "attacker")).as("the lockout survives other traffic").isFalse();
-        assertThat(flood.acquire("datum.tsa_client", 1, 3600, "client:1")).as("the client count survives").isFalse();
-        assertThat(flood.acquire("datum.tsa", 1, 3600, "ip" + (InMemoryTsaFlood.MAX_KEYS + 99))).as("the newest open count is kept").isFalse();
+        assertThat(flood.isAllowed("datum.tsa_key_failed", 1, 3600, "attacker"))
+                .as("the lockout survives other traffic")
+                .isFalse();
+        assertThat(flood.acquire("datum.tsa_client", 1, 3600, "client:1"))
+                .as("the client count survives")
+                .isFalse();
+        assertThat(flood.acquire("datum.tsa", 1, 3600, "ip" + (InMemoryTsaFlood.MAX_KEYS + 99)))
+                .as("the newest open count is kept")
+                .isFalse();
     }
 }

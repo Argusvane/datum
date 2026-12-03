@@ -102,7 +102,8 @@ public record TimestampRefusal(int failInfo, String message) {
      * BIT STRING failInfo}}} (RFC 3161 section 2.4.2).
      */
     public byte[] toResponse() {
-        PKIStatusInfo status = new PKIStatusInfo(PKIStatus.rejection, new PKIFreeText(message), new PKIFailureInfo(mask()));
+        PKIStatusInfo status =
+                new PKIStatusInfo(PKIStatus.rejection, new PKIFreeText(message), new PKIFailureInfo(mask()));
         try {
             return new TimeStampResp(status, null).getEncoded(ASN1Encoding.DER);
         } catch (IOException e) {

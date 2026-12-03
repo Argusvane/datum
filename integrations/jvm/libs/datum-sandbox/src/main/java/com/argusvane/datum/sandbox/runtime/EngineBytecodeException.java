@@ -43,18 +43,19 @@ public final class EngineBytecodeException extends DatumConfigurationException {
     private static String problem(@Nullable String property, EngineInfo engine) {
         Objects.requireNonNull(engine, "engine");
         if (!engine.isBytecode()) {
-            throw new IllegalArgumentException("The " + engine.id() + " engine runs in mode " + engine.mode() + ", not bytecode.");
+            throw new IllegalArgumentException(
+                    "The " + engine.id() + " engine runs in mode " + engine.mode() + ", not bytecode.");
         }
         String notes = engine.notes().strip();
         return "The " + engine.id() + " engine would run the programs as JVM bytecode on this platform, and "
-            + (property == null ? "running on bytecode is not allowed" : property + " is false")
-            + ", so Datum does not start (on bytecode, validation is several times slower and the PDF program cannot run)."
-            + (notes.isEmpty() ? "" : " The engine says: " + notes + (notes.endsWith(".") ? "" : "."));
+                + (property == null ? "running on bytecode is not allowed" : property + " is false")
+                + ", so Datum does not start (on bytecode, validation is several times slower and the PDF program cannot run)."
+                + (notes.isEmpty() ? "" : " The engine says: " + notes + (notes.endsWith(".") ? "" : "."));
     }
 
     private static String action(@Nullable String property) {
         return "Run on a platform the engine has native code for, with a native runner it can use (the engine's words above name what "
-            + "is missing), or " + (property == null ? "allow running on bytecode" : "set " + property + "=true")
-            + " to start on bytecode anyway (validation runs, slower, and the PDF routes answer 503).";
+                + "is missing), or " + (property == null ? "allow running on bytecode" : "set " + property + "=true")
+                + " to start on bytecode anyway (validation runs, slower, and the PDF routes answer 503).";
     }
 }

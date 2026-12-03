@@ -31,7 +31,8 @@ public interface BuilderContract extends HostContract {
     }
 
     private Reply load() {
-        Reply loaded = http().get(target().api("/forms/" + form() + "/definition?public=false"), HostTarget.Who.PERSON, Map.of());
+        Reply loaded = http().get(
+                        target().api("/forms/" + form() + "/definition?public=false"), HostTarget.Who.PERSON, Map.of());
         assertThat(loaded.status()).as(loaded.toString()).isEqualTo(200);
         assertThat(loaded.header("ETag")).isPresent();
         return loaded;
@@ -43,7 +44,13 @@ public interface BuilderContract extends HostContract {
         if (ifMatch != null) {
             headers.put("If-Match", ifMatch);
         }
-        return http().send("PUT", target().api("/forms/" + key), "application/json", definition.toString().getBytes(StandardCharsets.UTF_8), who, headers);
+        return http().send(
+                        "PUT",
+                        target().api("/forms/" + key),
+                        "application/json",
+                        definition.toString().getBytes(StandardCharsets.UTF_8),
+                        who,
+                        headers);
     }
 
     private static ArrayNode content(ObjectNode definition) {
@@ -52,7 +59,9 @@ public interface BuilderContract extends HostContract {
 
     private static Set<String> codes(Reply reply) {
         Set<String> codes = new TreeSet<>();
-        reply.json().path("errors").forEach(error -> codes.add(error.path("code").asString()));
+        reply.json()
+                .path("errors")
+                .forEach(error -> codes.add(error.path("code").asString()));
         return codes;
     }
 
@@ -76,14 +85,16 @@ public interface BuilderContract extends HostContract {
         Reply loaded = load();
         ObjectNode definition = (ObjectNode) loaded.json();
         definition.put("version", "tck-" + System.nanoTime());
-        Reply saved = put(form(), definition, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
+        Reply saved = put(
+                form(), definition, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
         assertThat(saved.status()).as(saved.toString()).isEqualTo(200);
         String sha = saved.json().path("sha256").asString();
         assertThat(sha).matches("[0-9a-f]{64}");
         assertThat(saved.header("ETag")).hasValue("\"" + sha + "\"");
         assertThat(load().header("ETag")).isEqualTo(saved.header("ETag"));
 
-        Reply stale = put(form(), definition, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
+        Reply stale = put(
+                form(), definition, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
         assertThat(stale.status()).as(stale.toString()).isEqualTo(409);
         assertThat(stale.code()).isEqualTo("form.outdated");
         assertThat(stale.header("ETag")).isEqualTo(saved.header("ETag"));
@@ -99,19 +110,28 @@ public interface BuilderContract extends HostContract {
         fx.put("type", "text");
         fx.putObject("configuration");
         fx.putObject("rules").putObject("visibleWhen").put("run", "both").put("formula", "matches(name, \"(a|a?)+\")");
-        Reply refused = put(form(), risky, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
+        Reply refused =
+                put(form(), risky, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
         assertThat(refused.status()).as(refused.toString()).isEqualTo(422);
         assertThat(refused.code()).isEqualTo("pattern.risky");
-        assertThat(refused.json().path("kernel").path(0).path("where").asString()).isEqualTo("rules:tckfx:visibleWhen");
+        assertThat(refused.json().path("kernel").path(0).path("where").asString())
+                .isEqualTo("rules:tckfx:visibleWhen");
 
         ObjectNode duplicates = (ObjectNode) loaded.json();
         for (int i = 0; i < 2; i++) {
-            content(duplicates).addObject().put("id", "tckdup").put("type", "text").putObject("configuration");
+            content(duplicates)
+                    .addObject()
+                    .put("id", "tckdup")
+                    .put("type", "text")
+                    .putObject("configuration");
         }
-        Reply duplicate = put(form(), duplicates, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
+        Reply duplicate = put(
+                form(), duplicates, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
         assertThat(duplicate.status()).as(duplicate.toString()).isEqualTo(422);
         assertThat(duplicate.code()).isEqualTo("component.id.duplicate");
-        assertThat(load().header("ETag")).as("the stored form is the one from before").isEqualTo(loaded.header("ETag"));
+        assertThat(load().header("ETag"))
+                .as("the stored form is the one from before")
+                .isEqualTo(loaded.header("ETag"));
     }
 
     @Test
@@ -120,13 +140,19 @@ public interface BuilderContract extends HostContract {
         Reply loaded = load();
         ObjectNode other = (ObjectNode) loaded.json();
         other.put("id", form() + "-other");
-        Reply mismatch = put(form(), other, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
+        Reply mismatch =
+                put(form(), other, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
         assertThat(mismatch.status()).as(mismatch.toString()).isEqualTo(422);
         assertThat(codes(mismatch)).contains("definition.id.mismatch");
 
         JsonNode existing = loaded.json();
-        Reply exists = http().send("POST", target().api("/forms"), "application/json", existing.toString().getBytes(StandardCharsets.UTF_8),
-            HostTarget.Who.PERSON, Map.of("Accept", "application/json"));
+        Reply exists = http().send(
+                        "POST",
+                        target().api("/forms"),
+                        "application/json",
+                        existing.toString().getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of("Accept", "application/json"));
         assertThat(exists.status()).as(exists.toString()).isEqualTo(409);
         assertThat(exists.code()).isEqualTo("form.exists");
     }

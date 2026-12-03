@@ -18,8 +18,9 @@ import javax.sql.DataSource;
  */
 public final class JdbcTsaLog implements TsaLog {
 
-    private static final String SELECT = "SELECT id, created, gen_time, algorithm, imprint, policy, fingerprint, client, channel FROM "
-        + JdbcTsaSerialAllocator.TABLE + " ORDER BY id DESC";
+    private static final String SELECT =
+            "SELECT id, created, gen_time, algorithm, imprint, policy, fingerprint, client, channel FROM "
+                    + JdbcTsaSerialAllocator.TABLE + " ORDER BY id DESC";
 
     private final DatumStoreJdbc jdbc;
 
@@ -36,9 +37,20 @@ public final class JdbcTsaLog implements TsaLog {
         if (limit < 1) {
             return List.of();
         }
-        return jdbc.query(SELECT, limit, (rs, row) -> new TsaLogRecord(rs.getLong("id"), Instant.ofEpochMilli(rs.getLong("created")),
-            new TsaLogEntry(rs.getString("gen_time"), rs.getString("algorithm"), rs.getString("imprint"), rs.getString("policy"),
-                rs.getString("fingerprint"), rs.getString("client"), rs.getString("channel"))));
+        return jdbc.query(
+                SELECT,
+                limit,
+                (rs, row) -> new TsaLogRecord(
+                        rs.getLong("id"),
+                        Instant.ofEpochMilli(rs.getLong("created")),
+                        new TsaLogEntry(
+                                rs.getString("gen_time"),
+                                rs.getString("algorithm"),
+                                rs.getString("imprint"),
+                                rs.getString("policy"),
+                                rs.getString("fingerprint"),
+                                rs.getString("client"),
+                                rs.getString("channel"))));
     }
 
     @Override

@@ -14,13 +14,15 @@ public class TsaTestBeans {
     /** Data whose digest the customizer refuses. */
     static final byte[] REFUSED = "a digest on the deny list".getBytes(java.nio.charset.StandardCharsets.UTF_8);
     /** Data whose digest makes the customizer throw. */
-    static final byte[] FAILING = "a digest the policy service cannot judge".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    static final byte[] FAILING =
+            "a digest the policy service cannot judge".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
     @Bean
     com.argusvane.datum.timestamp.TimestampRequestCustomizer denyList() {
         return draft -> {
             if (java.util.Arrays.equals(draft.hash(), sha256(REFUSED))) {
-                throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden("tsa.denied", "This digest is on the deny list.");
+                throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden(
+                        "tsa.denied", "This digest is on the deny list.");
             }
             if (java.util.Arrays.equals(draft.hash(), sha256(FAILING))) {
                 throw new IllegalStateException("the policy service is down /secret/path");

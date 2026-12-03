@@ -31,13 +31,23 @@ public class CertificateMvcController {
     }
 
     @GetMapping("server/certificate")
-    @Operation(operationId = "serverCertificate", summary = "The server's PDF signing certificate chain",
-        description = "PEM, leaf first. 404 certificate.notFound when the server has no signing key.",
-        responses = {
-            @ApiResponse(responseCode = "200", description = "The chain (application/x-pem-file).",
-                content = @Content(mediaType = "application/x-pem-file", schema = @Schema(type = "string"))),
-            @ApiResponse(responseCode = "404", description = "The server has no signing key (certificate.notFound).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody")))})
+    @Operation(
+            operationId = "serverCertificate",
+            summary = "The server's PDF signing certificate chain",
+            description = "PEM, leaf first. 404 certificate.notFound when the server has no signing key.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "The chain (application/x-pem-file).",
+                        content = @Content(mediaType = "application/x-pem-file", schema = @Schema(type = "string"))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "The server has no signing key (certificate.notFound).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody")))
+            })
     public ResponseEntity<byte[]> certificate(HttpServletRequest request) {
         return PdfMvcSupport.entity(api.certificate(PdfMvcSupport.view(request)));
     }

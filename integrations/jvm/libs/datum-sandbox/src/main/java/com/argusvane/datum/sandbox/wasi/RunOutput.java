@@ -17,8 +17,13 @@ import org.jspecify.annotations.Nullable;
  * @param timings where the harness spent the run's time, for a run that asked to be timed ({@link GuestRun#timed()}); null
  *     otherwise, and from a runtime that does not measure (the diagnostics' run trace prints it as unknown)
  */
-public record RunOutput(Termination termination, int exitCode, byte[] stdout, byte[] stderr, @Nullable String trapMessage,
-                        @Nullable RunTimings timings) {
+public record RunOutput(
+        Termination termination,
+        int exitCode,
+        byte[] stdout,
+        byte[] stderr,
+        @Nullable String trapMessage,
+        @Nullable RunTimings timings) {
 
     public RunOutput {
         Objects.requireNonNull(termination, "termination");
@@ -27,7 +32,12 @@ public record RunOutput(Termination termination, int exitCode, byte[] stdout, by
     }
 
     /** A run with no timings: what every runtime that does not measure hands back. */
-    public RunOutput(Termination termination, int exitCode, byte @Nullable [] stdout, byte @Nullable [] stderr, @Nullable String trapMessage) {
+    public RunOutput(
+            Termination termination,
+            int exitCode,
+            byte @Nullable [] stdout,
+            byte @Nullable [] stderr,
+            @Nullable String trapMessage) {
         this(termination, exitCode, stdout, stderr, trapMessage, null);
     }
 

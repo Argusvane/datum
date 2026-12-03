@@ -3,7 +3,6 @@ package com.argusvane.datum.forms.datasource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.argusvane.datum.core.DatumStartupCheck;
 import com.argusvane.datum.core.contracts.OptionItem;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
 import java.security.Principal;
@@ -32,7 +31,8 @@ class CompositeDataSourceProviderTest {
         @Override
         public List<OptionItem> items(String id, String locale, Principal principal) {
             asked.add(id);
-            return List.of(new OptionItem(label + ":" + id, JsonNodeFactory.instance.stringNode(label), null, null, null));
+            return List.of(
+                    new OptionItem(label + ":" + id, JsonNodeFactory.instance.stringNode(label), null, null, null));
         }
 
         @Override
@@ -52,20 +52,26 @@ class CompositeDataSourceProviderTest {
         Owning products = new Owning("products", false, "products", "countries");
         CompositeDataSourceProvider composite = new CompositeDataSourceProvider(List.of(countries, products));
 
-        assertThat(composite.items("countries", "", null)).extracting(OptionItem::value).containsExactly("countries:countries");
-        assertThat(composite.items("products", "", null)).extracting(OptionItem::value).containsExactly("products:products");
+        assertThat(composite.items("countries", "", null))
+                .extracting(OptionItem::value)
+                .containsExactly("countries:countries");
+        assertThat(composite.items("products", "", null))
+                .extracting(OptionItem::value)
+                .containsExactly("products:products");
         assertThat(countries.asked).containsExactly("countries");
         assertThat(products.asked).containsExactly("products");
     }
 
     @Test
     void existsIsAnyAndAnUnknownIdIsNotFound() {
-        CompositeDataSourceProvider composite = new CompositeDataSourceProvider(List.of(new Owning("a", true, "one"), new Owning("b", true, "two")));
+        CompositeDataSourceProvider composite =
+                new CompositeDataSourceProvider(List.of(new Owning("a", true, "one"), new Owning("b", true, "two")));
         assertThat(composite.exists("one")).isTrue();
         assertThat(composite.exists("two")).isTrue();
         assertThat(composite.exists("three")).isFalse();
         assertThatThrownBy(() -> composite.items("three", "", null)).isInstanceOf(DataSourceNotFoundException.class);
-        assertThatThrownBy(() -> composite.allowed("three", List.of("x"), "", null)).isInstanceOf(DataSourceNotFoundException.class);
+        assertThatThrownBy(() -> composite.allowed("three", List.of("x"), "", null))
+                .isInstanceOf(DataSourceNotFoundException.class);
     }
 
     @Test
@@ -83,7 +89,9 @@ class CompositeDataSourceProviderTest {
         Owning only = new Owning("a", true, "one");
         assertThat(CompositeDataSourceProvider.of(List.of())).isNull();
         assertThat(CompositeDataSourceProvider.of(List.of(only))).isSameAs(only);
-        assertThat(CompositeDataSourceProvider.of(List.of(only, new Owning("b", true, "two")))).isInstanceOf(CompositeDataSourceProvider.class);
-        assertThatThrownBy(() -> new CompositeDataSourceProvider(List.of())).isInstanceOf(IllegalArgumentException.class);
+        assertThat(CompositeDataSourceProvider.of(List.of(only, new Owning("b", true, "two"))))
+                .isInstanceOf(CompositeDataSourceProvider.class);
+        assertThatThrownBy(() -> new CompositeDataSourceProvider(List.of()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

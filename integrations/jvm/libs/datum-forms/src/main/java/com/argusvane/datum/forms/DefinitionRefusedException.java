@@ -58,7 +58,9 @@ public class DefinitionRefusedException extends DatumException {
             if (out.length() > 0) {
                 out.append(' ');
             }
-            out.append(refusal.where()).append(": ").append(refusal.message() != null ? refusal.message() : refusal.code());
+            out.append(refusal.where())
+                    .append(": ")
+                    .append(refusal.message() != null ? refusal.message() : refusal.code());
             if (out.length() > 500) {
                 out.append(" ...");
                 break;

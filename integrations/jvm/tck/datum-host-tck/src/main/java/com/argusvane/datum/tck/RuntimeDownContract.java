@@ -16,7 +16,8 @@ public interface RuntimeDownContract extends HostContract {
     @Test
     @Order(1900)
     default void aRuntimeThatCannotProveItsProgramAnswers503ToEverySubmission() {
-        Reply reply = http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
+        Reply reply =
+                http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(503);
         assertThat(reply.code()).isIn("server.unavailable", "validator_unavailable");
     }

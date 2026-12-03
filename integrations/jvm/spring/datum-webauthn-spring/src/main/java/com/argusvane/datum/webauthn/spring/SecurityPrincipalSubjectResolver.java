@@ -21,7 +21,7 @@ public final class SecurityPrincipalSubjectResolver implements PasskeySubjectRes
             return PasskeySubject.anonymous();
         }
         if (principal instanceof Authentication authentication
-            && (authentication instanceof AnonymousAuthenticationToken || !authentication.isAuthenticated())) {
+                && (authentication instanceof AnonymousAuthenticationToken || !authentication.isAuthenticated())) {
             return PasskeySubject.anonymous();
         }
         String name = principal.getName();

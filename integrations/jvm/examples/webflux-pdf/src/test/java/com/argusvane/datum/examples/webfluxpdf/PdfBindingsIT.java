@@ -36,14 +36,18 @@ import tools.jackson.databind.json.JsonMapper;
  * table in {@code host.json}) is checked here.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.web.throttle.limit=100",
-    "datum.runtime.pdf.time-limit=60s",
-    "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + "," + DatumTck.FIXTURE_FORM_B_LOCATION,
-    "datum.bindings.routes.datum-security-suite-b=ledger-binding",
-    "datum.bindings.catalog.ledger-binding.label=Ledger",
-    "datum.bindings.catalog.ledger-binding.pdf-theme=" + TckFixtures.PDF_THEME_ID,
-    "datum.bindings.pdf-themes." + TckFixtures.PDF_THEME_ID + "=" + DatumTck.FIXTURE_PDF_THEME_LOCATION})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.web.throttle.limit=100",
+            "datum.runtime.pdf.time-limit=60s",
+            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + ","
+                    + DatumTck.FIXTURE_FORM_B_LOCATION,
+            "datum.bindings.routes.datum-security-suite-b=ledger-binding",
+            "datum.bindings.catalog.ledger-binding.label=Ledger",
+            "datum.bindings.catalog.ledger-binding.pdf-theme=" + TckFixtures.PDF_THEME_ID,
+            "datum.bindings.pdf-themes." + TckFixtures.PDF_THEME_ID + "=" + DatumTck.FIXTURE_PDF_THEME_LOCATION
+        })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PdfBindingsIT implements PdfContract {
 
@@ -54,7 +58,9 @@ class PdfBindingsIT implements PdfContract {
     // (./local/dev-signer.p12) is a gitignored developer file, absent on a fresh checkout.
     @DynamicPropertySource
     static void keyStore(DynamicPropertyRegistry registry) {
-        registry.add("spring.ssl.bundle.jks.pdf-signer.keystore.location", () -> "file:" + STORE_DIR.resolve("dev-signer.p12"));
+        registry.add(
+                "spring.ssl.bundle.jks.pdf-signer.keystore.location",
+                () -> "file:" + STORE_DIR.resolve("dev-signer.p12"));
         registry.add("spring.ssl.bundle.jks.pdf-signer.keystore.password", () -> "changeit");
     }
 
@@ -64,8 +70,13 @@ class PdfBindingsIT implements PdfContract {
             Path dir = Files.createTempDirectory("datum-example-pdf-bindings");
             Path script = Path.of(System.getProperty("user.dir")).resolve("scripts/make-dev-keystore.sh");
             assumeTrue(Files.isRegularFile(script), "scripts/make-dev-keystore.sh is not under the working directory.");
-            ProcessBuilder builder = new ProcessBuilder("sh", script.toString(), dir.toString()).redirectErrorStream(true);
-            builder.environment().put("KEYTOOL", Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
+            ProcessBuilder builder =
+                    new ProcessBuilder("sh", script.toString(), dir.toString()).redirectErrorStream(true);
+            builder.environment()
+                    .put(
+                            "KEYTOOL",
+                            Path.of(System.getProperty("java.home"), "bin", "keytool")
+                                    .toString());
             Process process = builder.start();
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             assertThat(process.waitFor(60, TimeUnit.SECONDS)).as(output).isTrue();
@@ -89,14 +100,21 @@ class PdfBindingsIT implements PdfContract {
 
     @Test
     void hostJsonPublishesTheTableTheGlueReads() throws Exception {
-        HttpResponse<byte[]> reply = HttpClient.newHttpClient().send(
-            HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/datum/assets/host.json")).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> reply = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/datum/assets/host.json"))
+                                .GET()
+                                .build(),
+                        HttpResponse.BodyHandlers.ofByteArray());
         assertThat(reply.statusCode()).isEqualTo(200);
         JsonNode bindings = JSON.readTree(reply.body()).path("bindings");
         assertThat(bindings.path("default").asString()).isEqualTo("datum");
         assertThat(bindings.path("routes").path(TckFixtures.FORM_B).asString()).isEqualTo("ledger-binding");
-        assertThat(bindings.path("catalog").toString()).contains("{\"id\":\"datum\",\"label\":\"Datum\",\"pdfTheme\":\"datum-pdf\"}",
-            "{\"id\":\"ledger-binding\",\"label\":\"Ledger\",\"pdfTheme\":\"" + TckFixtures.PDF_THEME_ID + "\"}");
+        assertThat(bindings.path("catalog").toString())
+                .contains(
+                        "{\"id\":\"datum\",\"label\":\"Datum\",\"pdfTheme\":\"datum-pdf\"}",
+                        "{\"id\":\"ledger-binding\",\"label\":\"Ledger\",\"pdfTheme\":\"" + TckFixtures.PDF_THEME_ID
+                                + "\"}");
         assertThat(new String(reply.body(), StandardCharsets.UTF_8)).doesNotContain("123456");
     }
 }

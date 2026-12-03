@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -34,7 +33,9 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
             Path source = SOURCES.resolve("com/argusvane/datum/ui/builder").resolve(file);
             String text = Files.readString(source);
             String code = code(text);
-            if (Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\.web\\.").matcher(code).find()) {
+            if (Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\.web\\.")
+                    .matcher(code)
+                    .find()) {
                 found.add(file + " names a datum-web-core type");
             }
             if (code.contains("httpStatus") || code.contains("HttpStatus")) {
@@ -42,12 +43,12 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
             }
             for (String literal : strings(text)) {
                 // Header names as they are written (a parameter called "etag" is not one).
-                if (literal.matches("(Content-Type|Retry-After|ETag|If-Match|Location|Cache-Control|User-Agent|application/json|X-Datum-.*)")) {
+                if (literal.matches(
+                        "(Content-Type|Retry-After|ETag|If-Match|Location|Cache-Control|User-Agent|application/json|X-Datum-.*)")) {
                     found.add(file + " writes \"" + literal + "\"");
                 }
             }
         }
         assertThat(found).as("transport in the builder's service").isEmpty();
     }
-
 }

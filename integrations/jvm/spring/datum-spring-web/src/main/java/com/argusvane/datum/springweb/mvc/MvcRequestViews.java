@@ -17,8 +17,7 @@ import java.util.Map;
  */
 public final class MvcRequestViews {
 
-    private MvcRequestViews() {
-    }
+    private MvcRequestViews() {}
 
     /** Every request header with all its values, in the order the container lists them. */
     public static Map<String, List<String>> headers(HttpServletRequest request) {

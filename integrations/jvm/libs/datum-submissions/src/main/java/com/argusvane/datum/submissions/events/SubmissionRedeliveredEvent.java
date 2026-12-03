@@ -19,5 +19,4 @@ import com.argusvane.datum.submissions.spi.SubmissionReceipt;
  * @param channel how the repeat came in ({@code http} for the routes): a document first accepted on one
  *     channel is answered with its first receipt on any other
  */
-public record SubmissionRedeliveredEvent(String formKey, String digest, SubmissionReceipt receipt, String channel) {
-}
+public record SubmissionRedeliveredEvent(String formKey, String digest, SubmissionReceipt receipt, String channel) {}

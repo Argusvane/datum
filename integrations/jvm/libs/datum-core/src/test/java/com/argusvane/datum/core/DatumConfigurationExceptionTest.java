@@ -9,7 +9,8 @@ class DatumConfigurationExceptionTest {
 
     @Test
     void theMessageIsTheProblemAndTheActionIsWhatWasGiven() {
-        DatumConfigurationException refusal = new DatumConfigurationException("datum.web.api.path", "datum.web.api.path is empty.", "Set it to /api.");
+        DatumConfigurationException refusal = new DatumConfigurationException(
+                "datum.web.api.path", "datum.web.api.path is empty.", "Set it to /api.");
         assertThat(refusal).isInstanceOf(IllegalArgumentException.class);
         assertThat(refusal.getMessage()).isEqualTo("datum.web.api.path is empty.");
         assertThat(refusal.problem()).isEqualTo(refusal.getMessage());
@@ -19,9 +20,11 @@ class DatumConfigurationExceptionTest {
 
     @Test
     void withoutAnActionTheAdviceNamesTheSetting() {
-        assertThat(new DatumConfigurationException("datum.tsa.flood.window", "bad").action()).contains("datum.tsa.flood.window");
+        assertThat(new DatumConfigurationException("datum.tsa.flood.window", "bad").action())
+                .contains("datum.tsa.flood.window");
         assertThat(new DatumConfigurationException(null, "bad").action()).isNotBlank();
         RuntimeException cause = new RuntimeException("x");
-        assertThat(new DatumConfigurationException("datum.p", "bad", cause).getCause()).isSameAs(cause);
+        assertThat(new DatumConfigurationException("datum.p", "bad", cause).getCause())
+                .isSameAs(cause);
     }
 }

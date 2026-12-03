@@ -11,8 +11,7 @@ import java.util.List;
 /** Key and certificate checks shared by the key loaders: the key is its certificate's, the chain leaf first. */
 final class KeyChecks {
 
-    private KeyChecks() {
-    }
+    private KeyChecks() {}
 
     /** The JCA signature algorithm the token is signed with for a key: SHA-256 with RSA or ECDSA, else {@code null}. */
     static String signatureAlgorithm(PrivateKey key) {
@@ -55,12 +54,14 @@ final class KeyChecks {
         for (X509Certificate certificate : certificates) {
             if (leaf == null && matches(key, certificate)) {
                 leaf = certificate;
-            } else if (rest.stream().noneMatch(seen -> TsaKey.fingerprint(seen).equals(TsaKey.fingerprint(certificate)))) {
+            } else if (rest.stream()
+                    .noneMatch(seen -> TsaKey.fingerprint(seen).equals(TsaKey.fingerprint(certificate)))) {
                 rest.add(certificate);
             }
         }
         if (leaf == null) {
-            throw new TsaKeyException("No certificate given is the private key’s: the key and the certificate do not match.");
+            throw new TsaKeyException(
+                    "No certificate given is the private key’s: the key and the certificate do not match.");
         }
         List<X509Certificate> chain = new ArrayList<>(List.of(leaf));
         X509Certificate current = leaf;
@@ -69,8 +70,8 @@ final class KeyChecks {
             X509Certificate next = null;
             for (X509Certificate candidate : rest) {
                 if (!TsaKey.fingerprint(candidate).equals(leafPrint)
-                    && current.getIssuerX500Principal().equals(candidate.getSubjectX500Principal())
-                    && issuedBy(current, candidate)) {
+                        && current.getIssuerX500Principal().equals(candidate.getSubjectX500Principal())
+                        && issuedBy(current, candidate)) {
                     next = candidate;
                     break;
                 }
@@ -86,7 +87,8 @@ final class KeyChecks {
     }
 
     static boolean selfSigned(X509Certificate certificate) {
-        return certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal()) && issuedBy(certificate, certificate);
+        return certificate.getSubjectX500Principal().equals(certificate.getIssuerX500Principal())
+                && issuedBy(certificate, certificate);
     }
 
     static boolean issuedBy(X509Certificate certificate, X509Certificate issuer) {

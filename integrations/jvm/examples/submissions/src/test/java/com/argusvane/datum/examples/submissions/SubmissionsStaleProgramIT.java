@@ -14,9 +14,12 @@ import org.springframework.boot.test.web.server.LocalServerPort;
  * an older kernel.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.runtime.fail-fast=false",
-    "datum.runtime.programs.sandbox=" + DatumTck.STALE_PROGRAM_LOCATION})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.runtime.fail-fast=false",
+            "datum.runtime.programs.sandbox=" + DatumTck.STALE_PROGRAM_LOCATION
+        })
 class SubmissionsStaleProgramIT implements RuntimeDownContract {
 
     @LocalServerPort

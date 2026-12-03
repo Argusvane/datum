@@ -44,6 +44,8 @@ public class SubmissionRejectedException extends DatumException implements Error
 
     @Override
     public List<ErrorItem> errorItems() {
-        return errors.stream().map(error -> new ErrorItem(error.field(), error.code(), error.message())).toList();
+        return errors.stream()
+                .map(error -> new ErrorItem(error.field(), error.code(), error.message()))
+                .toList();
     }
 }

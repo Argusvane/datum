@@ -19,7 +19,9 @@ class DefinitionShapeTest {
     }
 
     static List<String> codes(JsonNode definition) {
-        return DefinitionShape.problemList(definition).stream().map(DefinitionShape.Finding::code).toList();
+        return DefinitionShape.problemList(definition).stream()
+                .map(DefinitionShape.Finding::code)
+                .toList();
     }
 
     @Test
@@ -36,23 +38,33 @@ class DefinitionShapeTest {
     @Test
     void identityProblemsComeFirstInTheirOrder() {
         assertThat(codes(json("{\"id\":\" \",\"version\":1,\"root\":{\"id\":\"root\",\"type\":\"form\"}}")))
-            .containsExactly("definition.id.invalid", "definition.version.invalid", "definition.schemaVersion.invalid");
-        assertThat(codes(json("{\"id\":\"a\",\"version\":\"" + "v".repeat(65) + "\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}")))
-            .containsExactly("definition.version.tooLong");
-        assertThat(codes(json("{\"id\":\"a\",\"version\":\"1\",\"schemaVersion\":\"1\"}"))).containsExactly("definition.root.missing");
+                .containsExactly(
+                        "definition.id.invalid", "definition.version.invalid", "definition.schemaVersion.invalid");
+        assertThat(codes(json("{\"id\":\"a\",\"version\":\"" + "v".repeat(65)
+                        + "\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}")))
+                .containsExactly("definition.version.tooLong");
+        assertThat(codes(json("{\"id\":\"a\",\"version\":\"1\",\"schemaVersion\":\"1\"}")))
+                .containsExactly("definition.root.missing");
         // Blank as Java reads it (String.isBlank: tab, vertical tab, line ends), not a no-break space.
-        assertThat(codes(json("{\"id\":\" \\t\\u000b\",\"version\":\"\\u00a0\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}")))
-            .containsExactly("definition.id.invalid");
+        assertThat(
+                        codes(
+                                json(
+                                        "{\"id\":\" \\t\\u000b\",\"version\":\"\\u00a0\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}")))
+                .containsExactly("definition.id.invalid");
     }
 
     @Test
     void componentsWithoutIdOrTypeAreNamedByWhereTheyAre() {
-        List<DefinitionShape.Finding> found = DefinitionShape.problemList(json("{\"id\":\"a\",\"version\":\"1\",\"schemaVersion\":\"1\","
-            + "\"root\":{\"id\":\"root\",\"type\":\"form\",\"children\":{\"content\":[{\"type\":\"text\"},{\"id\":\"b\",\"children\":{\"x\":[{\"id\":\"c\",\"type\":\"\"}]}}]}}}"));
-        assertThat(found).extracting(DefinitionShape.Finding::code)
-            .containsExactly("component.id.invalid", "component.type.invalid", "component.type.invalid");
-        assertThat(found).extracting(DefinitionShape.Finding::where)
-            .containsExactly("root > content > #0", "root > content > b", "root > content > b > x > c");
+        List<DefinitionShape.Finding> found = DefinitionShape.problemList(
+                json(
+                        "{\"id\":\"a\",\"version\":\"1\",\"schemaVersion\":\"1\","
+                                + "\"root\":{\"id\":\"root\",\"type\":\"form\",\"children\":{\"content\":[{\"type\":\"text\"},{\"id\":\"b\",\"children\":{\"x\":[{\"id\":\"c\",\"type\":\"\"}]}}]}}}"));
+        assertThat(found)
+                .extracting(DefinitionShape.Finding::code)
+                .containsExactly("component.id.invalid", "component.type.invalid", "component.type.invalid");
+        assertThat(found)
+                .extracting(DefinitionShape.Finding::where)
+                .containsExactly("root > content > #0", "root > content > b", "root > content > b > x > c");
         assertThat(found.get(0).message()).isEqualTo("A component at root > content > #0 has no id.");
     }
 
@@ -69,8 +81,11 @@ class DefinitionShapeTest {
         List<DefinitionShape.Finding> found = DefinitionShape.problemList(definition);
         assertThat(found).extracting(DefinitionShape.Finding::code).containsExactly("definition.tooDeep");
         assertThat(found.get(0).limit()).isEqualTo(32);
-        assertThat(found.get(0).message()).startsWith("Components nest more than 32 levels deep (at root > content > n0");
-        assertThat(found.get(0).where()).as("the same location as datum-core's guard").isEqualTo(DefinitionDepth.tooDeep(definition).orElseThrow());
+        assertThat(found.get(0).message())
+                .startsWith("Components nest more than 32 levels deep (at root > content > n0");
+        assertThat(found.get(0).where())
+                .as("the same location as datum-core's guard")
+                .isEqualTo(DefinitionDepth.tooDeep(definition).orElseThrow());
     }
 
     // ------------------------------------------------------------------ cost
@@ -81,9 +96,12 @@ class DefinitionShapeTest {
      */
     static byte[] hostileBody(int idLength, int children) {
         StringBuilder out = new StringBuilder(idLength + children * 3 + 200);
-        out.append("{\"id\":\"").append(BuilderFixtures.KEY).append("\",\"version\":\"1\",\"schemaVersion\":\"1\",")
-            .append("\"root\":{\"id\":\"root\",\"type\":\"form\",\"children\":{\"content\":[{\"id\":\"")
-            .append("a".repeat(idLength)).append("\",\"type\":\"group\",\"children\":{\"content\":[");
+        out.append("{\"id\":\"")
+                .append(BuilderFixtures.KEY)
+                .append("\",\"version\":\"1\",\"schemaVersion\":\"1\",")
+                .append("\"root\":{\"id\":\"root\",\"type\":\"form\",\"children\":{\"content\":[{\"id\":\"")
+                .append("a".repeat(idLength))
+                .append("\",\"type\":\"group\",\"children\":{\"content\":[");
         for (int i = 0; i < children; i++) {
             out.append(i == 0 ? "{}" : ",{}");
         }
@@ -94,7 +112,10 @@ class DefinitionShapeTest {
     /** A definition whose one group holds {@code children} sound components, the group's id and slot name as given. */
     static ObjectNode wide(String groupId, String slot, int children) {
         ObjectNode definition = BuilderFixtures.base();
-        ObjectNode group = BuilderFixtures.content(definition).addObject().put("id", groupId).put("type", "group");
+        ObjectNode group = BuilderFixtures.content(definition)
+                .addObject()
+                .put("id", groupId)
+                .put("type", "group");
         ArrayNode list = group.putObject("children").putArray(slot);
         for (int i = 0; i < children; i++) {
             list.addObject().put("id", "c" + i).put("type", "text");
@@ -109,10 +130,17 @@ class DefinitionShapeTest {
         List<DefinitionShape.Finding> found = DefinitionShape.problemList(definition);
         assertThat(System.nanoTime() - started).isLessThan(5_000_000_000L);
         assertThat(found).hasSizeLessThanOrEqualTo(DefinitionShape.MAX_PROBLEMS + 3);
-        assertThat(found).extracting(DefinitionShape.Finding::code)
-            .contains("component.id.invalid", "component.type.invalid", "definition.problemsTruncated", "definition.tooManyComponents");
-        assertThat(found.get(0).where()).isEqualTo("root > content > " + "a".repeat(DefinitionShape.LABEL_MAX) + " > content > #0");
-        assertThat(found).allSatisfy(finding -> assertThat(finding.message().length()).isLessThan(1000));
+        assertThat(found)
+                .extracting(DefinitionShape.Finding::code)
+                .contains(
+                        "component.id.invalid",
+                        "component.type.invalid",
+                        "definition.problemsTruncated",
+                        "definition.tooManyComponents");
+        assertThat(found.get(0).where())
+                .isEqualTo("root > content > " + "a".repeat(DefinitionShape.LABEL_MAX) + " > content > #0");
+        assertThat(found)
+                .allSatisfy(finding -> assertThat(finding.message().length()).isLessThan(1000));
     }
 
     @Test
@@ -133,7 +161,8 @@ class DefinitionShapeTest {
     @Test
     void longIdsOrSlotNamesOverManyComponentsAreNotAFindingAndCostNothing() {
         long started = System.nanoTime();
-        for (ObjectNode definition : List.of(wide("g".repeat(2000), "content", 9_000), wide("g", "s".repeat(2000), 9_000))) {
+        for (ObjectNode definition :
+                List.of(wide("g".repeat(2000), "content", 9_000), wide("g", "s".repeat(2000), 9_000))) {
             assertThat(DefinitionShape.problemList(definition)).isEmpty();
             assertThat(DefinitionDepth.tooDeep(definition)).isEmpty();
         }
@@ -153,7 +182,9 @@ class DefinitionShapeTest {
         List<DefinitionShape.Finding> found = DefinitionShape.problemList(definition);
         assertThat(found).extracting(DefinitionShape.Finding::code).containsExactly("option.tooMany");
         assertThat(found.get(0).where()).isEqualTo("root > content > many");
-        assertThat(found.get(0).message()).isEqualTo("The component at root > content > many has more than 2000 inline options: put long lists in a data source.");
+        assertThat(found.get(0).message())
+                .isEqualTo(
+                        "The component at root > content > many has more than 2000 inline options: put long lists in a data source.");
     }
 
     @Test
@@ -165,26 +196,34 @@ class DefinitionShapeTest {
 
     @Test
     void aKernelCodeWithoutASentenceOfItsOwnReadsAsTheKernelsMessageAndWhere() {
-        assertThat(DefinitionShape.describe("component.id.duplicate", "root > content > a", null, "Another component already has this id."))
-            .isEqualTo("Another component already has this id. (at root > content > a)");
+        assertThat(DefinitionShape.describe(
+                        "component.id.duplicate", "root > content > a", null, "Another component already has this id."))
+                .isEqualTo("Another component already has this id. (at root > content > a)");
         assertThat(DefinitionShape.describe("future.code", "", null, null)).isEqualTo("future.code");
     }
 
     @Test
     void typesSkipJourneyReferencesAndUnknownTypesAreTheRest() {
         ObjectNode definition = BuilderFixtures.base();
-        ObjectNode page = (ObjectNode) definition.get("journey").get("journeys").get(0).get("pages").get(0);
+        ObjectNode page = (ObjectNode)
+                definition.get("journey").get("journeys").get(0).get("pages").get(0);
         ((ArrayNode) page.get("components")).addObject().put("type", "journey-field");
         ((ArrayNode) page.get("components")).addObject().put("id", "own").put("type", "own-type");
-        assertThat(DefinitionShape.types(definition)).contains("own-type", "group", "form").doesNotContain("journey-field");
-        assertThat(DefinitionShape.unknownTypes(definition, BuilderApiTest.TYPES)).containsExactly("group", "own-type");
+        assertThat(DefinitionShape.types(definition))
+                .contains("own-type", "group", "form")
+                .doesNotContain("journey-field");
+        assertThat(DefinitionShape.unknownTypes(definition, BuilderApiTest.TYPES))
+                .containsExactly("group", "own-type");
     }
 
     @Test
     void nonFiniteNumbersAreFound() {
-        assertThat(DefinitionShape.hasNonFiniteNumber(json("{\"a\":[1,{\"b\":1e999}]}"))).isTrue();
+        assertThat(DefinitionShape.hasNonFiniteNumber(json("{\"a\":[1,{\"b\":1e999}]}")))
+                .isTrue();
         assertThat(DefinitionShape.hasNonFiniteNumber(json("{\"a\":-1e999}"))).isTrue();
-        assertThat(DefinitionShape.hasNonFiniteNumber(json("{\"a\":1" + "0".repeat(400) + "}"))).as("an integer past the double range").isTrue();
+        assertThat(DefinitionShape.hasNonFiniteNumber(json("{\"a\":1" + "0".repeat(400) + "}")))
+                .as("an integer past the double range")
+                .isTrue();
         assertThat(DefinitionShape.hasNonFiniteNumber(BuilderFixtures.base())).isFalse();
     }
 }

@@ -31,8 +31,7 @@ public class SnapshotEntity {
         @Column(name = "sha256", length = 64)
         private String sha256;
 
-        protected Id() {
-        }
+        protected Id() {}
 
         public Id(String formKey, String sha256) {
             this.formKey = formKey;
@@ -68,8 +67,7 @@ public class SnapshotEntity {
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt;
 
-    protected SnapshotEntity() {
-    }
+    protected SnapshotEntity() {}
 
     public SnapshotEntity(Id id, String json, Instant recordedAt) {
         this.id = id;

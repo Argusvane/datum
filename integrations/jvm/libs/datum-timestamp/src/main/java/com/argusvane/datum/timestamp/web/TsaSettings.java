@@ -30,92 +30,361 @@ import org.slf4j.LoggerFactory;
  *                            the issuing policy is always accepted, so empty is the default
  * @param failedKeysPerHour   wrong client keys one address may present per hour before it is answered 429 ({@code datum.tsa.flood.failed-keys}; 1 to 10,000)
  */
-public record TsaSettings(boolean enabled, String path, Access access, String policy, Duration accuracy, long maxRequestBytes,
-                          int floodLimit, Duration floodWindow, Signer signer, ClientStore clientStore, List<String> clients,
-                          List<String> retiredCertificates, List<String> sessionCookies, boolean allowMemoryStores,
-                          List<String> acceptedPolicies, int failedKeysPerHour) {
+public record TsaSettings(
+        boolean enabled,
+        String path,
+        Access access,
+        String policy,
+        Duration accuracy,
+        long maxRequestBytes,
+        int floodLimit,
+        Duration floodWindow,
+        Signer signer,
+        ClientStore clientStore,
+        List<String> clients,
+        List<String> retiredCertificates,
+        List<String> sessionCookies,
+        boolean allowMemoryStores,
+        List<String> acceptedPolicies,
+        int failedKeysPerHour) {
     // Copies: one component changed, the rest kept; the canonical constructor
     // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
     // breaks whenever a component is added.
 
     /** A copy with {@code enabled} replaced and every other component kept. */
     public TsaSettings withEnabled(boolean value) {
-        return new TsaSettings(value, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                value,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code path} replaced and every other component kept. */
     public TsaSettings withPath(String value) {
-        return new TsaSettings(enabled, value, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                value,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code access} replaced and every other component kept. */
     public TsaSettings withAccess(Access value) {
-        return new TsaSettings(enabled, path, value, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                value,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code policy} replaced and every other component kept. */
     public TsaSettings withPolicy(String value) {
-        return new TsaSettings(enabled, path, access, value, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                value,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code accuracy} replaced and every other component kept. */
     public TsaSettings withAccuracy(Duration value) {
-        return new TsaSettings(enabled, path, access, policy, value, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                value,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code maxRequestBytes} replaced and every other component kept. */
     public TsaSettings withMaxRequestBytes(long value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, value, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                value,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code floodLimit} replaced and every other component kept. */
     public TsaSettings withFloodLimit(int value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, value, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                value,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code floodWindow} replaced and every other component kept. */
     public TsaSettings withFloodWindow(Duration value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, value, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                value,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code signer} replaced and every other component kept. */
     public TsaSettings withSigner(Signer value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, value, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                value,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code clientStore} replaced and every other component kept. */
     public TsaSettings withClientStore(ClientStore value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, value, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                value,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code clients} replaced and every other component kept. */
     public TsaSettings withClients(List<String> value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, value, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                value,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code retiredCertificates} replaced and every other component kept. */
     public TsaSettings withRetiredCertificates(List<String> value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, value, sessionCookies, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                value,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code sessionCookies} replaced and every other component kept. */
     public TsaSettings withSessionCookies(List<String> value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, value, allowMemoryStores, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                value,
+                allowMemoryStores,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code allowMemoryStores} replaced and every other component kept. */
     public TsaSettings withAllowMemoryStores(boolean value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, value, acceptedPolicies, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                value,
+                acceptedPolicies,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code acceptedPolicies} replaced and every other component kept. */
     public TsaSettings withAcceptedPolicies(List<String> value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, value, failedKeysPerHour);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                value,
+                failedKeysPerHour);
     }
 
     /** A copy with {@code failedKeysPerHour} replaced and every other component kept. */
     public TsaSettings withFailedKeysPerHour(int value) {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestBytes, floodLimit, floodWindow, signer, clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, value);
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestBytes,
+                floodLimit,
+                floodWindow,
+                signer,
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                value);
     }
 
     /** Wrong keys per address per hour unless the host sets its own. */
@@ -170,13 +439,17 @@ public record TsaSettings(boolean enabled, String path, Access access, String po
         access = access == null ? Access.CLIENTS : access;
         policy = policy == null || policy.isBlank() ? null : policy.strip();
         if (maxRequestBytes < 1 || maxRequestBytes > MAX_REQUEST_BYTES) {
-            throw new DatumConfigurationException("datum.tsa.max-request-size", "datum.tsa.max-request-size must be between 1B and 1MB, not " + maxRequestBytes + "B.");
+            throw new DatumConfigurationException(
+                    "datum.tsa.max-request-size",
+                    "datum.tsa.max-request-size must be between 1B and 1MB, not " + maxRequestBytes + "B.");
         }
         if (floodLimit < 0) {
-            throw new DatumConfigurationException("datum.tsa.flood.limit", "datum.tsa.flood.limit must be 0 (off) or more, not " + floodLimit + ".");
+            throw new DatumConfigurationException(
+                    "datum.tsa.flood.limit", "datum.tsa.flood.limit must be 0 (off) or more, not " + floodLimit + ".");
         }
         if (floodWindow == null || floodWindow.compareTo(Duration.ofSeconds(1)) < 0) {
-            throw new DatumConfigurationException("datum.tsa.flood.window", "datum.tsa.flood.window must be at least 1s, not " + floodWindow + ".");
+            throw new DatumConfigurationException(
+                    "datum.tsa.flood.window", "datum.tsa.flood.window must be at least 1s, not " + floodWindow + ".");
         }
         signer = signer == null ? Signer.defaults() : signer;
         clientStore = clientStore == null ? ClientStore.PROPERTIES : clientStore;
@@ -185,16 +458,32 @@ public record TsaSettings(boolean enabled, String path, Access access, String po
         sessionCookies = sessionCookies == null ? List.of() : List.copyOf(sessionCookies);
         acceptedPolicies = acceptedPolicies == null ? List.of() : List.copyOf(acceptedPolicies);
         if (failedKeysPerHour < 1 || failedKeysPerHour > MAX_FAILED_KEYS_PER_HOUR) {
-            throw new DatumConfigurationException("datum.tsa.flood.failed-keys", "datum.tsa.flood.failed-keys must be from 1 to " + MAX_FAILED_KEYS_PER_HOUR + ", not "
-                + failedKeysPerHour + ".");
+            throw new DatumConfigurationException(
+                    "datum.tsa.flood.failed-keys",
+                    "datum.tsa.flood.failed-keys must be from 1 to " + MAX_FAILED_KEYS_PER_HOUR + ", not "
+                            + failedKeysPerHour + ".");
         }
     }
 
     /** What a host that set nothing runs with: off, clients only, 16 KiB, 1000 an hour. */
     public static TsaSettings defaults() {
-        return new TsaSettings(false, DEFAULT_PATH, Access.CLIENTS, null, Duration.ofSeconds(1), 16 * 1024, 1000, Duration.ofHours(1),
-            Signer.defaults(), ClientStore.PROPERTIES, List.of(), List.of(), List.of("*"), false, List.of(),
-            DEFAULT_FAILED_KEYS_PER_HOUR);
+        return new TsaSettings(
+                false,
+                DEFAULT_PATH,
+                Access.CLIENTS,
+                null,
+                Duration.ofSeconds(1),
+                16 * 1024,
+                1000,
+                Duration.ofHours(1),
+                Signer.defaults(),
+                ClientStore.PROPERTIES,
+                List.of(),
+                List.of(),
+                List.of("*"),
+                false,
+                List.of(),
+                DEFAULT_FAILED_KEYS_PER_HOUR);
     }
 
     /** One leading slash, no trailing slash; blank (or just {@code /}) is {@code /tsa}. */
@@ -223,14 +512,19 @@ public record TsaSettings(boolean enabled, String path, Access access, String po
      */
     public void acknowledgeMemoryStore(String store, String consequence) {
         if (!allowMemoryStores) {
-            throw new DatumConfigurationException("datum.tsa", "datum.tsa has no SQL store for its " + store + ", and the in-memory one is refused because "
-                + consequence + ". Add one DataSource and run "
-                + "META-INF/datum/db/migration/<dialect>/V300__datum_timestamp.sql, define your own TsaSerialAllocator bean, or set "
-                + "datum.tsa.allow-memory-stores=true to acknowledge a single instance.",
-                "Give the application a DataSource (datum.jdbc.initialize-schema makes the tables in an embedded database; "
-                    + "V300__datum_timestamp.sql elsewhere), define your own TsaSerialAllocator bean, or set datum.tsa.allow-memory-stores=true "
-                    + "to run a single instance on memory.");
+            throw new DatumConfigurationException(
+                    "datum.tsa",
+                    "datum.tsa has no SQL store for its " + store + ", and the in-memory one is refused because "
+                            + consequence + ". Add one DataSource and run "
+                            + "META-INF/datum/db/migration/<dialect>/V300__datum_timestamp.sql, define your own TsaSerialAllocator bean, or set "
+                            + "datum.tsa.allow-memory-stores=true to acknowledge a single instance.",
+                    "Give the application a DataSource (datum.jdbc.initialize-schema makes the tables in an embedded database; "
+                            + "V300__datum_timestamp.sql elsewhere), define your own TsaSerialAllocator bean, or set datum.tsa.allow-memory-stores=true "
+                            + "to run a single instance on memory.");
         }
-        LOG.warn("datum.tsa keeps its {} in memory (datum.tsa.allow-memory-stores=true): {}. Single-instance use only.", store, consequence);
+        LOG.warn(
+                "datum.tsa keeps its {} in memory (datum.tsa.allow-memory-stores=true): {}. Single-instance use only.",
+                store,
+                consequence);
     }
 }

@@ -11,10 +11,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 /** A stand-in capability: defines a group the way a real capability module does (ordering included). */
-@AutoConfiguration(after = DatumOpenApiAutoConfiguration.class, beforeName = {
-    DatumOpenApi.SPRINGDOC_CONFIGURATION,
-    DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
-    DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE})
+@AutoConfiguration(
+        after = DatumOpenApiAutoConfiguration.class,
+        beforeName = {
+            DatumOpenApi.SPRINGDOC_CONFIGURATION,
+            DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
+            DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE
+        })
 @ConditionalOnClass(name = DatumOpenApi.GROUPED_OPEN_API)
 @ConditionalOnProperty("datum.test.docs")
 public class TestDocsAutoConfiguration {

@@ -17,8 +17,7 @@ import reactor.core.publisher.Mono;
  */
 public final class WebFluxRequestViews {
 
-    private WebFluxRequestViews() {
-    }
+    private WebFluxRequestViews() {}
 
     /** Every request header with all its values. */
     public static Map<String, List<String>> headers(ServerRequest request) {

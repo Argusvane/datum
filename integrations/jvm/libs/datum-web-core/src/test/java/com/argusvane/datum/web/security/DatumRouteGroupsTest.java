@@ -22,33 +22,61 @@ class DatumRouteGroupsTest {
 
     @Test
     void everyCatalogRouteIsGroupedAndNothingElseIs() {
-        List<String> catalog = DatumEndpointCatalog.endpoints().stream().map(Endpoint::operationId).toList();
-        assertThat(DatumRouteGroups.operationIds()).as("a route the catalog gained or lost").containsExactlyInAnyOrderElementsOf(catalog);
+        List<String> catalog = DatumEndpointCatalog.endpoints().stream()
+                .map(Endpoint::operationId)
+                .toList();
+        assertThat(DatumRouteGroups.operationIds())
+                .as("a route the catalog gained or lost")
+                .containsExactlyInAnyOrderElementsOf(catalog);
         List<String> grouped = new ArrayList<>();
-        DatumRouteGroups.all().values().forEach(routes -> routes.forEach(route -> grouped.add(route.endpoint().operationId())));
+        DatumRouteGroups.all()
+                .values()
+                .forEach(routes ->
+                        routes.forEach(route -> grouped.add(route.endpoint().operationId())));
         assertThat(grouped).containsAll(catalog);
         assertThat(DatumRouteGroups.all().keySet()).containsExactly(Group.values());
-        assertThat(DatumRouteGroups.all().values()).allSatisfy(routes -> assertThat(routes).isNotEmpty());
+        assertThat(DatumRouteGroups.all().values())
+                .allSatisfy(routes -> assertThat(routes).isNotEmpty());
     }
 
     @Test
     void onlyTheDefinitionRouteIsSplitAndItsCopiesNeverOverlap() {
-        List<Route> definition = DatumRouteGroups.all().values().stream().flatMap(List::stream)
-            .filter(route -> route.endpoint().operationId().equals("getFormDefinition")).toList();
+        List<Route> definition = DatumRouteGroups.all().values().stream()
+                .flatMap(List::stream)
+                .filter(route -> route.endpoint().operationId().equals("getFormDefinition"))
+                .toList();
         assertThat(definition).extracting(Route::group).containsExactly(Group.FORMS_READ, Group.BUILDER_READS);
-        assertThat(DatumRouteGroups.all().values().stream().flatMap(List::stream).filter(route -> route.copy() != Copy.ANY))
-            .hasSize(2);
-        List<List<String>> queries = Arrays.asList(null, List.of(), List.of("true"), List.of("true", "true"), List.of("false"),
-            List.of("true", "false"), List.of("TRUE"), List.of(""), List.of("0"));
+        assertThat(DatumRouteGroups.all().values().stream()
+                        .flatMap(List::stream)
+                        .filter(route -> route.copy() != Copy.ANY))
+                .hasSize(2);
+        List<List<String>> queries = Arrays.asList(
+                null,
+                List.of(),
+                List.of("true"),
+                List.of("true", "true"),
+                List.of("false"),
+                List.of("true", "false"),
+                List.of("TRUE"),
+                List.of(""),
+                List.of("0"));
         for (List<String> values : queries) {
-            assertThat(Copy.PUBLIC.admits(values) ^ Copy.FULL.admits(values)).as("exactly one copy for " + values).isTrue();
+            assertThat(Copy.PUBLIC.admits(values) ^ Copy.FULL.admits(values))
+                    .as("exactly one copy for " + values)
+                    .isTrue();
             assertThat(Copy.ANY.admits(values)).isTrue();
         }
         assertThat(Copy.PUBLIC.admits(null)).isTrue();
         assertThat(Copy.PUBLIC.admits(List.of("true"))).isTrue();
-        assertThat(Copy.FULL.admits(List.of("false"))).as("the author's copy is the builder's").isTrue();
-        assertThat(Copy.FULL.admits(List.of("true", "false"))).as("a mixed query is the stricter group's").isTrue();
-        assertThat(Copy.FULL.admits(List.of("TRUE"))).as("only the exact word is the public copy").isTrue();
+        assertThat(Copy.FULL.admits(List.of("false")))
+                .as("the author's copy is the builder's")
+                .isTrue();
+        assertThat(Copy.FULL.admits(List.of("true", "false")))
+                .as("a mixed query is the stricter group's")
+                .isTrue();
+        assertThat(Copy.FULL.admits(List.of("TRUE")))
+                .as("only the exact word is the public copy")
+                .isTrue();
     }
 
     @Test
@@ -60,10 +88,23 @@ class DatumRouteGroupsTest {
         assertThat(ids(Group.INSPECT)).containsExactly("inspectDefinition");
         assertThat(ids(Group.PDF)).containsExactly("renderPdf", "fillPdf", "signPdf");
         assertThat(ids(Group.PDF_VERIFY)).containsExactly("verifyPdf", "serverCertificate");
-        assertThat(ids(Group.TSA)).containsExactly("issueTimestamp", "getTimestampCertificate", "getTimestampCertificates");
+        assertThat(ids(Group.TSA))
+                .containsExactly("issueTimestamp", "getTimestampCertificate", "getTimestampCertificates");
         assertThat(ids(Group.PASSKEYS)).hasSize(6);
-        assertThat(Arrays.stream(Group.values()).map(Group::method)).contains("formsRead", "builderReads", "builderWrites", "dataSources",
-            "submissions", "validate", "dryRun", "inspect", "pdf", "pdfVerify", "passkeys", "tsa");
+        assertThat(Arrays.stream(Group.values()).map(Group::method))
+                .contains(
+                        "formsRead",
+                        "builderReads",
+                        "builderWrites",
+                        "dataSources",
+                        "submissions",
+                        "validate",
+                        "dryRun",
+                        "inspect",
+                        "pdf",
+                        "pdfVerify",
+                        "passkeys",
+                        "tsa");
     }
 
     @Test
@@ -76,12 +117,15 @@ class DatumRouteGroupsTest {
         assertThat(issue.pattern(Map.of())).isEqualTo("/tsa");
         assertThat(issue.pattern(Map.of(Base.TSA, "stamps/"))).isEqualTo("/stamps");
         assertThat(issue.methods()).containsExactly("POST");
-        assertThat(DatumRouteGroups.routes(Group.PASSKEYS).get(0).pattern(Map.of(Base.WEBAUTHN, "/keys"))).isEqualTo("/keys/challenge");
+        assertThat(DatumRouteGroups.routes(Group.PASSKEYS).get(0).pattern(Map.of(Base.WEBAUTHN, "/keys")))
+                .isEqualTo("/keys/challenge");
         assertThat(DatumRouteGroups.basePath(Base.TSA, "/")).isEqualTo("/tsa");
         assertThat(DatumRouteGroups.basePath(Base.API, "  ")).isEqualTo("/api");
     }
 
     private static List<String> ids(Group group) {
-        return DatumRouteGroups.routes(group).stream().map(route -> route.endpoint().operationId()).toList();
+        return DatumRouteGroups.routes(group).stream()
+                .map(route -> route.endpoint().operationId())
+                .toList();
     }
 }

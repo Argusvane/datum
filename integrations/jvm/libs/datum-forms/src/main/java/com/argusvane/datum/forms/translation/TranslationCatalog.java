@@ -54,12 +54,10 @@ public final class TranslationCatalog {
     private static final Pattern LOCALE = Pattern.compile("^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$");
     private static final Pattern PLAIN_SEGMENT = Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
 
-    private TranslationCatalog() {
-    }
+    private TranslationCatalog() {}
 
     /** One thing wrong with a catalog: the JSON path of the offence and a sentence that names it. */
-    public record Problem(String path, String message) {
-    }
+    public record Problem(String path, String message) {}
 
     /** Whether a string looks like a locale code (fr, fr-CA, zh-Hant). */
     public static boolean isLocale(String code) {
@@ -187,8 +185,10 @@ public final class TranslationCatalog {
     public static List<Problem> problems(JsonNode catalog) {
         List<Problem> problems = new ArrayList<>();
         if (catalog == null || !catalog.isObject()) {
-            problems.add(new Problem("$", "A catalog is an object of locale codes, each an object of kinds ("
-                + String.join(", ", KINDS) + ")."));
+            problems.add(new Problem(
+                    "$",
+                    "A catalog is an object of locale codes, each an object of kinds (" + String.join(", ", KINDS)
+                            + ")."));
             return problems;
         }
         if (catalog.size() > MAX_LOCALES) {
@@ -203,7 +203,8 @@ public final class TranslationCatalog {
             if (!isLocale(locale.getKey())) {
                 problems.add(new Problem(path, path + " is not a locale code."));
             } else if (!locale.getValue().isObject()) {
-                problems.add(new Problem(path, path + " must be an object of kinds (" + String.join(", ", KINDS) + ")."));
+                problems.add(
+                        new Problem(path, path + " must be an object of kinds (" + String.join(", ", KINDS) + ")."));
             } else {
                 localeProblems(locale.getValue(), path, leaves, problems);
             }
@@ -221,7 +222,8 @@ public final class TranslationCatalog {
             }
             String kindPath = join(path, kind.getKey());
             if (!KINDS.contains(kind.getKey())) {
-                problems.add(new Problem(kindPath, kindPath + " is not a kind; the kinds are " + String.join(", ", KINDS) + "."));
+                problems.add(new Problem(
+                        kindPath, kindPath + " is not a kind; the kinds are " + String.join(", ", KINDS) + "."));
             } else if (!kind.getValue().isObject()) {
                 problems.add(new Problem(kindPath, kindPath + " must be an object."));
             } else if (kind.getKey().equals("form")) {
@@ -235,9 +237,12 @@ public final class TranslationCatalog {
                     if (!isSafeSegment(owner.getKey())) {
                         problems.add(new Problem(ownerPath, ownerPath + " is not a usable key."));
                     } else if (owner.getKey().length() > MAX_KEY_LENGTH) {
-                        problems.add(new Problem(ownerPath, "A key may be at most " + MAX_KEY_LENGTH + " characters: " + ownerPath + "."));
+                        problems.add(new Problem(
+                                ownerPath,
+                                "A key may be at most " + MAX_KEY_LENGTH + " characters: " + ownerPath + "."));
                     } else if (!owner.getValue().isObject()) {
-                        problems.add(new Problem(ownerPath, ownerPath + " must be an object of the owner's properties."));
+                        problems.add(
+                                new Problem(ownerPath, ownerPath + " must be an object of the owner's properties."));
                     } else {
                         treeProblems(owner.getValue(), ownerPath, 0, leaves, problems);
                     }
@@ -257,7 +262,8 @@ public final class TranslationCatalog {
                 continue;
             }
             if (entry.getKey().length() > MAX_KEY_LENGTH) {
-                problems.add(new Problem(here, "A key may be at most " + MAX_KEY_LENGTH + " characters: " + here + "."));
+                problems.add(
+                        new Problem(here, "A key may be at most " + MAX_KEY_LENGTH + " characters: " + here + "."));
                 continue;
             }
             JsonNode value = entry.getValue();
@@ -281,7 +287,9 @@ public final class TranslationCatalog {
     /** {@code parent} extended by a segment in JSON path notation: dotted when plain, bracketed (and clipped) otherwise. */
     static String join(String parent, String segment) {
         String shown = segment.length() > 40 ? segment.substring(0, 40) + "..." : segment;
-        return PLAIN_SEGMENT.matcher(shown).matches() ? parent + "." + shown : parent + "['" + shown.replace("'", "\\'") + "']";
+        return PLAIN_SEGMENT.matcher(shown).matches()
+                ? parent + "." + shown
+                : parent + "['" + shown.replace("'", "\\'") + "']";
     }
 
     /** The catalog without some locales. */

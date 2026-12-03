@@ -16,5 +16,4 @@ import java.time.Instant;
  * @param imprintAlgorithm {@code sha256}, {@code sha384} or {@code sha512}
  * @param client the client that asked ({@code TsaClient#id()}), or {@code null} for an open request
  */
-public record TimestampIssuedEvent(long serial, Instant genTime, String imprintAlgorithm, String client) {
-}
+public record TimestampIssuedEvent(long serial, Instant genTime, String imprintAlgorithm, String client) {}

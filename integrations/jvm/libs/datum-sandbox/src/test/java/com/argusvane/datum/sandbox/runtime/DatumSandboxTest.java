@@ -5,19 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.sandbox.runtime.EngineBytecodeException;
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.sandbox.wasi.EngineSelectionException;
-import com.argusvane.datum.sandbox.protocol.ProgramRunner;
+import com.argusvane.datum.sandbox.events.SandboxReadyEvent;
+import com.argusvane.datum.sandbox.events.SandboxRunInterruptedEvent;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunLog;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
+import com.argusvane.datum.sandbox.wasi.EngineSelectionException;
 import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.wasi.Termination;
-import com.argusvane.datum.sandbox.events.SandboxReadyEvent;
-import com.argusvane.datum.sandbox.events.SandboxRunInterruptedEvent;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -49,8 +48,15 @@ class DatumSandboxTest {
     }
 
     private DatumSandbox runtime(boolean failFast, int warmUps, ProgramLimits limits, Duration grace) {
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(limits).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", failFast, warmUps, grace, 1, Duration.ZERO)).events(events::add).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(limits)
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", failFast, warmUps, grace, 1, Duration.ZERO))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         return runtime;
     }
 
@@ -59,8 +65,9 @@ class DatumSandboxTest {
     }
 
     private static ObjectNode context() {
-        return TestRuntime.json("{\"formId\":\"contact\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},\"children\":{\"content\":[]}},"
-            + "\"values\":{},\"locale\":\"en\"}");
+        return TestRuntime.json(
+                "{\"formId\":\"contact\",\"form\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},\"children\":{\"content\":[]}},"
+                        + "\"values\":{},\"locale\":\"en\"}");
     }
 
     @Test
@@ -74,8 +81,13 @@ class DatumSandboxTest {
         SandboxStatus status = started.status();
         assertThat(status.state()).isEqualTo(SandboxStatus.State.UP);
         assertThat(status.isUp()).isTrue();
-        assertThat(status.details()).containsEntry("sandboxAbi", "1.0.0").containsEntry("pdfAbi", "1.0.0").containsEntry("engineMode", "jffi")
-            .containsEntry("engine", TestRuntime.class.getName()).containsEntry("engineRelease", "test").containsEntry("pdfCapable", true);
+        assertThat(status.details())
+                .containsEntry("sandboxAbi", "1.0.0")
+                .containsEntry("pdfAbi", "1.0.0")
+                .containsEntry("engineMode", "jffi")
+                .containsEntry("engine", TestRuntime.class.getName())
+                .containsEntry("engineRelease", "test")
+                .containsEntry("pdfCapable", true);
         assertThat(events).singleElement().isInstanceOfSatisfying(SandboxReadyEvent.class, ready -> {
             assertThat(ready.engine().id()).isEqualTo(TestRuntime.class.getName());
             assertThat(ready.engine().mode()).isEqualTo("jffi");
@@ -90,8 +102,10 @@ class DatumSandboxTest {
     void aFailedProbeWithFailFastRefusesTheContextStart() {
         engine.sandboxProbeFails = true;
         DatumSandbox refusing = runtime(true);
-        assertThatThrownBy(refusing::start).isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("abi_mismatch").hasMessageContaining("datum.runtime.fail-fast=false");
+        assertThatThrownBy(refusing::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("abi_mismatch")
+                .hasMessageContaining("datum.runtime.fail-fast=false");
         assertThat(refusing.isRunning()).isFalse();
         assertThat(refusing.status().state()).isEqualTo(SandboxStatus.State.DOWN);
         assertThat(events).isEmpty();
@@ -108,8 +122,10 @@ class DatumSandboxTest {
         assertThat(status.isUp()).isFalse();
         assertThat(status.reason()).contains("abi_mismatch");
         assertThat(down.sandboxOrNull()).isNull();
-        assertThatThrownBy(down::sandbox).isInstanceOf(ProgramUnavailableException.class)
-            .satisfies(e -> assertThat(((ProgramUnavailableException) e).httpStatus()).isEqualTo(503));
+        assertThatThrownBy(down::sandbox)
+                .isInstanceOf(ProgramUnavailableException.class)
+                .satisfies(e -> assertThat(((ProgramUnavailableException) e).httpStatus())
+                        .isEqualTo(503));
         assertThatThrownBy(down::pdfProgram).isInstanceOf(ProgramUnavailableException.class);
 
         engine.sandboxProbeFails = false;
@@ -122,44 +138,80 @@ class DatumSandboxTest {
     @Test
     void aWarmUpWithTheWrongVerdictIsAFailedStart() {
         engine.smokeWrong = true;
-        assertThatThrownBy(runtime(true)::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("Warm-up run 1");
+        assertThatThrownBy(runtime(true)::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Warm-up run 1");
     }
 
     @Test
     void aStalePdfProgramFailsLikeTheSandboxButABytecodeRuntimeOnlyLosesThePdfPath() {
         engine.pdfProbeFails = true;
-        assertThatThrownBy(runtime(true)::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("PDF program");
+        assertThatThrownBy(runtime(true)::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("PDF program");
 
         TestRuntime bytecode = new TestRuntime();
         bytecode.mode = "bytecode";
         bytecode.pdfProbeFails = true;
         // On bytecode by intent: the allowance is set, so the runtime starts.
-        runtime = DatumSandbox.builder().runtime(bytecode).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO, SandboxSettings.DEFAULT_STARTUP_BUDGET, true))
-            .events(events::add).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(bytecode)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of(
+                        "endive",
+                        true,
+                        0,
+                        Duration.ofSeconds(1),
+                        1,
+                        Duration.ZERO,
+                        SandboxSettings.DEFAULT_STARTUP_BUDGET,
+                        true))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         assertThat(runtime.status().state()).isEqualTo(SandboxStatus.State.UP);
         assertThat(runtime.status().pdfUnavailable()).contains("bytecode");
         // A fixed sentence: the engine's free-text notes (a passed-over runner's exception text, which can name a file
         // path) stay in engineNotes, which the actuator read strips.
         assertThat(runtime.status().pdfUnavailable())
-            .isEqualTo("The " + TestRuntime.class.getName() + " engine cannot run the PDF program here (mode bytecode).")
-            .doesNotContain(bytecode.engineInfo().notes());
+                .isEqualTo("The " + TestRuntime.class.getName()
+                        + " engine cannot run the PDF program here (mode bytecode).")
+                .doesNotContain(bytecode.engineInfo().notes());
         assertThat(bytecode.pdfProbes()).isZero();
-        assertThatThrownBy(runtime::pdfProgram).isInstanceOf(ProgramUnavailableException.class).hasMessageContaining("bytecode");
+        assertThatThrownBy(runtime::pdfProgram)
+                .isInstanceOf(ProgramUnavailableException.class)
+                .hasMessageContaining("bytecode");
         assertThat(runtime.sandbox()).isNotNull();
     }
 
     // ---- the bytecode allowance (datum.runtime.allow-bytecode, default false)
 
     private DatumSandbox runtime(TestRuntime delegate, SandboxSettings settings) {
-        runtime = DatumSandbox.builder().runtime(delegate).store(Programs.packaged().store()).limits(ProgramLimits.defaults())
-            .hostOptions(HostOptions.defaults()).settings(settings).events(events::add).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(delegate)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(settings)
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         return runtime;
     }
 
     private static SandboxSettings settingsAllowingBytecode(boolean allowed) {
-        return TestSettings.of("endive", true, 2, Duration.ofSeconds(1), 1, Duration.ZERO, SandboxSettings.DEFAULT_STARTUP_BUDGET, allowed);
+        return TestSettings.of(
+                "endive",
+                true,
+                2,
+                Duration.ofSeconds(1),
+                1,
+                Duration.ZERO,
+                SandboxSettings.DEFAULT_STARTUP_BUDGET,
+                allowed);
     }
 
     private static SandboxSettings settings(boolean failFast) {
@@ -169,8 +221,10 @@ class DatumSandboxTest {
     @Test
     void theAllowanceIsOffByDefault() {
         assertThat(settings(true).engine().allowBytecode()).isFalse();
-        assertThat(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO, Duration.ofSeconds(30)).engine().allowBytecode())
-            .isFalse();
+        assertThat(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO, Duration.ofSeconds(30))
+                        .engine()
+                        .allowBytecode())
+                .isFalse();
         assertThat(DatumSandbox.ALLOW_BYTECODE).isEqualTo("datum.runtime.allow-bytecode");
     }
 
@@ -185,28 +239,48 @@ class DatumSandboxTest {
             TestRuntime bytecode = new TestRuntime();
             bytecode.mode = EngineInfo.BYTECODE;
             DatumSandbox refusing = runtime(bytecode, settings(failFast));
-            assertThatThrownBy(refusing::start).as("fail-fast " + failFast).isInstanceOfSatisfying(EngineBytecodeException.class, e -> {
-                assertThat(e.property()).isEqualTo("datum.runtime.allow-bytecode");
-                assertThat(e.engine().mode()).isEqualTo(EngineInfo.BYTECODE);
-                assertThat(e.getMessage()).contains("datum.runtime.allow-bytecode is false").contains(bytecode.engineInfo().notes());
-                assertThat(e.action()).contains("native code").contains("datum.runtime.allow-bytecode=true");
-            });
+            assertThatThrownBy(refusing::start)
+                    .as("fail-fast " + failFast)
+                    .isInstanceOfSatisfying(EngineBytecodeException.class, e -> {
+                        assertThat(e.property()).isEqualTo("datum.runtime.allow-bytecode");
+                        assertThat(e.engine().mode()).isEqualTo(EngineInfo.BYTECODE);
+                        assertThat(e.getMessage())
+                                .contains("datum.runtime.allow-bytecode is false")
+                                .contains(bytecode.engineInfo().notes());
+                        assertThat(e.action()).contains("native code").contains("datum.runtime.allow-bytecode=true");
+                    });
             assertThat(refusing.isRunning()).isFalse();
-            assertThat(bytecode.sandboxProbes()).as("nothing is proved on a refused engine").isZero();
+            assertThat(bytecode.sandboxProbes())
+                    .as("nothing is proved on a refused engine")
+                    .isZero();
             assertThat(bytecode.smokes()).isZero();
             SandboxStatus status = refusing.status();
             assertThat(status.state()).isEqualTo(SandboxStatus.State.DOWN);
             assertThat(status.isUp()).isFalse();
-            // A fixed sentence: the engine's notes (which can name a native library's path) stay out of what a read answers.
-            assertThat(status.reason()).isEqualTo("The " + TestRuntime.class.getName()
-                + " engine runs the programs as JVM bytecode here, and datum.runtime.allow-bytecode is false.")
-                .doesNotContain(bytecode.engineInfo().notes());
+            // A fixed sentence: the engine's notes (which can name a native library's path) stay out of what a read
+            // answers.
+            assertThat(status.reason())
+                    .isEqualTo(
+                            "The " + TestRuntime.class.getName()
+                                    + " engine runs the programs as JVM bytecode here, and datum.runtime.allow-bytecode is false.")
+                    .doesNotContain(bytecode.engineInfo().notes());
             assertThat(refusing.sandboxOrNull()).isNull();
-            assertThatThrownBy(refusing::sandbox).isInstanceOf(ProgramUnavailableException.class).hasMessageContaining("allow-bytecode");
+            assertThatThrownBy(refusing::sandbox)
+                    .isInstanceOf(ProgramUnavailableException.class)
+                    .hasMessageContaining("allow-bytecode");
             assertThatThrownBy(refusing::pdfProgram).isInstanceOf(ProgramUnavailableException.class);
-            assertThat(refusing.runtime().run(Programs.packaged().store().load().sandbox(), "print(1);", List.of("qjs"), new byte[0],
-                new com.argusvane.datum.sandbox.wasi.Budget(5, 32L << 20, 1024, 1024)).termination()).isEqualTo(Termination.INTERRUPTED);
-            assertThat(refusing.recheck().state()).as("a recheck cannot bring it up").isEqualTo(SandboxStatus.State.DOWN);
+            assertThat(refusing.runtime()
+                            .run(
+                                    Programs.packaged().store().load().sandbox(),
+                                    "print(1);",
+                                    List.of("qjs"),
+                                    new byte[0],
+                                    new com.argusvane.datum.sandbox.wasi.Budget(5, 32L << 20, 1024, 1024))
+                            .termination())
+                    .isEqualTo(Termination.INTERRUPTED);
+            assertThat(refusing.recheck().state())
+                    .as("a recheck cannot bring it up")
+                    .isEqualTo(SandboxStatus.State.DOWN);
             assertThatThrownBy(refusing::start).as("nor a second start").isInstanceOf(EngineBytecodeException.class);
             assertThat(bytecode.sandboxProbes()).isZero();
             assertThat(events).isEmpty();
@@ -224,8 +298,11 @@ class DatumSandboxTest {
             bytecode.mode = spelling;
             DatumSandbox refusing = runtime(bytecode, settings(true));
             assertThat(refusing.engineInfo().mode()).as("[" + spelling + "]").isEqualTo(EngineInfo.BYTECODE);
-            assertThatThrownBy(refusing::start).as("[" + spelling + "]").isInstanceOfSatisfying(EngineBytecodeException.class,
-                e -> assertThat(e.engine().mode()).isEqualTo(EngineInfo.BYTECODE));
+            assertThatThrownBy(refusing::start)
+                    .as("[" + spelling + "]")
+                    .isInstanceOfSatisfying(
+                            EngineBytecodeException.class,
+                            e -> assertThat(e.engine().mode()).isEqualTo(EngineInfo.BYTECODE));
             assertThat(refusing.isRunning()).isFalse();
             assertThat(bytecode.sandboxProbes()).isZero();
             assertThat(refusing.status().state()).isEqualTo(SandboxStatus.State.DOWN);
@@ -250,7 +327,9 @@ class DatumSandboxTest {
         java.lang.reflect.Field field = DatumSandbox.class.getDeclaredField("pool");
         field.setAccessible(true);
         java.util.concurrent.ThreadPoolExecutor pool = (java.util.concurrent.ThreadPoolExecutor) field.get(refusing);
-        assertThat(pool.isShutdown()).as("the refused runtime's pool is shut down").isTrue();
+        assertThat(pool.isShutdown())
+                .as("the refused runtime's pool is shut down")
+                .isTrue();
         assertThat(pool.getPoolSize()).isZero();
         assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
         List<Thread> after = poolThreads();
@@ -296,9 +375,15 @@ class DatumSandboxTest {
             started.stop();
         }
         // A runtime that reports no mode (unknown) is not on bytecode as far as anyone can tell, and starts.
-        DatumSandbox unknown = DatumSandbox.builder().runtime(new UnreportedRuntime(engine)).store(Programs.packaged().store())
-            .limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings(true)).events(events::add)
-            .runLog(RunLog.slf4j()).build();
+        DatumSandbox unknown = DatumSandbox.builder()
+                .runtime(new UnreportedRuntime(engine))
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(settings(true))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime = unknown;
         unknown.start();
         assertThat(unknown.engineInfo().mode()).isEqualTo(EngineInfo.UNKNOWN);
@@ -322,14 +407,26 @@ class DatumSandboxTest {
 
     @Test
     void withoutAGuestRuntimeTheStartNamesTheFix() {
-        runtime = DatumSandbox.builder().withoutRuntime().store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(events::add).runLog(RunLog.slf4j()).build();
-        assertThatThrownBy(runtime::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("datum-sandbox-endive");
+        runtime = DatumSandbox.builder()
+                .withoutRuntime()
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
+        assertThatThrownBy(runtime::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("datum-sandbox-endive");
     }
 
     @Test
     void aValidationIsBusyOnceEverySlotIsTakenForTheWait() throws Exception {
-        ProgramLimits one = ProgramLimits.builder().validationConcurrency(1).validationWait(0).build();
+        ProgramLimits one = ProgramLimits.builder()
+                .validationConcurrency(1)
+                .validationWait(0)
+                .build();
         DatumSandbox busy = runtime(true, 0, one, Duration.ofSeconds(1));
         busy.start();
         engine.hold = new CountDownLatch(1);
@@ -339,11 +436,11 @@ class DatumSandboxTest {
         assertThat(busy.status().validationSlotsFree()).isZero();
         assertThat(busy.status().inFlight()).isEqualTo(1);
         assertThatThrownBy(() -> busy.sandbox().validate(context(), List.of(), false))
-            .isInstanceOf(SandboxException.class)
-            .satisfies(e -> {
-                assertThat(((SandboxException) e).reason()).isEqualTo(SandboxException.Reason.BUSY);
-                assertThat(((SandboxException) e).code()).isEqualTo("server.busy");
-            });
+                .isInstanceOf(SandboxException.class)
+                .satisfies(e -> {
+                    assertThat(((SandboxException) e).reason()).isEqualTo(SandboxException.Reason.BUSY);
+                    assertThat(((SandboxException) e).code()).isEqualTo("server.busy");
+                });
         engine.hold.countDown();
         first.get(5, TimeUnit.SECONDS);
         assertThat(busy.status().validationSlotsFree()).isEqualTo(1);
@@ -369,18 +466,25 @@ class DatumSandboxTest {
         assertThat(stopping.status().state()).isEqualTo(SandboxStatus.State.STOPPED);
 
         assertThatThrownBy(() -> hanging.get(5, TimeUnit.SECONDS))
-            .hasCauseInstanceOf(SandboxException.class)
-            .satisfies(e -> {
-                SandboxException cause = (SandboxException) e.getCause();
-                assertThat(cause.reason()).isEqualTo(SandboxException.Reason.INTERRUPTED);
-                assertThat(cause.httpStatus()).isEqualTo(503);
-            });
+                .hasCauseInstanceOf(SandboxException.class)
+                .satisfies(e -> {
+                    SandboxException cause = (SandboxException) e.getCause();
+                    assertThat(cause.reason()).isEqualTo(SandboxException.Reason.INTERRUPTED);
+                    assertThat(cause.httpStatus()).isEqualTo(503);
+                });
         // A stopped runtime answers 503, whether asked for its service or (holding one) for a run.
         assertThatThrownBy(stopping::sandbox).isInstanceOf(ProgramUnavailableException.class);
         engine.hold = null;
-        assertThat(stopping.runtime().run(com.argusvane.datum.sandbox.protocol.Program.of(
-            com.argusvane.datum.sandbox.protocol.Program.Kind.SANDBOX, new byte[] {1}), "", List.of("qjs"), new byte[0],
-            ProgramLimits.defaults().validationBudget()).termination()).isEqualTo(Termination.INTERRUPTED);
+        assertThat(stopping.runtime()
+                        .run(
+                                com.argusvane.datum.sandbox.protocol.Program.of(
+                                        com.argusvane.datum.sandbox.protocol.Program.Kind.SANDBOX, new byte[] {1}),
+                                "",
+                                List.of("qjs"),
+                                new byte[0],
+                                ProgramLimits.defaults().validationBudget())
+                        .termination())
+                .isEqualTo(Termination.INTERRUPTED);
     }
 
     @Test
@@ -388,23 +492,34 @@ class DatumSandboxTest {
         DatumSandbox started = runtime(true, 0, ProgramLimits.defaults(), Duration.ofSeconds(1));
         started.start();
         engine.terminate = Termination.BUDGET;
-        assertThatThrownBy(() -> started.sandbox().validate(context(), List.of(), false)).isInstanceOf(SandboxException.class);
-        assertThat(events).filteredOn(SandboxRunInterruptedEvent.class::isInstance).singleElement()
-            .isInstanceOfSatisfying(SandboxRunInterruptedEvent.class, event -> {
-                assertThat(event.program()).isEqualTo("sandbox");
-                assertThat(event.reason()).isEqualTo("budget");
-            });
+        assertThatThrownBy(() -> started.sandbox().validate(context(), List.of(), false))
+                .isInstanceOf(SandboxException.class);
+        assertThat(events)
+                .filteredOn(SandboxRunInterruptedEvent.class::isInstance)
+                .singleElement()
+                .isInstanceOfSatisfying(SandboxRunInterruptedEvent.class, event -> {
+                    assertThat(event.program()).isEqualTo("sandbox");
+                    assertThat(event.reason()).isEqualTo("budget");
+                });
     }
 
     @Test
     void aReadyListenerThatThrowsLeavesTheRuntimeUp() {
-        // Through the host's default (guarded) publisher listeners are logged and never change the answer: a failing metrics
+        // Through the host's default (guarded) publisher listeners are logged and never change the answer: a failing
+        // metrics
         // push must not fail the start.
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(DatumEventPublisher.guarded(event -> {
-                events.add(event);
-                throw new IllegalStateException("metrics push failed");
-            })).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(DatumEventPublisher.guarded(event -> {
+                    events.add(event);
+                    throw new IllegalStateException("metrics push failed");
+                }))
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         assertThat(runtime.isRunning()).isTrue();
         assertThat(runtime.status().state()).isEqualTo(SandboxStatus.State.UP);
@@ -419,19 +534,29 @@ class DatumSandboxTest {
      */
     @Test
     void aListenerThatFailsWithAnErrorLeavesTheRuntimeUpAndTheRunsAnswer() {
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(DatumEventPublisher.guarded(event -> {
-                events.add(event);
-                if (event instanceof SandboxReadyEvent) {
-                    throw new AssertionError("a listener's invariant");
-                }
-                throw new NoClassDefFoundError("a listener built against another version");
-            })).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(DatumEventPublisher.guarded(event -> {
+                    events.add(event);
+                    if (event instanceof SandboxReadyEvent) {
+                        throw new AssertionError("a listener's invariant");
+                    }
+                    throw new NoClassDefFoundError("a listener built against another version");
+                }))
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         assertThat(runtime.status().state()).isEqualTo(SandboxStatus.State.UP);
         engine.terminate = Termination.BUDGET;
-        assertThatThrownBy(() -> runtime.sandbox().validate(context(), List.of(), false)).isInstanceOf(SandboxException.class);
-        assertThat(events).filteredOn(SandboxRunInterruptedEvent.class::isInstance).hasSize(1);
+        assertThatThrownBy(() -> runtime.sandbox().validate(context(), List.of(), false))
+                .isInstanceOf(SandboxException.class);
+        assertThat(events)
+                .filteredOn(SandboxRunInterruptedEvent.class::isInstance)
+                .hasSize(1);
     }
 
     /**
@@ -444,11 +569,27 @@ class DatumSandboxTest {
         DatumEventPublisher outbox = event -> {
             throw new IllegalStateException("outbox down");
         };
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(outbox).runLog(RunLog.slf4j()).build();
-        assertThatThrownBy(runtime::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("outbox down");
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", false, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(outbox).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(outbox)
+                .runLog(RunLog.slf4j())
+                .build();
+        assertThatThrownBy(runtime::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("outbox down");
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", false, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(outbox)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         assertThat(runtime.status().state()).isEqualTo(SandboxStatus.State.DOWN);
         assertThat(runtime.status().reason()).contains("outbox down");
@@ -457,12 +598,13 @@ class DatumSandboxTest {
     @Test
     void aRunThatOutlivesItsCancelCountsAsStuckAndEnoughStuckRunsRefuseNewOnes() throws Exception {
         com.argusvane.datum.sandbox.protocol.Program stubbornProgram = com.argusvane.datum.sandbox.protocol.Program.of(
-            com.argusvane.datum.sandbox.protocol.Program.Kind.SANDBOX, new byte[] {9});
+                com.argusvane.datum.sandbox.protocol.Program.Kind.SANDBOX, new byte[] {9});
         CountDownLatch release = new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicBoolean honour = new java.util.concurrent.atomic.AtomicBoolean();
         // A runtime that does not enforce its budget and ignores the interrupt of a cancel.
         com.argusvane.datum.sandbox.wasi.GuestRuntime stubborn = run -> {
-            // The stubborn program is the one whose bytes are {9} (a guest run carries the program's bytes, not the Program).
+            // The stubborn program is the one whose bytes are {9} (a guest run carries the program's bytes, not the
+            // Program).
             if (!java.util.Arrays.equals(run.file(stubbornProgram.kind().fileName()), stubbornProgram.bytes())) {
                 return engine.run(run);
             }
@@ -472,23 +614,33 @@ class DatumSandboxTest {
                     return com.argusvane.datum.sandbox.wasi.RunOutput.exited(0, new byte[0], null);
                 } catch (InterruptedException e) {
                     if (honour.get()) {
-                        return new com.argusvane.datum.sandbox.wasi.RunOutput(Termination.INTERRUPTED, -1, null, null, null);
+                        return new com.argusvane.datum.sandbox.wasi.RunOutput(
+                                Termination.INTERRUPTED, -1, null, null, null);
                     }
                 }
             }
         };
         // One validation slot and one PDF slot: two stuck runs reach the limit.
-        runtime = DatumSandbox.builder().runtime(stubborn).store(Programs.packaged().store()).limits(ProgramLimits.builder().validationConcurrency(1).build())
-            .hostOptions(HostOptions.defaults()).settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(events::add)
-            .runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(stubborn)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.builder().validationConcurrency(1).build())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         runtime.timeouts(Duration.ofMillis(100), Duration.ofMillis(200));
-        com.argusvane.datum.sandbox.wasi.Budget budget = ProgramLimits.builder().validationSeconds(1).build().validationBudget();
+        com.argusvane.datum.sandbox.wasi.Budget budget =
+                ProgramLimits.builder().validationSeconds(1).build().validationBudget();
 
         // One that ends when cancelled is not stuck; it passed its budget all the same.
         honour.set(true);
-        assertThat(runtime.runtime().run(stubbornProgram, "", List.of("qjs"), new byte[0], budget).termination())
-            .isEqualTo(Termination.BUDGET);
+        assertThat(runtime.runtime()
+                        .run(stubbornProgram, "", List.of("qjs"), new byte[0], budget)
+                        .termination())
+                .isEqualTo(Termination.BUDGET);
         assertThat(runtime.stuckRuns()).isZero();
 
         // Ones that go on after the cancel and its wait are counted (each its own caller's STUCK, a budget answer);
@@ -496,14 +648,18 @@ class DatumSandboxTest {
         honour.set(false);
         for (int i = 1; i <= 2; i++) {
             long started = System.nanoTime();
-            assertThat(runtime.runtime().run(stubbornProgram, "", List.of("qjs"), new byte[0], budget).termination())
-                .isEqualTo(Termination.STUCK);
-            assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isGreaterThanOrEqualTo(1250);
+            assertThat(runtime.runtime()
+                            .run(stubbornProgram, "", List.of("qjs"), new byte[0], budget)
+                            .termination())
+                    .isEqualTo(Termination.STUCK);
+            assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                    .isGreaterThanOrEqualTo(1250);
             assertThat(runtime.stuckRuns()).isEqualTo(i);
         }
         assertThatThrownBy(() -> runtime.runtime().run(stubbornProgram, "", List.of("qjs"), new byte[0], budget))
-            .isInstanceOf(com.argusvane.datum.core.ProgramUnavailableException.class)
-            .satisfies(e -> assertThat(((com.argusvane.datum.core.DatumException) e).code()).isEqualTo("server.unavailable"));
+                .isInstanceOf(com.argusvane.datum.core.ProgramUnavailableException.class)
+                .satisfies(e -> assertThat(((com.argusvane.datum.core.DatumException) e).code())
+                        .isEqualTo("server.unavailable"));
         assertThat(runtime.status().details()).containsEntry("stuckRuns", 2);
 
         // Once the guests end, runs start again.
@@ -513,8 +669,10 @@ class DatumSandboxTest {
             Thread.sleep(10);
         }
         assertThat(runtime.stuckRuns()).isZero();
-        assertThat(runtime.runtime().run(stubbornProgram, "", List.of("qjs"), new byte[0], budget).termination())
-            .isEqualTo(Termination.EXITED);
+        assertThat(runtime.runtime()
+                        .run(stubbornProgram, "", List.of("qjs"), new byte[0], budget)
+                        .termination())
+                .isEqualTo(Termination.EXITED);
     }
 
     /**
@@ -557,10 +715,18 @@ class DatumSandboxTest {
 
     /** One validation slot (and one PDF slot), a 1 s validation budget, and a backstop and stop wait tests can sit through. */
     private DatumSandbox stallingRuntime(Stalling stalling) {
-        runtime = DatumSandbox.builder().runtime(stalling).store(Programs.packaged().store())
-            .limits(ProgramLimits.builder().validationConcurrency(1).validationSeconds(1).build()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(events::add)
-            .runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(stalling)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.builder()
+                        .validationConcurrency(1)
+                        .validationSeconds(1)
+                        .build())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         runtime.timeouts(Duration.ofMillis(100), Duration.ofMillis(200));
         return runtime;
@@ -582,22 +748,29 @@ class DatumSandboxTest {
         try {
             for (int i = 1; i <= 2; i++) {
                 assertThatThrownBy(() -> stuckOne.sandbox().validate(context(), List.of(), false))
-                    .isInstanceOfSatisfying(SandboxException.class, e -> {
-                        assertThat(e.reason()).isEqualTo(SandboxException.Reason.BUDGET);
-                        assertThat(e.code()).isEqualTo("wasm.execution_error");
-                        assertThat(e.httpStatus()).isEqualTo(503);
-                        assertThat(e.guestStopped()).as("the host's backstop, not the definition's cost").isFalse();
-                        assertThat(e.getMessage()).contains("1 s budget").contains("did not stop").doesNotContain("unavailable");
-                    });
+                        .isInstanceOfSatisfying(SandboxException.class, e -> {
+                            assertThat(e.reason()).isEqualTo(SandboxException.Reason.BUDGET);
+                            assertThat(e.code()).isEqualTo("wasm.execution_error");
+                            assertThat(e.httpStatus()).isEqualTo(503);
+                            assertThat(e.guestStopped())
+                                    .as("the host's backstop, not the definition's cost")
+                                    .isFalse();
+                            assertThat(e.getMessage())
+                                    .contains("1 s budget")
+                                    .contains("did not stop")
+                                    .doesNotContain("unavailable");
+                        });
                 assertThat(stuckOne.stuckRuns()).isEqualTo(i);
             }
-            assertThat(outcomes).as("metrics and logs tell it from an ordinary budget stop").containsExactly("stuck", "stuck");
+            assertThat(outcomes)
+                    .as("metrics and logs tell it from an ordinary budget stop")
+                    .containsExactly("stuck", "stuck");
             // One validation slot and one PDF slot: two stuck runs are the limit, and a new run is the runtime's fault.
             assertThatThrownBy(() -> stuckOne.sandbox().validate(context(), List.of(), false))
-                .isInstanceOfSatisfying(ProgramUnavailableException.class, e -> {
-                    assertThat(e.code()).isEqualTo("server.unavailable");
-                    assertThat(e.httpStatus()).isEqualTo(503);
-                });
+                    .isInstanceOfSatisfying(ProgramUnavailableException.class, e -> {
+                        assertThat(e.code()).isEqualTo("server.unavailable");
+                        assertThat(e.httpStatus()).isEqualTo(503);
+                    });
             assertThat(stuckOne.status().details()).containsEntry("stuckRuns", 2);
         } finally {
             stalling.stall = null;
@@ -623,12 +796,12 @@ class DatumSandboxTest {
         stalling.stall = release;
         try {
             assertThatThrownBy(() -> backstopped.sandbox().validate(context(), List.of(), false))
-                .isInstanceOfSatisfying(SandboxException.class, e -> {
-                    assertThat(e.reason()).isEqualTo(SandboxException.Reason.BUDGET);
-                    assertThat(e.code()).isEqualTo("wasm.execution_error");
-                    assertThat(e.guestStopped()).isFalse();
-                    assertThat(e.getMessage()).contains("1 s budget").doesNotContain("did not stop");
-                });
+                    .isInstanceOfSatisfying(SandboxException.class, e -> {
+                        assertThat(e.reason()).isEqualTo(SandboxException.Reason.BUDGET);
+                        assertThat(e.code()).isEqualTo("wasm.execution_error");
+                        assertThat(e.guestStopped()).isFalse();
+                        assertThat(e.getMessage()).contains("1 s budget").doesNotContain("did not stop");
+                    });
         } finally {
             stalling.stall = null;
             release.countDown();
@@ -644,7 +817,8 @@ class DatumSandboxTest {
         started.start();
         engine.hold = new CountDownLatch(1);
         engine.holding = new CountDownLatch(1);
-        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+                new java.util.concurrent.atomic.AtomicReference<>();
         Thread caller = new Thread(() -> {
             try {
                 started.sandbox().validate(context(), List.of(), false);
@@ -690,8 +864,15 @@ class DatumSandboxTest {
                 return new java.io.ByteArrayInputStream(current[0]);
             }
         };
-        runtime = DatumSandbox.builder().runtime(engine).store(new ProgramStore(programs.lookup(), override, null)).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(events::add).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(new ProgramStore(programs.lookup(), override, null))
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime.start();
         String first = runtime.sandbox().program().sha256();
         current[0] = "/* two */".getBytes();
@@ -703,8 +884,15 @@ class DatumSandboxTest {
     // ------------------------------------------------------------------------------------------ startup budget
 
     private DatumSandbox runtimeWithStartupBudget(Duration startupBudget) {
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 2, Duration.ofSeconds(1), 1, Duration.ZERO, startupBudget)).events(events::add).runLog(RunLog.slf4j()).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 2, Duration.ofSeconds(1), 1, Duration.ZERO, startupBudget))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         return runtime;
     }
 
@@ -716,11 +904,17 @@ class DatumSandboxTest {
         slow.start();
         assertThat(slow.status().state()).isEqualTo(SandboxStatus.State.UP);
         // Every proof run (two probes, two smokes) was given the startup budget...
-        assertThat(engine.budgets).hasSize(4).allSatisfy(budget -> assertThat(budget.seconds()).isEqualTo(30));
+        assertThat(engine.budgets)
+                .hasSize(4)
+                .allSatisfy(budget -> assertThat(budget.seconds()).isEqualTo(30));
         // ...and a request is held to the per-run budget again: the slow engine is refused at 5 s.
         engine.budgets.clear();
-        assertThatThrownBy(() -> slow.sandbox().validate(context(), List.of(), true)).isInstanceOf(SandboxException.class);
-        assertThat(engine.budgets).singleElement().satisfies(budget -> assertThat(budget.seconds()).isEqualTo(ProgramLimits.defaults().validationBudget().seconds()));
+        assertThatThrownBy(() -> slow.sandbox().validate(context(), List.of(), true))
+                .isInstanceOf(SandboxException.class);
+        assertThat(engine.budgets)
+                .singleElement()
+                .satisfies(budget -> assertThat(budget.seconds())
+                        .isEqualTo(ProgramLimits.defaults().validationBudget().seconds()));
     }
 
     @Test
@@ -737,9 +931,13 @@ class DatumSandboxTest {
         assertThat(SandboxSettings.clampStartupBudget(Duration.ZERO)).isEqualTo(Duration.ofSeconds(1));
         assertThat(SandboxSettings.clampStartupBudget(Duration.ofMillis(900))).isEqualTo(Duration.ofSeconds(1));
         assertThat(SandboxSettings.clampStartupBudget(Duration.ofSeconds(-5))).isEqualTo(Duration.ofSeconds(1));
-        assertThat(SandboxSettings.clampStartupBudget(Duration.ofMillis(45_500))).isEqualTo(Duration.ofSeconds(45));
+        assertThat(SandboxSettings.clampStartupBudget(Duration.ofMillis(45_500)))
+                .isEqualTo(Duration.ofSeconds(45));
         assertThat(SandboxSettings.clampStartupBudget(Duration.ofHours(2))).isEqualTo(Duration.ofMinutes(5));
-        assertThat(TestSettings.of("endive", true, 1, Duration.ZERO, 1, Duration.ZERO).lifecycle().startupBudget()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(TestSettings.of("endive", true, 1, Duration.ZERO, 1, Duration.ZERO)
+                        .lifecycle()
+                        .startupBudget())
+                .isEqualTo(Duration.ofSeconds(30));
     }
 
     /** An engine that counts its stray runs ({@code GuestRuntime.strayRuns()}), as Endive's harness does. */
@@ -759,12 +957,42 @@ class DatumSandboxTest {
     @Test
     void strayRunsOfTheEngineAreReadWhenItCountsThemAndLeftOutWhenItDoesNot() {
         SandboxSettings settings = TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO);
-        assertThat(DatumSandbox.builder().runtime(new Straying()).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings)
-            .events(events::add).runLog(RunLog.slf4j()).build().status().strayRuns()).isEqualTo(3);
-        assertThat(DatumSandbox.builder().runtime(new TestRuntime()).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings)
-            .events(events::add).runLog(RunLog.slf4j()).build().status().strayRuns()).isEqualTo(-1);
-        assertThat(DatumSandbox.builder().withoutRuntime().store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings)
-            .events(events::add).runLog(RunLog.slf4j()).build().status().strayRuns()).isEqualTo(-1);
+        assertThat(DatumSandbox.builder()
+                        .runtime(new Straying())
+                        .store(Programs.packaged().store())
+                        .limits(ProgramLimits.defaults())
+                        .hostOptions(HostOptions.defaults())
+                        .settings(settings)
+                        .events(events::add)
+                        .runLog(RunLog.slf4j())
+                        .build()
+                        .status()
+                        .strayRuns())
+                .isEqualTo(3);
+        assertThat(DatumSandbox.builder()
+                        .runtime(new TestRuntime())
+                        .store(Programs.packaged().store())
+                        .limits(ProgramLimits.defaults())
+                        .hostOptions(HostOptions.defaults())
+                        .settings(settings)
+                        .events(events::add)
+                        .runLog(RunLog.slf4j())
+                        .build()
+                        .status()
+                        .strayRuns())
+                .isEqualTo(-1);
+        assertThat(DatumSandbox.builder()
+                        .withoutRuntime()
+                        .store(Programs.packaged().store())
+                        .limits(ProgramLimits.defaults())
+                        .hostOptions(HostOptions.defaults())
+                        .settings(settings)
+                        .events(events::add)
+                        .runLog(RunLog.slf4j())
+                        .build()
+                        .status()
+                        .strayRuns())
+                .isEqualTo(-1);
         com.argusvane.datum.sandbox.wasi.GuestRuntime throwing = new com.argusvane.datum.sandbox.wasi.GuestRuntime() {
             @Override
             public com.argusvane.datum.sandbox.wasi.RunOutput run(com.argusvane.datum.sandbox.wasi.GuestRun run) {
@@ -776,13 +1004,46 @@ class DatumSandboxTest {
                 throw new IllegalStateException("cannot count");
             }
         };
-        assertThat(DatumSandbox.builder().runtime(throwing).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings)
-            .events(events::add).runLog(RunLog.slf4j()).build().status().strayRuns()).as("a count that throws never fails health").isEqualTo(-1);
+        assertThat(DatumSandbox.builder()
+                        .runtime(throwing)
+                        .store(Programs.packaged().store())
+                        .limits(ProgramLimits.defaults())
+                        .hostOptions(HostOptions.defaults())
+                        .settings(settings)
+                        .events(events::add)
+                        .runLog(RunLog.slf4j())
+                        .build()
+                        .status()
+                        .strayRuns())
+                .as("a count that throws never fails health")
+                .isEqualTo(-1);
         EngineInfo endive = new EngineInfo("endive", "1.1.0", "jffi", "");
-        SandboxStatus withStrays = new SandboxStatus(SandboxStatus.State.UP, null, endive, true, "1.0.0", null, null, 1, 1, 1, 1, 0, 5, 2, 3);
-        assertThat(withStrays.details()).containsEntry("stuckRuns", 2).containsEntry("strayRuns", 3).doesNotContainKey("engineNotes");
-        SandboxStatus without = new SandboxStatus(SandboxStatus.State.UP, null, EngineInfo.unreported("x"), true, null, null, null, 1, 1, 1, 1, 0, 5, 0, -1);
-        assertThat(without.details()).containsEntry("stuckRuns", 0).doesNotContainKey("strayRuns").containsEntry("engineMode", "unknown");
+        SandboxStatus withStrays = new SandboxStatus(
+                SandboxStatus.State.UP, null, endive, true, "1.0.0", null, null, 1, 1, 1, 1, 0, 5, 2, 3);
+        assertThat(withStrays.details())
+                .containsEntry("stuckRuns", 2)
+                .containsEntry("strayRuns", 3)
+                .doesNotContainKey("engineNotes");
+        SandboxStatus without = new SandboxStatus(
+                SandboxStatus.State.UP,
+                null,
+                EngineInfo.unreported("x"),
+                true,
+                null,
+                null,
+                null,
+                1,
+                1,
+                1,
+                1,
+                0,
+                5,
+                0,
+                -1);
+        assertThat(without.details())
+                .containsEntry("stuckRuns", 0)
+                .doesNotContainKey("strayRuns")
+                .containsEntry("engineMode", "unknown");
     }
 
     @Test
@@ -800,18 +1061,47 @@ class DatumSandboxTest {
                 return "bytecode";
             }
         };
-        EngineInfo described = DatumSandbox.builder().runtime(unreported).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(settings).events(events::add).runLog(RunLog.slf4j()).build().engineInfo();
+        EngineInfo described = DatumSandbox.builder()
+                .runtime(unreported)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(settings)
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build()
+                .engineInfo();
         assertThat(described.id()).isEqualTo(unreported.getClass().getName());
         assertThat(described.mode()).isEqualTo(EngineInfo.UNKNOWN);
-        EngineInfo none = DatumSandbox.builder().withoutRuntime().store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings)
-            .events(events::add).runLog(RunLog.slf4j()).build().engineInfo();
+        EngineInfo none = DatumSandbox.builder()
+                .withoutRuntime()
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(settings)
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build()
+                .engineInfo();
         assertThat(none.id()).isEqualTo("endive");
         assertThat(none.mode()).isEqualTo("none");
         // No engine is the null delegate, not the mode: the status and the shared predicate agree.
-        assertThat(DatumSandbox.builder().withoutRuntime().store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults()).settings(settings)
-            .events(events::add).runLog(RunLog.slf4j()).build().status().details()).as("no engine runs no PDF program").containsEntry("pdfCapable", false);
-        assertThat(ProgramRunner.canRunPdf(none)).as("the shared predicate reads bytecode only").isTrue();
+        assertThat(DatumSandbox.builder()
+                        .withoutRuntime()
+                        .store(Programs.packaged().store())
+                        .limits(ProgramLimits.defaults())
+                        .hostOptions(HostOptions.defaults())
+                        .settings(settings)
+                        .events(events::add)
+                        .runLog(RunLog.slf4j())
+                        .build()
+                        .status()
+                        .details())
+                .as("no engine runs no PDF program")
+                .containsEntry("pdfCapable", false);
+        assertThat(ProgramRunner.canRunPdf(none))
+                .as("the shared predicate reads bytecode only")
+                .isTrue();
     }
 
     /** A run the engine cannot start answers the protocol's 503 server.unavailable, not an IllegalState. */
@@ -819,13 +1109,14 @@ class DatumSandboxTest {
     void anEngineThatCannotStartARunIsAServerUnavailableAnswer() {
         DatumSandbox started = runtime(true);
         started.start();
-        engine.failValidations = new com.argusvane.datum.sandbox.wasi.GuestUnavailableException("The runtime is refusing runs: 2 stopped runs have not ended yet.");
+        engine.failValidations = new com.argusvane.datum.sandbox.wasi.GuestUnavailableException(
+                "The runtime is refusing runs: 2 stopped runs have not ended yet.");
         assertThatThrownBy(() -> started.sandbox().validate(context(), List.of(), false))
-            .isInstanceOfSatisfying(ProgramUnavailableException.class, e -> {
-                assertThat(e.httpStatus()).isEqualTo(503);
-                assertThat(e.code()).isEqualTo("server.unavailable");
-                assertThat(e.getMessage()).contains("stopped runs");
-            });
+                .isInstanceOfSatisfying(ProgramUnavailableException.class, e -> {
+                    assertThat(e.httpStatus()).isEqualTo(503);
+                    assertThat(e.code()).isEqualTo("server.unavailable");
+                    assertThat(e.getMessage()).contains("stopped runs");
+                });
     }
 
     /** A report that throws cannot show the PDF program is runnable, so health says no and the PDF program is not built. */
@@ -843,8 +1134,15 @@ class DatumSandboxTest {
                 throw new IllegalStateException("cannot say");
             }
         };
-        DatumSandbox started = DatumSandbox.builder().runtime(failing).store(Programs.packaged().store()).limits(ProgramLimits.defaults()).hostOptions(HostOptions.defaults())
-            .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO)).events(events::add).runLog(RunLog.slf4j()).build();
+        DatumSandbox started = DatumSandbox.builder()
+                .runtime(failing)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .hostOptions(HostOptions.defaults())
+                .settings(TestSettings.of("endive", true, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .runLog(RunLog.slf4j())
+                .build();
         runtime = started;
         started.start();
         assertThat(started.status().details()).containsEntry("pdfCapable", false);
@@ -856,8 +1154,13 @@ class DatumSandboxTest {
 
     @Test
     void theBuilderMakesARuntimeThatProbesSmokesAndReportsReady() {
-        runtime = DatumSandbox.builder().runtime(engine).store(Programs.packaged().store()).limits(ProgramLimits.defaults())
-            .settings(TestSettings.of("endive", true, 2, Duration.ofSeconds(1), 1, Duration.ZERO)).events(events::add).build();
+        runtime = DatumSandbox.builder()
+                .runtime(engine)
+                .store(Programs.packaged().store())
+                .limits(ProgramLimits.defaults())
+                .settings(TestSettings.of("endive", true, 2, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .build();
         runtime.start();
 
         assertThat(runtime.isRunning()).isTrue();
@@ -869,14 +1172,23 @@ class DatumSandboxTest {
     /** The settings are the only input; with no runtime the engine is selected by the settings' id, and none is a choice. */
     @Test
     void theBuilderTakesOnlyTheSettingsAndSelectsTheEngineByItsId() {
-        // This module has no engine on its class path, so the default build says which id it looked for and what is missing.
-        assertThatThrownBy(() -> DatumSandbox.builder().build()).isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("\"endive\"").hasMessageContaining("engines found");
-        assertThatThrownBy(() -> DatumSandbox.builder().settings(SandboxSettings.builder().engine("mine").build()).build())
-            .isInstanceOf(EngineSelectionException.class).hasMessageContaining("\"mine\"");
+        // This module has no engine on its class path, so the default build says which id it looked for and what is
+        // missing.
+        assertThatThrownBy(() -> DatumSandbox.builder().build())
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("\"endive\"")
+                .hasMessageContaining("engines found");
+        assertThatThrownBy(() -> DatumSandbox.builder()
+                        .settings(SandboxSettings.builder().engine("mine").build())
+                        .build())
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("\"mine\"");
         // No engine at all: a sandbox that stays down, on the settings' own limits and programs.
-        DatumSandbox none = DatumSandbox.builder().withoutRuntime().settings(TestSettings.of("endive", false, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
-            .events(events::add).build();
+        DatumSandbox none = DatumSandbox.builder()
+                .withoutRuntime()
+                .settings(TestSettings.of("endive", false, 0, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .build();
         assertThat(none.isRunning()).isFalse();
         assertThat(none.limits()).isEqualTo(none.settings().limits(null));
         assertThat(none.explain().get("datum.runtime.engine").value()).isEqualTo("endive");
@@ -904,14 +1216,19 @@ class DatumSandboxTest {
                 closes.incrementAndGet();
             }
         }
-        DatumSandbox sandbox = DatumSandbox.builder().runtime(new Closeable()).settings(TestSettings.of("endive", true, 1, Duration.ofSeconds(1), 1, Duration.ZERO))
-            .events(events::add).build();
+        DatumSandbox sandbox = DatumSandbox.builder()
+                .runtime(new Closeable())
+                .settings(TestSettings.of("endive", true, 1, Duration.ofSeconds(1), 1, Duration.ZERO))
+                .events(events::add)
+                .build();
         sandbox.start();
         assertThat(sandbox.isRunning()).isTrue();
         sandbox.close();
         sandbox.close();
         assertThat(sandbox.isRunning()).isFalse();
         assertThat(sandbox.status().state()).isEqualTo(SandboxStatus.State.STOPPED);
-        assertThat(closes).as("an engine the caller made is the caller's to close").hasValue(0);
+        assertThat(closes)
+                .as("an engine the caller made is the caller's to close")
+                .hasValue(0);
     }
 }

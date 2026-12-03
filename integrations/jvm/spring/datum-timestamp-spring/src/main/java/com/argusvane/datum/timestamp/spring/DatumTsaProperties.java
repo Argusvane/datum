@@ -1,9 +1,9 @@
 package com.argusvane.datum.timestamp.spring;
 
 import com.argusvane.datum.core.DatumConfigurationException;
+import com.argusvane.datum.timestamp.web.TsaSettings;
 import com.argusvane.datum.timestamp.web.TsaSettings.Access;
 import com.argusvane.datum.timestamp.web.TsaSettings.ClientStore;
-import com.argusvane.datum.timestamp.web.TsaSettings;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,9 +80,23 @@ public class DatumTsaProperties {
 
     /** These properties as the library's settings. */
     public TsaSettings toSettings() {
-        return new TsaSettings(enabled, path, access, policy, accuracy, maxRequestSize.toBytes(), flood.getLimit(), flood.getWindow(),
-            new TsaSettings.Signer(signer.isSelfSigned()),
-            clientStore, clients, retiredCertificates, sessionCookies, allowMemoryStores, acceptedPolicies, flood.getFailedKeys());
+        return new TsaSettings(
+                enabled,
+                path,
+                access,
+                policy,
+                accuracy,
+                maxRequestSize.toBytes(),
+                flood.getLimit(),
+                flood.getWindow(),
+                new TsaSettings.Signer(signer.isSelfSigned()),
+                clientStore,
+                clients,
+                retiredCertificates,
+                sessionCookies,
+                allowMemoryStores,
+                acceptedPolicies,
+                flood.getFailedKeys());
     }
 
     public List<String> getAcceptedPolicies() {
@@ -149,7 +163,9 @@ public class DatumTsaProperties {
         // A TimeStampReq is a few hundred bytes; none would refuse every request, and a megabyte is far more than
         // any request needs, so a bigger value is a mistake that would let each unauthenticated request buffer it.
         if (maxRequestSize == null || maxRequestSize.toBytes() < 1 || maxRequestSize.compareTo(MAX_REQUEST_SIZE) > 0) {
-            throw new DatumConfigurationException("datum.tsa.max-request-size", "datum.tsa.max-request-size must be between 1B and 1MB, not " + maxRequestSize + ".");
+            throw new DatumConfigurationException(
+                    "datum.tsa.max-request-size",
+                    "datum.tsa.max-request-size must be between 1B and 1MB, not " + maxRequestSize + ".");
         }
         this.maxRequestSize = maxRequestSize;
     }
@@ -183,7 +199,8 @@ public class DatumTsaProperties {
     }
 
     public void setRetiredCertificates(List<String> retiredCertificates) {
-        this.retiredCertificates = retiredCertificates == null ? new ArrayList<>() : new ArrayList<>(retiredCertificates);
+        this.retiredCertificates =
+                retiredCertificates == null ? new ArrayList<>() : new ArrayList<>(retiredCertificates);
     }
 
     public List<String> getSessionCookies() {

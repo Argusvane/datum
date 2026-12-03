@@ -36,7 +36,8 @@ public final class RunScript {
      * {@code \}{@code u} escape, so the script is ASCII and every source character, a lone surrogate included,
      * reaches {@code evaluate} unchanged, and U+2028 or U+2029 never end a line of the script.
      */
-    private static final JsonMapper LITERALS = JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
+    private static final JsonMapper LITERALS =
+            JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
 
     /** Where datum-programs puts the freeze snippet, generated from the TypeScript (never pasted). */
     public static final String FREEZE_RESOURCE = "META-INF/datum/programs/freeze-intrinsics.js";
@@ -57,8 +58,22 @@ public final class RunScript {
      * intrinsics. The run script uses none of them but the {@code std} and {@code print} it captured first. The Python
      * host's run script removes the same list.
      */
-    public static final List<String> REMOVED_GLOBALS = List.of("std", "os", "print", "console", "performance", "scriptArgs",
-        "bjson", "queueMicrotask", "gc", "navigator", "argv0", "execArgv", "atob", "btoa", "DOMException");
+    public static final List<String> REMOVED_GLOBALS = List.of(
+            "std",
+            "os",
+            "print",
+            "console",
+            "performance",
+            "scriptArgs",
+            "bjson",
+            "queueMicrotask",
+            "gc",
+            "navigator",
+            "argv0",
+            "execArgv",
+            "atob",
+            "btoa",
+            "DOMException");
 
     /** Which entry point a sandbox run calls. */
     public enum Entry {
@@ -90,7 +105,8 @@ public final class RunScript {
         }
         if (text.isBlank()) {
             // Not optional: without the freeze a module could rebind a kernel function for the rest of the run.
-            throw new ProgramUnavailableException("The freeze snippet is empty: rebuild the program assets (npm run jvm:assets).");
+            throw new ProgramUnavailableException(
+                    "The freeze snippet is empty: rebuild the program assets (npm run jvm:assets).");
         }
         this.freezeSnippet = text;
     }
@@ -106,7 +122,7 @@ public final class RunScript {
         try (InputStream in = from.getResourceAsStream(FREEZE_RESOURCE)) {
             if (in == null) {
                 throw new ProgramUnavailableException("The freeze snippet " + FREEZE_RESOURCE
-                    + " is not on the classpath: add datum-programs (npm run jvm:assets builds it).");
+                        + " is not on the classpath: add datum-programs (npm run jvm:assets builds it).");
             }
             return new RunScript(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -132,19 +148,26 @@ public final class RunScript {
             registrations.add("  // " + commentLabel(rule.id() + "@" + rule.version()));
             // The parentheses make the source an expression, as it was when it was the argument of the
             // registration; the newlines keep a trailing line comment in it from swallowing the closing one.
-            registrations.add("  register(evaluate(" + LITERALS.writeValueAsString("(\n" + rule.source() + "\n)") + "));");
+            registrations.add(
+                    "  register(evaluate(" + LITERALS.writeValueAsString("(\n" + rule.source() + "\n)") + "));");
         }
         List<String> lines = new ArrayList<>();
         lines.add("(function (std, print, evaluate) {");
         lines.add("  \"use strict\";");
         lines.add("  var raw = std.in.readAsString();");
         lines.add("  var nonce = raw.slice(0, 32);");
-        lines.add("  if (raw.charAt(32) !== \"\\n\" || !/^[0-9a-f]{32}$/.test(nonce)) { throw new Error(\"no run nonce\"); }");
+        lines.add(
+                "  if (raw.charAt(32) !== \"\\n\" || !/^[0-9a-f]{32}$/.test(nonce)) { throw new Error(\"no run nonce\"); }");
         lines.add("  var input = raw.slice(33);");
         lines.add("  var entry = globalThis.__datum_" + entry.word + ";");
         lines.add("  var register = globalThis.__datum_register;");
-        lines.add("  if (typeof entry !== \"function\" || typeof register !== \"function\") { throw new Error(\"no sandbox program\"); }");
-        lines.add("  [" + String.join(", ", REMOVED_GLOBALS.stream().map(name -> "\"" + name + "\"").toList()) + "].forEach(function (name) {");
+        lines.add(
+                "  if (typeof entry !== \"function\" || typeof register !== \"function\") { throw new Error(\"no sandbox program\"); }");
+        lines.add("  ["
+                + String.join(
+                        ", ",
+                        REMOVED_GLOBALS.stream().map(name -> "\"" + name + "\"").toList())
+                + "].forEach(function (name) {");
         lines.add("    delete globalThis[name];");
         lines.add("    if (name in globalThis) { throw new Error(\"cannot remove \" + name); }");
         lines.add("  });");
@@ -179,7 +202,13 @@ public final class RunScript {
         StringBuilder out = new StringBuilder(label.length());
         for (int i = 0; i < label.length(); i++) {
             char c = label.charAt(i);
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '@' || c == '-') {
+            if ((c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
+                    || c == '_'
+                    || c == '.'
+                    || c == '@'
+                    || c == '-') {
                 out.append(c);
             }
         }

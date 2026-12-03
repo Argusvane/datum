@@ -18,15 +18,17 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * program's additions round-trip (the TypeScript type is open).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonIgnoreProperties(value = {"ok", "op"}, allowGetters = true)
+@JsonIgnoreProperties(
+        value = {"ok", "op"},
+        allowGetters = true)
 @JsonDeserialize(using = ValueDeserializer.None.class)
 public record PdfCompleteResponse(
-    String bytes,
-    String field,
-    String cms,
-    Boolean timestamped,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfResponse {
+        String bytes,
+        String field,
+        String cms,
+        Boolean timestamped,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfResponse {
 
     public PdfCompleteResponse {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

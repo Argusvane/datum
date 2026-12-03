@@ -6,9 +6,6 @@ import com.argusvane.datum.core.contracts.DefinitionProblem;
 import com.argusvane.datum.core.hooks.HookFindings;
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
-import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
-import com.argusvane.datum.sandbox.protocol.JsonSize;
-import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.forms.CurrentDefinition;
 import com.argusvane.datum.forms.DefinitionRefusedException;
 import com.argusvane.datum.forms.DefinitionService;
@@ -23,6 +20,9 @@ import com.argusvane.datum.forms.snapshot.SnapshotNotRecordedException;
 import com.argusvane.datum.forms.translation.StoredCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.JsonSize;
+import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.ui.UiSettings;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -137,32 +137,55 @@ public final class BuilderService {
         private List<BuilderSaveCustomizer> customizers = List.of();
         private List<BuilderSaveValidator> validators = List.of();
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** Where the forms are written. */
-        public Builder repository(FormDefinitionRepository value) { this.repository = value; return this; }
+        public Builder repository(FormDefinitionRepository value) {
+            this.repository = value;
+            return this;
+        }
 
         /** The definition service a save is recorded through. */
-        public Builder definitions(DefinitionService value) { this.definitions = value; return this; }
+        public Builder definitions(DefinitionService value) {
+            this.definitions = value;
+            return this;
+        }
 
         /** Where the translation catalogs are kept. */
-        public Builder translations(TranslationCatalogStore value) { this.translations = value; return this; }
+        public Builder translations(TranslationCatalogStore value) {
+            this.translations = value;
+            return this;
+        }
 
         /** The component types this host draws (the assets manifest's {@code knownComponentTypes}), sent to the kernel; null for none. */
-        public Builder types(List<String> value) { this.types = value; return this; }
+        public Builder types(List<String> value) {
+            this.types = value;
+            return this;
+        }
 
         /** {@code datum.builder.max-definition-size}, for definitions and catalogs alike. */
-        public Builder maxDefinitionBytes(long value) { this.maxDefinitionBytes = value; return this; }
+        public Builder maxDefinitionBytes(long value) {
+            this.maxDefinitionBytes = value;
+            return this;
+        }
 
         /** The clock the service reads. */
-        public Builder clock(Clock value) { this.clock = value; return this; }
+        public Builder clock(Clock value) {
+            this.clock = value;
+            return this;
+        }
 
         /** Hooks that adjust or refuse a definition before the kernel checks it, in the framework's order. */
-        public Builder customizers(List<BuilderSaveCustomizer> value) { this.customizers = value; return this; }
+        public Builder customizers(List<BuilderSaveCustomizer> value) {
+            this.customizers = value;
+            return this;
+        }
 
         /** Hooks that judge a definition the kernel accepted, before it is stored. */
-        public Builder validators(List<BuilderSaveValidator> value) { this.validators = value; return this; }
+        public Builder validators(List<BuilderSaveValidator> value) {
+            this.validators = value;
+            return this;
+        }
 
         /**
          * @throws NullPointerException for a missing repository, definition service or translation store
@@ -185,13 +208,16 @@ public final class BuilderService {
         this.customizers = List.copyOf(Objects.requireNonNull(customizers, "customizers"));
         this.validators = List.copyOf(Objects.requireNonNull(validators, "validators"));
         if (maxDefinitionBytes < 1) {
-            throw new DatumConfigurationException("datum.builder.max-definition-size", "datum.builder.max-definition-size must be at least one byte.");
+            throw new DatumConfigurationException(
+                    "datum.builder.max-definition-size",
+                    "datum.builder.max-definition-size must be at least one byte.");
         }
         this.maxDefinitionBytes = maxDefinitionBytes;
         this.repository = Objects.requireNonNull(repository, "repository");
         this.definitions = Objects.requireNonNull(definitions, "definitions");
         this.translations = Objects.requireNonNull(translations, "translations");
-        this.types = types == null ? List.of() : types.stream().sorted().distinct().toList();
+        this.types =
+                types == null ? List.of() : types.stream().sorted().distinct().toList();
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -214,7 +240,8 @@ public final class BuilderService {
      * @param changes the languages the author removed or renamed since that definition, which the catalog moves with
      * @param principal who saves, or null
      */
-    public BuilderOutcome save(String key, JsonNode definition, String expectedSha256, LocaleChanges changes, Principal principal) {
+    public BuilderOutcome save(
+            String key, JsonNode definition, String expectedSha256, LocaleChanges changes, Principal principal) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(changes, "changes");
         // The route's order: 404, then the 413 (on the bytes there, on the tree here), then the precondition.
@@ -227,7 +254,9 @@ public final class BuilderService {
         }
         Predicate<String> precondition = expected(expectedSha256);
         BuilderOutcome outdated = outdated(current.get(), precondition);
-        return outdated != null ? outdated : saveAdmitted(key, definition, precondition, () -> Optional.of(changes), principal);
+        return outdated != null
+                ? outdated
+                : saveAdmitted(key, definition, precondition, () -> Optional.of(changes), principal);
     }
 
     /** {@link #create(JsonNode, LocaleChanges, Principal)} with no language change. */
@@ -299,16 +328,24 @@ public final class BuilderService {
      * A save after {@link #precondition}: the route hands the language changes as it reads them from its header (empty
      * when they are not valid), so the header is judged in its place, after the shape.
      */
-    BuilderOutcome saveAdmitted(String key, JsonNode decoded, Predicate<String> precondition, Supplier<Optional<LocaleChanges>> changes,
-                                Principal principal) {
+    BuilderOutcome saveAdmitted(
+            String key,
+            JsonNode decoded,
+            Predicate<String> precondition,
+            Supplier<Optional<LocaleChanges>> changes,
+            Principal principal) {
         Objects.requireNonNull(decoded, "definition");
         if (holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The definition is not JSON.");
         }
         List<DefinitionShape.Finding> found = new ArrayList<>(DefinitionShape.problemList(decoded));
         if (found.isEmpty() && !key.equals(decoded.path("id").stringValue(null))) {
-            found.add(new DefinitionShape.Finding("definition.id.mismatch", "definition",
-                "The form id must stay \"" + key + "\": it keys every submission. Change it back in the Identity section.", null));
+            found.add(new DefinitionShape.Finding(
+                    "definition.id.mismatch",
+                    "definition",
+                    "The form id must stay \"" + key
+                            + "\": it keys every submission. Change it back in the Identity section.",
+                    null));
         }
         if (!found.isEmpty()) {
             return refused(found);
@@ -333,9 +370,13 @@ public final class BuilderService {
         List<DefinitionShape.Finding> found = new ArrayList<>(DefinitionShape.problemList(decoded));
         String key = decoded.path("id").stringValue(null);
         if (found.isEmpty() && (key == null || !FormKeys.isValid(key))) {
-            found.add(new DefinitionShape.Finding("definition.id.invalid", "definition", "The form id \""
-                + DefinitionShape.codePoints(String.valueOf(key), 64)
-                + "\" may hold only letters, digits, \"_\", \".\" and \"-\", at most 128: it is the form's address.", null));
+            found.add(new DefinitionShape.Finding(
+                    "definition.id.invalid",
+                    "definition",
+                    "The form id \""
+                            + DefinitionShape.codePoints(String.valueOf(key), 64)
+                            + "\" may hold only letters, digits, \"_\", \".\" and \"-\", at most 128: it is the form's address.",
+                    null));
         }
         if (!found.isEmpty()) {
             return refused(found);
@@ -394,8 +435,13 @@ public final class BuilderService {
      * The customizers, the host's rules again over what they left, the kernel's check, the validators, then the store. With
      * no hook this is the kernel's check and the store.
      */
-    private BuilderOutcome hooksAndStore(String key, ObjectNode sent, LocaleChanges changes, Predicate<String> precondition, boolean creating,
-                                         Principal principal) {
+    private BuilderOutcome hooksAndStore(
+            String key,
+            ObjectNode sent,
+            LocaleChanges changes,
+            Predicate<String> precondition,
+            boolean creating,
+            Principal principal) {
         ObjectNode definition = sent;
         if (!customizers.isEmpty()) {
             BuilderSaveDraft draft = new BuilderSaveDraft(key, creating, principal, sent.deepCopy());
@@ -422,9 +468,11 @@ public final class BuilderService {
             List<HookProblem> warnings = new ArrayList<>();
             try {
                 for (BuilderSaveValidator validator : validators) {
-                    HookFindings found = validator.validate(new BuilderSaveCandidate(key, creating, principal, definition.deepCopy(), checked.verdict()));
+                    HookFindings found = validator.validate(new BuilderSaveCandidate(
+                            key, creating, principal, definition.deepCopy(), checked.verdict()));
                     if (found == null) {
-                        throw new IllegalStateException("A BuilderSaveValidator answered null; answer HookFindings.NONE to let the save go on.");
+                        throw new IllegalStateException(
+                                "A BuilderSaveValidator answered null; answer HookFindings.NONE to let the save go on.");
                     }
                     errors.addAll(found.errors());
                     warnings.addAll(found.warnings());
@@ -435,7 +483,8 @@ public final class BuilderService {
             if (!errors.isEmpty()) {
                 return new BuilderOutcome.Declined(HookRefusedException.invalid(errors));
             }
-            warnings.forEach(warning -> hookWarnings.add(warning.message() != null ? warning.message() : warning.code()));
+            warnings.forEach(
+                    warning -> hookWarnings.add(warning.message() != null ? warning.message() : warning.code()));
         }
         return store(key, definition, checked.verdict(), changes, precondition, creating, hookWarnings);
     }
@@ -450,7 +499,7 @@ public final class BuilderService {
     private BuilderOutcome heldAgain(String key, ObjectNode definition) {
         if (!key.equals(definition.path("id").stringValue(null))) {
             throw new IllegalStateException("A BuilderSaveCustomizer changed the id of form " + key
-                + ": the id is the form's key and what every submission names, so it is never customized.");
+                    + ": the id is the form's key and what every submission names, so it is never customized.");
         }
         if (JsonSize.exceeds(definition, maxDefinitionBytes)) {
             return new BuilderOutcome.TooLarge(maxDefinitionBytes);
@@ -467,8 +516,14 @@ public final class BuilderService {
 
     // ------------------------------------------------------------------ the save itself
 
-    private BuilderOutcome store(String key, ObjectNode definition, DefinitionVerdict verdict, LocaleChanges changes,
-                                 Predicate<String> precondition, boolean creating, List<String> hookWarnings) {
+    private BuilderOutcome store(
+            String key,
+            ObjectNode definition,
+            DefinitionVerdict verdict,
+            LocaleChanges changes,
+            Predicate<String> precondition,
+            boolean creating,
+            List<String> hookWarnings) {
         List<String> warnings = new ArrayList<>();
         String previous;
         String sha256;
@@ -488,7 +543,8 @@ public final class BuilderService {
                 return new BuilderOutcome.NotFound(key);
             }
             if (now.isPresent() && !precondition.test(now.get().sha256())) {
-                return new BuilderOutcome.Outdated(now.get().sha256(), versionOf(now.get().definition()));
+                return new BuilderOutcome.Outdated(
+                        now.get().sha256(), versionOf(now.get().definition()));
             }
             previous = now.map(CurrentDefinition::sha256).orElse(null);
             JsonNode before = now.map(CurrentDefinition::definition).orElse(null);
@@ -498,12 +554,15 @@ public final class BuilderService {
                 // instances (FormDefinitionRepository#save(definition, expectedSha256)).
                 saved = repository.save(definition.deepCopy(), previous);
             } catch (FormOutdatedException raced) {
-                return new BuilderOutcome.Outdated(raced.currentSha256(), now.map(c -> versionOf(c.definition())).orElse(null));
+                return new BuilderOutcome.Outdated(
+                        raced.currentSha256(),
+                        now.map(c -> versionOf(c.definition())).orElse(null));
             } catch (FormStoreReadOnlyException readOnly) {
                 return new BuilderOutcome.ReadOnly(readOnly);
             }
             CurrentDefinition stored = storedAs(key, definition, saved, warnings);
-            // The locales whose entries this save drops: the changes' removals, and every locale the definition no longer
+            // The locales whose entries this save drops: the changes' removals, and every locale the definition no
+            // longer
             // declares, less the ones a rename moved (their texts live on under the new code).
             removed = new LinkedHashSet<>(TranslationCatalog.removedLocales(before, stored.definition()));
             changes.renamed().forEach(move -> removed.remove(move.from()));
@@ -523,7 +582,8 @@ public final class BuilderService {
         List<String> answered = new ArrayList<>(wordedWarnings(definition, verdict));
         answered.addAll(hookWarnings);
         answered.addAll(warnings);
-        return new BuilderOutcome.Saved(key, sha256, version, removed, catalog, answered, verdict.structureWarnings(), creating, now());
+        return new BuilderOutcome.Saved(
+                key, sha256, version, removed, catalog, answered, verdict.structureWarnings(), creating, now());
     }
 
     /**
@@ -540,19 +600,26 @@ public final class BuilderService {
         }
         try {
             CurrentDefinition reread = repository.current(key);
-            LOG.warn("The repository stored form {} under hash {}, not the hash {} of the definition it was given: it changes what it "
-                + "stores. The answer, the snapshot and the saved event name what it stored.", key, reread.sha256(), checked);
+            LOG.warn(
+                    "The repository stored form {} under hash {}, not the hash {} of the definition it was given: it changes what it "
+                            + "stores. The answer, the snapshot and the saved event name what it stored.",
+                    key,
+                    reread.sha256(),
+                    checked);
             return reread;
         } catch (RuntimeException e) {
-            LOG.warn("Form {} was saved, but the repository answered another hash and the stored definition could not be read back.", key, e);
-            warnings.add("The form was saved, but the server could not read it back; reload the form before the next change.");
+            LOG.warn(
+                    "Form {} was saved, but the repository answered another hash and the stored definition could not be read back.",
+                    key,
+                    e);
+            warnings.add(
+                    "The form was saved, but the server could not read it back; reload the form before the next change.");
             return new CurrentDefinition(definition, checked);
         }
     }
 
     /** The catalog after a save, and whether it now matches the save (false when the move was given up). */
-    private record CatalogMove(ObjectNode catalog, boolean moved) {
-    }
+    private record CatalogMove(ObjectNode catalog, boolean moved) {}
 
     /**
      * Moves the catalog with the save: the changes first, then the entries of every locale the definition no longer
@@ -560,14 +627,16 @@ public final class BuilderService {
      * with the etag read, so a catalog save racing this one is not overwritten: the move is read and applied again, up to
      * three times. The definition is stored by then; a catalog that cannot be moved leaves a warning, never a failed save.
      */
-    private CatalogMove moveCatalog(String key, JsonNode before, JsonNode after, LocaleChanges changes, List<String> warnings) {
+    private CatalogMove moveCatalog(
+            String key, JsonNode before, JsonNode after, LocaleChanges changes, List<String> warnings) {
         for (int attempt = 1; attempt <= CATALOG_ATTEMPTS; attempt++) {
             StoredCatalog stored;
             try {
                 stored = translations.read(key);
             } catch (RuntimeException e) {
                 LOG.warn("The translations of form {} could not be read after its definition was saved.", key, e);
-                warnings.add("The form was saved, but its translations could not be read; check the host's translations.");
+                warnings.add(
+                        "The form was saved, but its translations could not be read; check the host's translations.");
                 return new CatalogMove(TranslationCatalog.empty(), false);
             }
             ObjectNode current = TranslationCatalog.normalize(stored.catalog());
@@ -583,14 +652,18 @@ public final class BuilderService {
                 LOG.debug("The catalog of form {} changed while a save moved it; trying again.", key);
             } catch (RuntimeException e) {
                 LOG.warn("The translations of form {} could not be moved with its saved definition.", key, e);
-                warnings.add("The form was saved, but its translations could not be moved to the new languages; check the host's translations.");
+                warnings.add(
+                        "The form was saved, but its translations could not be moved to the new languages; check the host's translations.");
                 return new CatalogMove(current, false);
             }
         }
-        LOG.warn("The translations of form {} kept changing while a save moved them; they were left as they were.", key);
-        warnings.add("The form was saved, but its translations changed at the same time and were not moved; check the host's translations.");
+        LOG.warn(
+                "The translations of form {} kept changing while a save moved them; they were left as they were.", key);
+        warnings.add(
+                "The form was saved, but its translations changed at the same time and were not moved; check the host's translations.");
         try {
-            return new CatalogMove(TranslationCatalog.normalize(translations.read(key).catalog()), false);
+            return new CatalogMove(
+                    TranslationCatalog.normalize(translations.read(key).catalog()), false);
         } catch (RuntimeException e) {
             // The definition is stored: a catalog that cannot be read now must not turn the save into a failure.
             LOG.warn("The translations of form {} could not be read after a save gave up moving them.", key, e);
@@ -613,7 +686,8 @@ public final class BuilderService {
             definitions.saved(key, stored.definition(), previous);
         } catch (SnapshotNotRecordedException e) {
             LOG.warn("Form {} was saved, but recording its snapshot failed.", key, e);
-            warnings.add("The form was saved, but the server could not record this version; it is recorded again on the next read.");
+            warnings.add(
+                    "The form was saved, but the server could not record this version; it is recorded again on the next read.");
         }
         // The hash the read endpoint answers for what is stored, so the next If-Match matches.
         return stored.sha256();
@@ -622,8 +696,7 @@ public final class BuilderService {
     // ------------------------------------------------------------------ the kernel's check
 
     /** The kernel's verdict, or the refusal for each way it can fail. */
-    private record Checked(DefinitionVerdict verdict, BuilderOutcome refusal) {
-    }
+    private record Checked(DefinitionVerdict verdict, BuilderOutcome refusal) {}
 
     private Checked check(ObjectNode definition) {
         try {
@@ -633,8 +706,12 @@ public final class BuilderService {
             for (DefinitionRefusedException.Refusal refusal : refused.errors()) {
                 // A formula problem is worded "where: message", a structure problem through describe().
                 String words = refusal.kind() == DefinitionRefusedException.Kind.FORMULA
-                    ? refusal.where() + ": " + (refusal.message() != null && !refusal.message().isEmpty() ? refusal.message() : refusal.code())
-                    : DefinitionShape.describe(refusal.code(), refusal.where(), refusal.limit(), refusal.message());
+                        ? refusal.where() + ": "
+                                + (refusal.message() != null
+                                                && !refusal.message().isEmpty()
+                                        ? refusal.message()
+                                        : refusal.code())
+                        : DefinitionShape.describe(refusal.code(), refusal.where(), refusal.limit(), refusal.message());
                 findings.add(new DefinitionShape.Finding(refusal.code(), refusal.where(), words, refusal.limit()));
             }
             return new Checked(null, refused(findings));
@@ -642,16 +719,26 @@ public final class BuilderService {
             return new Checked(null, typed("definition.tooDeep", deep.getMessage(), deep));
         } catch (SandboxException e) {
             if ("definition.tooCostly".equals(e.typedCode())) {
-                // The definition's size or shape is the cause, so the author is told, not the runtime: a retry would burn
+                // The definition's size or shape is the cause, so the author is told, not the runtime: a retry would
+                // burn
                 // the same budget.
-                return new Checked(null, typed("definition.tooCostly",
-                    "The definition is too large or too complex to check within the time the server allows, so it was not saved. "
-                        + "Split it into smaller forms or remove components, options or long paths.", e));
+                return new Checked(
+                        null,
+                        typed(
+                                "definition.tooCostly",
+                                "The definition is too large or too complex to check within the time the server allows, so it was not saved. "
+                                        + "Split it into smaller forms or remove components, options or long paths.",
+                                e));
             }
             if (e.reason() == SandboxException.Reason.BUSY) {
-                // Every sandbox slot was taken: the busy answer every run gets (503 server.busy, Retry-After), not an outage.
-                return new Checked(null, new BuilderOutcome.Unavailable("server.busy",
-                    "The server is busy checking other forms, so the form was not saved. Try again in a moment.", e));
+                // Every sandbox slot was taken: the busy answer every run gets (503 server.busy, Retry-After), not an
+                // outage.
+                return new Checked(
+                        null,
+                        new BuilderOutcome.Unavailable(
+                                "server.busy",
+                                "The server is busy checking other forms, so the form was not saved. Try again in a moment.",
+                                e));
             }
             return new Checked(null, unavailable(e));
         } catch (RuntimeException e) {
@@ -661,9 +748,11 @@ public final class BuilderService {
     }
 
     private static BuilderOutcome unavailable(RuntimeException cause) {
-        return new BuilderOutcome.Unavailable("server.unavailable",
-            "The form could not be checked because the server runtime is not available, so it was not saved. "
-                + "Try again, or ask the site administrator.", cause);
+        return new BuilderOutcome.Unavailable(
+                "server.unavailable",
+                "The form could not be checked because the server runtime is not available, so it was not saved. "
+                        + "Try again, or ask the site administrator.",
+                cause);
     }
 
     /**
@@ -676,14 +765,16 @@ public final class BuilderService {
             List<String> unknown = DefinitionShape.unknownTypes(definition, types);
             if (!unknown.isEmpty()) {
                 out.add("The form uses " + String.join(", ", unknown)
-                    + ", which no component this site serves draws: the form shows a note in their place.");
+                        + ", which no component this site serves draws: the form shows a note in their place.");
             }
         }
         List<DefinitionProblem> others = verdict.structureWarnings().stream()
-            .filter(warning -> !"component.type.unknown".equals(warning.code()))
-            .toList();
-        others.stream().limit(MAX_WORDED_WARNINGS)
-            .forEach(warning -> out.add(DefinitionShape.describe(warning.code(), warning.where(), warning.limit(), warning.message())));
+                .filter(warning -> !"component.type.unknown".equals(warning.code()))
+                .toList();
+        others.stream()
+                .limit(MAX_WORDED_WARNINGS)
+                .forEach(warning -> out.add(
+                        DefinitionShape.describe(warning.code(), warning.where(), warning.limit(), warning.message())));
         if (others.size() > MAX_WORDED_WARNINGS) {
             out.add("and " + (others.size() - MAX_WORDED_WARNINGS) + " more.");
         }
@@ -697,7 +788,8 @@ public final class BuilderService {
     }
 
     private static BuilderOutcome typed(String code, String message, Throwable cause) {
-        return new BuilderOutcome.Refused(code, List.of(new DefinitionShape.Finding(code, "definition", message, null)), cause);
+        return new BuilderOutcome.Refused(
+                code, List.of(new DefinitionShape.Finding(code, "definition", message, null)), cause);
     }
 
     private static BuilderOutcome invalidChanges() {
@@ -705,8 +797,11 @@ public final class BuilderService {
     }
 
     private static BuilderOutcome nonFinite() {
-        return refused(List.of(new DefinitionShape.Finding("definition.number.nonFinite", "definition",
-            "The definition holds a number that JSON cannot write.", null)));
+        return refused(List.of(new DefinitionShape.Finding(
+                "definition.number.nonFinite",
+                "definition",
+                "The definition holds a number that JSON cannot write.",
+                null)));
     }
 
     /** The precondition an expected hash makes: none for null, else that exact hash (compared in constant time). */
@@ -715,7 +810,8 @@ public final class BuilderService {
     }
 
     private static boolean same(String a, String b) {
-        return b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+        return b != null
+                && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 
     private Optional<CurrentDefinition> currentOf(String key) {

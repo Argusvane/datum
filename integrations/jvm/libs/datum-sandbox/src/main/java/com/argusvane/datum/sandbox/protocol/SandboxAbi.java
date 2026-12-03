@@ -12,6 +12,5 @@ public final class SandboxAbi {
     /** The sandbox program ABI this host's requests name: a program of this major, at this version or later, answers. */
     public static final String MIN = "1.0.0";
 
-    private SandboxAbi() {
-    }
+    private SandboxAbi() {}
 }

@@ -32,6 +32,7 @@ public final class MemoryRepository implements FormDefinitionRepository {
 
     /** The hashes the builder said it built on, in order (null for a new form). */
     private final List<String> expected = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     private volatile boolean raceNext;
 
     /**
@@ -44,7 +45,8 @@ public final class MemoryRepository implements FormDefinitionRepository {
         if (raceNext) {
             raceNext = false;
             ObjectNode current = forms.get(definition.get("id").asString());
-            throw new com.argusvane.datum.forms.FormOutdatedException(current == null ? "" : DefinitionService.hash(current));
+            throw new com.argusvane.datum.forms.FormOutdatedException(
+                    current == null ? "" : DefinitionService.hash(current));
         }
         return save(definition);
     }

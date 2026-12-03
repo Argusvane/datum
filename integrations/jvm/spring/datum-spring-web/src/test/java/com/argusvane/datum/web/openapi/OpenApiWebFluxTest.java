@@ -12,18 +12,27 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The same on WebFlux: the group exists (the ordering trap would make it 404) and carries the shared components. */
-@SpringBootTest(classes = FluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.test.docs=true",
-    "spring.main.web-application-type=reactive"})
+@SpringBootTest(
+        classes = FluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"datum.test.docs=true", "spring.main.web-application-type=reactive"})
 class OpenApiWebFluxTest {
 
     @LocalServerPort
     int port;
 
     private JsonNode get(String path) throws Exception {
-        byte[] body = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build()
-            .get().uri(URI.create("http://localhost:" + port + path)).exchange().expectStatus().isOk()
-            .expectBody().returnResult().getResponseBody();
+        byte[] body = WebTestClient.bindToServer()
+                .baseUrl("http://localhost:" + port)
+                .build()
+                .get()
+                .uri(URI.create("http://localhost:" + port + path))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .returnResult()
+                .getResponseBody();
         return JsonMapper.builder().build().readTree(body);
     }
 

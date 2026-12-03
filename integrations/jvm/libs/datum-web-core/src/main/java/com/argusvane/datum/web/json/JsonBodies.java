@@ -24,8 +24,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class JsonBodies {
 
-    private JsonBodies() {
-    }
+    private JsonBodies() {}
 
     /**
      * Refuses any Content-Type but JSON with 415: {@code application/json} or a {@code +json} type, with no
@@ -45,7 +44,10 @@ public final class JsonBodies {
         for (int i = 1; i < parts.length; i++) {
             String parameter = parts[i].strip().toLowerCase(Locale.ROOT);
             if (parameter.startsWith("charset=")) {
-                String charset = parameter.substring("charset=".length()).replace("\"", "").strip();
+                String charset = parameter
+                        .substring("charset=".length())
+                        .replace("\"", "")
+                        .strip();
                 if (!charset.equals("utf-8") && !charset.equals("utf8")) {
                     throw new UnsupportedMediaTypeException();
                 }
@@ -96,11 +98,12 @@ public final class JsonBodies {
     public static JsonNode parse(DatumJsonMapper json, byte[] body) {
         String text;
         try {
-            text = StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(body))
-                .toString();
+            text = StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(body))
+                    .toString();
         } catch (CharacterCodingException e) {
             throw new BadRequestException("The submission is not JSON.", e);
         }

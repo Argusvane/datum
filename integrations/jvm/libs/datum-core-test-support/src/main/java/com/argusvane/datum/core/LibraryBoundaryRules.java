@@ -36,9 +36,17 @@ public abstract class LibraryBoundaryRules {
         this.module = module;
     }
 
-    private static final List<String> FORBIDDEN = List.of("org.springframework.", "io.quarkus.", "jakarta.ws.rs.",
-        "jakarta.enterprise.", "io.vertx.", "jakarta.servlet.", "reactor.", "org.springdoc.", "io.smallrye.",
-        "org.eclipse.microprofile.");
+    private static final List<String> FORBIDDEN = List.of(
+            "org.springframework.",
+            "io.quarkus.",
+            "jakarta.ws.rs.",
+            "jakarta.enterprise.",
+            "io.vertx.",
+            "jakarta.servlet.",
+            "reactor.",
+            "org.springdoc.",
+            "io.smallrye.",
+            "org.eclipse.microprofile.");
 
     private static final Set<String> BINDING_SEGMENTS = Set.of("spring", "mvc", "webflux", "autoconfigure");
 
@@ -58,8 +66,11 @@ public abstract class LibraryBoundaryRules {
     protected static List<Path> librarySources() throws IOException {
         try (Stream<Path> files = Files.walk(SOURCES)) {
             return files.filter(file -> file.toString().endsWith(".java"))
-                .filter(file -> !binding(SOURCES.relativize(file.getParent()).toString().replace('/', '.').replace('\\', '.')))
-                .toList();
+                    .filter(file -> !binding(SOURCES.relativize(file.getParent())
+                            .toString()
+                            .replace('/', '.')
+                            .replace('\\', '.')))
+                    .toList();
         }
     }
 
@@ -113,7 +124,9 @@ public abstract class LibraryBoundaryRules {
             }
             String name = SOURCES.relativize(source).toString();
             for (String prefix : FORBIDDEN) {
-                if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix)).matcher(code).find()) {
+                if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix))
+                        .matcher(code)
+                        .find()) {
                     found.add(name + " names " + prefix + "*");
                 }
             }
@@ -136,7 +149,9 @@ public abstract class LibraryBoundaryRules {
                 }
             }
         }
-        assertThat(found).as("framework types in the library packages of " + module).isEmpty();
+        assertThat(found)
+                .as("framework types in the library packages of " + module)
+                .isEmpty();
     }
 
     /**
@@ -151,7 +166,9 @@ public abstract class LibraryBoundaryRules {
         for (Path source : librarySources()) {
             String code = code(Files.readString(source));
             for (String prefix : List.of("java.sql.", "javax.sql.")) {
-                if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix)).matcher(code).find()) {
+                if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix))
+                        .matcher(code)
+                        .find()) {
                     found.add(SOURCES.relativize(source) + " names " + prefix + "*");
                 }
             }
@@ -195,15 +212,22 @@ public abstract class LibraryBoundaryRules {
 
     @Test
     public void theScannerSeesWhatItLooksFor() {
-        assertThat(strings("// \"org.a\"\n/* \"org.b\" */ String s = \"org.springdoc.A\"; char q = '\"'; String t = \"x\\\"y\";"))
-            .containsExactly("org.springdoc.A", "x\\\"y");
-        assertThat(binding("com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration")).isTrue();
-        assertThat(binding("com.argusvane.datum.forms.web.mvc.DefinitionMvcController")).isTrue();
+        assertThat(
+                        strings(
+                                "// \"org.a\"\n/* \"org.b\" */ String s = \"org.springdoc.A\"; char q = '\"'; String t = \"x\\\"y\";"))
+                .containsExactly("org.springdoc.A", "x\\\"y");
+        assertThat(binding("com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration"))
+                .isTrue();
+        assertThat(binding("com.argusvane.datum.forms.web.mvc.DefinitionMvcController"))
+                .isTrue();
         assertThat(binding("com.argusvane.datum.springweb.autoconfigure")).isTrue();
         assertThat(binding("com.argusvane.datum.web.error.ErrorMapper")).isFalse();
         assertThat(binding("com.argusvane.datum.forms.web.FormsApi")).isFalse();
         assertThat(code("import org.springframework.x; // org.springdoc\n/* reactor. */ String s = \"io.quarkus.y\";"))
-            .contains("org.springframework.").doesNotContain("org.springdoc").doesNotContain("reactor.").doesNotContain("io.quarkus");
+                .contains("org.springframework.")
+                .doesNotContain("org.springdoc")
+                .doesNotContain("reactor.")
+                .doesNotContain("io.quarkus");
     }
 
     /**
@@ -217,7 +241,10 @@ public abstract class LibraryBoundaryRules {
         try (Stream<Path> files = Files.walk(SOURCES)) {
             files.filter(file -> file.toString().endsWith(".java")).forEach(file -> {
                 String name = SOURCES.relativize(file).toString().replace('\\', '/');
-                if (binding(SOURCES.relativize(file.getParent()).toString().replace('/', '.').replace('\\', '.'))) {
+                if (binding(SOURCES.relativize(file.getParent())
+                        .toString()
+                        .replace('/', '.')
+                        .replace('\\', '.'))) {
                     found.add(name + " is in a binding package");
                 }
                 if (file.getFileName().toString().endsWith("AutoConfiguration.java")) {

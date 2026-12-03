@@ -15,10 +15,17 @@ package com.argusvane.datum.pdf.verify;
  * @param problem {@code unreadable}, {@code imprint}, {@code signature}, {@code binding} or {@code time}; null when
  *     everything holds
  */
-public record TimestampVerdict(String time, String tsa, boolean coversSignature, boolean verified, String trust, boolean site,
-                               Signer signer, String signerSource, String problem) {
+public record TimestampVerdict(
+        String time,
+        String tsa,
+        boolean coversSignature,
+        boolean verified,
+        String trust,
+        boolean site,
+        Signer signer,
+        String signerSource,
+        String problem) {
 
     /** The timestamp authority's certificate. */
-    public record Signer(String subject, String commonName, String fingerprint) {
-    }
+    public record Signer(String subject, String commonName, String fingerprint) {}
 }

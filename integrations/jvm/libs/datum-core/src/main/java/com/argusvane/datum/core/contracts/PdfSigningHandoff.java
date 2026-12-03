@@ -16,15 +16,14 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfSigningHandoff(
-    String field,
-    List<Long> byteRange,
-    String digest,
-    String toBeSigned,
-    String toBeSignedDigest,
-    String signatureAlgorithm,
-    String subFilter,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String field,
+        List<Long> byteRange,
+        String digest,
+        String toBeSigned,
+        String toBeSignedDigest,
+        String signatureAlgorithm,
+        String subFilter,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfSigningHandoff {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

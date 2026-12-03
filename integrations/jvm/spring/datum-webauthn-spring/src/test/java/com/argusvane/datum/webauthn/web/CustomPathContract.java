@@ -14,7 +14,9 @@ public abstract class CustomPathContract extends PasskeysContract {
 
     @Test
     void theDefaultPathIsNotMapped() {
-        assertThat(send("POST", BASE + "/challenge", "{}".getBytes(), "Content-Type", "application/json").status()).isEqualTo(404);
+        assertThat(send("POST", BASE + "/challenge", "{}".getBytes(), "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(404);
         assertThat(send("GET", BASE + "/passkeys", null).status()).isEqualTo(404);
     }
 }

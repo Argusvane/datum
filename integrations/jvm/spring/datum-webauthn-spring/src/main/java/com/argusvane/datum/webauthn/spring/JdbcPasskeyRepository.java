@@ -52,15 +52,16 @@ public final class JdbcPasskeyRepository implements PasskeyRepository {
      */
     static final int MAX_PUBLIC_KEY_BYTES = 16384;
 
-    private static final String COLUMNS = "id, owner, credential_id, label, form_id, public_key, algorithm, transports, sign_count, "
-        + "user_verified, backup_eligible, backed_up, user_handle, origin, made_on, aaguid, attestation, rp_id, web_origin, browser, "
-        + "created, last_used, revoked, revoked_by, removed";
+    private static final String COLUMNS =
+            "id, owner, credential_id, label, form_id, public_key, algorithm, transports, sign_count, "
+                    + "user_verified, backup_eligible, backed_up, user_handle, origin, made_on, aaguid, attestation, rp_id, web_origin, browser, "
+                    + "created, last_used, revoked, revoked_by, removed";
 
     private static final String INSERT = "INSERT INTO " + TABLE
-        + " (owner, credential_id, credential_sha256, public_key_sha256, label, form_id, public_key, algorithm, transports, "
-        + "sign_count, user_verified, backup_eligible, backed_up, user_handle, origin, made_on, aaguid, attestation, rp_id, "
-        + "web_origin, browser, created, last_used, revoked, revoked_by, removed) "
-        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            + " (owner, credential_id, credential_sha256, public_key_sha256, label, form_id, public_key, algorithm, transports, "
+            + "sign_count, user_verified, backup_eligible, backed_up, user_handle, origin, made_on, aaguid, attestation, rp_id, "
+            + "web_origin, browser, created, last_used, revoked, revoked_by, removed) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private final DatumStoreJdbc jdbc;
     private final RowMapper<PasskeyRecord> rows = (rs, row) -> row(rs);
@@ -79,13 +80,20 @@ public final class JdbcPasskeyRepository implements PasskeyRepository {
             return Optional.empty();
         }
         // By the SHA-256 of the id: hex compares exactly whatever the collation; then the id itself, exactly.
-        return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE credential_sha256 = ?", rows, sha256Hex(credentialId.getBytes(StandardCharsets.UTF_8)))
-            .stream().filter(found -> found.credentialId().equals(credentialId)).findFirst();
+        return jdbc
+                .query(
+                        "SELECT " + COLUMNS + " FROM " + TABLE + " WHERE credential_sha256 = ?",
+                        rows,
+                        sha256Hex(credentialId.getBytes(StandardCharsets.UTF_8)))
+                .stream()
+                .filter(found -> found.credentialId().equals(credentialId))
+                .findFirst();
     }
 
     @Override
     public Optional<PasskeyRecord> findById(long id) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE id = ?", rows, id).stream().findFirst();
+        return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE id = ?", rows, id).stream()
+                .findFirst();
     }
 
     @Override
@@ -95,22 +103,38 @@ public final class JdbcPasskeyRepository implements PasskeyRepository {
 
     @Override
     public Optional<PasskeyRecord> firstOf(String owner, String formId) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND form_id = ? ORDER BY id LIMIT 1", rows,
-            owner, formId == null ? "" : formId).stream().findFirst();
+        return jdbc
+                .query(
+                        "SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND form_id = ? ORDER BY id LIMIT 1",
+                        rows,
+                        owner,
+                        formId == null ? "" : formId)
+                .stream()
+                .findFirst();
     }
 
     @Override
     public List<PasskeyRecord> ownActive(String owner, String formId) {
         if (formId == null) {
-            return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND revoked IS NULL ORDER BY id", rows, owner);
+            return jdbc.query(
+                    "SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND revoked IS NULL ORDER BY id",
+                    rows,
+                    owner);
         }
-        return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND revoked IS NULL AND (form_id = '' OR form_id = ?) ORDER BY id",
-            rows, owner, formId);
+        return jdbc.query(
+                "SELECT " + COLUMNS + " FROM " + TABLE
+                        + " WHERE owner = ? AND revoked IS NULL AND (form_id = '' OR form_id = ?) ORDER BY id",
+                rows,
+                owner,
+                formId);
     }
 
     @Override
     public List<PasskeyRecord> ofOwner(String owner) {
-        return jdbc.query("SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND removed IS NULL ORDER BY id", rows, owner);
+        return jdbc.query(
+                "SELECT " + COLUMNS + " FROM " + TABLE + " WHERE owner = ? AND removed IS NULL ORDER BY id",
+                rows,
+                owner);
     }
 
     @Override
@@ -121,41 +145,44 @@ public final class JdbcPasskeyRepository implements PasskeyRepository {
         Object generated;
         try {
             generated = jdbc.inTransaction(status -> {
-                // Typed where the plain-JDBC store used typed setters: the key as bytes, the nullable times as BIGINT and
+                // Typed where the plain-JDBC store used typed setters: the key as bytes, the nullable times as BIGINT
+                // and
                 // the revoker as VARCHAR, so a NULL binds the same on every driver.
-                JdbcClient.StatementSpec insert = jdbc.client().sql(INSERT)
-                    .param(1, passkey.owner())
-                    .param(2, passkey.credentialId())
-                    .param(3, passkey.credentialSha256())
-                    .param(4, passkey.publicKeyHash())
-                    .param(5, passkey.label())
-                    .param(6, passkey.formId())
-                    .param(7, passkey.publicKey(), Types.VARBINARY)
-                    .param(8, passkey.algorithm())
-                    .param(9, String.join(",", passkey.transports()))
-                    .param(10, passkey.signCount())
-                    .param(11, passkey.userVerified())
-                    .param(12, passkey.backupEligible())
-                    .param(13, passkey.backedUp())
-                    .param(14, passkey.userHandle())
-                    .param(15, passkey.origin())
-                    .param(16, passkey.madeOn())
-                    .param(17, passkey.aaguid())
-                    .param(18, passkey.attestation())
-                    .param(19, passkey.rpId())
-                    .param(20, passkey.webOrigin())
-                    .param(21, passkey.browser())
-                    .param(22, passkey.created().toEpochMilli())
-                    .param(23, millis(passkey.lastUsed()), Types.BIGINT)
-                    .param(24, millis(passkey.revoked()), Types.BIGINT)
-                    .param(25, passkey.revokedBy(), Types.VARCHAR)
-                    .param(26, millis(passkey.removed()), Types.BIGINT);
+                JdbcClient.StatementSpec insert = jdbc.client()
+                        .sql(INSERT)
+                        .param(1, passkey.owner())
+                        .param(2, passkey.credentialId())
+                        .param(3, passkey.credentialSha256())
+                        .param(4, passkey.publicKeyHash())
+                        .param(5, passkey.label())
+                        .param(6, passkey.formId())
+                        .param(7, passkey.publicKey(), Types.VARBINARY)
+                        .param(8, passkey.algorithm())
+                        .param(9, String.join(",", passkey.transports()))
+                        .param(10, passkey.signCount())
+                        .param(11, passkey.userVerified())
+                        .param(12, passkey.backupEligible())
+                        .param(13, passkey.backedUp())
+                        .param(14, passkey.userHandle())
+                        .param(15, passkey.origin())
+                        .param(16, passkey.madeOn())
+                        .param(17, passkey.aaguid())
+                        .param(18, passkey.attestation())
+                        .param(19, passkey.rpId())
+                        .param(20, passkey.webOrigin())
+                        .param(21, passkey.browser())
+                        .param(22, passkey.created().toEpochMilli())
+                        .param(23, millis(passkey.lastUsed()), Types.BIGINT)
+                        .param(24, millis(passkey.revoked()), Types.BIGINT)
+                        .param(25, passkey.revokedBy(), Types.VARCHAR)
+                        .param(26, millis(passkey.removed()), Types.BIGINT);
                 KeyHolder keys = new GeneratedKeyHolder();
                 insert.update(keys);
                 return DatumStoreJdbc.firstKey(keys);
             });
         } catch (DuplicateKeyException e) {
-            throw new DuplicatePasskeyException("A passkey with this credential id or public key is stored already.", e);
+            throw new DuplicatePasskeyException(
+                    "A passkey with this credential id or public key is stored already.", e);
         } catch (DataIntegrityViolationException e) {
             // A value wider than its column (a very long principal name, say) is the person's registration being
             // refused, not a server fault: a 4xx, never a 500 (SEC-05).
@@ -169,37 +196,61 @@ public final class JdbcPasskeyRepository implements PasskeyRepository {
 
     @Override
     public boolean revoke(long id, String by, Instant at) {
-        return jdbc.update("UPDATE " + TABLE + " SET revoked = ?, revoked_by = ? WHERE id = ? AND revoked IS NULL",
-            at.toEpochMilli(), by == null ? "" : by, id) > 0;
+        return jdbc.update(
+                        "UPDATE " + TABLE + " SET revoked = ?, revoked_by = ? WHERE id = ? AND revoked IS NULL",
+                        at.toEpochMilli(),
+                        by == null ? "" : by,
+                        id)
+                > 0;
     }
 
     @Override
     public boolean markRemoved(long id, Instant at) {
-        return jdbc.update("UPDATE " + TABLE + " SET removed = ?, label = '' WHERE id = ? AND removed IS NULL", at.toEpochMilli(), id) > 0;
+        return jdbc.update(
+                        "UPDATE " + TABLE + " SET removed = ?, label = '' WHERE id = ? AND removed IS NULL",
+                        at.toEpochMilli(),
+                        id)
+                > 0;
     }
 
     @Override
     public boolean delete(long id) {
         // Never a passkey a stored use names: the guard is in the statement, not in the caller's earlier look-up.
-        return jdbc.update("DELETE FROM " + TABLE + " WHERE id = ? AND NOT EXISTS (SELECT 1 FROM " + JdbcPasskeyUseStore.TABLE
-            + " u WHERE u.passkey_id = ?)", id, id) > 0;
+        return jdbc.update(
+                        "DELETE FROM " + TABLE + " WHERE id = ? AND NOT EXISTS (SELECT 1 FROM "
+                                + JdbcPasskeyUseStore.TABLE + " u WHERE u.passkey_id = ?)",
+                        id,
+                        id)
+                > 0;
     }
 
     @Override
     public boolean touch(long id, long signCount, Instant at) {
         // The counter only goes up (a counting authenticator) or stays 0 (one that keeps none).
-        return jdbc.update("UPDATE " + TABLE + " SET last_used = ?, sign_count = CASE WHEN sign_count < ? THEN ? ELSE sign_count END WHERE id = ?",
-            at.toEpochMilli(), signCount, signCount, id) > 0;
+        return jdbc.update(
+                        "UPDATE " + TABLE
+                                + " SET last_used = ?, sign_count = CASE WHEN sign_count < ? THEN ? ELSE sign_count END WHERE id = ?",
+                        at.toEpochMilli(),
+                        signCount,
+                        signCount,
+                        id)
+                > 0;
     }
 
     @Override
     public int purgeAnonymous(Instant before, int limit) {
-        List<Long> ids = jdbc.query("SELECT id FROM " + TABLE + " WHERE owner = '' AND origin <> 'invitation' AND created < ? AND NOT EXISTS "
-            + "(SELECT 1 FROM " + JdbcPasskeyUseStore.TABLE + " u WHERE u.passkey_id = " + TABLE + ".id) ORDER BY id LIMIT ?",
-            (rs, row) -> rs.getLong(1), before.toEpochMilli(), Math.max(1, limit));
+        List<Long> ids = jdbc.query(
+                "SELECT id FROM " + TABLE
+                        + " WHERE owner = '' AND origin <> 'invitation' AND created < ? AND NOT EXISTS "
+                        + "(SELECT 1 FROM " + JdbcPasskeyUseStore.TABLE + " u WHERE u.passkey_id = " + TABLE
+                        + ".id) ORDER BY id LIMIT ?",
+                (rs, row) -> rs.getLong(1),
+                before.toEpochMilli(),
+                Math.max(1, limit));
         int removed = 0;
         for (long id : ids) {
-            // delete() repeats the "no stored use" guard in its own statement, so a use recorded since the look-up wins.
+            // delete() repeats the "no stored use" guard in its own statement, so a use recorded since the look-up
+            // wins.
             if (delete(id)) {
                 removed++;
             }
@@ -223,32 +274,32 @@ public final class JdbcPasskeyRepository implements PasskeyRepository {
             words.addAll(Arrays.asList(transports.split(",")));
         }
         return PasskeyRecord.builder()
-            .id(rs.getLong("id"))
-            .owner(rs.getString("owner"))
-            .credentialId(rs.getString("credential_id"))
-            .label(rs.getString("label"))
-            .formId(rs.getString("form_id"))
-            .publicKey(rs.getBytes("public_key"))
-            .algorithm(rs.getInt("algorithm"))
-            .transports(words)
-            .signCount(rs.getLong("sign_count"))
-            .userVerified(rs.getBoolean("user_verified"))
-            .backupEligible(rs.getBoolean("backup_eligible"))
-            .backedUp(rs.getBoolean("backed_up"))
-            .userHandle(rs.getString("user_handle"))
-            .origin(rs.getString("origin"))
-            .madeOn(rs.getString("made_on"))
-            .aaguid(rs.getString("aaguid"))
-            .attestation(rs.getString("attestation"))
-            .rpId(rs.getString("rp_id"))
-            .webOrigin(rs.getString("web_origin"))
-            .browser(rs.getString("browser"))
-            .created(Instant.ofEpochMilli(rs.getLong("created")))
-            .lastUsed(instant(rs, "last_used"))
-            .revoked(instant(rs, "revoked"))
-            .revokedBy(rs.getString("revoked_by"))
-            .removed(instant(rs, "removed"))
-            .build();
+                .id(rs.getLong("id"))
+                .owner(rs.getString("owner"))
+                .credentialId(rs.getString("credential_id"))
+                .label(rs.getString("label"))
+                .formId(rs.getString("form_id"))
+                .publicKey(rs.getBytes("public_key"))
+                .algorithm(rs.getInt("algorithm"))
+                .transports(words)
+                .signCount(rs.getLong("sign_count"))
+                .userVerified(rs.getBoolean("user_verified"))
+                .backupEligible(rs.getBoolean("backup_eligible"))
+                .backedUp(rs.getBoolean("backed_up"))
+                .userHandle(rs.getString("user_handle"))
+                .origin(rs.getString("origin"))
+                .madeOn(rs.getString("made_on"))
+                .aaguid(rs.getString("aaguid"))
+                .attestation(rs.getString("attestation"))
+                .rpId(rs.getString("rp_id"))
+                .webOrigin(rs.getString("web_origin"))
+                .browser(rs.getString("browser"))
+                .created(Instant.ofEpochMilli(rs.getLong("created")))
+                .lastUsed(instant(rs, "last_used"))
+                .revoked(instant(rs, "revoked"))
+                .revokedBy(rs.getString("revoked_by"))
+                .removed(instant(rs, "removed"))
+                .build();
     }
 
     static String sha256Hex(byte[] bytes) {

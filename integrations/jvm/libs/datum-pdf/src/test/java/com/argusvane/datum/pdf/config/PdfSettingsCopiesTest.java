@@ -21,14 +21,21 @@ class PdfSettingsCopiesTest {
     @Test
     void aCopyWithAFontWordThatNamesNoPackStopsAtTheCopy() {
         assertThatThrownBy(() -> PdfSettings.defaults().withFonts("everything"))
-            .isInstanceOfSatisfying(DatumConfigurationException.class, refusal -> assertThat(refusal.property()).isEqualTo("datum.pdf.fonts"));
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        refusal -> assertThat(refusal.property()).isEqualTo("datum.pdf.fonts"));
         assertThat(PdfSettings.defaults().withFonts("ALL").fontPack()).isNotNull();
     }
 
     @Test
     void aBadCertifyWordStopsWhereTheSealIsBuiltNotAtTheFirstUse() {
         assertThatThrownBy(() -> PdfSettings.Seal.defaults().withCertify("sometimes"))
-            .isInstanceOfSatisfying(DatumConfigurationException.class, refusal -> assertThat(refusal.property()).isEqualTo("datum.pdf.seal.certify"));
-        assertThat(PdfSettings.defaults().withSeal(PdfSettings.Seal.defaults().withCertify("formFill")).sealPreset()).isNotNull();
+                .isInstanceOfSatisfying(
+                        DatumConfigurationException.class,
+                        refusal -> assertThat(refusal.property()).isEqualTo("datum.pdf.seal.certify"));
+        assertThat(PdfSettings.defaults()
+                        .withSeal(PdfSettings.Seal.defaults().withCertify("formFill"))
+                        .sealPreset())
+                .isNotNull();
     }
 }

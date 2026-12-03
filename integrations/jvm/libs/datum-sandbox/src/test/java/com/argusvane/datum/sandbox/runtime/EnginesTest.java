@@ -57,30 +57,47 @@ class EnginesTest {
 
     @Test
     void theProviderIsHandedTheSmallerAndTheLargerOfTheTwoBudgetsAndTheSettings() {
-        ProgramLimits limits = ProgramLimits.builder().validationMemory(64L << 20).pdfMemory(512L << 20).build();
+        ProgramLimits limits = ProgramLimits.builder()
+                .validationMemory(64L << 20)
+                .pdfMemory(512L << 20)
+                .build();
         assertThat(Engines.limits(limits)).isEqualTo(new EngineLimits(64L << 20, 512L << 20));
-        assertThat(Engines.limits(ProgramLimits.builder().validationMemory(1024L << 20).pdfMemory(32L << 20).build()))
-            .isEqualTo(new EngineLimits(32L << 20, 1024L << 20));
+        assertThat(Engines.limits(ProgramLimits.builder()
+                        .validationMemory(1024L << 20)
+                        .pdfMemory(32L << 20)
+                        .build()))
+                .isEqualTo(new EngineLimits(32L << 20, 1024L << 20));
         AtomicReference<EngineLimits> seen = new AtomicReference<>();
         GuestRuntime made = run -> RunOutput.exited(0, null, null);
-        assertThat(Engines.create(provider(given -> {
-            seen.set(given);
-            return made;
-        }), limits, new EngineSettings(Duration.ofSeconds(2), 3))).isSameAs(made);
+        assertThat(Engines.create(
+                        provider(given -> {
+                            seen.set(given);
+                            return made;
+                        }),
+                        limits,
+                        new EngineSettings(Duration.ofSeconds(2), 3)))
+                .isSameAs(made);
         assertThat(seen.get()).isEqualTo(new EngineLimits(64L << 20, 512L << 20));
         assertThatThrownBy(() -> Engines.create(provider(given -> null), limits, EngineSettings.defaults()))
-            .isInstanceOf(NullPointerException.class);
+                .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void aFloorUnderTheValidationBudgetNamesItsPropertyFirst() {
         // Both budgets are under the floor: the validation budget is named, as Endive checked it first.
-        ProgramLimits limits = ProgramLimits.builder().validationMemory(4L << 20).pdfMemory(32L << 20).build();
+        ProgramLimits limits = ProgramLimits.builder()
+                .validationMemory(4L << 20)
+                .pdfMemory(32L << 20)
+                .build();
         assertThat(limits.validationMemory()).isEqualTo(4L << 20);
         MemoryFloorException engine = new MemoryFloorException(4L << 20, 64L << 20, "QuickJS module");
         DatumConfigurationException refusal = Engines.floor(engine, limits);
-        EngineMemoryFloorException expected = new EngineMemoryFloorException("datum.runtime.validation.memory", "validation",
-            limits.validationMemory(), 64L << 20, "QuickJS module");
+        EngineMemoryFloorException expected = new EngineMemoryFloorException(
+                "datum.runtime.validation.memory",
+                "validation",
+                limits.validationMemory(),
+                64L << 20,
+                "QuickJS module");
         assertThat(refusal).isInstanceOfSatisfying(EngineMemoryFloorException.class, floor -> {
             assertThat(floor.property()).isEqualTo("datum.runtime.validation.memory");
             assertThat(floor.bytes()).isEqualTo(limits.validationMemory());
@@ -93,15 +110,21 @@ class EnginesTest {
 
     @Test
     void aFloorUnderOnlyThePdfBudgetNamesThePdfProperty() {
-        ProgramLimits limits = ProgramLimits.builder().validationMemory(512L << 20).pdfMemory(64L << 20).build();
-        DatumConfigurationException refusal = Engines.floor(new MemoryFloorException(64L << 20, 128L << 20, "QuickJS module"), limits);
+        ProgramLimits limits = ProgramLimits.builder()
+                .validationMemory(512L << 20)
+                .pdfMemory(64L << 20)
+                .build();
+        DatumConfigurationException refusal =
+                Engines.floor(new MemoryFloorException(64L << 20, 128L << 20, "QuickJS module"), limits);
         assertThat(refusal).isInstanceOfSatisfying(EngineMemoryFloorException.class, floor -> {
             assertThat(floor.property()).isEqualTo("datum.runtime.pdf.memory");
             assertThat(floor.bytes()).isEqualTo(64L << 20);
-            assertThat(floor.getMessage()).isEqualTo("The PDF memory budget (" + (64L << 20) + " bytes) is below the QuickJS module's "
-                + "initial memory, " + (128L << 20) + " bytes; the engine cannot run within it.");
-            assertThat(floor.action()).isEqualTo("Raise datum.runtime.pdf.memory to at least " + (128L << 20)
-                + " bytes, or choose another engine.");
+            assertThat(floor.getMessage())
+                    .isEqualTo("The PDF memory budget (" + (64L << 20) + " bytes) is below the QuickJS module's "
+                            + "initial memory, " + (128L << 20) + " bytes; the engine cannot run within it.");
+            assertThat(floor.action())
+                    .isEqualTo("Raise datum.runtime.pdf.memory to at least " + (128L << 20)
+                            + " bytes, or choose another engine.");
         });
         // A floor no budget is below (an engine's own sum): its words, no property.
         DatumConfigurationException odd = Engines.floor(new MemoryFloorException(1, 2, "x"), limits);
@@ -111,24 +134,39 @@ class EnginesTest {
 
     @Test
     void createPassesALimitTheEngineHonoursAndTranslatesEveryRefusal() {
-        assertThat(Engines.create(FLOORED, ProgramLimits.defaults(), EngineSettings.defaults())).isNotNull();
+        assertThat(Engines.create(FLOORED, ProgramLimits.defaults(), EngineSettings.defaults()))
+                .isNotNull();
         EngineConfigurationException other = new EngineConfigurationException("The engine cannot address 4 GiB.");
-        assertThatThrownBy(() -> Engines.create(provider(limits -> {
-            throw other;
-        }), ProgramLimits.defaults(), EngineSettings.defaults())).isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
-            assertThat(e.property()).isNull();
-            assertThat(e.getMessage()).isEqualTo(other.getMessage());
-            assertThat(e.getCause()).isSameAs(other);
-        });
+        assertThatThrownBy(() -> Engines.create(
+                        provider(limits -> {
+                            throw other;
+                        }),
+                        ProgramLimits.defaults(),
+                        EngineSettings.defaults()))
+                .isInstanceOfSatisfying(DatumConfigurationException.class, e -> {
+                    assertThat(e.property()).isNull();
+                    assertThat(e.getMessage()).isEqualTo(other.getMessage());
+                    assertThat(e.getCause()).isSameAs(other);
+                });
         GuestUnavailableException broken = new GuestUnavailableException("The precompiled module cannot be loaded.");
-        assertThatThrownBy(() -> Engines.create(provider(limits -> {
-            throw broken;
-        }), ProgramLimits.defaults(), EngineSettings.defaults())).isInstanceOf(ProgramUnavailableException.class)
-            .hasMessage(broken.getMessage()).hasCause(broken);
+        assertThatThrownBy(() -> Engines.create(
+                        provider(limits -> {
+                            throw broken;
+                        }),
+                        ProgramLimits.defaults(),
+                        EngineSettings.defaults()))
+                .isInstanceOf(ProgramUnavailableException.class)
+                .hasMessage(broken.getMessage())
+                .hasCause(broken);
         MemoryFloorException floor = new MemoryFloorException(4L << 20, 8L << 20, "QuickJS module");
-        assertThatThrownBy(() -> Engines.create(provider(limits -> {
-            throw floor;
-        }), ProgramLimits.builder().validationMemory(4L << 20).build(), EngineSettings.defaults())).isInstanceOf(EngineMemoryFloorException.class)
-            .isInstanceOf(IllegalArgumentException.class).hasCause(floor);
+        assertThatThrownBy(() -> Engines.create(
+                        provider(limits -> {
+                            throw floor;
+                        }),
+                        ProgramLimits.builder().validationMemory(4L << 20).build(),
+                        EngineSettings.defaults()))
+                .isInstanceOf(EngineMemoryFloorException.class)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasCause(floor);
     }
 }

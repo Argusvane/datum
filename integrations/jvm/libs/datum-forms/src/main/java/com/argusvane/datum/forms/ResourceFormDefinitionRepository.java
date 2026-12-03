@@ -31,8 +31,7 @@ public final class ResourceFormDefinitionRepository implements FormDefinitionRep
 
     private static final Logger LOG = LoggerFactory.getLogger(ResourceFormDefinitionRepository.class);
 
-    private record Entry(ObjectNode definition, String sha256) {
-    }
+    private record Entry(ObjectNode definition, String sha256) {}
 
     private final Map<String, Entry> forms;
 
@@ -51,7 +50,10 @@ public final class ResourceFormDefinitionRepository implements FormDefinitionRep
             } catch (IOException e) {
                 // A pattern whose base directory does not exist (classpath:/datum/forms/*.json in an app with
                 // no forms yet) is "nothing found", not a failure, but the operator is told.
-                LOG.warn("The Datum form location \"{}\" could not be read ({}); no forms were loaded from it.", location, e.toString());
+                LOG.warn(
+                        "The Datum form location \"{}\" could not be read ({}); no forms were loaded from it.",
+                        location,
+                        e.toString());
                 continue;
             }
             if (found.isEmpty()) {
@@ -62,15 +64,16 @@ public final class ResourceFormDefinitionRepository implements FormDefinitionRep
                 String fromFile = name.endsWith(".json") ? name.substring(0, name.length() - ".json".length()) : name;
                 String where = source.where();
                 ObjectNode definition = read(source);
-                String id = definition.path("id").isString() ? definition.path("id").stringValue() : "";
+                String id =
+                        definition.path("id").isString() ? definition.path("id").stringValue() : "";
                 String key = FormKeys.validate(id.isEmpty() ? fromFile : id, where);
                 String earlier = origin.putIfAbsent(key, where);
                 if (earlier != null) {
                     if (earlier.equals(where)) {
                         continue;
                     }
-                    throw new IllegalStateException("Two form definitions have the key \"" + key + "\": " + earlier + " and " + where
-                        + ". Rename one file or change its id.");
+                    throw new IllegalStateException("Two form definitions have the key \"" + key + "\": " + earlier
+                            + " and " + where + ". Rename one file or change its id.");
                 }
                 loaded.put(key, new Entry(definition, CanonicalJson.digest(definition)));
             }
@@ -113,7 +116,8 @@ public final class ResourceFormDefinitionRepository implements FormDefinitionRep
         try {
             bytes = source.bytes().read();
         } catch (IOException e) {
-            throw new IllegalStateException("The form definition " + source.where() + " cannot be read as JSON: " + e.getMessage(), e);
+            throw new IllegalStateException(
+                    "The form definition " + source.where() + " cannot be read as JSON: " + e.getMessage(), e);
         }
         return FormSources.read(source.where(), bytes);
     }

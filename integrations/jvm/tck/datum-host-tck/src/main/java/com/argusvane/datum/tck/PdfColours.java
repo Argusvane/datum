@@ -19,10 +19,10 @@ public final class PdfColours {
 
     private static final Pattern OPENING = Pattern.compile("(?<!end)stream\\r?\\n");
     private static final String NUMBER = "(-?(?:\\d+\\.?\\d*|\\.\\d+))";
-    private static final Pattern FILL = Pattern.compile("(?<![\\w.])" + NUMBER + "\\s+" + NUMBER + "\\s+" + NUMBER + "\\s+rg(?!\\w)");
+    private static final Pattern FILL =
+            Pattern.compile("(?<![\\w.])" + NUMBER + "\\s+" + NUMBER + "\\s+" + NUMBER + "\\s+rg(?!\\w)");
 
-    private PdfColours() {
-    }
+    private PdfColours() {}
 
     /** Every fill colour the PDF sets. */
     public static List<double[]> fillColours(byte[] pdf) {
@@ -47,7 +47,11 @@ public final class PdfColours {
         for (String text : texts) {
             Matcher fill = FILL.matcher(text);
             while (fill.find()) {
-                found.add(new double[] {Double.parseDouble(fill.group(1)), Double.parseDouble(fill.group(2)), Double.parseDouble(fill.group(3))});
+                found.add(new double[] {
+                    Double.parseDouble(fill.group(1)),
+                    Double.parseDouble(fill.group(2)),
+                    Double.parseDouble(fill.group(3))
+                });
             }
         }
         return found;
@@ -62,8 +66,10 @@ public final class PdfColours {
         for (int i = 0; i < 3; i++) {
             wanted[i] = Integer.parseInt(hex.substring(1 + 2 * i, 3 + 2 * i), 16) / 255.0;
         }
-        return fillColours(pdf).stream().anyMatch(colour -> Math.abs(colour[0] - wanted[0]) <= 0.002
-            && Math.abs(colour[1] - wanted[1]) <= 0.002 && Math.abs(colour[2] - wanted[2]) <= 0.002);
+        return fillColours(pdf).stream()
+                .anyMatch(colour -> Math.abs(colour[0] - wanted[0]) <= 0.002
+                        && Math.abs(colour[1] - wanted[1]) <= 0.002
+                        && Math.abs(colour[2] - wanted[2]) <= 0.002);
     }
 
     /** The stream's bytes inflated as Latin-1 text; null when they are not Flate data. */

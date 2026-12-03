@@ -37,8 +37,7 @@ public final class DatumCapabilities {
         return new DatumCapabilities(() -> fixed);
     }
 
-    private record Merged(Set<String> present, Map<String, Supplier<?>> details, Map<String, String> endpoints) {
-    }
+    private record Merged(Set<String> present, Map<String, Supplier<?>> details, Map<String, String> endpoints) {}
 
     private Merged merged() {
         Merged current = merged;
@@ -65,21 +64,26 @@ public final class DatumCapabilities {
             capability.details().forEach((key, value) -> {
                 String before = detailOwner.putIfAbsent(key, capability.name());
                 if (before != null) {
-                    throw new IllegalStateException("Two Datum capability contributions (" + before + ", " + capability.name()
-                        + ") name the info.datum detail '" + key + "': one detail has one contributor.");
+                    throw new IllegalStateException(
+                            "Two Datum capability contributions (" + before + ", " + capability.name()
+                                    + ") name the info.datum detail '" + key + "': one detail has one contributor.");
                 }
                 details.put(key, value);
             });
             capability.endpoints().forEach((name, path) -> {
                 String before = endpointOwner.putIfAbsent(name, capability.name());
                 if (before != null) {
-                    throw new IllegalStateException("Two Datum capability contributions (" + before + ", " + capability.name()
-                        + ") name the endpoint base '" + name + "': one base has one contributor.");
+                    throw new IllegalStateException(
+                            "Two Datum capability contributions (" + before + ", " + capability.name()
+                                    + ") name the endpoint base '" + name + "': one base has one contributor.");
                 }
                 endpoints.put(name, path);
             });
         }
-        return new Merged(Collections.unmodifiableSet(present), Collections.unmodifiableMap(details), Collections.unmodifiableMap(endpoints));
+        return new Merged(
+                Collections.unmodifiableSet(present),
+                Collections.unmodifiableMap(details),
+                Collections.unmodifiableMap(endpoints));
     }
 
     /**

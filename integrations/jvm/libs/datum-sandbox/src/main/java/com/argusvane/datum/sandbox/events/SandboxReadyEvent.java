@@ -18,5 +18,4 @@ import com.argusvane.datum.sandbox.wasi.EngineInfo;
  * @param pdfAbi the PDF program's ABI likewise, or null when the PDF program is unavailable
  * @param warmUpMillis the wall time of the warm-up runs
  */
-public record SandboxReadyEvent(EngineInfo engine, String sandboxAbi, String pdfAbi, long warmUpMillis) {
-}
+public record SandboxReadyEvent(EngineInfo engine, String sandboxAbi, String pdfAbi, long warmUpMillis) {}

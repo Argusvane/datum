@@ -16,12 +16,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfLaterRevisionsReport(
-    Integer revisions,
-    List<PdfLaterChange> changes,
-    JsonNode permitted,
-    List<PdfReliedOnSignature> reliedOnSignatures,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Integer revisions,
+        List<PdfLaterChange> changes,
+        JsonNode permitted,
+        List<PdfReliedOnSignature> reliedOnSignatures,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfLaterRevisionsReport {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

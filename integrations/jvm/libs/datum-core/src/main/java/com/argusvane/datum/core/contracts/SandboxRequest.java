@@ -15,10 +15,9 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SandboxRequest(
-    SandboxContext context,
-    SandboxPolicy policy,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        SandboxContext context,
+        SandboxPolicy policy,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SandboxRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

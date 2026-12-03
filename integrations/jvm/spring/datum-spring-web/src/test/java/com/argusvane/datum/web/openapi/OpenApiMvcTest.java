@@ -16,9 +16,9 @@ import tools.jackson.databind.json.JsonMapper;
  * Springdoc on the test classpath: a stand-in capability defines its group through {@link DatumOpenApiSupport}
  * (ordered before springdoc), and the document carries Datum's shared pieces.
  */
-@SpringBootTest(classes = MvcTestApp.class, properties = {
-    "datum.test.docs=true",
-    "spring.main.web-application-type=servlet"})
+@SpringBootTest(
+        classes = MvcTestApp.class,
+        properties = {"datum.test.docs=true", "spring.main.web-application-type=servlet"})
 @AutoConfigureMockMvc
 class OpenApiMvcTest {
 
@@ -29,13 +29,18 @@ class OpenApiMvcTest {
     DatumOpenApiRegistry registry;
 
     private JsonNode get(String path) throws Exception {
-        String body = mvc.perform(MockMvcRequestBuilders.get(path)).andReturn().getResponse().getContentAsString();
+        String body = mvc.perform(MockMvcRequestBuilders.get(path))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
         return JsonMapper.builder().build().readTree(body);
     }
 
     @Test
     void theGroupIsListedAndRegistered() throws Exception {
-        assertThat(registry.groups()).extracting(DatumOpenApiRegistry.Group::name).containsExactly("datum-test");
+        assertThat(registry.groups())
+                .extracting(DatumOpenApiRegistry.Group::name)
+                .containsExactly("datum-test");
         assertThat(registry.groups().get(0).disabledPaths()).containsExactly("/test/hidden/**");
     }
 
@@ -44,13 +49,26 @@ class OpenApiMvcTest {
         JsonNode doc = get("/v3/api-docs/datum-test");
         JsonNode components = doc.get("components");
         assertThat(components.get("schemas").propertyNames()).contains("ErrorsBody", "ErrorItem", "ProblemDetail");
-        assertThat(components.get("headers").propertyNames()).contains("RetryAfter", "ETag", "XDatumRemovedLocales", "XPageCount");
+        assertThat(components.get("headers").propertyNames())
+                .contains("RetryAfter", "ETag", "XDatumRemovedLocales", "XPageCount");
         assertThat(components.get("parameters").propertyNames()).contains("IfMatch");
         assertThat(components.get("responses").propertyNames())
-            .contains("BadRequest", "PayloadTooLarge", "UnsupportedMediaType", "Unprocessable", "TooManyRequests", "Unavailable", "InternalError");
-        assertThat(components.at("/responses/Unavailable/headers/Retry-After/$ref").asString()).isEqualTo("#/components/headers/RetryAfter");
-        assertThat(components.at("/responses/Unavailable/content/application~1json/schema/$ref").asString())
-            .isEqualTo("#/components/schemas/ErrorsBody");
+                .contains(
+                        "BadRequest",
+                        "PayloadTooLarge",
+                        "UnsupportedMediaType",
+                        "Unprocessable",
+                        "TooManyRequests",
+                        "Unavailable",
+                        "InternalError");
+        assertThat(components
+                        .at("/responses/Unavailable/headers/Retry-After/$ref")
+                        .asString())
+                .isEqualTo("#/components/headers/RetryAfter");
+        assertThat(components
+                        .at("/responses/Unavailable/content/application~1json/schema/$ref")
+                        .asString())
+                .isEqualTo("#/components/schemas/ErrorsBody");
     }
 
     @Test

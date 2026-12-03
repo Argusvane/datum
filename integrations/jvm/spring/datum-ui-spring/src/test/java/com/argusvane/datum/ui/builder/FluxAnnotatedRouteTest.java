@@ -14,9 +14,14 @@ import org.springframework.context.annotation.Import;
  * path away). Its own test class: an annotated mapping on a path also makes Spring answer its own 405 (naming only
  * its methods) for the other methods, which the shared contract's Allow assertions do not expect.
  */
-@SpringBootTest(classes = BuilderTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "spring.main.web-application-type=reactive",
-    "datum.builder.enabled=true", "datum.web.api.endpoints.definition=true"})
+@SpringBootTest(
+        classes = BuilderTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.main.web-application-type=reactive",
+            "datum.builder.enabled=true",
+            "datum.web.api.endpoints.definition=true"
+        })
 @Import(AppPatchController.class)
 class FluxAnnotatedRouteTest {
 
@@ -32,8 +37,12 @@ class FluxAnnotatedRouteTest {
 
     @Test
     void theBuildersOwnRoutesStillAnswerBesideIt() {
-        assertThat(Http.server(port, "PUT", BuilderWebContract.FORM, new byte[0], "Content-Type", "application/json").status())
-            .as("the save route is reached (a refusal of the empty body, not a 405)").isNotEqualTo(405);
-        assertThat(Http.server(port, "GET", BuilderWebContract.FORM + "/translations", null).status()).isEqualTo(200);
+        assertThat(Http.server(port, "PUT", BuilderWebContract.FORM, new byte[0], "Content-Type", "application/json")
+                        .status())
+                .as("the save route is reached (a refusal of the empty body, not a 405)")
+                .isNotEqualTo(405);
+        assertThat(Http.server(port, "GET", BuilderWebContract.FORM + "/translations", null)
+                        .status())
+                .isEqualTo(200);
     }
 }

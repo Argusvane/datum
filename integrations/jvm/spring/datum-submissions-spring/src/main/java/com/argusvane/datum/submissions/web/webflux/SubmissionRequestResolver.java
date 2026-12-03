@@ -5,8 +5,8 @@ import com.argusvane.datum.submissions.spi.SubmissionRequest;
 import java.security.Principal;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.reactive.BindingContext;
-import org.springframework.web.reactive.result.method.HandlerMethodArgumentResolver;
 import org.springframework.web.reactive.function.server.ServerRequest;
+import org.springframework.web.reactive.result.method.HandlerMethodArgumentResolver;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -23,14 +23,18 @@ public final class SubmissionRequestResolver implements HandlerMethodArgumentRes
     }
 
     @Override
-    public Mono<Object> resolveArgument(MethodParameter parameter, BindingContext bindingContext, ServerWebExchange exchange) {
+    public Mono<Object> resolveArgument(
+            MethodParameter parameter, BindingContext bindingContext, ServerWebExchange exchange) {
         ServerRequest request = ServerRequest.create(exchange, java.util.List.of());
         return WebFluxRequestViews.principal(request).map(principal -> (Object) view(request, principal.orElse(null)));
     }
 
     /** The request view of a functional-endpoint request, with the principal the handler already resolved (null when anonymous). */
     public static SubmissionRequest view(ServerRequest request, Principal principal) {
-        return new SubmissionRequest(WebFluxRequestViews.contentType(request), WebFluxRequestViews.headers(request),
-            WebFluxRequestViews.remoteAddress(request), principal);
+        return new SubmissionRequest(
+                WebFluxRequestViews.contentType(request),
+                WebFluxRequestViews.headers(request),
+                WebFluxRequestViews.remoteAddress(request),
+                principal);
     }
 }

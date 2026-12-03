@@ -67,7 +67,11 @@ public final class DatumRestTestClient {
 
     /** Posts a JSON object to any path. */
     public RestTestClient.ResponseSpec post(String path, ObjectNode body) {
-        return client.post().uri(path).contentType(MediaType.APPLICATION_JSON).body(DatumTestForms.bytes(body)).exchange();
+        return client.post()
+                .uri(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(DatumTestForms.bytes(body))
+                .exchange();
     }
 
     /** Gets any path. */

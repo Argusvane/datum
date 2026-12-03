@@ -26,7 +26,8 @@ final class Passkeys {
     SubmissionSignatureVerifier signatures;
 
     Passkeys() {
-        this(new WebAuthnSettings("localhost", "Petition", List.of("http://localhost"), null, true, false, null, null, null, null));
+        this(new WebAuthnSettings(
+                "localhost", "Petition", List.of("http://localhost"), null, true, false, null, null, null, null));
     }
 
     Passkeys(WebAuthnSettings settings) {
@@ -46,20 +47,34 @@ final class Passkeys {
 
     /** The form's context for a form's submit. */
     PasskeyContext context(PasskeySubject account, FormSigning form) {
-        return PasskeyContext.forForm("petition", account, "submit", settings.perForm(), form,
-            account.isAnonymous() ? "Petition signer" : "Passkey for Petition");
+        return PasskeyContext.forForm(
+                "petition",
+                account,
+                "submit",
+                settings.perForm(),
+                form,
+                account.isAnonymous() ? "Petition signer" : "Passkey for Petition");
     }
 
     /** Registers a passkey for an account through the ceremony's path. */
     PasskeyRecord register(SoftwareAuthenticator authenticator, String label, PasskeySubject account) {
-        PasskeyContext context = context(account, FormSigning.builder().mode(FormSigning.Mode.REQUIRED).build());
+        PasskeyContext context = context(
+                account, FormSigning.builder().mode(FormSigning.Mode.REQUIRED).build());
         RegistrationOptions options = ceremony.challenge(context, account, label);
         assertThat(options.rp().id()).isEqualTo("localhost");
         assertThat(options.user().name()).isEqualTo(label);
         authenticator.userHandle = Base64Url.decode(options.user().id());
         authenticator.clock = clock;
-        PasskeyRecord passkey = ceremony.register(context, account, posted(options.token(), label,
-            authenticator.register(options.challenge(), Map.of("userHandle", options.user().id()))), "Chrome on macOS");
+        PasskeyRecord passkey = ceremony.register(
+                context,
+                account,
+                posted(
+                        options.token(),
+                        label,
+                        authenticator.register(
+                                options.challenge(),
+                                Map.of("userHandle", options.user().id()))),
+                "Chrome on macOS");
         assertThat(repository.find(passkey.credentialId())).isPresent();
         return passkey;
     }

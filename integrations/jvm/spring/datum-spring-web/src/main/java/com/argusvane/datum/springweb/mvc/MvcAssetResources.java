@@ -45,10 +45,11 @@ public final class MvcAssetResources implements WebMvcConfigurer {
             return;
         }
         registry.addResourceHandler(service.routePath() + "/**")
-            .addResourceLocations(AssetService.RESOURCE_LOCATION)
-            .setCacheControl(CacheControl.maxAge(service.cachePeriod()).cachePublic().immutable())
-            .resourceChain(false)
-            .addResolver(new Gate(service));
+                .addResourceLocations(AssetService.RESOURCE_LOCATION)
+                .setCacheControl(
+                        CacheControl.maxAge(service.cachePeriod()).cachePublic().immutable())
+                .resourceChain(false)
+                .addResolver(new Gate(service));
     }
 
     @Override
@@ -57,8 +58,9 @@ public final class MvcAssetResources implements WebMvcConfigurer {
             return;
         }
         String root = service.routePath();
-        registry.addInterceptor(new Refusal(service)).addPathPatterns(root + "/**")
-            .excludePathPatterns(root + "/host.json", root + "/datum-host.js");
+        registry.addInterceptor(new Refusal(service))
+                .addPathPatterns(root + "/**")
+                .excludePathPatterns(root + "/host.json", root + "/datum-host.js");
     }
 
     /** The authority: refuses what the gate refuses, and hands the framework the path below the build id. */
@@ -71,14 +73,18 @@ public final class MvcAssetResources implements WebMvcConfigurer {
         }
 
         @Override
-        public Resource resolveResource(HttpServletRequest request, String requestPath, List<? extends Resource> locations,
-                                        ResourceResolverChain chain) {
+        public Resource resolveResource(
+                HttpServletRequest request,
+                String requestPath,
+                List<? extends Resource> locations,
+                ResourceResolverChain chain) {
             Optional<String> file = service.gate(requestPath);
             return file.isEmpty() ? null : chain.resolveResource(request, file.get(), locations);
         }
 
         @Override
-        public String resolveUrlPath(String resourcePath, List<? extends Resource> locations, ResourceResolverChain chain) {
+        public String resolveUrlPath(
+                String resourcePath, List<? extends Resource> locations, ResourceResolverChain chain) {
             // Datum builds no URLs through the framework's resource URL provider; nothing is offered.
             return null;
         }

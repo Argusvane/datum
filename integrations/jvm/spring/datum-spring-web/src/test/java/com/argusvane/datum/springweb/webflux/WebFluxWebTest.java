@@ -13,11 +13,15 @@ import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** The same contract against a real (random-port) Netty server. */
-@SpringBootTest(classes = FluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.web.assets.enabled=true",
-    "datum.web.api.max-body-size=1KB",
-    "datum.web.assets.omit-features=journeys",
-    "spring.main.web-application-type=reactive"})
+@SpringBootTest(
+        classes = FluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.web.assets.enabled=true",
+            "datum.web.api.max-body-size=1KB",
+            "datum.web.assets.omit-features=journeys",
+            "spring.main.web-application-type=reactive"
+        })
 class WebFluxWebTest extends AbstractWebContract {
 
     @LocalServerPort
@@ -27,18 +31,28 @@ class WebFluxWebTest extends AbstractWebContract {
 
     @BeforeEach
     void client() {
-        client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+        client =
+                WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
     }
 
     @Override
     protected Reply get(String path) {
-        return reply(client.get().uri(URI.create("http://localhost:" + port + path)).exchange().expectBody().returnResult());
+        return reply(client.get()
+                .uri(URI.create("http://localhost:" + port + path))
+                .exchange()
+                .expectBody()
+                .returnResult());
     }
 
     @Override
     protected Reply post(String path, String contentType, byte[] body) {
-        return reply(client.post().uri(URI.create("http://localhost:" + port + path))
-            .contentType(MediaType.parseMediaType(contentType)).bodyValue(body).exchange().expectBody().returnResult());
+        return reply(client.post()
+                .uri(URI.create("http://localhost:" + port + path))
+                .contentType(MediaType.parseMediaType(contentType))
+                .bodyValue(body)
+                .exchange()
+                .expectBody()
+                .returnResult());
     }
 
     private static Reply reply(EntityExchangeResult<byte[]> result) {

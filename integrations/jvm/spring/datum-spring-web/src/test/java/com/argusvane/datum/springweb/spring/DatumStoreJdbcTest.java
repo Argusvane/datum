@@ -66,13 +66,16 @@ class DatumStoreJdbcTest {
     @BeforeEach
     void database() {
         url = "jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1";
-        new JdbcTemplate(plain()).execute("CREATE TABLE t (id BIGINT AUTO_INCREMENT PRIMARY KEY, k VARCHAR(8) NOT NULL UNIQUE, v VARCHAR(16))");
+        new JdbcTemplate(plain())
+                .execute(
+                        "CREATE TABLE t (id BIGINT AUTO_INCREMENT PRIMARY KEY, k VARCHAR(8) NOT NULL UNIQUE, v VARCHAR(16))");
     }
 
     @Test
     void aWriteIsCommittedWhenThePoolHandsOutConnectionsWithoutAutoCommit() {
         DatumStoreJdbc manual = DatumStoreJdbc.of(manual());
-        assertThat(manual.update("INSERT INTO t (k, v) VALUES (?, ?)", "a", "one")).isEqualTo(1);
+        assertThat(manual.update("INSERT INTO t (k, v) VALUES (?, ?)", "a", "one"))
+                .isEqualTo(1);
         // A second connection sees it: the call committed.
         assertThat(DatumStoreJdbc.of(plain()).number("SELECT COUNT(*) FROM t")).isEqualTo(1);
     }
@@ -81,10 +84,12 @@ class DatumStoreJdbcTest {
     void aFailingUnitOfWorkLeavesNothingBehind() {
         DatumStoreJdbc jdbc = DatumStoreJdbc.of(plain());
         assertThatThrownBy(() -> jdbc.inTransaction(status -> {
-            jdbc.client().sql("INSERT INTO t (k) VALUES (?)").param("a").update();
-            jdbc.client().sql("INSERT INTO t (k) VALUES (?)").param("a").update();
-            return null;
-        })).isInstanceOf(DuplicateKeyException.class).hasMessageContaining("INSERT INTO t (k) VALUES (?)");
+                    jdbc.client().sql("INSERT INTO t (k) VALUES (?)").param("a").update();
+                    jdbc.client().sql("INSERT INTO t (k) VALUES (?)").param("a").update();
+                    return null;
+                }))
+                .isInstanceOf(DuplicateKeyException.class)
+                .hasMessageContaining("INSERT INTO t (k) VALUES (?)");
         assertThat(jdbc.number("SELECT COUNT(*) FROM t")).isZero();
     }
 
@@ -92,29 +97,33 @@ class DatumStoreJdbcTest {
     void aDuplicateKeyIsTold() {
         DatumStoreJdbc jdbc = DatumStoreJdbc.of(plain());
         jdbc.update("INSERT INTO t (k) VALUES (?)", "a");
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO t (k) VALUES (?)", "a")).isInstanceOf(DuplicateKeyException.class)
-            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO t (k) VALUES (?)", "a"))
+                .isInstanceOf(DuplicateKeyException.class)
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     void aNotNullViolationIsARefusedValueButNotADuplicate() {
         DatumStoreJdbc jdbc = DatumStoreJdbc.of(plain());
         assertThatThrownBy(() -> jdbc.update("INSERT INTO t (k) VALUES (?)", (Object) null))
-            .isInstanceOf(DataIntegrityViolationException.class).isNotInstanceOf(DuplicateKeyException.class);
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .isNotInstanceOf(DuplicateKeyException.class);
     }
 
     @Test
     void aValueWiderThanItsColumnIsARefusedValue() {
         DatumStoreJdbc jdbc = DatumStoreJdbc.of(plain());
         assertThatThrownBy(() -> jdbc.update("INSERT INTO t (k) VALUES (?)", "far too long a key"))
-            .isInstanceOf(DataIntegrityViolationException.class).isNotInstanceOf(DuplicateKeyException.class);
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .isNotInstanceOf(DuplicateKeyException.class);
     }
 
     @Test
     void aBadStatementIsNeitherDuplicateNorARefusedValue() {
         DatumStoreJdbc jdbc = DatumStoreJdbc.of(plain());
         assertThatThrownBy(() -> jdbc.update("INSERT INTO missing (k) VALUES (?)", "a"))
-            .isInstanceOf(BadSqlGrammarException.class).isNotInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOf(BadSqlGrammarException.class)
+                .isNotInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
@@ -126,7 +135,8 @@ class DatumStoreJdbcTest {
         assertThat(((Number) second).longValue()).isEqualTo(((Number) first).longValue() + 1);
         List<String> values = jdbc.query("SELECT v FROM t ORDER BY id", (rows, n) -> rows.getString(1));
         assertThat(values).containsExactly(null, "two");
-        assertThat(jdbc.query("SELECT k FROM t ORDER BY id DESC", 1, (rows, n) -> rows.getString(1))).containsExactly("b");
+        assertThat(jdbc.query("SELECT k FROM t ORDER BY id DESC", 1, (rows, n) -> rows.getString(1)))
+                .containsExactly("b");
         assertThat(jdbc.number("SELECT MAX(id) FROM t WHERE k = ?", "none")).isZero();
     }
 
@@ -161,10 +171,14 @@ class DatumStoreJdbcTest {
                 jdbc.update("INSERT INTO t (k, v) VALUES (?, 'store')", key);
                 status.setRollbackOnly();
             });
-            assertThat(new JdbcTemplate(source).queryForObject("SELECT COUNT(*) FROM t WHERE k = ?", Integer.class, key))
-                .as("the store's row outlives the application's rollback").isEqualTo(1);
-            assertThat(new JdbcTemplate(source).queryForObject("SELECT COUNT(*) FROM t WHERE k = ?", Integer.class, "o" + key))
-                .as("the application's own row is rolled back").isZero();
+            assertThat(new JdbcTemplate(source)
+                            .queryForObject("SELECT COUNT(*) FROM t WHERE k = ?", Integer.class, key))
+                    .as("the store's row outlives the application's rollback")
+                    .isEqualTo(1);
+            assertThat(new JdbcTemplate(source)
+                            .queryForObject("SELECT COUNT(*) FROM t WHERE k = ?", Integer.class, "o" + key))
+                    .as("the application's own row is rolled back")
+                    .isZero();
         }
     }
 
@@ -191,19 +205,23 @@ class DatumStoreJdbcTest {
             }
             enlisted++;
             global.add(real);
-            return (Connection) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class},
-                (proxy, method, args) -> {
-                    boolean back = method.getName().equals("setAutoCommit") && Boolean.TRUE.equals(args[0]);
-                    if (method.getName().equals("commit") || method.getName().equals("rollback") || back) {
-                        // Switching auto-commit back on would commit pending work, so an enlisted connection refuses that too.
-                        throw new SQLException("Cannot call " + method.getName() + " on a connection enlisted in a global transaction");
-                    }
-                    try {
-                        return method.invoke(real, args);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
+            return (Connection) java.lang.reflect.Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                        boolean back = method.getName().equals("setAutoCommit") && Boolean.TRUE.equals(args[0]);
+                        if (method.getName().equals("commit")
+                                || method.getName().equals("rollback")
+                                || back) {
+                            // Switching auto-commit back on would commit pending work, so an enlisted connection
+                            // refuses that too.
+                            throw new SQLException("Cannot call " + method.getName()
+                                    + " on a connection enlisted in a global transaction");
+                        }
+                        try {
+                            return method.invoke(real, args);
+                        } catch (java.lang.reflect.InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    });
         }
     }
 
@@ -221,46 +239,54 @@ class DatumStoreJdbcTest {
     @Test
     void anXaStylePoolEnlistsNothingOutsideAGlobalTransactionAndRefusesTheStoresLocalCommitInside() {
         XaStylePool xa = new XaStylePool(url);
-        PlatformTransactionManager jtaLike = new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
-            @Override
-            protected Object doGetTransaction() {
-                return new Object();
-            }
+        PlatformTransactionManager jtaLike =
+                new org.springframework.transaction.support.AbstractPlatformTransactionManager() {
+                    @Override
+                    protected Object doGetTransaction() {
+                        return new Object();
+                    }
 
-            @Override
-            protected void doBegin(Object transaction, org.springframework.transaction.TransactionDefinition definition) {
-                XaStylePool.GLOBAL.set(new java.util.ArrayList<>());
-            }
+                    @Override
+                    protected void doBegin(
+                            Object transaction, org.springframework.transaction.TransactionDefinition definition) {
+                        XaStylePool.GLOBAL.set(new java.util.ArrayList<>());
+                    }
 
-            @Override
-            protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) {
-                XaStylePool.GLOBAL.remove();
-            }
+                    @Override
+                    protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) {
+                        XaStylePool.GLOBAL.remove();
+                    }
 
-            @Override
-            protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) {
-                XaStylePool.GLOBAL.remove();
-            }
-        };
+                    @Override
+                    protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) {
+                        XaStylePool.GLOBAL.remove();
+                    }
+                };
         // The application's manager here is no JDBC manager of the pool, so the stores bring their own.
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("transactionManager", jtaLike);
-        DatumStoreJdbc stores = DatumStoreJdbc.forApplication(xa, beans.getBeanProvider(PlatformTransactionManager.class));
+        DatumStoreJdbc stores =
+                DatumStoreJdbc.forApplication(xa, beans.getBeanProvider(PlatformTransactionManager.class));
         assertThat(stores.ownTransactions()).isTrue();
 
-        assertThat(stores.update("INSERT INTO t (k, v) VALUES (?, ?)", "outside", "xa")).isEqualTo(1);
-        assertThat(xa.enlisted).as("no global transaction open: nothing enlisted").isZero();
+        assertThat(stores.update("INSERT INTO t (k, v) VALUES (?, ?)", "outside", "xa"))
+                .isEqualTo(1);
+        assertThat(xa.enlisted)
+                .as("no global transaction open: nothing enlisted")
+                .isZero();
 
         TransactionTemplate global = new TransactionTemplate(jtaLike);
         global.executeWithoutResult(status -> {
             assertThatThrownBy(() -> stores.update("INSERT INTO t (k, v) VALUES (?, ?)", "inside", "xa"))
-                .as("the pool enlisted the store's connection and refuses its local commit")
-                .isInstanceOf(org.springframework.transaction.TransactionSystemException.class);
+                    .as("the pool enlisted the store's connection and refuses its local commit")
+                    .isInstanceOf(org.springframework.transaction.TransactionSystemException.class);
         });
         assertThat(xa.enlisted).as("the pool, not the store, enlisted it").isPositive();
-        assertThat(new JdbcTemplate(plain()).queryForObject("SELECT COUNT(*) FROM t WHERE k = 'inside'", Integer.class)).isZero();
+        assertThat(new JdbcTemplate(plain()).queryForObject("SELECT COUNT(*) FROM t WHERE k = 'inside'", Integer.class))
+                .isZero();
 
-        // The workaround: the stores over a plain pool (the application's non-XA data source) inside the same global transaction.
+        // The workaround: the stores over a plain pool (the application's non-XA data source) inside the same global
+        // transaction.
         DataSource nonXa = plain();
         DatumStoreJdbc plainStores = DatumStoreJdbc.of(nonXa);
         global.executeWithoutResult(status -> {
@@ -268,33 +294,45 @@ class DatumStoreJdbcTest {
             status.setRollbackOnly();
         });
         assertThat(new JdbcTemplate(nonXa).queryForObject("SELECT COUNT(*) FROM t WHERE k = 'plain'", Integer.class))
-            .as("not enlisted: the row outlives the global rollback").isEqualTo(1);
+                .as("not enlisted: the row outlives the global rollback")
+                .isEqualTo(1);
         assertThat(XaStylePool.GLOBAL.get()).isNull();
     }
 
     @Test
     void theApplicationsManagerIsUsedOnlyWhenItManagesTheStoresDataSource() {
         DataSource source = plain();
-        DataSource other = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
+        DataSource other =
+                new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
 
         DefaultListableBeanFactory same = new DefaultListableBeanFactory();
         PlatformTransactionManager mine = new DataSourceTransactionManager(source);
         same.registerSingleton("transactionManager", mine);
-        assertThat(DatumStoreJdbc.forApplication(source, same.getBeanProvider(PlatformTransactionManager.class)).transactionManager()).isSameAs(mine);
+        assertThat(DatumStoreJdbc.forApplication(source, same.getBeanProvider(PlatformTransactionManager.class))
+                        .transactionManager())
+                .isSameAs(mine);
 
         DefaultListableBeanFactory foreign = new DefaultListableBeanFactory();
         PlatformTransactionManager theirs = new DataSourceTransactionManager(other);
         foreign.registerSingleton("transactionManager", theirs);
-        DatumStoreJdbc own = DatumStoreJdbc.forApplication(source, foreign.getBeanProvider(PlatformTransactionManager.class));
-        assertThat(own.transactionManager()).as("a manager of another database would leave the statements in auto-commit").isNotSameAs(theirs);
+        DatumStoreJdbc own =
+                DatumStoreJdbc.forApplication(source, foreign.getBeanProvider(PlatformTransactionManager.class));
+        assertThat(own.transactionManager())
+                .as("a manager of another database would leave the statements in auto-commit")
+                .isNotSameAs(theirs);
         assertThat(own.ownTransactions()).isTrue();
 
         DefaultListableBeanFactory none = new DefaultListableBeanFactory();
-        assertThat(DatumStoreJdbc.forApplication(source, none.getBeanProvider(PlatformTransactionManager.class)).ownTransactions()).isTrue();
-        assertThat(DatumStoreJdbc.forApplication(source, same.getBeanProvider(PlatformTransactionManager.class)).ownTransactions()).isFalse();
+        assertThat(DatumStoreJdbc.forApplication(source, none.getBeanProvider(PlatformTransactionManager.class))
+                        .ownTransactions())
+                .isTrue();
+        assertThat(DatumStoreJdbc.forApplication(source, same.getBeanProvider(PlatformTransactionManager.class))
+                        .ownTransactions())
+                .isFalse();
 
-        assertThatThrownBy(() -> DatumStoreJdbc.of(source, theirs)).isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("does not manage");
+        assertThatThrownBy(() -> DatumStoreJdbc.of(source, theirs))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("does not manage");
     }
 
     /**
@@ -308,11 +346,13 @@ class DatumStoreJdbcTest {
             assertThat(DatumStoreJdbc.manages(jpa.manager, source)).isFalse();
             DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
             beans.registerSingleton("transactionManager", jpa.manager);
-            DatumStoreJdbc jdbc = DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
+            DatumStoreJdbc jdbc =
+                    DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
             assertThat(jdbc.transactionManager()).isNotSameAs(jpa.manager).isInstanceOf(JdbcTransactionManager.class);
             assertThat(jdbc.ownTransactions()).isTrue();
-            assertThatThrownBy(() -> DatumStoreJdbc.of(source, jpa.manager)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("does not manage");
+            assertThatThrownBy(() -> DatumStoreJdbc.of(source, jpa.manager))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("does not manage");
         }
     }
 
@@ -328,7 +368,8 @@ class DatumStoreJdbcTest {
         try (Jpa jpa = new Jpa(source)) {
             DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
             beans.registerSingleton("transactionManager", jpa.manager);
-            DatumStoreJdbc jdbc = DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
+            DatumStoreJdbc jdbc =
+                    DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
             EntityManager view = jpa.factory.createEntityManager();
             TransactionSynchronizationManager.bindResource(jpa.factory, new EntityManagerHolder(view));
             try {
@@ -340,8 +381,10 @@ class DatumStoreJdbcTest {
             }
             JdbcTemplate read = new JdbcTemplate(source);
             assertThat(read.queryForObject("SELECT owner FROM account WHERE id = 1", String.class))
-                .as("the application's unflushed change stays unwritten").isEqualTo("ada");
-            assertThat(read.queryForObject("SELECT COUNT(*) FROM t WHERE k = 'a'", Integer.class)).isEqualTo(1);
+                    .as("the application's unflushed change stays unwritten")
+                    .isEqualTo("ada");
+            assertThat(read.queryForObject("SELECT COUNT(*) FROM t WHERE k = 'a'", Integer.class))
+                    .isEqualTo(1);
         }
     }
 
@@ -357,7 +400,8 @@ class DatumStoreJdbcTest {
         try (Jpa jpa = new Jpa(source)) {
             DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
             beans.registerSingleton("transactionManager", jpa.manager);
-            DatumStoreJdbc jdbc = DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
+            DatumStoreJdbc jdbc =
+                    DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
             EntityManager shared = SharedEntityManagerCreator.createSharedEntityManager(jpa.factory);
             new TransactionTemplate(jpa.manager).executeWithoutResult(status -> {
                 shared.find(Account.class, 1L).owner = "mallory";
@@ -367,11 +411,14 @@ class DatumStoreJdbcTest {
                 status.setRollbackOnly();
             });
             JdbcTemplate read = new JdbcTemplate(source);
-            assertThat(read.queryForObject("SELECT owner FROM account WHERE id = 1", String.class)).isEqualTo("ada");
+            assertThat(read.queryForObject("SELECT owner FROM account WHERE id = 1", String.class))
+                    .isEqualTo("ada");
             assertThat(read.queryForObject("SELECT COUNT(*) FROM t WHERE k = 'o'", Integer.class))
-                .as("the application's statement is rolled back with its transaction").isZero();
+                    .as("the application's statement is rolled back with its transaction")
+                    .isZero();
             assertThat(read.queryForObject("SELECT COUNT(*) FROM t WHERE k = 'a'", Integer.class))
-                .as("the store's row outlives the application's rollback").isEqualTo(1);
+                    .as("the store's row outlives the application's rollback")
+                    .isEqualTo(1);
         }
     }
 
@@ -384,12 +431,18 @@ class DatumStoreJdbcTest {
     @Test
     void aPrimaryJdbcManagerBesideJpasIsPassedOver() {
         DataSource source = plain();
-        try (Jpa jpa = new Jpa(source); GenericApplicationContext beans = new GenericApplicationContext()) {
+        try (Jpa jpa = new Jpa(source);
+                GenericApplicationContext beans = new GenericApplicationContext()) {
             JdbcTransactionManager primary = new JdbcTransactionManager(source);
-            beans.registerBean("jdbcTransactionManager", PlatformTransactionManager.class, () -> primary, bean -> bean.setPrimary(true));
+            beans.registerBean(
+                    "jdbcTransactionManager",
+                    PlatformTransactionManager.class,
+                    () -> primary,
+                    bean -> bean.setPrimary(true));
             beans.registerBean("transactionManager", PlatformTransactionManager.class, () -> jpa.manager);
             beans.refresh();
-            DatumStoreJdbc jdbc = DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
+            DatumStoreJdbc jdbc =
+                    DatumStoreJdbc.forApplication(source, beans.getBeanProvider(PlatformTransactionManager.class));
             assertThat(jdbc.ownTransactions()).isTrue();
             EntityManager shared = SharedEntityManagerCreator.createSharedEntityManager(jpa.factory);
             new TransactionTemplate(jpa.manager).executeWithoutResult(status -> {
@@ -399,8 +452,10 @@ class DatumStoreJdbcTest {
                 status.setRollbackOnly();
             });
             JdbcTemplate read = new JdbcTemplate(source);
-            assertThat(read.queryForObject("SELECT owner FROM account WHERE id = 1", String.class)).isEqualTo("ada");
-            assertThat(read.queryForObject("SELECT COUNT(*) FROM t WHERE k = 'a'", Integer.class)).isEqualTo(1);
+            assertThat(read.queryForObject("SELECT owner FROM account WHERE id = 1", String.class))
+                    .isEqualTo("ada");
+            assertThat(read.queryForObject("SELECT COUNT(*) FROM t WHERE k = 'a'", Integer.class))
+                    .isEqualTo(1);
         }
     }
 
@@ -410,6 +465,7 @@ class DatumStoreJdbcTest {
     public static class Account {
         @Id
         public Long id;
+
         public String owner;
     }
 

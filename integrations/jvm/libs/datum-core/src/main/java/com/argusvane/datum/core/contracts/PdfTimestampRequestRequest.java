@@ -15,10 +15,9 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfTimestampRequestRequest(
-    String abi,
-    String signature,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        String signature,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) implements PdfRequest {
 
     public PdfTimestampRequestRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

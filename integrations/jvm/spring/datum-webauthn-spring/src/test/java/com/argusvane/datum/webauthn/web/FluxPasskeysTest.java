@@ -5,7 +5,9 @@ import org.springframework.test.context.TestPropertySource;
 
 /** The passkey endpoints on WebFlux over the in-memory stores (acknowledged). */
 @FluxApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = "datum.webauthn.allow-memory-stores=true")
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = "datum.webauthn.allow-memory-stores=true")
 class FluxPasskeysTest extends PasskeysContract {
 
     @LocalServerPort

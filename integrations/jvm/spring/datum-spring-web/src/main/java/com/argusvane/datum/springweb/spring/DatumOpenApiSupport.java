@@ -36,9 +36,9 @@ public final class DatumOpenApiSupport {
         String name = settings.openapi().groupPrefix() + capability;
         registry.register(new DatumOpenApiRegistry.Group(name, pathsToMatch, disabledPaths));
         GroupedOpenApi.Builder builder = GroupedOpenApi.builder()
-            .group(name)
-            .pathsToMatch(pathsToMatch.toArray(String[]::new))
-            .addOpenApiCustomizer(shared);
+                .group(name)
+                .pathsToMatch(pathsToMatch.toArray(String[]::new))
+                .addOpenApiCustomizer(shared);
         if (!disabledPaths.isEmpty()) {
             builder.pathsToExclude(disabledPaths.toArray(String[]::new));
         }

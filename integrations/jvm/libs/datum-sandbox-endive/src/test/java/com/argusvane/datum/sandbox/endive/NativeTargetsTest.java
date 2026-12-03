@@ -16,16 +16,19 @@ import run.endive.redline.experimental.api.internal.RedlineTarget;
 class NativeTargetsTest {
 
     /** Redline 1.1.0's targets, by the suffix of the resource the generated class loads. */
-    private static final List<String> SIX = List.of("x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin",
-        "x86_64-windows", "aarch64-windows");
+    private static final List<String> SIX = List.of(
+            "x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin", "x86_64-windows", "aarch64-windows");
 
     @Test
     void theJarCarriesNativeCodeForEveryTarget() {
         assumeFalse(Boolean.getBoolean("datum.devNative"), "a dev-native build carries the host's target only");
         assertThat(Arrays.stream(RedlineTarget.values()).map(RedlineTarget::resourceSuffix))
-            .as("Redline's own target list; a new one needs a decision and a line here").containsExactlyInAnyOrderElementsOf(SIX);
+                .as("Redline's own target list; a new one needs a decision and a line here")
+                .containsExactlyInAnyOrderElementsOf(SIX);
         for (String suffix : SIX) {
-            assertThat(Qjs.class.getResource("Qjs." + suffix + ".native")).as("native code for " + suffix).isNotNull();
+            assertThat(Qjs.class.getResource("Qjs." + suffix + ".native"))
+                    .as("native code for " + suffix)
+                    .isNotNull();
         }
     }
 }

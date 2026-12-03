@@ -27,9 +27,12 @@ import tools.jackson.databind.node.ObjectNode;
  * 40 MiB answer is stopped by the output cap, not by the module failing to build it; this example also asserts that.
  */
 @Tag("real-runtime")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    // Room for the 40 MiB answer to be built, so the run's output cap is what stops it (the kit's 1803).
-    "datum.runtime.validation.memory=512MB"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            // Room for the 40 MiB answer to be built, so the run's output cap is what stops it (the kit's 1803).
+            "datum.runtime.validation.memory=512MB"
+        })
 class SubmissionsHardeningIT implements HardeningContract {
 
     /** The kit's hostile module for the kit's fixture form, as an application registers its own rule modules. */
@@ -57,7 +60,9 @@ class SubmissionsHardeningIT implements HardeningContract {
     void theFortyMebibyteAnswerMeetsTheCapsNotTheMemoryBudget() {
         ObjectNode values = TckFixtures.validValues();
         values.put("name", TckFixtures.HUGE);
-        Reply reply = http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
+        Reply reply = http().postJson(
+                        target().api("/submissions"),
+                        TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
         // The caps stopped the run, so no verdict was reached: the server's 503, never a 422 about the answers.
         assertThat(reply.status()).as(reply.toString()).isEqualTo(503);
         assertThat(reply.code()).as(reply.toString()).isIn("outcome_too_large", "wasm.execution_error");

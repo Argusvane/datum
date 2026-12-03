@@ -25,9 +25,10 @@ class NumberOracleTest {
         List<String> mismatches = new ArrayList<>();
         long cases = 0;
         long wrong = 0;
-        try (InputStream raw = Files.newInputStream(RepoFixtures.root().resolve("integrations/shared/fixtures/number-oracle.json.gz"));
-             GZIPInputStream gz = new GZIPInputStream(raw);
-             JsonParser p = RepoFixtures.MAPPER.createParser(gz)) {
+        try (InputStream raw = Files.newInputStream(
+                        RepoFixtures.root().resolve("integrations/shared/fixtures/number-oracle.json.gz"));
+                GZIPInputStream gz = new GZIPInputStream(raw);
+                JsonParser p = RepoFixtures.MAPPER.createParser(gz)) {
             assertThat(p.nextToken()).isEqualTo(JsonToken.START_ARRAY);
             while (p.nextToken() == JsonToken.START_ARRAY) {
                 p.nextToken();
@@ -41,13 +42,16 @@ class NumberOracleTest {
                 if (!ours.equals(expected)) {
                     wrong++;
                     if (mismatches.size() < 20) {
-                        mismatches.add(Long.toHexString(bits) + " " + value + ": expected " + expected + " got " + ours);
+                        mismatches.add(
+                                Long.toHexString(bits) + " " + value + ": expected " + expected + " got " + ours);
                     }
                 }
             }
         }
         assertThat(cases).isGreaterThanOrEqualTo(200_000);
-        assertThat(mismatches).as(wrong + " mismatches of " + cases + "; first ones").isEmpty();
+        assertThat(mismatches)
+                .as(wrong + " mismatches of " + cases + "; first ones")
+                .isEmpty();
     }
 
     @Test

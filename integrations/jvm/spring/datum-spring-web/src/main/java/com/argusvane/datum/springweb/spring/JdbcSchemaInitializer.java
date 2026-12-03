@@ -93,21 +93,31 @@ public final class JdbcSchemaInitializer {
                 return false;
             }
             String dialect = dialect(meta.getDatabaseProductName());
-            Resource script = new ClassPathResource("META-INF/datum/db/migration/" + dialect + "/" + schema.script,
-                JdbcSchemaInitializer.class.getClassLoader());
+            Resource script = new ClassPathResource(
+                    "META-INF/datum/db/migration/" + dialect + "/" + schema.script,
+                    JdbcSchemaInitializer.class.getClassLoader());
             if (!script.exists()) {
-                throw new DatumConfigurationException("datum.jdbc.initialize-schema", "The Datum " + schema.module
-                    + " module has no table script for the database " + meta.getDatabaseProductName() + " (looked for "
-                    + ((ClassPathResource) script).getPath() + ").",
-                    "Run the module's script for your database yourself and set datum.jdbc.initialize-schema=never.");
+                throw new DatumConfigurationException(
+                        "datum.jdbc.initialize-schema",
+                        "The Datum " + schema.module
+                                + " module has no table script for the database " + meta.getDatabaseProductName()
+                                + " (looked for "
+                                + ((ClassPathResource) script).getPath() + ").",
+                        "Run the module's script for your database yourself and set datum.jdbc.initialize-schema=never.");
             }
-            // Run on the probe connection: a one-connection pool would block for its timeout if the script asked for a second.
+            // Run on the probe connection: a one-connection pool would block for its timeout if the script asked for a
+            // second.
             ScriptUtils.executeSqlScript(connection, new EncodedResource(script, "UTF-8"));
-            LOG.info("Datum: created the {} tables ({}) with {} in the {} database; datum.jdbc.initialize-schema=never turns this off.",
-                schema.module, schema.probeTable, schema.script, dialect);
+            LOG.info(
+                    "Datum: created the {} tables ({}) with {} in the {} database; datum.jdbc.initialize-schema=never turns this off.",
+                    schema.module,
+                    schema.probeTable,
+                    schema.script,
+                    dialect);
             return true;
         } catch (SQLException e) {
-            throw new IllegalStateException("Datum could not check or create the " + schema.module + " tables: " + e.getMessage(), e);
+            throw new IllegalStateException(
+                    "Datum could not check or create the " + schema.module + " tables: " + e.getMessage(), e);
         }
     }
 
@@ -117,12 +127,15 @@ public final class JdbcSchemaInitializer {
             return false;
         }
         String lower = url.toLowerCase(Locale.ROOT);
-        return lower.startsWith("jdbc:h2:mem:") || lower.startsWith("jdbc:hsqldb:mem:") || lower.startsWith("jdbc:derby:memory:");
+        return lower.startsWith("jdbc:h2:mem:")
+                || lower.startsWith("jdbc:hsqldb:mem:")
+                || lower.startsWith("jdbc:derby:memory:");
     }
 
     private static boolean tableExists(Connection connection, String table) throws SQLException {
         DatabaseMetaData meta = connection.getMetaData();
-        // Restricted to the connection's own catalog and schema: a null reads as every database (Connector/J) or every schema on
+        // Restricted to the connection's own catalog and schema: a null reads as every database (Connector/J) or every
+        // schema on
         // the search path (PostgreSQL), so a same-named table elsewhere would hide a missing one here.
         String catalog = connection.getCatalog();
         String currentSchema;

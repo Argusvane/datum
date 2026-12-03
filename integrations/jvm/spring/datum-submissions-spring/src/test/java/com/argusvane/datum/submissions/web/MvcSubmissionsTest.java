@@ -5,15 +5,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(classes = SubmissionsMvcTestApp.class, properties = {
-    "spring.main.web-application-type=servlet",
-    "datum.web.api.endpoints.submissions=true",
-    "datum.web.api.endpoints.validate=true",
-    "datum.forms.locations=classpath:/datum-test-forms/*.json",
-    "datum.runtime.warm-up-runs=1",
-    "datum.runtime.validation.concurrency=1",
-    "datum.runtime.validation.wait=0s",
-    "datum.web.api.max-body-size=16KB"})
+@SpringBootTest(
+        classes = SubmissionsMvcTestApp.class,
+        properties = {
+            "spring.main.web-application-type=servlet",
+            "datum.web.api.endpoints.submissions=true",
+            "datum.web.api.endpoints.validate=true",
+            "datum.forms.locations=classpath:/datum-test-forms/*.json",
+            "datum.runtime.warm-up-runs=1",
+            "datum.runtime.validation.concurrency=1",
+            "datum.runtime.validation.wait=0s",
+            "datum.web.api.max-body-size=16KB"
+        })
 @AutoConfigureMockMvc
 class MvcSubmissionsTest extends SubmissionsWebContract {
 

@@ -2,12 +2,12 @@ package com.argusvane.datum.starter.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.forms.FormDefinitionRepository;
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
-import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
+import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.condition.ConditionEvaluationReport;
@@ -22,8 +22,14 @@ class AutoConfigureDatumOrderingTest {
 
     private ApplicationContextRunner runner() {
         // Deliberately listed after the bindings: the sorter, not the list, decides the order.
-        return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class,
-            DatumSandboxAutoConfiguration.class, DatumSubmissionsAutoConfiguration.class, DatumTestFormsAutoConfiguration.class, DatumTestAutoConfiguration.class));
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        DatumWebAutoConfiguration.class,
+                        DatumFormsAutoConfiguration.class,
+                        DatumSandboxAutoConfiguration.class,
+                        DatumSubmissionsAutoConfiguration.class,
+                        DatumTestFormsAutoConfiguration.class,
+                        DatumTestAutoConfiguration.class));
     }
 
     @Test
@@ -46,29 +52,38 @@ class AutoConfigureDatumOrderingTest {
 
     @Test
     void theFixtureFormsAreOffUnlessThePropertyIsSet() {
-        runner().run(context -> assertThat(context.getBean(FormDefinitionRepository.class)).isNotInstanceOf(DatumTestForms.Repository.class));
-        runner().withPropertyValues("datum.test.forms=true").run(context ->
-            assertThat(context.getBean(FormDefinitionRepository.class)).isInstanceOf(DatumTestForms.Repository.class));
+        runner().run(context -> assertThat(context.getBean(FormDefinitionRepository.class))
+                .isNotInstanceOf(DatumTestForms.Repository.class));
+        runner().withPropertyValues("datum.test.forms=true")
+                .run(context -> assertThat(context.getBean(FormDefinitionRepository.class))
+                        .isInstanceOf(DatumTestForms.Repository.class));
     }
 
     @Test
     void theConditionReportNamesTheTestAutoConfigurations() {
         runner().withPropertyValues("datum.test.forms=true").run(context -> {
-            ConditionEvaluationReport report = ConditionEvaluationReport.get(context.getSourceApplicationContext().getBeanFactory());
+            ConditionEvaluationReport report = ConditionEvaluationReport.get(
+                    context.getSourceApplicationContext().getBeanFactory());
             // A bean method's conditions are reported under "<class>#<method>", the class's own under the class.
             assertThat(report.getConditionAndOutcomesBySource().keySet())
-                .anyMatch(source -> source.startsWith(DatumTestAutoConfiguration.class.getName() + "#datumFakeGuestRuntime"))
-                .anyMatch(source -> source.startsWith(DatumTestFormsAutoConfiguration.class.getName()));
+                    .anyMatch(source ->
+                            source.startsWith(DatumTestAutoConfiguration.class.getName() + "#datumFakeGuestRuntime"))
+                    .anyMatch(source -> source.startsWith(DatumTestFormsAutoConfiguration.class.getName()));
         });
     }
 
     @Test
     void theAnnotationIsAnImportOfTheNamedImportsFile() throws Exception {
-        assertThat(AutoConfigureDatum.class.isAnnotationPresent(org.springframework.boot.autoconfigure.ImportAutoConfiguration.class)).isTrue();
-        try (var in = AutoConfigureDatum.class.getClassLoader().getResourceAsStream("META-INF/spring/" + AutoConfigureDatum.class.getName() + ".imports")) {
+        assertThat(AutoConfigureDatum.class.isAnnotationPresent(
+                        org.springframework.boot.autoconfigure.ImportAutoConfiguration.class))
+                .isTrue();
+        try (var in = AutoConfigureDatum.class
+                .getClassLoader()
+                .getResourceAsStream("META-INF/spring/" + AutoConfigureDatum.class.getName() + ".imports")) {
             assertThat(in).isNotNull();
             assertThat(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
-                .contains(DatumTestAutoConfiguration.class.getName()).contains(DatumTestFormsAutoConfiguration.class.getName());
+                    .contains(DatumTestAutoConfiguration.class.getName())
+                    .contains(DatumTestFormsAutoConfiguration.class.getName());
         }
     }
 }

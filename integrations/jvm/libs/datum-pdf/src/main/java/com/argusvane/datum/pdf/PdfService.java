@@ -1,32 +1,31 @@
 package com.argusvane.datum.pdf;
 
-import com.argusvane.datum.sandbox.runtime.DatumSandbox;
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.core.assets.HostBindings;
 import com.argusvane.datum.core.RequestTooLargeException;
+import com.argusvane.datum.core.assets.HostBindings;
 import com.argusvane.datum.core.contracts.DatumJson;
 import com.argusvane.datum.core.contracts.PdfCapabilitiesResponse;
 import com.argusvane.datum.core.contracts.PdfSigningHandoff;
-import com.argusvane.datum.sandbox.protocol.ProgramRunner;
-import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
-import com.argusvane.datum.sandbox.protocol.PdfAbi;
 import com.argusvane.datum.core.hooks.HookFindings;
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
 import com.argusvane.datum.core.observation.DatumObservation;
 import com.argusvane.datum.core.observation.DatumObservationNames;
 import com.argusvane.datum.core.observation.DatumObservations;
-import com.argusvane.datum.sandbox.protocol.LogText;
-import com.argusvane.datum.sandbox.protocol.PdfKernel;
-import com.argusvane.datum.sandbox.protocol.RunSlots;
-import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.forms.FormKeys;
 import com.argusvane.datum.pdf.verify.PdfTrust;
 import com.argusvane.datum.pdf.verify.PdfTrustPolicy;
 import com.argusvane.datum.pdf.verify.PdfVerification;
 import com.argusvane.datum.pdf.verify.PdfVerifier;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.LogText;
+import com.argusvane.datum.sandbox.protocol.PdfAbi;
+import com.argusvane.datum.sandbox.protocol.PdfKernel;
+import com.argusvane.datum.sandbox.protocol.ProgramRunner;
+import com.argusvane.datum.sandbox.protocol.RunSlots;
+import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import com.argusvane.datum.timestamp.Timestamper;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -36,7 +35,6 @@ import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -48,13 +46,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Encoding;
 import org.bouncycastle.asn1.ASN1Integer;
@@ -65,6 +56,13 @@ import org.bouncycastle.asn1.ASN1Set;
 import org.bouncycastle.asn1.cms.Attribute;
 import org.bouncycastle.asn1.cms.AttributeTable;
 import org.bouncycastle.asn1.cms.CMSAttributes;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The PDF program's ops for a server host, framework-free: request assembly (fonts, the
@@ -114,18 +112,44 @@ public final class PdfService {
     public static final String PRODUCER = "Datum for Spring Boot";
 
     /** Warning codes the log is told of, the ones an operator should see: a template's scripts, an overflow, a collection mapping. */
-    public static final Set<String> LOGGED_WARNINGS = Set.of("template.javascript_open_action", "template.javascript_additional_actions",
-        "template.javascript_names", "field.overflow", "mapping.collection");
+    public static final Set<String> LOGGED_WARNINGS = Set.of(
+            "template.javascript_open_action",
+            "template.javascript_additional_actions",
+            "template.javascript_names",
+            "field.overflow",
+            "mapping.collection");
 
     /** The keys of a layout's {@code signature} block that win over the preset's (a {@code PdfSignatureSettings} subset). */
-    static final List<String> LAYOUT_KEYS = List.of("subFilter", "certify", "field", "name", "reason", "location", "contactInfo",
-        "appearance", "placeholderBytes", "commitment");
+    static final List<String> LAYOUT_KEYS = List.of(
+            "subFilter",
+            "certify",
+            "field",
+            "name",
+            "reason",
+            "location",
+            "contactInfo",
+            "appearance",
+            "placeholderBytes",
+            "commitment");
 
     /** The settings a caller may give {@link #signWithServerKey(byte[], ObjectNode, PdfOptions)} (a {@code PdfSignatureSettings}). */
-    static final Set<String> SETTINGS_KEYS = Set.of("subFilter", "digestAlgorithm", "certify", "field", "name", "reason", "location",
-        "contactInfo", "appearance", "timestamp", "required", "placeholderBytes", "commitment");
+    static final Set<String> SETTINGS_KEYS = Set.of(
+            "subFilter",
+            "digestAlgorithm",
+            "certify",
+            "field",
+            "name",
+            "reason",
+            "location",
+            "contactInfo",
+            "appearance",
+            "timestamp",
+            "required",
+            "placeholderBytes",
+            "commitment");
 
-    private static final DateTimeFormatter CREATED_AT = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'.000Z'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter CREATED_AT =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'.000Z'").withZone(ZoneOffset.UTC);
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -156,8 +180,7 @@ public final class PdfService {
     }
 
     /** The capabilities answer of one program file, remembered here so a cached answer takes no PDF slot. */
-    private record Capabilities(String sha256, PdfCapabilitiesResponse answer) {
-    }
+    private record Capabilities(String sha256, PdfCapabilitiesResponse answer) {}
 
     private final PdfRuntime runtime;
     private final PdfFonts fonts;
@@ -176,6 +199,7 @@ public final class PdfService {
     private final DatumObservations observations;
     /** Set while an observed operation runs on this thread, so an operation it calls is part of it. */
     private final ThreadLocal<Boolean> observing = new ThreadLocal<>();
+
     private final Clock clock;
     private final JsonMapper json = DatumJson.mapper();
     private final SecureRandom random = new SecureRandom();
@@ -196,19 +220,23 @@ public final class PdfService {
         if (b.verifier != null) {
             // The host's own verifier: its trust and policy are what verification uses, as given.
             if (b.trust != null || b.trustPolicy != null) {
-                throw new IllegalArgumentException("Give the PDF service a verifier or a trust and a trust policy, not both: the verifier carries its own.");
+                throw new IllegalArgumentException(
+                        "Give the PDF service a verifier or a trust and a trust policy, not both: the verifier carries its own.");
             }
             this.verifier = b.verifier;
             this.trust = b.verifier.trust();
             if (signer != null && !holds(this.trust.siteSigners().get(), signer.leaf())) {
-                LOG.warn("Datum PDF: the verifier's trust does not list the server's signing certificate as a site signer, so this server's own "
-                    + "seals verify as self-signed or unknown. Build its trust with PdfTrust.withSiteSigner(signer.leaf()).");
+                LOG.warn(
+                        "Datum PDF: the verifier's trust does not list the server's signing certificate as a site signer, so this server's own "
+                                + "seals verify as self-signed or unknown. Build its trust with PdfTrust.withSiteSigner(signer.leaf()).");
             }
         } else {
             PdfTrust given = b.trust == null ? PdfTrust.none(this.clock) : b.trust;
-            // The current signer is always "site": a configured trust that forgot it would call the server's own seal unknown.
+            // The current signer is always "site": a configured trust that forgot it would call the server's own seal
+            // unknown.
             this.trust = signer == null ? given : given.withSiteSigner(signer.leaf());
-            this.verifier = new PdfVerifier(this.trust, b.trustPolicy == null ? PdfTrustPolicy.standard() : b.trustPolicy, json);
+            this.verifier = new PdfVerifier(
+                    this.trust, b.trustPolicy == null ? PdfTrustPolicy.standard() : b.trustPolicy, json);
         }
         this.verifyMaxBytes = b.verifyMaxBytes > 0 ? b.verifyMaxBytes : 20L * 1024 * 1024;
         // As given: through the host's guarded default a listener's failure is logged and the PDF or the report is
@@ -216,8 +244,9 @@ public final class PdfService {
         this.events = b.events == null ? DatumEventPublisher.noop() : b.events;
         this.observations = b.observations == null ? DatumObservations.none() : b.observations;
         if (this.seal.enabled() && signer == null) {
-            LOG.warn("Datum PDF: datum.pdf.seal.enabled is set and there is no signing key (datum.pdf.signing.*): issued PDFs go out "
-                + "unsealed, each with a sealing.unavailable warning, and a layout that requires a seal fails to render.");
+            LOG.warn(
+                    "Datum PDF: datum.pdf.seal.enabled is set and there is no signing key (datum.pdf.signing.*): issued PDFs go out "
+                            + "unsealed, each with a sealing.unavailable warning, and a layout that requires a seal fails to render.");
         }
     }
 
@@ -318,7 +347,10 @@ public final class PdfService {
     /** The capabilities answer remembered for this program file, or null. */
     private PdfCapabilitiesResponse knownCapabilities(PdfKernel program) {
         Capabilities remembered = capabilities;
-        return remembered != null && remembered.sha256().equals(program.program().sha256()) ? remembered.answer() : null;
+        return remembered != null
+                        && remembered.sha256().equals(program.program().sha256())
+                ? remembered.answer()
+                : null;
     }
 
     /**
@@ -376,7 +408,8 @@ public final class PdfService {
      * @throws com.argusvane.datum.core.DefinitionTooDeepException (422) when the values nest more than
      *     {@link DefinitionDepth#MAX_DOCUMENT_DEPTH} levels deep, before the program is asked
      */
-    public PdfResult renderSubmission(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
+    public PdfResult renderSubmission(
+            ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
         return renderSubmission(definition, values, locale, layoutId, options, SealMode.PRESET);
     }
 
@@ -393,8 +426,14 @@ public final class PdfService {
      *     {@code layout.notTemplate} (400) for one whose kind is not {@code template} (the program would print that
      *     layout and leave the template unused, so a caller's template must not decide how its PDF is sealed)
      */
-    public PdfResult fillSubmission(ObjectNode definition, ObjectNode values, String locale, String layoutId, byte[] template,
-                                    boolean callerTemplate, PdfOptions options) {
+    public PdfResult fillSubmission(
+            ObjectNode definition,
+            ObjectNode values,
+            String locale,
+            String layoutId,
+            byte[] template,
+            boolean callerTemplate,
+            PdfOptions options) {
         return fillSubmission(definition, values, locale, layoutId, template, callerTemplate, options, SealMode.PRESET);
     }
 
@@ -403,14 +442,31 @@ public final class PdfService {
      * of a host template ({@link SealMode#TEST} for answers that were never submitted); a caller's template is
      * {@link SealMode#NEVER} whatever the mode.
      */
-    public PdfResult fillSubmission(ObjectNode definition, ObjectNode values, String locale, String layoutId, byte[] template,
-                                    boolean callerTemplate, PdfOptions options, SealMode mode) {
-        return observed("fill_submission", formKeyOf(options),
-            () -> fillSubmissionObserved(definition, values, locale, layoutId, template, callerTemplate, options, mode));
+    public PdfResult fillSubmission(
+            ObjectNode definition,
+            ObjectNode values,
+            String locale,
+            String layoutId,
+            byte[] template,
+            boolean callerTemplate,
+            PdfOptions options,
+            SealMode mode) {
+        return observed(
+                "fill_submission",
+                formKeyOf(options),
+                () -> fillSubmissionObserved(
+                        definition, values, locale, layoutId, template, callerTemplate, options, mode));
     }
 
-    private PdfResult fillSubmissionObserved(ObjectNode definition, ObjectNode values, String locale, String layoutId, byte[] template,
-                                             boolean callerTemplate, PdfOptions options, SealMode mode) {
+    private PdfResult fillSubmissionObserved(
+            ObjectNode definition,
+            ObjectNode values,
+            String locale,
+            String layoutId,
+            byte[] template,
+            boolean callerTemplate,
+            PdfOptions options,
+            SealMode mode) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(mode, "mode");
         if (layoutId == null || layoutId.isEmpty() || !declares(definition, layoutId)) {
@@ -424,7 +480,11 @@ public final class PdfService {
         if (template != null) {
             request.putObject("template").put("data", Base64.getEncoder().encodeToString(template));
         }
-        return issue(prepareDocument(request, given), definition, given, template != null && callerTemplate ? SealMode.NEVER : mode);
+        return issue(
+                prepareDocument(request, given),
+                definition,
+                given,
+                template != null && callerTemplate ? SealMode.NEVER : mode);
     }
 
     /**
@@ -433,11 +493,16 @@ public final class PdfService {
      *
      * @throws PdfUnavailableException when the server has no signing key
      */
-    public PdfResult signSubmission(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
-        return observed("sign_submission", formKeyOf(options), () -> signSubmissionObserved(definition, values, locale, layoutId, options));
+    public PdfResult signSubmission(
+            ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
+        return observed(
+                "sign_submission",
+                formKeyOf(options),
+                () -> signSubmissionObserved(definition, values, locale, layoutId, options));
     }
 
-    private PdfResult signSubmissionObserved(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
+    private PdfResult signSubmissionObserved(
+            ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
         if (signer == null) {
             throw new PdfUnavailableException("This server has no PDF signing key (datum.pdf.signing.*).");
         }
@@ -449,11 +514,26 @@ public final class PdfService {
      * (or {@link SealMode#TEST_FORCE}) for answers that were never submitted, which a throwaway {@link TestSeal}
      * certificate seals and never the server's key; {@link SealMode#FORCE} is {@link #signSubmission}.
      */
-    public PdfResult renderSubmission(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options, SealMode mode) {
-        return observed("render_submission", formKeyOf(options), () -> renderSubmissionObserved(definition, values, locale, layoutId, options, mode));
+    public PdfResult renderSubmission(
+            ObjectNode definition,
+            ObjectNode values,
+            String locale,
+            String layoutId,
+            PdfOptions options,
+            SealMode mode) {
+        return observed(
+                "render_submission",
+                formKeyOf(options),
+                () -> renderSubmissionObserved(definition, values, locale, layoutId, options, mode));
     }
 
-    private PdfResult renderSubmissionObserved(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options, SealMode mode) {
+    private PdfResult renderSubmissionObserved(
+            ObjectNode definition,
+            ObjectNode values,
+            String locale,
+            String layoutId,
+            PdfOptions options,
+            SealMode mode) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(mode, "mode");
         if (mode.forced() && signer == null) {
@@ -472,13 +552,15 @@ public final class PdfService {
      *
      * @throws PdfException {@code layout.notFound} when the layout is not the definition's
      */
-    ObjectNode submissionRequest(ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
+    ObjectNode submissionRequest(
+            ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
         // The answers are held to the depth the submission routes hold a submitted document to: no dry run read
         // them, and an application may hand its own to renderSubmission, fillSubmission or signSubmission.
         DefinitionDepth.assertDocumentDepth(values, "values");
         JsonNode root = definition.get("root");
         if (root == null || !root.isObject()) {
-            throw new PdfException("definition.invalid", 422, "The definition has no root component to print.", null, null, null);
+            throw new PdfException(
+                    "definition.invalid", 422, "The definition has no root component to print.", null, null, null);
         }
         ObjectNode request = NODES.objectNode();
         request.set("form", root.deepCopy());
@@ -489,7 +571,9 @@ public final class PdfService {
         request.put("locale", locale == null || locale.isBlank() ? "en" : locale);
         // DEFAULT_LAYOUT names no layout unless the form has one by that id: the program then chooses, by the
         // layouts' conditions and the default, on a form with layouts as on one without (where it derives one).
-        boolean chosen = layoutId == null || layoutId.isEmpty() || (layoutId.equals(DEFAULT_LAYOUT) && !declares(definition, layoutId));
+        boolean chosen = layoutId == null
+                || layoutId.isEmpty()
+                || (layoutId.equals(DEFAULT_LAYOUT) && !declares(definition, layoutId));
         if (!chosen) {
             if (!declares(definition, layoutId)) {
                 throw PdfException.layoutNotFound();
@@ -502,20 +586,25 @@ public final class PdfService {
         if (formTranslations != null && formTranslations.isObject() && !formTranslations.isEmpty()) {
             request.set("formTranslations", formTranslations.deepCopy());
         }
-        if (options.translations() != null && options.translations().isObject() && !options.translations().isEmpty()) {
+        if (options.translations() != null
+                && options.translations().isObject()
+                && !options.translations().isEmpty()) {
             request.set("translations", options.translations().deepCopy());
         }
         if (options.optionSnapshot() != null && !options.optionSnapshot().isEmpty()) {
             request.set("optionSnapshot", options.optionSnapshot().deepCopy());
         }
         // The server's host context, the one the answers were judged under, so a layout's condition and a
-        // field's visibility that read host. print as the verdict saw them. Set before the customizers, which may adjust it.
+        // field's visibility that read host. print as the verdict saw them. Set before the customizers, which may
+        // adjust it.
         if (options.hostContext() != null) {
             request.set("hostContext", options.hostContext().deepCopy());
         }
         ObjectNode env = request.putObject("env");
         env.put("createdAt", CREATED_AT.format(options.createdAt() != null ? options.createdAt() : clock.instant()));
-        env.put("documentId", options.documentId() != null && !options.documentId().isEmpty() ? options.documentId() : randomId());
+        env.put(
+                "documentId",
+                options.documentId() != null && !options.documentId().isEmpty() ? options.documentId() : randomId());
         env.put("producer", PRODUCER);
         return request;
     }
@@ -717,14 +806,19 @@ public final class PdfService {
 
     private Completed completeObserved(byte[] prepared, ObjectNode completion, String formKey) {
         ObjectNode request = NODES.objectNode();
-        request.putObject("pdf").put("data", Base64.getEncoder().encodeToString(Objects.requireNonNull(prepared, "prepared")));
+        request.putObject("pdf")
+                .put("data", Base64.getEncoder().encodeToString(Objects.requireNonNull(prepared, "prepared")));
         request.set("signing", Objects.requireNonNull(completion, "completion").deepCopy());
         stamp(request, "complete");
         ObjectNode answer = answer(request, true, false).answer();
         byte[] bytes = pdf(answer.get("bytes"));
         byte[] cms = Base64Strict.decode(answer.get("cms"));
-        Completed completed = new Completed(bytes, answer.path("field").isString() ? answer.path("field").stringValue() : "",
-            cms == null ? new byte[0] : cms, answer.path("timestamped").isBoolean() && answer.path("timestamped").booleanValue());
+        Completed completed = new Completed(
+                bytes,
+                answer.path("field").isString() ? answer.path("field").stringValue() : "",
+                cms == null ? new byte[0] : cms,
+                answer.path("timestamped").isBoolean()
+                        && answer.path("timestamped").booleanValue());
         publish(new PdfRenderedEvent(formKey, "complete", bytes, "", true, completed.timestamped()));
         return completed;
     }
@@ -741,7 +835,9 @@ public final class PdfService {
 
     private byte[] timestampRequestObserved(byte[] signatureValue) {
         ObjectNode request = NODES.objectNode();
-        request.put("signature", Base64.getEncoder().encodeToString(Objects.requireNonNull(signatureValue, "signatureValue")));
+        request.put(
+                "signature",
+                Base64.getEncoder().encodeToString(Objects.requireNonNull(signatureValue, "signatureValue")));
         stamp(request, "timestampRequest");
         byte[] der = Base64Strict.decode(answer(request, true, false).answer().get("request"));
         if (der == null || der.length == 0) {
@@ -759,7 +855,8 @@ public final class PdfService {
      * @throws PdfUnavailableException when the server has no signing key
      */
     public PdfResult signWithServerKey(byte[] pdf, ObjectNode settings, PdfOptions options) {
-        return observed("sign_with_server_key", formKeyOf(options), () -> signWithServerKeyObserved(pdf, settings, options));
+        return observed(
+                "sign_with_server_key", formKeyOf(options), () -> signWithServerKeyObserved(pdf, settings, options));
     }
 
     private PdfResult signWithServerKeyObserved(byte[] pdf, ObjectNode settings, PdfOptions options) {
@@ -775,7 +872,8 @@ public final class PdfService {
                 }
             });
         }
-        boolean timestamp = spec.path("timestamp").isBoolean() && spec.path("timestamp").booleanValue() && timestamper != null;
+        boolean timestamp =
+                spec.path("timestamp").isBoolean() && spec.path("timestamp").booleanValue() && timestamper != null;
         spec.put("timestamp", timestamp);
         ArrayNode certificates = spec.putArray("certificates");
         signer.certificatesBase64().forEach(certificates::add);
@@ -801,7 +899,8 @@ public final class PdfService {
     private PdfVerification verifyObserved(byte[] pdf) {
         Objects.requireNonNull(pdf, "pdf");
         if (pdf.length > verifyMaxBytes) {
-            throw new RequestTooLargeException(verifyMaxBytes, "The file is over " + (verifyMaxBytes / (1024 * 1024)) + " MiB.");
+            throw new RequestTooLargeException(
+                    verifyMaxBytes, "The file is over " + (verifyMaxBytes / (1024 * 1024)) + " MiB.");
         }
         if (!looksLikePdf(pdf)) {
             throw PdfException.notAPdf();
@@ -818,14 +917,21 @@ public final class PdfService {
                 throw e;
             }
             // The program's words can quote the posted file: escaped onto one line and clipped.
-            LOG.info("Datum PDF verify: the program refused a posted file (SHA-256 {}): {} {}", sha256, LogText.oneLine(e.kernelCode()),
-                e.kernelMessage() == null ? "" : LogText.summary(e.kernelMessage()));
+            LOG.info(
+                    "Datum PDF verify: the program refused a posted file (SHA-256 {}): {} {}",
+                    sha256,
+                    LogText.oneLine(e.kernelCode()),
+                    e.kernelMessage() == null ? "" : LogText.summary(e.kernelMessage()));
             throw PdfException.unreadable(e);
         }
         PdfVerification verification = verifier.complete(sha256, pdf.length, answer);
         // What the verifier answered (an application's own subclass included), never the file.
-        events.publish(new PdfVerifiedEvent(verification.sha256(), verification.bytes(), verification.documentId(),
-            verification.signatures(), verification.trustPolicy()));
+        events.publish(new PdfVerifiedEvent(
+                verification.sha256(),
+                verification.bytes(),
+                verification.documentId(),
+                verification.signatures(),
+                verification.trustPolicy()));
         return verification;
     }
 
@@ -854,7 +960,13 @@ public final class PdfService {
     static boolean looksLikePdf(byte[] bytes) {
         int at = 0;
         int end = Math.min(bytes.length, 1024);
-        while (at < end && (bytes[at] == ' ' || bytes[at] == '\t' || bytes[at] == '\n' || bytes[at] == '\r' || bytes[at] == 0 || bytes[at] == 0x0b)) {
+        while (at < end
+                && (bytes[at] == ' '
+                        || bytes[at] == '\t'
+                        || bytes[at] == '\n'
+                        || bytes[at] == '\r'
+                        || bytes[at] == 0
+                        || bytes[at] == 0x0b)) {
             at++;
         }
         byte[] magic = {'%', 'P', 'D', 'F', '-'};
@@ -872,7 +984,14 @@ public final class PdfService {
     // ------------------------------------------------------------------------------------------------- issuing
 
     /** A seal plan: what to prepare and with which key, and whether that key is a throwaway {@link TestSeal} one. */
-    record Plan(ObjectNode spec, PdfSigner signer, boolean timestamp, JsonNode commitment, String refuse, String warn, boolean test) {
+    record Plan(
+            ObjectNode spec,
+            PdfSigner signer,
+            boolean timestamp,
+            JsonNode commitment,
+            String refuse,
+            String warn,
+            boolean test) {
 
         static final Plan NONE = new Plan(null, null, false, null, null, null, false);
 
@@ -886,8 +1005,12 @@ public final class PdfService {
 
         /** Whether two plans differ in anything but their keys (the JSON compared as values). */
         boolean differs(Plan other) {
-            return !Objects.equals(spec, other.spec) || timestamp != other.timestamp || !Objects.equals(commitment, other.commitment)
-                || !Objects.equals(refuse, other.refuse) || !Objects.equals(warn, other.warn) || test != other.test;
+            return !Objects.equals(spec, other.spec)
+                    || timestamp != other.timestamp
+                    || !Objects.equals(commitment, other.commitment)
+                    || !Objects.equals(refuse, other.refuse)
+                    || !Objects.equals(warn, other.warn)
+                    || test != other.test;
         }
     }
 
@@ -927,7 +1050,8 @@ public final class PdfService {
      */
     PdfResult issue(ObjectNode request, ObjectNode definition, PdfOptions options, SealMode mode) {
         TestKey testKey = new TestKey(clock);
-        String asked = request.path("layoutId").isString() ? request.path("layoutId").stringValue() : null;
+        String asked =
+                request.path("layoutId").isString() ? request.path("layoutId").stringValue() : null;
         String guess = asked != null ? asked : guess(definition);
         Plan plan = plan(guess, definition, mode, testKey);
         boolean probe = asked == null && plan.refuse() != null;
@@ -944,12 +1068,16 @@ public final class PdfService {
             }
             plan = actual;
         }
-        // The application's validators judge the PDF the answers chose, before any seal: a refused PDF costs no signature.
+        // The application's validators judge the PDF the answers chose, before any seal: a refused PDF costs no
+        // signature.
         result = validated(result, "document", options.formKey(), result.signing() != null && plan.signer() != null);
         List<ObjectNode> warnings = new ArrayList<>(result.warnings());
         if (plan.warn() != null) {
             warnings.add(warning("sealing.unavailable", plan.warn()));
-            LOG.warn("Datum PDF: a PDF of {} was delivered unsealed: {}", options.formKey() == null ? "a form" : options.formKey(), plan.warn());
+            LOG.warn(
+                    "Datum PDF: a PDF of {} was delivered unsealed: {}",
+                    options.formKey() == null ? "a form" : options.formKey(),
+                    plan.warn());
         }
         if (result.signing() == null || plan.signer() == null) {
             PdfResult plain = warnings.size() == result.warnings().size() ? result : result.withWarnings(warnings);
@@ -1008,7 +1136,9 @@ public final class PdfService {
         if (!formSeals && declared == null) {
             return Plan.NONE;
         }
-        boolean required = declared != null && declared.path("required").isBoolean() && declared.path("required").booleanValue();
+        boolean required = declared != null
+                && declared.path("required").isBoolean()
+                && declared.path("required").booleanValue();
         boolean test = mode.test();
         PdfSigner key = null;
         String why = null;
@@ -1061,7 +1191,9 @@ public final class PdfService {
             spec.put("reason", TestSeal.REASON);
         }
         boolean wantsTimestamp = (formSeals && seal.timestamp())
-            || (declared != null && declared.path("timestamp").isBoolean() && declared.path("timestamp").booleanValue());
+                || (declared != null
+                        && declared.path("timestamp").isBoolean()
+                        && declared.path("timestamp").booleanValue());
         // A test seal asks no timestamp server: nothing about it is evidence.
         boolean timestamp = !test && wantsTimestamp && timestamper != null;
         spec.put("timestamp", timestamp);
@@ -1107,7 +1239,8 @@ public final class PdfService {
         if (chosen != null && chosen.isString() && !chosen.stringValue().isEmpty()) {
             return chosen.stringValue();
         }
-        for (JsonNode layout : pdf.path("layouts").isArray() ? pdf.path("layouts").values() : List.<JsonNode>of()) {
+        for (JsonNode layout :
+                pdf.path("layouts").isArray() ? pdf.path("layouts").values() : List.<JsonNode>of()) {
             JsonNode id = layout.get("id");
             if (id != null && id.isString() && !id.stringValue().isEmpty()) {
                 return id.stringValue();
@@ -1134,7 +1267,9 @@ public final class PdfService {
         JsonNode layouts = definition.path("pdf").path("layouts");
         for (JsonNode layout : layouts.isArray() ? layouts.values() : List.<JsonNode>of()) {
             JsonNode candidate = layout.get("id");
-            if (candidate != null && candidate.isString() && candidate.stringValue().equals(id)) {
+            if (candidate != null
+                    && candidate.isString()
+                    && candidate.stringValue().equals(id)) {
                 return true;
             }
         }
@@ -1146,8 +1281,11 @@ public final class PdfService {
         JsonNode layouts = definition.path("pdf").path("layouts");
         for (JsonNode layout : layouts.isArray() ? layouts.values() : List.<JsonNode>of()) {
             JsonNode candidate = layout.get("id");
-            if (candidate != null && candidate.isString() && candidate.stringValue().equals(id)) {
-                return layout.path("kind").isString() && layout.path("kind").stringValue().equals("template");
+            if (candidate != null
+                    && candidate.isString()
+                    && candidate.stringValue().equals(id)) {
+                return layout.path("kind").isString()
+                        && layout.path("kind").stringValue().equals("template");
             }
         }
         return false;
@@ -1188,7 +1326,9 @@ public final class PdfService {
         if (plan.timestamp()) {
             byte[] token = timestamp(value, warnings);
             if (token != null) {
-                completion.putObject("timestamp").put("token", Base64.getEncoder().encodeToString(token));
+                completion
+                        .putObject("timestamp")
+                        .put("token", Base64.getEncoder().encodeToString(token));
             }
         }
         Completed completed;
@@ -1200,8 +1340,10 @@ public final class PdfService {
             }
             String said = e.kernelMessage() != null ? e.kernelMessage() : e.getMessage();
             warnings.add(warning("sealing.timestamp", "The timestamp server’s token was refused: " + said));
-            LOG.warn("Datum PDF: the timestamp token for a PDF of {} was refused, and the PDF was sealed without it: {}",
-                formKey == null ? "a form" : formKey, said);
+            LOG.warn(
+                    "Datum PDF: the timestamp token for a PDF of {} was refused, and the PDF was sealed without it: {}",
+                    formKey == null ? "a form" : formKey,
+                    said);
             completion.remove("timestamp");
             completed = completeQuietly(preparedBytes, completion);
         }
@@ -1211,13 +1353,20 @@ public final class PdfService {
         boolean handedOver = completion.has("timestamp");
         boolean timestamped = handedOver && completed.timestamped();
         if (handedOver && !completed.timestamped()) {
-            warnings.add(warning("sealing.timestamp", "The PDF program did not embed the timestamp token. The PDF is sealed without one."));
-            LOG.warn("Datum PDF: the PDF program did not embed the timestamp token for a PDF of {}; the PDF is sealed without one.",
-                formKey == null ? "a form" : formKey);
+            warnings.add(warning(
+                    "sealing.timestamp",
+                    "The PDF program did not embed the timestamp token. The PDF is sealed without one."));
+            LOG.warn(
+                    "Datum PDF: the PDF program did not embed the timestamp token for a PDF of {}; the PDF is sealed without one.",
+                    formKey == null ? "a form" : formKey);
         }
-        PdfSeal sealed = new PdfSeal(com.argusvane.datum.pdf.verify.Certificates.fingerprint(key.leaf()),
-            com.argusvane.datum.pdf.verify.Certificates.subject(key.leaf()), timestamped,
-            signing.field() == null ? "" : signing.field(), sha256(bytes), plan.test());
+        PdfSeal sealed = new PdfSeal(
+                com.argusvane.datum.pdf.verify.Certificates.fingerprint(key.leaf()),
+                com.argusvane.datum.pdf.verify.Certificates.subject(key.leaf()),
+                timestamped,
+                signing.field() == null ? "" : signing.field(),
+                sha256(bytes),
+                plan.test());
         double elapsed = prepared.elapsedMs() + (System.nanoTime() - started) / 1e6;
         PdfResult result = prepared.withSeal(bytes, warnings, elapsed, sealed);
         // A test seal is not the server's: the event says unsigned, so a listener recording issued PDFs leaves it out.
@@ -1234,8 +1383,12 @@ public final class PdfService {
         ObjectNode answer = answer(request, true, false).answer();
         byte[] bytes = pdf(answer.get("bytes"));
         byte[] cms = Base64Strict.decode(answer.get("cms"));
-        return new Completed(bytes, answer.path("field").isString() ? answer.path("field").stringValue() : "",
-            cms == null ? new byte[0] : cms, answer.path("timestamped").isBoolean() && answer.path("timestamped").booleanValue());
+        return new Completed(
+                bytes,
+                answer.path("field").isString() ? answer.path("field").stringValue() : "",
+                cms == null ? new byte[0] : cms,
+                answer.path("timestamped").isBoolean()
+                        && answer.path("timestamped").booleanValue());
     }
 
     /**
@@ -1257,7 +1410,8 @@ public final class PdfService {
         long b = range.get(2);
         long c = range.get(3);
         if (range.get(0) != 0 || a >= b || b + c != prepared.length) {
-            throw PdfException.signature("The PDF program's byte range does not cover the prepared file but for one gap.");
+            throw PdfException.signature(
+                    "The PDF program's byte range does not cover the prepared file but for one gap.");
         }
         MessageDigest sha256 = sha256Digest();
         sha256.update(prepared, 0, (int) a);
@@ -1269,11 +1423,13 @@ public final class PdfService {
         }
         byte[] toBeSignedDigest = Base64Strict.decode(signing.toBeSignedDigest());
         if (toBeSignedDigest == null || !MessageDigest.isEqual(sha256Digest().digest(toBeSigned), toBeSignedDigest)) {
-            throw PdfException.signature("The PDF program's toBeSignedDigest is not the digest of what it handed out to sign.");
+            throw PdfException.signature(
+                    "The PDF program's toBeSignedDigest is not the digest of what it handed out to sign.");
         }
         byte[] inAttributes = Der.messageDigest(toBeSigned);
         if (inAttributes == null || !MessageDigest.isEqual(digest, inAttributes)) {
-            throw PdfException.signature("The signed attributes the PDF program handed out are not over the prepared file.");
+            throw PdfException.signature(
+                    "The signed attributes the PDF program handed out are not over the prepared file.");
         }
     }
 
@@ -1300,12 +1456,14 @@ public final class PdfService {
             jca = "SHA256withRSA";
         } else if ("ECDSA-P256-SHA256".equals(algorithm) || "ECDSA-P384-SHA256".equals(algorithm)) {
             if (!Der.isEcdsaSignature(value)) {
-                throw PdfException.signature("The server's key gave an ECDSA value that is not DER (a P1363 r||s value?): the signer must "
-                    + "use SHA256withECDSA.");
+                throw PdfException.signature(
+                        "The server's key gave an ECDSA value that is not DER (a P1363 r||s value?): the signer must "
+                                + "use SHA256withECDSA.");
             }
             jca = "SHA256withECDSA";
         } else {
-            throw PdfException.signature("The PDF asks for a signature algorithm this server does not make: " + algorithm + ".");
+            throw PdfException.signature(
+                    "The PDF asks for a signature algorithm this server does not make: " + algorithm + ".");
         }
         try {
             Signature verifier = Signature.getInstance(jca);
@@ -1337,7 +1495,8 @@ public final class PdfService {
             return null;
         }
         if (token == null || token.length == 0) {
-            warnings.add(warning("sealing.timestamp", "The timestamp server gave no token. The PDF is sealed without one."));
+            warnings.add(
+                    warning("sealing.timestamp", "The timestamp server gave no token. The PDF is sealed without one."));
             LOG.warn("Datum PDF: the timestamp server gave no token. The PDF was sealed without a timestamp.");
             return null;
         }
@@ -1347,8 +1506,7 @@ public final class PdfService {
     // ------------------------------------------------------------------------------------------------- one run
 
     /** One answered run: the program's reply and the run's wall time. */
-    record Answered(ObjectNode answer, double elapsedMs) {
-    }
+    record Answered(ObjectNode answer, double elapsedMs) {}
 
     /**
      * One operation of this service, observed: {@value DatumObservationNames#PDF} with its op from the
@@ -1361,23 +1519,30 @@ public final class PdfService {
         if (!observations.enabled() || observing.get() != null) {
             return work.get();
         }
-        // Started before the flag is set, and the flag set only inside the try whose finally clears it: a handler, filter or
-        // convention that throws in start (Micrometer does not catch them) must not leave the flag on this pooled thread, or
+        // Started before the flag is set, and the flag set only inside the try whose finally clears it: a handler,
+        // filter or
+        // convention that throws in start (Micrometer does not catch them) must not leave the flag on this pooled
+        // thread, or
         // every later operation on it would go unobserved without a word.
-        DatumObservation observation = observations.start(DatumObservationNames.PDF, "datum pdf " + op, DatumObservationNames.OP, op);
+        DatumObservation observation =
+                observations.start(DatumObservationNames.PDF, "datum pdf " + op, DatumObservationNames.OP, op);
         try {
             observing.set(Boolean.TRUE);
             if (formKey != null && FormKeys.isValid(formKey)) {
                 observation.highCardinality(DatumObservationNames.FORM, formKey);
             }
             T answer = work.get();
-            observation.lowCardinality(DatumObservationNames.OUTCOME, "ok").lowCardinality(DatumObservationNames.SEAL, sealOf(answer))
-                .lowCardinality(DatumObservationNames.TIMESTAMP, timestampOf(answer));
+            observation
+                    .lowCardinality(DatumObservationNames.OUTCOME, "ok")
+                    .lowCardinality(DatumObservationNames.SEAL, sealOf(answer))
+                    .lowCardinality(DatumObservationNames.TIMESTAMP, timestampOf(answer));
             return answer;
         } catch (RuntimeException | Error e) {
-            observation.lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e))
-                .lowCardinality(DatumObservationNames.SEAL, DatumObservationNames.NONE)
-                .lowCardinality(DatumObservationNames.TIMESTAMP, DatumObservationNames.NONE).error(e);
+            observation
+                    .lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e))
+                    .lowCardinality(DatumObservationNames.SEAL, DatumObservationNames.NONE)
+                    .lowCardinality(DatumObservationNames.TIMESTAMP, DatumObservationNames.NONE)
+                    .error(e);
             throw e;
         } finally {
             observation.close();
@@ -1399,7 +1564,9 @@ public final class PdfService {
 
     /** Where a sealed PDF's timestamp came from: the source word ({@code site}, {@code custom}, {@code server}), or none. */
     private String timestampOf(Object answer) {
-        boolean timestamped = answer instanceof PdfResult result ? result.timestamped() : answer instanceof Completed completed && completed.timestamped();
+        boolean timestamped = answer instanceof PdfResult result
+                ? result.timestamped()
+                : answer instanceof Completed completed && completed.timestamped();
         if (!timestamped) {
             return DatumObservationNames.NONE;
         }
@@ -1455,10 +1622,13 @@ public final class PdfService {
     private PdfKernel program() {
         EngineInfo engine = runtime.engine();
         if (!ProgramRunner.canRunPdf(engine)) {
-            throw new PdfUnavailableException("PDFs cannot be made on this server: " + (engine.isBytecode()
-                ? "the " + engine.id() + " engine runs QuickJS as JVM bytecode here, and the PDF program needs a native mode"
-                : "the " + engine.id() + " engine cannot run the PDF program here (mode " + engine.mode() + ")")
-                + (engine.notes().isEmpty() ? "." : ". " + engine.notes()));
+            throw new PdfUnavailableException("PDFs cannot be made on this server: "
+                    + (engine.isBytecode()
+                            ? "the " + engine.id()
+                                    + " engine runs QuickJS as JVM bytecode here, and the PDF program needs a native mode"
+                            : "the " + engine.id() + " engine cannot run the PDF program here (mode " + engine.mode()
+                                    + ")")
+                    + (engine.notes().isEmpty() ? "." : ". " + engine.notes()));
         }
         try {
             return runtime.program();
@@ -1557,7 +1727,8 @@ public final class PdfService {
         if (!options.hasRenderOptions()) {
             return;
         }
-        ObjectNode merged = request.path("options").isObject() ? (ObjectNode) request.get("options") : request.putObject("options");
+        ObjectNode merged =
+                request.path("options").isObject() ? (ObjectNode) request.get("options") : request.putObject("options");
         if (options.compact() != null) {
             merged.put("compact", options.compact());
         }
@@ -1573,7 +1744,9 @@ public final class PdfService {
     private ObjectNode defaultEnv(PdfOptions options) {
         ObjectNode env = NODES.objectNode();
         env.put("createdAt", CREATED_AT.format(options.createdAt() != null ? options.createdAt() : clock.instant()));
-        env.put("documentId", options.documentId() != null && !options.documentId().isEmpty() ? options.documentId() : randomId());
+        env.put(
+                "documentId",
+                options.documentId() != null && !options.documentId().isEmpty() ? options.documentId() : randomId());
         return env;
     }
 
@@ -1603,14 +1776,18 @@ public final class PdfService {
         for (PdfResultValidator validator : validators) {
             HookFindings findings = validator.validate(candidate);
             if (findings == null) {
-                throw new IllegalStateException("A PdfResultValidator answered null; answer HookFindings.NONE to let the PDF go.");
+                throw new IllegalStateException(
+                        "A PdfResultValidator answered null; answer HookFindings.NONE to let the PDF go.");
             }
             errors.addAll(findings.errors());
             found.addAll(findings.warnings());
         }
         if (!errors.isEmpty()) {
-            LOG.info("Datum PDF: a {} PDF of {} was refused by the application's validators ({}).", op, formKey == null ? "a form" : formKey,
-                errors.get(0).code());
+            LOG.info(
+                    "Datum PDF: a {} PDF of {} was refused by the application's validators ({}).",
+                    op,
+                    formKey == null ? "a form" : formKey,
+                    errors.get(0).code());
             throw HookRefusedException.invalid(errors);
         }
         if (found.isEmpty()) {
@@ -1632,13 +1809,17 @@ public final class PdfService {
         ObjectNode answer = answered.answer();
         byte[] bytes = pdf(answer.get("bytes"));
         List<ObjectNode> warnings = new ArrayList<>();
-        for (JsonNode warning : answer.path("warnings").isArray() ? answer.path("warnings").values() : List.<JsonNode>of()) {
+        for (JsonNode warning :
+                answer.path("warnings").isArray() ? answer.path("warnings").values() : List.<JsonNode>of()) {
             if (warning.isObject()) {
                 ObjectNode entry = (ObjectNode) warning.deepCopy();
                 warnings.add(entry);
                 String code = warning.path("code").asString("");
                 if (LOGGED_WARNINGS.contains(code)) {
-                    LOG.warn("Datum PDF warning {}: {}", code, LogText.summary(warning.path("message").asString("")));
+                    LOG.warn(
+                            "Datum PDF warning {}: {}",
+                            code,
+                            LogText.summary(warning.path("message").asString("")));
                 }
             }
         }
@@ -1655,16 +1836,29 @@ public final class PdfService {
         rest.remove("bytes");
         JsonNode pageCount = answer.get("pageCount");
         JsonNode layoutKind = answer.get("layoutKind");
-        return new PdfResult(bytes, pageCount != null && pageCount.canConvertToInt() ? pageCount.intValue() : 0,
-            answer.path("layoutId").isString() ? answer.path("layoutId").stringValue() : "",
-            layoutKind != null && layoutKind.isString() ? layoutKind.stringValue() : null, answer.get("layoutChoice"),
-            warnings, answered.elapsedMs(), signing, null, rest);
+        return new PdfResult(
+                bytes,
+                pageCount != null && pageCount.canConvertToInt() ? pageCount.intValue() : 0,
+                answer.path("layoutId").isString() ? answer.path("layoutId").stringValue() : "",
+                layoutKind != null && layoutKind.isString() ? layoutKind.stringValue() : null,
+                answer.get("layoutChoice"),
+                warnings,
+                answered.elapsedMs(),
+                signing,
+                null,
+                rest);
     }
 
     /** The PDF in an answer's base64 bytes; anything that is not a PDF is no answer. */
     static byte[] pdf(JsonNode base64) {
         byte[] bytes = Base64Strict.decode(base64);
-        if (bytes == null || bytes.length < 5 || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F' || bytes[4] != '-') {
+        if (bytes == null
+                || bytes.length < 5
+                || bytes[0] != '%'
+                || bytes[1] != 'P'
+                || bytes[2] != 'D'
+                || bytes[3] != 'F'
+                || bytes[4] != '-') {
             throw PdfException.noPdf("The PDF program answered without a PDF.");
         }
         return bytes;
@@ -1692,8 +1886,7 @@ public final class PdfService {
     /** Base64 of a JSON string by the JDK's basic decoder (the standard alphabet, no line breaks): null for anything else. */
     static final class Base64Strict {
 
-        private Base64Strict() {
-        }
+        private Base64Strict() {}
 
         static byte[] decode(JsonNode node) {
             return node != null && node.isString() ? decode(node.stringValue()) : null;
@@ -1718,16 +1911,17 @@ public final class PdfService {
      */
     static final class Der {
 
-        private Der() {
-        }
+        private Der() {}
 
         /** The DER shape of an ECDSA-Sig-Value: {@code SEQUENCE { INTEGER r, INTEGER s }}, nothing after it. */
         static boolean isEcdsaSignature(byte[] value) {
             try {
                 ASN1Primitive parsed = ASN1Primitive.fromByteArray(value);
-                return parsed instanceof ASN1Sequence sequence && sequence.size() == 2
-                    && sequence.getObjectAt(0) instanceof ASN1Integer && sequence.getObjectAt(1) instanceof ASN1Integer
-                    && Arrays.equals(parsed.getEncoded(ASN1Encoding.DER), value);
+                return parsed instanceof ASN1Sequence sequence
+                        && sequence.size() == 2
+                        && sequence.getObjectAt(0) instanceof ASN1Integer
+                        && sequence.getObjectAt(1) instanceof ASN1Integer
+                        && Arrays.equals(parsed.getEncoded(ASN1Encoding.DER), value);
             } catch (IOException | RuntimeException e) {
                 return false;
             }
@@ -1742,14 +1936,16 @@ public final class PdfService {
         static byte[] messageDigest(byte[] attributes) {
             try {
                 ASN1Primitive parsed = ASN1Primitive.fromByteArray(attributes);
-                if (!(parsed instanceof ASN1Set set) || !Arrays.equals(parsed.getEncoded(ASN1Encoding.DER), attributes)) {
+                if (!(parsed instanceof ASN1Set set)
+                        || !Arrays.equals(parsed.getEncoded(ASN1Encoding.DER), attributes)) {
                     return null;
                 }
                 // BC's Attribute does not check the sequence size: each one must be exactly SEQUENCE { OID, SET }.
                 for (org.bouncycastle.asn1.ASN1Encodable each : set) {
-                    if (!(each instanceof ASN1Sequence one) || one.size() != 2
-                        || !(one.getObjectAt(0) instanceof org.bouncycastle.asn1.ASN1ObjectIdentifier)
-                        || !(one.getObjectAt(1) instanceof ASN1Set)) {
+                    if (!(each instanceof ASN1Sequence one)
+                            || one.size() != 2
+                            || !(one.getObjectAt(0) instanceof org.bouncycastle.asn1.ASN1ObjectIdentifier)
+                            || !(one.getObjectAt(1) instanceof ASN1Set)) {
                         return null;
                     }
                 }
@@ -1791,8 +1987,7 @@ public final class PdfService {
         private DatumObservations observations;
         private Clock clock;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** Where the program and the slots come from (required). */
         public Builder runtime(PdfRuntime runtime) {
@@ -1911,5 +2106,4 @@ public final class PdfService {
             return new PdfService(this);
         }
     }
-
 }

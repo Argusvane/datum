@@ -20,8 +20,11 @@ import org.jspecify.annotations.Nullable;
  *     submission's client facts; Datum itself makes no access decision with it (that is the application's
  *     security), the pre-checks get it to make one per form
  */
-public record SubmissionRequest(@Nullable String contentType, Map<String, List<String>> headers, @Nullable String remoteAddress,
-                                @Nullable Principal principal) {
+public record SubmissionRequest(
+        @Nullable String contentType,
+        Map<String, List<String>> headers,
+        @Nullable String remoteAddress,
+        @Nullable Principal principal) {
 
     public SubmissionRequest {
         Map<String, List<String>> folded = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);

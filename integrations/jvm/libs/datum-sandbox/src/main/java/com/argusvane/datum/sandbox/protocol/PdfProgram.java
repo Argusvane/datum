@@ -40,11 +40,17 @@ public final class PdfProgram implements PdfKernel {
     private final @Nullable RunRecorder recorder;
 
     /** The program with a recorder of its runs, or none (null). */
-    public PdfProgram(ProgramRunner runtime, Program program, ProgramLimits limits, AbiProbe probe, @Nullable RunRecorder recorder) {
+    public PdfProgram(
+            ProgramRunner runtime,
+            Program program,
+            ProgramLimits limits,
+            AbiProbe probe,
+            @Nullable RunRecorder recorder) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.program = Objects.requireNonNull(program, "program");
         if (program.kind() != Program.Kind.PDF) {
-            throw new IllegalArgumentException("A PDF call runs the PDF program, not " + program.kind().fileName() + ".");
+            throw new IllegalArgumentException(
+                    "A PDF call runs the PDF program, not " + program.kind().fileName() + ".");
         }
         this.limits = Objects.requireNonNull(limits, "limits");
         this.probe = Objects.requireNonNull(probe, "probe");
@@ -81,7 +87,7 @@ public final class PdfProgram implements PdfKernel {
             answer = run(AbiProbe.pdfRequest());
         } catch (SandboxException e) {
             ProgramUnavailableException unavailable = new ProgramUnavailableException(
-                "The PDF program did not answer its capabilities (" + e.reason() + ").", e);
+                    "The PDF program did not answer its capabilities (" + e.reason() + ").", e);
             if (e.reason() != Reason.INTERRUPTED) {
                 probe.rememberPdfFailure(program, unavailable.getMessage());
             }
@@ -118,16 +124,26 @@ public final class PdfProgram implements PdfKernel {
         Answer run = run(request);
         JsonNode answer = run.json();
         JsonNode ok = answer.path("ok");
-        // The run's word: the program's own refusal (ok false) is an answer; an answer with no boolean ok is none, though
+        // The run's word: the program's own refusal (ok false) is an answer; an answer with no boolean ok is none,
+        // though
         // the caller is answered with the same REFUSED either way (the wire is unchanged).
-        run.end(!ok.isBoolean() ? RunWatch.word(Reason.NO_OUTCOME) : ok.booleanValue() ? RunWatch.VERDICT
-            : RunWatch.REFUSED);
+        run.end(
+                !ok.isBoolean()
+                        ? RunWatch.word(Reason.NO_OUTCOME)
+                        : ok.booleanValue() ? RunWatch.VERDICT : RunWatch.REFUSED);
         if (!ok.isBoolean() || !ok.booleanValue()) {
             JsonNode code = answer.path("error").path("code");
             JsonNode message = answer.path("error").path("message");
             String programCode = code.isString() ? code.stringValue() : "internal";
-            throw new SandboxException(Reason.REFUSED, "The PDF program refused the request (" + programCode + ").", "", false, null,
-                programCode, message.isString() ? message.stringValue() : "The PDF program answered with an error.", null);
+            throw new SandboxException(
+                    Reason.REFUSED,
+                    "The PDF program refused the request (" + programCode + ").",
+                    "",
+                    false,
+                    null,
+                    programCode,
+                    message.isString() ? message.stringValue() : "The PDF program answered with an error.",
+                    null);
         }
         return (ObjectNode) answer;
     }
@@ -146,7 +162,8 @@ public final class PdfProgram implements PdfKernel {
     }
 
     /** The recorder its runs are handed to, or null: the diagnostics' tests read it. */
-    @Nullable RunRecorder recorder() {
+    @Nullable
+    RunRecorder recorder() {
         return recorder;
     }
 
@@ -160,7 +177,9 @@ public final class PdfProgram implements PdfKernel {
         }
         Budget budget = limits.pdfBudget();
         byte[] stdin = json.getBytes(StandardCharsets.UTF_8);
-        RunWatch watch = recorder == null ? null : RunWatch.start(recorder, program, request.path("op").asString(""), RunScript.PDF, stdin);
+        RunWatch watch = recorder == null
+                ? null
+                : RunWatch.start(recorder, program, request.path("op").asString(""), RunScript.PDF, stdin);
         RunOutput output;
         try {
             output = runtime.run(program, RunScript.PDF, RunScript.argv(Program.Kind.PDF), stdin, budget);
@@ -186,7 +205,10 @@ public final class PdfProgram implements PdfKernel {
         try {
             answer = StrictJson.decode(stdout);
         } catch (StrictJson.NotJsonException e) {
-            throw ended(watch, new SandboxException(Reason.NOT_JSON, "The PDF program printed something that is not JSON.", stderr));
+            throw ended(
+                    watch,
+                    new SandboxException(
+                            Reason.NOT_JSON, "The PDF program printed something that is not JSON.", stderr));
         }
         if (!answer.isObject()) {
             throw ended(watch, new SandboxException(Reason.NO_OUTCOME, "The PDF program printed no answer.", stderr));

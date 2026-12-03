@@ -7,8 +7,4 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ValidationFieldError(
-    @JsonInclude(JsonInclude.Include.ALWAYS) String field,
-    String code,
-    String severity
-) {
-}
+        @JsonInclude(JsonInclude.Include.ALWAYS) String field, String code, String severity) {}

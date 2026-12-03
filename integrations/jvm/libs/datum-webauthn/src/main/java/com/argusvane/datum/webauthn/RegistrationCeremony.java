@@ -60,8 +60,14 @@ public final class RegistrationCeremony {
      * @param customizers the per-request policy, at the challenge and before a registration is claimed
      * @param validators the judgement of a verified passkey, before it is stored
      */
-    public RegistrationCeremony(WebAuthnSettings settings, PasskeyChallenges challenges, PasskeyRepository passkeys, WebAuthnVerifier verifier,
-                                Clock clock, List<RegistrationCustomizer> customizers, List<RegistrationValidator> validators) {
+    public RegistrationCeremony(
+            WebAuthnSettings settings,
+            PasskeyChallenges challenges,
+            PasskeyRepository passkeys,
+            WebAuthnVerifier verifier,
+            Clock clock,
+            List<RegistrationCustomizer> customizers,
+            List<RegistrationValidator> validators) {
         this.customizers = List.copyOf(Objects.requireNonNull(customizers, "customizers"));
         this.validators = List.copyOf(Objects.requireNonNull(validators, "validators"));
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -82,7 +88,8 @@ public final class RegistrationCeremony {
         // The application's customizers first: a refused request issues no challenge.
         RegistrationDraft draft = customized(RegistrationDraft.Step.CHALLENGE, context, asking, label);
         String handle = handleFor(context.owner(), context.restrictTo());
-        PasskeyChallenges.IssuedChallenge issued = challenges.issue(context.purpose(), context.subject(), asking.uid(), handle);
+        PasskeyChallenges.IssuedChallenge issued =
+                challenges.issue(context.purpose(), context.subject(), asking.uid(), handle);
         String name = PasskeyLabels.clean(draft.label());
         if (name == null) {
             name = asking.isAnonymous() ? context.defaultLabel() : asking.displayName();
@@ -95,10 +102,17 @@ public final class RegistrationCeremony {
                 exclude.add(new RegistrationOptions.CredentialReference(passkey.credentialId(), passkey.transports()));
             }
         }
-        return new RegistrationOptions(issued.challenge(), issued.token(), issued.expires(),
-            new RegistrationOptions.RelyingParty(settings.rpId(), settings.rpName()),
-            new RegistrationOptions.User(handle, name, name), draft.userVerification(), draft.residentKey(), exclude,
-            RegistrationOptions.ALGORITHMS, "none");
+        return new RegistrationOptions(
+                issued.challenge(),
+                issued.token(),
+                issued.expires(),
+                new RegistrationOptions.RelyingParty(settings.rpId(), settings.rpName()),
+                new RegistrationOptions.User(handle, name, name),
+                draft.userVerification(),
+                draft.residentKey(),
+                exclude,
+                RegistrationOptions.ALGORITHMS,
+                "none");
     }
 
     /**
@@ -114,27 +128,41 @@ public final class RegistrationCeremony {
      * @return the stored passkey
      * @throws PasskeyException for every refusal, with the catalog's code, status and words
      */
-    public PasskeyRecord register(PasskeyContext context, PasskeySubject asking, JsonNode posted, @Nullable String browser) {
+    public PasskeyRecord register(
+            PasskeyContext context, PasskeySubject asking, JsonNode posted, @Nullable String browser) {
         String where = !context.madeOn().isEmpty() ? context.madeOn() : context.subject();
-        JsonNode credential = posted != null && posted.isObject() && posted.get("credential") != null && posted.get("credential").isObject()
-            ? posted.get("credential") : null;
-        JsonNode response = credential != null && credential.get("response") != null && credential.get("response").isObject()
-            ? credential.get("response") : null;
+        JsonNode credential = posted != null
+                        && posted.isObject()
+                        && posted.get("credential") != null
+                        && posted.get("credential").isObject()
+                ? posted.get("credential")
+                : null;
+        JsonNode response = credential != null
+                        && credential.get("response") != null
+                        && credential.get("response").isObject()
+                ? credential.get("response")
+                : null;
         String token = posted != null && posted.isObject() ? text(posted, "token") : null;
         if (credential == null || response == null || token == null || text(credential, "id") == null) {
             throw new PasskeyException("passkey.bad_request", 400, "The passkey could not be read.", null);
         }
         // The application's customizers before the challenge is claimed, so a refusal spends none.
         RegistrationDraft draft = customized(RegistrationDraft.Step.REGISTER, context, asking, text(posted, "label"));
-        Optional<PasskeyChallenges.ClaimedChallenge> claimed = challenges.claim(token, context.purpose(), context.subject(), asking.uid());
+        Optional<PasskeyChallenges.ClaimedChallenge> claimed =
+                challenges.claim(token, context.purpose(), context.subject(), asking.uid());
         if (claimed.isEmpty()) {
-            throw new PasskeyException("passkey.challenge", 400, "The passkey request has expired or was used. Try again.", null);
+            throw new PasskeyException(
+                    "passkey.challenge", 400, "The passkey request has expired or was used. Try again.", null);
         }
         // The handle the browser made the passkey for (the engine reports it) must be the one handed out: the
         // passkey answers with it when it signs.
         String handle = text(credential, "userHandle");
-        if (handle != null && !handle.isEmpty() && !MessageDigest.isEqual(bytes(claimed.get().userHandle()), bytes(handle))) {
-            LOG.warn("passkey.registration_failed form={} detail=the passkey was made for another user handle", context.madeOn());
+        if (handle != null
+                && !handle.isEmpty()
+                && !MessageDigest.isEqual(bytes(claimed.get().userHandle()), bytes(handle))) {
+            LOG.warn(
+                    "passkey.registration_failed form={} detail=the passkey was made for another user handle",
+                    context.madeOn());
             throw new PasskeyException("passkey.invalid", 422, failureText("handle"), "handle");
         }
         byte[] credentialId = Base64Url.decode(text(credential, "id"));
@@ -149,12 +177,25 @@ public final class RegistrationCeremony {
                 reported = new byte[0];
             }
         }
-        WebAuthnVerdict verdict = verifier.verifyRegistration(response, claimed.get().challenge(), settings.origins(), settings.rpId(),
-            "required".equals(draft.userVerification()), credentialId, reported);
+        WebAuthnVerdict verdict = verifier.verifyRegistration(
+                response,
+                claimed.get().challenge(),
+                settings.origins(),
+                settings.rpId(),
+                "required".equals(draft.userVerification()),
+                credentialId,
+                reported);
         if (!verdict.valid() || verdict.credential() == null) {
-            LOG.warn("passkey.registration_failed form={} detail={}{}", context.madeOn(), verdict.reason() == null ? "unknown" : verdict.reason(),
-                context.madeOn().isEmpty() ? " (" + where + ")" : "");
-            throw new PasskeyException("passkey.invalid", 422, failureText(verdict.failed() == null ? "" : verdict.failed()), verdict.failed());
+            LOG.warn(
+                    "passkey.registration_failed form={} detail={}{}",
+                    context.madeOn(),
+                    verdict.reason() == null ? "unknown" : verdict.reason(),
+                    context.madeOn().isEmpty() ? " (" + where + ")" : "");
+            throw new PasskeyException(
+                    "passkey.invalid",
+                    422,
+                    failureText(verdict.failed() == null ? "" : verdict.failed()),
+                    verdict.failed());
         }
         WebAuthnVerdict.RegisteredCredential made = verdict.credential();
         String id = Base64Url.encode(made.credentialId());
@@ -164,31 +205,35 @@ public final class RegistrationCeremony {
         // One passkey per key: a real authenticator never makes the same key twice, so a key already here is
         // someone else's, read off a signature.
         PasskeyRecord candidate = PasskeyRecord.builder()
-            .owner(context.owner())
-            .credentialId(id)
-            .label(labelOf(draft.label(), context))
-            .formId(context.restrictTo())
-            .publicKey(made.spki())
-            .algorithm(made.algorithm())
-            .transports(transports(response, credential))
-            .signCount(verdict.signCount())
-            .userVerified(verdict.flags().userVerified())
-            .backupEligible(verdict.flags().backupEligible())
-            .backedUp(verdict.flags().backedUp())
-            .userHandle(claimed.get().userHandle())
-            .origin(PasskeyContext.ORIGINS.contains(context.origin()) ? context.origin() : "form")
-            .madeOn(context.madeOn())
-            .aaguid(made.aaguid())
-            .attestation(made.attestationFormat())
-            .rpId(settings.rpId())
-            .webOrigin(made.origin())
-            .browser(browser == null ? "" : browser)
-            .created(clock.instant())
-            .build();
+                .owner(context.owner())
+                .credentialId(id)
+                .label(labelOf(draft.label(), context))
+                .formId(context.restrictTo())
+                .publicKey(made.spki())
+                .algorithm(made.algorithm())
+                .transports(transports(response, credential))
+                .signCount(verdict.signCount())
+                .userVerified(verdict.flags().userVerified())
+                .backupEligible(verdict.flags().backupEligible())
+                .backedUp(verdict.flags().backedUp())
+                .userHandle(claimed.get().userHandle())
+                .origin(PasskeyContext.ORIGINS.contains(context.origin()) ? context.origin() : "form")
+                .madeOn(context.madeOn())
+                .aaguid(made.aaguid())
+                .attestation(made.attestationFormat())
+                .rpId(settings.rpId())
+                .webOrigin(made.origin())
+                .browser(browser == null ? "" : browser)
+                .created(clock.instant())
+                .build();
         if (passkeys.keyRegistered(candidate.publicKeyHash())) {
-            LOG.atWarn().addKeyValue("form", context.madeOn()).addKeyValue("key", id)
-                .log("passkey.registration_failed form={} key={} detail=its public key is registered already under another credential id",
-                context.madeOn(), id);
+            LOG.atWarn()
+                    .addKeyValue("form", context.madeOn())
+                    .addKeyValue("key", id)
+                    .log(
+                            "passkey.registration_failed form={} key={} detail=its public key is registered already under another credential id",
+                            context.madeOn(),
+                            id);
             throw new PasskeyException("passkey.exists", 409, "This passkey is registered already.", null);
         }
         refuseIfInvalid(context, asking, candidate);
@@ -200,11 +245,16 @@ public final class RegistrationCeremony {
             LOG.warn("A passkey for {} could not be stored: {}", where, e.getMessage());
             throw new PasskeyException("passkey.exists", 409, "This passkey is registered already.", null);
         }
-        LOG.atInfo().addKeyValue("key", id).log("{} key={} detail={}", "invitation".equals(context.origin()) ? "passkey.invited_registered" : "passkey.registered", id,
-            switch (context.origin()) {
-                case "account" -> "Account passkey, added ahead of time";
-                default -> context.owner().isEmpty() ? "Anonymous passkey" : "Account passkey";
-            });
+        LOG.atInfo()
+                .addKeyValue("key", id)
+                .log(
+                        "{} key={} detail={}",
+                        "invitation".equals(context.origin()) ? "passkey.invited_registered" : "passkey.registered",
+                        id,
+                        switch (context.origin()) {
+                            case "account" -> "Account passkey, added ahead of time";
+                            default -> context.owner().isEmpty() ? "Anonymous passkey" : "Account passkey";
+                        });
         return stored;
     }
 
@@ -227,7 +277,8 @@ public final class RegistrationCeremony {
     }
 
     /** The draft after the application's customizers, in their order; a refusal or a failure propagates as thrown. */
-    private RegistrationDraft customized(RegistrationDraft.Step step, PasskeyContext context, PasskeySubject asking, String label) {
+    private RegistrationDraft customized(
+            RegistrationDraft.Step step, PasskeyContext context, PasskeySubject asking, String label) {
         RegistrationDraft draft = new RegistrationDraft(step, context, asking, label, settings.residentKey());
         for (RegistrationCustomizer customizer : customizers) {
             customizer.customize(draft);
@@ -247,26 +298,39 @@ public final class RegistrationCeremony {
         for (RegistrationValidator validator : validators) {
             List<HookProblem> found = validator.validate(context, asking, candidate);
             if (found == null) {
-                throw new IllegalStateException("A RegistrationValidator answered null; answer an empty list to let the passkey be stored.");
+                throw new IllegalStateException(
+                        "A RegistrationValidator answered null; answer an empty list to let the passkey be stored.");
             }
             errors.addAll(found);
         }
         if (!errors.isEmpty()) {
-            LOG.atWarn().addKeyValue("form", context.madeOn()).addKeyValue("key", candidate.credentialId())
-                .log("passkey.registration_failed form={} key={} detail=refused by the application ({})", context.madeOn(),
-                candidate.credentialId(), errors.get(0).code());
+            LOG.atWarn()
+                    .addKeyValue("form", context.madeOn())
+                    .addKeyValue("key", candidate.credentialId())
+                    .log(
+                            "passkey.registration_failed form={} key={} detail=refused by the application ({})",
+                            context.madeOn(),
+                            candidate.credentialId(),
+                            errors.get(0).code());
             throw HookRefusedException.invalid(errors);
         }
     }
 
     /** The transports the browser reported (the response's, else the credential's), at most 8 words of [a-z-]. */
     private static List<String> transports(JsonNode response, JsonNode credential) {
-        JsonNode reported = response.get("transports") != null && response.get("transports").isArray() ? response.get("transports")
-            : credential.get("transports") != null && credential.get("transports").isArray() ? credential.get("transports") : null;
+        JsonNode reported =
+                response.get("transports") != null && response.get("transports").isArray()
+                        ? response.get("transports")
+                        : credential.get("transports") != null
+                                        && credential.get("transports").isArray()
+                                ? credential.get("transports")
+                                : null;
         List<String> transports = new ArrayList<>();
         if (reported != null) {
             for (JsonNode transport : reported) {
-                if (transport.isString() && TRANSPORT.matcher(transport.asString()).matches() && transports.size() < 8) {
+                if (transport.isString()
+                        && TRANSPORT.matcher(transport.asString()).matches()
+                        && transports.size() < 8) {
                     transports.add(transport.asString());
                 }
             }
@@ -278,7 +342,8 @@ public final class RegistrationCeremony {
     static String failureText(String check) {
         return switch (check) {
             case "origin", "rpId" -> "Passkeys are not set up for this address of the site. Contact us.";
-            case "userVerified" -> "This form needs your device to check it is you (fingerprint, face or PIN) when you make a passkey. Try again, and allow the check.";
+            case "userVerified" ->
+                "This form needs your device to check it is you (fingerprint, face or PIN) when you make a passkey. Try again, and allow the check.";
             default -> "The passkey could not be verified. Try again.";
         };
     }

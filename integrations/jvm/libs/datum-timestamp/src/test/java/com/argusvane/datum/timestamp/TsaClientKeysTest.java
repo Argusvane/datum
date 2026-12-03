@@ -18,7 +18,8 @@ class TsaClientKeysTest {
         assertThat(TsaClientKeys.hash("dtsa_abc")).isEqualTo(sha256Hex("dtsa_abc"));
         assertThat(TsaClientKeys.hint(key)).hasSize(11).startsWith("dtsa_");
         assertThat(TsaClientKeys.matches(key, TsaClientKeys.hash(key))).isTrue();
-        assertThat(TsaClientKeys.matches(key, TsaClientKeys.hash(key).toUpperCase())).isTrue();
+        assertThat(TsaClientKeys.matches(key, TsaClientKeys.hash(key).toUpperCase()))
+                .isTrue();
         assertThat(TsaClientKeys.matches("dtsa_wrong", TsaClientKeys.hash(key))).isFalse();
         assertThat(TsaClientKeys.matches(null, TsaClientKeys.hash(key))).isFalse();
     }
@@ -28,7 +29,8 @@ class TsaClientKeysTest {
         assertThat(TsaClientKeys.keyOf("Bearer dtsa_abc")).isEqualTo("dtsa_abc");
         assertThat(TsaClientKeys.keyOf("bearer   dtsa_abc  ")).isEqualTo("dtsa_abc");
         assertThat(TsaClientKeys.keyOf("Basic " + basic("anyone:dtsa_abc"))).isEqualTo("dtsa_abc");
-        assertThat(TsaClientKeys.keyOf("Basic " + basic("anyone:pass:with:colons"))).isEqualTo("pass:with:colons");
+        assertThat(TsaClientKeys.keyOf("Basic " + basic("anyone:pass:with:colons")))
+                .isEqualTo("pass:with:colons");
         assertThat(TsaClientKeys.keyOf("Basic " + basic("no-colon"))).isNull();
         assertThat(TsaClientKeys.keyOf("Basic " + basic("user:"))).isNull();
         assertThat(TsaClientKeys.keyOf("Basic !!!")).isNull();
@@ -47,7 +49,9 @@ class TsaClientKeysTest {
 
     private static String sha256Hex(String text) {
         try {
-            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+            return java.util.HexFormat.of()
+                    .formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                            .digest(text.getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

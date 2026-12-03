@@ -6,8 +6,8 @@ import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.data.attestation.authenticator.COSEKey;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.RSAPublicKey;
@@ -49,7 +49,8 @@ class SpkiContinuityTest {
             assertThat(spki.spki()).isEqualTo(referenceEs256(x, y)).isEqualTo(key.getEncoded());
             assertThat(spki.algorithm()).isEqualTo(CoseKey.ES256);
         }
-        // A coordinate with a leading zero byte comes up about once in 128 keys, so a run of generated keys may or may not
+        // A coordinate with a leading zero byte comes up about once in 128 keys, so a run of generated keys may or may
+        // not
         // meet one: asserting that it did made this test red by chance about 4 in 100 runs. The recorded vectors below
         // always carry the short-coordinate cases.
     }
@@ -67,12 +68,17 @@ class SpkiContinuityTest {
             cose.put(-2L, new TestCbor.Bytes(x));
             cose.put(-3L, new TestCbor.Bytes(y));
             byte[] expected = HexFormat.of().parseHex(vector[4]);
-            assertThat(CoseKey.fromCose(read(cose)).spki()).as(vector[1]).isEqualTo(expected).isEqualTo(referenceEs256(x, y));
+            assertThat(CoseKey.fromCose(read(cose)).spki())
+                    .as(vector[1])
+                    .isEqualTo(expected)
+                    .isEqualTo(referenceEs256(x, y));
             if (x[0] == 0 || y[0] == 0) {
                 shortCases++;
             }
         }
-        assertThat(shortCases).as("the recorded set keeps the leading-zero coordinates").isGreaterThanOrEqualTo(3);
+        assertThat(shortCases)
+                .as("the recorded set keeps the leading-zero coordinates")
+                .isGreaterThanOrEqualTo(3);
     }
 
     @Test
@@ -87,7 +93,10 @@ class SpkiContinuityTest {
                 cose.put(3L, (long) CoseKey.RS256);
                 cose.put(-1L, new TestCbor.Bytes(written));
                 cose.put(-2L, new TestCbor.Bytes(e));
-                assertThat(CoseKey.fromCose(read(cose)).spki()).as(vector[1]).isEqualTo(expected).isEqualTo(referenceRs256(written, e));
+                assertThat(CoseKey.fromCose(read(cose)).spki())
+                        .as(vector[1])
+                        .isEqualTo(expected)
+                        .isEqualTo(referenceRs256(written, e));
             }
         }
     }
@@ -108,7 +117,9 @@ class SpkiContinuityTest {
     @Test
     void rs256KeysEncodeAsTheReference() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
-        BigInteger[] exponents = {RSAKeyGenParameterSpec.F4, RSAKeyGenParameterSpec.F0, BigInteger.valueOf(65539), BigInteger.valueOf(17)};
+        BigInteger[] exponents = {
+            RSAKeyGenParameterSpec.F4, RSAKeyGenParameterSpec.F0, BigInteger.valueOf(65539), BigInteger.valueOf(17)
+        };
         for (int i = 0; i < 40; i++) {
             BigInteger exponent = exponents[i % exponents.length];
             generator.initialize(new RSAKeyGenParameterSpec(i % 5 == 4 ? 3072 : 2048, exponent));
@@ -134,7 +145,8 @@ class SpkiContinuityTest {
 
     // An independent reference encoder (fixed DER prefixes and a minimal DER writer): the oracle of the tests above.
 
-    private static final byte[] P256_SPKI_PREFIX = HexFormat.of().parseHex("3059301306072a8648ce3d020106082a8648ce3d03010703420004");
+    private static final byte[] P256_SPKI_PREFIX =
+            HexFormat.of().parseHex("3059301306072a8648ce3d020106082a8648ce3d03010703420004");
     private static final byte[] RSA_ALGORITHM = HexFormat.of().parseHex("300d06092a864886f70d0101010500");
 
     private static byte[] referenceEs256(byte[] x, byte[] y) {

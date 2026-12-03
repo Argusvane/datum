@@ -20,13 +20,17 @@ class HostOptionsTest {
         assertThat(options.formulaErrors()).isEqualTo("fail");
         assertThat(options.riskyPatterns()).isEqualTo("refuse");
         assertThat(options.today()).isEqualTo("2026-10-15");
-        assertThat(options.contextKeys()).containsExactly(
-            java.util.Map.entry("today", "2026-10-15"), java.util.Map.entry("formulaErrors", "fail"), java.util.Map.entry("riskyPatterns", "refuse"));
+        assertThat(options.contextKeys())
+                .containsExactly(
+                        java.util.Map.entry("today", "2026-10-15"),
+                        java.util.Map.entry("formulaErrors", "fail"),
+                        java.util.Map.entry("riskyPatterns", "refuse"));
     }
 
     @Test
     void policiesAreNormalised() {
-        assertThat(new HostOptions("warn", "allow", "UTC", CLOCK).formulaErrors()).isEqualTo("warn");
+        assertThat(new HostOptions("warn", "allow", "UTC", CLOCK).formulaErrors())
+                .isEqualTo("warn");
         assertThat(new HostOptions(null, "allow", "UTC", CLOCK).riskyPatterns()).isEqualTo("allow");
         assertThat(HostOptions.policy("warn")).isEqualTo("warn");
         assertThat(HostOptions.policy("fail")).isEqualTo("fail");
@@ -41,20 +45,22 @@ class HostOptionsTest {
     @Test
     void anUnknownPolicyWordIsRefusedNotReadAsTheDefault() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new HostOptions("WARN", null, "UTC", CLOCK))
-            .isInstanceOfSatisfying(com.argusvane.datum.core.DatumConfigurationException.class, refusal -> {
-                assertThat(refusal.property()).isEqualTo("datum.host.formula-errors");
-                assertThat(refusal.getMessage()).contains("'WARN'").contains("[warn, fail]");
-                assertThat(refusal.action()).contains("datum.host.formula-errors");
-            });
+                .isInstanceOfSatisfying(com.argusvane.datum.core.DatumConfigurationException.class, refusal -> {
+                    assertThat(refusal.property()).isEqualTo("datum.host.formula-errors");
+                    assertThat(refusal.getMessage()).contains("'WARN'").contains("[warn, fail]");
+                    assertThat(refusal.action()).contains("datum.host.formula-errors");
+                });
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new HostOptions(null, "warn", "UTC", CLOCK))
-            .isInstanceOf(com.argusvane.datum.core.DatumConfigurationException.class).hasMessageContaining("datum.host.risky-patterns");
+                .isInstanceOf(com.argusvane.datum.core.DatumConfigurationException.class)
+                .hasMessageContaining("datum.host.risky-patterns");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new HostOptions("", null, "UTC", CLOCK))
-            .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void theTypedConstructorTakesNullAsTheDefaultAndKeepsTheWireWords() {
-        HostOptions typed = HostOptions.of(HostOptions.FormulaErrors.WARN, HostOptions.RiskyPatterns.ALLOW, "UTC", CLOCK);
+        HostOptions typed =
+                HostOptions.of(HostOptions.FormulaErrors.WARN, HostOptions.RiskyPatterns.ALLOW, "UTC", CLOCK);
         assertThat(typed.formulaErrors()).isEqualTo("warn");
         assertThat(typed.riskyPatterns()).isEqualTo("allow");
         HostOptions defaults = HostOptions.of(null, null, "UTC", CLOCK);
@@ -65,10 +71,13 @@ class HostOptionsTest {
     /** Today in the host's zone; a zone id that does not exist is refused, as the configuration refuses it. */
     @Test
     void todayIsInTheHostsTimeZone() {
-        assertThat(new HostOptions(null, null, "Pacific/Auckland", CLOCK).today()).isEqualTo("2026-10-16");
-        assertThat(new HostOptions(null, null, "America/Toronto", CLOCK).today()).isEqualTo("2026-10-15");
+        assertThat(new HostOptions(null, null, "Pacific/Auckland", CLOCK).today())
+                .isEqualTo("2026-10-16");
+        assertThat(new HostOptions(null, null, "America/Toronto", CLOCK).today())
+                .isEqualTo("2026-10-15");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new HostOptions(null, null, "Not/AZone", CLOCK))
-            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Not/AZone");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Not/AZone");
     }
 
     @Test

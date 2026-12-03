@@ -105,33 +105,39 @@ class DatumDataSourceTest {
     }
 
     /** The stores come from an auto-configuration, so they are registered after the application's own data sources, as here. */
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(Stores.class));
+    private final ApplicationContextRunner runner =
+            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(Stores.class));
 
     @Test
     void theSingleDataSourceIsTaken() {
-        runner.withUserConfiguration(One.class).run(context -> assertThat(context.getBean(Store.class).url()).endsWith("only"));
+        runner.withUserConfiguration(One.class)
+                .run(context -> assertThat(context.getBean(Store.class).url()).endsWith("only"));
     }
 
     @Test
     void aPrimaryAmongSeveralIsTaken() {
-        runner.withUserConfiguration(TwoWithAPrimary.class).run(context -> assertThat(context.getBean(Store.class).url()).endsWith("main"));
+        runner.withUserConfiguration(TwoWithAPrimary.class)
+                .run(context -> assertThat(context.getBean(Store.class).url()).endsWith("main"));
     }
 
     @Test
     void twoPlainDataSourcesAndNoneMarkedLeaveTheStoresOut() {
-        runner.withUserConfiguration(TwoPlain.class).run(context -> assertThat(context).doesNotHaveBean(Store.class));
+        runner.withUserConfiguration(TwoPlain.class)
+                .run(context -> assertThat(context).doesNotHaveBean(Store.class));
     }
 
     @Test
     void theMarkedOneIsTakenBesideAPrimaryAndAmongPlainOnes() {
-        runner.withUserConfiguration(TwoWithAQualified.class).run(context -> assertThat(context.getBean(Store.class).url()).endsWith("datum"));
+        runner.withUserConfiguration(TwoWithAQualified.class)
+                .run(context -> assertThat(context.getBean(Store.class).url()).endsWith("datum"));
         runner.withUserConfiguration(TwoPlain.class, MarkedAmongPlain.class)
-            .run(context -> assertThat(context.getBean(Store.class).url()).endsWith("marked"));
+                .run(context -> assertThat(context.getBean(Store.class).url()).endsWith("marked"));
     }
 
     @Test
     void aBeanNamedForTheQualifierIsTakenToo() {
-        runner.withUserConfiguration(NamedForDatum.class).run(context -> assertThat(context.getBean(Store.class).url()).endsWith("bynamed"));
+        runner.withUserConfiguration(NamedForDatum.class)
+                .run(context -> assertThat(context.getBean(Store.class).url()).endsWith("bynamed"));
     }
 
     @Configuration(proxyBeanMethods = false)

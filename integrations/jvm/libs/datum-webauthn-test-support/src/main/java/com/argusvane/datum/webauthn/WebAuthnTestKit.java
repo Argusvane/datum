@@ -86,8 +86,7 @@ public final class WebAuthnTestKit {
         }
     }
 
-    private WebAuthnTestKit() {
-    }
+    private WebAuthnTestKit() {}
 
     /** A submission envelope of the shape the browser sends (the signed document). */
     public static ObjectNode envelope(String formId, Map<String, Object> values) {

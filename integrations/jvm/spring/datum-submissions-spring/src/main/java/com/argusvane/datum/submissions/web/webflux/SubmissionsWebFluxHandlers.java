@@ -1,6 +1,7 @@
 package com.argusvane.datum.submissions.web.webflux;
 
 import com.argusvane.datum.springweb.webflux.WebFluxBodies;
+import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionRequest;
 import com.argusvane.datum.submissions.web.SubmissionsApi;
@@ -10,7 +11,6 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
-import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
@@ -62,21 +62,27 @@ public final class SubmissionsWebFluxHandlers {
     /**
      * @param mode the throttled route's mode, whose request the address limit counts before the body is read; null for none
      */
-    private Mono<ServerResponse> call(ServerRequest request, SubmissionMode mode, BiFunction<byte[], SubmissionRequest, SubmissionsReply> work) {
+    private Mono<ServerResponse> call(
+            ServerRequest request, SubmissionMode mode, BiFunction<byte[], SubmissionRequest, SubmissionsReply> work) {
         return WebFluxRequestViews.principal(request)
-            .flatMap(principal -> {
-                SubmissionRequest view = SubmissionRequestResolver.view(request, principal.orElse(null));
-                Mono<Void> admitted = mode == null ? Mono.empty() : Mono.<Void>fromRunnable(() -> api.admit(mode, view)).subscribeOn(scheduler);
-                return admitted
-                    .then(Mono.defer(() -> WebFluxBodies.readJsonBytes(request.exchange().getRequest(), api.maxBodyBytes())))
-                    .flatMap(body -> Mono.fromCallable(() -> work.apply(body, view)).subscribeOn(scheduler));
-            })
-            .flatMap(SubmissionsWebFluxHandlers::response);
+                .flatMap(principal -> {
+                    SubmissionRequest view = SubmissionRequestResolver.view(request, principal.orElse(null));
+                    Mono<Void> admitted = mode == null
+                            ? Mono.empty()
+                            : Mono.<Void>fromRunnable(() -> api.admit(mode, view))
+                                    .subscribeOn(scheduler);
+                    return admitted.then(Mono.defer(() -> WebFluxBodies.readJsonBytes(
+                                    request.exchange().getRequest(), api.maxBodyBytes())))
+                            .flatMap(body -> Mono.fromCallable(() -> work.apply(body, view))
+                                    .subscribeOn(scheduler));
+                })
+                .flatMap(SubmissionsWebFluxHandlers::response);
     }
 
     private static Mono<ServerResponse> response(SubmissionsReply reply) {
         ServerResponse.BodyBuilder builder = ServerResponse.status(HttpStatusCode.valueOf(reply.status()));
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(SubmissionsApi.contentType())).bodyValue(reply.body());
+        return builder.contentType(MediaType.parseMediaType(SubmissionsApi.contentType()))
+                .bodyValue(reply.body());
     }
 }

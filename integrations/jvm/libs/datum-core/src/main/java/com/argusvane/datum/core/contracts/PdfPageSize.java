@@ -15,11 +15,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfPageSize(
-    Integer index,
-    Double width,
-    Double height,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Integer index,
+        Double width,
+        Double height,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfPageSize {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

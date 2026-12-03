@@ -41,7 +41,9 @@ public interface FormsContract extends HostContract {
     default void theDefinitionCarriesAnETagThatEarnsA304() {
         Reply reply = http().get(definition(TckFixtures.FORM));
         assertThat(reply.status()).isEqualTo(200);
-        String etag = reply.header("ETag").orElseThrow(() -> new AssertionError("no ETag: " + reply.headers().map()));
+        String etag = reply.header("ETag")
+                .orElseThrow(
+                        () -> new AssertionError("no ETag: " + reply.headers().map()));
         assertThat(etag).matches("\"[0-9a-f]{64}\"");
         Reply again = http().get(definition(TckFixtures.FORM), HostTarget.Who.VISITOR, Map.of("If-None-Match", etag));
         assertThat(again.status()).as(again.toString()).isEqualTo(304);
@@ -60,11 +62,17 @@ public interface FormsContract extends HostContract {
     @Test
     @Order(1204)
     default void theAuthorsCopyIsNotServedWithTheBuilderOff() {
-        Assumptions.assumeFalse(target().builderEnabled(), "the builder is on: the builder contract reads the author's copy");
-        for (String key : new String[] {TckFixtures.FORM, TckFixtures.FORM + "@" + TckFixtures.VERSION, "datum-tck-no-such-form"}) {
+        Assumptions.assumeFalse(
+                target().builderEnabled(), "the builder is on: the builder contract reads the author's copy");
+        for (String key :
+                new String[] {TckFixtures.FORM, TckFixtures.FORM + "@" + TckFixtures.VERSION, "datum-tck-no-such-form"
+                }) {
             Reply reply = http().get(definition(key) + "?public=false");
             assertThat(reply.status()).as(key + " " + reply).isEqualTo(404);
-            assertThat(reply.text()).as(key).doesNotContain(TckFixtures.SECRET_MARKER).doesNotContain("server-secret");
+            assertThat(reply.text())
+                    .as(key)
+                    .doesNotContain(TckFixtures.SECRET_MARKER)
+                    .doesNotContain("server-secret");
             assertThat(reply.header("ETag")).as(key).isEmpty();
         }
     }

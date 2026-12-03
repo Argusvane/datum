@@ -31,7 +31,9 @@ class NonceTest {
     /** run.js refuses anything else ("no run nonce"), so the host never sends it. */
     @Test
     void onlyANonceRunJsAcceptsIsSent() {
-        for (String bad : new String[] {"0123456789ABCDEF0123456789abcdef", "0123", "0123456789abcdef0123456789abcdef0", "g".repeat(32)}) {
+        for (String bad : new String[] {
+            "0123456789ABCDEF0123456789abcdef", "0123", "0123456789abcdef0123456789abcdef0", "g".repeat(32)
+        }) {
             assertThat(Nonce.isValid(bad)).as(bad).isFalse();
             assertThatThrownBy(() -> Nonce.stdin(bad, "{}")).isInstanceOf(IllegalArgumentException.class);
         }

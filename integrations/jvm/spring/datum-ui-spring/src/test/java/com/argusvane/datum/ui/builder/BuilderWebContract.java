@@ -8,7 +8,6 @@ import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,7 +94,8 @@ public abstract class BuilderWebContract {
         assertThat(saved.header("ETag")).isEqualTo("\"" + sha + "\"");
         assertThat(saved.header("Content-Type")).startsWith("application/json");
         assertThat(saved.json().get("sha256").asString()).isEqualTo(sha);
-        assertThat(send("GET", FORM + "/definition?public=false", null).header("ETag")).isEqualTo(saved.header("ETag"));
+        assertThat(send("GET", FORM + "/definition?public=false", null).header("ETag"))
+                .isEqualTo(saved.header("ETag"));
         assertThat(repository.saves()).isEqualTo(1);
         // The page that loaded the first version is behind now.
         Http.Reply stale = put(FORM, bytes(fresh()), "If-Match", loaded.header("ETag"));
@@ -111,7 +111,8 @@ public abstract class BuilderWebContract {
         ObjectNode risky = BuilderFixtures.riskyPattern();
         kernel.answer(risky, BuilderFixtures.capturedAnswer("riskyPattern"));
 
-        Http.Reply forbidden = send("PUT", "/api/forms/no-such-form", tooLarge(), "Content-Type", "text/plain", "X-Deny", "build");
+        Http.Reply forbidden =
+                send("PUT", "/api/forms/no-such-form", tooLarge(), "Content-Type", "text/plain", "X-Deny", "build");
         assertThat(forbidden.status()).isEqualTo(403);
         assertThat(forbidden.code()).isEqualTo("access.denied");
 
@@ -133,8 +134,12 @@ public abstract class BuilderWebContract {
         assertThat(notJson.status()).isEqualTo(400);
         assertThat(notJson.code()).isEqualTo("bad_document");
 
-        Http.Reply otherId = put(FORM, bytes("{\"id\":\"other\",\"version\":\"1\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}"),
-            "X-Datum-Locale-Changes", "{");
+        Http.Reply otherId = put(
+                FORM,
+                bytes(
+                        "{\"id\":\"other\",\"version\":\"1\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}"),
+                "X-Datum-Locale-Changes",
+                "{");
         assertThat(otherId.status()).isEqualTo(422);
         assertThat(otherId.json().get("kernel").get(0).get("code").asString()).isEqualTo("definition.id.mismatch");
 
@@ -146,7 +151,8 @@ public abstract class BuilderWebContract {
         assertThat(refused.status()).isEqualTo(422);
         assertThat(refused.code()).isEqualTo("pattern.risky");
         assertThat(refused.json().get("kernel").get(0).get("where").asString()).isEqualTo("rules:fx:visibleWhen");
-        assertThat(refused.json().get("errors").get(0).get("message").asString()).contains("(a|a?)+");
+        assertThat(refused.json().get("errors").get(0).get("message").asString())
+                .contains("(a|a?)+");
 
         kernel.mode(KernelStub.Mode.UNAVAILABLE);
         Http.Reply unavailable = put(FORM, bytes(fresh()));
@@ -165,19 +171,29 @@ public abstract class BuilderWebContract {
             listed.addObject().put("code", code);
         }
         repository.seed(before);
-        catalogs.write(KEY, (ObjectNode) com.argusvane.datum.core.contracts.DatumJson.mapper().readTree(
-            "{\"de\":{\"form\":{\"title\":\"Hallo\"}},\"en\":{\"form\":{\"title\":\"Hello\"}},\"fr\":{\"form\":{\"title\":\"Bonjour\"}}}"), null);
+        catalogs.write(
+                KEY,
+                (ObjectNode)
+                        com.argusvane.datum.core.contracts.DatumJson.mapper()
+                                .readTree(
+                                        "{\"de\":{\"form\":{\"title\":\"Hallo\"}},\"en\":{\"form\":{\"title\":\"Hello\"}},\"fr\":{\"form\":{\"title\":\"Bonjour\"}}}"),
+                null);
         ObjectNode after = before.deepCopy();
         var kept = after.putObject("localization").putArray("supportedLocales");
         kept.addObject().put("code", "en");
         kept.addObject().put("code", "fr-CA");
 
-        Http.Reply saved = put(FORM, bytes(after), "X-Datum-Locale-Changes", "{\"removed\":[],\"renamed\":[{\"from\":\"fr\",\"to\":\"fr-CA\"}]}");
+        Http.Reply saved = put(
+                FORM,
+                bytes(after),
+                "X-Datum-Locale-Changes",
+                "{\"removed\":[],\"renamed\":[{\"from\":\"fr\",\"to\":\"fr-CA\"}]}");
 
         assertThat(saved.status()).isEqualTo(200);
         assertThat(saved.header(BuilderApi.REMOVED_LOCALES_HEADER)).isEqualTo("de");
         Http.Reply catalog = send("GET", FORM + "/translations", null);
-        assertThat(catalog.json().get("catalog").toString()).isEqualTo("{\"en\":{\"form\":{\"title\":\"Hello\"}},\"fr-CA\":{\"form\":{\"title\":\"Bonjour\"}}}");
+        assertThat(catalog.json().get("catalog").toString())
+                .isEqualTo("{\"en\":{\"form\":{\"title\":\"Hello\"}},\"fr-CA\":{\"form\":{\"title\":\"Bonjour\"}}}");
         assertThat(saved.json().get("catalog")).isEqualTo(catalog.json().get("catalog"));
     }
 
@@ -186,12 +202,20 @@ public abstract class BuilderWebContract {
         Http.Reply loaded = send("GET", FORM + "/translations", null);
         assertThat(loaded.status()).isEqualTo(200);
 
-        Http.Reply saved = put(FORM + "/translations", bytes("{\"catalog\":{\"fr\":{\"form\":{\"title\":\"Bonjour\"}}}}"), "If-Match", loaded.header("ETag"));
+        Http.Reply saved = put(
+                FORM + "/translations",
+                bytes("{\"catalog\":{\"fr\":{\"form\":{\"title\":\"Bonjour\"}}}}"),
+                "If-Match",
+                loaded.header("ETag"));
         assertThat(saved.status()).isEqualTo(200);
         assertThat(saved.json().get("entries").asInt()).isEqualTo(1);
         assertThat(send("GET", FORM + "/translations", null).header("ETag")).isEqualTo(saved.header("ETag"));
 
-        Http.Reply stale = put(FORM + "/translations", bytes("{\"catalog\":{\"fr\":{\"form\":{\"title\":\"Salut\"}}}}"), "If-Match", loaded.header("ETag"));
+        Http.Reply stale = put(
+                FORM + "/translations",
+                bytes("{\"catalog\":{\"fr\":{\"form\":{\"title\":\"Salut\"}}}}"),
+                "If-Match",
+                loaded.header("ETag"));
         assertThat(stale.status()).isEqualTo(409);
         assertThat(stale.header("ETag")).isEqualTo(saved.header("ETag"));
 
@@ -199,8 +223,12 @@ public abstract class BuilderWebContract {
         assertThat(invalid.status()).isEqualTo(422);
         assertThat(invalid.json().get("code").asString()).isEqualTo("catalog.invalid");
 
-        assertThat(send("PUT", "/api/forms/no-such-form/translations", bytes("{}"), "Content-Type", JSON).status()).isEqualTo(404);
-        assertThat(send("PUT", FORM + "/translations", bytes("{}"), "Content-Type", JSON, "X-Deny", "build").status()).isEqualTo(403);
+        assertThat(send("PUT", "/api/forms/no-such-form/translations", bytes("{}"), "Content-Type", JSON)
+                        .status())
+                .isEqualTo(404);
+        assertThat(send("PUT", FORM + "/translations", bytes("{}"), "Content-Type", JSON, "X-Deny", "build")
+                        .status())
+                .isEqualTo(403);
     }
 
     @Test
@@ -212,12 +240,16 @@ public abstract class BuilderWebContract {
         assertThat(created.status()).isEqualTo(201);
         assertThat(created.header("Location")).isEqualTo("/api/forms/intake/definition?public=false");
         assertThat(created.header("ETag")).isEqualTo("\"" + DefinitionService.hash(intake) + "\"");
-        assertThat(send("GET", "/api/forms/intake/definition?public=false", null).status()).isEqualTo(200);
+        assertThat(send("GET", "/api/forms/intake/definition?public=false", null)
+                        .status())
+                .isEqualTo(200);
 
         Http.Reply again = send("POST", "/api/forms", bytes(intake), "Content-Type", JSON);
         assertThat(again.status()).isEqualTo(409);
         assertThat(again.json().get("code").asString()).isEqualTo("form.exists");
-        assertThat(send("POST", "/api/forms", bytes(intake), "Content-Type", JSON, "X-Deny", "build").status()).isEqualTo(403);
+        assertThat(send("POST", "/api/forms", bytes(intake), "Content-Type", JSON, "X-Deny", "build")
+                        .status())
+                .isEqualTo(403);
     }
 
     @Test
@@ -241,7 +273,9 @@ public abstract class BuilderWebContract {
         assertThat(forms.status()).isEqualTo(405);
         assertThat(forms.header("Allow")).contains("POST");
 
-        assertThat(send("GET", FORM + "/translations", null).status()).as("the forms module still reads").isEqualTo(200);
+        assertThat(send("GET", FORM + "/translations", null).status())
+                .as("the forms module still reads")
+                .isEqualTo(200);
 
         Http.Reply own = send("DELETE", FORM, null);
         assertThat(own.status()).isEqualTo(204);
@@ -260,20 +294,32 @@ public abstract class BuilderWebContract {
         Http.Reply twoStale = put(FORM, bytes(fresh()), "If-Match", STALE, "If-Match", "\"another-stale-tag\"");
         assertThat(twoStale.status()).isEqualTo(409);
 
-        Http.Reply twoChanges = put(FORM, bytes(fresh()), "X-Datum-Locale-Changes", "{\"removed\":[]}", "X-Datum-Locale-Changes", "{\"removed\":[]}");
+        Http.Reply twoChanges = put(
+                FORM,
+                bytes(fresh()),
+                "X-Datum-Locale-Changes",
+                "{\"removed\":[]}",
+                "X-Datum-Locale-Changes",
+                "{\"removed\":[]}");
         assertThat(twoChanges.status()).isEqualTo(400);
         assertThat(twoChanges.code()).isEqualTo("bad_document");
         assertThat(repository.saves()).isZero();
 
-        assertThat(put(FORM, bytes(fresh()), "If-Match", current, "If-Match", STALE).status()).as("a list naming the current tag saves").isEqualTo(200);
+        assertThat(put(FORM, bytes(fresh()), "If-Match", current, "If-Match", STALE)
+                        .status())
+                .as("a list naming the current tag saves")
+                .isEqualTo(200);
         String saved = send("GET", FORM + "/definition?public=false", null).header("ETag");
-        assertThat(put(FORM, bytes(fresh()), "If-Match", saved).status()).as("one line saves").isEqualTo(200);
+        assertThat(put(FORM, bytes(fresh()), "If-Match", saved).status())
+                .as("one line saves")
+                .isEqualTo(200);
     }
 
     /** A lone surrogate escape is the client's malformed body (400), never the server's 503. */
     @Test
     void aLoneSurrogateIsTheClientsMalformedBody400NotAServerFault() {
-        String text = new String(bytes(fresh()), StandardCharsets.UTF_8).replaceFirst("\"version\":\"v", "\"version\":\"\\\\ud800v");
+        String text = new String(bytes(fresh()), StandardCharsets.UTF_8)
+                .replaceFirst("\"version\":\"v", "\"version\":\"\\\\ud800v");
         assertThat(text).contains("\\ud800");
         Http.Reply reply = put(FORM, bytes(text));
         assertThat(reply.status()).isEqualTo(400);
@@ -291,7 +337,9 @@ public abstract class BuilderWebContract {
         assertThat(paths.get("/api/forms").has("get")).isFalse();
         assertThat(paths.get("/api/forms/{key}").has("put")).isTrue();
         assertThat(paths.get("/api/forms/{key}/translations").has("put")).isTrue();
-        assertThat(paths.get("/api/forms/{key}/translations").has("get")).as("the read is the forms group's").isFalse();
+        assertThat(paths.get("/api/forms/{key}/translations").has("get"))
+                .as("the read is the forms group's")
+                .isFalse();
         assertThat(paths.has("/api/forms/{key}/definition")).isFalse();
         JsonNode save = paths.get("/api/forms/{key}").get("put");
         assertThat(save.get("responses").has("409")).isTrue();
@@ -304,8 +352,11 @@ public abstract class BuilderWebContract {
     @Test
     void theDocumentHoldsToTheEndpointCatalog() {
         JsonNode doc = send("GET", "/v3/api-docs/datum-ui", null).json();
-        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases = java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, "/api");
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases)).isEmpty();
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "ui", bases, endpoint -> true)).isEmpty();
+        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases =
+                java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.API, "/api");
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases))
+                .isEmpty();
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "ui", bases, endpoint -> true))
+                .isEmpty();
     }
 }

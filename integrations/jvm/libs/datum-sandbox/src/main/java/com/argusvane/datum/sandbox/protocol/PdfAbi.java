@@ -12,8 +12,7 @@ public final class PdfAbi {
     /** The ABI the host's requests name, and the oldest program it works with. */
     public static final String MIN = "1.0.0";
 
-    private PdfAbi() {
-    }
+    private PdfAbi() {}
 
     /**
      * Whether the host works with a PDF program that reports this ABI: the same major version as {@link #MIN},

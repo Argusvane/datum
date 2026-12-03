@@ -40,7 +40,8 @@ public abstract class TsaContract {
 
     /** POSTs a fresh TimeStampReq as application/timestamp-query. */
     protected final Reply stamp(String... headers) {
-        return post(TimestampQuery.forData("a document the server never sees".getBytes(StandardCharsets.UTF_8)), headers);
+        return post(
+                TimestampQuery.forData("a document the server never sees".getBytes(StandardCharsets.UTF_8)), headers);
     }
 
     protected final Reply post(byte[] body, String... headers) {
@@ -61,7 +62,8 @@ public abstract class TsaContract {
 
     /** Basic credentials with any user name and the key as password. */
     protected static String basic(String key) {
-        return "Basic " + java.util.Base64.getEncoder().encodeToString(("anyone:" + key).getBytes(StandardCharsets.UTF_8));
+        return "Basic "
+                + java.util.Base64.getEncoder().encodeToString(("anyone:" + key).getBytes(StandardCharsets.UTF_8));
     }
 
     /** BC's mask for a PKIFailureInfo bit index (bit 0 is the most significant bit of the first octet). */

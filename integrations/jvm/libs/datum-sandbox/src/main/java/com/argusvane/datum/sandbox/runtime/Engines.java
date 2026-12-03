@@ -29,14 +29,14 @@ public final class Engines {
     /** The property of {@link ProgramLimits#pdfMemory()}, which a memory floor refusal names. */
     public static final String PDF_MEMORY = "datum.runtime.pdf.memory";
 
-    private Engines() {
-    }
+    private Engines() {}
 
     /** The memory budgets the programs' runs will be given: the smaller and the larger of the validation and PDF budgets. */
     public static EngineLimits limits(ProgramLimits limits) {
         Objects.requireNonNull(limits, "limits");
-        return new EngineLimits(Math.min(limits.validationMemory(), limits.pdfMemory()),
-            Math.max(limits.validationMemory(), limits.pdfMemory()));
+        return new EngineLimits(
+                Math.min(limits.validationMemory(), limits.pdfMemory()),
+                Math.max(limits.validationMemory(), limits.pdfMemory()));
     }
 
     /**
@@ -52,7 +52,8 @@ public final class Engines {
         Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(settings, "settings");
         try {
-            return Objects.requireNonNull(provider.create(limits(limits), settings), "The engine provider created no runtime.");
+            return Objects.requireNonNull(
+                    provider.create(limits(limits), settings), "The engine provider created no runtime.");
         } catch (MemoryFloorException e) {
             throw floor(e, limits);
         } catch (EngineConfigurationException e) {
@@ -71,7 +72,10 @@ public final class Engines {
      */
     public static GuestRuntime select(SandboxSettings settings, ProgramLimits limits, ClassLoader loader) {
         Objects.requireNonNull(settings, "settings");
-        return create(GuestRuntimes.select(settings.engine().id(), loader), limits, settings.engine().engineSettings());
+        return create(
+                GuestRuntimes.select(settings.engine().id(), loader),
+                limits,
+                settings.engine().engineSettings());
     }
 
     /**
@@ -80,7 +84,8 @@ public final class Engines {
      */
     static DatumConfigurationException floor(MemoryFloorException e, ProgramLimits limits) {
         if (limits.validationMemory() < e.least()) {
-            return new EngineMemoryFloorException(VALIDATION_MEMORY, "validation", limits.validationMemory(), e.least(), e.engine(), e);
+            return new EngineMemoryFloorException(
+                    VALIDATION_MEMORY, "validation", limits.validationMemory(), e.least(), e.engine(), e);
         }
         if (limits.pdfMemory() < e.least()) {
             return new EngineMemoryFloorException(PDF_MEMORY, "PDF", limits.pdfMemory(), e.least(), e.engine(), e);

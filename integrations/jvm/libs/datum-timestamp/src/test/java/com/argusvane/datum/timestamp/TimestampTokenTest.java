@@ -43,12 +43,15 @@ class TimestampTokenTest {
         assertThat(token.covers(OPENSSL_DATA)).isTrue();
         assertThat(token.covers(DATA)).isFalse();
         // The nonce openssl ts -query wrote, echoed.
-        assertThat(token.nonce()).isEqualTo(TimestampQuery.parse(Fixtures.bytes("openssl-query.tsq")).nonce());
+        assertThat(token.nonce())
+                .isEqualTo(TimestampQuery.parse(Fixtures.bytes("openssl-query.tsq"))
+                        .nonce());
         TimestampToken.Check check = token.check(OPENSSL_DATA, List.of());
         assertThat(check.covers()).isTrue();
         assertThat(check.signature()).isTrue();
         assertThat(check.signer()).isEqualTo(tsa);
-        assertThat(token.verifyOver(OPENSSL_DATA, List.of())).isEqualTo(new TimestampToken.Verification(true, tsa, null));
+        assertThat(token.verifyOver(OPENSSL_DATA, List.of()))
+                .isEqualTo(new TimestampToken.Verification(true, tsa, null));
         assertThat(token.names(tsa)).isTrue();
         // The bare token and the reply read the same; the token wraps back into the reply openssl wrote.
         TimestampToken bare = TimestampToken.parse(token.der());
@@ -60,8 +63,8 @@ class TimestampTokenTest {
     @Test
     void readsTheJavaMadeToken() {
         TsaKey key = Fixtures.key("tsa");
-        TimestampAuthority authority = new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Fixtures.clock(Fixtures.OCT_5.plusMillis(250)),
-            entry -> 7);
+        TimestampAuthority authority = new TimestampAuthority(
+                TsaKeyMaterial.of(key), null, null, Fixtures.clock(Fixtures.OCT_5.plusMillis(250)), entry -> 7);
         TimestampResponse issued = authority.issue(TimestampQuery.parse(TimestampQuery.forData(DATA)));
         TimestampToken token = TimestampToken.parse(issued.response());
         assertThat(token.serial()).isEqualTo("07");
@@ -90,8 +93,13 @@ class TimestampTokenTest {
         String year = genuine.genTimeText().substring(0, 4);
         String earlier = String.valueOf(Integer.parseInt(year) - 7);
         String text = new String(token, StandardCharsets.ISO_8859_1);
-        String stamp = year + genuine.genTimeText().substring(5, 7) + genuine.genTimeText().substring(8, 10);
-        assertThat(text.indexOf(stamp)).isEqualTo(text.lastIndexOf(stamp)).as("The genTime date appears once.").isPositive();
+        String stamp = year
+                + genuine.genTimeText().substring(5, 7)
+                + genuine.genTimeText().substring(8, 10);
+        assertThat(text.indexOf(stamp))
+                .isEqualTo(text.lastIndexOf(stamp))
+                .as("The genTime date appears once.")
+                .isPositive();
         byte[] forged = text.replace(stamp, earlier + stamp.substring(4)).getBytes(StandardCharsets.ISO_8859_1);
         TimestampToken read = TimestampToken.parse(forged);
         assertThat(read.genTimeText()).startsWith(earlier);
@@ -106,26 +114,35 @@ class TimestampTokenTest {
     void anotherServerWithTheSameNameVerifiesAndIsAnotherSigner() {
         // Its signature holds; who it is, is the caller's to judge, by fingerprint or trust anchor.
         TsaKey impostor = SelfSignedTsaCertificate.create("Datum demo TSA");
-        TimestampToken token = TimestampToken.parse(new TimestampAuthority(TsaKeyMaterial.of(impostor), null, null, Clock.systemUTC(), entry -> 1)
-            .stamp(DATA, "sealing"));
+        TimestampToken token = TimestampToken.parse(
+                new TimestampAuthority(TsaKeyMaterial.of(impostor), null, null, Clock.systemUTC(), entry -> 1)
+                        .stamp(DATA, "sealing"));
         TimestampToken.Verification verification = token.verifyOver(DATA, List.of(Fixtures.certificate("tsa")));
         assertThat(verification.problem()).isNull();
-        assertThat(TsaKey.fingerprint(verification.signer())).isEqualTo(impostor.fingerprint()).isNotEqualTo(TsaKey.fingerprint(Fixtures.certificate("tsa")));
+        assertThat(TsaKey.fingerprint(verification.signer()))
+                .isEqualTo(impostor.fingerprint())
+                .isNotEqualTo(TsaKey.fingerprint(Fixtures.certificate("tsa")));
     }
 
     @Test
     void noCertificateCarriedIsCheckedWithTheCandidatesGiven() {
         TsaKey key = Fixtures.key("tsa");
-        TimestampAuthority authority = new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Clock.systemUTC(), entry -> 3);
-        TimestampToken bare = TimestampToken.parse(authority.issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", false, null, null))).token());
+        TimestampAuthority authority =
+                new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Clock.systemUTC(), entry -> 3);
+        TimestampToken bare = TimestampToken.parse(authority
+                .issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", false, null, null)))
+                .token());
         assertThat(bare.certificates()).isEmpty();
         // Nothing to check with: the signature is unknown, not false.
         assertThat(bare.check(DATA, List.of()).signature()).isNull();
         assertThat(bare.verifyOver(DATA, List.of()).problem()).isEqualTo(TimestampToken.Problem.SIGNATURE);
         // A certificate that is not the signer's: false.
-        assertThat(bare.check(DATA, List.of(Fixtures.certificate("ec-p256"))).signature()).isFalse();
+        assertThat(bare.check(DATA, List.of(Fixtures.certificate("ec-p256"))).signature())
+                .isFalse();
         // The host's own certificates: found there.
-        assertThat(bare.check(DATA, List.of(Fixtures.certificate("ec-p256"), key.leaf())).signer()).isEqualTo(key.leaf());
+        assertThat(bare.check(DATA, List.of(Fixtures.certificate("ec-p256"), key.leaf()))
+                        .signer())
+                .isEqualTo(key.leaf());
         assertThat(bare.verifyOver(DATA, List.of(key.leaf())).problem()).isNull();
     }
 
@@ -135,8 +152,11 @@ class TimestampTokenTest {
         // original.
         TsaKey key = Fixtures.key("tsa");
         X509Certificate twin = twin(key);
-        TimestampAuthority authority = new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Clock.systemUTC(), entry -> 4);
-        TimestampToken bare = TimestampToken.parse(authority.issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", false, null, null))).token());
+        TimestampAuthority authority =
+                new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Clock.systemUTC(), entry -> 4);
+        TimestampToken bare = TimestampToken.parse(authority
+                .issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", false, null, null)))
+                .token());
         TimestampToken.Verification verification = bare.verifyOver(DATA, List.of(twin));
         assertThat(verification.signer()).isEqualTo(twin);
         assertThat(verification.problem()).isEqualTo(TimestampToken.Problem.BINDING);
@@ -146,24 +166,38 @@ class TimestampTokenTest {
 
     @Test
     void aGenTimeOutsideTheSignersValidityIsATimeProblem() throws Exception {
-        // The kernel fixture's certificate starts after the mid-2025 instant this token claims, so the token is out of it. The
+        // The kernel fixture's certificate starts after the mid-2025 instant this token claims, so the token is out of
+        // it. The
         // authority refuses to issue one (its certificate is held to its validity), so the token is made with Bouncy
         // Castle's generator directly, signed with the same key: what a server with a wrong clock would send.
         TsaKey key = Fixtures.key("tsa");
         Instant before = Instant.parse("2025-06-01T00:00:00Z");
-        TimestampAuthority authority = new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Fixtures.clock(before), entry -> 5);
-        assertThatThrownBy(() -> authority.stamp(DATA, "sealing")).hasMessage("The timestamp server has no usable key.");
+        TimestampAuthority authority =
+                new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Fixtures.clock(before), entry -> 5);
+        assertThatThrownBy(() -> authority.stamp(DATA, "sealing"))
+                .hasMessage("The timestamp server has no usable key.");
         org.bouncycastle.cms.SignerInfoGenerator signer = new org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder(
-                new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder().build())
-            .build(new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder(KeyChecks.signatureAlgorithm(key.privateKey()))
-                .build(key.privateKey()), key.leaf());
-        org.bouncycastle.tsp.TimeStampTokenGenerator generator = new org.bouncycastle.tsp.TimeStampTokenGenerator(signer,
-            new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder().build()
-                .get(new org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256)),
-            new org.bouncycastle.asn1.ASN1ObjectIdentifier(TimestampAuthority.DEFAULT_POLICY), true);
+                        new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder().build())
+                .build(
+                        new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder(
+                                        KeyChecks.signatureAlgorithm(key.privateKey()))
+                                .build(key.privateKey()),
+                        key.leaf());
+        org.bouncycastle.tsp.TimeStampTokenGenerator generator = new org.bouncycastle.tsp.TimeStampTokenGenerator(
+                signer,
+                new org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder()
+                        .build()
+                        .get(new org.bouncycastle.asn1.x509.AlgorithmIdentifier(
+                                org.bouncycastle.asn1.nist.NISTObjectIdentifiers.id_sha256)),
+                new org.bouncycastle.asn1.ASN1ObjectIdentifier(TimestampAuthority.DEFAULT_POLICY),
+                true);
         generator.addCertificates(new org.bouncycastle.cert.jcajce.JcaCertStore(key.chain()));
-        TimestampToken token = TimestampToken.parse(generator.generate(new org.bouncycastle.tsp.TimeStampRequest(TimestampQuery.forData(DATA)),
-            java.math.BigInteger.valueOf(5), java.util.Date.from(before)).getEncoded());
+        TimestampToken token = TimestampToken.parse(generator
+                .generate(
+                        new org.bouncycastle.tsp.TimeStampRequest(TimestampQuery.forData(DATA)),
+                        java.math.BigInteger.valueOf(5),
+                        java.util.Date.from(before))
+                .getEncoded());
         TimestampToken.Verification verification = token.verifyOver(DATA, List.of());
         assertThat(verification.signer()).isEqualTo(key.leaf());
         assertThat(verification.problem()).isEqualTo(TimestampToken.Problem.TIME);
@@ -172,22 +206,29 @@ class TimestampTokenTest {
 
     @Test
     void refusesWhatIsNotAToken() {
-        assertThatThrownBy(() -> TimestampToken.parse("hello".getBytes(StandardCharsets.US_ASCII))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> TimestampToken.parse("hello".getBytes(StandardCharsets.US_ASCII)))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> TimestampToken.parse(Der.sequence(Der.oid("1.2.3"), Der.explicit(0, Der.sequence()))))
-            .hasMessage("Not a CMS SignedData.");
+                .hasMessage("Not a CMS SignedData.");
         byte[] rejection = new TimestampRefusal(TimestampRefusal.FAIL_BAD_ALG, "No SHA-1.").toResponse();
         assertThatThrownBy(() -> TimestampToken.parse(rejection)).hasMessage("The reply does not grant a timestamp.");
         assertThatThrownBy(() -> TimestampToken.fromResponse(Der.sequence(Der.sequence(Der.integer(0)))))
-            .hasMessage("The reply carries no token.");
+                .hasMessage("The reply carries no token.");
     }
 
     private static X509Certificate twin(TsaKey key) throws Exception {
         X509Certificate leaf = key.leaf();
-        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(X500Name.getInstance(leaf.getSubjectX500Principal().getEncoded()),
-            BigInteger.valueOf(42), Date.from(Instant.parse("2026-01-01T00:00:00Z")), Date.from(Instant.parse("2126-01-01T00:00:00Z")),
-            X500Name.getInstance(leaf.getSubjectX500Principal().getEncoded()), leaf.getPublicKey());
+        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                X500Name.getInstance(leaf.getSubjectX500Principal().getEncoded()),
+                BigInteger.valueOf(42),
+                Date.from(Instant.parse("2026-01-01T00:00:00Z")),
+                Date.from(Instant.parse("2126-01-01T00:00:00Z")),
+                X500Name.getInstance(leaf.getSubjectX500Principal().getEncoded()),
+                leaf.getPublicKey());
         builder.addExtension(Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
-        byte[] der = builder.build(new JcaContentSignerBuilder("SHA256withRSA").build(key.privateKey())).getEncoded();
-        return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+        byte[] der = builder.build(new JcaContentSignerBuilder("SHA256withRSA").build(key.privateKey()))
+                .getEncoded();
+        return (X509Certificate)
+                CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
     }
 }

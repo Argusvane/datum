@@ -40,27 +40,41 @@ public class SecurityConfiguration {
     static final String FORM_ADMIN = "FORM_ADMIN";
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
         DatumSecurityRecipes recipes = responses.recipes();
-        http
-            .authorizeHttpRequests(requests -> requests
-                .requestMatchers("/builder", "/builder/**").authenticated()
-                .requestMatchers(datum.builderWrites(), datum.builderReads(), datum.dryRun(), datum.inspect()).hasRole(FORM_ADMIN)
-                .requestMatchers(datum.formsRead(), datum.dataSources(), datum.submissions(), datum.validate(), datum.assets()).permitAll()
-                .anyRequest().permitAll())
-            // The cookie CSRF recipe the glue reads and the token cookie on every response: one line each.
-            .csrf(recipes.csrfForGlue())
-            .addFilterAfter(recipes.csrfCookieFilter(), CsrfFilter.class)
-            .formLogin(Customizer.withDefaults())
-            .httpBasic(Customizer.withDefaults())
-            .exceptionHandling(recipes.exceptionHandling(datum.all(), "Basic realm=\"Datum builder\""));
+        http.authorizeHttpRequests(requests -> requests.requestMatchers("/builder", "/builder/**")
+                        .authenticated()
+                        .requestMatchers(datum.builderWrites(), datum.builderReads(), datum.dryRun(), datum.inspect())
+                        .hasRole(FORM_ADMIN)
+                        .requestMatchers(
+                                datum.formsRead(),
+                                datum.dataSources(),
+                                datum.submissions(),
+                                datum.validate(),
+                                datum.assets())
+                        .permitAll()
+                        .anyRequest()
+                        .permitAll())
+                // The cookie CSRF recipe the glue reads and the token cookie on every response: one line each.
+                .csrf(recipes.csrfForGlue())
+                .addFilterAfter(recipes.csrfCookieFilter(), CsrfFilter.class)
+                .formLogin(Customizer.withDefaults())
+                .httpBasic(Customizer.withDefaults())
+                .exceptionHandling(recipes.exceptionHandling(datum.all(), "Basic realm=\"Datum builder\""));
         return http.build();
     }
 
     @Bean
     UserDetailsService users() {
         return new InMemoryUserDetailsManager(
-            User.withUsername("author").password("{noop}author").roles(FORM_ADMIN).build(),
-            User.withUsername("viewer").password("{noop}viewer").roles("USER").build());
+                User.withUsername("author")
+                        .password("{noop}author")
+                        .roles(FORM_ADMIN)
+                        .build(),
+                User.withUsername("viewer")
+                        .password("{noop}viewer")
+                        .roles("USER")
+                        .build());
     }
 }

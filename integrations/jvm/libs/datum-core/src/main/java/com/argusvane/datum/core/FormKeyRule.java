@@ -13,8 +13,7 @@ public final class FormKeyRule {
     /** {@code ^[A-Za-z0-9_.-]{1,128}$}. */
     public static final Pattern PATTERN = Pattern.compile("^[A-Za-z0-9_.-]{1,128}$");
 
-    private FormKeyRule() {
-    }
+    private FormKeyRule() {}
 
     /** Whether {@code key} is a form key. */
     public static boolean isValid(String key) {

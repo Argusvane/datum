@@ -48,8 +48,9 @@ public final class DatumExchangeMatchers {
             every.add(matcher);
         });
         String assetPattern = WebSettings.normalise(assetsPath, WebSettings.Assets.DEFAULT_PATH) + "/**";
-        this.assets = new OrServerWebExchangeMatcher(new PathPatternParserServerWebExchangeMatcher(assetPattern, HttpMethod.GET),
-            new PathPatternParserServerWebExchangeMatcher(assetPattern, HttpMethod.HEAD));
+        this.assets = new OrServerWebExchangeMatcher(
+                new PathPatternParserServerWebExchangeMatcher(assetPattern, HttpMethod.GET),
+                new PathPatternParserServerWebExchangeMatcher(assetPattern, HttpMethod.HEAD));
         every.add(assets);
         this.all = new OrServerWebExchangeMatcher(every);
     }
@@ -144,8 +145,13 @@ public final class DatumExchangeMatchers {
 
         @Override
         public Mono<MatchResult> matches(ServerWebExchange exchange) {
-            return path.matches(exchange).flatMap(result -> !result.isMatch()
-                || copy.admits(exchange.getRequest().getQueryParams().get("public")) ? Mono.just(result) : MatchResult.notMatch());
+            return path.matches(exchange)
+                    .flatMap(result -> !result.isMatch()
+                                    || copy.admits(exchange.getRequest()
+                                            .getQueryParams()
+                                            .get("public"))
+                            ? Mono.just(result)
+                            : MatchResult.notMatch());
         }
     }
 }

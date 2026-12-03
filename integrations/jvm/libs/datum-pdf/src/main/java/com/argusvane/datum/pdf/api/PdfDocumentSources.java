@@ -14,8 +14,7 @@ import tools.jackson.databind.node.ObjectNode;
 public interface PdfDocumentSources {
 
     /** No catalog and no option lists. */
-    PdfDocumentSources NONE = new PdfDocumentSources() {
-    };
+    PdfDocumentSources NONE = new PdfDocumentSources() {};
 
     /** The form's host translation catalog (locale, kind, owner, tree), or null. */
     default JsonNode translations(String formKey) {
@@ -27,7 +26,8 @@ public interface PdfDocumentSources {
      *
      * @param values the sanitized values the PDF prints
      */
-    default ObjectNode optionSnapshot(String formKey, ObjectNode definition, ObjectNode values, String locale, Principal principal) {
+    default ObjectNode optionSnapshot(
+            String formKey, ObjectNode definition, ObjectNode values, String locale, Principal principal) {
         return null;
     }
 }

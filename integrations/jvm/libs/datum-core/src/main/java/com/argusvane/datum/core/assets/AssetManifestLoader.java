@@ -24,8 +24,7 @@ public final class AssetManifestLoader {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-    private AssetManifestLoader() {
-    }
+    private AssetManifestLoader() {}
 
     /** Loads from the thread context class loader, or this class's own when there is none. */
     public static AssetManifest load() {
@@ -77,7 +76,11 @@ public final class AssetManifestLoader {
             try {
                 JsonNode tree = MAPPER.readTree(manifest.getValue());
                 JsonNode id = tree == null ? null : tree.get("buildId");
-                if (tree == null || !tree.isObject() || id == null || !id.isString() || id.stringValue().isEmpty()) {
+                if (tree == null
+                        || !tree.isObject()
+                        || id == null
+                        || !id.isString()
+                        || id.stringValue().isEmpty()) {
                     throw new AssetManifestException("The Datum asset manifest " + name + " has no buildId.", null);
                 }
                 read.put(name, MAPPER.treeToValue(tree, AssetManifest.class));
@@ -93,8 +96,9 @@ public final class AssetManifestLoader {
                 firstName = entry.getKey();
             } else if (!first.buildId().equals(entry.getValue().buildId())) {
                 throw new AssetManifestException("Datum jars disagree on their assets: " + firstName + " is build "
-                    + first.buildId() + " but " + entry.getKey() + " is build " + entry.getValue().buildId()
-                    + ". Use one Datum version across the application.");
+                        + first.buildId() + " but " + entry.getKey() + " is build "
+                        + entry.getValue().buildId()
+                        + ". Use one Datum version across the application.");
             }
         }
         return first == null ? AssetManifest.absent() : first;

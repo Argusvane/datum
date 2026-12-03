@@ -10,8 +10,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** GETs through MockMvc into a {@link Reply}. */
 final class MvcTransport {
 
-    private MvcTransport() {
-    }
+    private MvcTransport() {}
 
     static Reply get(MockMvc mvc, String path, String... headers) {
         return send(mvc, "GET", path, headers);
@@ -19,7 +18,8 @@ final class MvcTransport {
 
     static Reply send(MockMvc mvc, String method, String path, String... headers) {
         try {
-            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), URI.create(path));
+            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(
+                    org.springframework.http.HttpMethod.valueOf(method), URI.create(path));
             for (int i = 0; i + 1 < headers.length; i += 2) {
                 request.header(headers[i], headers[i + 1]);
             }

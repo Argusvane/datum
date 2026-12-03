@@ -6,8 +6,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** datum.webauthn.path=/passkeys-v2/: every expectation holds at the new path. */
 @MvcApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = {"datum.webauthn.allow-memory-stores=true",
-    "datum.webauthn.path=/passkeys-v2/"})
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = {"datum.webauthn.allow-memory-stores=true", "datum.webauthn.path=/passkeys-v2/"})
 class MvcCustomPathPasskeysTest extends CustomPathContract {
 
     @Autowired

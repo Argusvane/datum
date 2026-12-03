@@ -10,8 +10,7 @@ public final class LogText {
     /** The most characters of a run's words a summary keeps: enough for an error's first line, not for a submission's values. */
     public static final int SUMMARY_CHARS = 200;
 
-    private LogText() {
-    }
+    private LogText() {}
 
     /**
      * A text that stays on one log line: the backslash doubled, CR and LF as {@code \\r} and {@code \\n}, and

@@ -10,8 +10,7 @@ public sealed interface ThrottleDecision permits ThrottleDecision.Allow, Throttl
     Allow ALLOW = new Allow();
 
     /** Go on. */
-    record Allow() implements ThrottleDecision {
-    }
+    record Allow() implements ThrottleDecision {}
 
     /**
      * Refused: 429 {@code throttled} with {@code Retry-After} in whole seconds (at least one).

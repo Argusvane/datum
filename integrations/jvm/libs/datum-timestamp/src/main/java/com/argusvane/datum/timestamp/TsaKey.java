@@ -106,7 +106,8 @@ public record TsaKey(PrivateKey privateKey, List<X509Certificate> chain) {
             throw new TsaKeyException("The PEM text cannot be read: " + e.getMessage(), e);
         }
         if (key == null) {
-            throw new TsaKeyException("There is no private key: give it with the certificate (PEM or PKCS#12), or apart.");
+            throw new TsaKeyException(
+                    "There is no private key: give it with the certificate (PEM or PKCS#12), or apart.");
         }
         if (certificates.isEmpty()) {
             throw new TsaKeyException("There is no certificate: give the key’s certificate with it.");

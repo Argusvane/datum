@@ -1,9 +1,9 @@
 package com.argusvane.datum.submissions;
 
-import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.forms.FormDefinitionRepository;
 import com.argusvane.datum.forms.FormStoreReadOnlyException;
 import com.argusvane.datum.forms.SavedForm;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -17,8 +17,7 @@ public final class Fixtures {
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
-    private Fixtures() {
-    }
+    private Fixtures() {}
 
     public static ObjectNode json(String text) {
         try {
@@ -30,32 +29,36 @@ public final class Fixtures {
 
     /** A one-field form without journeys, version "1". */
     public static ObjectNode contact() {
-        return json("{\"id\":\"contact\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}},"
-            + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{}}]}}}");
+        return json(
+                "{\"id\":\"contact\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"label\":\"Name\",\"required\":true}},"
+                        + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{}}]}}}");
     }
 
     /** A form with one journey "main" of two pages (p1: name, p2: city) and an exit page, version "2". */
     public static ObjectNode trip() {
-        return json("{\"id\":\"trip\",\"version\":\"2\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"required\":true}},"
-            + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{}}]}},"
-            + "\"journey\":{\"journeys\":[{\"id\":\"main\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]},"
-            + "{\"id\":\"p2\",\"components\":[\"city\"]},{\"id\":\"stop\",\"kind\":\"exit\",\"components\":[]}]}]}}");
+        return json(
+                "{\"id\":\"trip\",\"version\":\"2\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{\"required\":true}},"
+                        + "{\"id\":\"city\",\"type\":\"text\",\"configuration\":{}}]}},"
+                        + "\"journey\":{\"journeys\":[{\"id\":\"main\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]},"
+                        + "{\"id\":\"p2\",\"components\":[\"city\"]},{\"id\":\"stop\",\"kind\":\"exit\",\"components\":[]}]}]}}");
     }
 
     /** A form with two journeys and no default, version "3". */
     public static ObjectNode twoJourneys() {
-        return json("{\"id\":\"pick\",\"version\":\"3\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-            + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{}}]}},"
-            + "\"journey\":{\"journeys\":[{\"id\":\"a\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]}]},"
-            + "{\"id\":\"b\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]}]}]}}");
+        return json(
+                "{\"id\":\"pick\",\"version\":\"3\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                        + "\"children\":{\"content\":[{\"id\":\"name\",\"type\":\"text\",\"configuration\":{}}]}},"
+                        + "\"journey\":{\"journeys\":[{\"id\":\"a\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]}]},"
+                        + "{\"id\":\"b\",\"pages\":[{\"id\":\"p1\",\"components\":[\"name\"]}]}]}}");
     }
 
     /** A form whose choice names the data source "colours", version "1". */
     public static ObjectNode sourced() {
-        return json("{\"id\":\"sourced\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-            + "\"children\":{\"content\":[{\"id\":\"colour\",\"type\":\"select\",\"configuration\":{\"data\":{\"sourceId\":\"colours\"}}}]}}}");
+        return json(
+                "{\"id\":\"sourced\",\"version\":\"1\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                        + "\"children\":{\"content\":[{\"id\":\"colour\",\"type\":\"select\",\"configuration\":{\"data\":{\"sourceId\":\"colours\"}}}]}}}");
     }
 
     /** An envelope for a form at a version, with these values. */

@@ -18,12 +18,15 @@ class PasskeyThrottleTest {
     @Test
     void aZeroWaitIsStillADenial() {
         PasskeyThrottle.Decision decision = new PasskeyThrottle.Decision.Deny(Duration.ZERO);
-        assertThat(decision).isNotEqualTo(PasskeyThrottle.Decision.ALLOW).isInstanceOf(PasskeyThrottle.Decision.Deny.class);
+        assertThat(decision)
+                .isNotEqualTo(PasskeyThrottle.Decision.ALLOW)
+                .isInstanceOf(PasskeyThrottle.Decision.Deny.class);
     }
 
     @Test
     void aNegativeWaitReadsAsZeroAndNoWaitIsRefused() {
-        assertThat(new PasskeyThrottle.Decision.Deny(Duration.ofSeconds(-3)).retryAfter()).isEqualTo(Duration.ZERO);
+        assertThat(new PasskeyThrottle.Decision.Deny(Duration.ofSeconds(-3)).retryAfter())
+                .isEqualTo(Duration.ZERO);
         assertThatNullPointerException().isThrownBy(() -> new PasskeyThrottle.Decision.Deny(null));
     }
 }

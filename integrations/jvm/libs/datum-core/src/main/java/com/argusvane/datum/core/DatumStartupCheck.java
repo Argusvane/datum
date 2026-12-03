@@ -23,7 +23,10 @@ public interface DatumStartupCheck {
     List<Notice> check();
 
     /** How loud a notice is. */
-    enum Level { INFO, WARN }
+    enum Level {
+        INFO,
+        WARN
+    }
 
     /**
      * One line of the start-up log.
@@ -72,8 +75,11 @@ public interface DatumStartupCheck {
             try {
                 notices = check.check();
             } catch (RuntimeException e) {
-                LoggerFactory.getLogger(DatumStartupCheck.class).warn("Datum: the start-up check {} failed; it was skipped.",
-                    check.getClass().getName(), e);
+                LoggerFactory.getLogger(DatumStartupCheck.class)
+                        .warn(
+                                "Datum: the start-up check {} failed; it was skipped.",
+                                check.getClass().getName(),
+                                e);
                 continue;
             }
             for (Notice notice : notices == null ? List.<Notice>of() : notices) {

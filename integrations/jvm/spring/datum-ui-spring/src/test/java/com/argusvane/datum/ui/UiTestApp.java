@@ -6,5 +6,4 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 /** A bare application: the ui module's auto-configuration, the assets handler and nothing else. */
 @SpringBootConfiguration
 @EnableAutoConfiguration
-public class UiTestApp {
-}
+public class UiTestApp {}

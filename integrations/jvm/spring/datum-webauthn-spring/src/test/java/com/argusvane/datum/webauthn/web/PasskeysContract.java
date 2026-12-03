@@ -45,15 +45,24 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(options.get("residentKey").asString()).isEqualTo("required");
         assertThat(options.get("attestation").asString()).isEqualTo("none");
         assertThat(options.get("excludeCredentials")).isEmpty();
-        assertThat(options.get("pubKeyCredParams").get(0).get("type").asString()).isEqualTo("public-key");
+        assertThat(options.get("pubKeyCredParams").get(0).get("type").asString())
+                .isEqualTo("public-key");
         assertThat(options.get("pubKeyCredParams").get(0).get("alg").asInt()).isEqualTo(-7);
         assertThat(options.get("pubKeyCredParams").get(1).get("alg").asInt()).isEqualTo(-257);
     }
 
     @Test
     void aVisitorsHandleIsNewEachTimeAndNeverTheirName() {
-        String first = post("/challenge", body("petition", null), null).json().get("user").get("id").asString();
-        String second = post("/challenge", body("petition", null), null).json().get("user").get("id").asString();
+        String first = post("/challenge", body("petition", null), null)
+                .json()
+                .get("user")
+                .get("id")
+                .asString();
+        String second = post("/challenge", body("petition", null), null)
+                .json()
+                .get("user")
+                .get("id")
+                .asString();
 
         assertThat(first).isNotEqualTo(second);
     }
@@ -82,12 +91,18 @@ public abstract class PasskeysContract extends PasskeysSupport {
      */
     @Test
     void theTestContextIsForTheNamedTestersOnly() {
-        assertThat(post("/challenge", body("petition", "test"), null).code()).as("anonymous may not test").isEqualTo("signing.context");
+        assertThat(post("/challenge", body("petition", "test"), null).code())
+                .as("anonymous may not test")
+                .isEqualTo("signing.context");
         assertThat(post("/challenge", body("petition", "test"), "ada").status()).isEqualTo(403);
         assertThat(post("/challenge", body("petition", "bogus"), null).code()).isEqualTo("signing.context");
-        assertThat(post("/challenge", body("petition", "test"), "tester").status()).isEqualTo(200);
-        assertThat(post("/challenge", body("petition", "amend"), null).status()).as("amend is for anyone the route admits").isEqualTo(200);
-        assertThat(post("/challenge", body("petition", "test"), "admin").status()).isEqualTo(200);
+        assertThat(post("/challenge", body("petition", "test"), "tester").status())
+                .isEqualTo(200);
+        assertThat(post("/challenge", body("petition", "amend"), null).status())
+                .as("amend is for anyone the route admits")
+                .isEqualTo(200);
+        assertThat(post("/challenge", body("petition", "test"), "admin").status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -105,9 +120,13 @@ public abstract class PasskeysContract extends PasskeysSupport {
 
     @Test
     void theBodyRulesAreTheSharedOnes() {
-        Reply notJson = send("POST", base() + "/challenge", "{}".getBytes(StandardCharsets.UTF_8), "Content-Type", "text/plain");
+        Reply notJson = send(
+                "POST", base() + "/challenge", "{}".getBytes(StandardCharsets.UTF_8), "Content-Type", "text/plain");
         assertThat(notJson.status()).isEqualTo(415);
-        assertThat(send("POST", base() + "/challenge", "{}".getBytes(StandardCharsets.UTF_8)).status()).as("no Content-Type").isEqualTo(415);
+        assertThat(send("POST", base() + "/challenge", "{}".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .as("no Content-Type")
+                .isEqualTo(415);
         String big = "{\"form\":\"petition\",\"label\":\"" + "x".repeat(70_000) + "\"}";
         Reply tooBig = post("/challenge", big, null);
         assertThat(tooBig.status()).isEqualTo(413);
@@ -117,11 +136,14 @@ public abstract class PasskeysContract extends PasskeysSupport {
     @Test
     void aWrongMethodIs405() {
         assertThat(get("/challenge", null).status()).isEqualTo(405);
-        assertThat(send("PUT", base() + "/register", new byte[0], "Content-Type", "application/json").status()).isEqualTo(405);
+        assertThat(send("PUT", base() + "/register", new byte[0], "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(405);
         assertThat(post("/passkeys", "{}", null).status()).isEqualTo(405);
     }
 
-    // ------------------------------------------------------------------------------------------ the application's hooks
+    // ------------------------------------------------------------------------------------------ the application's
+    // hooks
 
     /**
      * The application's {@code RegistrationCustomizer} and {@code RegistrationValidator} on the wire: a refusal is
@@ -151,14 +173,18 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(refused.code()).isEqualTo("passkey.aaguid");
         assertThat(refused.json().get("errors").get(0).get("field").asString()).isEqualTo("aaguid");
         assertThat(refused.json().get("errors").get(1).get("code").asString()).isEqualTo("passkey.attestation");
-        assertThat(passkeys.find(refusedKey.credentialId())).as("a refused passkey is not stored").isEmpty();
+        assertThat(passkeys.find(refusedKey.credentialId()))
+                .as("a refused passkey is not stored")
+                .isEmpty();
 
         Authenticator failedKey = new Authenticator();
         Reply failed = registerWith(failedKey, "petition", "submit", null, "policy-down");
         assertThat(failed.status()).isEqualTo(500);
         assertThat(failed.code()).isEqualTo("internal");
         assertThat(failed.text()).doesNotContain("secret").doesNotContain("AAGUID registry");
-        assertThat(passkeys.find(failedKey.credentialId())).as("a passkey the policy could not judge is not stored").isEmpty();
+        assertThat(passkeys.find(failedKey.credentialId()))
+                .as("a passkey the policy could not judge is not stored")
+                .isEmpty();
 
         Authenticator conflictKey = new Authenticator();
         Reply conflict = registerWith(conflictKey, "petition", "submit", null, "tenant-conflict");
@@ -185,15 +211,19 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(created.get("algorithm").asInt()).isEqualTo(-7);
         assertThat(created.get("transports").size()).isGreaterThan(0);
         assertThat(created.get("publicKey").asString()).isNotEmpty();
-        PasskeyRecord stored = context.getBean(PasskeyRepository.class).find(authenticator.credentialId()).orElseThrow();
+        PasskeyRecord stored = context.getBean(PasskeyRepository.class)
+                .find(authenticator.credentialId())
+                .orElseThrow();
         assertThat(stored.publicKey()).isEqualTo(authenticator.spki());
         assertThat(stored.owner()).as("a visitor's passkey is anonymous").isEmpty();
         assertThat(stored.madeOn()).isEqualTo("petition");
         assertThat(stored.origin()).isEqualTo("form");
         assertThat(stored.rpId()).isEqualTo("localhost");
-        assertThat(context.getBean(PasskeysTestBeans.Events.class).all).anyMatch(event ->
-            event instanceof PasskeyRegisteredEvent registered && registered.credentialId().equals(authenticator.credentialId())
-                && registered.formKey().equals("petition") && registered.origin().equals("form"));
+        assertThat(context.getBean(PasskeysTestBeans.Events.class).all)
+                .anyMatch(event -> event instanceof PasskeyRegisteredEvent registered
+                        && registered.credentialId().equals(authenticator.credentialId())
+                        && registered.formKey().equals("petition")
+                        && registered.origin().equals("form"));
     }
 
     @Test
@@ -204,18 +234,30 @@ public abstract class PasskeysContract extends PasskeysSupport {
         posted.put("token", challenge.json().get("token").asString());
         posted.set("credential", authenticator.credentialFor(challenge.json()));
 
-        Reply reply = send("POST", base() + "/register", JSON.writeValueAsBytes(posted), "Content-Type", "application/json", "User-Agent",
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        Reply reply = send(
+                "POST",
+                base() + "/register",
+                JSON.writeValueAsBytes(posted),
+                "Content-Type",
+                "application/json",
+                "User-Agent",
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
 
         assertThat(reply.status()).isEqualTo(201);
-        assertThat(context.getBean(PasskeyRepository.class).find(authenticator.credentialId()).orElseThrow().browser()).isEqualTo("Chrome on macOS");
+        assertThat(context.getBean(PasskeyRepository.class)
+                        .find(authenticator.credentialId())
+                        .orElseThrow()
+                        .browser())
+                .isEqualTo("Chrome on macOS");
     }
 
     @Test
     void aChallengeIsUsedOnce() {
         Authenticator authenticator = new Authenticator();
         Reply challenge = post("/challenge", body("petition", "submit"), null);
-        assertThat(registerFrom(authenticator, challenge.json(), "petition", "submit", null, null).status()).isEqualTo(201);
+        assertThat(registerFrom(authenticator, challenge.json(), "petition", "submit", null, null)
+                        .status())
+                .isEqualTo(201);
 
         Reply again = registerFrom(authenticator, challenge.json(), "petition", "submit", null, null);
 
@@ -236,14 +278,18 @@ public abstract class PasskeysContract extends PasskeysSupport {
     @Test
     void aCredentialIdOrAKeyRegistersOnce() {
         Authenticator authenticator = new Authenticator();
-        assertThat(registerWith(authenticator, "petition", "submit", null, null).status()).isEqualTo(201);
+        assertThat(registerWith(authenticator, "petition", "submit", null, null).status())
+                .isEqualTo(201);
 
         Reply sameId = registerWith(authenticator, "petition", "submit", null, null);
         assertThat(sameId.status()).isEqualTo(409);
         assertThat(sameId.code()).isEqualTo("passkey.exists");
 
-        Reply sameKey = registerWith(authenticator.withCredentialId(new byte[] {9, 9, 9, 9, 9, 9, 9, 9}), "petition", "submit", null, null);
-        assertThat(sameKey.status()).as("a key read off a signature must not come back under a new id").isEqualTo(409);
+        Reply sameKey = registerWith(
+                authenticator.withCredentialId(new byte[] {9, 9, 9, 9, 9, 9, 9, 9}), "petition", "submit", null, null);
+        assertThat(sameKey.status())
+                .as("a key read off a signature must not come back under a new id")
+                .isEqualTo(409);
         assertThat(sameKey.code()).isEqualTo("passkey.exists");
     }
 
@@ -253,14 +299,16 @@ public abstract class PasskeysContract extends PasskeysSupport {
         Reply challenge = post("/challenge", body("petition", "submit"), null);
         ObjectNode posted = body("petition", "submit");
         posted.put("token", challenge.json().get("token").asString());
-        posted.set("credential", authenticator.credentialFor(challenge.json(), Map.of("origin", "https://evil.example")));
+        posted.set(
+                "credential", authenticator.credentialFor(challenge.json(), Map.of("origin", "https://evil.example")));
 
         Reply reply = post("/register", posted, null);
 
         assertThat(reply.status()).isEqualTo(422);
         assertThat(reply.code()).isEqualTo("passkey.invalid");
         assertThat(reply.message()).isEqualTo("Passkeys are not set up for this address of the site. Contact us.");
-        assertThat(context.getBean(PasskeyRepository.class).find(authenticator.credentialId())).isEmpty();
+        assertThat(context.getBean(PasskeyRepository.class).find(authenticator.credentialId()))
+                .isEmpty();
     }
 
     @Test
@@ -285,17 +333,24 @@ public abstract class PasskeysContract extends PasskeysSupport {
     @Test
     void aSignedInPersonsPasskeysShareOneHandleAndAreExcludedFromTheNextChallenge() {
         Authenticator first = new Authenticator();
-        assertThat(registerWith(first, "petition", "submit", "ada", null).status()).isEqualTo(201);
+        assertThat(registerWith(first, "petition", "submit", "ada", null).status())
+                .isEqualTo(201);
 
         Reply next = post("/challenge", body("petition", "submit"), "ada");
 
         JsonNode options = next.json();
         assertThat(options.get("excludeCredentials")).hasSize(1);
-        assertThat(options.get("excludeCredentials").get(0).get("id").asString()).isEqualTo(first.credentialId());
+        assertThat(options.get("excludeCredentials").get(0).get("id").asString())
+                .isEqualTo(first.credentialId());
         assertThat(options.get("user").get("name").asString()).isEqualTo("ada");
-        assertThat(options.get("user").get("id").asString()).isEqualTo(context.getBean(PasskeyRepository.class)
-            .find(first.credentialId()).orElseThrow().userHandle());
-        PasskeyRecord stored = context.getBean(PasskeyRepository.class).find(first.credentialId()).orElseThrow();
+        assertThat(options.get("user").get("id").asString())
+                .isEqualTo(context.getBean(PasskeyRepository.class)
+                        .find(first.credentialId())
+                        .orElseThrow()
+                        .userHandle());
+        PasskeyRecord stored = context.getBean(PasskeyRepository.class)
+                .find(first.credentialId())
+                .orElseThrow();
         assertThat(stored.owner()).isEqualTo("ada");
     }
 
@@ -314,11 +369,15 @@ public abstract class PasskeysContract extends PasskeysSupport {
         Reply registered = post("/register", posted, "grace");
 
         assertThat(registered.status()).as(registered.text()).isEqualTo(201);
-        PasskeyRecord stored = context.getBean(PasskeyRepository.class).find(authenticator.credentialId()).orElseThrow();
+        PasskeyRecord stored = context.getBean(PasskeyRepository.class)
+                .find(authenticator.credentialId())
+                .orElseThrow();
         assertThat(stored.origin()).isEqualTo("account");
         assertThat(stored.formId()).as("it signs any form").isEmpty();
         assertThat(stored.owner()).isEqualTo("grace");
-        assertThat(post("/challenge", body(null, "submit"), "grace").code()).as("a context needs its form").isEqualTo("passkey.bad_request");
+        assertThat(post("/challenge", body(null, "submit"), "grace").code())
+                .as("a context needs its form")
+                .isEqualTo("passkey.bad_request");
     }
 
     // ------------------------------------------------------------------------------------------ the person's passkeys
@@ -337,7 +396,9 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(reference.get("id").asString()).isEqualTo(authenticator.credentialId());
         assertThat(reference.get("algorithm").asInt()).isEqualTo(-7);
         assertThat(reference.get("publicKey").asString()).isNotEmpty();
-        assertThat(reference.has("label")).as("references are what the browser needs, nothing more").isFalse();
+        assertThat(reference.has("label"))
+                .as("references are what the browser needs, nothing more")
+                .isFalse();
         JsonNode signing = answer.get("signing");
         assertThat(signing.get("mode").asString()).isEqualTo("required");
         assertThat(signing.get("scope").asString()).isEqualTo("envelope");
@@ -348,8 +409,15 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(signing.get("register").asBoolean()).isTrue();
         assertThat(signing.get("signIn").asBoolean()).isFalse();
         assertThat(signing.get("signedIn").asBoolean()).isTrue();
-        assertThat(get("/passkeys?form=petition", null).json().get("passkeys")).as("a visitor has none").isEmpty();
-        assertThat(get("/passkeys?form=petition", null).json().get("signing").get("signedIn").asBoolean()).isFalse();
+        assertThat(get("/passkeys?form=petition", null).json().get("passkeys"))
+                .as("a visitor has none")
+                .isEmpty();
+        assertThat(get("/passkeys?form=petition", null)
+                        .json()
+                        .get("signing")
+                        .get("signedIn")
+                        .asBoolean())
+                .isFalse();
     }
 
     @Test
@@ -392,8 +460,11 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(removed.json().get("status").asString()).isEqualTo("deleted");
         assertThat(context.getBean(PasskeyRepository.class).find(id)).isEmpty();
         assertThat(delete("/passkeys/" + id, "dennis").status()).isEqualTo(404);
-        assertThat(context.getBean(PasskeysTestBeans.Events.class).all).anyMatch(event ->
-            event instanceof PasskeyRevokedEvent revoked && revoked.credentialId().equals(id) && revoked.deleted() && revoked.by().equals("dennis"));
+        assertThat(context.getBean(PasskeysTestBeans.Events.class).all)
+                .anyMatch(event -> event instanceof PasskeyRevokedEvent revoked
+                        && revoked.credentialId().equals(id)
+                        && revoked.deleted()
+                        && revoked.by().equals("dennis"));
     }
 
     @Test
@@ -434,17 +505,24 @@ public abstract class PasskeysContract extends PasskeysSupport {
     void aTestOfSomeoneElsesPasskeyOrOneThatDoesNotExistIsNotFound() {
         String id = registered(new Authenticator(), "petition", "ken");
 
-        assertThat(post("/passkeys/" + id + "/check-challenge", new byte[0], "someone-else").code()).isEqualTo("passkey.notFound");
-        assertThat(post("/passkeys/" + id + "/check-challenge", new byte[0], null).status()).isEqualTo(404);
-        assertThat(post("/passkeys/nope/check-challenge", new byte[0], "ken").status()).isEqualTo(404);
-        assertThat(post("/passkeys/" + id + "/check", "{}", "someone-else").status()).isEqualTo(404);
+        assertThat(post("/passkeys/" + id + "/check-challenge", new byte[0], "someone-else")
+                        .code())
+                .isEqualTo("passkey.notFound");
+        assertThat(post("/passkeys/" + id + "/check-challenge", new byte[0], null)
+                        .status())
+                .isEqualTo(404);
+        assertThat(post("/passkeys/nope/check-challenge", new byte[0], "ken").status())
+                .isEqualTo(404);
+        assertThat(post("/passkeys/" + id + "/check", "{}", "someone-else").status())
+                .isEqualTo(404);
     }
 
     @Test
     void aTestThatDoesNotVerifyIs422() {
         Authenticator authenticator = new Authenticator();
         String id = registered(authenticator, "petition", "edsger");
-        JsonNode options = post("/passkeys/" + id + "/check-challenge", new byte[0], "edsger").json();
+        JsonNode options = post("/passkeys/" + id + "/check-challenge", new byte[0], "edsger")
+                .json();
         ObjectNode posted = JSON.createObjectNode();
         posted.put("token", options.get("token").asString());
         // Another passkey answered: the device chose wrongly.
@@ -461,7 +539,8 @@ public abstract class PasskeysContract extends PasskeysSupport {
     void aTestWithAnOriginThatIsNotTheSitesDoesNotVerify() {
         Authenticator authenticator = new Authenticator();
         String id = registered(authenticator, "petition", "niklaus");
-        JsonNode options = post("/passkeys/" + id + "/check-challenge", new byte[0], "niklaus").json();
+        JsonNode options = post("/passkeys/" + id + "/check-challenge", new byte[0], "niklaus")
+                .json();
         ObjectNode posted = JSON.createObjectNode();
         posted.put("token", options.get("token").asString());
         posted.set("assertion", authenticator.assertionFor(options, Map.of("origin", "https://evil.example")));
@@ -478,13 +557,15 @@ public abstract class PasskeysContract extends PasskeysSupport {
         Authenticator authenticator = new Authenticator();
         String id = registered(authenticator, "petition", "tim");
         // A first good test records the counter (the authenticator counts 2, 3, ...).
-        JsonNode first = post("/passkeys/" + id + "/check-challenge", new byte[0], "tim").json();
+        JsonNode first =
+                post("/passkeys/" + id + "/check-challenge", new byte[0], "tim").json();
         ObjectNode good = JSON.createObjectNode();
         good.put("token", first.get("token").asString());
         good.set("assertion", authenticator.assertionFor(first, Map.of("counter", 5L)));
         assertThat(post("/passkeys/" + id + "/check", good, "tim").status()).isEqualTo(200);
 
-        JsonNode second = post("/passkeys/" + id + "/check-challenge", new byte[0], "tim").json();
+        JsonNode second =
+                post("/passkeys/" + id + "/check-challenge", new byte[0], "tim").json();
         ObjectNode copied = JSON.createObjectNode();
         copied.put("token", second.get("token").asString());
         copied.set("assertion", authenticator.assertionFor(second, Map.of("counter", 5L)));
@@ -510,13 +591,15 @@ public abstract class PasskeysContract extends PasskeysSupport {
     void aTestWithoutATokenOrAnAssertionIs400AndAUsedTokenIsRefused() {
         Authenticator authenticator = new Authenticator();
         String id = registered(authenticator, "petition", "donald");
-        JsonNode options = post("/passkeys/" + id + "/check-challenge", new byte[0], "donald").json();
+        JsonNode options = post("/passkeys/" + id + "/check-challenge", new byte[0], "donald")
+                .json();
 
         assertThat(post("/passkeys/" + id + "/check", "{}", "donald").code()).isEqualTo("passkey.bad_request");
         ObjectNode posted = JSON.createObjectNode();
         posted.put("token", options.get("token").asString());
         posted.set("assertion", authenticator.assertionFor(options));
-        assertThat(post("/passkeys/" + id + "/check", posted, "donald").status()).isEqualTo(200);
+        assertThat(post("/passkeys/" + id + "/check", posted, "donald").status())
+                .isEqualTo(200);
         Reply again = post("/passkeys/" + id + "/check", posted, "donald");
         assertThat(again.status()).isEqualTo(400);
         assertThat(again.code()).isEqualTo("passkey.challenge");
@@ -539,8 +622,12 @@ public abstract class PasskeysContract extends PasskeysSupport {
         posted.put("token", "x");
         posted.putObject("credential").put("id", "x").putObject("response");
         assertThat(post("/register", posted, null).status()).isEqualTo(429);
-        assertThat(post("/passkeys/" + id + "/check-challenge", new byte[0], "radia").status()).isEqualTo(429);
-        assertThat(get("/passkeys?form=petition", null).status()).as("a read is not limited").isEqualTo(200);
+        assertThat(post("/passkeys/" + id + "/check-challenge", new byte[0], "radia")
+                        .status())
+                .isEqualTo(429);
+        assertThat(get("/passkeys?form=petition", null).status())
+                .as("a read is not limited")
+                .isEqualTo(200);
         assertThat(throttle.seen).anyMatch(entry -> entry.equals("petition|null"));
     }
 
@@ -550,19 +637,33 @@ public abstract class PasskeysContract extends PasskeysSupport {
         throttle.addresses.clear();
         throttle.seen.clear();
         try {
-            assertThat(post("/challenge", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null).status()).isEqualTo(400);
-            assertThat(post("/register", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null).status()).isEqualTo(400);
+            assertThat(post("/challenge", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null)
+                            .status())
+                    .isEqualTo(400);
+            assertThat(post("/register", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null)
+                            .status())
+                    .isEqualTo(400);
             assertThat(throttle.addresses).as("counted before the parse").hasSize(2);
-            assertThat(throttle.seen).as("the per-form throttle needs the parse").isEmpty();
+            assertThat(throttle.seen)
+                    .as("the per-form throttle needs the parse")
+                    .isEmpty();
             throttle.addressWait.set(Duration.ofSeconds(4));
             Reply refused = post("/challenge", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null);
-            assertThat(refused.status()).as("429, not 400: the body was never parsed").isEqualTo(429);
+            assertThat(refused.status())
+                    .as("429, not 400: the body was never parsed")
+                    .isEqualTo(429);
             assertThat(refused.code()).isEqualTo("flood");
             assertThat(refused.headers().getFirst("Retry-After")).isEqualTo("4");
             assertThat(refused.message()).isEqualTo("Too many passkey requests from your address. Try again later.");
-            assertThat(post("/register", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null).status()).isEqualTo(429);
-            assertThat(get("/passkeys?form=petition", null).status()).as("a read is not limited").isEqualTo(200);
-            assertThat(throttle.addresses).as("a refused request is not counted").hasSize(2);
+            assertThat(post("/register", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null)
+                            .status())
+                    .isEqualTo(429);
+            assertThat(get("/passkeys?form=petition", null).status())
+                    .as("a read is not limited")
+                    .isEqualTo(200);
+            assertThat(throttle.addresses)
+                    .as("a refused request is not counted")
+                    .hasSize(2);
         } finally {
             throttle.addressWait.set(null);
         }
@@ -576,13 +677,16 @@ public abstract class PasskeysContract extends PasskeysSupport {
         try {
             throttle.addressWait.set(Duration.ofSeconds(4));
             // Over the cap: 413 if the body were read first, 429 because the address is asked before the read.
-            byte[] big = ("{\"form\":\"petition\",\"label\":\"" + "x".repeat(70_000) + "\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] big = ("{\"form\":\"petition\",\"label\":\"" + "x".repeat(70_000) + "\"}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
             for (String path : new String[] {"/challenge", "/register"}) {
                 Reply refused = post(path, big, null);
                 assertThat(refused.status()).as(path + " " + refused.text()).isEqualTo(429);
                 assertThat(refused.code()).isEqualTo("flood");
             }
-            assertThat(throttle.addresses).as("a refused request is not counted").isEmpty();
+            assertThat(throttle.addresses)
+                    .as("a refused request is not counted")
+                    .isEmpty();
         } finally {
             throttle.addressWait.set(null);
         }
@@ -604,7 +708,8 @@ public abstract class PasskeysContract extends PasskeysSupport {
 
     @Test
     void healthAndInfoKnowTheCapability() {
-        DatumHealthContributors.Status status = context.getBean(DatumHealthContributors.class).evaluate().get("datum-webauthn");
+        DatumHealthContributors.Status status =
+                context.getBean(DatumHealthContributors.class).evaluate().get("datum-webauthn");
 
         assertThat(status).isNotNull();
         assertThat(status.up()).isTrue();
@@ -618,19 +723,34 @@ public abstract class PasskeysContract extends PasskeysSupport {
 
         assertThat(doc.status()).as(doc.text()).isEqualTo(200);
         JsonNode paths = doc.json().get("paths");
-        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(base() + "/challenge", base() + "/register", base() + "/passkeys",
-            base() + "/passkeys/{id}", base() + "/passkeys/{id}/check-challenge", base() + "/passkeys/{id}/check");
+        assertThat(paths.propertyNames())
+                .containsExactlyInAnyOrder(
+                        base() + "/challenge",
+                        base() + "/register",
+                        base() + "/passkeys",
+                        base() + "/passkeys/{id}",
+                        base() + "/passkeys/{id}/check-challenge",
+                        base() + "/passkeys/{id}/check");
         assertThat(paths.get(base() + "/passkeys/{id}").has("delete")).isTrue();
         assertThat(paths.get(base() + "/passkeys").has("get")).isTrue();
-        assertThat(paths.get(base() + "/challenge").get("post").get("operationId").asString()).isEqualTo("passkeyChallenge");
+        assertThat(paths.get(base() + "/challenge")
+                        .get("post")
+                        .get("operationId")
+                        .asString())
+                .isEqualTo("passkeyChallenge");
     }
 
     /** The document holds to the library's endpoint catalog (integrations/jvm/README.md "Libraries and bindings"), on this stack. */
     @Test
     void theDocumentHoldsToTheEndpointCatalog() {
-        JsonNode doc = send("GET", "/v3/api-docs/datum-webauthn", null, "Accept", "application/json").json();
-        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases = java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.WEBAUTHN, base());
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases)).isEmpty();
-        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(doc, "webauthn", bases, endpoint -> true)).isEmpty();
+        JsonNode doc = send("GET", "/v3/api-docs/datum-webauthn", null, "Accept", "application/json")
+                .json();
+        java.util.Map<com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base, String> bases =
+                java.util.Map.of(com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.WEBAUTHN, base());
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.differences(doc, bases))
+                .isEmpty();
+        assertThat(com.argusvane.datum.web.openapi.DatumEndpointCatalog.missing(
+                        doc, "webauthn", bases, endpoint -> true))
+                .isEmpty();
     }
 }

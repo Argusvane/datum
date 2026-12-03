@@ -56,6 +56,7 @@ public final class DataSourceOptions {
 
     /** How often a rejected submission is retried, and the pause between tries (about 20 ms in all). */
     private static final int SUBMIT_ATTEMPTS = 20;
+
     private static final long SUBMIT_RETRY_NANOS = TimeUnit.MILLISECONDS.toNanos(1);
 
     private final DataSourceProvider provider;
@@ -127,8 +128,8 @@ public final class DataSourceOptions {
      * @return {@code {sourceId: [{value, label?, description?}]}} in {@link #sourceIds} order
      * @throws DataSourceUnavailableException for validation, when a source could not answer
      */
-    public ObjectNode snapshotFor(JsonNode definition, Principal principal, boolean forValidation, ObjectNode answers,
-                                  String locale) {
+    public ObjectNode snapshotFor(
+            JsonNode definition, Principal principal, boolean forValidation, ObjectNode answers, String locale) {
         ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
         if (provider == null) {
             return snapshot;
@@ -140,23 +141,29 @@ public final class DataSourceOptions {
         for (String id : sourceIds(definition)) {
             try {
                 if (!guarded(id, () -> provider.exists(id), deadline)
-                    || (forValidation && !guarded(id, () -> provider.validatesAnswers(id), deadline))) {
+                        || (forValidation && !guarded(id, () -> provider.validatesAnswers(id), deadline))) {
                     continue;
                 }
                 if (forValidation && answers != null) {
                     List<String> candidates = candidateTexts(answers, choiceKeys(definition, id));
-                    List<String> allowed = candidates == null || candidates.isEmpty() ? List.of()
-                        : guarded(id, () -> provider.allowed(id, candidates, where, principal), deadline);
+                    List<String> allowed = candidates == null || candidates.isEmpty()
+                            ? List.of()
+                            : guarded(id, () -> provider.allowed(id, candidates, where, principal), deadline);
                     ArrayNode entry = snapshot.putArray(id);
                     if (allowed == null) {
-                        throw new DataSourceUnavailableException(id, new IllegalStateException("The data source answered allowed() with null, not a list."));
+                        throw new DataSourceUnavailableException(
+                                id,
+                                new IllegalStateException("The data source answered allowed() with null, not a list."));
                     }
                     for (String value : allowedTexts(allowed, candidates == null ? List.of() : candidates)) {
                         entry.addObject().put("value", value);
                     }
                     continue;
                 }
-                snapshot.set(id, DataSourceItems.resolve(guarded(id, () -> provider.items(id, where, principal), deadline), where));
+                snapshot.set(
+                        id,
+                        DataSourceItems.resolve(
+                                guarded(id, () -> provider.items(id, where, principal), deadline), where));
             } catch (DataSourceUnavailableException e) {
                 if (forValidation) {
                     throw e;
@@ -184,7 +191,8 @@ public final class DataSourceOptions {
         Set<String> free = new LinkedHashSet<>();
         if (provider != null) {
             for (String id : sourceIds(definition)) {
-                if (guarded(id, () -> provider.exists(id), null) && !guarded(id, () -> provider.validatesAnswers(id), null)) {
+                if (guarded(id, () -> provider.exists(id), null)
+                        && !guarded(id, () -> provider.validatesAnswers(id), null)) {
                     free.add(id);
                 }
             }
@@ -198,7 +206,8 @@ public final class DataSourceOptions {
             if (data.isObject()) {
                 ObjectNode object = (ObjectNode) data;
                 object.remove("answersFree");
-                if (object.path("sourceId").isString() && free.contains(object.path("sourceId").stringValue())) {
+                if (object.path("sourceId").isString()
+                        && free.contains(object.path("sourceId").stringValue())) {
                     object.put("answersFree", true);
                 }
             }
@@ -275,7 +284,8 @@ public final class DataSourceOptions {
         return new ArrayList<>(found);
     }
 
-    private static boolean collect(JsonNode value, String key, int depth, Set<String> wanted, boolean inside, Set<String> found) {
+    private static boolean collect(
+            JsonNode value, String key, int depth, Set<String> wanted, boolean inside, Set<String> found) {
         inside = inside || (wanted != null && wanted.contains(lastSegment(key)));
         String text = null;
         if (inside && value.isString()) {
@@ -398,7 +408,9 @@ public final class DataSourceOptions {
         }
         long millis = timeout.toMillis();
         if (deadline != null) {
-            millis = Math.min(millis, Math.max(1, Duration.between(Instant.now(), deadline).toMillis()));
+            millis = Math.min(
+                    millis,
+                    Math.max(1, Duration.between(Instant.now(), deadline).toMillis()));
         }
         FutureTask<T> future = new FutureTask<>(call::get);
         submit(id, future);

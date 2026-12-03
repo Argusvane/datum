@@ -1,8 +1,6 @@
 package com.argusvane.datum.webauthn;
 
 import com.argusvane.datum.core.DatumConfigurationException;
-import com.argusvane.datum.webauthn.FormSigning;
-import com.argusvane.datum.webauthn.FormSigningSource;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,17 +37,18 @@ public final class PropertiesFormSigningSource implements FormSigningSource {
     @Override
     public FormSigning forForm(String formKey) {
         PasskeySettings.FormSettings site = settings.siteSigning();
-        PasskeySettings.FormSettings form = formKey == null ? null : settings.forms().get(formKey);
+        PasskeySettings.FormSettings form =
+                formKey == null ? null : settings.forms().get(formKey);
         PasskeySettings.FormSettings set = form == null ? PasskeySettings.FormSettings.none() : form;
         return FormSigning.builder()
-            .mode(FormSigning.Mode.of(first(set.mode(), site.mode())))
-            .scope(first(set.scope(), site.scope()))
-            .placement(first(set.placement(), site.placement()))
-            .userVerification(first(set.userVerification(), site.userVerification()))
-            .statement(set.statement() != null ? set.statement() : site.statement())
-            .verify(set.verify() != null ? set.verify() : Boolean.TRUE.equals(site.verify()))
-            .unavailable(first(set.unavailable(), site.unavailable()))
-            .build();
+                .mode(FormSigning.Mode.of(first(set.mode(), site.mode())))
+                .scope(first(set.scope(), site.scope()))
+                .placement(first(set.placement(), site.placement()))
+                .userVerification(first(set.userVerification(), site.userVerification()))
+                .statement(set.statement() != null ? set.statement() : site.statement())
+                .verify(set.verify() != null ? set.verify() : Boolean.TRUE.equals(site.verify()))
+                .unavailable(first(set.unavailable(), site.unavailable()))
+                .build();
     }
 
     private static String first(String own, String fallback) {
@@ -64,20 +63,40 @@ public final class PropertiesFormSigningSource implements FormSigningSource {
 
     private static void validate(PasskeySettings settings) {
         PasskeySettings.FormSettings site = settings.siteSigning();
-        check("datum.webauthn", site.mode(), site.scope(), site.placement(), site.userVerification(), site.unavailable(), true);
-        for (Map.Entry<String, PasskeySettings.FormSettings> entry : settings.forms().entrySet()) {
+        check(
+                "datum.webauthn",
+                site.mode(),
+                site.scope(),
+                site.placement(),
+                site.userVerification(),
+                site.unavailable(),
+                true);
+        for (Map.Entry<String, PasskeySettings.FormSettings> entry :
+                settings.forms().entrySet()) {
             PasskeySettings.FormSettings form = entry.getValue();
             if (form == null) {
                 continue;
             }
-            check("datum.webauthn.forms[" + entry.getKey() + "]", form.mode(), form.scope(), form.placement(), form.userVerification(),
-                form.unavailable(), false);
+            check(
+                    "datum.webauthn.forms[" + entry.getKey() + "]",
+                    form.mode(),
+                    form.scope(),
+                    form.placement(),
+                    form.userVerification(),
+                    form.unavailable(),
+                    false);
         }
     }
 
     /** A site-level word must name something; a per-form one may be left out (the default applies). */
-    private static void check(String prefix, String mode, String scope, String placement, String userVerification, String unavailable,
-                              boolean site) {
+    private static void check(
+            String prefix,
+            String mode,
+            String scope,
+            String placement,
+            String userVerification,
+            String unavailable,
+            boolean site) {
         one(prefix + ".mode", mode, MODES, site);
         one(prefix + ".scope", scope, SCOPES, site);
         one(prefix + ".placement", placement, PLACEMENTS, site);
@@ -93,8 +112,12 @@ public final class PropertiesFormSigningSource implements FormSigningSource {
         } else if (allowed.contains(word(value))) {
             return;
         }
-        throw new DatumConfigurationException(property, property + " is \"" + (value == null ? "" : value) + "\", which is not one of "
-            + String.join(", ", allowed) + ". An unknown word is refused at start instead of falling back to a default, because the "
-            + "fallback could turn signing off.", "Set " + property + " to one of " + String.join(", ", allowed) + ".");
+        throw new DatumConfigurationException(
+                property,
+                property + " is \"" + (value == null ? "" : value) + "\", which is not one of "
+                        + String.join(", ", allowed)
+                        + ". An unknown word is refused at start instead of falling back to a default, because the "
+                        + "fallback could turn signing off.",
+                "Set " + property + " to one of " + String.join(", ", allowed) + ".");
     }
 }

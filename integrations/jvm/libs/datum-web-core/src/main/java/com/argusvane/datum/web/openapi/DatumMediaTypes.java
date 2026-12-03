@@ -17,6 +17,5 @@ public final class DatumMediaTypes {
     /** The locales a builder save removed (comma separated); the translations write answers it. */
     public static final String REMOVED_LOCALES_HEADER = "X-Datum-Removed-Locales";
 
-    private DatumMediaTypes() {
-    }
+    private DatumMediaTypes() {}
 }

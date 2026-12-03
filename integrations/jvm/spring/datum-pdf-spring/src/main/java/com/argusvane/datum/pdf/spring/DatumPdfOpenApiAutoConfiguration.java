@@ -12,8 +12,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -21,10 +21,13 @@ import org.springframework.context.annotation.Bean;
  * defined after springdoc's {@code MultipleOpenApiSupportConfiguration} is evaluated is silently missing).
  * Switched-off endpoints are excluded from the group, so the document lists exactly the enabled routes.
  */
-@AutoConfiguration(after = {DatumOpenApiAutoConfiguration.class, DatumPdfAutoConfiguration.class}, beforeName = {
-    DatumOpenApi.SPRINGDOC_CONFIGURATION,
-    DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
-    DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE})
+@AutoConfiguration(
+        after = {DatumOpenApiAutoConfiguration.class, DatumPdfAutoConfiguration.class},
+        beforeName = {
+            DatumOpenApi.SPRINGDOC_CONFIGURATION,
+            DatumOpenApi.SPRINGDOC_WEBMVC_MULTIPLE,
+            DatumOpenApi.SPRINGDOC_WEBFLUX_MULTIPLE
+        })
 @ConditionalOnClass(name = DatumOpenApi.GROUPED_OPEN_API)
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "datum.pdf", name = "enabled", matchIfMissing = true)
@@ -48,7 +51,8 @@ public final class DatumPdfOpenApiAutoConfiguration {
     @ConditionalOnBean({DatumOpenApiSupport.class, PdfRoutes.class})
     @ConditionalOnWebApplication(type = Type.REACTIVE)
     GroupedOpenApi datumPdfReactiveGroup(DatumOpenApiSupport support, PdfRoutes routes) {
-        GroupedOpenApi group = support.group("pdf", routes.groupPaths(ANNOTATED_BASE), routes.disabledPaths(ANNOTATED_BASE));
+        GroupedOpenApi group =
+                support.group("pdf", routes.groupPaths(ANNOTATED_BASE), routes.disabledPaths(ANNOTATED_BASE));
         if (!routes.api().equals(ANNOTATED_BASE)) {
             group.addAllOpenApiCustomizer(List.of(openApi -> rebase(openApi, routes.api())));
         }
@@ -61,8 +65,11 @@ public final class DatumPdfOpenApiAutoConfiguration {
             return;
         }
         Paths moved = new Paths();
-        paths.forEach((path, item) -> moved.addPathItem(path.startsWith(ANNOTATED_BASE + "/") || path.equals(ANNOTATED_BASE)
-            ? api + path.substring(ANNOTATED_BASE.length()) : path, item));
+        paths.forEach((path, item) -> moved.addPathItem(
+                path.startsWith(ANNOTATED_BASE + "/") || path.equals(ANNOTATED_BASE)
+                        ? api + path.substring(ANNOTATED_BASE.length())
+                        : path,
+                item));
         openApi.setPaths(moved);
     }
 }

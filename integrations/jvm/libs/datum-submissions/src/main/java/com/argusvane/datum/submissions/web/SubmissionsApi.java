@@ -1,9 +1,9 @@
 package com.argusvane.datum.submissions.web;
 
 import com.argusvane.datum.core.DefinitionTooDeepException;
-import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormKeys;
+import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.submissions.receiver.ReceiverAnswer;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.receiver.UnknownFormException;
@@ -50,8 +50,12 @@ public final class SubmissionsApi {
     private final DatumJsonMapper json;
     private final long maxBodyBytes;
 
-    public SubmissionsApi(SubmissionReceiver receiver, Supplier<? extends Sandbox> sandbox, DefinitionService definitions,
-                          DatumJsonMapper json, long maxBodyBytes) {
+    public SubmissionsApi(
+            SubmissionReceiver receiver,
+            Supplier<? extends Sandbox> sandbox,
+            DefinitionService definitions,
+            DatumJsonMapper json,
+            long maxBodyBytes) {
         this.receiver = Objects.requireNonNull(receiver, "receiver");
         this.sandbox = Objects.requireNonNull(sandbox, "sandbox");
         this.definitions = Objects.requireNonNull(definitions, "definitions");
@@ -106,8 +110,9 @@ public final class SubmissionsApi {
         }
         JsonNode form = parsed.get("form");
         JsonNode definition = parsed.get("definition");
-        if ((form == null) == (definition == null) || (form != null && !form.isString())
-            || (definition != null && !definition.isObject())) {
+        if ((form == null) == (definition == null)
+                || (form != null && !form.isString())
+                || (definition != null && !definition.isObject())) {
             throw new BadRequestException("bad_request", "Name one form by key, or give one definition object.");
         }
         JsonNode opNode = parsed.get("op");
@@ -129,7 +134,8 @@ public final class SubmissionsApi {
         try {
             answer = sandbox.get().inspect(op, subject);
         } catch (DefinitionTooDeepException deep) {
-            // A definition the operator posted is theirs to flatten (422); a registered form is the server's own, so the
+            // A definition the operator posted is theirs to flatten (422); a registered form is the server's own, so
+            // the
             // run that cannot start on it is the server's failure and no judgement of the caller's request (503).
             throw key != null ? DefinitionTooDeepException.registered(deep) : deep;
         }

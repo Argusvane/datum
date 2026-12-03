@@ -36,7 +36,7 @@ public class JpaDefinitionSnapshotStore implements DefinitionSnapshotStore {
 
     @Override
     public Optional<ObjectNode> find(String key, String sha256) {
-        return snapshots.findById(new SnapshotEntity.Id(key, sha256))
-            .map(snapshot -> (ObjectNode) DatumJson.mapper().readTree(snapshot.getJson()));
+        return snapshots.findById(new SnapshotEntity.Id(key, sha256)).map(snapshot ->
+                (ObjectNode) DatumJson.mapper().readTree(snapshot.getJson()));
     }
 }

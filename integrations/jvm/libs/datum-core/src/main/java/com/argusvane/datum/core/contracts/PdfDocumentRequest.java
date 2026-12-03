@@ -16,32 +16,32 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfDocumentRequest(
-    String abi,
-    List<PdfFont> fonts,
-    PdfEnv env,
-    PdfRenderOptions options,
-    PdfTemplateBytes template,
-    PdfSignatureSpec signature,
-    JsonNode form,
-    JsonNode layout,
-    JsonNode pdf,
-    String layoutId,
-    JsonNode values,
-    String locale,
-    JsonNode translations,
-    JsonNode formTranslations,
-    Map<String,List<OptionItem>> optionSnapshot,
-    JsonNode effectiveStates,
-    JsonNode theme,
-    JsonNode title,
-    JsonNode hostContext,
-    String unknownComponents,
-    JsonNode attachments,
-    String today,
-    String formulaErrors,
-    String riskyPatterns,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        List<PdfFont> fonts,
+        PdfEnv env,
+        PdfRenderOptions options,
+        PdfTemplateBytes template,
+        PdfSignatureSpec signature,
+        JsonNode form,
+        JsonNode layout,
+        JsonNode pdf,
+        String layoutId,
+        JsonNode values,
+        String locale,
+        JsonNode translations,
+        JsonNode formTranslations,
+        Map<String, List<OptionItem>> optionSnapshot,
+        JsonNode effectiveStates,
+        JsonNode theme,
+        JsonNode title,
+        JsonNode hostContext,
+        String unknownComponents,
+        JsonNode attachments,
+        String today,
+        String formulaErrors,
+        String riskyPatterns,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfRequest {
 
     public PdfDocumentRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

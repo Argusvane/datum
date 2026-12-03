@@ -92,10 +92,15 @@ public final class ErrorMapper {
      * @param busyRetryAfter the {@code Retry-After} of a {@code server.busy} answer (whole seconds, at least 1); null: 5 s
      *                       ({@code datum.web.api.busy-retry-after})
      */
-    public ErrorMapper(boolean problemDetails, List<ErrorTranslator> translators, FrameworkErrors framework, java.time.@Nullable Duration busyRetryAfter) {
+    public ErrorMapper(
+            boolean problemDetails,
+            List<ErrorTranslator> translators,
+            FrameworkErrors framework,
+            java.time.@Nullable Duration busyRetryAfter) {
         long seconds = busyRetryAfter == null ? DEFAULT_BUSY_RETRY_SECONDS : busyRetryAfter.toSeconds();
         if (seconds < 1) {
-            throw new IllegalArgumentException("The busy Retry-After must be at least one second, not " + busyRetryAfter + ".");
+            throw new IllegalArgumentException(
+                    "The busy Retry-After must be at least one second, not " + busyRetryAfter + ".");
         }
         this.busyRetryAfter = Long.toString(seconds);
         this.problemDetails = problemDetails;
@@ -149,12 +154,16 @@ public final class ErrorMapper {
         }
         if (status >= 500) {
             // The answer says nothing about the cause; the log does. A sandbox's stderr is the runtime's to log.
-            LOG.atWarn().addKeyValue("status", status).addKeyValue("code", failure.code())
-                .log("Datum answered {} {}: {}", status, failure.code(), failure.getMessage(), failure.getCause());
+            LOG.atWarn()
+                    .addKeyValue("status", status)
+                    .addKeyValue("code", failure.code())
+                    .log("Datum answered {} {}: {}", status, failure.code(), failure.getMessage(), failure.getCause());
         } else if (LOG.isDebugEnabled()) {
             LOG.debug("Datum answered {} {}: {}", status, failure.code(), failure.getMessage());
         }
-        String detail = items.get(0).message() != null ? items.get(0).message() : items.get(0).code();
+        String detail = items.get(0).message() != null
+                ? items.get(0).message()
+                : items.get(0).code();
         return build(status, failure.code(), detail, items, headers, extra);
     }
 
@@ -211,7 +220,10 @@ public final class ErrorMapper {
             }
         }
         if (status >= 500) {
-            LOG.atWarn().addKeyValue("status", status).addKeyValue("code", errorCode).log("Datum answered {} {}", status, errorCode, cause);
+            LOG.atWarn()
+                    .addKeyValue("status", status)
+                    .addKeyValue("code", errorCode)
+                    .log("Datum answered {} {}", status, errorCode, cause);
         }
         List<ErrorItem> items = List.of(new ErrorItem(null, errorCode, message));
         return build(status, errorCode, message != null ? message : errorCode, items, kept, Map.of());
@@ -224,7 +236,8 @@ public final class ErrorMapper {
      */
     public ErrorResponse accessDenied() {
         String message = "You may not do this.";
-        return build(403, ACCESS_DENIED, message, List.of(new ErrorItem(null, ACCESS_DENIED, message)), Map.of(), Map.of());
+        return build(
+                403, ACCESS_DENIED, message, List.of(new ErrorItem(null, ACCESS_DENIED, message)), Map.of(), Map.of());
     }
 
     /**
@@ -244,7 +257,8 @@ public final class ErrorMapper {
             headers.put(WWW_AUTHENTICATE, challenge.strip());
         }
         String message = "Sign in to do this.";
-        return build(401, UNAUTHORIZED, message, List.of(new ErrorItem(null, UNAUTHORIZED, message)), headers, Map.of());
+        return build(
+                401, UNAUTHORIZED, message, List.of(new ErrorItem(null, UNAUTHORIZED, message)), headers, Map.of());
     }
 
     /** The 400 {@code bad_document} for a body the framework could not read as JSON. */
@@ -254,15 +268,23 @@ public final class ErrorMapper {
 
     private ErrorResponse internal(Throwable failure) {
         String id = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-        // The id the client gets in X-Datum-Correlation-Id is a field too, so support finds the entry from what a user reports.
-        LOG.atError().addKeyValue("correlationId", id).log("Unhandled failure on a Datum route (correlation id {}).", id, failure);
+        // The id the client gets in X-Datum-Correlation-Id is a field too, so support finds the entry from what a user
+        // reports.
+        LOG.atError()
+                .addKeyValue("correlationId", id)
+                .log("Unhandled failure on a Datum route (correlation id {}).", id, failure);
         Map<String, String> headers = Map.of(CORRELATION_HEADER, id);
         Map<String, Object> extra = problemDetails ? Map.of("correlationId", id) : Map.of();
         return build(500, "internal", "internal", List.of(ErrorItem.of("internal")), headers, extra);
     }
 
-    private ErrorResponse build(int status, String code, String detail, List<ErrorItem> items,
-                                Map<String, String> headers, Map<String, Object> extra) {
+    private ErrorResponse build(
+            int status,
+            String code,
+            String detail,
+            List<ErrorItem> items,
+            Map<String, String> headers,
+            Map<String, Object> extra) {
         List<ErrorItem> entries = items.isEmpty() ? List.of(new ErrorItem(null, code, null)) : items;
         Map<String, String> sent = new LinkedHashMap<>(headers);
         sent.putIfAbsent(CACHE_CONTROL, "no-store");

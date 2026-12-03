@@ -19,11 +19,11 @@ public final class SubmissionIdempotencyStoreContract {
     public static final String K1 = "6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0001";
     public static final String K2 = "6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0002";
 
-    private SubmissionIdempotencyStoreContract() {
-    }
+    private SubmissionIdempotencyStoreContract() {}
 
     public static SubmissionReceipt receipt(String id) {
-        return new SubmissionReceipt(id, "REF-" + id, JsonNodeFactory.instance.objectNode().put("title", "Thanks " + id));
+        return new SubmissionReceipt(
+                id, "REF-" + id, JsonNodeFactory.instance.objectNode().put("title", "Thanks " + id));
     }
 
     public static void check(SubmissionIdempotencyStore store) {
@@ -41,7 +41,8 @@ public final class SubmissionIdempotencyStoreContract {
         assertThat(store.find("contact", "1", K1).orElseThrow().digest()).isEqualTo(D1);
         // Another key, version or form is another attempt; a key is compared exactly.
         assertThat(store.find("contact", "1", K2)).isEmpty();
-        assertThat(store.find("contact", "1", K1.toUpperCase(java.util.Locale.ROOT))).isEmpty();
+        assertThat(store.find("contact", "1", K1.toUpperCase(java.util.Locale.ROOT)))
+                .isEmpty();
         assertThat(store.find("contact", "2", K1)).isEmpty();
         assertThat(store.find("trip", "1", K1)).isEmpty();
         // Two attempts with the same document are two entries.
@@ -56,7 +57,11 @@ public final class SubmissionIdempotencyStoreContract {
         // A very long version is exact, not cut; so is the longest key.
         String longVersion = "v".repeat(300);
         store.remember("contact", longVersion, K1, D1, receipt("long"));
-        assertThat(store.find("contact", longVersion, K1).orElseThrow().receipt().id()).isEqualTo("long");
+        assertThat(store.find("contact", longVersion, K1)
+                        .orElseThrow()
+                        .receipt()
+                        .id())
+                .isEqualTo("long");
         assertThat(store.find("contact", "v".repeat(299) + "w", K1)).isEmpty();
         String longest = "k".repeat(128);
         store.remember("contact", "1", longest, D2, receipt("longest"));

@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystems;
@@ -25,7 +26,6 @@ import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -99,14 +99,21 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
 
     private static final Set<PosixFilePermission> DIRECTORY_MODE = PosixFilePermissions.fromString("rwx------");
     private static final Set<PosixFilePermission> FILE_MODE = PosixFilePermissions.fromString("rw-------");
-    private static final Set<PosixFilePermission> NOT_OWNER = EnumSet.of(PosixFilePermission.GROUP_READ, PosixFilePermission.GROUP_WRITE,
-        PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_READ, PosixFilePermission.OTHERS_WRITE, PosixFilePermission.OTHERS_EXECUTE);
-    private static final Set<OpenOption> CREATE = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+    private static final Set<PosixFilePermission> NOT_OWNER = EnumSet.of(
+            PosixFilePermission.GROUP_READ,
+            PosixFilePermission.GROUP_WRITE,
+            PosixFilePermission.GROUP_EXECUTE,
+            PosixFilePermission.OTHERS_READ,
+            PosixFilePermission.OTHERS_WRITE,
+            PosixFilePermission.OTHERS_EXECUTE);
+    private static final Set<OpenOption> CREATE =
+            Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Path directory;
     /** The macOS ACL check, or null where there is none to make (not macOS, or not the default file system). */
     private final @Nullable AclListing acl;
+
     private volatile @Nullable UserPrincipal owner;
     private volatile @Nullable Object fileKey;
     private volatile int incomplete;
@@ -179,12 +186,19 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
             for (Path entry : entries) {
                 String name = entry.getFileName().toString();
                 if (RunCapture.ID.matcher(name).matches()) {
-                    BasicFileAttributes attributes = Files.readAttributes(entry, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                    BasicFileAttributes attributes =
+                            Files.readAttributes(entry, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                     if (attributes.isDirectory() && !attributes.isSymbolicLink()) {
                         found.add(new Stored(name, sizeOf(entry)));
                     }
-                } else if (name.startsWith(PARTIAL) && RunCapture.ID.matcher(name.substring(PARTIAL.length())).matches()
-                    || name.startsWith(EVICT) && RunCapture.ID.matcher(name.substring(EVICT.length())).matches()) {
+                } else if (name.startsWith(PARTIAL)
+                                && RunCapture.ID
+                                        .matcher(name.substring(PARTIAL.length()))
+                                        .matches()
+                        || name.startsWith(EVICT)
+                                && RunCapture.ID
+                                        .matcher(name.substring(EVICT.length()))
+                                        .matches()) {
                     partial++;
                 }
             }
@@ -196,10 +210,12 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
     /** The start-up checks, in the class comment's order. */
     private void harden() {
         if (!directory.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") is on a file system without POSIX permissions, "
-                + "so its captures could not be kept readable by the JVM's user alone.",
-                "Name a directory on a file system with POSIX permissions (Linux, macOS), or set datum.runtime.diagnostics.capture.enabled=false. "
-                    + "There is no Windows ACL support in this version; a host there may supply a RunCaptureSink of its own.");
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") is on a file system without POSIX permissions, "
+                            + "so its captures could not be kept readable by the JVM's user alone.",
+                    "Name a directory on a file system with POSIX permissions (Linux, macOS), or set datum.runtime.diagnostics.capture.enabled=false. "
+                            + "There is no Windows ACL support in this version; a host there may supply a RunCaptureSink of its own.");
         }
         if (!Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
             try {
@@ -207,40 +223,59 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
             } catch (FileAlreadyExistsException e) {
                 // Made at the same moment, or a link or a file in its place: the checks below say which.
             } catch (IOException | UnsupportedOperationException e) {
-                throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") does not exist and cannot be created ("
-                    + e.getClass().getSimpleName() + ").", "Create it, owned by the JVM's user with mode 700, or name another directory.", e);
+                throw new DatumConfigurationException(
+                        PROPERTY,
+                        PROPERTY + " (" + directory + ") does not exist and cannot be created ("
+                                + e.getClass().getSimpleName() + ").",
+                        "Create it, owned by the JVM's user with mode 700, or name another directory.",
+                        e);
             }
         }
         PosixFileAttributes attributes;
         try {
             attributes = Files.readAttributes(directory, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         } catch (IOException e) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") cannot be read (" + e.getClass().getSimpleName() + ").",
-                "Name a directory the JVM's user owns, with mode 700.", e);
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") cannot be read ("
+                            + e.getClass().getSimpleName() + ").",
+                    "Name a directory the JVM's user owns, with mode 700.",
+                    e);
         }
         if (attributes.isSymbolicLink()) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") is a symbolic link; captures are written only into "
-                + "a real directory, so that no link can send them elsewhere.", "Name the directory itself (owned by the JVM's user, mode 700), not a link to it.");
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") is a symbolic link; captures are written only into "
+                            + "a real directory, so that no link can send them elsewhere.",
+                    "Name the directory itself (owned by the JVM's user, mode 700), not a link to it.");
         }
         if (!attributes.isDirectory()) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") is not a directory.",
-                "Name a directory (owned by the JVM's user, mode 700), or remove what is in its place so it can be created.");
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") is not a directory.",
+                    "Name a directory (owned by the JVM's user, mode 700), or remove what is in its place so it can be created.");
         }
         Set<PosixFilePermission> loose = EnumSet.noneOf(PosixFilePermission.class);
         loose.addAll(attributes.permissions());
         loose.retainAll(NOT_OWNER);
         if (!loose.isEmpty()) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") has permissions "
-                + PosixFilePermissions.toString(attributes.permissions()) + ": its group or others can use it, and captured runs hold the "
-                + "submitted answers and the form definition (personal data) in clear text.",
-                "Make it the JVM user's alone (chmod 700 " + directory + "), or name another directory.");
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") has permissions "
+                            + PosixFilePermissions.toString(attributes.permissions())
+                            + ": its group or others can use it, and captured runs hold the "
+                            + "submitted answers and the form definition (personal data) in clear text.",
+                    "Make it the JVM user's alone (chmod 700 " + directory + "), or name another directory.");
         }
         // Before the probe file is made: an inheritable ACL would be inherited by it too.
         refuseAcl();
         UserPrincipal me = probe();
         if (!me.equals(attributes.owner())) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") is owned by " + attributes.owner().getName()
-                + ", not by the JVM's user (" + me.getName() + ").", "Name a directory the JVM's user owns, with mode 700.");
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") is owned by "
+                            + attributes.owner().getName() + ", not by the JVM's user (" + me.getName() + ").",
+                    "Name a directory the JVM's user owns, with mode 700.");
         }
         this.owner = attributes.owner();
         this.fileKey = attributes.fileKey();
@@ -256,22 +291,37 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
         try {
             text = listing.list(directory);
         } catch (IOException | RuntimeException e) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") could not be checked for an access control list ("
-                + LS + " -lde failed: " + e.getClass().getSimpleName() + "), so it is not known to be readable by the JVM's user alone.",
-                "Make sure " + LS + " runs for the JVM's user, or name another directory, or set " + ENABLED + "=false.", e);
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") could not be checked for an access control list (" + LS
+                            + " -lde failed: " + e.getClass().getSimpleName()
+                            + "), so it is not known to be readable by the JVM's user alone.",
+                    "Make sure " + LS + " runs for the JVM's user, or name another directory, or set " + ENABLED
+                            + "=false.",
+                    e);
         }
         switch (aclVerdict(text)) {
-            case NONE -> {
-            }
-            case ACL -> throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") has an access control list (ls -lde "
-                + "lists one): an ACL entry lets other users read what is written there whatever its mode 700 says, and every capture "
-                + "file would inherit it, while captured runs hold the submitted answers and the form definition (personal data) in "
-                + "clear text.", "Remove it (chmod -N " + directory + "), and remove the inheritable ACL of its parent too (ls -lde "
-                + directory.getParent() + "; chmod -N on it), since a directory made under a parent with one inherits it; or name "
-                + "another directory.");
-            case UNREADABLE -> throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") could not be checked for an "
-                + "access control list (" + LS + " -lde printed nothing this check reads), so it is not known to be readable by the JVM's "
-                + "user alone.", "Name a directory whose path holds no line break, or set " + ENABLED + "=false.");
+            case NONE -> {}
+            case ACL ->
+                throw new DatumConfigurationException(
+                        PROPERTY,
+                        PROPERTY + " (" + directory + ") has an access control list (ls -lde "
+                                + "lists one): an ACL entry lets other users read what is written there whatever its mode 700 says, and every capture "
+                                + "file would inherit it, while captured runs hold the submitted answers and the form definition (personal data) in "
+                                + "clear text.",
+                        "Remove it (chmod -N " + directory
+                                + "), and remove the inheritable ACL of its parent too (ls -lde "
+                                + directory.getParent()
+                                + "; chmod -N on it), since a directory made under a parent with one inherits it; or name "
+                                + "another directory.");
+            case UNREADABLE ->
+                throw new DatumConfigurationException(
+                        PROPERTY,
+                        PROPERTY + " (" + directory + ") could not be checked for an "
+                                + "access control list (" + LS
+                                + " -lde printed nothing this check reads), so it is not known to be readable by the JVM's "
+                                + "user alone.",
+                        "Name a directory whose path holds no line break, or set " + ENABLED + "=false.");
         }
     }
 
@@ -318,22 +368,24 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
         Process process = builder.start();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         boolean[] overflow = new boolean[1];
-        Thread reader = new Thread(() -> {
-            byte[] chunk = new byte[4096];
-            try (InputStream in = process.getInputStream()) {
-                for (int n = in.read(chunk); n >= 0; n = in.read(chunk)) {
-                    synchronized (out) {
-                        if (out.size() + n > ACL_OUTPUT_LIMIT) {
-                            overflow[0] = true;
-                            return;
+        Thread reader = new Thread(
+                () -> {
+                    byte[] chunk = new byte[4096];
+                    try (InputStream in = process.getInputStream()) {
+                        for (int n = in.read(chunk); n >= 0; n = in.read(chunk)) {
+                            synchronized (out) {
+                                if (out.size() + n > ACL_OUTPUT_LIMIT) {
+                                    overflow[0] = true;
+                                    return;
+                                }
+                                out.write(chunk, 0, n);
+                            }
                         }
-                        out.write(chunk, 0, n);
+                    } catch (IOException e) {
+                        // The process was destroyed, or its pipe closed: the exit code below says what came of it.
                     }
-                }
-            } catch (IOException e) {
-                // The process was destroyed, or its pipe closed: the exit code below says what came of it.
-            }
-        }, "datum-sandbox-acl-check");
+                },
+                "datum-sandbox-acl-check");
         reader.setDaemon(true);
         reader.start();
         try {
@@ -343,7 +395,8 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
             reader.join(TimeUnit.SECONDS.toMillis(ACL_TIMEOUT_SECONDS));
             synchronized (out) {
                 if (overflow[0] || reader.isAlive()) {
-                    throw new IOException(LS + " printed more than " + ACL_OUTPUT_LIMIT + " bytes, or did not close its output.");
+                    throw new IOException(
+                            LS + " printed more than " + ACL_OUTPUT_LIMIT + " bytes, or did not close its output.");
                 }
                 if (process.exitValue() != 0) {
                     throw new IOException(LS + " exited " + process.exitValue() + ".");
@@ -362,18 +415,27 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
     private UserPrincipal probe() {
         Path probe = directory.resolve(".probe-" + HexFormat.of().formatHex(randomBytes()));
         try {
-            try (FileChannel ignored = FileChannel.open(probe, CREATE, PosixFilePermissions.asFileAttribute(FILE_MODE))) {
+            try (FileChannel ignored =
+                    FileChannel.open(probe, CREATE, PosixFilePermissions.asFileAttribute(FILE_MODE))) {
                 // Created, empty: enough to prove the write and read the owner.
             }
         } catch (IOException e) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") is not writable by the JVM's user ("
-                + e.getClass().getSimpleName() + ").", "Give the JVM's user write access to it (it should own it, mode 700), or name another directory.", e);
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") is not writable by the JVM's user ("
+                            + e.getClass().getSimpleName() + ").",
+                    "Give the JVM's user write access to it (it should own it, mode 700), or name another directory.",
+                    e);
         }
         try {
             return Files.getOwner(probe, LinkOption.NOFOLLOW_LINKS);
         } catch (IOException e) {
-            throw new DatumConfigurationException(PROPERTY, PROPERTY + " (" + directory + ") holds files whose owner cannot be read ("
-                + e.getClass().getSimpleName() + ").", "Name a directory the JVM's user owns, with mode 700.", e);
+            throw new DatumConfigurationException(
+                    PROPERTY,
+                    PROPERTY + " (" + directory + ") holds files whose owner cannot be read ("
+                            + e.getClass().getSimpleName() + ").",
+                    "Name a directory the JVM's user owns, with mode 700.",
+                    e);
         } finally {
             try {
                 Files.deleteIfExists(probe);
@@ -399,15 +461,21 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
         Set<PosixFilePermission> loose = EnumSet.noneOf(PosixFilePermission.class);
         loose.addAll(now.permissions());
         loose.retainAll(NOT_OWNER);
-        if (now.isSymbolicLink() || !now.isDirectory() || !Objects.equals(now.fileKey(), fileKey) || !checkedOwner.equals(now.owner())
-            || !loose.isEmpty()) {
-            throw new IOException("The capture directory is no longer the one checked at start (a link, another directory, "
-                + "another owner or wider permissions).");
+        if (now.isSymbolicLink()
+                || !now.isDirectory()
+                || !Objects.equals(now.fileKey(), fileKey)
+                || !checkedOwner.equals(now.owner())
+                || !loose.isEmpty()) {
+            throw new IOException(
+                    "The capture directory is no longer the one checked at start (a link, another directory, "
+                            + "another owner or wider permissions).");
         }
         AclListing listing = acl;
         if (listing != null && aclVerdict(listing.list(directory)) != AclVerdict.NONE) {
-            // Fail closed: an ACL added since the start, or a listing that no longer reads, refuses the write (counted).
-            throw new IOException("The capture directory has an access control list now, or it could not be checked for one.");
+            // Fail closed: an ACL added since the start, or a listing that no longer reads, refuses the write
+            // (counted).
+            throw new IOException(
+                    "The capture directory has an access control list now, or it could not be checked for one.");
         }
     }
 
@@ -468,8 +536,10 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
             // Only a real capture directory is ever removed.
             return;
         }
-        // Out of the names first, in one atomic move: a capture is whole under its name or gone from the names, never half
-        // deleted under it. A rename onto an existing directory could replace it, so an existing .evict-<id> fails the removal.
+        // Out of the names first, in one atomic move: a capture is whole under its name or gone from the names, never
+        // half
+        // deleted under it. A rename onto an existing directory could replace it, so an existing .evict-<id> fails the
+        // removal.
         Path evicted = directory.resolve(EVICT + id);
         if (Files.exists(evicted, LinkOption.NOFOLLOW_LINKS)) {
             throw new FileAlreadyExistsException(EVICT + id);
@@ -478,8 +548,10 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
         try {
             deleteTree(evicted);
         } catch (IOException e) {
-            throw new PartlyRemovedException("Capture " + id + " was taken out of the names but not all of it was deleted ("
-                + EVICT + id + " is left).", e);
+            throw new PartlyRemovedException(
+                    "Capture " + id + " was taken out of the names but not all of it was deleted (" + EVICT + id
+                            + " is left).",
+                    e);
         }
     }
 
@@ -511,7 +583,8 @@ public final class DirectoryCaptureSink implements RunCaptureSink {
         long total = 0;
         try (DirectoryStream<Path> files = Files.newDirectoryStream(capture)) {
             for (Path file : files) {
-                BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                BasicFileAttributes attributes =
+                        Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                 if (attributes.isRegularFile()) {
                     total += attributes.size();
                 }

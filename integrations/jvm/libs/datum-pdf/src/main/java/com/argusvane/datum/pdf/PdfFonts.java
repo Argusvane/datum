@@ -62,8 +62,7 @@ public final class PdfFonts {
     }
 
     /** One face: the resource's id, family, weight, style, file and script coverage. */
-    record Face(String id, String family, int weight, String style, String file, List<String> coverage) {
-    }
+    record Face(String id, String family, int weight, String style, String file, List<String> coverage) {}
 
     /** The scripts DejaVu Sans covers. */
     private static final List<String> WIDE = List.of("Latn", "Grek", "Cyrl", "Arab", "Hebr");
@@ -72,12 +71,16 @@ public final class PdfFonts {
     private static final List<String> NARROW = List.of("Latn", "Grek", "Cyrl");
 
     static final Face SANS = new Face("dejavu-sans", "sans-serif", 400, "normal", "DejaVuSans.ttf", WIDE);
-    static final Face SANS_BOLD = new Face("dejavu-sans-bold", "sans-serif", 700, "normal", "DejaVuSans-Bold.ttf", WIDE);
-    static final Face SANS_OBLIQUE = new Face("dejavu-sans-oblique", "sans-serif", 400, "italic", "DejaVuSans-Oblique.ttf", NARROW);
+    static final Face SANS_BOLD =
+            new Face("dejavu-sans-bold", "sans-serif", 700, "normal", "DejaVuSans-Bold.ttf", WIDE);
+    static final Face SANS_OBLIQUE =
+            new Face("dejavu-sans-oblique", "sans-serif", 400, "italic", "DejaVuSans-Oblique.ttf", NARROW);
     static final Face SERIF = new Face("dejavu-serif", "serif", 400, "normal", "DejaVuSerif.ttf", NARROW);
-    static final Face SERIF_BOLD = new Face("dejavu-serif-bold", "serif", 700, "normal", "DejaVuSerif-Bold.ttf", NARROW);
+    static final Face SERIF_BOLD =
+            new Face("dejavu-serif-bold", "serif", 700, "normal", "DejaVuSerif-Bold.ttf", NARROW);
     static final Face MONO = new Face("dejavu-mono", "monospace", 400, "normal", "DejaVuSansMono.ttf", NARROW);
-    static final Face MONO_BOLD = new Face("dejavu-mono-bold", "monospace", 700, "normal", "DejaVuSansMono-Bold.ttf", NARROW);
+    static final Face MONO_BOLD =
+            new Face("dejavu-mono-bold", "monospace", 700, "normal", "DejaVuSansMono-Bold.ttf", NARROW);
 
     /** The faces of each pack, in the order the request lists them. */
     static List<Face> faces(Pack pack) {
@@ -110,8 +113,10 @@ public final class PdfFonts {
             }
         }
         if (!missing.isEmpty()) {
-            LOG.warn("Datum PDF: datum-programs lacks the font file(s) {}; text in those faces falls back to the standard PDF fonts "
-                + "(Western European only). Rebuild the program assets (npm run jvm:assets).", missing);
+            LOG.warn(
+                    "Datum PDF: datum-programs lacks the font file(s) {}; text in those faces falls back to the standard PDF fonts "
+                            + "(Western European only). Rebuild the program assets (npm run jvm:assets).",
+                    missing);
         }
     }
 

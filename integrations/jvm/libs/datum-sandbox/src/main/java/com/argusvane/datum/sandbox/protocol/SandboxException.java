@@ -122,10 +122,22 @@ public class SandboxException extends DatumException {
      * @param programCode the program's own error code for {@link Reason#REFUSED}, or null
      * @param programMessage the program's own error message for {@link Reason#REFUSED}; for the log only
      */
-    public SandboxException(Reason reason, String message, String stderr, boolean guestStopped, @Nullable String typedCode,
-                            @Nullable String programCode, @Nullable String programMessage, @Nullable Throwable cause) {
-        super(typedCode != null ? typedCode : Objects.requireNonNull(reason, "reason").code(),
-            typedCode != null ? 422 : reason.httpStatus(), message, cause);
+    public SandboxException(
+            Reason reason,
+            String message,
+            String stderr,
+            boolean guestStopped,
+            @Nullable String typedCode,
+            @Nullable String programCode,
+            @Nullable String programMessage,
+            @Nullable Throwable cause) {
+        super(
+                typedCode != null
+                        ? typedCode
+                        : Objects.requireNonNull(reason, "reason").code(),
+                typedCode != null ? 422 : reason.httpStatus(),
+                message,
+                cause);
         this.reason = reason;
         this.stderr = clip(stderr == null ? "" : stderr);
         this.guestStopped = guestStopped;
@@ -140,9 +152,15 @@ public class SandboxException extends DatumException {
      * being unavailable.
      */
     public static SandboxException checkTooCostly(SandboxException budget) {
-        return new SandboxException(budget.reason(),
-            "The definition is too large or too complex to check within the time or memory the sandbox allows.",
-            budget.stderr(), true, "definition.tooCostly", null, null, budget);
+        return new SandboxException(
+                budget.reason(),
+                "The definition is too large or too complex to check within the time or memory the sandbox allows.",
+                budget.stderr(),
+                true,
+                "definition.tooCostly",
+                null,
+                null,
+                budget);
     }
 
     /** The reason, lower case, as the observation's {@code outcome} word ({@code busy}, {@code budget}, ...). */

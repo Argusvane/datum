@@ -6,12 +6,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.argusvane.datum.core.ProgramUnavailableException;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
+import com.argusvane.datum.sandbox.tck.RuntimeTckAssets;
+import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.wasi.EngineInfo;
 import com.argusvane.datum.sandbox.wasi.GuestRuntimeProvider;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.wasi.Termination;
-import com.argusvane.datum.sandbox.tck.RuntimeTckAssets;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,9 @@ class BytecodeFallbackTest {
 
     @Test
     void noNativeCodeRunsAsBytecodeAndSaysSo() {
-        assumeTrue("riscv64".equals(System.getProperty("endive.redline.os.arch")), "only in the bytecode-fallback execution");
+        assumeTrue(
+                "riscv64".equals(System.getProperty("endive.redline.os.arch")),
+                "only in the bytecode-fallback execution");
         assertThat(Qjs.loadNativeCode()).isNull();
         ProviderSelector.Selection selection = ProviderSelector.select();
         assertThat(selection.runner()).isEqualTo(Runner.BYTECODE);
@@ -35,21 +37,40 @@ class BytecodeFallbackTest {
             assertThat(runtime.info().isNative()).isFalse();
             // What health, info and the ready event see: the bytecode mode, no PDF, and why.
             assertThat(runtime.engineInfo().mode()).isEqualTo(EngineInfo.BYTECODE);
-            assertThat(runtime.engineInfo().isBytecode()).as("bytecode, so the lifecycle runs no PDF program here").isTrue();
-            assertThat(runtime.engineInfo().notes()).contains("JVM bytecode").contains("riscv64").contains("datum-sandbox-endive-jffi");
+            assertThat(runtime.engineInfo().isBytecode())
+                    .as("bytecode, so the lifecycle runs no PDF program here")
+                    .isTrue();
+            assertThat(runtime.engineInfo().notes())
+                    .contains("JVM bytecode")
+                    .contains("riscv64")
+                    .contains("datum-sandbox-endive-jffi");
             GuestRuntimeProvider.Availability availability = new EndiveRuntimeProvider().availability();
-            assertThat(availability.isAvailable()).as("the bytecode fallback is available, slower").isTrue();
-            assertThat(((GuestRuntimeProvider.Available) availability).notes()).contains("bytecode").contains("PDF program is unavailable");
-            RunOutput output = runtime.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), "print(6 * 7);\n", List.of("qjs", "--std", "/app/run.js"),
-                new byte[0], new Budget(30, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
+            assertThat(availability.isAvailable())
+                    .as("the bytecode fallback is available, slower")
+                    .isTrue();
+            assertThat(((GuestRuntimeProvider.Available) availability).notes())
+                    .contains("bytecode")
+                    .contains("PDF program is unavailable");
+            RunOutput output = runtime.run(ProgramRunner.guestRun(
+                    RuntimeTckAssets.sandboxProgram(),
+                    "print(6 * 7);\n",
+                    List.of("qjs", "--std", "/app/run.js"),
+                    new byte[0],
+                    new Budget(30, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
             assertThat(output.termination()).isEqualTo(Termination.EXITED);
             assertThat(output.exitCode()).isZero();
             assertThat(new String(output.stdout(), StandardCharsets.UTF_8)).isEqualTo("42\n");
             // The PDF path is unavailable on bytecode: a typed 503 before any run.
             // The refusal is the protocol's (ProgramRunner.on), from the engine's mode: Endive itself runs no program.
-            assertThatThrownBy(() -> ProgramRunner.on(runtime).run(RuntimeTckAssets.pdfProgram(), "print(1);", List.of("qjs", "--std", "/app/run.js"),
-                new byte[0], new Budget(30, 256L << 20, 256L << 20, Budget.STDERR_LIMIT)))
-                .isInstanceOf(ProgramUnavailableException.class).hasMessageContaining("native");
+            assertThatThrownBy(() -> ProgramRunner.on(runtime)
+                            .run(
+                                    RuntimeTckAssets.pdfProgram(),
+                                    "print(1);",
+                                    List.of("qjs", "--std", "/app/run.js"),
+                                    new byte[0],
+                                    new Budget(30, 256L << 20, 256L << 20, Budget.STDERR_LIMIT)))
+                    .isInstanceOf(ProgramUnavailableException.class)
+                    .hasMessageContaining("native");
         }
     }
 
@@ -61,17 +82,28 @@ class BytecodeFallbackTest {
      */
     @Test
     void theJvmOutOfHeapIsTheHostsStopNotTheGuests() {
-        assumeTrue("riscv64".equals(System.getProperty("endive.redline.os.arch")), "only in the bytecode-fallback execution");
+        assumeTrue(
+                "riscv64".equals(System.getProperty("endive.redline.os.arch")),
+                "only in the bytecode-fallback execution");
         assumeTrue(Runtime.getRuntime().maxMemory() <= (512L << 20), "only with the execution's small heap");
         try (EndiveGuestRuntime runtime = new EndiveGuestRuntime()) {
-            RunOutput output = runtime.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(),
-                "print('@@started@@'); var a = []; for (;;) { a.push(new ArrayBuffer(1 << 20)); }",
-                List.of("qjs", "--std", "/app/run.js"), new byte[0], new Budget(120, 2L << 30, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
-            assertThat(output.termination()).as(String.valueOf(output.trapMessage())).isEqualTo(Termination.INTERRUPTED);
+            RunOutput output = runtime.run(ProgramRunner.guestRun(
+                    RuntimeTckAssets.sandboxProgram(),
+                    "print('@@started@@'); var a = []; for (;;) { a.push(new ArrayBuffer(1 << 20)); }",
+                    List.of("qjs", "--std", "/app/run.js"),
+                    new byte[0],
+                    new Budget(120, 2L << 30, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
+            assertThat(output.termination())
+                    .as(String.valueOf(output.trapMessage()))
+                    .isEqualTo(Termination.INTERRUPTED);
             assertThat(output.trapMessage()).contains("heap");
             assertThat(new String(output.stdout(), StandardCharsets.UTF_8)).isEqualTo("@@started@@\n");
-            RunOutput next = runtime.run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), "print(1);", List.of("qjs", "--std", "/app/run.js"),
-                new byte[0], new Budget(30, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
+            RunOutput next = runtime.run(ProgramRunner.guestRun(
+                    RuntimeTckAssets.sandboxProgram(),
+                    "print(1);",
+                    List.of("qjs", "--std", "/app/run.js"),
+                    new byte[0],
+                    new Budget(30, 32L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT)));
             assertThat(next.exitCode()).as("the next run answers").isZero();
         }
     }

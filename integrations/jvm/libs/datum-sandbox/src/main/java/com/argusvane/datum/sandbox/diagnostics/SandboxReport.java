@@ -29,13 +29,15 @@ import org.jspecify.annotations.Nullable;
  * @param trace where the run trace goes
  * @param capture where failed runs are kept
  */
-public record SandboxReport(SettingsReport settings, EngineInfo engine, List<ProgramLine> programs, Trace trace, Capture capture) {
+public record SandboxReport(
+        SettingsReport settings, EngineInfo engine, List<ProgramLine> programs, Trace trace, Capture capture) {
 
     /** The logger of the startup block. */
     public static final String LOGGER = "datum.sandbox.settings";
 
     /** The keys whose value may be a location on this host, kept off a read. */
-    static final Set<String> LOCAL_KEYS = Set.of(DirectoryCaptureSink.PROPERTY, "datum.runtime.programs.sandbox", "datum.runtime.programs.pdf");
+    static final Set<String> LOCAL_KEYS =
+            Set.of(DirectoryCaptureSink.PROPERTY, "datum.runtime.programs.sandbox", "datum.runtime.programs.pdf");
 
     public SandboxReport {
         Objects.requireNonNull(settings, "settings");
@@ -54,7 +56,12 @@ public record SandboxReport(SettingsReport settings, EngineInfo engine, List<Pro
      * @param source where it was read from, or null
      * @param unavailable why it could not be read, or null
      */
-    public record ProgramLine(String program, @Nullable String sha256, @Nullable String abi, @Nullable String source, @Nullable String unavailable) {
+    public record ProgramLine(
+            String program,
+            @Nullable String sha256,
+            @Nullable String abi,
+            @Nullable String source,
+            @Nullable String unavailable) {
 
         public ProgramLine {
             Objects.requireNonNull(program, "program");
@@ -83,8 +90,7 @@ public record SandboxReport(SettingsReport settings, EngineInfo engine, List<Pro
      * @param maxBytes the most bytes kept
      * @param queueBytes the most bytes waiting to be written
      */
-    public record Capture(boolean enabled, @Nullable String to, int maxRuns, long maxBytes, long queueBytes) {
-    }
+    public record Capture(boolean enabled, @Nullable String to, int maxRuns, long maxBytes, long queueBytes) {}
 
     /** The startup block: the settings, then the engine, the programs, the trace and the capture, one indented line each. */
     @Override
@@ -93,15 +99,22 @@ public record SandboxReport(SettingsReport settings, EngineInfo engine, List<Pro
         for (SettingsReport.Entry entry : settings.entries()) {
             text.append("\n  ").append(scrub(entry.toString()));
         }
-        text.append("\n  engine: ").append(scrub(engine.id())).append(' ').append(scrub(engine.version())).append(" (")
-            .append(scrub(engine.mode())).append(')');
+        text.append("\n  engine: ")
+                .append(scrub(engine.id()))
+                .append(' ')
+                .append(scrub(engine.version()))
+                .append(" (")
+                .append(scrub(engine.mode()))
+                .append(')');
         if (!engine.notes().isEmpty()) {
             text.append(": ").append(scrub(engine.notes()));
         }
         for (ProgramLine program : programs) {
             text.append("\n  program ").append(program.program()).append(": ");
             if (program.unavailable() != null) {
-                text.append("unavailable (").append(scrub(program.unavailable())).append(')');
+                text.append("unavailable (")
+                        .append(scrub(program.unavailable()))
+                        .append(')');
             } else {
                 text.append("sha256 ").append(program.sha256()).append(", ABI ").append(program.abi());
                 if (program.source() != null) {
@@ -115,8 +128,15 @@ public record SandboxReport(SettingsReport settings, EngineInfo engine, List<Pro
         }
         text.append("\n  capture: ");
         if (capture.enabled()) {
-            text.append("on, into ").append(capture.to() == null ? "-" : scrub(capture.to())).append(" (at most ").append(capture.maxRuns()).append(" runs and ")
-                .append(capture.maxBytes()).append(" bytes; ").append(capture.queueBytes()).append(" bytes may wait to be written)");
+            text.append("on, into ")
+                    .append(capture.to() == null ? "-" : scrub(capture.to()))
+                    .append(" (at most ")
+                    .append(capture.maxRuns())
+                    .append(" runs and ")
+                    .append(capture.maxBytes())
+                    .append(" bytes; ")
+                    .append(capture.queueBytes())
+                    .append(" bytes may wait to be written)");
         } else {
             text.append("off");
         }
@@ -137,7 +157,8 @@ public record SandboxReport(SettingsReport settings, EngineInfo engine, List<Pro
         Map<String, Object> entries = new LinkedHashMap<>();
         for (SettingsReport.Entry entry : settings.entries()) {
             Map<String, Object> one = new LinkedHashMap<>();
-            boolean hidden = read && LOCAL_KEYS.contains(entry.key()) && entry.source() != SettingsReport.Source.DEFAULT;
+            boolean hidden =
+                    read && LOCAL_KEYS.contains(entry.key()) && entry.source() != SettingsReport.Source.DEFAULT;
             one.put("value", hidden ? "(not shown)" : plain(entry.value()));
             if (hidden) {
                 one.put("shown", false);

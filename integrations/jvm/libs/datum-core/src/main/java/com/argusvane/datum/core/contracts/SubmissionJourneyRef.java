@@ -15,9 +15,7 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SubmissionJourneyRef(
-    String id,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String id, @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SubmissionJourneyRef {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

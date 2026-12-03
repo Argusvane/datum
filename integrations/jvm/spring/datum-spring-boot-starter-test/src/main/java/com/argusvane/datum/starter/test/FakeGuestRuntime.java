@@ -47,13 +47,15 @@ public final class FakeGuestRuntime implements GuestRuntime {
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
-    private static final String PROBE_OK = "{\"ok\":true,\"op\":\"inspect\",\"rules\":[],\"functionsUsed\":[],\"pluginsNeeded\":[],\"paths\":[]}";
-    private static final String PROBE_REFUSED = "{\"ok\":false,\"error\":{\"code\":\"abi_mismatch\",\"message\":\"old\"}}";
-    private static final String PDF_PROBE_OK = "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"1.0.0\",\"kernelVersion\":\"0.1.0\"}";
+    private static final String PROBE_OK =
+            "{\"ok\":true,\"op\":\"inspect\",\"rules\":[],\"functionsUsed\":[],\"pluginsNeeded\":[],\"paths\":[]}";
+    private static final String PROBE_REFUSED =
+            "{\"ok\":false,\"error\":{\"code\":\"abi_mismatch\",\"message\":\"old\"}}";
+    private static final String PDF_PROBE_OK =
+            "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"1.0.0\",\"kernelVersion\":\"0.1.0\"}";
 
     /** One inspect request the runtime received (probes excluded). */
-    public record Request(String op, ObjectNode body) {
-    }
+    public record Request(String op, ObjectNode body) {}
 
     private final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     private final List<ObjectNode> contexts = Collections.synchronizedList(new ArrayList<>());
@@ -69,10 +71,15 @@ public final class FakeGuestRuntime implements GuestRuntime {
 
     /** The kernel ops the fake always answers; reset() puts them back so a test's on() never leaks into the next. */
     private void installDefaultHandlers() {
-        handlers.put("public", body -> "{\"ok\":true,\"op\":\"public\",\"definition\":"
-            + StrictJson.encode(stripSecretRules(body.path("definition").deepCopy())) + "}");
-        handlers.put("check", body -> "{\"ok\":true,\"op\":\"check\",\"problems\":[],\"warnings\":[],\"policy\":\"fail\","
-            + "\"structure\":[],\"structureWarnings\":[],\"verdict\":\"ok\"}");
+        handlers.put(
+                "public",
+                body -> "{\"ok\":true,\"op\":\"public\",\"definition\":"
+                        + StrictJson.encode(
+                                stripSecretRules(body.path("definition").deepCopy())) + "}");
+        handlers.put(
+                "check",
+                body -> "{\"ok\":true,\"op\":\"check\",\"problems\":[],\"warnings\":[],\"policy\":\"fail\","
+                        + "\"structure\":[],\"structureWarnings\":[],\"verdict\":\"ok\"}");
     }
 
     /** Answers the inspect op's requests with the JSON text the function returns. */
@@ -128,14 +135,23 @@ public final class FakeGuestRuntime implements GuestRuntime {
     public EngineInfo engineInfo() {
         String mode = nativeProvider;
         boolean bytecode = EngineInfo.BYTECODE.equals(mode);
-        return new EngineInfo(FakeGuestRuntime.class.getName(), "test", mode,
-            bytecode ? "The fake runtime stands for an engine on its JVM bytecode fallback." : "The test starter's fake runtime.");
+        return new EngineInfo(
+                FakeGuestRuntime.class.getName(),
+                "test",
+                mode,
+                bytecode
+                        ? "The fake runtime stands for an engine on its JVM bytecode fallback."
+                        : "The test starter's fake runtime.");
     }
 
     /** A sandbox service over this runtime (a placeholder program, default budgets). */
     public SandboxService service() {
-        return SandboxService.create(ProgramRunner.on(this), Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8)),
-            new RunScript("/* freeze */"), ProgramLimits.defaults(), HostOptions.defaults());
+        return SandboxService.create(
+                ProgramRunner.on(this),
+                Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8)),
+                new RunScript("/* freeze */"),
+                ProgramLimits.defaults(),
+                HostOptions.defaults());
     }
 
     /** The inspect requests so far, in order. */
@@ -203,7 +219,7 @@ public final class FakeGuestRuntime implements GuestRuntime {
             answer = StrictJson.encode(outcome.apply(body));
         }
         String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n" + answer + "\n"
-            + Frame.marker(nonce, "end") + "\n";
+                + Frame.marker(nonce, "end") + "\n";
         return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);
     }
 

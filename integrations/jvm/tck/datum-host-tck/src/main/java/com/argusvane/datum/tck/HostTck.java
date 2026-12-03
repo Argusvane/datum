@@ -59,7 +59,8 @@ public final class HostTck {
         RUNS.put(Capability.SUBMISSIONS_TEST, SubmissionsDryRunRun.class);
         RUNS.put(Capability.FORMS, FormsRun.class);
         RUNS.put(Capability.ASSETS, AssetsRun.class);
-        // The order is the Node kit's (datum-host-check, packages/conformance-suite): the builder before pdf, tsa, passkeys.
+        // The order is the Node kit's (datum-host-check, packages/conformance-suite): the builder before pdf, tsa,
+        // passkeys.
         RUNS.put(Capability.BUILDER, BuilderRun.class);
         RUNS.put(Capability.PDF, PdfRun.class);
         RUNS.put(Capability.TSA, TsaRun.class);
@@ -73,8 +74,7 @@ public final class HostTck {
 
     private static volatile HostTarget current;
 
-    private HostTck() {
-    }
+    private HostTck() {}
 
     /** The target the run classes test: the one {@link #run} was given, else the system properties. */
     public static HostTarget target() {
@@ -120,7 +120,8 @@ public final class HostTck {
             } else if (name.startsWith(PREFIX + "person.header.")) {
                 person.put(name.substring((PREFIX + "person.header.").length()), properties.getProperty(name));
             } else if (name.startsWith(PREFIX + "other-person.header.")) {
-                otherPerson.put(name.substring((PREFIX + "other-person.header.").length()), properties.getProperty(name));
+                otherPerson.put(
+                        name.substring((PREFIX + "other-person.header.").length()), properties.getProperty(name));
             }
         }
         builder.decorator((request, method, who) -> {
@@ -158,12 +159,16 @@ public final class HostTck {
 
         /** Failed tests over every capability. */
         public long failed() {
-            return byCapability.values().stream().mapToLong(TestExecutionSummary::getTotalFailureCount).sum();
+            return byCapability.values().stream()
+                    .mapToLong(TestExecutionSummary::getTotalFailureCount)
+                    .sum();
         }
 
         /** Successful tests over every capability. */
         public long succeeded() {
-            return byCapability.values().stream().mapToLong(TestExecutionSummary::getTestsSucceededCount).sum();
+            return byCapability.values().stream()
+                    .mapToLong(TestExecutionSummary::getTestsSucceededCount)
+                    .sum();
         }
 
         /** The named capabilities none of whose tests succeeded (all aborted, or none found). */
@@ -207,22 +212,25 @@ public final class HostTck {
                     return;
                 }
                 LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request()
-                    .selectors(selectClass(run))
-                    .enableImplicitConfigurationParameters(false)
-                    .configurationParameter("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer$OrderAnnotation")
-                    .build();
+                        .selectors(selectClass(run))
+                        .enableImplicitConfigurationParameters(false)
+                        .configurationParameter(
+                                "junit.jupiter.testmethod.order.default",
+                                "org.junit.jupiter.api.MethodOrderer$OrderAnnotation")
+                        .build();
                 SummaryGeneratingListener listener = new SummaryGeneratingListener();
                 launcher.execute(request, listener);
                 TestExecutionSummary summary = listener.getSummary();
                 summaries.put(capability, summary);
                 out.println("== " + capability.key() + ": " + summary.getTestsSucceededCount() + " succeeded, "
-                    + summary.getTotalFailureCount() + " failed, " + summary.getTestsAbortedCount() + " aborted");
+                        + summary.getTotalFailureCount() + " failed, " + summary.getTestsAbortedCount() + " aborted");
                 summary.printFailuresTo(out, 25);
             });
             Outcome outcome = new Outcome(summaries);
             out.println("== total: " + outcome.succeeded() + " succeeded, " + outcome.failed() + " failed");
             for (Capability capability : outcome.unexercised()) {
-                out.println("== " + capability.key() + " asserted nothing: every test was aborted (see the keys its contract needs)");
+                out.println("== " + capability.key()
+                        + " asserted nothing: every test was aborted (see the keys its contract needs)");
             }
             out.flush();
             return outcome;
@@ -237,8 +245,12 @@ public final class HostTck {
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             if (arg.equals("--help") || arg.equals("-h")) {
-                System.out.println("HostTck datum.tck.base-url=<url> datum.tck.capabilities=<list> [datum.tck.<key>=<value> ...] [--config <file>]");
-                System.out.println("Capabilities: " + String.join(", ", RUNS.keySet().stream().map(Capability::key).toList()));
+                System.out.println(
+                        "HostTck datum.tck.base-url=<url> datum.tck.capabilities=<list> [datum.tck.<key>=<value> ...] [--config <file>]");
+                System.out.println("Capabilities: "
+                        + String.join(
+                                ", ",
+                                RUNS.keySet().stream().map(Capability::key).toList()));
                 return;
             } else if (arg.equals("--config") && i + 1 < args.length) {
                 try (InputStream in = Files.newInputStream(Path.of(args[++i]))) {

@@ -34,7 +34,8 @@ class VerdictMapperTest {
 
     @Test
     void statusTable() {
-        TABLE.forEach((code, status) -> assertThat(VerdictMapper.statusOf(code)).as(code).isEqualTo(status));
+        TABLE.forEach((code, status) ->
+                assertThat(VerdictMapper.statusOf(code)).as(code).isEqualTo(status));
         assertThat(VerdictMapper.statusOf("internal")).isEqualTo(500);
         // A run that gave no verdict is a 503 with its own code, never a 422 or a 500 (RUN_FAILED_CODES in types.ts).
         for (String failed : java.util.List.of("wasm.execution_error", "outcome_too_large", "definition.tooDeep")) {
@@ -51,7 +52,8 @@ class VerdictMapperTest {
         int start = source.indexOf("export function statusOf(");
         String body = source.substring(start, source.indexOf("\n}\n", start));
         Map<String, Integer> found = new LinkedHashMap<>();
-        Matcher m = Pattern.compile("((?:\\s*case \"[A-Za-z_.]+\":)+)\\s*return (\\d+);").matcher(body);
+        Matcher m = Pattern.compile("((?:\\s*case \"[A-Za-z_.]+\":)+)\\s*return (\\d+);")
+                .matcher(body);
         while (m.find()) {
             Matcher c = Pattern.compile("case \"([A-Za-z_.]+)\":").matcher(m.group(1));
             while (c.find()) {
@@ -63,23 +65,26 @@ class VerdictMapperTest {
         // The failed-run set that the switch answers 503 before it looks at a case.
         String types = Fixtures.repoText("packages/submissions/src/types.ts");
         if (types != null) {
-            Matcher set = Pattern.compile("RUN_FAILED_CODES[^=]*=\\s*new Set\\(\\[([^\\]]*)\\]\\)").matcher(types);
+            Matcher set = Pattern.compile("RUN_FAILED_CODES[^=]*=\\s*new Set\\(\\[([^\\]]*)\\]\\)")
+                    .matcher(types);
             assertThat(set.find()).as("RUN_FAILED_CODES in types.ts").isTrue();
-            assertThat(set.group(1).replace("\"", "").replace(" ", "").split(",")).containsExactlyInAnyOrder("wasm.execution_error",
-                "outcome_too_large", "definition.tooDeep");
+            assertThat(set.group(1).replace("\"", "").replace(" ", "").split(","))
+                    .containsExactlyInAnyOrder("wasm.execution_error", "outcome_too_large", "definition.tooDeep");
         }
     }
 
     @Test
     void errorsBodyHasCodesAndFieldsNeverText() throws Exception {
         List<ValidationError> errors = List.of(
-            new ValidationError("required", "name", null, null, null, null, null, null),
-            new ValidationError("form.custom", null, null, null, null, "error", null, null));
-        assertThat(VerdictMapper.errorsBody(errors).errors()).containsExactly(new FieldError("name", "required"), new FieldError(null, "form.custom"));
+                new ValidationError("required", "name", null, null, null, null, null, null),
+                new ValidationError("form.custom", null, null, null, null, "error", null, null));
+        assertThat(VerdictMapper.errorsBody(errors).errors())
+                .containsExactly(new FieldError("name", "required"), new FieldError(null, "form.custom"));
         assertThat(StrictJson.mapper().writeValueAsString(VerdictMapper.errorsBody(errors)))
-            .isEqualTo("{\"errors\":[{\"field\":\"name\",\"code\":\"required\"},{\"code\":\"form.custom\"}]}");
-        var raw = StrictJson.decode("[{\"code\":\"required\",\"componentId\":\"name\",\"message\":\"secret text\",\"parameters\":{\"x\":1}},{\"code\":\"x\"}]");
+                .isEqualTo("{\"errors\":[{\"field\":\"name\",\"code\":\"required\"},{\"code\":\"form.custom\"}]}");
+        var raw = StrictJson.decode(
+                "[{\"code\":\"required\",\"componentId\":\"name\",\"message\":\"secret text\",\"parameters\":{\"x\":1}},{\"code\":\"x\"}]");
         assertThat(StrictJson.mapper().writeValueAsString(VerdictMapper.errorsBody(raw)))
-            .isEqualTo("{\"errors\":[{\"field\":\"name\",\"code\":\"required\"},{\"code\":\"x\"}]}");
+                .isEqualTo("{\"errors\":[{\"field\":\"name\",\"code\":\"required\"},{\"code\":\"x\"}]}");
     }
 }

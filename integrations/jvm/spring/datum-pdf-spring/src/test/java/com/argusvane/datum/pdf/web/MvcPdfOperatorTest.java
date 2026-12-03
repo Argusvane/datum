@@ -6,9 +6,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Another API base path, with sign and the certificate switched off: those routes are simply absent. */
-@SpringBootTest(classes = PdfWebTestApp.class, properties = {"spring.main.web-application-type=servlet", "datum.web.api.path=/ops/api",
-    "datum.web.api.endpoints.pdf=true", "datum.web.api.endpoints.fill=true", "datum.web.api.endpoints.verify=true", 
-    "datum.web.api.endpoints.sign=false", "datum.web.api.endpoints.certificate=false"})
+@SpringBootTest(
+        classes = PdfWebTestApp.class,
+        properties = {
+            "spring.main.web-application-type=servlet",
+            "datum.web.api.path=/ops/api",
+            "datum.web.api.endpoints.pdf=true",
+            "datum.web.api.endpoints.fill=true",
+            "datum.web.api.endpoints.verify=true",
+            "datum.web.api.endpoints.sign=false",
+            "datum.web.api.endpoints.certificate=false"
+        })
 @AutoConfigureMockMvc
 class MvcPdfOperatorTest extends PdfWebContract {
 

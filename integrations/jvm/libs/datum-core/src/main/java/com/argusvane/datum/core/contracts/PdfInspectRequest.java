@@ -15,11 +15,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfInspectRequest(
-    String abi,
-    PdfTemplateBytes template,
-    String attachments,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        PdfTemplateBytes template,
+        String attachments,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfRequest {
 
     public PdfInspectRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

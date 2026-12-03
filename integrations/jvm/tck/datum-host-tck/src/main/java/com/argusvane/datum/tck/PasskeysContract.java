@@ -26,7 +26,13 @@ public interface PasskeysContract extends HostContract {
     }
 
     private Reply post(String rest, String json, HostTarget.Who who) {
-        return http().send("POST", path(rest), "application/json", json.getBytes(StandardCharsets.UTF_8), who, Map.of("Accept", "application/json"));
+        return http().send(
+                        "POST",
+                        path(rest),
+                        "application/json",
+                        json.getBytes(StandardCharsets.UTF_8),
+                        who,
+                        Map.of("Accept", "application/json"));
     }
 
     private String form() {
@@ -41,7 +47,13 @@ public interface PasskeysContract extends HostContract {
     @Test
     @Order(1601)
     default void aPageReadsTheSigningBlockAndAVisitorHasNoPasskeys() {
-        Reply page = http().send("GET", path("/passkeys?form=" + form()), null, null, HostTarget.Who.VISITOR, Map.of("Accept", "application/json"));
+        Reply page = http().send(
+                        "GET",
+                        path("/passkeys?form=" + form()),
+                        null,
+                        null,
+                        HostTarget.Who.VISITOR,
+                        Map.of("Accept", "application/json"));
         assertThat(page.status()).as(page.toString()).isEqualTo(200);
         JsonNode body = page.json();
         assertThat(body.path("passkeys").isArray()).as(body.toString()).isTrue();
@@ -55,7 +67,10 @@ public interface PasskeysContract extends HostContract {
     @Test
     @Order(1602)
     default void aVisitorMayAskForAChallengeOnlyWhereSigningNeedsNoSignIn() {
-        JsonNode signing = http().send("GET", path("/passkeys?form=" + form()), null, null, HostTarget.Who.VISITOR, Map.of()).json().path("signing");
+        JsonNode signing = http().send(
+                        "GET", path("/passkeys?form=" + form()), null, null, HostTarget.Who.VISITOR, Map.of())
+                .json()
+                .path("signing");
         Reply anonymous = post("/challenge", challengeBody(), HostTarget.Who.VISITOR);
         if (signing.path("signIn").asBoolean()) {
             assertThat(anonymous.status()).as(anonymous.toString()).isEqualTo(403);
@@ -63,8 +78,13 @@ public interface PasskeysContract extends HostContract {
         } else {
             assertThat(anonymous.status()).as(anonymous.toString()).isEqualTo(200);
         }
-        Reply wrongType = http().send("POST", path("/challenge"), "text/plain", challengeBody().getBytes(StandardCharsets.UTF_8),
-            HostTarget.Who.PERSON, Map.of());
+        Reply wrongType = http().send(
+                        "POST",
+                        path("/challenge"),
+                        "text/plain",
+                        challengeBody().getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of());
         assertThat(wrongType.status()).as(wrongType.toString()).isEqualTo(415);
     }
 
@@ -75,13 +95,18 @@ public interface PasskeysContract extends HostContract {
         assertThat(challenge.status()).as(challenge.toString()).isEqualTo(200);
         JsonNode options = challenge.json();
         for (String member : new String[] {"challenge", "token", "expires"}) {
-            assertThat(options.path(member).asString()).as(member + " in " + options).isNotBlank();
+            assertThat(options.path(member).asString())
+                    .as(member + " in " + options)
+                    .isNotBlank();
         }
         assertThat(options.path("rp").path("id").asString()).isNotBlank();
         assertThat(options.path("user").path("id").asString()).isNotBlank();
         assertThat(options.path("pubKeyCredParams")).isNotEmpty();
 
-        Reply unreadable = post("/register", "{\"form\":\"" + form() + "\",\"context\":\"submit\",\"token\":\"x\"}", HostTarget.Who.PERSON);
+        Reply unreadable = post(
+                "/register",
+                "{\"form\":\"" + form() + "\",\"context\":\"submit\",\"token\":\"x\"}",
+                HostTarget.Who.PERSON);
         assertThat(unreadable.status()).as(unreadable.toString()).isEqualTo(400);
         assertThat(unreadable.code()).isEqualTo("passkey.bad_request");
 
@@ -108,11 +133,22 @@ public interface PasskeysContract extends HostContract {
     @Test
     @Order(1604)
     default void aPersonsListIsTheirsAndAnotherPersonsPasskeyIsNotFound() {
-        Reply mine = http().send("GET", path("/passkeys"), null, null, HostTarget.Who.PERSON, Map.of("Accept", "application/json"));
+        Reply mine = http().send(
+                        "GET",
+                        path("/passkeys"),
+                        null,
+                        null,
+                        HostTarget.Who.PERSON,
+                        Map.of("Accept", "application/json"));
         assertThat(mine.status()).as(mine.toString()).isEqualTo(200);
         assertThat(mine.json().path("passkeys").isArray()).isTrue();
-        Reply notTheirs = http().send("DELETE", path("/passkeys/AAAAAAAAAAAAAAAAAAAAAA"), null, null, HostTarget.Who.OTHER_PERSON,
-            Map.of("Accept", "application/json"));
+        Reply notTheirs = http().send(
+                        "DELETE",
+                        path("/passkeys/AAAAAAAAAAAAAAAAAAAAAA"),
+                        null,
+                        null,
+                        HostTarget.Who.OTHER_PERSON,
+                        Map.of("Accept", "application/json"));
         assertThat(notTheirs.status()).as(notTheirs.toString()).isEqualTo(404);
     }
 }

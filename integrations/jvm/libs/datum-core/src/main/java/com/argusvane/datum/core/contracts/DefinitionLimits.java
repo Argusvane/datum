@@ -15,18 +15,17 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record DefinitionLimits(
-    Integer depth,
-    Integer components,
-    Integer optionsPerComponent,
-    Integer optionsTotal,
-    Integer locales,
-    Integer journeys,
-    Integer pages,
-    Integer routesPerPage,
-    Integer pdfLayouts,
-    Integer problems,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Integer depth,
+        Integer components,
+        Integer optionsPerComponent,
+        Integer optionsTotal,
+        Integer locales,
+        Integer journeys,
+        Integer pages,
+        Integer routesPerPage,
+        Integer pdfLayouts,
+        Integer problems,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public DefinitionLimits {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

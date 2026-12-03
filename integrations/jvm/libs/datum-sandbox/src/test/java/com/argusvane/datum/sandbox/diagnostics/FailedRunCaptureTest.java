@@ -46,27 +46,31 @@ class FailedRunCaptureTest {
     }
 
     private FailedRunCapture capture(RunCaptureSink sink, int maxRuns, long maxBytes, long queueBytes) {
-        capture = new FailedRunCapture(new CaptureSettings(true, null, maxRuns, maxBytes, queueBytes), sink, warnings::add, now::get);
+        capture = new FailedRunCapture(
+                new CaptureSettings(true, null, maxRuns, maxBytes, queueBytes), sink, warnings::add, now::get);
         return capture;
     }
 
     private DirectoryCaptureSink directory() throws IOException {
         Path directory = temp.resolve("captures");
-        Files.createDirectory(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        Files.createDirectory(
+                directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         return new DirectoryCaptureSink(directory);
     }
 
     private static Set<String> captures(Path directory) throws IOException {
         try (Stream<Path> entries = Files.list(directory)) {
-            return entries.map(path -> path.getFileName().toString()).filter(name -> RunCapture.ID.matcher(name).matches())
-                .collect(Collectors.toSet());
+            return entries.map(path -> path.getFileName().toString())
+                    .filter(name -> RunCapture.ID.matcher(name).matches())
+                    .collect(Collectors.toSet());
         }
     }
 
     /** Waits until the queue is written (or the test's patience ends). */
     private static void drained(FailedRunCapture capture, long written) throws InterruptedException {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while ((capture.counts().written() + capture.counts().failed() < written || capture.pendingBytes() > 0) && System.nanoTime() < until) {
+        while ((capture.counts().written() + capture.counts().failed() < written || capture.pendingBytes() > 0)
+                && System.nanoTime() < until) {
             Thread.sleep(5);
         }
     }
@@ -151,8 +155,15 @@ class FailedRunCaptureTest {
     void theStartWarnsOnceThatCapturesHoldPersonalDataInClearTextNamingTheDirectory() throws IOException {
         DirectoryCaptureSink sink = directory();
         capture(sink, 20, 1 << 20, 1 << 20).start();
-        assertThat(warnings).singleElement().asString().contains(sink.directory().toString()).contains("submitted answers")
-            .contains("form definition").contains("personal data").contains("clear text").contains("datum.runtime.diagnostics.capture.enabled");
+        assertThat(warnings)
+                .singleElement()
+                .asString()
+                .contains(sink.directory().toString())
+                .contains("submitted answers")
+                .contains("form definition")
+                .contains("personal data")
+                .contains("clear text")
+                .contains("datum.runtime.diagnostics.capture.enabled");
         capture.start();
         assertThat(warnings).as("starting again warns no more").hasSize(1);
     }
@@ -160,17 +171,23 @@ class FailedRunCaptureTest {
     @Test
     void aRefusedDirectoryStopsTheStartAndStartsNoWriter() throws IOException {
         Path loose = temp.resolve("loose");
-        Files.createDirectory(loose, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")));
+        Files.createDirectory(
+                loose, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")));
         long writers = writerThreads();
-        assertThatThrownBy(() -> capture(new DirectoryCaptureSink(loose), 20, 1 << 20, 1 << 20).start())
-            .isInstanceOf(DatumConfigurationException.class);
+        assertThatThrownBy(() -> capture(new DirectoryCaptureSink(loose), 20, 1 << 20, 1 << 20)
+                        .start())
+                .isInstanceOf(DatumConfigurationException.class);
         assertThat(writerThreads()).isEqualTo(writers);
         assertThat(warnings).isEmpty();
-        assertThat(capture.offer(Captures.of(Captures.id(1), 1))).as("nothing is taken").isFalse();
+        assertThat(capture.offer(Captures.of(Captures.id(1), 1)))
+                .as("nothing is taken")
+                .isFalse();
     }
 
     private static long writerThreads() {
-        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && t.getName().startsWith("datum-sandbox-capture-")).count();
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(t -> t.isAlive() && t.getName().startsWith("datum-sandbox-capture-"))
+                .count();
     }
 
     // ---------------------------------------------------------------------------------------------- eviction
@@ -200,7 +217,8 @@ class FailedRunCaptureTest {
         drained(first, 1);
         first.stop(Duration.ofSeconds(5));
 
-        // Each capture is a little over 4000 bytes (meta.json, stdin, stderr, run.js): two fit under 10000, three do not.
+        // Each capture is a little over 4000 bytes (meta.json, stdin, stderr, run.js): two fit under 10000, three do
+        // not.
         FailedRunCapture second = capture(sink, 100, 10_000, 1 << 30);
         second.start();
         assertThat(second.counts().stored()).isEqualTo(1);
@@ -265,8 +283,13 @@ class FailedRunCaptureTest {
         assertThat(tookMillis).as("offers never wait for the held sink").isLessThan(2_000);
         assertThat(capture.counts().dropped()).isEqualTo(48);
         assertThat(capture.pendingBytes()).isLessThanOrEqualTo(50_000);
-        assertThat(warnings).as("one WARN a minute at most, at the first drop").singleElement().asString().contains("queue is full").contains("1 dropped")
-            .doesNotContain("Ada");
+        assertThat(warnings)
+                .as("one WARN a minute at most, at the first drop")
+                .singleElement()
+                .asString()
+                .contains("queue is full")
+                .contains("1 dropped")
+                .doesNotContain("Ada");
 
         now.addAndGet(FailedRunCapture.WARN_EVERY.toNanos());
         capture.offer(Captures.of(Captures.id(60), 20_000));
@@ -285,11 +308,18 @@ class FailedRunCaptureTest {
         capture(sink, 20, 1 << 30, 1 << 30).start();
         warnings.clear();
         String id = Captures.id(1);
-        assertThat(capture.offer(Captures.of(id, 10))).as("the run sees a queued capture; the write fails later").isTrue();
+        assertThat(capture.offer(Captures.of(id, 10)))
+                .as("the run sees a queued capture; the write fails later")
+                .isTrue();
         drained(capture, 1);
         assertThat(capture.counts().failed()).isEqualTo(1);
-        assertThat(warnings).singleElement().asString().contains(id).contains("java.io.IOException").doesNotContain("/secret/path")
-            .contains("answer is unchanged");
+        assertThat(warnings)
+                .singleElement()
+                .asString()
+                .contains(id)
+                .contains("java.io.IOException")
+                .doesNotContain("/secret/path")
+                .contains("answer is unchanged");
         sink.failure = null;
         capture.offer(Captures.of(Captures.id(2), 10));
         drained(capture, 2);
@@ -313,7 +343,9 @@ class FailedRunCaptureTest {
         assertThat(captures(sink.directory())).isEqualTo(ids);
         assertThat(capture.counts().dropped()).isZero();
         assertThat(writerThreads()).isEqualTo(writers);
-        assertThat(capture.offer(Captures.of(Captures.id(99), 1))).as("a stopped capture takes nothing").isFalse();
+        assertThat(capture.offer(Captures.of(Captures.id(99), 1)))
+                .as("a stopped capture takes nothing")
+                .isFalse();
     }
 
     @Test
@@ -330,13 +362,16 @@ class FailedRunCaptureTest {
         capture.stop(Duration.ofMillis(200));
         assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).isLessThan(3_000);
         assertThat(capture.counts().dropped()).isEqualTo(4);
-        assertThat(capture.counts().failed()).as("the write the stop interrupted").isEqualTo(1);
+        assertThat(capture.counts().failed())
+                .as("the write the stop interrupted")
+                .isEqualTo(1);
         assertThat(capture.pendingBytes()).isZero();
         assertThat(warnings).anySatisfy(w -> assertThat(w).contains("4 failed-run capture(s) were still waiting"));
         assertThat(writerThreads()).isEqualTo(writers);
     }
 
-    // ---------------------------------------------------------------------------------------------- failure containment and scrubbing
+    // ---------------------------------------------------------------------------------------------- failure
+    // containment and scrubbing
 
     private static void eventually(java.util.function.BooleanSupplier condition) throws InterruptedException {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
@@ -356,9 +391,15 @@ class FailedRunCaptureTest {
         capture.offer(Captures.of(Captures.id(1), 10));
         drained(capture, 1);
         assertThat(capture.counts().failed()).isEqualTo(1);
-        assertThat(warnings).singleElement().asString().contains("java.lang.AssertionError").doesNotContain("a sink bug");
+        assertThat(warnings)
+                .singleElement()
+                .asString()
+                .contains("java.lang.AssertionError")
+                .doesNotContain("a sink bug");
         for (int i = 2; i < 12; i++) {
-            assertThat(capture.offer(Captures.of(Captures.id(i), 10))).as("queued, not a full queue").isTrue();
+            assertThat(capture.offer(Captures.of(Captures.id(i), 10)))
+                    .as("queued, not a full queue")
+                    .isTrue();
         }
         drained(capture, 11);
         assertThat(capture.counts()).isEqualTo(new FailedRunCapture.Counts(0, 1, 10, 10));
@@ -381,13 +422,19 @@ class FailedRunCaptureTest {
         swallowing.offer(Captures.of(Captures.id(1), 10));
         assertThat(sink.entered.await(5, TimeUnit.SECONDS)).isTrue();
         swallowing.stop(Duration.ofMillis(200));
-        assertThat(writerThreads()).as("the swallowing writer is still in its write").isEqualTo(writers + 1);
-        assertThatThrownBy(swallowing::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("still finishing a write");
+        assertThat(writerThreads())
+                .as("the swallowing writer is still in its write")
+                .isEqualTo(writers + 1);
+        assertThatThrownBy(swallowing::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("still finishing a write");
 
         sink.gate.countDown();
         sink.gate = null;
         eventually(() -> writerThreads() == writers);
-        assertThat(sink.held).as("it finished the write it was in, and took nothing more").hasSize(1);
+        assertThat(sink.held)
+                .as("it finished the write it was in, and took nothing more")
+                .hasSize(1);
         sink.writers.clear();
         swallowing.start();
         for (int i = 2; i < 22; i++) {
@@ -444,11 +491,14 @@ class FailedRunCaptureTest {
         drained(capture, 4);
         assertThat(sink.held.keySet()).as("the next write takes a").containsExactlyInAnyOrder(c, d);
 
-        sink.removeFailure = new RunCaptureSink.PartlyRemovedException("left behind", new IOException("delete refused"));
+        sink.removeFailure =
+                new RunCaptureSink.PartlyRemovedException("left behind", new IOException("delete refused"));
         capture.offer(Captures.of(Captures.id(4), 10));
         drained(capture, 5);
         assertThat(capture.counts().failed()).isEqualTo(2);
-        assertThat(capture.counts().stored()).as("out of the names, out of the count").isEqualTo(2);
+        assertThat(capture.counts().stored())
+                .as("out of the names, out of the count")
+                .isEqualTo(2);
     }
 
     /** A refused removal that is the only candidate ends the pass (no spin), the capture still held and counted. */
@@ -484,20 +534,32 @@ class FailedRunCaptureTest {
         MemorySink secret = new MemorySink();
         secret.described = "the bucket https://key:secret@minio/captures?token=abc&region=x";
         capture(secret, 20, 1 << 30, 1 << 30).start();
-        assertThat(warnings).singleElement().asString().contains("https://***@minio/captures?token=***&region=***")
-            .doesNotContain("secret").doesNotContain("abc");
+        assertThat(warnings)
+                .singleElement()
+                .asString()
+                .contains("https://***@minio/captures?token=***&region=***")
+                .doesNotContain("secret")
+                .doesNotContain("abc");
     }
 
     /** A start that fails after its writer began (the WARN's own sink throws) stops that writer before it throws. */
     @Test
     void aStartThatFailsAfterItsWriterBeganStopsTheWriter() throws Exception {
         long writers = writerThreads();
-        FailedRunCapture failing = new FailedRunCapture(new CaptureSettings(true, null, 20, 1 << 20, 1 << 20), new MemorySink(), text -> {
-            throw new IllegalStateException("the log is down");
-        }, now::get);
-        assertThatThrownBy(failing::start).isInstanceOf(IllegalStateException.class).hasMessage("the log is down");
+        FailedRunCapture failing = new FailedRunCapture(
+                new CaptureSettings(true, null, 20, 1 << 20, 1 << 20),
+                new MemorySink(),
+                text -> {
+                    throw new IllegalStateException("the log is down");
+                },
+                now::get);
+        assertThatThrownBy(failing::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("the log is down");
         eventually(() -> writerThreads() == writers);
-        assertThat(failing.offer(Captures.of(Captures.id(1), 1))).as("a failed start takes nothing").isFalse();
+        assertThat(failing.offer(Captures.of(Captures.id(1), 1)))
+                .as("a failed start takes nothing")
+                .isFalse();
     }
 
     /** One deadline: a stop never takes longer than its grace; with none left, what is queued is dropped at once (counted). */
@@ -512,9 +574,13 @@ class FailedRunCaptureTest {
         assertThat(sink.entered.await(5, TimeUnit.SECONDS)).isTrue();
         long started = System.nanoTime();
         capture.stop(Duration.ZERO);
-        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).as("no grace: no wait").isLessThan(200);
+        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                .as("no grace: no wait")
+                .isLessThan(200);
         assertThat(capture.counts().dropped()).isEqualTo(3);
-        assertThat(capture.pendingBytes()).as("the interrupted write is still being given up").isLessThanOrEqualTo(Captures.of(Captures.id(9), 10).bytes());
+        assertThat(capture.pendingBytes())
+                .as("the interrupted write is still being given up")
+                .isLessThanOrEqualTo(Captures.of(Captures.id(9), 10).bytes());
 
         MemorySink slow = new MemorySink();
         slow.gate = new CountDownLatch(1);
@@ -524,8 +590,9 @@ class FailedRunCaptureTest {
         assertThat(slow.entered.await(5, TimeUnit.SECONDS)).isTrue();
         started = System.nanoTime();
         capture.stop(Duration.ofMillis(500));
-        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)).as("within the grace, even for a sink that ignores the interrupt")
-            .isLessThan(700);
+        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
+                .as("within the grace, even for a sink that ignores the interrupt")
+                .isLessThan(700);
         slow.gate.countDown();
         capture = null;
     }

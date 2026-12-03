@@ -20,8 +20,12 @@ public abstract class OffContract {
     @Test
     void everyPathIs404AndNoBeanIsMade() {
         byte[] json = "{}".getBytes(StandardCharsets.UTF_8);
-        assertThat(send("POST", "/api/webauthn/challenge", json, "Content-Type", "application/json").status()).isEqualTo(404);
-        assertThat(send("POST", "/api/webauthn/register", json, "Content-Type", "application/json").status()).isEqualTo(404);
+        assertThat(send("POST", "/api/webauthn/challenge", json, "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(404);
+        assertThat(send("POST", "/api/webauthn/register", json, "Content-Type", "application/json")
+                        .status())
+                .isEqualTo(404);
         assertThat(send("GET", "/api/webauthn/passkeys", null).status()).isEqualTo(404);
         assertThat(send("DELETE", "/api/webauthn/passkeys/x", null).status()).isEqualTo(404);
         assertThat(context.getBeanNamesForType(PasskeysApi.class)).isEmpty();

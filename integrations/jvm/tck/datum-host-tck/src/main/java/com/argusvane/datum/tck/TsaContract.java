@@ -28,7 +28,13 @@ public interface TsaContract extends HostContract {
     }
 
     private Reply stamp(byte[] query, Map<String, String> headers) {
-        return http().send("POST", target().tsaPath(), "application/timestamp-query", query, HostTarget.Who.VISITOR, headers);
+        return http().send(
+                        "POST",
+                        target().tsaPath(),
+                        "application/timestamp-query",
+                        query,
+                        HostTarget.Who.VISITOR,
+                        headers);
     }
 
     @Test
@@ -41,11 +47,16 @@ public interface TsaContract extends HostContract {
         Reply reply = stamp(Der.timeStampRequest(digest, nonce), Map.of());
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         assertThat(reply.mediaType()).isEqualTo("application/timestamp-reply");
-        assertThat(reply.header("Cache-Control")).hasValueSatisfying(value -> assertThat(value).contains("no-store"));
+        assertThat(reply.header("Cache-Control"))
+                .hasValueSatisfying(value -> assertThat(value).contains("no-store"));
         assertThat(Der.pkiStatus(reply.body())).isIn(0, 1);
         // The token's TSTInfo carries the digest and the nonce as sent.
-        assertThat(Der.contains(reply.body(), digest)).as("the token names the digest").isTrue();
-        assertThat(Der.contains(reply.body(), nonce.toByteArray())).as("the token carries the nonce").isTrue();
+        assertThat(Der.contains(reply.body(), digest))
+                .as("the token names the digest")
+                .isTrue();
+        assertThat(Der.contains(reply.body(), nonce.toByteArray()))
+                .as("the token carries the nonce")
+                .isTrue();
     }
 
     @Test
@@ -66,7 +77,13 @@ public interface TsaContract extends HostContract {
         // The default session cookie rule is any cookie ("*"), not a list of known session names.
         Reply anyCookie = stamp(query, Map.of("Cookie", "a=b"));
         assertThat(anyCookie.status()).as(anyCookie.toString()).isEqualTo(403);
-        Reply wrongType = http().send("POST", target().tsaPath(), "application/octet-stream", query, HostTarget.Who.VISITOR, Map.of());
+        Reply wrongType = http().send(
+                        "POST",
+                        target().tsaPath(),
+                        "application/octet-stream",
+                        query,
+                        HostTarget.Who.VISITOR,
+                        Map.of());
         assertThat(wrongType.status()).as(wrongType.toString()).isEqualTo(415);
     }
 

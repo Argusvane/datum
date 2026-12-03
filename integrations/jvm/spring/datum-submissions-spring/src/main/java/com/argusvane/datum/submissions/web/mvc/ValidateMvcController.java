@@ -36,17 +36,43 @@ public class ValidateMvcController {
     }
 
     @PostMapping("submissions/validate")
-    @Operation(operationId = "validateSubmission", summary = "Check a journey page or the whole journey", description = "{document, scope: page|journey, pageId?}: scope is required, pageId goes with page only (400 otherwise). Answers 200 {accepted, errors, notes?} either way: errors hold only what blocks, notes the warnings and info. A run that failed is no verdict: it answers 503 with the run's code (wasm.execution_error, outcome_too_large, definition.tooDeep), as a submission does. Stores nothing.",
-        requestBody = @RequestBody(required = true, content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-        responses = {
-            @ApiResponse(responseCode = "200", description = "The verdict {accepted, errors, notes?}.",
-                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            @ApiResponse(responseCode = "403", description = "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
-            @ApiResponse(responseCode = "404", description = "No such form (form.notFound).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
-            @ApiResponse(responseCode = "409", description = "The page was built from an older version of the form (form.outdated).",
-                content = @Content(mediaType = "application/json", schema = @Schema(ref = "#/components/schemas/ErrorsBody")))})
+    @Operation(
+            operationId = "validateSubmission",
+            summary = "Check a journey page or the whole journey",
+            description =
+                    "{document, scope: page|journey, pageId?}: scope is required, pageId goes with page only (400 otherwise). Answers 200 {accepted, errors, notes?} either way: errors hold only what blocks, notes the warnings and info. A run that failed is no verdict: it answers 503 with the run's code (wasm.execution_error, outcome_too_large, definition.tooDeep), as a submission does. Stores nothing.",
+            requestBody =
+                    @RequestBody(
+                            required = true,
+                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "The verdict {accepted, errors, notes?}.",
+                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+                @ApiResponse(
+                        responseCode = "403",
+                        description =
+                                "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
+                @ApiResponse(
+                        responseCode = "404",
+                        description = "No such form (form.notFound).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "The page was built from an older version of the form (form.outdated).",
+                        content =
+                                @Content(
+                                        mediaType = "application/json",
+                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody")))
+            })
     public ResponseEntity<byte[]> validate(HttpServletRequest request) {
         SubmissionRequest view = SubmissionsMvcSupport.view(request);
         // 415, then the address limit, before a byte of the body is read: a body that never parses is counted too.

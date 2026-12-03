@@ -58,17 +58,17 @@ public final class TimestampToken {
     private static final String OID_SIGNING_CERTIFICATE = "1.2.840.113549.1.9.16.2.12";
     private static final String OID_SIGNING_CERTIFICATE_V2 = "1.2.840.113549.1.9.16.2.47";
 
-    private record Digest(String name, String jca, String signature) {
-    }
+    private record Digest(String name, String jca, String signature) {}
 
     /** Digest algorithms by OID: the name, the JCA digest and the JCA signature prefix. */
     private static final Map<String, Digest> DIGESTS = Map.of(
-        "2.16.840.1.101.3.4.2.1", new Digest("sha256", "SHA-256", "SHA256"),
-        "2.16.840.1.101.3.4.2.2", new Digest("sha384", "SHA-384", "SHA384"),
-        "2.16.840.1.101.3.4.2.3", new Digest("sha512", "SHA-512", "SHA512"),
-        "1.3.14.3.2.26", new Digest("sha1", "SHA-1", "SHA1"));
+            "2.16.840.1.101.3.4.2.1", new Digest("sha256", "SHA-256", "SHA256"),
+            "2.16.840.1.101.3.4.2.2", new Digest("sha384", "SHA-384", "SHA384"),
+            "2.16.840.1.101.3.4.2.3", new Digest("sha512", "SHA-512", "SHA512"),
+            "1.3.14.3.2.26", new Digest("sha1", "SHA-1", "SHA1"));
 
-    private static final Pattern GENERALIZED_TIME = Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(?:\\.(\\d+))?Z$");
+    private static final Pattern GENERALIZED_TIME =
+            Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(?:\\.(\\d+))?Z$");
 
     /** What does not hold of a token, as {@link #verifyOver} reports it. */
     public enum Problem {
@@ -95,8 +95,7 @@ public final class TimestampToken {
      *     candidate, or the token is signed in a way not checked here
      * @param signer the signer's certificate, or {@code null}
      */
-    public record Check(boolean covers, Boolean signature, X509Certificate signer) {
-    }
+    public record Check(boolean covers, Boolean signature, X509Certificate signer) {}
 
     /**
      * The token checked as a whole.
@@ -105,11 +104,9 @@ public final class TimestampToken {
      * @param signer the certificate that signed it, when the signature holds
      * @param problem what does not hold, or {@code null} when everything holds
      */
-    public record Verification(boolean covers, X509Certificate signer, Problem problem) {
-    }
+    public record Verification(boolean covers, X509Certificate signer, Problem problem) {}
 
-    private record EssCertificate(String algorithm, byte[] hash) {
-    }
+    private record EssCertificate(String algorithm, byte[] hash) {}
 
     private final byte[] der;
     private final String algorithm;
@@ -129,9 +126,24 @@ public final class TimestampToken {
     private final EssCertificate essCertificate;
     private final byte[] nonce;
 
-    private TimestampToken(byte[] der, String algorithm, byte[] hash, String serial, long genTime, String genTimeText, String policy,
-        List<X509Certificate> certificates, int carried, byte[] tstInfo, byte[] signedAttributes, byte[] messageDigest, String signerDigest,
-        byte[] signature, String contentType, EssCertificate essCertificate, byte[] nonce) {
+    private TimestampToken(
+            byte[] der,
+            String algorithm,
+            byte[] hash,
+            String serial,
+            long genTime,
+            String genTimeText,
+            String policy,
+            List<X509Certificate> certificates,
+            int carried,
+            byte[] tstInfo,
+            byte[] signedAttributes,
+            byte[] messageDigest,
+            String signerDigest,
+            byte[] signature,
+            String contentType,
+            EssCertificate essCertificate,
+            byte[] nonce) {
         this.der = der;
         this.algorithm = algorithm;
         this.hash = hash;
@@ -192,7 +204,9 @@ public final class TimestampToken {
         der = der.clone();
         Der.Node root = Der.readAll(der);
         List<Der.Node> contentInfo = Der.children(der, root);
-        if (contentInfo.size() != 2 || !Der.readOid(der, contentInfo.get(0)).equals(OID_SIGNED_DATA) || contentInfo.get(1).tag() != 0xa0) {
+        if (contentInfo.size() != 2
+                || !Der.readOid(der, contentInfo.get(0)).equals(OID_SIGNED_DATA)
+                || contentInfo.get(1).tag() != 0xa0) {
             throw new IllegalArgumentException("Not a CMS SignedData.");
         }
         List<Der.Node> wrapped = Der.children(der, contentInfo.get(1));
@@ -205,7 +219,9 @@ public final class TimestampToken {
             throw new IllegalArgumentException("A SignedData cut short.");
         }
         List<Der.Node> encapsulated = Der.children(der, fields.get(2));
-        if (encapsulated.size() != 2 || !Der.readOid(der, encapsulated.get(0)).equals(OID_TST_INFO) || encapsulated.get(1).tag() != 0xa0) {
+        if (encapsulated.size() != 2
+                || !Der.readOid(der, encapsulated.get(0)).equals(OID_TST_INFO)
+                || encapsulated.get(1).tag() != 0xa0) {
             throw new IllegalArgumentException("The SignedData holds no TSTInfo.");
         }
         List<Der.Node> content = Der.children(der, encapsulated.get(1));
@@ -266,8 +282,9 @@ public final class TimestampToken {
                     messageDigest = value != null && value.tag() == Der.OCTET_STRING ? Der.contents(der, value) : null;
                 } else if (type.equals(OID_CONTENT_TYPE) && value != null && value.tag() == Der.OID) {
                     contentType = Der.readOid(der, value);
-                } else if ((type.equals(OID_SIGNING_CERTIFICATE_V2) || type.equals(OID_SIGNING_CERTIFICATE)) && value != null
-                    && essCertificate == null) {
+                } else if ((type.equals(OID_SIGNING_CERTIFICATE_V2) || type.equals(OID_SIGNING_CERTIFICATE))
+                        && value != null
+                        && essCertificate == null) {
                     essCertificate = essCertId(der, value, type.equals(OID_SIGNING_CERTIFICATE_V2));
                 }
             }
@@ -291,7 +308,9 @@ public final class TimestampToken {
             throw new IllegalArgumentException("No imprint.");
         }
         String imprintOid = Der.readOid(tstInfo, imprintAlgorithm.get(0));
-        if (!DIGESTS.containsKey(imprintOid) || imprint.size() < 2 || imprint.get(1).tag() != Der.OCTET_STRING) {
+        if (!DIGESTS.containsKey(imprintOid)
+                || imprint.size() < 2
+                || imprint.get(1).tag() != Der.OCTET_STRING) {
             throw new IllegalArgumentException("An imprint over a digest this site does not read.");
         }
         if (info.get(3).tag() != Der.INTEGER || info.get(4).tag() != Der.GENERALIZED_TIME) {
@@ -304,17 +323,28 @@ public final class TimestampToken {
         }
         // As gmmktime() takes the fields: out-of-range values carry over rather than being refused.
         long seconds = LocalDateTime.of(Integer.parseInt(m.group(1)), 1, 1, 0, 0)
-            .plusMonths(Long.parseLong(m.group(2)) - 1).plusDays(Long.parseLong(m.group(3)) - 1)
-            .plusHours(Long.parseLong(m.group(4))).plusMinutes(Long.parseLong(m.group(5))).plusSeconds(Long.parseLong(m.group(6)))
-            .toEpochSecond(ZoneOffset.UTC);
-        String iso = String.format("%s-%s-%sT%s:%s:%s%sZ", m.group(1), m.group(2), m.group(3), m.group(4), m.group(5), m.group(6),
-            m.group(7) != null ? "." + m.group(7) : "");
+                .plusMonths(Long.parseLong(m.group(2)) - 1)
+                .plusDays(Long.parseLong(m.group(3)) - 1)
+                .plusHours(Long.parseLong(m.group(4)))
+                .plusMinutes(Long.parseLong(m.group(5)))
+                .plusSeconds(Long.parseLong(m.group(6)))
+                .toEpochSecond(ZoneOffset.UTC);
+        String iso = String.format(
+                "%s-%s-%sT%s:%s:%s%sZ",
+                m.group(1),
+                m.group(2),
+                m.group(3),
+                m.group(4),
+                m.group(5),
+                m.group(6),
+                m.group(7) != null ? "." + m.group(7) : "");
         byte[] serialBytes = Der.contents(tstInfo, info.get(3));
         int skip = 0;
         while (skip < serialBytes.length && serialBytes[skip] == 0) {
             skip++;
         }
-        String serial = skip == serialBytes.length ? "00" : HexFormat.of().formatHex(serialBytes, skip, serialBytes.length);
+        String serial =
+                skip == serialBytes.length ? "00" : HexFormat.of().formatHex(serialBytes, skip, serialBytes.length);
         // The nonce, read as the kernel reads it: the first INTEGER after genTime. Nothing rests on it here.
         byte[] nonce = null;
         for (Der.Node field : info.subList(5, info.size())) {
@@ -323,9 +353,24 @@ public final class TimestampToken {
                 break;
             }
         }
-        return new TimestampToken(der, DIGESTS.get(imprintOid).name(), Der.contents(tstInfo, imprint.get(1)), serial, seconds, iso,
-            Der.readOid(tstInfo, info.get(1)), List.copyOf(certificates), carried, tstInfo, signedAttributes, messageDigest,
-            DIGESTS.containsKey(digestOid) ? digestOid : null, Der.contents(der, signatureNode), contentType, essCertificate, nonce);
+        return new TimestampToken(
+                der,
+                DIGESTS.get(imprintOid).name(),
+                Der.contents(tstInfo, imprint.get(1)),
+                serial,
+                seconds,
+                iso,
+                Der.readOid(tstInfo, info.get(1)),
+                List.copyOf(certificates),
+                carried,
+                tstInfo,
+                signedAttributes,
+                messageDigest,
+                DIGESTS.containsKey(digestOid) ? digestOid : null,
+                Der.contents(der, signatureNode),
+                contentType,
+                essCertificate,
+                nonce);
     }
 
     /**
@@ -363,7 +408,8 @@ public final class TimestampToken {
 
     private static X509Certificate certificate(byte[] der) {
         try {
-            return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+            return (X509Certificate)
+                    CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
         } catch (GeneralSecurityException | RuntimeException e) {
             return null;
         }
@@ -426,7 +472,15 @@ public final class TimestampToken {
 
     /** Whether the imprint is the digest of these bytes. */
     public boolean covers(byte[] data) {
-        return MessageDigest.isEqual(hash, digest(DIGESTS.values().stream().filter(d -> d.name().equals(algorithm)).findFirst().orElseThrow().jca(), data));
+        return MessageDigest.isEqual(
+                hash,
+                digest(
+                        DIGESTS.values().stream()
+                                .filter(d -> d.name().equals(algorithm))
+                                .findFirst()
+                                .orElseThrow()
+                                .jca(),
+                        data));
     }
 
     /**
@@ -461,7 +515,10 @@ public final class TimestampToken {
      */
     public Check check(byte[] data, List<X509Certificate> candidates) {
         X509Certificate signer = signer(candidates);
-        boolean checkable = signedAttributes != null && signerDigest != null && messageDigest != null && (carried > 0 || !candidates.isEmpty());
+        boolean checkable = signedAttributes != null
+                && signerDigest != null
+                && messageDigest != null
+                && (carried > 0 || !candidates.isEmpty());
         return new Check(covers(data), signer != null ? Boolean.TRUE : (checkable ? Boolean.FALSE : null), signer);
     }
 
@@ -498,7 +555,11 @@ public final class TimestampToken {
         if (essCertificate == null) {
             return false;
         }
-        String jca = DIGESTS.values().stream().filter(d -> d.name().equals(essCertificate.algorithm())).findFirst().orElseThrow().jca();
+        String jca = DIGESTS.values().stream()
+                .filter(d -> d.name().equals(essCertificate.algorithm()))
+                .findFirst()
+                .orElseThrow()
+                .jca();
         try {
             return MessageDigest.isEqual(essCertificate.hash(), digest(jca, certificate.getEncoded()));
         } catch (CertificateEncodingException e) {
@@ -527,7 +588,8 @@ public final class TimestampToken {
     }
 
     private static boolean validAt(X509Certificate certificate, long seconds) {
-        return seconds >= certificate.getNotBefore().toInstant().getEpochSecond() && seconds <= certificate.getNotAfter().toInstant().getEpochSecond();
+        return seconds >= certificate.getNotBefore().toInstant().getEpochSecond()
+                && seconds <= certificate.getNotAfter().toInstant().getEpochSecond();
     }
 
     private static byte[] digest(String algorithm, byte[] data) {

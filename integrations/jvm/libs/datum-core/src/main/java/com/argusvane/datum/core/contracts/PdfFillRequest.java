@@ -16,20 +16,20 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfFillRequest(
-    String abi,
-    PdfTemplateBytes template,
-    JsonNode values,
-    JsonNode areas,
-    List<PdfFont> fonts,
-    PdfEnv env,
-    JsonNode options,
-    JsonNode conformance,
-    JsonNode attachments,
-    PdfSignatureSpec signature,
-    JsonNode typography,
-    JsonNode colors,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi,
+        PdfTemplateBytes template,
+        JsonNode values,
+        JsonNode areas,
+        List<PdfFont> fonts,
+        PdfEnv env,
+        JsonNode options,
+        JsonNode conformance,
+        JsonNode attachments,
+        PdfSignatureSpec signature,
+        JsonNode typography,
+        JsonNode colors,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements PdfRequest {
 
     public PdfFillRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

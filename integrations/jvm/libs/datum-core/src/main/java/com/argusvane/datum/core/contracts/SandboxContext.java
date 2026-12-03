@@ -16,23 +16,22 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SandboxContext(
-    String formId,
-    JsonNode form,
-    JsonNode values,
-    String locale,
-    JsonNode externalData,
-    String unknownFields,
-    String logLevel,
-    JsonNode journey,
-    String page,
-    String today,
-    String formulaErrors,
-    String riskyPatterns,
-    Boolean reportFold,
-    JsonNode document,
-    Map<String,List<OptionItem>> optionSnapshot,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String formId,
+        JsonNode form,
+        JsonNode values,
+        String locale,
+        JsonNode externalData,
+        String unknownFields,
+        String logLevel,
+        JsonNode journey,
+        String page,
+        String today,
+        String formulaErrors,
+        String riskyPatterns,
+        Boolean reportFold,
+        JsonNode document,
+        Map<String, List<OptionItem>> optionSnapshot,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SandboxContext {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

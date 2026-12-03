@@ -11,5 +11,4 @@ package com.argusvane.datum.forms;
  * never changes the save's answer (no save warning either); it cannot veto (a rule that refuses a save is a
  * {@code BuilderSaveValidator}).
  */
-public record FormDefinitionSavedEvent(String key, String sha256, String previousSha256) {
-}
+public record FormDefinitionSavedEvent(String key, String sha256, String previousSha256) {}

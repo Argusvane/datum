@@ -28,11 +28,15 @@ public final class EngineMemoryFloorException extends DatumConfigurationExceptio
     }
 
     /** As above, with the engine's own refusal as the cause ({@link Engines#create}). */
-    public EngineMemoryFloorException(@Nullable String property, String which, long bytes, long least, String engine,
-                                      @Nullable Throwable cause) {
-        super(property, "The " + which + " memory budget (" + bytes + " bytes) is below the " + engine + "'s initial memory, " + least
-            + " bytes; the engine cannot run within it.", "Raise " + (property == null ? "the memory budget" : property) + " to at least "
-            + least + " bytes, or choose another engine.", cause);
+    public EngineMemoryFloorException(
+            @Nullable String property, String which, long bytes, long least, String engine, @Nullable Throwable cause) {
+        super(
+                property,
+                "The " + which + " memory budget (" + bytes + " bytes) is below the " + engine + "'s initial memory, "
+                        + least + " bytes; the engine cannot run within it.",
+                "Raise " + (property == null ? "the memory budget" : property) + " to at least " + least
+                        + " bytes, or choose another engine.",
+                cause);
         this.bytes = bytes;
         this.least = least;
     }

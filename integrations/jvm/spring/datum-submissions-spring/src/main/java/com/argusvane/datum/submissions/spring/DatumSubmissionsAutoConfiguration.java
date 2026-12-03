@@ -3,17 +3,20 @@ package com.argusvane.datum.submissions.spring;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.DatumStartupCheck;
 import com.argusvane.datum.core.observation.DatumObservations;
-import com.argusvane.datum.sandbox.protocol.ProgramLimits;
-import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
+import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.protocol.Sandbox;
+import com.argusvane.datum.sandbox.runtime.DatumSandbox;
+import com.argusvane.datum.sandbox.runtime.SandboxSettings;
+import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.springweb.spring.DatumProperties;
 import com.argusvane.datum.springweb.spring.ConditionalOnDatumDataSource;
 import com.argusvane.datum.springweb.spring.DatumDataSource;
 import com.argusvane.datum.springweb.spring.DatumDataSources;
+import com.argusvane.datum.springweb.spring.DatumProperties;
 import com.argusvane.datum.springweb.spring.DatumStoreJdbc;
 import com.argusvane.datum.springweb.spring.JdbcSchemaInitializer;
 import com.argusvane.datum.springweb.spring.SpringEventPublisher;
@@ -22,9 +25,6 @@ import com.argusvane.datum.submissions.metrics.SubmissionMetrics;
 import com.argusvane.datum.submissions.receiver.LoggingSubmissionHandler;
 import com.argusvane.datum.submissions.receiver.PreCheckStatuses;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
-import com.argusvane.datum.sandbox.runtime.DatumSandbox;
-import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
-import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.submissions.service.SubmissionService;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostOptionsCustomizer;
@@ -55,7 +55,6 @@ import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitializat
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -72,10 +71,13 @@ import org.springframework.transaction.PlatformTransactionManager;
  * clamping, the sandbox is datum-sandbox-spring's (a plain class started and stopped by its lifecycle), events go through the {@code datumEventPublisher} bean ({@link SpringEventPublisher#of}), and the JDBC idempotency store is
  * {@link JdbcSubmissionIdempotencyStore}, on Spring's JDBC over the application's one {@code DataSource}.
  */
-@AutoConfiguration(after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class, DatumSandboxAutoConfiguration.class}, afterName = {
-    "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
-    "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration"
-})
+@AutoConfiguration(
+        after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class, DatumSandboxAutoConfiguration.class
+        },
+        afterName = {
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration"
+        })
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(DatumSubmissionsProperties.class)
 public final class DatumSubmissionsAutoConfiguration {
@@ -89,16 +91,19 @@ public final class DatumSubmissionsAutoConfiguration {
      * beans the context has, so an application's runtime, store or throttle is reported as it is.
      */
     @Bean
-    DatumCapability datumSubmissionsCapability(DatumSandbox runtime, ObjectProvider<SubmissionIdempotencyStore> idempotency,
-                                               ObjectProvider<SubmissionThrottle> throttle) {
+    DatumCapability datumSubmissionsCapability(
+            DatumSandbox runtime,
+            ObjectProvider<SubmissionIdempotencyStore> idempotency,
+            ObjectProvider<SubmissionThrottle> throttle) {
         DatumCapability capability = DatumCapability.of("submissions")
-            .withDetail("engine", runtime::engine)
-            .withDetail("engineRelease", () -> runtime.engineInfo().version())
-            .withDetail("engineMode", () -> runtime.engineInfo().mode());
+                .withDetail("engine", runtime::engine)
+                .withDetail("engineRelease", () -> runtime.engineInfo().version())
+                .withDetail("engineMode", () -> runtime.engineInfo().mode());
         SubmissionIdempotencyStore store = idempotency.getIfAvailable();
         if (store != null) {
-            String kind = store instanceof InMemorySubmissionIdempotencyStore ? "memory"
-                : store instanceof JdbcSubmissionIdempotencyStore ? "jdbc" : "custom";
+            String kind = store instanceof InMemorySubmissionIdempotencyStore
+                    ? "memory"
+                    : store instanceof JdbcSubmissionIdempotencyStore ? "jdbc" : "custom";
             capability = capability.withDetail("idempotency", () -> kind);
         }
         if (throttle.getIfAvailable() instanceof InMemorySubmissionThrottle) {
@@ -122,7 +127,8 @@ public final class DatumSubmissionsAutoConfiguration {
         };
     }
 
-    // =========================================================================================== the service and the receiver
+    // =========================================================================================== the service and the
+    // receiver
 
     /**
      * The submission pipeline with no transport in it: every hook bean in the framework's order, the shared
@@ -134,49 +140,62 @@ public final class DatumSubmissionsAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    SubmissionService datumSubmissionService(DatumSandbox runtime, ObjectProvider<Sandbox> sandbox, DefinitionService definitions,
-                                             DataSourceOptions dataSources, ObjectProvider<TranslationCatalogStore> catalogs,
-                                             SandboxSettings settings, SubmissionHandler handler,
-                                             ObjectProvider<SubmissionThrottle> throttle, ObjectProvider<SubmissionPreCheck> preChecks,
-                                             ObjectProvider<SubmissionValidator> validators, ObjectProvider<SandboxRulesProvider> rules,
-                                             ObjectProvider<SandboxContextContributor> contributors,
-                                             ObjectProvider<HostOptionsCustomizer> customizers,
-                                             ObjectProvider<SubmissionSignatureCheck> signature,
-                                             ObjectProvider<SubmissionIdempotencyStore> idempotency,
-                                             ObjectProvider<DatumEventPublisher> publisher, ApplicationEventPublisher events,
-                                             ProgramLimits limits, ObjectProvider<DatumObservations> observations,
-                                             ObjectProvider<HostContextProvider> hostContext) {
+    SubmissionService datumSubmissionService(
+            DatumSandbox runtime,
+            ObjectProvider<Sandbox> sandbox,
+            DefinitionService definitions,
+            DataSourceOptions dataSources,
+            ObjectProvider<TranslationCatalogStore> catalogs,
+            SandboxSettings settings,
+            SubmissionHandler handler,
+            ObjectProvider<SubmissionThrottle> throttle,
+            ObjectProvider<SubmissionPreCheck> preChecks,
+            ObjectProvider<SubmissionValidator> validators,
+            ObjectProvider<SandboxRulesProvider> rules,
+            ObjectProvider<SandboxContextContributor> contributors,
+            ObjectProvider<HostOptionsCustomizer> customizers,
+            ObjectProvider<SubmissionSignatureCheck> signature,
+            ObjectProvider<SubmissionIdempotencyStore> idempotency,
+            ObjectProvider<DatumEventPublisher> publisher,
+            ApplicationEventPublisher events,
+            ProgramLimits limits,
+            ObjectProvider<DatumObservations> observations,
+            ObjectProvider<HostContextProvider> hostContext) {
         SubmissionIdempotencyStore store = idempotency.getIfAvailable();
         return SubmissionService.builder()
-            // The shared sandbox bean, asked per submission before anything else: a runtime that is down answers 503
-            // before any data source is asked.
-            .sandbox(sandboxOf(sandbox, runtime))
-            .definitions(definitions)
-            .dataSources(dataSources)
-            // The forms starter's catalog store: a run carries it beside the definition's map.
-            .catalogs(catalogs.getIfAvailable())
-            .unknownFields(settings.host().unknownFields())
-            .logLevel(settings.host().logLevel())
-            .handler(handler)
-            .throttle(throttle.getIfAvailable())
-            // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.
-            .preChecks(preChecks.orderedStream().toList())
-            .validators(validators.orderedStream().toList())
-            .rulesProviders(rules.orderedStream().toList())
-            .contributors(contributors.orderedStream().toList())
-            .customizers(customizers.orderedStream().toList())
-            .signatureCheck(signature.getIfAvailable())
-            // The application's one HostContextProvider, or none: two are refused at start-up (getIfAvailable
-            // throws for more than one), never one picked silently, since the context decides which rules are judged.
-            .hostContext(hostContext.getIfAvailable())
-            .idempotency(store)
-            .events(SpringEventPublisher.of(publisher, events))
-            // datum.submission per call, under the HTTP request's observation; none without a registry.
-            .observations(observations.getIfAvailable(DatumObservations::none))
-            // The routes' body cap, held to a caller with no bytes too (a tree from a queue, a batch, a sync): one cap for
-            // every channel, measured on the tree as the fewest bytes its text can take, so a body a route took fits.
-            .maxDocumentBytes(limits.maxBodyBytes())
-            .build();
+                // The shared sandbox bean, asked per submission before anything else: a runtime that is down answers
+                // 503
+                // before any data source is asked.
+                .sandbox(sandboxOf(sandbox, runtime))
+                .definitions(definitions)
+                .dataSources(dataSources)
+                // The forms starter's catalog store: a run carries it beside the definition's map.
+                .catalogs(catalogs.getIfAvailable())
+                .unknownFields(settings.host().unknownFields())
+                .logLevel(settings.host().logLevel())
+                .handler(handler)
+                .throttle(throttle.getIfAvailable())
+                // The framework's order (@Order, Ordered, @Priority); equal orders keep registration order.
+                .preChecks(preChecks.orderedStream().toList())
+                .validators(validators.orderedStream().toList())
+                .rulesProviders(rules.orderedStream().toList())
+                .contributors(contributors.orderedStream().toList())
+                .customizers(customizers.orderedStream().toList())
+                .signatureCheck(signature.getIfAvailable())
+                // The application's one HostContextProvider, or none: two are refused at start-up (getIfAvailable
+                // throws for more than one), never one picked silently, since the context decides which rules are
+                // judged.
+                .hostContext(hostContext.getIfAvailable())
+                .idempotency(store)
+                .events(SpringEventPublisher.of(publisher, events))
+                // datum.submission per call, under the HTTP request's observation; none without a registry.
+                .observations(observations.getIfAvailable(DatumObservations::none))
+                // The routes' body cap, held to a caller with no bytes too (a tree from a queue, a batch, a sync): one
+                // cap for
+                // every channel, measured on the tree as the fewest bytes its text can take, so a body a route took
+                // fits.
+                .maxDocumentBytes(limits.maxBodyBytes())
+                .build();
     }
 
     /**
@@ -188,14 +207,17 @@ public final class DatumSubmissionsAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    SubmissionReceiver datumSubmissionReceiver(SubmissionService service, ObjectProvider<DatumJsonMapper> json, ProgramLimits limits,
-                                               ObjectProvider<PreCheckStatuses> preCheckStatuses) {
+    SubmissionReceiver datumSubmissionReceiver(
+            SubmissionService service,
+            ObjectProvider<DatumJsonMapper> json,
+            ProgramLimits limits,
+            ObjectProvider<PreCheckStatuses> preCheckStatuses) {
         return SubmissionReceiver.builder()
-            .service(service)
-            .json(json.getIfAvailable(() -> DatumJsonMapper.create(limits.maxBodyBytes())))
-            .maxBodyBytes(limits.maxBodyBytes())
-            .preCheckStatuses(preCheckStatuses.getIfAvailable(PreCheckStatuses::standard))
-            .build();
+                .service(service)
+                .json(json.getIfAvailable(() -> DatumJsonMapper.create(limits.maxBodyBytes())))
+                .maxBodyBytes(limits.maxBodyBytes())
+                .preCheckStatuses(preCheckStatuses.getIfAvailable(PreCheckStatuses::standard))
+                .build();
     }
 
     // =========================================================================================== SPI defaults
@@ -215,9 +237,13 @@ public final class DatumSubmissionsAutoConfiguration {
      */
     @Bean
     DatumStartupCheck datumSubmissionHandlerStartupCheck(ObjectProvider<SubmissionHandler> handlers) {
-        // Any logging handler in the context is reported, not only a unique one: two handlers would otherwise fall silent.
-        return () -> handlers.orderedStream().filter(LoggingSubmissionHandler.class::isInstance).findFirst()
-            .map(logging -> LoggingSubmissionHandler.startupCheck(logging).check()).orElse(java.util.List.of());
+        // Any logging handler in the context is reported, not only a unique one: two handlers would otherwise fall
+        // silent.
+        return () -> handlers.orderedStream()
+                .filter(LoggingSubmissionHandler.class::isInstance)
+                .findFirst()
+                .map(logging -> LoggingSubmissionHandler.startupCheck(logging).check())
+                .orElse(java.util.List.of());
     }
 
     // =========================================================================================== idempotency
@@ -233,23 +259,31 @@ public final class DatumSubmissionsAutoConfiguration {
      * be read. Written with the other start-up notices so a test constructing a store hears nothing.
      */
     @Bean
-    DatumStartupCheck datumIdempotencyStartupCheck(ObjectProvider<SubmissionIdempotencyStore> stores, IdempotencyProbe probe) {
+    DatumStartupCheck datumIdempotencyStartupCheck(
+            ObjectProvider<SubmissionIdempotencyStore> stores, IdempotencyProbe probe) {
         return () -> {
-            InMemorySubmissionIdempotencyStore memory = stores.orderedStream().filter(InMemorySubmissionIdempotencyStore.class::isInstance)
-                .map(InMemorySubmissionIdempotencyStore.class::cast).findFirst().orElse(null);
+            InMemorySubmissionIdempotencyStore memory = stores.orderedStream()
+                    .filter(InMemorySubmissionIdempotencyStore.class::isInstance)
+                    .map(InMemorySubmissionIdempotencyStore.class::cast)
+                    .findFirst()
+                    .orElse(null);
             if (memory == null) {
                 return java.util.List.of();
             }
             String missing = probe.failure();
-            return java.util.List.of(DatumStartupCheck.Notice.warn(DatumSubmissionsAutoConfiguration.class, missing != null
-                ? "Datum: the application's DataSource is there but the table " + JdbcSubmissionIdempotencyStore.TABLE + " cannot be read ("
-                    + missing + "); remembering accepted submissions in memory instead. Run "
-                    + "META-INF/datum/db/migration/<database>/V200__datum_submissions.sql to use the JDBC store, or set "
-                    + "datum.jdbc.initialize-schema=always to have Datum make the table."
-                : "Datum: accepted submissions are remembered in memory (the last " + memory.maxEntries() + "), so a repeated delivery is "
-                    + "answered with its first receipt only on this instance and until it restarts. Provide one DataSource bean, or mark one "
-                    + "@Primary (table datum_submission_digest, META-INF/datum/db/migration/<database>/V200__datum_submissions.sql) or your "
-                    + "own SubmissionIdempotencyStore bean."));
+            return java.util.List.of(DatumStartupCheck.Notice.warn(
+                    DatumSubmissionsAutoConfiguration.class,
+                    missing != null
+                            ? "Datum: the application's DataSource is there but the table "
+                                    + JdbcSubmissionIdempotencyStore.TABLE + " cannot be read ("
+                                    + missing + "); remembering accepted submissions in memory instead. Run "
+                                    + "META-INF/datum/db/migration/<database>/V200__datum_submissions.sql to use the JDBC store, or set "
+                                    + "datum.jdbc.initialize-schema=always to have Datum make the table."
+                            : "Datum: accepted submissions are remembered in memory (the last " + memory.maxEntries()
+                                    + "), so a repeated delivery is "
+                                    + "answered with its first receipt only on this instance and until it restarts. Provide one DataSource bean, or mark one "
+                                    + "@Primary (table datum_submission_digest, META-INF/datum/db/migration/<database>/V200__datum_submissions.sql) or your "
+                                    + "own SubmissionIdempotencyStore bean."));
         };
     }
 
@@ -277,32 +311,37 @@ public final class DatumSubmissionsAutoConfiguration {
     static class JdbcIdempotencyConfiguration {
 
         @Bean
-        // With two DataSources, no primary and none marked @DatumDataSource there is no one to take: fall back to memory (with its
+        // With two DataSources, no primary and none marked @DatumDataSource there is no one to take: fall back to
+        // memory (with its
         // WARN) rather than stop the context (mark one, or define a SubmissionIdempotencyStore bean).
         @ConditionalOnDatumDataSource
         @ConditionalOnMissingBean(SubmissionIdempotencyStore.class)
         @DependsOnDatabaseInitialization
-        SubmissionIdempotencyStore datumJdbcSubmissionIdempotencyStore(@DatumDataSource ObjectProvider<DataSource> datumDataSource,
-                                                                       ObjectProvider<DataSource> anyDataSource,
-                                                                       ObjectProvider<JdbcSchemaInitializer> schema,
-                                                                       ObjectProvider<PlatformTransactionManager> transactions,
-                                                                       ObjectProvider<Clock> clock, DatumSubmissionsProperties properties,
-                                                                       IdempotencyProbe probe) {
+        SubmissionIdempotencyStore datumJdbcSubmissionIdempotencyStore(
+                @DatumDataSource ObjectProvider<DataSource> datumDataSource,
+                ObjectProvider<DataSource> anyDataSource,
+                ObjectProvider<JdbcSchemaInitializer> schema,
+                ObjectProvider<PlatformTransactionManager> transactions,
+                ObjectProvider<Clock> clock,
+                DatumSubmissionsProperties properties,
+                IdempotencyProbe probe) {
             // The data source marked @DatumDataSource, else the single or primary one, with the table made when
             // datum.jdbc.initialize-schema asks and it is missing; the probe below then only fails for a table the
             // application's own migration tool has not made.
-            DataSource dataSource = DatumDataSources.prepare(datumDataSource, anyDataSource, schema, JdbcSchemaInitializer.Schema.SUBMISSIONS);
+            DataSource dataSource = DatumDataSources.prepare(
+                    datumDataSource, anyDataSource, schema, JdbcSchemaInitializer.Schema.SUBMISSIONS);
             // Probe the table once at startup. A missing table (the application upgraded Datum without running
             // V200__datum_submissions.sql, or just has spring-data-jpa and so a DataSource) must not turn every
             // delivery into a 503 with no signal: fall back to memory, and say so loudly in the start-up report
             // (datumIdempotencyStartupCheck) instead of from this bean body.
-            JdbcSubmissionIdempotencyStore store = new JdbcSubmissionIdempotencyStore(DatumStoreJdbc.forApplication(dataSource, transactions),
-                clock.getIfAvailable(Clock::systemUTC));
+            JdbcSubmissionIdempotencyStore store = new JdbcSubmissionIdempotencyStore(
+                    DatumStoreJdbc.forApplication(dataSource, transactions), clock.getIfAvailable(Clock::systemUTC));
             try {
                 store.probe();
             } catch (RuntimeException missing) {
                 probe.failed(missing.getMessage());
-                return new InMemorySubmissionIdempotencyStore(properties.getIdempotency().checkedMemorySize());
+                return new InMemorySubmissionIdempotencyStore(
+                        properties.getIdempotency().checkedMemorySize());
             }
             return store;
         }
@@ -322,7 +361,8 @@ public final class DatumSubmissionsAutoConfiguration {
         return new InMemorySubmissionIdempotencyStore(size);
     }
 
-    // =========================================================================================== throttle, actuator, metrics
+    // =========================================================================================== throttle, actuator,
+    // metrics
 
     /**
      * The default throttle: {@code datum.web.throttle.limit} attempts per {@code window} per
@@ -335,16 +375,18 @@ public final class DatumSubmissionsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(SubmissionThrottle.class)
     @ConditionalOnProperty(prefix = "datum.web.throttle", name = "enabled", matchIfMissing = true)
-    SubmissionThrottle datumInMemorySubmissionThrottle(ObjectProvider<DatumProperties> web, ObjectProvider<WebSettings> webSettings,
-                                                       ObjectProvider<Clock> clock) {
+    SubmissionThrottle datumInMemorySubmissionThrottle(
+            ObjectProvider<DatumProperties> web, ObjectProvider<WebSettings> webSettings, ObjectProvider<Clock> clock) {
         DatumProperties properties = web.getIfAvailable(DatumProperties::defaults);
         // The shared throttle settings come from the WebSettings bean (an application's own replaces the properties').
-        WebSettings.Throttle settings = webSettings.getIfAvailable(properties::toSettings).throttle();
-        // The per-kind limits, the bound on windows and the address limit are the development throttle's own (binding-level, not in
+        WebSettings.Throttle settings =
+                webSettings.getIfAvailable(properties::toSettings).throttle();
+        // The per-kind limits, the bound on windows and the address limit are the development throttle's own
+        // (binding-level, not in
         // WebSettings).
         DatumProperties.Web.Throttle own = properties.web().throttle();
-        InMemorySubmissionThrottle throttle = InMemorySubmissionThrottle.fromSettings(settings, own.limits(), own.maxKeys(), own.addressLimit(),
-            clock.getIfAvailable(Clock::systemUTC));
+        InMemorySubmissionThrottle throttle = InMemorySubmissionThrottle.fromSettings(
+                settings, own.limits(), own.maxKeys(), own.addressLimit(), clock.getIfAvailable(Clock::systemUTC));
         return throttle;
     }
 
@@ -370,7 +412,6 @@ public final class DatumSubmissionsAutoConfiguration {
         SubmissionMetricsListener datumSubmissionMetricsListener(SubmissionMetrics metrics) {
             return new SubmissionMetricsListener(metrics);
         }
-
     }
 
     // =========================================================================================== web endpoints
@@ -384,7 +425,5 @@ public final class DatumSubmissionsAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
     @org.springframework.context.annotation.Import(SubmissionsWebConfiguration.class)
-    static class WebEndpointsConfiguration {
-    }
-
+    static class WebEndpointsConfiguration {}
 }

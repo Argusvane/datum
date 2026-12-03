@@ -31,17 +31,17 @@ import tools.jackson.databind.JsonNode;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record AssetManifest(
-    String buildId,
-    String source,
-    String engineVersion,
-    String sandboxAbi,
-    String pdfAbi,
-    List<String> knownComponentTypes,
-    List<Binding> builtinBindings,
-    List<ShellTheme> builderThemes,
-    List<FormToken> formTokens,
-    List<String> omittedFeatures,
-    List<JsonNode> extensions) {
+        String buildId,
+        String source,
+        String engineVersion,
+        String sandboxAbi,
+        String pdfAbi,
+        List<String> knownComponentTypes,
+        List<Binding> builtinBindings,
+        List<ShellTheme> builderThemes,
+        List<FormToken> formTokens,
+        List<String> omittedFeatures,
+        List<JsonNode> extensions) {
 
     public AssetManifest {
         buildId = buildId == null ? "dev" : buildId;
@@ -85,16 +85,13 @@ public record AssetManifest(
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Binding(String id, String label, String pdfTheme) {
-    }
+    public record Binding(String id, String label, String pdfTheme) {}
 
     /** A theme of the builder's own shell. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ShellTheme(String id, String label) {
-    }
+    public record ShellTheme(String id, String label) {}
 
     /** One Datum form token: name, group, tier, fallback, what it styles. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record FormToken(String name, String group, String tier, String fallback, String what) {
-    }
+    public record FormToken(String name, String group, String tier, String fallback, String what) {}
 }

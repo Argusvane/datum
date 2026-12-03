@@ -39,12 +39,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -94,12 +94,17 @@ public final class DatumWebAutoConfiguration {
      * API switches go through {@link WebSettings} so the notice and the route registration cannot disagree.
      */
     @Bean
-    DatumStartupCheck datumEnabledRoutesNotice(WebSettings settings, DatumCapabilities capabilities, DatumAssets assets,
-                                              Environment environment) {
+    DatumStartupCheck datumEnabledRoutesNotice(
+            WebSettings settings, DatumCapabilities capabilities, DatumAssets assets, Environment environment) {
         String api = "datum.web.api.endpoints.";
-        return EnabledRoutesNotice.check(() -> new EnabledRoutesNotice.Facts(settings, capabilities.present(), capabilities.endpoints(),
-            assets.enabled(), key -> key.startsWith(api) ? settings.api().endpointEnabled(key.substring(api.length()))
-                : environment.getProperty(key, Boolean.class, false)));
+        return EnabledRoutesNotice.check(() -> new EnabledRoutesNotice.Facts(
+                settings,
+                capabilities.present(),
+                capabilities.endpoints(),
+                assets.enabled(),
+                key -> key.startsWith(api)
+                        ? settings.api().endpointEnabled(key.substring(api.length()))
+                        : environment.getProperty(key, Boolean.class, false)));
     }
 
     @Bean
@@ -119,10 +124,14 @@ public final class DatumWebAutoConfiguration {
 
     @Bean
     ErrorMapper datumErrorMapper(WebSettings settings, ObjectProvider<ErrorTranslator> translators) {
-        // The framework's order of the ordered SPIs (@Order, Ordered, @Priority): translators whose relative order matters
+        // The framework's order of the ordered SPIs (@Order, Ordered, @Priority): translators whose relative order
+        // matters
         // declare it; equal orders keep registration order.
-        return new ErrorMapper(settings.api().problemDetails(), translators.orderedStream().toList(), SpringFrameworkErrors.INSTANCE,
-            settings.api().busyRetryAfter());
+        return new ErrorMapper(
+                settings.api().problemDetails(),
+                translators.orderedStream().toList(),
+                SpringFrameworkErrors.INSTANCE,
+                settings.api().busyRetryAfter());
     }
 
     /**
@@ -167,8 +176,8 @@ public final class DatumWebAutoConfiguration {
      * build id stop startup (the loader's {@code AssetManifestException}).
      */
     @Bean
-    DatumAssets datumAssets(WebSettings settings, DatumRouteRegistry routes, Environment environment,
-                            ResourceLoader resources) {
+    DatumAssets datumAssets(
+            WebSettings settings, DatumRouteRegistry routes, Environment environment, ResourceLoader resources) {
         String context = contextPath(environment);
         String assetsRoot = context + settings.assets().path();
         String apiBase = context + settings.api().path();
@@ -177,14 +186,14 @@ public final class DatumWebAutoConfiguration {
         boolean serve = settings.assets().enabled();
         if (serve && !manifest.isBuilt()) {
             LOG.warn("No META-INF/datum/manifest.json is on the classpath, so Datum's assets are not served. "
-                + "Add datum-ui (or the -ui starter), or remove datum.web.assets.enabled=true.");
+                    + "Add datum-ui (or the -ui starter), or remove datum.web.assets.enabled=true.");
             serve = false;
         }
         if (serve) {
             routes.register(settings.assets().path() + "/**");
         }
-        return new DatumAssets(serve, manifest.buildId(), assetsRoot, assetsRoot + "/" + manifest.buildId(), apiBase,
-            manifest);
+        return new DatumAssets(
+                serve, manifest.buildId(), assetsRoot, assetsRoot + "/" + manifest.buildId(), apiBase, manifest);
     }
 
     /**
@@ -195,32 +204,53 @@ public final class DatumWebAutoConfiguration {
     @Bean
     HostBindings datumHostBindings(DatumAssets assets, DatumBindingsProperties properties, DatumJsonMapper json) {
         java.util.List<AssetManifest.Binding> registered = new java.util.ArrayList<>();
-        properties.catalog().forEach((id, entry) -> registered.add(new AssetManifest.Binding(id, entry.label(),
-            entry.pdfTheme() == null || entry.pdfTheme().isBlank() ? null : entry.pdfTheme().strip())));
+        properties
+                .catalog()
+                .forEach((id, entry) -> registered.add(new AssetManifest.Binding(
+                        id,
+                        entry.label(),
+                        entry.pdfTheme() == null || entry.pdfTheme().isBlank()
+                                ? null
+                                : entry.pdfTheme().strip())));
         java.util.Map<String, tools.jackson.databind.JsonNode> themes = new java.util.LinkedHashMap<>();
         properties.pdfThemes().forEach((id, resource) -> {
             try (java.io.InputStream in = resource.getInputStream()) {
                 themes.put(id, json.mapper().readTree(in));
             } catch (java.io.IOException | RuntimeException e) {
-                throw new DatumConfigurationException("datum.bindings.pdf-themes." + id,
-                    "The PDF theme at " + resource.getDescription() + " cannot be read as JSON.", e);
+                throw new DatumConfigurationException(
+                        "datum.bindings.pdf-themes." + id,
+                        "The PDF theme at " + resource.getDescription() + " cannot be read as JSON.",
+                        e);
             }
         });
         return HostBindings.of(assets.manifest(), properties.defaultBinding(), properties.routes(), registered, themes);
     }
 
     @Bean
-    AssetService datumAssetService(DatumAssets assets, WebSettings settings, DatumJsonMapper json,
-                                   ObjectProvider<WithheldAssets> withheld, ResourceLoader resources,
-                                   DatumCapabilities capabilities, HostBindings bindings) {
-        return new AssetService(assets, settings, withheld.orderedStream().toList(), resources.getClassLoader(),
-            json.mapper(), capabilities, bindings);
+    AssetService datumAssetService(
+            DatumAssets assets,
+            WebSettings settings,
+            DatumJsonMapper json,
+            ObjectProvider<WithheldAssets> withheld,
+            ResourceLoader resources,
+            DatumCapabilities capabilities,
+            HostBindings bindings) {
+        return new AssetService(
+                assets,
+                settings,
+                withheld.orderedStream().toList(),
+                resources.getClassLoader(),
+                json.mapper(),
+                capabilities,
+                bindings);
     }
 
     /** The context or base path the application is mounted under, '' when none. */
     private static String contextPath(Environment environment) {
-        String servlet = Optional.ofNullable(environment.getProperty("server.servlet.context-path")).orElse("");
-        String reactive = Optional.ofNullable(environment.getProperty("spring.webflux.base-path")).orElse("");
+        String servlet = Optional.ofNullable(environment.getProperty("server.servlet.context-path"))
+                .orElse("");
+        String reactive = Optional.ofNullable(environment.getProperty("spring.webflux.base-path"))
+                .orElse("");
         String path = !servlet.isBlank() ? servlet : reactive;
         path = path.strip();
         while (path.endsWith("/")) {
@@ -262,7 +292,7 @@ public final class DatumWebAutoConfiguration {
 
         @Bean
         org.springframework.web.servlet.function.RouterFunction<org.springframework.web.servlet.function.ServerResponse>
-            datumMvcAssetRoutes(AssetService service) {
+                datumMvcAssetRoutes(AssetService service) {
             if (!service.assets().enabled()) {
                 return request -> Optional.empty();
             }
@@ -283,8 +313,8 @@ public final class DatumWebAutoConfiguration {
     static class Reactive {
 
         @Bean
-        DatumWebFluxExceptionHandler datumWebFluxExceptionHandler(ErrorMapper errors, DatumJsonMapper json,
-                                                                  DatumRouteRegistry routes) {
+        DatumWebFluxExceptionHandler datumWebFluxExceptionHandler(
+                ErrorMapper errors, DatumJsonMapper json, DatumRouteRegistry routes) {
             return new DatumWebFluxExceptionHandler(errors, json, routes);
         }
 
@@ -295,8 +325,9 @@ public final class DatumWebAutoConfiguration {
         }
 
         @Bean
-        org.springframework.web.reactive.function.server.RouterFunction<org.springframework.web.reactive.function.server.ServerResponse>
-            datumWebFluxAssetRoutes(AssetService service) {
+        org.springframework.web.reactive.function.server.RouterFunction<
+                        org.springframework.web.reactive.function.server.ServerResponse>
+                datumWebFluxAssetRoutes(AssetService service) {
             if (!service.assets().enabled()) {
                 return request -> reactor.core.publisher.Mono.empty();
             }

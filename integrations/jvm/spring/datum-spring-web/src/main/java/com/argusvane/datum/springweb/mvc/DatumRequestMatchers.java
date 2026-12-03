@@ -64,8 +64,9 @@ public final class DatumRequestMatchers {
             every.add(matcher);
         });
         String assetPattern = WebSettings.normalise(assetsPath, WebSettings.Assets.DEFAULT_PATH) + "/**";
-        this.assets = new OrRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, assetPattern),
-            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.HEAD, assetPattern));
+        this.assets = new OrRequestMatcher(
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, assetPattern),
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.HEAD, assetPattern));
         every.add(assets);
         this.all = new OrRequestMatcher(every);
     }

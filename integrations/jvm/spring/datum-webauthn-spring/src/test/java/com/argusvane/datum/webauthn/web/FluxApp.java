@@ -9,7 +9,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 /** The WebFlux test application (a random-port Netty server); the passkey properties are the test class's. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-@SpringBootTest(classes = PasskeysFluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "spring.main.web-application-type=reactive")
-@interface FluxApp {
-}
+@SpringBootTest(
+        classes = PasskeysFluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.main.web-application-type=reactive")
+@interface FluxApp {}

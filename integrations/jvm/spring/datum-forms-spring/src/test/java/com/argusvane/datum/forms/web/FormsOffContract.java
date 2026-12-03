@@ -16,7 +16,12 @@ public abstract class FormsOffContract {
 
     @Test
     void switchedOffEndpointsAreAbsent() {
-        for (String path : new String[] {"/api/forms/endpoint/definition", "/api/forms/endpoint/translations", "/api/data-sources/colours", "/api/forms"}) {
+        for (String path : new String[] {
+            "/api/forms/endpoint/definition",
+            "/api/forms/endpoint/translations",
+            "/api/data-sources/colours",
+            "/api/forms"
+        }) {
             Reply reply = get(path);
             assertThat(reply.status()).as(path).isEqualTo(404);
             assertThat(reply.text()).as(path).doesNotContain("form.notFound", "data_source.notFound");

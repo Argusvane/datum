@@ -33,6 +33,7 @@ class DatumSandboxOwnedEngineTest {
 
     /** Counts every engine made and every close. */
     static final AtomicInteger CREATED = new AtomicInteger();
+
     static final AtomicInteger CLOSED = new AtomicInteger();
 
     /** The provider the service file lists; public with a public constructor for {@code ServiceLoader}. */
@@ -75,8 +76,10 @@ class DatumSandboxOwnedEngineTest {
         CREATED.set(0);
         CLOSED.set(0);
         Path services = Files.createDirectories(dir.resolve("META-INF/services"));
-        Files.writeString(services.resolve(GuestRuntimeProvider.class.getName()), CountingProvider.class.getName() + "\n",
-            StandardCharsets.UTF_8);
+        Files.writeString(
+                services.resolve(GuestRuntimeProvider.class.getName()),
+                CountingProvider.class.getName() + "\n",
+                StandardCharsets.UTF_8);
         loader = new URLClassLoader(new URL[] {dir.toUri().toURL()}, getClass().getClassLoader());
     }
 
@@ -86,7 +89,9 @@ class DatumSandboxOwnedEngineTest {
     }
 
     private DatumSandbox.Builder selecting() {
-        return DatumSandbox.builder().settings(SandboxSettings.builder().engine("counting").build()).classLoader(loader);
+        return DatumSandbox.builder()
+                .settings(SandboxSettings.builder().engine("counting").build())
+                .classLoader(loader);
     }
 
     @Test
@@ -101,7 +106,8 @@ class DatumSandboxOwnedEngineTest {
 
     @Test
     void anEngineACallerHandedInIsNeverClosed() {
-        DatumSandbox sandbox = DatumSandbox.builder().runtime(new CountingRuntime()).build();
+        DatumSandbox sandbox =
+                DatumSandbox.builder().runtime(new CountingRuntime()).build();
         sandbox.close();
         sandbox.close();
         assertThat(CLOSED).hasValue(0);
@@ -118,11 +124,17 @@ class DatumSandboxOwnedEngineTest {
 
     @Test
     void aNullElementInADecoratorListIsRefusedBeforeTheEngineIsMade() {
-        assertThatThrownBy(() -> selecting().sandboxDecorators(Arrays.asList((SandboxDecorator) null)).build())
-            .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> selecting().pdfKernelDecorators(Arrays.asList((PdfKernelDecorator) null)).build())
-            .isInstanceOf(NullPointerException.class);
-        assertThat(CREATED).as("no engine was made for a build that could not finish").hasValue(0);
+        assertThatThrownBy(() -> selecting()
+                        .sandboxDecorators(Arrays.asList((SandboxDecorator) null))
+                        .build())
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> selecting()
+                        .pdfKernelDecorators(Arrays.asList((PdfKernelDecorator) null))
+                        .build())
+                .isInstanceOf(NullPointerException.class);
+        assertThat(CREATED)
+                .as("no engine was made for a build that could not finish")
+                .hasValue(0);
         assertThat(CLOSED).hasValue(0);
     }
 }

@@ -20,8 +20,14 @@ import java.util.Locale;
  * @param location the signature's location, or null (trimmed, at most 500 characters)
  * @param visible false for an invisible signature ({@code appearance: false}); null or true keeps the kernel's default
  */
-public record SealPreset(boolean enabled, List<String> layouts, Certify certify, boolean timestamp, String reason, String location,
-                         Boolean visible) {
+public record SealPreset(
+        boolean enabled,
+        List<String> layouts,
+        Certify certify,
+        boolean timestamp,
+        String reason,
+        String location,
+        Boolean visible) {
 
     /** Sealing off. */
     public static final SealPreset OFF = new SealPreset(false, List.of(), Certify.NO_CHANGES, true, null, null, null);
@@ -92,13 +98,18 @@ public record SealPreset(boolean enabled, List<String> layouts, Certify certify,
          * @throws IllegalArgumentException for any other word
          */
         public static Certify parse(String word) {
-            String plain = word == null ? "" : word.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
+            String plain = word == null
+                    ? ""
+                    : word.trim().toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
             return switch (plain) {
                 case "nochanges", "1" -> NO_CHANGES;
                 case "formfill", "formfilling", "2" -> FORM_FILL;
                 case "annotate", "annotations", "3" -> ANNOTATE;
                 case "none", "false", "approval", "0" -> NONE;
-                default -> throw new DatumConfigurationException("datum.pdf.seal.certify", "datum.pdf.seal.certify is noChanges, formFill, annotate or none, not \"" + word + "\".");
+                default ->
+                    throw new DatumConfigurationException(
+                            "datum.pdf.seal.certify",
+                            "datum.pdf.seal.certify is noChanges, formFill, annotate or none, not \"" + word + "\".");
             };
         }
     }

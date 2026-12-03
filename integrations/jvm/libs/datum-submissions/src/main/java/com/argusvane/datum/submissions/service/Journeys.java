@@ -12,14 +12,15 @@ import tools.jackson.databind.node.ObjectNode;
  */
 final class Journeys {
 
-    private Journeys() {
-    }
+    private Journeys() {}
 
     /** The journeys a definition declares and can use: a string id and a page list, in declared order. */
     static List<ObjectNode> journeys(JsonNode definition) {
         List<ObjectNode> out = new ArrayList<>();
         for (JsonNode journey : declared(definition)) {
-            if (journey.isObject() && journey.path("id").isString() && journey.path("pages").isArray()) {
+            if (journey.isObject()
+                    && journey.path("id").isString()
+                    && journey.path("pages").isArray()) {
                 out.add((ObjectNode) journey);
             }
         }
@@ -29,8 +30,10 @@ final class Journeys {
     /** One journey by id, or null when the definition declares none by that id with a page list. */
     static ObjectNode journey(JsonNode definition, String id) {
         for (JsonNode journey : declared(definition)) {
-            if (journey.isObject() && journey.path("id").isString() && journey.path("id").stringValue().equals(id)
-                && journey.path("pages").isArray()) {
+            if (journey.isObject()
+                    && journey.path("id").isString()
+                    && journey.path("id").stringValue().equals(id)
+                    && journey.path("pages").isArray()) {
                 return (ObjectNode) journey;
             }
         }
@@ -71,7 +74,9 @@ final class Journeys {
             return null;
         }
         for (JsonNode page : pages) {
-            if (page.isObject() && page.path("id").isString() && page.path("id").stringValue().equals(pageId)) {
+            if (page.isObject()
+                    && page.path("id").isString()
+                    && page.path("id").stringValue().equals(pageId)) {
                 return (ObjectNode) page;
             }
         }

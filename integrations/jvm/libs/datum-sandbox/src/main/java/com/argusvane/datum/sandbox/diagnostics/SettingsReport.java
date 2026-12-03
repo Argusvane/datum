@@ -48,8 +48,14 @@ public record SettingsReport(List<Entry> entries) {
      * @param resolved what a setting that is a rule rather than a number comes to here (a concurrency of 0: one slot per CPU),
      *     or null; the value stays the setting as it is, so a JSON reader always finds the same type under {@code value}
      */
-    public record Entry(String key, Object value, Source source, @Nullable Object asked, @Nullable String bound, List<String> warnings,
-                        @Nullable Resolved resolved) {
+    public record Entry(
+            String key,
+            Object value,
+            Source source,
+            @Nullable Object asked,
+            @Nullable String bound,
+            List<String> warnings,
+            @Nullable Resolved resolved) {
 
         public Entry {
             Objects.requireNonNull(key, "key");
@@ -59,7 +65,13 @@ public record SettingsReport(List<Entry> entries) {
         }
 
         /** An entry with nothing resolved. */
-        public Entry(String key, Object value, Source source, @Nullable Object asked, @Nullable String bound, List<String> warnings) {
+        public Entry(
+                String key,
+                Object value,
+                Source source,
+                @Nullable Object asked,
+                @Nullable String bound,
+                List<String> warnings) {
             this(key, value, source, asked, bound, warnings, null);
         }
 
@@ -101,7 +113,9 @@ public record SettingsReport(List<Entry> entries) {
                 case CLAMPED -> "clamped from " + asked + (bound == null ? "" : " to " + bound);
                 case REPLACED -> "replaced by the application's own input";
             };
-            return key + " = " + value + (resolved == null ? "" : " (" + resolved.rule() + " = " + resolved.count() + ")") + " (" + how + ")";
+            return key + " = " + value
+                    + (resolved == null ? "" : " (" + resolved.rule() + " = " + resolved.count() + ")") + " (" + how
+                    + ")";
         }
     }
 

@@ -39,8 +39,7 @@ public final class CoseKey {
 
     private static final ECParameterSpec P256 = p256();
 
-    private CoseKey() {
-    }
+    private CoseKey() {}
 
     /**
      * SPKI DER bytes and the COSE algorithm of a key.
@@ -84,7 +83,8 @@ public final class CoseKey {
             byte[] n = rsa.getN();
             byte[] e = rsa.getE();
             if (n == null || e == null || e.length == 0 || new BigInteger(1, n).bitLength() < 2048) {
-                throw new IllegalArgumentException("The RS256 key has no modulus of at least 2048 bits, or no exponent.");
+                throw new IllegalArgumentException(
+                        "The RS256 key has no modulus of at least 2048 bits, or no exponent.");
             }
             return checked(cose, RS256);
         }
@@ -168,10 +168,10 @@ public final class CoseKey {
 
     static boolean isP256(ECParameterSpec params) {
         return params != null
-            && params.getCurve().equals(P256.getCurve())
-            && params.getGenerator().equals(P256.getGenerator())
-            && params.getOrder().equals(P256.getOrder())
-            && params.getCofactor() == P256.getCofactor();
+                && params.getCurve().equals(P256.getCurve())
+                && params.getGenerator().equals(P256.getGenerator())
+                && params.getOrder().equals(P256.getOrder())
+                && params.getCofactor() == P256.getCofactor();
     }
 
     private static boolean onCurve(ECPublicKey key) {
@@ -190,7 +190,10 @@ public final class CoseKey {
             return false;
         }
         BigInteger left = y.multiply(y).mod(p);
-        BigInteger right = x.pow(3).add(params.getCurve().getA().multiply(x)).add(params.getCurve().getB()).mod(p);
+        BigInteger right = x.pow(3)
+                .add(params.getCurve().getA().multiply(x))
+                .add(params.getCurve().getB())
+                .mod(p);
         return left.equals(right);
     }
 
@@ -203,5 +206,4 @@ public final class CoseKey {
             throw new IllegalStateException("The JCA has no P-256 (secp256r1)", e);
         }
     }
-
 }

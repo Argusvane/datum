@@ -16,7 +16,8 @@ class NullabilityTest {
 
     @Test
     void theSpiPackageIsNullMarked() {
-        assertThat(SubmissionContext.class.getPackage().isAnnotationPresent(NullMarked.class)).isTrue();
+        assertThat(SubmissionContext.class.getPackage().isAnnotationPresent(NullMarked.class))
+                .isTrue();
     }
 
     private static Set<String> nullableComponents(Class<? extends Record> type) {
@@ -31,9 +32,16 @@ class NullabilityTest {
 
     @Test
     void theOptionalFactsOfARequestAreMarked() {
-        assertThat(nullableComponents(SubmissionContext.class)).containsExactlyInAnyOrder("principal", "remoteAddress", "userAgent", "throttleKey", "bodyDigest",
-            "submissionKey"); // a check or a dry run carries none
-        assertThat(nullableComponents(AcceptedSubmission.class)).containsExactlyInAnyOrder("remoteAddress", "userAgent", "signature", "journeyId", "principal");
+        assertThat(nullableComponents(SubmissionContext.class))
+                .containsExactlyInAnyOrder(
+                        "principal",
+                        "remoteAddress",
+                        "userAgent",
+                        "throttleKey",
+                        "bodyDigest",
+                        "submissionKey"); // a check or a dry run carries none
+        assertThat(nullableComponents(AcceptedSubmission.class))
+                .containsExactlyInAnyOrder("remoteAddress", "userAgent", "signature", "journeyId", "principal");
         assertThat(nullableComponents(SubmissionReceipt.class)).containsExactlyInAnyOrder("reference", "receipt");
     }
 }

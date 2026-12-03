@@ -21,9 +21,18 @@ class JsonBodiesTest {
         JsonBodies.requireJson("application/json");
         JsonBodies.requireJson("application/json; charset=UTF-8");
         JsonBodies.requireJson("application/problem+json");
-        for (String bad : new String[] {null, "", "text/plain", "application/x-www-form-urlencoded", "application/json; charset=iso-8859-1",
-            "application/jsonx", "multipart/form-data; boundary=x"}) {
-            assertThatThrownBy(() -> JsonBodies.requireJson(bad)).as(String.valueOf(bad)).isInstanceOf(UnsupportedMediaTypeException.class);
+        for (String bad : new String[] {
+            null,
+            "",
+            "text/plain",
+            "application/x-www-form-urlencoded",
+            "application/json; charset=iso-8859-1",
+            "application/jsonx",
+            "multipart/form-data; boundary=x"
+        }) {
+            assertThatThrownBy(() -> JsonBodies.requireJson(bad))
+                    .as(String.valueOf(bad))
+                    .isInstanceOf(UnsupportedMediaTypeException.class);
         }
     }
 
@@ -32,10 +41,10 @@ class JsonBodiesTest {
         byte[] ok = new byte[100];
         assertThat(JsonBodies.read(new ByteArrayInputStream(ok), -1, 100)).hasSize(100);
         assertThatThrownBy(() -> JsonBodies.read(new ByteArrayInputStream(new byte[101]), -1, 100))
-            .isInstanceOfSatisfying(RequestTooLargeException.class, e -> {
-                assertThat(e.limit()).isEqualTo(100);
-                assertThat(e.code()).isEqualTo("bad_document");
-            });
+                .isInstanceOfSatisfying(RequestTooLargeException.class, e -> {
+                    assertThat(e.limit()).isEqualTo(100);
+                    assertThat(e.code()).isEqualTo("bad_document");
+                });
     }
 
     @Test
@@ -62,10 +71,14 @@ class JsonBodiesTest {
         assertBad("{\"a\":1,\"a\":2}");
         assertBad("{\"a\":{\"b\":[{\"c\":1,\"c\":1}]}}");
         assertBad("{\"a\":1,\"\\u0061\":2}");
-        assertThat(JsonBodies.parse(json, "{\"a\":{\"a\":1},\"b\":[{\"a\":2},{\"a\":3}]}".getBytes(StandardCharsets.UTF_8)).get("b"))
-            .as("the same key in different objects is no repeat").hasSize(2);
-        assertThatThrownBy(() -> JsonBodies.parse(json, new byte[] {'{', '"', (byte) 0xC3, (byte) 0x28, '"', ':', '1', '}'}))
-            .isInstanceOf(BadRequestException.class);
+        assertThat(JsonBodies.parse(
+                                json, "{\"a\":{\"a\":1},\"b\":[{\"a\":2},{\"a\":3}]}".getBytes(StandardCharsets.UTF_8))
+                        .get("b"))
+                .as("the same key in different objects is no repeat")
+                .hasSize(2);
+        assertThatThrownBy(() ->
+                        JsonBodies.parse(json, new byte[] {'{', '"', (byte) 0xC3, (byte) 0x28, '"', ':', '1', '}'}))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test
@@ -79,7 +92,8 @@ class JsonBodiesTest {
 
     private void assertBad(String text) {
         assertThatThrownBy(() -> JsonBodies.parse(json, text.getBytes(StandardCharsets.UTF_8)))
-            .as(text.length() > 40 ? text.substring(0, 40) : text)
-            .isInstanceOfSatisfying(BadRequestException.class, e -> assertThat(e.code()).isEqualTo("bad_document"));
+                .as(text.length() > 40 ? text.substring(0, 40) : text)
+                .isInstanceOfSatisfying(
+                        BadRequestException.class, e -> assertThat(e.code()).isEqualTo("bad_document"));
     }
 }

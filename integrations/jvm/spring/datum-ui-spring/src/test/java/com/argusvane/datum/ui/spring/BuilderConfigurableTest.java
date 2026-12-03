@@ -19,9 +19,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 class BuilderConfigurableTest {
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class, DatumSecurityAutoConfiguration.class,
-            DatumFormsAutoConfiguration.class, DatumUiAutoConfiguration.class, DatumBuilderServiceAutoConfiguration.class, DatumBuilderAutoConfiguration.class))
-        .withPropertyValues("datum.builder.enabled=true");
+            .withConfiguration(AutoConfigurations.of(
+                    DatumWebAutoConfiguration.class,
+                    DatumSecurityAutoConfiguration.class,
+                    DatumFormsAutoConfiguration.class,
+                    DatumUiAutoConfiguration.class,
+                    DatumBuilderServiceAutoConfiguration.class,
+                    DatumBuilderAutoConfiguration.class))
+            .withPropertyValues("datum.builder.enabled=true");
 
     @Test
     void theApplicationsClockReachesTheBuilder() {
@@ -29,19 +34,27 @@ class BuilderConfigurableTest {
         runner.withBean(Clock.class, () -> fixed).run(context -> {
             assertThat(context).hasNotFailed();
             // The clock is the writes': the BuilderService under the routes.
-            assertThat(ReflectionTestUtils.getField(context.getBean(BuilderApi.class).service(), "clock")).isSameAs(fixed);
+            assertThat(ReflectionTestUtils.getField(
+                            context.getBean(BuilderApi.class).service(), "clock"))
+                    .isSameAs(fixed);
         });
-        runner.run(context -> assertThat(ReflectionTestUtils.getField(context.getBean(BuilderApi.class).service(), "clock")).isInstanceOf(Clock.class));
+        runner.run(context -> assertThat(ReflectionTestUtils.getField(
+                        context.getBean(BuilderApi.class).service(), "clock"))
+                .isInstanceOf(Clock.class));
     }
 
     @Test
     void theSizeCapIsAtMostSixtyFourMebibytes() {
-        runner.withPropertyValues("datum.builder.max-definition-size=64MB").run(context ->
-            assertThat(context.getBean(BuilderApi.class).maxDefinitionBytes()).isEqualTo(64L * 1024 * 1024));
-        for (String bad : new String[] {"datum.builder.max-definition-size=65MB", "datum.builder.max-definition-size=0B"}) {
+        runner.withPropertyValues("datum.builder.max-definition-size=64MB")
+                .run(context -> assertThat(context.getBean(BuilderApi.class).maxDefinitionBytes())
+                        .isEqualTo(64L * 1024 * 1024));
+        for (String bad :
+                new String[] {"datum.builder.max-definition-size=65MB", "datum.builder.max-definition-size=0B"}) {
             runner.withPropertyValues(bad).run(context -> {
                 assertThat(context).as(bad).hasFailed();
-                assertThat(context.getStartupFailure()).as(bad).hasStackTraceContaining("datum.builder.max-definition-size");
+                assertThat(context.getStartupFailure())
+                        .as(bad)
+                        .hasStackTraceContaining("datum.builder.max-definition-size");
             });
         }
     }
@@ -49,10 +62,12 @@ class BuilderConfigurableTest {
     @Test
     void anApplicationsSettingsAndApiBeansReplaceTheBindings() {
         UiSettings mine = new UiSettings(true, 4096);
-        runner.withBean(UiSettings.class, () -> mine).withPropertyValues("datum.builder.max-definition-size=2MB").run(context -> {
-            assertThat(context).hasSingleBean(UiSettings.class);
-            assertThat(context.getBean(UiSettings.class)).isSameAs(mine);
-        });
+        runner.withBean(UiSettings.class, () -> mine)
+                .withPropertyValues("datum.builder.max-definition-size=2MB")
+                .run(context -> {
+                    assertThat(context).hasSingleBean(UiSettings.class);
+                    assertThat(context.getBean(UiSettings.class)).isSameAs(mine);
+                });
         runner.withUserConfiguration(Mine.class).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBeansOfType(BuilderApi.class)).containsOnlyKeys("applicationApi");
@@ -68,27 +83,39 @@ class BuilderConfigurableTest {
     @Test
     void theBuildersRoutesFollowAnApplicationsWebSettingsBean() {
         com.argusvane.datum.web.WebSettings defaults = com.argusvane.datum.web.WebSettings.defaults();
-        com.argusvane.datum.web.WebSettings mine = new com.argusvane.datum.web.WebSettings(defaults.enabled(),
-            new com.argusvane.datum.web.WebSettings.Api("/v2", defaults.api().maxBodyBytes(), defaults.api().problemDetails(),
-                defaults.api().endpoints(), defaults.api().busyRetryAfter()),
-            defaults.assets(), defaults.csrf(), defaults.throttle(), defaults.openapi());
-        runner.withBean(com.argusvane.datum.web.WebSettings.class, () -> mine).withPropertyValues("datum.web.api.path=/property-api")
-            .run(context -> {
-                assertThat(context).hasNotFailed();
-                com.argusvane.datum.ui.builder.BuilderRoutes routes = context.getBean(com.argusvane.datum.ui.builder.BuilderRoutes.class);
-                assertThat(routes.api()).isEqualTo("/v2");
-                assertThat(routes.createPath()).isEqualTo("/v2/forms");
-            });
+        com.argusvane.datum.web.WebSettings mine = new com.argusvane.datum.web.WebSettings(
+                defaults.enabled(),
+                new com.argusvane.datum.web.WebSettings.Api(
+                        "/v2",
+                        defaults.api().maxBodyBytes(),
+                        defaults.api().problemDetails(),
+                        defaults.api().endpoints(),
+                        defaults.api().busyRetryAfter()),
+                defaults.assets(),
+                defaults.csrf(),
+                defaults.throttle(),
+                defaults.openapi());
+        runner.withBean(com.argusvane.datum.web.WebSettings.class, () -> mine)
+                .withPropertyValues("datum.web.api.path=/property-api")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    com.argusvane.datum.ui.builder.BuilderRoutes routes =
+                            context.getBean(com.argusvane.datum.ui.builder.BuilderRoutes.class);
+                    assertThat(routes.api()).isEqualTo("/v2");
+                    assertThat(routes.createPath()).isEqualTo("/v2/forms");
+                });
     }
 
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
     static class Mine {
 
         @org.springframework.context.annotation.Bean
-        BuilderApi applicationApi(com.argusvane.datum.forms.FormDefinitionRepository repository,
-                                  com.argusvane.datum.forms.DefinitionService definitions,
-                                  com.argusvane.datum.forms.translation.TranslationCatalogStore translations) {
-            return new BuilderApi(repository, definitions, translations, java.util.List.of(), 2048, "/api", Clock.systemUTC());
+        BuilderApi applicationApi(
+                com.argusvane.datum.forms.FormDefinitionRepository repository,
+                com.argusvane.datum.forms.DefinitionService definitions,
+                com.argusvane.datum.forms.translation.TranslationCatalogStore translations) {
+            return new BuilderApi(
+                    repository, definitions, translations, java.util.List.of(), 2048, "/api", Clock.systemUTC());
         }
     }
 }

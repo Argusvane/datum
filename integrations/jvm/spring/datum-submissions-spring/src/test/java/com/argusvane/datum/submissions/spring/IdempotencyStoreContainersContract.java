@@ -58,6 +58,8 @@ abstract class IdempotencyStoreContainersContract {
             pool.shutdown();
             assertThat(store.find("contact", "1", key)).isPresent();
         }
-        assertThat(new JdbcTemplate(source).queryForObject("SELECT COUNT(*) FROM datum_submission_digest", Integer.class)).isEqualTo(10);
+        assertThat(new JdbcTemplate(source)
+                        .queryForObject("SELECT COUNT(*) FROM datum_submission_digest", Integer.class))
+                .isEqualTo(10);
     }
 }

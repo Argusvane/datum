@@ -53,6 +53,8 @@ final class ReplacementPdfRuntimeDecorator implements BeanPostProcessor, BeanFac
             return false;
         }
         Method factory = definition.getResolvedFactoryMethod();
-        return factory != null && factory.getDeclaringClass() == DatumPdfAutoConfiguration.class && factory.getName().equals("datumPdfRuntime");
+        return factory != null
+                && factory.getDeclaringClass() == DatumPdfAutoConfiguration.class
+                && factory.getName().equals("datumPdfRuntime");
     }
 }

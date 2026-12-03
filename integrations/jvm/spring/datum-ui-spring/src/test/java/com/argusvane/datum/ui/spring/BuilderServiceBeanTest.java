@@ -18,51 +18,72 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
  */
 class BuilderServiceBeanTest {
 
-    private static final AutoConfigurations CONFIGURATIONS = AutoConfigurations.of(DatumWebAutoConfiguration.class,
-        DatumSecurityAutoConfiguration.class, DatumFormsAutoConfiguration.class, DatumUiAutoConfiguration.class,
-        DatumBuilderServiceAutoConfiguration.class, DatumBuilderAutoConfiguration.class);
+    private static final AutoConfigurations CONFIGURATIONS = AutoConfigurations.of(
+            DatumWebAutoConfiguration.class,
+            DatumSecurityAutoConfiguration.class,
+            DatumFormsAutoConfiguration.class,
+            DatumUiAutoConfiguration.class,
+            DatumBuilderServiceAutoConfiguration.class,
+            DatumBuilderAutoConfiguration.class);
 
     @Test
     void anApplicationWithoutAWebServerGetsTheServiceAndNoRoutes() {
-        new ApplicationContextRunner().withConfiguration(CONFIGURATIONS).withPropertyValues("datum.builder.enabled=true").run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(BuilderService.class);
-            assertThat(context).doesNotHaveBean(BuilderApi.class);
-        });
+        new ApplicationContextRunner()
+                .withConfiguration(CONFIGURATIONS)
+                .withPropertyValues("datum.builder.enabled=true")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(BuilderService.class);
+                    assertThat(context).doesNotHaveBean(BuilderApi.class);
+                });
     }
 
     @Test
     void theRoutesAreBuiltOverTheServiceBean() {
-        new WebApplicationContextRunner().withConfiguration(CONFIGURATIONS).withPropertyValues("datum.builder.enabled=true").run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(BuilderApi.class).service()).isSameAs(context.getBean(BuilderService.class));
-        });
+        new WebApplicationContextRunner()
+                .withConfiguration(CONFIGURATIONS)
+                .withPropertyValues("datum.builder.enabled=true")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(BuilderApi.class).service())
+                            .isSameAs(context.getBean(BuilderService.class));
+                });
     }
 
     /** The service holds every caller to the routes' cap, {@code datum.builder.max-definition-size}. */
     @Test
     void theServiceHasTheRoutesCapWithOrWithoutAWebServer() {
-        new ApplicationContextRunner().withConfiguration(CONFIGURATIONS)
-            .withPropertyValues("datum.builder.enabled=true", "datum.builder.max-definition-size=256KB").run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBean(BuilderService.class).maxDefinitionBytes()).isEqualTo(256 * 1024);
-            });
-        new WebApplicationContextRunner().withConfiguration(CONFIGURATIONS)
-            .withPropertyValues("datum.builder.enabled=true", "datum.builder.max-definition-size=256KB").run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBean(BuilderApi.class).maxDefinitionBytes())
-                    .isEqualTo(context.getBean(BuilderService.class).maxDefinitionBytes()).isEqualTo(256 * 1024);
-            });
+        new ApplicationContextRunner()
+                .withConfiguration(CONFIGURATIONS)
+                .withPropertyValues("datum.builder.enabled=true", "datum.builder.max-definition-size=256KB")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(BuilderService.class).maxDefinitionBytes())
+                            .isEqualTo(256 * 1024);
+                });
+        new WebApplicationContextRunner()
+                .withConfiguration(CONFIGURATIONS)
+                .withPropertyValues("datum.builder.enabled=true", "datum.builder.max-definition-size=256KB")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(BuilderApi.class).maxDefinitionBytes())
+                            .isEqualTo(context.getBean(BuilderService.class).maxDefinitionBytes())
+                            .isEqualTo(256 * 1024);
+                });
     }
 
     @Test
     void anApplicationsServiceIsTheOneTheRoutesUse() {
-        new WebApplicationContextRunner().withConfiguration(CONFIGURATIONS).withPropertyValues("datum.builder.enabled=true")
-            .withUserConfiguration(OwnService.class).run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBeansOfType(BuilderService.class)).containsOnlyKeys("ownBuilderService");
-                assertThat(context.getBean(BuilderApi.class).service()).isSameAs(context.getBean("ownBuilderService"));
-            });
+        new WebApplicationContextRunner()
+                .withConfiguration(CONFIGURATIONS)
+                .withPropertyValues("datum.builder.enabled=true")
+                .withUserConfiguration(OwnService.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeansOfType(BuilderService.class)).containsOnlyKeys("ownBuilderService");
+                    assertThat(context.getBean(BuilderApi.class).service())
+                            .isSameAs(context.getBean("ownBuilderService"));
+                });
     }
 
     /** An application's own service: the binding's backs off and the routes are built over this one. */
@@ -70,10 +91,17 @@ class BuilderServiceBeanTest {
     static class OwnService {
 
         @org.springframework.context.annotation.Bean
-        BuilderService ownBuilderService(com.argusvane.datum.forms.FormDefinitionRepository repository,
-                                         com.argusvane.datum.forms.DefinitionService definitions,
-                                         com.argusvane.datum.forms.translation.TranslationCatalogStore translations) {
-            return BuilderService.builder().repository(repository).definitions(definitions).translations(translations).types(java.util.List.of()).clock(java.time.Clock.systemUTC()).build();
+        BuilderService ownBuilderService(
+                com.argusvane.datum.forms.FormDefinitionRepository repository,
+                com.argusvane.datum.forms.DefinitionService definitions,
+                com.argusvane.datum.forms.translation.TranslationCatalogStore translations) {
+            return BuilderService.builder()
+                    .repository(repository)
+                    .definitions(definitions)
+                    .translations(translations)
+                    .types(java.util.List.of())
+                    .clock(java.time.Clock.systemUTC())
+                    .build();
         }
     }
 

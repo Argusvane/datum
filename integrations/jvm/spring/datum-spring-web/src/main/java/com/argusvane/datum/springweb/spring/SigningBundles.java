@@ -18,8 +18,7 @@ import org.springframework.boot.ssl.SslBundles;
  */
 public final class SigningBundles {
 
-    private SigningBundles() {
-    }
+    private SigningBundles() {}
 
     /**
      * A key store with the alias and password of the key in it.
@@ -61,13 +60,14 @@ public final class SigningBundles {
         SslBundles registry = bundles.getIfAvailable();
         if (registry == null) {
             return failed(property + " names the SSL bundle \"" + name + "\", but this application has no SSL bundles: "
-                + "define it under spring.ssl.bundle.jks.<name> or spring.ssl.bundle.pem.<name>.");
+                    + "define it under spring.ssl.bundle.jks.<name> or spring.ssl.bundle.pem.<name>.");
         }
         SslBundle bundle;
         try {
             bundle = registry.getBundle(name);
         } catch (NoSuchSslBundleException e) {
-            return failed(property + " names the SSL bundle \"" + name + "\", which is not defined under spring.ssl.bundle.*.");
+            return failed(property + " names the SSL bundle \"" + name
+                    + "\", which is not defined under spring.ssl.bundle.*.");
         }
         KeyStore store;
         try {
@@ -83,7 +83,12 @@ public final class SigningBundles {
             password = bundle.getStores().getKeyStorePassword();
         }
         String alias = bundle.getKey().getAlias();
-        return new Lookup(new Key(store, alias == null || alias.isBlank() ? null : alias, password == null ? null : password.toCharArray()), null);
+        return new Lookup(
+                new Key(
+                        store,
+                        alias == null || alias.isBlank() ? null : alias,
+                        password == null ? null : password.toCharArray()),
+                null);
     }
 
     private static Lookup failed(String problem) {

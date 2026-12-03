@@ -11,12 +11,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** Requests through MockMvc into a {@link Reply}. */
 final class MvcTransport {
 
-    private MvcTransport() {
-    }
+    private MvcTransport() {}
 
     static Reply send(MockMvc mvc, String method, String path, String contentType, byte[] body, String... headers) {
         try {
-            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), URI.create(path));
+            MockHttpServletRequestBuilder request =
+                    MockMvcRequestBuilders.request(HttpMethod.valueOf(method), URI.create(path));
             if (contentType != null) {
                 request.header(HttpHeaders.CONTENT_TYPE, contentType);
             }

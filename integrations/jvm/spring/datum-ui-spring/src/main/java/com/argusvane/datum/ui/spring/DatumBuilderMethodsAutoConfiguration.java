@@ -5,19 +5,19 @@ import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration;
 import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
 import com.argusvane.datum.springweb.spring.DatumProperties;
-import com.argusvane.datum.ui.builder.BuilderRoutes;
 import com.argusvane.datum.springweb.webflux.DatumMethodRules;
+import com.argusvane.datum.ui.builder.BuilderRoutes;
+import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.assets.DatumAssets;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
-import com.argusvane.datum.web.WebSettings;
-import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * The WebFlux answer to a wrong method on the builder's paths: 405 with an {@code Allow} header naming every method
@@ -30,8 +30,9 @@ import org.springframework.beans.factory.ObjectProvider;
  * {@link DatumFormsWebAutoConfiguration} so the forms module's GET and HEAD join the same {@code Allow}. The
  * conditions are {@link DatumBuilderAutoConfiguration}'s.
  */
-@AutoConfiguration(after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class},
-    before = DatumFormsWebAutoConfiguration.class)
+@AutoConfiguration(
+        after = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class},
+        before = DatumFormsWebAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @ConditionalOnBooleanProperty(name = "datum.builder.enabled")
 @ConditionalOnWebApplication(type = Type.REACTIVE)
@@ -44,9 +45,12 @@ public final class DatumBuilderMethodsAutoConfiguration {
      * module's GET and HEAD is the {@code Allow} value. Held as a bean only so it runs at start.
      */
     @Bean
-    BuilderMethodRules datumBuilderMethodRules(ObjectProvider<WebSettings> settings, ObjectProvider<DatumProperties> properties,
-                                               DatumMethodRules methods) {
-        BuilderRoutes routes = new BuilderRoutes(settings.getIfAvailable(() -> properties.getObject().toSettings()));
+    BuilderMethodRules datumBuilderMethodRules(
+            ObjectProvider<WebSettings> settings,
+            ObjectProvider<DatumProperties> properties,
+            DatumMethodRules methods) {
+        BuilderRoutes routes = new BuilderRoutes(
+                settings.getIfAvailable(() -> properties.getObject().toSettings()));
         methods.allow(routes.formPath(), "PUT");
         methods.allow(routes.translationsPath(), "PUT");
         methods.allow(routes.createPath(), "POST");
@@ -54,6 +58,5 @@ public final class DatumBuilderMethodsAutoConfiguration {
     }
 
     /** Marker for {@link #datumBuilderMethodRules}: the registration has run. */
-    record BuilderMethodRules() {
-    }
+    record BuilderMethodRules() {}
 }

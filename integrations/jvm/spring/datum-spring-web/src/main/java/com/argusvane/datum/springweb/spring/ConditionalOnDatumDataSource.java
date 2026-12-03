@@ -17,5 +17,4 @@ import org.springframework.context.annotation.Conditional;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Conditional(OnDatumDataSourceCondition.class)
-public @interface ConditionalOnDatumDataSource {
-}
+public @interface ConditionalOnDatumDataSource {}

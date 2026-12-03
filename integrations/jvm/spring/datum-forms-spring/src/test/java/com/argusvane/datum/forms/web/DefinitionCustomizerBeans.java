@@ -16,14 +16,17 @@ public class DefinitionCustomizerBeans {
     @Bean
     @Order(2)
     DefinitionCustomizer appendsSecond() {
-        return draft -> draft.definition().put("stamp", draft.definition().path("stamp").asString("") + ",second");
+        return draft ->
+                draft.definition().put("stamp", draft.definition().path("stamp").asString("") + ",second");
     }
 
     @Bean
     @Order(1)
     DefinitionCustomizer stampsFirst() {
         return draft -> {
-            String locale = draft.request().locale() == null ? "" : draft.request().locale().toLanguageTag();
+            String locale = draft.request().locale() == null
+                    ? ""
+                    : draft.request().locale().toLanguageTag();
             if (locale.equals("xx")) {
                 throw HookRefusedException.forbidden("tenant.closed", "This form is closed for your organization.");
             }

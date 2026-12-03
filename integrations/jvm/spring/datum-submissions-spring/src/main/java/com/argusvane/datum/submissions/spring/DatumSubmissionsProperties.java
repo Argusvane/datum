@@ -41,8 +41,10 @@ public class DatumSubmissionsProperties {
         /** @throws IllegalArgumentException naming the property when it is outside its bounds */
         int checkedMemorySize() {
             if (memorySize < 16 || memorySize > MAX_MEMORY_SIZE) {
-                throw new DatumConfigurationException("datum.submissions.idempotency.memory-size", "datum.submissions.idempotency.memory-size is " + memorySize + "; it must be from 16 to "
-                    + MAX_MEMORY_SIZE + ".");
+                throw new DatumConfigurationException(
+                        "datum.submissions.idempotency.memory-size",
+                        "datum.submissions.idempotency.memory-size is " + memorySize + "; it must be from 16 to "
+                                + MAX_MEMORY_SIZE + ".");
             }
             return memorySize;
         }

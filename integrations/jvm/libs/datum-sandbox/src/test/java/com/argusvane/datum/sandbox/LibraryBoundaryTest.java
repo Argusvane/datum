@@ -24,7 +24,8 @@ import org.junit.jupiter.api.Test;
 class LibraryBoundaryTest extends LibraryBoundaryRules {
 
     /** The packages of the modules above the sandbox: none of them is named from here. */
-    private static final List<String> ABOVE = List.of("web", "forms", "submissions", "ui", "pdf", "timestamp", "webauthn");
+    private static final List<String> ABOVE =
+            List.of("web", "forms", "submissions", "ui", "pdf", "timestamp", "webauthn");
 
     LibraryBoundaryTest() {
         super("datum-sandbox");
@@ -37,12 +38,16 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
             String code = code(Files.readString(source));
             String name = SOURCES.relativize(source).toString();
             for (String above : ABOVE) {
-                if (Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\." + above + "\\.").matcher(code).find()) {
+                if (Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\." + above + "\\.")
+                        .matcher(code)
+                        .find()) {
                     found.add(name + " names the " + above + " packages");
                 }
             }
             for (String prefix : List.of("org.springframework.", "jakarta.", "javax.")) {
-                if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix)).matcher(code).find()) {
+                if (Pattern.compile("(?<![\\w.])" + Pattern.quote(prefix))
+                        .matcher(code)
+                        .find()) {
                     found.add(name + " names " + prefix + "*");
                 }
             }
@@ -51,17 +56,26 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
     }
 
     /** The wasi layer's sources, main and test: the layer and its own tests stand without the protocol above. */
-    private static final List<Path> WASI = List.of(SOURCES.resolve("com/argusvane/datum/sandbox/wasi"),
-        Path.of("src/test/java/com/argusvane/datum/sandbox/wasi"));
+    private static final List<Path> WASI = List.of(
+            SOURCES.resolve("com/argusvane/datum/sandbox/wasi"),
+            Path.of("src/test/java/com/argusvane/datum/sandbox/wasi"));
 
     /** What a wasi source may import: the JDK, SLF4J, JSpecify, Jimfs and the layer itself. */
-    private static final List<String> WASI_IMPORTS = List.of("java.", "javax.", "jdk.", "org.slf4j.", "org.jspecify.",
-        "com.google.common.jimfs.", "com.google.jimfs.", "com.argusvane.datum.sandbox.wasi.");
+    private static final List<String> WASI_IMPORTS = List.of(
+            "java.",
+            "javax.",
+            "jdk.",
+            "org.slf4j.",
+            "org.jspecify.",
+            "com.google.common.jimfs.",
+            "com.google.jimfs.",
+            "com.argusvane.datum.sandbox.wasi.");
 
     /** What a wasi test may import besides: JUnit and AssertJ. */
     private static final List<String> WASI_TEST_IMPORTS = List.of("org.junit.", "org.assertj.");
 
-    private static final Pattern IMPORT = Pattern.compile("(?m)^\\s*import\\s+(?:static\\s+)?([\\w.]+(?:\\.\\*)?)\\s*;");
+    private static final Pattern IMPORT =
+            Pattern.compile("(?m)^\\s*import\\s+(?:static\\s+)?([\\w.]+(?:\\.\\*)?)\\s*;");
 
     private static final Pattern DATUM_NAME = Pattern.compile("(?<![\\w.])com\\.argusvane\\.datum\\.[\\w.]+");
 
@@ -72,7 +86,8 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
         for (Path root : WASI) {
             boolean test = root.startsWith("src/test");
             try (Stream<Path> files = Files.walk(root)) {
-                for (Path source : files.filter(file -> file.toString().endsWith(".java")).toList()) {
+                for (Path source :
+                        files.filter(file -> file.toString().endsWith(".java")).toList()) {
                     sources++;
                     found.addAll(wasiViolations(source.toString(), Files.readString(source), test));
                 }
@@ -84,20 +99,36 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
 
     @Test
     void theWasiRuleSeesWhatItLooksFor() {
-        assertThat(wasiViolations("A.java", "package com.argusvane.datum.sandbox.wasi;\nimport com.argusvane.datum.sandbox.protocol.Program;\n", false))
-            .singleElement().asString().contains("imports com.argusvane.datum.sandbox.protocol.Program");
-        assertThat(wasiViolations("A.java", "import com.argusvane.datum.core.*;\nclass A {}", false)).isNotEmpty();
-        assertThat(wasiViolations("A.java", "import static com.argusvane.datum.core.X.y;\nclass A {}", false)).isNotEmpty();
-        assertThat(wasiViolations("A.java", "class A { com.argusvane.datum.core.ProgramUnavailableException e; }", false))
-            .singleElement().asString().contains("names com.argusvane.datum.core.ProgramUnavailableException");
-        assertThat(wasiViolations("A.java", "import tools.jackson.databind.JsonNode;\nclass A {}", false)).isNotEmpty();
-        assertThat(wasiViolations("A.java", "import org.junit.jupiter.api.Test;\nclass A {}", false)).isNotEmpty();
-        assertThat(wasiViolations("A.java", "import org.junit.jupiter.api.Test;\nclass A {}", true)).isEmpty();
+        assertThat(wasiViolations(
+                        "A.java",
+                        "package com.argusvane.datum.sandbox.wasi;\nimport com.argusvane.datum.sandbox.protocol.Program;\n",
+                        false))
+                .singleElement()
+                .asString()
+                .contains("imports com.argusvane.datum.sandbox.protocol.Program");
+        assertThat(wasiViolations("A.java", "import com.argusvane.datum.core.*;\nclass A {}", false))
+                .isNotEmpty();
+        assertThat(wasiViolations("A.java", "import static com.argusvane.datum.core.X.y;\nclass A {}", false))
+                .isNotEmpty();
+        assertThat(wasiViolations(
+                        "A.java", "class A { com.argusvane.datum.core.ProgramUnavailableException e; }", false))
+                .singleElement()
+                .asString()
+                .contains("names com.argusvane.datum.core.ProgramUnavailableException");
+        assertThat(wasiViolations("A.java", "import tools.jackson.databind.JsonNode;\nclass A {}", false))
+                .isNotEmpty();
+        assertThat(wasiViolations("A.java", "import org.junit.jupiter.api.Test;\nclass A {}", false))
+                .isNotEmpty();
+        assertThat(wasiViolations("A.java", "import org.junit.jupiter.api.Test;\nclass A {}", true))
+                .isEmpty();
         // A javadoc link or a string is not a use; the layer's own types and the allowed libraries are fine.
-        assertThat(wasiViolations("A.java", "import java.util.List;\nimport org.slf4j.Logger;\nimport org.jspecify.annotations.Nullable;\n"
-            + "import com.google.common.jimfs.Jimfs;\nimport com.argusvane.datum.sandbox.wasi.GuestRun;\n"
-            + "/** {@link com.argusvane.datum.core.ProgramUnavailableException} */ class A { String s = \"com.argusvane.datum.core.X\"; }", false))
-            .isEmpty();
+        assertThat(wasiViolations(
+                        "A.java",
+                        "import java.util.List;\nimport org.slf4j.Logger;\nimport org.jspecify.annotations.Nullable;\n"
+                                + "import com.google.common.jimfs.Jimfs;\nimport com.argusvane.datum.sandbox.wasi.GuestRun;\n"
+                                + "/** {@link com.argusvane.datum.core.ProgramUnavailableException} */ class A { String s = \"com.argusvane.datum.core.X\"; }",
+                        false))
+                .isEmpty();
     }
 
     /** What one wasi source names that it must not: an import outside the allowed prefixes, or a Datum type outside the layer. */
@@ -108,7 +139,7 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
         while (imports.find()) {
             String imported = imports.group(1);
             boolean allowed = WASI_IMPORTS.stream().anyMatch(imported::startsWith)
-                || test && WASI_TEST_IMPORTS.stream().anyMatch(imported::startsWith);
+                    || test && WASI_TEST_IMPORTS.stream().anyMatch(imported::startsWith);
             if (!allowed) {
                 found.add(name + " imports " + imported);
             }
@@ -116,7 +147,8 @@ class LibraryBoundaryTest extends LibraryBoundaryRules {
         Matcher datum = DATUM_NAME.matcher(IMPORT.matcher(code).replaceAll(""));
         while (datum.find()) {
             String named = datum.group();
-            if (!named.equals("com.argusvane.datum.sandbox.wasi") && !named.startsWith("com.argusvane.datum.sandbox.wasi.")) {
+            if (!named.equals("com.argusvane.datum.sandbox.wasi")
+                    && !named.startsWith("com.argusvane.datum.sandbox.wasi.")) {
                 found.add(name + " names " + named);
             }
         }

@@ -25,7 +25,7 @@ public final class JdbcTsaSerialAllocator implements TsaSerialAllocator {
     public static final String TABLE = "datum_tsa_log";
 
     private static final String INSERT = "INSERT INTO " + TABLE
-        + " (created, gen_time, algorithm, imprint, policy, fingerprint, client, channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+            + " (created, gen_time, algorithm, imprint, policy, fingerprint, client, channel) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
     private final DatumStoreJdbc jdbc;
     private final Clock clock;
@@ -47,8 +47,16 @@ public final class JdbcTsaSerialAllocator implements TsaSerialAllocator {
     public long allocate(TsaLogEntry entry) {
         Objects.requireNonNull(entry, "entry");
         long created = clock.millis();
-        Object id = jdbc.insert(INSERT, created, entry.genTime(), entry.algorithm(), entry.imprint(), entry.policy(), entry.fingerprint(),
-            entry.client(), entry.channel());
+        Object id = jdbc.insert(
+                INSERT,
+                created,
+                entry.genTime(),
+                entry.algorithm(),
+                entry.imprint(),
+                entry.policy(),
+                entry.fingerprint(),
+                entry.client(),
+                entry.channel());
         if (id == null) {
             throw new IllegalStateException("The database returned no generated id for the timestamp log row.");
         }

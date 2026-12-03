@@ -14,8 +14,7 @@ import tools.jackson.databind.JsonNode;
  */
 public final class MvcBodies {
 
-    private MvcBodies() {
-    }
+    private MvcBodies() {}
 
     /** The raw body, after the Content-Type and size checks. */
     public static byte[] readJsonBytes(HttpServletRequest request, long cap) {

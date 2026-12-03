@@ -9,13 +9,6 @@ import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.core.observation.DatumObservation;
 import com.argusvane.datum.core.observation.DatumObservationNames;
 import com.argusvane.datum.core.observation.DatumObservations;
-import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
-import com.argusvane.datum.sandbox.protocol.JsonSize;
-import com.argusvane.datum.sandbox.protocol.ProgramLimits;
-import com.argusvane.datum.sandbox.protocol.RuleModule;
-import com.argusvane.datum.sandbox.protocol.Sandbox;
-import com.argusvane.datum.sandbox.protocol.SandboxException;
-import com.argusvane.datum.sandbox.protocol.SandboxResult;
 import com.argusvane.datum.forms.CurrentDefinition;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormKeys;
@@ -23,6 +16,14 @@ import com.argusvane.datum.forms.FormNotFoundException;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.translation.StoredCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.JsonSize;
+import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.protocol.RuleModule;
+import com.argusvane.datum.sandbox.protocol.RunSettings;
+import com.argusvane.datum.sandbox.protocol.Sandbox;
+import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.argusvane.datum.sandbox.protocol.SandboxResult;
 import com.argusvane.datum.submissions.events.JourneyCheckedEvent;
 import com.argusvane.datum.submissions.events.SubmissionRedeliveredEvent;
 import com.argusvane.datum.submissions.events.SubmissionRejectedEvent;
@@ -31,10 +32,10 @@ import com.argusvane.datum.submissions.events.SubmissionValidatedEvent;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Accepted;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Checked;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.DryRun;
+import com.argusvane.datum.submissions.service.SubmissionOutcome.KeyConflict;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Malformed;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.NotFound;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Outdated;
-import com.argusvane.datum.submissions.service.SubmissionOutcome.KeyConflict;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Redelivered;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Refused;
 import com.argusvane.datum.submissions.service.SubmissionOutcome.Rejected;
@@ -49,7 +50,6 @@ import com.argusvane.datum.submissions.spi.HostContextRequest;
 import com.argusvane.datum.submissions.spi.HostOptionsCustomizer;
 import com.argusvane.datum.submissions.spi.IncomingSubmission;
 import com.argusvane.datum.submissions.spi.PreCheckDecision;
-import com.argusvane.datum.sandbox.protocol.RunSettings;
 import com.argusvane.datum.submissions.spi.SandboxContextContributor;
 import com.argusvane.datum.submissions.spi.SandboxRulesProvider;
 import com.argusvane.datum.submissions.spi.SignatureVerdict;
@@ -74,7 +74,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
@@ -292,22 +291,35 @@ public final class SubmissionService {
      * start, the outcome and the stage at the end, and the form's key (high-cardinality) once the form was found, so a key
      * no form has never reaches a trace. The sandbox run, the data sources and the hooks it calls are its children.
      */
-    private SubmissionOutcome run(SubmissionMode mode, FormRef form, JsonNode document, JourneyCheck check, String level,
-                                  SubmissionContext context) {
+    private SubmissionOutcome run(
+            SubmissionMode mode,
+            FormRef form,
+            JsonNode document,
+            JourneyCheck check,
+            String level,
+            SubmissionContext context) {
         Objects.requireNonNull(form, "form");
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(context, "context");
         String modeWord = mode.name().toLowerCase(Locale.ROOT);
-        DatumObservation observation = observations.start(DatumObservationNames.SUBMISSION, "datum submission " + modeWord,
-            DatumObservationNames.MODE, modeWord, DatumObservationNames.CHANNEL, context.channel());
+        DatumObservation observation = observations.start(
+                DatumObservationNames.SUBMISSION,
+                "datum submission " + modeWord,
+                DatumObservationNames.MODE,
+                modeWord,
+                DatumObservationNames.CHANNEL,
+                context.channel());
         try {
             SubmissionOutcome outcome = judged(mode, form, document, check, level, context, observation);
-            observation.lowCardinality(DatumObservationNames.OUTCOME, outcomeWord(outcome))
-                .lowCardinality(DatumObservationNames.STAGE, stageOf(outcome));
+            observation
+                    .lowCardinality(DatumObservationNames.OUTCOME, outcomeWord(outcome))
+                    .lowCardinality(DatumObservationNames.STAGE, stageOf(outcome));
             return outcome;
         } catch (RuntimeException | Error e) {
-            observation.lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e))
-                .lowCardinality(DatumObservationNames.STAGE, DatumObservationNames.NONE).error(e);
+            observation
+                    .lowCardinality(DatumObservationNames.OUTCOME, DatumObservations.outcomeOf(e))
+                    .lowCardinality(DatumObservationNames.STAGE, DatumObservationNames.NONE)
+                    .error(e);
             throw e;
         } finally {
             observation.close();
@@ -355,8 +367,14 @@ public final class SubmissionService {
         return DatumObservationNames.NONE;
     }
 
-    private SubmissionOutcome judged(SubmissionMode mode, FormRef form, JsonNode document, JourneyCheck check, String level,
-                                     SubmissionContext context, DatumObservation observation) {
+    private SubmissionOutcome judged(
+            SubmissionMode mode,
+            FormRef form,
+            JsonNode document,
+            JourneyCheck check,
+            String level,
+            SubmissionContext context,
+            DatumObservation observation) {
         try {
             Read read = read(form, document, mode, check, level);
             // A delivery belongs to a submit attempt: without its key a retry could not be told from another person's
@@ -365,7 +383,8 @@ public final class SubmissionService {
                 return new Malformed("A delivery carries the submission key of its submit attempt (submissionKey).");
             }
 
-            // The throttle: a refused request costs no run. A PDF request was counted once, under kind pdf, by the facade.
+            // The throttle: a refused request costs no run. A PDF request was counted once, under kind pdf, by the
+            // facade.
             if (mode != SubmissionMode.PDF) {
                 throttle(read.formKey(), context, mode);
             }
@@ -384,12 +403,15 @@ public final class SubmissionService {
             // Found: the key names a form of this host, so it may be a (high-cardinality) key of the observation.
             observation.highCardinality(DatumObservationNames.FORM, read.formKey());
             String version = versionOf(current.definition());
-            JsonNode posted = read.envelope().path("versionContext").path("form").path("version");
+            JsonNode posted =
+                    read.envelope().path("versionContext").path("form").path("version");
             if (!posted.isString() || !posted.stringValue().equals(version)) {
                 return new Outdated(version, current.sha256());
             }
 
-            return mode == SubmissionMode.VALIDATE ? check(read, current, version, context) : deliver(read, current, context, mode);
+            return mode == SubmissionMode.VALIDATE
+                    ? check(read, current, version, context)
+                    : deliver(read, current, context, mode);
         } catch (Stop stop) {
             return stop.outcome;
         }
@@ -398,9 +420,16 @@ public final class SubmissionService {
     // ------------------------------------------------------------------------------------------ reading
 
     /** A document read: the form, the document and its envelope, the answers, the locale, a check's scope. */
-    private record Read(String formKey, ObjectNode document, ObjectNode envelope, ObjectNode values, String locale,
-                        String scope, String pageId, JsonNode journeyId, String logLevel) {
-    }
+    private record Read(
+            String formKey,
+            ObjectNode document,
+            ObjectNode envelope,
+            ObjectNode values,
+            String locale,
+            String scope,
+            String pageId,
+            JsonNode journeyId,
+            String logLevel) {}
 
     /**
      * The document's rules. The HTTP receiver has checked the body around the document before (its JSON, its wrapper's
@@ -408,7 +437,8 @@ public final class SubmissionService {
      */
     private Read read(FormRef form, JsonNode document, SubmissionMode mode, JourneyCheck check, String level) {
         // First: every rule below walks the whole tree, and a caller with no bytes has had no cap applied to it. The
-        // measure never exceeds the bytes of a text that reads as the tree, so a body a route took is never refused here.
+        // measure never exceeds the bytes of a text that reads as the tree, so a body a route took is never refused
+        // here.
         if (JsonSize.exceeds(document, maxDocumentBytes)) {
             throw new Stop(new TooLarge(maxDocumentBytes));
         }
@@ -434,7 +464,8 @@ public final class SubmissionService {
         }
 
         // A signed wrapper (placement "wrapper") carries the envelope as its payload and is exactly format,
-        // payload and signatures: a member beside them would be kept but never judged. Any payload member makes a document a wrapper.
+        // payload and signatures: a member beside them would be kept but never judged. Any payload member makes a
+        // document a wrapper.
         ObjectNode envelope = doc;
         if (doc.has("payload")) {
             for (String name : doc.propertyNames()) {
@@ -442,7 +473,9 @@ public final class SubmissionService {
                     throw malformed("A signed document holds only format, payload and signatures.");
                 }
             }
-            if (!doc.path("signatures").isArray() || !doc.path("format").isObject() || !doc.get("payload").isObject()) {
+            if (!doc.path("signatures").isArray()
+                    || !doc.path("format").isObject()
+                    || !doc.get("payload").isObject()) {
                 throw malformed("A signed document needs a signing format, a payload object and a list of signatures.");
             }
             envelope = (ObjectNode) doc.get("payload");
@@ -481,7 +514,8 @@ public final class SubmissionService {
         String locale;
         if (localeNode == null || localeNode.isNull()) {
             locale = "en";
-        } else if (localeNode.isString() && LOCALE.matcher(localeNode.stringValue()).matches()) {
+        } else if (localeNode.isString()
+                && LOCALE.matcher(localeNode.stringValue()).matches()) {
             locale = localeNode.stringValue();
         } else if (mode == SubmissionMode.VALIDATE) {
             // A check reads a locale that is not a tag as "en" (it keeps nothing); a delivery is refused for it.
@@ -491,7 +525,8 @@ public final class SubmissionService {
         }
         String scope = check == null ? null : check.scope();
         String pageId = check == null ? null : check.pageId();
-        return new Read(formId.stringValue(), doc, envelope, (ObjectNode) values, locale, scope, pageId, journeyId, level);
+        return new Read(
+                formId.stringValue(), doc, envelope, (ObjectNode) values, locale, scope, pageId, journeyId, level);
     }
 
     /** Present and not null. */
@@ -610,18 +645,26 @@ public final class SubmissionService {
         if (deny == null) {
             return null;
         }
-        ThrottleKey key = new ThrottleKey(CountedAddress.of(remoteAddress), null, null, ThrottleKey.kindOf(mode), channel);
+        ThrottleKey key =
+                new ThrottleKey(CountedAddress.of(remoteAddress), null, null, ThrottleKey.kindOf(mode), channel);
         // As the per-form refusal: a dry run publishes nothing, not even its throttling.
         if (!mode.dryRun()) {
             publish(new SubmissionThrottledEvent(key, key.kind(), deny.retryAfter(), channel));
         }
-        // The refusal is observed as the per-form one is, dry run included, so the refused count of a flood shows in the
+        // The refusal is observed as the per-form one is, dry run included, so the refused count of a flood shows in
+        // the
         // metrics: the refusal ends the call before a form is read, so the observation has no form key.
-        observations.start(DatumObservationNames.SUBMISSION, "datum submission " + mode.name().toLowerCase(Locale.ROOT),
-                DatumObservationNames.MODE, mode.name().toLowerCase(Locale.ROOT), DatumObservationNames.CHANNEL, channel)
-            .lowCardinality(DatumObservationNames.OUTCOME, "throttled")
-            .lowCardinality(DatumObservationNames.STAGE, DatumObservationNames.NONE)
-            .close();
+        observations
+                .start(
+                        DatumObservationNames.SUBMISSION,
+                        "datum submission " + mode.name().toLowerCase(Locale.ROOT),
+                        DatumObservationNames.MODE,
+                        mode.name().toLowerCase(Locale.ROOT),
+                        DatumObservationNames.CHANNEL,
+                        channel)
+                .lowCardinality(DatumObservationNames.OUTCOME, "throttled")
+                .lowCardinality(DatumObservationNames.STAGE, DatumObservationNames.NONE)
+                .close();
         return new Throttled(deny.retryAfter(), key);
     }
 
@@ -630,11 +673,18 @@ public final class SubmissionService {
         if (throttle == null || caller == null) {
             return;
         }
-        // The throttle sees the address it counts (CountedAddress: an IPv6 client by its /64), so a replacement throttle keys alike.
-        ThrottleKey key = new ThrottleKey(CountedAddress.of(caller.ip()), formKey, caller.principal(), ThrottleKey.kindOf(mode), context.channel());
+        // The throttle sees the address it counts (CountedAddress: an IPv6 client by its /64), so a replacement
+        // throttle keys alike.
+        ThrottleKey key = new ThrottleKey(
+                CountedAddress.of(caller.ip()),
+                formKey,
+                caller.principal(),
+                ThrottleKey.kindOf(mode),
+                context.channel());
         ThrottleDecision decision = throttle.check(key);
         if (decision instanceof ThrottleDecision.Deny deny) {
-            // A dry run (testSubmission) publishes nothing, not even its throttling: a form's author testing it is not abuse.
+            // A dry run (testSubmission) publishes nothing, not even its throttling: a form's author testing it is not
+            // abuse.
             if (!mode.dryRun()) {
                 publish(new SubmissionThrottledEvent(key, key.kind(), deny.retryAfter(), context.channel()));
             }
@@ -658,7 +708,8 @@ public final class SubmissionService {
         }
     }
 
-    // ------------------------------------------------------------------------------------------ a delivery or a dry run
+    // ------------------------------------------------------------------------------------------ a delivery or a dry
+    // run
 
     /** What a delivery's judgement gathered, for the dry run's report. */
     private static final class Judgement {
@@ -671,7 +722,8 @@ public final class SubmissionService {
         SignatureVerdict signature;
     }
 
-    private SubmissionOutcome deliver(Read read, CurrentDefinition current, SubmissionContext context, SubmissionMode mode) {
+    private SubmissionOutcome deliver(
+            Read read, CurrentDefinition current, SubmissionContext context, SubmissionMode mode) {
         boolean real = mode == SubmissionMode.SUBMIT;
         ObjectNode definition = current.definition();
         Judgement judged = new Judgement();
@@ -687,13 +739,17 @@ public final class SubmissionService {
             String digest = CanonicalJson.digest(read.document());
             SubmissionIdempotencyStore.Remembered first;
             try {
-                first = idempotency.find(read.formKey(), formVersion, context.submissionKey()).orElse(null);
+                first = idempotency
+                        .find(read.formKey(), formVersion, context.submissionKey())
+                        .orElse(null);
             } catch (Exception e) {
                 LOG.error("The idempotency store for {} failed: {}", read.formKey(), e.getMessage(), e);
                 throw validatorUnavailable("The idempotency store could not answer.", e);
             }
             if (first != null) {
-                if (!MessageDigest.isEqual(first.digest().getBytes(StandardCharsets.US_ASCII), digest.getBytes(StandardCharsets.US_ASCII))) {
+                if (!MessageDigest.isEqual(
+                        first.digest().getBytes(StandardCharsets.US_ASCII),
+                        digest.getBytes(StandardCharsets.US_ASCII))) {
                     return new KeyConflict(digest);
                 }
                 publish(new SubmissionRedeliveredEvent(read.formKey(), digest, first.receipt(), context.channel()));
@@ -702,7 +758,8 @@ public final class SubmissionService {
         }
 
         // The journey the answers were given through, taken from the server's definition. One that names none
-        // is judged by the form's default journey, or refused when a form with journeys has none: leaving the journey out
+        // is judged by the form's default journey, or refused when a form with journeys has none: leaving the journey
+        // out
         // must not leave out its exit page.
         JsonNode named = read.envelope().path("submission").get("journey");
         JsonNode id = named == null ? null : (named.isObject() ? named.get("id") : named);
@@ -710,12 +767,24 @@ public final class SubmissionService {
         if (id != null && !id.isNull()) {
             journey = id.isString() ? Journeys.journey(definition, id.stringValue()) : null;
             if (journey == null) {
-                return rejected(mode, read, context, "journey", List.of(SubmissionError.error(null, "journey.unknown", null)), judged);
+                return rejected(
+                        mode,
+                        read,
+                        context,
+                        "journey",
+                        List.of(SubmissionError.error(null, "journey.unknown", null)),
+                        judged);
             }
         } else if (Journeys.required(definition)) {
             journey = Journeys.defaultJourney(definition);
             if (journey == null) {
-                return rejected(mode, read, context, "journey", List.of(SubmissionError.error(null, "journey.required", null)), judged);
+                return rejected(
+                        mode,
+                        read,
+                        context,
+                        "journey",
+                        List.of(SubmissionError.error(null, "journey.required", null)),
+                        judged);
             }
         }
         String journeyId = journey == null ? null : journey.path("id").stringValue();
@@ -733,7 +802,8 @@ public final class SubmissionService {
             logRunFailure(read.formKey(), e, real);
             throw unavailable(e);
         } catch (DefinitionTooDeepException e) {
-            // The registered form is the one too deep (the document's own depth was refused before, a 400): the server's
+            // The registered form is the one too deep (the document's own depth was refused before, a 400): the
+            // server's
             // fault, so its 503, never a 422 that reads as a judgement of the answers.
             if (real) {
                 LOG.error("Sandbox run for {} failed: {}", read.formKey(), e.getMessage());
@@ -757,16 +827,24 @@ public final class SubmissionService {
             }
             throw validatorUnavailable(described.problem(), null);
         }
-        // Defence in depth: the host's own canonical form of the same document must give the same digest, or the program
+        // Defence in depth: the host's own canonical form of the same document must give the same digest, or the
+        // program
         // and the host disagree on the bytes a record is stored and signed under.
         String hostDigest = CanonicalJson.digest(read.document());
-        if (!MessageDigest.isEqual(hostDigest.getBytes(StandardCharsets.US_ASCII), described.digest().getBytes(StandardCharsets.US_ASCII))) {
+        if (!MessageDigest.isEqual(
+                hostDigest.getBytes(StandardCharsets.US_ASCII),
+                described.digest().getBytes(StandardCharsets.US_ASCII))) {
             if (real) {
-                LOG.error("Sandbox run for {} refused: the program and the host disagree on the document digest (program {}, host {}).",
-                    read.formKey(), described.digest(), hostDigest);
+                LOG.error(
+                        "Sandbox run for {} refused: the program and the host disagree on the document digest (program {}, host {}).",
+                        read.formKey(),
+                        described.digest(),
+                        hostDigest);
             }
-            throw validatorUnavailable("The sandbox program digested the document as " + described.digest()
-                + "; the host digests it as " + hostDigest + ".", null);
+            throw validatorUnavailable(
+                    "The sandbox program digested the document as " + described.digest() + "; the host digests it as "
+                            + hostDigest + ".",
+                    null);
         }
         judged.sanitized = sanitized;
         judged.canonical = described.canonical();
@@ -777,9 +855,18 @@ public final class SubmissionService {
         }
 
         ValidationScope scope = new ValidationScope("submission", journeyId, null, null, !real);
-        CandidateSubmission candidate = new CandidateSubmission(read.formKey(), mode, definition.deepCopy(), current.sha256(),
-            read.document().deepCopy(), read.envelope().deepCopy(), sanitized.deepCopy(), read.locale(), scope, built.context().deepCopy(),
-            context);
+        CandidateSubmission candidate = new CandidateSubmission(
+                read.formKey(),
+                mode,
+                definition.deepCopy(),
+                current.sha256(),
+                read.document().deepCopy(),
+                read.envelope().deepCopy(),
+                sanitized.deepCopy(),
+                read.locale(),
+                scope,
+                built.context().deepCopy(),
+                context);
 
         // The signature seam, when the webauthn module (or the application) provides it.
         if (signatureCheck != null) {
@@ -812,15 +899,33 @@ public final class SubmissionService {
         }
 
         if (mode.dryRun()) {
-            return new DryRun(true, null, all, judged.sanitized.deepCopy(), report(read, judged, "accepted", null, all));
+            return new DryRun(
+                    true, null, all, judged.sanitized.deepCopy(), report(read, judged, "accepted", null, all));
         }
 
-        AcceptedSubmission accepted = new AcceptedSubmission(read.formKey(), current.sha256(), described.digest(), described.canonical(),
-            sanitized.deepCopy(), all, logsOf(outcome), ids(outcome, "clockDependent"), ids(outcome, "serverRules"),
-            ids(outcome, "visibilitySkipped"), ids(outcome, "clientDerived"), context.remoteAddress(), context.userAgent(),
-            judged.signature, read.locale(), journeyId, described.index(), context.principal(), context.channel(),
-            Objects.requireNonNull(context.submissionKey(), "submissionKey"));
-        // The store is the application's handler, not a transaction of Datum's: a use recorded for a record that was then
+        AcceptedSubmission accepted = new AcceptedSubmission(
+                read.formKey(),
+                current.sha256(),
+                described.digest(),
+                described.canonical(),
+                sanitized.deepCopy(),
+                all,
+                logsOf(outcome),
+                ids(outcome, "clockDependent"),
+                ids(outcome, "serverRules"),
+                ids(outcome, "visibilitySkipped"),
+                ids(outcome, "clientDerived"),
+                context.remoteAddress(),
+                context.userAgent(),
+                judged.signature,
+                read.locale(),
+                journeyId,
+                described.index(),
+                context.principal(),
+                context.channel(),
+                Objects.requireNonNull(context.submissionKey(), "submissionKey"));
+        // The store is the application's handler, not a transaction of Datum's: a use recorded for a record that was
+        // then
         // not stored is released, or the person could never send the same signed document again (a replay refusal for a
         // record that does not exist).
         boolean used = false;
@@ -832,7 +937,8 @@ public final class SubmissionService {
             }
             receipt = handler.handle(accepted);
             if (receipt == null) {
-                throw new IllegalStateException("The SubmissionHandler " + handler.getClass().getName() + " returned no receipt.");
+                throw new IllegalStateException(
+                        "The SubmissionHandler " + handler.getClass().getName() + " returned no receipt.");
             }
         } catch (Exception | Error e) {
             // An Error from the handler (a linkage error, a failed assertion) stored no record either: the release does
@@ -847,7 +953,12 @@ public final class SubmissionService {
                 idempotency.remember(read.formKey(), formVersion, context.submissionKey(), described.digest(), receipt);
             } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
                 // The record is stored: the answer stands. A later retry of this attempt may be stored again.
-                LOG.error("The idempotency store for {} could not remember {}: {}", read.formKey(), described.digest(), e.getMessage(), e);
+                LOG.error(
+                        "The idempotency store for {} could not remember {}: {}",
+                        read.formKey(),
+                        described.digest(),
+                        e.getMessage(),
+                        e);
             }
         }
         if (used) {
@@ -858,18 +969,28 @@ public final class SubmissionService {
     }
 
     /** A verdict that refuses: {@link Rejected} (with its event) for a delivery, the report for a dry run. */
-    private SubmissionOutcome rejected(SubmissionMode mode, Read read, SubmissionContext context, String stage, List<SubmissionError> errors,
-                                       Judgement judged) {
+    private SubmissionOutcome rejected(
+            SubmissionMode mode,
+            Read read,
+            SubmissionContext context,
+            String stage,
+            List<SubmissionError> errors,
+            Judgement judged) {
         if (mode.dryRun()) {
-            return new DryRun(false, stage, errors, judged.sanitized == null ? null : judged.sanitized.deepCopy(),
-                report(read, judged, "rejected", stage, errors));
+            return new DryRun(
+                    false,
+                    stage,
+                    errors,
+                    judged.sanitized == null ? null : judged.sanitized.deepCopy(),
+                    report(read, judged, "rejected", stage, errors));
         }
         publish(new SubmissionRejectedEvent(read.formKey(), errors, stage, context.remoteAddress(), context.channel()));
         return new Rejected(errors, stage);
     }
 
     /** The dry run's report: what the dry-run route answers, reduced to what this host knows. */
-    private static ObjectNode report(Read read, Judgement judged, String outcome, String stage, List<SubmissionError> errors) {
+    private static ObjectNode report(
+            Read read, Judgement judged, String outcome, String stage, List<SubmissionError> errors) {
         ObjectNode report = NODES.objectNode();
         report.put("outcome", outcome);
         report.put("stage", stage);
@@ -902,8 +1023,14 @@ public final class SubmissionService {
             }
             ArrayNode rules = run.putArray("rules");
             judged.ruleIds.forEach(rules::add);
-            run.set("unknownFields", judged.context.path("unknownFields").isString() ? judged.context.get("unknownFields") : NODES.nullNode());
-            run.set("logLevel", judged.context.path("logLevel").isString() ? judged.context.get("logLevel") : NODES.nullNode());
+            run.set(
+                    "unknownFields",
+                    judged.context.path("unknownFields").isString()
+                            ? judged.context.get("unknownFields")
+                            : NODES.nullNode());
+            run.set(
+                    "logLevel",
+                    judged.context.path("logLevel").isString() ? judged.context.get("logLevel") : NODES.nullNode());
         } else {
             report.putNull("sandbox");
         }
@@ -938,13 +1065,27 @@ public final class SubmissionService {
         if (named == null && Journeys.required(definition)) {
             journey = Journeys.defaultJourney(definition);
             if (journey == null) {
-                return checked(read.formKey(), null, null, false, List.of(SubmissionError.error(null, "journey.required", null)), List.of(), context);
+                return checked(
+                        read.formKey(),
+                        null,
+                        null,
+                        false,
+                        List.of(SubmissionError.error(null, "journey.required", null)),
+                        List.of(),
+                        context);
             }
         } else {
             journey = named != null ? Journeys.journey(definition, named) : null;
         }
         if (journey == null) {
-            return checked(read.formKey(), null, null, false, List.of(SubmissionError.error(null, "journey.unknown", null)), List.of(), context);
+            return checked(
+                    read.formKey(),
+                    null,
+                    null,
+                    false,
+                    List.of(SubmissionError.error(null, "journey.unknown", null)),
+                    List.of(),
+                    context);
         }
         String journeyId = journey.path("id").stringValue();
         ObjectNode page = null;
@@ -957,14 +1098,16 @@ public final class SubmissionService {
         String pageId = page == null ? null : page.path("id").stringValue();
 
         Sandbox service = sandboxNow();
-        // A check has no delivered document, and asks for the judged values of a run that blocked elsewhere (reportFold):
+        // A check has no delivered document, and asks for the judged values of a run that blocked elsewhere
+        // (reportFold):
         // the server stage is never handed the raw answers.
         Built built = build(read, definition, journey, pageId, null, context, SubmissionMode.VALIDATE);
         ObjectNode outcome;
         try {
             outcome = service.validate(built.context(), built.rules(), false).outcome();
         } catch (SandboxException e) {
-            // A run that failed is no verdict, whatever it failed on: the check answers it as a delivery does (the run's own
+            // A run that failed is no verdict, whatever it failed on: the check answers it as a delivery does (the
+            // run's own
             // 503, never a 200 that reads as an answer about the person's page).
             logRunFailure(read.formKey(), e, true);
             throw unavailable(e);
@@ -981,9 +1124,13 @@ public final class SubmissionService {
         if (page != null) {
             members = pageMembers(outcome);
             if (members == null) {
-                // The run named no components for the page (a contributor took the journey or the page out of the context):
+                // The run named no components for the page (a contributor took the journey or the page out of the
+                // context):
                 // fail closed rather than guess a set.
-                LOG.error("Sandbox check for {} named no components for page {}: the context lost its journey or page.", read.formKey(), pageId);
+                LOG.error(
+                        "Sandbox check for {} named no components for page {}: the context lost its journey or page.",
+                        read.formKey(),
+                        pageId);
                 throw validatorUnavailable("The sandbox named no components for the page.", null);
             }
         }
@@ -1010,14 +1157,26 @@ public final class SubmissionService {
             submission.put("locale", read.locale());
             submission.set("values", values.deepCopy());
             submission.putObject("journey").put("id", journeyId);
-            ValidationScope scope = new ValidationScope(read.scope(), journeyId, members != null ? pageId : null, members, false);
-            CandidateSubmission candidate = new CandidateSubmission(read.formKey(), SubmissionMode.VALIDATE, definition.deepCopy(),
-                current.sha256(), null, envelope, values.deepCopy(), read.locale(), scope, built.context().deepCopy(), context);
+            ValidationScope scope =
+                    new ValidationScope(read.scope(), journeyId, members != null ? pageId : null, members, false);
+            CandidateSubmission candidate = new CandidateSubmission(
+                    read.formKey(),
+                    SubmissionMode.VALIDATE,
+                    definition.deepCopy(),
+                    current.sha256(),
+                    null,
+                    envelope,
+                    values.deepCopy(),
+                    read.locale(),
+                    scope,
+                    built.context().deepCopy(),
+                    context);
             List<SubmissionError> server = inScope(serverStage(candidate, true, read.formKey()), members);
             errors = new ArrayList<>(errors);
             errors.addAll(server);
         }
-        // Findings that block are the verdict's errors; the rest (warnings, info) ride along as notes, in the order given.
+        // Findings that block are the verdict's errors; the rest (warnings, info) ride along as notes, in the order
+        // given.
         boolean accepted = !blocks(errors);
         List<SubmissionError> blocking = new ArrayList<>();
         List<SubmissionError> riders = new ArrayList<>();
@@ -1028,8 +1187,14 @@ public final class SubmissionService {
         return checked(read.formKey(), journeyId, pageId, accepted, blocking, riders, context);
     }
 
-    private SubmissionOutcome checked(String formKey, String journeyId, String pageId, boolean accepted, List<SubmissionError> errors,
-                                      List<SubmissionError> notes, SubmissionContext context) {
+    private SubmissionOutcome checked(
+            String formKey,
+            String journeyId,
+            String pageId,
+            boolean accepted,
+            List<SubmissionError> errors,
+            List<SubmissionError> notes,
+            SubmissionContext context) {
         publish(new JourneyCheckedEvent(formKey, journeyId, pageId, accepted, context.channel()));
         return new Checked(accepted, errors, notes, journeyId, pageId);
     }
@@ -1055,25 +1220,32 @@ public final class SubmissionService {
             return errors;
         }
         return errors.stream()
-            .filter(error -> !"journey.exit".equals(error.code()) && (error.field() == null || members.contains(error.field())))
-            .toList();
+                .filter(error -> !"journey.exit".equals(error.code())
+                        && (error.field() == null || members.contains(error.field())))
+                .toList();
     }
 
     // ------------------------------------------------------------------------------------------ the context
 
-    private record Built(ObjectNode context, List<RuleModule> rules) {
-    }
+    private record Built(ObjectNode context, List<RuleModule> rules) {}
 
     /**
      * The run's context from the server's copy of the form, the option snapshot, the rule modules, the contributors, then
      * the delivered document (after them, so the canonical text and digest are of the document as received).
      */
-    private Built build(Read read, ObjectNode definition, ObjectNode journey, String pageId, ObjectNode document,
-                        SubmissionContext submission, SubmissionMode mode) {
+    private Built build(
+            Read read,
+            ObjectNode definition,
+            ObjectNode journey,
+            String pageId,
+            ObjectNode document,
+            SubmissionContext submission,
+            SubmissionMode mode) {
         ObjectNode context = NODES.objectNode();
         JsonNode id = definition.get("id");
         context.put("formId", id == null || id.isNull() || id.isContainer() ? "" : id.asString());
-        // A source set to not validate answers is marked answersFree on its choices rather than left out of the snapshot;
+        // A source set to not validate answers is marked answersFree on its choices rather than left out of the
+        // snapshot;
         // an answersFree the author wrote is removed.
         JsonNode root = dataSources.withAnswersFree(definition).get("root");
         context.set("form", root == null ? NODES.nullNode() : root.deepCopy());
@@ -1084,9 +1256,11 @@ public final class SubmissionService {
             context.set("translations", translations.deepCopy());
         }
         // The host's catalog rides beside the map, and the kernel reads it before the map
-        // under the same locale tag, as the browser does, so a server-worded message matches one a catalog overrides. Left out
+        // under the same locale tag, as the browser does, so a server-worded message matches one a catalog overrides.
+        // Left out
         // when the host keeps none or the form's is empty.
-        // A store that throws is no verdict, as a customizer or the repository that throws is none (a missing catalog is not an
+        // A store that throws is no verdict, as a customizer or the repository that throws is none (a missing catalog
+        // is not an
         // error: a null stored catalog or a null catalog is "no catalog", and the run goes on with the map alone).
         ObjectNode catalog = null;
         if (catalogs != null) {
@@ -1123,7 +1297,9 @@ public final class SubmissionService {
             // The journey the answers were given through; its pages may name free-answer sources too.
             ObjectNode wrapper = NODES.objectNode();
             wrapper.set("journey", journey.deepCopy());
-            context.set("journey", dataSources.withAnswersFree(wrapper).get("journey").deepCopy());
+            context.set(
+                    "journey",
+                    dataSources.withAnswersFree(wrapper).get("journey").deepCopy());
             if (pageId != null) {
                 // The page a check judges: the kernel answers with the components in scope for it.
                 context.put("page", pageId);
@@ -1132,7 +1308,8 @@ public final class SubmissionService {
 
         // The options of the data sources the definition names, which the kernel holds choice answers to, as the person
         // submitting may see them. A source that cannot answer refuses the request with server.unavailable,
-        // whatever it threw: the suite allows no other code on a submission's 503, and a provider's own 403 or 404 would
+        // whatever it threw: the suite allows no other code on a submission's 503, and a provider's own 403 or 404
+        // would
         // tell a filler about the source rather than the form.
         ObjectNode snapshot;
         try {
@@ -1140,8 +1317,10 @@ public final class SubmissionService {
         } catch (ProgramUnavailableException e) {
             throw unavailable(e);
         } catch (Exception e) {
-            throw unavailable(new ProgramUnavailableException("A data source of the form could not be asked about the answers, so the submission "
-                + "was not checked: " + e.getMessage(), e));
+            throw unavailable(new ProgramUnavailableException(
+                    "A data source of the form could not be asked about the answers, so the submission "
+                            + "was not checked: " + e.getMessage(),
+                    e));
         }
         if (snapshot != null && !snapshot.isEmpty()) {
             context.set("optionSnapshot", snapshot);
@@ -1155,7 +1334,8 @@ public final class SubmissionService {
             } catch (DatumException e) {
                 throw e;
             } catch (Exception e) {
-                throw unavailable(new ProgramUnavailableException("A rule module of the form could not be read, so the submission was not checked.", e));
+                throw unavailable(new ProgramUnavailableException(
+                        "A rule module of the form could not be read, so the submission was not checked.", e));
             }
             if (provided != null) {
                 rules.addAll(provided);
@@ -1175,13 +1355,15 @@ public final class SubmissionService {
         }
 
         // The host context is the provider's alone: worked out by the server from the request,
-        // set after every contributor so none can replace it, and never read from the document or the body, which a client
+        // set after every contributor so none can replace it, and never read from the document or the body, which a
+        // client
         // writes. With no provider, or one that supplies none, the key is left out and the kernel judges a rule reading
         // host. leniently. A provider that fails is the host's fault, so the call is refused rather than
         // judged more leniently than the application meant.
         ObjectNode host;
         try {
-            host = HostContexts.ask(hostContext, new HostContextRequest(read.formKey(), versionOf(definition), mode, submission));
+            host = HostContexts.ask(
+                    hostContext, new HostContextRequest(read.formKey(), versionOf(definition), mode, submission));
         } catch (HostContexts.Failed e) {
             LOG.error("{}", e.getMessage(), e.getCause());
             // The host's own fault: 503 server.unavailable, like a rule module or a data source that could not answer.
@@ -1230,12 +1412,20 @@ public final class SubmissionService {
                 continue;
             }
             for (SubmissionError error : result.errors()) {
-                found.add(new SubmissionError(error.field(), error.code(), error.message(), "error", error.stage(), error.source()).fromServer());
+                found.add(new SubmissionError(
+                                error.field(), error.code(), error.message(), "error", error.stage(), error.source())
+                        .fromServer());
             }
             for (SubmissionError warning : result.warnings()) {
                 SubmissionError marked = warning.withDefaultSeverity("warning");
                 if (marked.blocks()) {
-                    marked = new SubmissionError(marked.field(), marked.code(), marked.message(), "warning", marked.stage(), marked.source());
+                    marked = new SubmissionError(
+                            marked.field(),
+                            marked.code(),
+                            marked.message(),
+                            "warning",
+                            marked.stage(),
+                            marked.source());
                 }
                 found.add(marked.fromServer());
             }
@@ -1267,8 +1457,11 @@ public final class SubmissionService {
         String text = canonical.stringValue();
         String sum = digest.stringValue();
         if (!SHA256.matcher(sum).matches()
-            || !MessageDigest.isEqual(CanonicalJson.sha256Hex(text).getBytes(StandardCharsets.US_ASCII), sum.getBytes(StandardCharsets.US_ASCII))) {
-            return Described.problem("The digest the sandbox program returned is not the SHA-256 of the canonical document it returned.");
+                || !MessageDigest.isEqual(
+                        CanonicalJson.sha256Hex(text).getBytes(StandardCharsets.US_ASCII),
+                        sum.getBytes(StandardCharsets.US_ASCII))) {
+            return Described.problem(
+                    "The digest the sandbox program returned is not the SHA-256 of the canonical document it returned.");
         }
         ArrayNode index = null;
         if (values) {
@@ -1278,8 +1471,12 @@ public final class SubmissionService {
             }
             index = NODES.arrayNode();
             for (JsonNode row : rows) {
-                if (!row.isObject() || !row.path("path").isString() || !row.path("delta").isString() || !row.has("value")) {
-                    return Described.problem("The value index the sandbox program returned has a row that is not {path, delta, value}.");
+                if (!row.isObject()
+                        || !row.path("path").isString()
+                        || !row.path("delta").isString()
+                        || !row.has("value")) {
+                    return Described.problem(
+                            "The value index the sandbox program returned has a row that is not {path, delta, value}.");
                 }
                 ObjectNode copy = index.addObject();
                 copy.set("path", row.get("path"));
@@ -1302,10 +1499,17 @@ public final class SubmissionService {
                 continue;
             }
             JsonNode component = error.get("componentId");
-            String field = component == null || component.isNull() || component.isContainer() ? null : component.asString();
+            String field =
+                    component == null || component.isNull() || component.isContainer() ? null : component.asString();
             JsonNode code = error.get("code");
             String codeText = code == null || code.isNull() || code.isContainer() ? "error" : code.asString();
-            out.add(new SubmissionError(field, codeText, text(error, "message"), text(error, "severity"), text(error, "stage"), text(error, "source")));
+            out.add(new SubmissionError(
+                    field,
+                    codeText,
+                    text(error, "message"),
+                    text(error, "severity"),
+                    text(error, "stage"),
+                    text(error, "source")));
         }
         return out;
     }
@@ -1383,7 +1587,10 @@ public final class SubmissionService {
         try {
             signatureCheck.releaseUse(accepted);
         } catch (Exception e) {
-            LOG.error("Releasing the signature use of a submission to {} that was not stored failed.", accepted.formKey(), e);
+            LOG.error(
+                    "Releasing the signature use of a submission to {} that was not stored failed.",
+                    accepted.formKey(),
+                    e);
             failure.addSuppressed(e);
         }
     }
@@ -1396,7 +1603,10 @@ public final class SubmissionService {
         try {
             signatureCheck.stored(accepted, receipt);
         } catch (Exception | LinkageError | AssertionError | StackOverflowError e) {
-            LOG.error("The signature check's stored step for a submission to {} failed; the submission is stored.", accepted.formKey(), e);
+            LOG.error(
+                    "The signature check's stored step for a submission to {} failed; the submission is stored.",
+                    accepted.formKey(),
+                    e);
         }
     }
 
@@ -1411,7 +1621,8 @@ public final class SubmissionService {
 
     /** No verdict for a reason the run (or the runtime, a data source, a rule module) gave: its own code and exception. */
     private static Stop unavailable(DatumException cause) {
-        return new Stop(new Unavailable(cause.code(), cause.getMessage() == null ? cause.code() : cause.getMessage(), cause));
+        return new Stop(
+                new Unavailable(cause.code(), cause.getMessage() == null ? cause.code() : cause.getMessage(), cause));
     }
 
     /** No verdict because a hook failed or the outcome lacks what a record is stored under. */
@@ -1459,44 +1670,104 @@ public final class SubmissionService {
         private DatumObservations observations = DatumObservations.none();
         private long maxDocumentBytes = ProgramLimits.BODY_BYTES.defaultValue();
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** The sandbox, asked once per call (it throws {@code ProgramUnavailableException} while the runtime is down). */
-        public Builder sandbox(Supplier<? extends Sandbox> sandbox) { this.sandbox = sandbox; return this; }
+        public Builder sandbox(Supplier<? extends Sandbox> sandbox) {
+            this.sandbox = sandbox;
+            return this;
+        }
         /**
          * Where the current definition comes from: datum-forms' service, never the repository itself, so every version a
          * record names is snapshotted when first seen.
          */
-        public Builder definitions(DefinitionService definitions) { this.definitions = definitions; return this; }
-        public Builder dataSources(DataSourceOptions dataSources) { this.dataSources = dataSources; return this; }
+        public Builder definitions(DefinitionService definitions) {
+            this.definitions = definitions;
+            return this;
+        }
+
+        public Builder dataSources(DataSourceOptions dataSources) {
+            this.dataSources = dataSources;
+            return this;
+        }
         /** The host's translation catalogs, read per run into the context's {@code catalog}; null (the default) when the host keeps none. */
-        public Builder catalogs(TranslationCatalogStore catalogs) { this.catalogs = catalogs; return this; }
+        public Builder catalogs(TranslationCatalogStore catalogs) {
+            this.catalogs = catalogs;
+            return this;
+        }
         /** {@code datum.host.unknown-fields}: one of {@link RunSettings#UNKNOWN_FIELDS}, or null for the kernel's default. */
-        public Builder unknownFields(String unknownFields) { this.unknownFields = unknownFields; return this; }
+        public Builder unknownFields(String unknownFields) {
+            this.unknownFields = unknownFields;
+            return this;
+        }
         /** {@code datum.host.log-level}: one of {@link RunSettings#LOG_LEVELS}, or null for the kernel's default. */
-        public Builder logLevel(String logLevel) { this.logLevel = logLevel; return this; }
-        public Builder handler(SubmissionHandler handler) { this.handler = handler; return this; }
+        public Builder logLevel(String logLevel) {
+            this.logLevel = logLevel;
+            return this;
+        }
+
+        public Builder handler(SubmissionHandler handler) {
+            this.handler = handler;
+            return this;
+        }
         /** The throttle, or null for none. */
-        public Builder throttle(SubmissionThrottle throttle) { this.throttle = throttle; return this; }
-        public Builder preChecks(List<SubmissionPreCheck> preChecks) { this.preChecks = Objects.requireNonNull(preChecks); return this; }
-        public Builder validators(List<SubmissionValidator> validators) { this.validators = Objects.requireNonNull(validators); return this; }
-        public Builder rulesProviders(List<SandboxRulesProvider> rulesProviders) { this.rulesProviders = Objects.requireNonNull(rulesProviders); return this; }
-        public Builder contributors(List<SandboxContextContributor> contributors) { this.contributors = Objects.requireNonNull(contributors); return this; }
-        public Builder customizers(List<HostOptionsCustomizer> customizers) { this.customizers = Objects.requireNonNull(customizers); return this; }
+        public Builder throttle(SubmissionThrottle throttle) {
+            this.throttle = throttle;
+            return this;
+        }
+
+        public Builder preChecks(List<SubmissionPreCheck> preChecks) {
+            this.preChecks = Objects.requireNonNull(preChecks);
+            return this;
+        }
+
+        public Builder validators(List<SubmissionValidator> validators) {
+            this.validators = Objects.requireNonNull(validators);
+            return this;
+        }
+
+        public Builder rulesProviders(List<SandboxRulesProvider> rulesProviders) {
+            this.rulesProviders = Objects.requireNonNull(rulesProviders);
+            return this;
+        }
+
+        public Builder contributors(List<SandboxContextContributor> contributors) {
+            this.contributors = Objects.requireNonNull(contributors);
+            return this;
+        }
+
+        public Builder customizers(List<HostOptionsCustomizer> customizers) {
+            this.customizers = Objects.requireNonNull(customizers);
+            return this;
+        }
         /**
          * Where each run's {@code hostContext} comes from ({@link HostContextProvider}), or null (the default) for none: no
          * run then carries one, and the kernel leaves every rule reading {@code host.} unjudged.
          */
-        public Builder hostContext(HostContextProvider hostContext) { this.hostContext = hostContext; return this; }
+        public Builder hostContext(HostContextProvider hostContext) {
+            this.hostContext = hostContext;
+            return this;
+        }
         /** The signature check, or null for none. */
-        public Builder signatureCheck(SubmissionSignatureCheck signatureCheck) { this.signatureCheck = signatureCheck; return this; }
+        public Builder signatureCheck(SubmissionSignatureCheck signatureCheck) {
+            this.signatureCheck = signatureCheck;
+            return this;
+        }
         /** The store of accepted documents; null (the default here) answers every delivery as a first one. */
-        public Builder idempotency(SubmissionIdempotencyStore idempotency) { this.idempotency = idempotency; return this; }
+        public Builder idempotency(SubmissionIdempotencyStore idempotency) {
+            this.idempotency = idempotency;
+            return this;
+        }
         /** Where the events go, used as given: the host's default publisher is the guarded one ({@link DatumEventPublisher#guarded}). */
-        public Builder events(DatumEventPublisher events) { this.events = events; return this; }
+        public Builder events(DatumEventPublisher events) {
+            this.events = events;
+            return this;
+        }
         /** Where the {@value DatumObservationNames#SUBMISSION} observations go ({@link DatumObservations#none()} by default). */
-        public Builder observations(DatumObservations observations) { this.observations = Objects.requireNonNull(observations); return this; }
+        public Builder observations(DatumObservations observations) {
+            this.observations = Objects.requireNonNull(observations);
+            return this;
+        }
 
         /**
          * The largest document judged, in bytes of its JSON text: the binding passes {@code ProgramLimits.maxBodyBytes()}

@@ -15,12 +15,11 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record DefinitionProblem(
-    String code,
-    String where,
-    String message,
-    Integer limit,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String code,
+        String where,
+        String message,
+        Integer limit,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public DefinitionProblem {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -47,7 +47,9 @@ public interface TsaTimeSource {
         StringBuilder out = new StringBuilder(capped.length());
         for (int i = 0; i < capped.length(); i++) {
             char c = capped.charAt(i);
-            if (Character.isHighSurrogate(c) && i + 1 < capped.length() && Character.isLowSurrogate(capped.charAt(i + 1))) {
+            if (Character.isHighSurrogate(c)
+                    && i + 1 < capped.length()
+                    && Character.isLowSurrogate(capped.charAt(i + 1))) {
                 out.append(c).append(capped.charAt(++i));
             } else if (Character.isSurrogate(c)) {
                 out.append('?');
@@ -59,12 +61,10 @@ public interface TsaTimeSource {
     }
 
     /** A trustworthy time. */
-    record Available(Instant now) implements Reading {
-    }
+    record Available(Instant now) implements Reading {}
 
     /** No trustworthy time, and why. */
-    record Unavailable(String reason) implements Reading {
-    }
+    record Unavailable(String reason) implements Reading {}
 
     /** The reading now. */
     Reading read();

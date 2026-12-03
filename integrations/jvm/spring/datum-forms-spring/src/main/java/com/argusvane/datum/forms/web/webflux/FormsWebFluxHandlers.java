@@ -40,29 +40,42 @@ public final class FormsWebFluxHandlers {
 
     public Mono<ServerResponse> definition(ServerRequest request) {
         // The principal and the locale (WebFlux's LocaleContextResolver) reach the application's DefinitionCustomizers.
-        // With no Accept-Language WebFlux's default resolver answers null where MVC's falls back to the servlet request's
+        // With no Accept-Language WebFlux's default resolver answers null where MVC's falls back to the servlet
+        // request's
         // locale, the JVM default on a servlet container; the same fallback here, so a customizer that branches on the
         // locale serves one copy (and one ETag) for the same request on both stacks.
         java.util.Locale resolved = request.exchange().getLocaleContext().getLocale();
         java.util.Locale locale = resolved != null ? resolved : java.util.Locale.getDefault();
-        return call(request, principal -> api.definition(request.pathVariable("key"), param(request, "public"),
-            param(request, "sha256"), request.headers().firstHeader("If-None-Match"), principal, locale));
+        return call(
+                request,
+                principal -> api.definition(
+                        request.pathVariable("key"),
+                        param(request, "public"),
+                        param(request, "sha256"),
+                        request.headers().firstHeader("If-None-Match"),
+                        principal,
+                        locale));
     }
 
     public Mono<ServerResponse> translations(ServerRequest request) {
-        return call(request, principal -> api.translations(request.pathVariable("key"),
-            request.headers().firstHeader("If-None-Match")));
+        return call(
+                request,
+                principal -> api.translations(
+                        request.pathVariable("key"), request.headers().firstHeader("If-None-Match")));
     }
 
     public Mono<ServerResponse> dataSource(ServerRequest request) {
-        return call(request, principal -> api.dataSource(request.pathVariable("id"), param(request, "locale"), principal));
+        return call(
+                request, principal -> api.dataSource(request.pathVariable("id"), param(request, "locale"), principal));
     }
 
     private Mono<ServerResponse> call(ServerRequest request, Function<Principal, FormsReply> work) {
-        return request.principal().map(Optional::<Principal>of).defaultIfEmpty(Optional.empty())
-            .flatMap(principal -> Mono.fromCallable(() -> work.apply(principal.orElse(null)))
-                .subscribeOn(scheduler))
-            .flatMap(FormsWebFluxHandlers::response);
+        return request.principal()
+                .map(Optional::<Principal>of)
+                .defaultIfEmpty(Optional.empty())
+                .flatMap(principal -> Mono.fromCallable(() -> work.apply(principal.orElse(null)))
+                        .subscribeOn(scheduler))
+                .flatMap(FormsWebFluxHandlers::response);
     }
 
     /**
@@ -80,6 +93,7 @@ public final class FormsWebFluxHandlers {
         if (reply.body() == null) {
             return builder.build();
         }
-        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType())).bodyValue(reply.body());
+        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType()))
+                .bodyValue(reply.body());
     }
 }

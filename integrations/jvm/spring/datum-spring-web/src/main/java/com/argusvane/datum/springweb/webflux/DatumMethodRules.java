@@ -27,10 +27,10 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public final class DatumMethodRules {
 
-    private record Rule(PathPattern pattern, Set<String> methods) {
-    }
+    private record Rule(PathPattern pattern, Set<String> methods) {}
 
-    private static final List<String> ORDER = List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE");
+    private static final List<String> ORDER =
+            List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE");
 
     private final PathPatternParser parser = new PathPatternParser();
     private final List<Rule> rules = new CopyOnWriteArrayList<>();

@@ -51,8 +51,13 @@ public final class FlakySigning extends SignatureSpi {
             private static final long serialVersionUID = 1L;
 
             {
-                putService(new Provider.Service(this, "Signature", "SHA256withRSA", FlakySigning.class.getName(), null,
-                    Map.of("SupportedKeyClasses", Key.class.getName())));
+                putService(new Provider.Service(
+                        this,
+                        "Signature",
+                        "SHA256withRSA",
+                        FlakySigning.class.getName(),
+                        null,
+                        Map.of("SupportedKeyClasses", Key.class.getName())));
             }
         };
         Security.addProvider(provider);
@@ -64,8 +69,7 @@ public final class FlakySigning extends SignatureSpi {
 
     private Signature delegate;
 
-    public FlakySigning() {
-    }
+    public FlakySigning() {}
 
     @Override
     protected void engineInitSign(PrivateKey key) throws InvalidKeyException {

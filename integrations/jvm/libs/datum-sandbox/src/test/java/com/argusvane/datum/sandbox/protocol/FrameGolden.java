@@ -22,8 +22,7 @@ public final class FrameGolden {
 
     static final String NONCE = "0123456789abcdef0123456789abcdef";
 
-    private FrameGolden() {
-    }
+    private FrameGolden() {}
 
     /** The stdouts, by label, in the golden's order. */
     static Map<String, String> inputs() {

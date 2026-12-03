@@ -28,15 +28,14 @@ import org.slf4j.LoggerFactory;
  * </ul>
  */
 public record ProgramLimits(
-    int validationSeconds,
-    long validationMemory,
-    int validationConcurrency,
-    int validationWait,
-    int pdfSeconds,
-    long pdfMemory,
-    int pdfConcurrency,
-    long maxBodyBytes
-) {
+        int validationSeconds,
+        long validationMemory,
+        int validationConcurrency,
+        int validationWait,
+        int pdfSeconds,
+        long pdfMemory,
+        int pdfConcurrency,
+        long maxBodyBytes) {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProgramLimits.class);
 
@@ -44,8 +43,7 @@ public record ProgramLimits(
     public static final long MIB = 1_048_576L;
 
     /** A setting's smallest, largest and default value. */
-    public record Bounds(long min, long max, long defaultValue) {
-    }
+    public record Bounds(long min, long max, long defaultValue) {}
 
     /** Seconds one validation may take: 1 to 60, default 5. */
     public static final Bounds VALIDATION_SECONDS = new Bounds(1, 60, 5);
@@ -146,12 +144,16 @@ public record ProgramLimits(
 
     /** The wait setting: 0 is a choice here (refuse at once), unlike {@link #clamp}'s "unset". */
     public static long waitSeconds(@Nullable Long value) {
-        return value == null ? VALIDATION_WAIT.defaultValue() : Math.max(VALIDATION_WAIT.min(), Math.min(VALIDATION_WAIT.max(), value));
+        return value == null
+                ? VALIDATION_WAIT.defaultValue()
+                : Math.max(VALIDATION_WAIT.min(), Math.min(VALIDATION_WAIT.max(), value));
     }
 
     /** Bytes as whole mebibytes, for a message: "8", or "0.5" below one.  */
     public static String mib(long bytes) {
-        BigDecimal value = BigDecimal.valueOf(bytes).divide(BigDecimal.valueOf(MIB), 2, RoundingMode.HALF_UP).stripTrailingZeros();
+        BigDecimal value = BigDecimal.valueOf(bytes)
+                .divide(BigDecimal.valueOf(MIB), 2, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
         return value.scale() <= 0 ? value.toBigInteger().toString() : value.toPlainString();
     }
 
@@ -160,14 +162,17 @@ public record ProgramLimits(
      * using 60.} One text for {@link Builder} and for the settings' report, so what a host logs is what it can read back.
      */
     public static String clampWarning(String name, long value, long result, Bounds bounds) {
-        return "datum limit " + name + " = " + value + " is outside [" + bounds.min() + ", " + bounds.max() + "]; using " + result + ".";
+        return "datum limit " + name + " = " + value + " is outside [" + bounds.min() + ", " + bounds.max()
+                + "]; using " + result + ".";
     }
 
     private static void check(String name, long value, Bounds bounds) {
-        boolean zeroAllowed = bounds == VALIDATION_CONCURRENCY || bounds == PDF_CONCURRENCY || bounds == VALIDATION_WAIT;
+        boolean zeroAllowed =
+                bounds == VALIDATION_CONCURRENCY || bounds == PDF_CONCURRENCY || bounds == VALIDATION_WAIT;
         boolean ok = (zeroAllowed && value == 0) || (value >= bounds.min() && value <= bounds.max());
         if (!ok) {
-            throw new IllegalArgumentException(name + " = " + value + " is outside [" + bounds.min() + ", " + bounds.max() + "]: build limits with ProgramLimits.builder().");
+            throw new IllegalArgumentException(name + " = " + value + " is outside [" + bounds.min() + ", "
+                    + bounds.max() + "]: build limits with ProgramLimits.builder().");
         }
     }
 
@@ -188,25 +193,87 @@ public record ProgramLimits(
         private @Nullable Long maxBodyBytes;
         private Consumer<String> warn = LOG::warn;
 
-        private Builder() {
+        private Builder() {}
+
+        public Builder validationSeconds(long value) {
+            this.validationSeconds = value;
+            return this;
         }
 
-        public Builder validationSeconds(long value) { this.validationSeconds = value; return this; }
-        public Builder validationSeconds(@Nullable Long value) { this.validationSeconds = value; return this; }
-        public Builder validationMemory(long value) { this.validationMemory = value; return this; }
-        public Builder validationMemory(@Nullable Long value) { this.validationMemory = value; return this; }
-        public Builder validationConcurrency(long value) { this.validationConcurrency = value; return this; }
-        public Builder validationConcurrency(@Nullable Long value) { this.validationConcurrency = value; return this; }
-        public Builder validationWait(long value) { this.validationWait = value; return this; }
-        public Builder validationWait(@Nullable Long value) { this.validationWait = value; return this; }
-        public Builder pdfSeconds(long value) { this.pdfSeconds = value; return this; }
-        public Builder pdfSeconds(@Nullable Long value) { this.pdfSeconds = value; return this; }
-        public Builder pdfMemory(long value) { this.pdfMemory = value; return this; }
-        public Builder pdfMemory(@Nullable Long value) { this.pdfMemory = value; return this; }
-        public Builder pdfConcurrency(long value) { this.pdfConcurrency = value; return this; }
-        public Builder pdfConcurrency(@Nullable Long value) { this.pdfConcurrency = value; return this; }
-        public Builder maxBodyBytes(long value) { this.maxBodyBytes = value; return this; }
-        public Builder maxBodyBytes(@Nullable Long value) { this.maxBodyBytes = value; return this; }
+        public Builder validationSeconds(@Nullable Long value) {
+            this.validationSeconds = value;
+            return this;
+        }
+
+        public Builder validationMemory(long value) {
+            this.validationMemory = value;
+            return this;
+        }
+
+        public Builder validationMemory(@Nullable Long value) {
+            this.validationMemory = value;
+            return this;
+        }
+
+        public Builder validationConcurrency(long value) {
+            this.validationConcurrency = value;
+            return this;
+        }
+
+        public Builder validationConcurrency(@Nullable Long value) {
+            this.validationConcurrency = value;
+            return this;
+        }
+
+        public Builder validationWait(long value) {
+            this.validationWait = value;
+            return this;
+        }
+
+        public Builder validationWait(@Nullable Long value) {
+            this.validationWait = value;
+            return this;
+        }
+
+        public Builder pdfSeconds(long value) {
+            this.pdfSeconds = value;
+            return this;
+        }
+
+        public Builder pdfSeconds(@Nullable Long value) {
+            this.pdfSeconds = value;
+            return this;
+        }
+
+        public Builder pdfMemory(long value) {
+            this.pdfMemory = value;
+            return this;
+        }
+
+        public Builder pdfMemory(@Nullable Long value) {
+            this.pdfMemory = value;
+            return this;
+        }
+
+        public Builder pdfConcurrency(long value) {
+            this.pdfConcurrency = value;
+            return this;
+        }
+
+        public Builder pdfConcurrency(@Nullable Long value) {
+            this.pdfConcurrency = value;
+            return this;
+        }
+
+        public Builder maxBodyBytes(long value) {
+            this.maxBodyBytes = value;
+            return this;
+        }
+
+        public Builder maxBodyBytes(@Nullable Long value) {
+            this.maxBodyBytes = value;
+            return this;
+        }
 
         /** Where the "set but not used as set" warnings go (SLF4J WARN by default). */
         public Builder warnings(Consumer<String> sink) {
@@ -217,14 +284,14 @@ public record ProgramLimits(
         /** The limits, each value clamped to its bounds; one warning per value not used as set. */
         public ProgramLimits build() {
             return new ProgramLimits(
-                (int) clamped("validationSeconds", validationSeconds, VALIDATION_SECONDS),
-                clamped("validationMemory", validationMemory, VALIDATION_MEMORY),
-                (int) concurrencyOf("validationConcurrency", validationConcurrency, VALIDATION_CONCURRENCY),
-                (int) waitOf("validationWait", validationWait),
-                (int) clamped("pdfSeconds", pdfSeconds, PDF_SECONDS),
-                clamped("pdfMemory", pdfMemory, PDF_MEMORY),
-                (int) concurrencyOf("pdfConcurrency", pdfConcurrency, PDF_CONCURRENCY),
-                clamped("maxBodyBytes", maxBodyBytes, BODY_BYTES));
+                    (int) clamped("validationSeconds", validationSeconds, VALIDATION_SECONDS),
+                    clamped("validationMemory", validationMemory, VALIDATION_MEMORY),
+                    (int) concurrencyOf("validationConcurrency", validationConcurrency, VALIDATION_CONCURRENCY),
+                    (int) waitOf("validationWait", validationWait),
+                    (int) clamped("pdfSeconds", pdfSeconds, PDF_SECONDS),
+                    clamped("pdfMemory", pdfMemory, PDF_MEMORY),
+                    (int) concurrencyOf("pdfConcurrency", pdfConcurrency, PDF_CONCURRENCY),
+                    clamped("maxBodyBytes", maxBodyBytes, BODY_BYTES));
         }
 
         private long clamped(String name, @Nullable Long value, Bounds bounds) {

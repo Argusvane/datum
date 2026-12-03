@@ -14,7 +14,8 @@ import tools.jackson.databind.JsonNode;
  * @param receipt the notice the form shows ({@code setNotice}: {@code {title?, message?, ...}}), or null for
  *     the form's own
  */
-public record SubmissionReceipt(String id, @Nullable String reference, @Nullable JsonNode receipt) {
+public record SubmissionReceipt(
+        String id, @Nullable String reference, @Nullable JsonNode receipt) {
 
     public SubmissionReceipt {
         Objects.requireNonNull(id, "id");

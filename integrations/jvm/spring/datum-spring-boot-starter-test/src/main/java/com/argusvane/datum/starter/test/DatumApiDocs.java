@@ -15,8 +15,7 @@ public final class DatumApiDocs {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private DatumApiDocs() {
-    }
+    private DatumApiDocs() {}
 
     /** The URL of a group's document. */
     public static String url(String group) {
@@ -34,11 +33,15 @@ public final class DatumApiDocs {
     /** The {@code METHOD path} pairs a document lists, sorted, e.g. {@code GET /api/forms/{key}/definition}. */
     public static Set<String> operations(String document) {
         Set<String> found = new TreeSet<>();
-        JSON.readTree(document).path("paths").properties().forEach(path -> path.getValue().propertyNames().forEach(method -> {
-            if (Set.of("get", "put", "post", "delete", "patch", "head", "options").contains(method)) {
-                found.add(method.toUpperCase(java.util.Locale.ROOT) + " " + path.getKey());
-            }
-        }));
+        JSON.readTree(document)
+                .path("paths")
+                .properties()
+                .forEach(path -> path.getValue().propertyNames().forEach(method -> {
+                    if (Set.of("get", "put", "post", "delete", "patch", "head", "options")
+                            .contains(method)) {
+                        found.add(method.toUpperCase(java.util.Locale.ROOT) + " " + path.getKey());
+                    }
+                }));
         return found;
     }
 }

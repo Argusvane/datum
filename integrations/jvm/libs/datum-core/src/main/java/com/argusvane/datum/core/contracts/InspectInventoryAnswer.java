@@ -19,15 +19,17 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * program's additions round-trip (the TypeScript type is open).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonIgnoreProperties(value = {"ok", "op"}, allowGetters = true)
+@JsonIgnoreProperties(
+        value = {"ok", "op"},
+        allowGetters = true)
 @JsonDeserialize(using = ValueDeserializer.None.class)
 public record InspectInventoryAnswer(
-    List<InspectedRule> rules,
-    List<String> functionsUsed,
-    List<String> pluginsNeeded,
-    List<InspectedPath> paths,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements InspectAnswer {
+        List<InspectedRule> rules,
+        List<String> functionsUsed,
+        List<String> pluginsNeeded,
+        List<InspectedPath> paths,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra)
+        implements InspectAnswer {
 
     public InspectInventoryAnswer {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -34,12 +34,16 @@ class TsaEndpointEventsTest {
         }));
         TsaClient client = new TsaClient("c-1", "Client one");
 
-        TsaHttpReply granted = endpoint.issue(TimestampQuery.forData("A document.".getBytes(StandardCharsets.US_ASCII)), client);
+        TsaHttpReply granted =
+                endpoint.issue(TimestampQuery.forData("A document.".getBytes(StandardCharsets.US_ASCII)), client);
         assertThat(granted.status()).isEqualTo(200);
         assertThat(granted.contentType()).isEqualTo("application/timestamp-reply");
         assertThat(granted.body()).isNotEmpty();
-        assertThat(attempted).singleElement().isInstanceOfSatisfying(TimestampIssuedEvent.class,
-            event -> assertThat(event.client()).isEqualTo("c-1"));
+        assertThat(attempted)
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        TimestampIssuedEvent.class,
+                        event -> assertThat(event.client()).isEqualTo("c-1"));
 
         TsaHttpReply refused = endpoint.issue("not a TimeStampReq".getBytes(StandardCharsets.US_ASCII), null);
         assertThat(refused.contentType()).isEqualTo("application/timestamp-reply");
@@ -57,9 +61,11 @@ class TsaEndpointEventsTest {
             attempted.add(event);
             throw new IllegalStateException("outbox down");
         });
-        org.assertj.core.api.Assertions.assertThatIllegalStateException().isThrownBy(() -> endpoint.issue(
-            TimestampQuery.forData("A document.".getBytes(StandardCharsets.US_ASCII)), new TsaClient("c-1", "Client one")))
-            .withMessage("outbox down");
+        org.assertj.core.api.Assertions.assertThatIllegalStateException()
+                .isThrownBy(() -> endpoint.issue(
+                        TimestampQuery.forData("A document.".getBytes(StandardCharsets.US_ASCII)),
+                        new TsaClient("c-1", "Client one")))
+                .withMessage("outbox down");
         assertThat(attempted).singleElement().isInstanceOf(TimestampIssuedEvent.class);
     }
 
@@ -74,10 +80,16 @@ class TsaEndpointEventsTest {
             }
 
             @Override
-            public void register(String event, long windowSeconds, String identifier) {
-            }
+            public void register(String event, long windowSeconds, String identifier) {}
         };
         TsaClient client = new TsaClient("c-1", "Client one");
-        return new TsaEndpoint(authority, key -> Optional.of(client), open, new TsaCertificates(keys, List.of()), TsaSettings.defaults(), events, Set.of());
+        return new TsaEndpoint(
+                authority,
+                key -> Optional.of(client),
+                open,
+                new TsaCertificates(keys, List.of()),
+                TsaSettings.defaults(),
+                events,
+                Set.of());
     }
 }

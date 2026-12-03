@@ -31,7 +31,8 @@ public interface PdfKernelDecorator {
         return kernel -> {
             PdfKernel current = Objects.requireNonNull(kernel, "kernel");
             for (PdfKernelDecorator decorator : ordered) {
-                current = Objects.requireNonNull(decorator.decorate(current), "The PDF kernel decorator " + decorator + " answered null.");
+                current = Objects.requireNonNull(
+                        decorator.decorate(current), "The PDF kernel decorator " + decorator + " answered null.");
             }
             return current;
         };

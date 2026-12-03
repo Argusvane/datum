@@ -1,7 +1,7 @@
 package com.argusvane.datum.webauthn.spring;
 
-import com.argusvane.datum.webauthn.PasskeySettings.Passkeys;
 import com.argusvane.datum.webauthn.PasskeySettings;
+import com.argusvane.datum.webauthn.PasskeySettings.Passkeys;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -214,11 +214,40 @@ public class DatumWebAuthnProperties {
     /** These properties as the library's settings. */
     public PasskeySettings toSettings() {
         Map<String, PasskeySettings.FormSettings> perForm = new LinkedHashMap<>();
-        forms.forEach((key, form) -> perForm.put(key, form == null ? null : new PasskeySettings.FormSettings(form.getMode(), form.getScope(),
-            form.getPlacement(), form.getUserVerification(), form.getStatement(), form.getVerify(), form.getUnavailable())));
-        return new PasskeySettings(enabled, rpId, rpName, origins, anonymous, registerAtSubmit, window, challengeTtl, path, passkeys, secret,
-            labelPath, keepYears, new PasskeySettings.FormSettings(mode, scope, placement, userVerification, statement, verify, unavailable),
-            perForm, allowMemoryStores, residentKey, challengeSkew, signedAtSkew, anonymousGrace);
+        forms.forEach((key, form) -> perForm.put(
+                key,
+                form == null
+                        ? null
+                        : new PasskeySettings.FormSettings(
+                                form.getMode(),
+                                form.getScope(),
+                                form.getPlacement(),
+                                form.getUserVerification(),
+                                form.getStatement(),
+                                form.getVerify(),
+                                form.getUnavailable())));
+        return new PasskeySettings(
+                enabled,
+                rpId,
+                rpName,
+                origins,
+                anonymous,
+                registerAtSubmit,
+                window,
+                challengeTtl,
+                path,
+                passkeys,
+                secret,
+                labelPath,
+                keepYears,
+                new PasskeySettings.FormSettings(
+                        mode, scope, placement, userVerification, statement, verify, unavailable),
+                perForm,
+                allowMemoryStores,
+                residentKey,
+                challengeSkew,
+                signedAtSkew,
+                anonymousGrace);
     }
 
     public String getResidentKey() {

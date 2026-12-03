@@ -46,7 +46,13 @@ public interface HostContextContract extends HostContract {
 
     private Reply post(String path, String body, String role) {
         Map<String, String> headers = role == null ? Map.of() : Map.of(TckFixtures.TEST_ROLE_HEADER, role);
-        return http().send("POST", target().api(path), "application/json", body.getBytes(StandardCharsets.UTF_8), HostTarget.Who.VISITOR, headers);
+        return http().send(
+                        "POST",
+                        target().api(path),
+                        "application/json",
+                        body.getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.VISITOR,
+                        headers);
     }
 
     private Reply check(ObjectNode document, String scope, String role) {
@@ -66,7 +72,8 @@ public interface HostContextContract extends HostContract {
 
     private static boolean namesAdminNoteRequired(JsonNode errors) {
         for (JsonNode error : errors) {
-            if ("admin_note".equals(error.path("field").asString("")) && "required".equals(error.path("code").asString(""))) {
+            if ("admin_note".equals(error.path("field").asString(""))
+                    && "required".equals(error.path("code").asString(""))) {
                 return true;
             }
         }
@@ -78,19 +85,27 @@ public interface HostContextContract extends HostContract {
     default void hcx01AnAdminContextMakesTheAdminNoteRequired() {
         for (String scope : new String[] {"journey", "page"}) {
             JsonNode refused = verdict(check(document(nameOnly()), scope, "admin"));
-            assertThat(refused.path("accepted").asBoolean(true)).as(scope + ": " + refused).isFalse();
-            assertThat(namesAdminNoteRequired(refused.path("errors"))).as(scope + ": " + refused).isTrue();
+            assertThat(refused.path("accepted").asBoolean(true))
+                    .as(scope + ": " + refused)
+                    .isFalse();
+            assertThat(namesAdminNoteRequired(refused.path("errors")))
+                    .as(scope + ": " + refused)
+                    .isTrue();
         }
         Reply delivery = post("/submissions", TckFixtures.delivered(document(nameOnly())), "admin");
         assertThat(delivery.status()).as(delivery.toString()).isEqualTo(422);
-        assertThat(namesAdminNoteRequired(delivery.json().path("errors"))).as(delivery.toString()).isTrue();
+        assertThat(namesAdminNoteRequired(delivery.json().path("errors")))
+                .as(delivery.toString())
+                .isTrue();
     }
 
     @Test
     @Order(1952)
     default void hcx02AUserContextLeavesTheAdminNoteOut() {
         JsonNode accepted = verdict(check(document(nameOnly()), "journey", "user"));
-        assertThat(accepted.path("accepted").asBoolean(false)).as(accepted.toString()).isTrue();
+        assertThat(accepted.path("accepted").asBoolean(false))
+                .as(accepted.toString())
+                .isTrue();
         Reply delivery = post("/submissions", TckFixtures.delivered(document(nameOnly())), "user");
         assertThat(delivery.status()).as(delivery.toString()).isEqualTo(200);
     }
@@ -99,12 +114,17 @@ public interface HostContextContract extends HostContract {
     @Order(1953)
     default void hcx03NoContextIsTheLenientReading() {
         JsonNode accepted = verdict(check(document(nameOnly()), "journey", null));
-        assertThat(accepted.path("accepted").asBoolean(false)).as(accepted.toString()).isTrue();
+        assertThat(accepted.path("accepted").asBoolean(false))
+                .as(accepted.toString())
+                .isTrue();
         Reply report = post("/submissions/test", TckFixtures.wrapped(document(nameOnly())), null);
         assertThat(report.status()).as(report.toString()).isEqualTo(200);
-        assertThat(report.json().path("outcome").asString()).as(report.toString()).isEqualTo("accepted");
-        assertThat(report.json().path("visibilitySkipped").toString()).as("the host-shown field was not replayed: " + report)
-            .contains("admin_note");
+        assertThat(report.json().path("outcome").asString())
+                .as(report.toString())
+                .isEqualTo("accepted");
+        assertThat(report.json().path("visibilitySkipped").toString())
+                .as("the host-shown field was not replayed: " + report)
+                .contains("admin_note");
     }
 
     @Test
@@ -118,14 +138,18 @@ public interface HostContextContract extends HostContract {
         ((ObjectNode) forged.get("submission")).putObject("hostContext").put("role", "admin");
 
         JsonNode accepted = verdict(check(forged, "journey", "user"));
-        assertThat(accepted.path("accepted").asBoolean(false)).as(accepted.toString()).isTrue();
+        assertThat(accepted.path("accepted").asBoolean(false))
+                .as(accepted.toString())
+                .isTrue();
 
         Reply report = post("/submissions/test", TckFixtures.wrapped(forged), "user");
         assertThat(report.status()).as(report.toString()).isEqualTo(200);
         JsonNode body = report.json();
         assertThat(body.path("outcome").asString()).as(report.toString()).isEqualTo("accepted");
         assertThat(body.path("values").isObject()).as(report.toString()).isTrue();
-        assertThat(body.path("values").has("admin_note")).as("the forged answer is not stored: " + report).isFalse();
+        assertThat(body.path("values").has("admin_note"))
+                .as("the forged answer is not stored: " + report)
+                .isFalse();
 
         Reply delivery = post("/submissions", TckFixtures.delivered(forged), "user");
         assertThat(delivery.status()).as(delivery.toString()).isEqualTo(200);

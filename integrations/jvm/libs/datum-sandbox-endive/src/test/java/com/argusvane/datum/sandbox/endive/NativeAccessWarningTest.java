@@ -20,21 +20,32 @@ class NativeAccessWarningTest {
             assertThat(enabled).isNull();
         }
         AtomicBoolean warned = new AtomicBoolean();
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, enabled, warned)).isEqualTo(Boolean.FALSE.equals(enabled));
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, enabled, warned))
+                .isEqualTo(Boolean.FALSE.equals(enabled));
         assertThat(warned.get()).isEqualTo(Boolean.FALSE.equals(enabled));
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, enabled, warned)).as("once, not again").isFalse();
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, enabled, warned))
+                .as("once, not again")
+                .isFalse();
         assertThat(warned.get()).isEqualTo(Boolean.FALSE.equals(enabled));
         AtomicBoolean fresh = new AtomicBoolean();
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, false, fresh)).as("access off: the WARN").isTrue();
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, true, new AtomicBoolean())).as("access on: none").isFalse();
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, null, new AtomicBoolean())).as("before JDK 21: none").isFalse();
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, false, fresh))
+                .as("access off: the WARN")
+                .isTrue();
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, true, new AtomicBoolean()))
+                .as("access on: none")
+                .isFalse();
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.PANAMA, null, new AtomicBoolean()))
+                .as("before JDK 21: none")
+                .isFalse();
     }
 
     @Test
     void noOtherRunnerIsWarnedAbout() {
         AtomicBoolean warned = new AtomicBoolean();
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.JFFI, false, warned)).isFalse();
-        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.BYTECODE, false, warned)).isFalse();
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.JFFI, false, warned))
+                .isFalse();
+        assertThat(EndiveGuestRuntime.warnIfNativeAccessDisabled(Runner.BYTECODE, false, warned))
+                .isFalse();
         assertThat(warned.get()).isFalse();
     }
 }

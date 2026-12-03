@@ -56,11 +56,12 @@ public final class DatumSecurityRecipes {
      * @param routes usually {@code DatumRequestMatchers#all()}
      * @param challenge the {@code WWW-Authenticate} value the application's sign-in uses, or null for none
      */
-    public Customizer<ExceptionHandlingConfigurer<HttpSecurity>> exceptionHandling(RequestMatcher routes, String challenge) {
+    public Customizer<ExceptionHandlingConfigurer<HttpSecurity>> exceptionHandling(
+            RequestMatcher routes, String challenge) {
         Objects.requireNonNull(routes, "routes");
         return exceptions -> exceptions
-            .defaultAuthenticationEntryPointFor(responses.authenticationEntryPoint(challenge), routes)
-            .defaultAccessDeniedHandlerFor(responses.accessDeniedHandler(), routes);
+                .defaultAuthenticationEntryPointFor(responses.authenticationEntryPoint(challenge), routes)
+                .defaultAccessDeniedHandlerFor(responses.accessDeniedHandler(), routes);
     }
 
     /** The CSRF token repository and request handler the page glue reads, named by {@code datum.web.csrf.*}. */
@@ -83,7 +84,7 @@ public final class DatumSecurityRecipes {
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-            throws ServletException, IOException {
+                throws ServletException, IOException {
             CsrfToken token = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
             if (token != null) {
                 token.getToken();

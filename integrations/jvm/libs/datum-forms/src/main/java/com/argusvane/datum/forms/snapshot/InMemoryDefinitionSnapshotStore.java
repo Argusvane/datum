@@ -1,10 +1,10 @@
 package com.argusvane.datum.forms.snapshot;
 
+import com.argusvane.datum.core.DatumStartupCheck;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import com.argusvane.datum.core.DatumStartupCheck;
-import java.util.List;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -40,15 +40,16 @@ public final class InMemoryDefinitionSnapshotStore implements DefinitionSnapshot
 
     private static String warning(int maxEntries) {
         return "Datum keeps form definition snapshots in memory (at most " + maxEntries
-            + ", least recently used first out); they are lost on restart, so an older submission's version may not resolve. "
-            + "Add spring-jdbc and the datum_definition_snapshot table, or provide a DefinitionSnapshotStore bean.";
+                + ", least recently used first out); they are lost on restart, so an older submission's version may not resolve. "
+                + "Add spring-jdbc and the datum_definition_snapshot table, or provide a DefinitionSnapshotStore bean.";
     }
 
     /** The WARN when {@code store} is this one (no JDBC store and no store of the application's own), else nothing. */
     public static DatumStartupCheck startupCheck(DefinitionSnapshotStore store) {
         return () -> store instanceof InMemoryDefinitionSnapshotStore memory
-            ? List.of(DatumStartupCheck.Notice.warn(InMemoryDefinitionSnapshotStore.class, warning(memory.maxEntries)))
-            : List.of();
+                ? List.of(DatumStartupCheck.Notice.warn(
+                        InMemoryDefinitionSnapshotStore.class, warning(memory.maxEntries)))
+                : List.of();
     }
 
     private static String id(String key, String sha256) {

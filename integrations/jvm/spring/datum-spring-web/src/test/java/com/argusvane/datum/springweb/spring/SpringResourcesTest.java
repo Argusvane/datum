@@ -33,11 +33,13 @@ class SpringResourcesTest {
 
     @Test
     void theBytesAreTheResourcesAndNullIsNull() throws IOException {
-        ResourceHandle handle = SpringResources.handle(new ByteArrayResource("/* mine */".getBytes(StandardCharsets.UTF_8), "test override"));
+        ResourceHandle handle = SpringResources.handle(
+                new ByteArrayResource("/* mine */".getBytes(StandardCharsets.UTF_8), "test override"));
         assertThat(handle.exists()).isTrue();
         for (int i = 0; i < 2; i++) {
             try (InputStream in = handle.open()) {
-                assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("/* mine */");
+                assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8))
+                        .isEqualTo("/* mine */");
             }
         }
         assertThat(SpringResources.handle(null)).isNull();
@@ -74,7 +76,8 @@ class SpringResourcesTest {
         assertThat(SpringResources.isFilePath("file:/etc/datum/old.pem")).isFalse();
         assertThat(SpringResources.isFilePath("https://example.org/old.pem")).isFalse();
         assertThat(SpringResources.location(loader, "classpath:tsa/old.pem")).isInstanceOf(ClassPathResource.class);
-        assertThat(SpringResources.location(loader, "https://example.org/old.pem")).isInstanceOf(UrlResource.class);
+        assertThat(SpringResources.location(loader, "https://example.org/old.pem"))
+                .isInstanceOf(UrlResource.class);
         // A drive letter needs its separator: "C:old.pem" (drive-relative) is not a path this rule guesses at.
         assertThat(SpringResources.isFilePath("C:old.pem")).isFalse();
     }

@@ -20,12 +20,15 @@ class QjsPinTest {
     void theCompiledModuleIsThePinnedRelease() throws IOException {
         Properties pin = RuntimeInfo.pin();
         String sha256 = pin.getProperty("qjs.sha256");
-        assertThat(sha256).as("runtime.properties is filtered from the pom's pin").matches("[0-9a-f]{64}");
+        assertThat(sha256)
+                .as("runtime.properties is filtered from the pom's pin")
+                .matches("[0-9a-f]{64}");
         assertThat(pin.getProperty("qjs.version")).matches("\\d+\\.\\d+\\.\\d+");
         assertThat(pin.getProperty("endive.version")).isEqualTo("1.2.0");
 
         String configured = System.getProperty("qjs.wasm.file");
-        Path wasm = configured != null && !configured.isBlank() ? Path.of(configured) : Path.of("target/qjs/qjs-wasi.wasm");
+        Path wasm =
+                configured != null && !configured.isBlank() ? Path.of(configured) : Path.of("target/qjs/qjs-wasi.wasm");
         assertThat(wasm).as("the module the build compiled").isRegularFile();
         byte[] bytes = Files.readAllBytes(wasm);
         assertThat((long) bytes.length).isEqualTo(Long.parseLong(pin.getProperty("qjs.size")));

@@ -7,8 +7,7 @@ final class DatumApiBase {
 
     static final String DEFAULT = "/api";
 
-    private DatumApiBase() {
-    }
+    private DatumApiBase() {}
 
     static String of(Environment environment) {
         String path = environment.getProperty("datum.web.api.path", DEFAULT);

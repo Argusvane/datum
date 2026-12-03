@@ -20,14 +20,17 @@ class DatumContributionsTest {
     @Test
     void theCapabilitiesAreTheContributionsMerged() {
         DatumCapabilities capabilities = DatumCapabilities.of(
-            DatumCapability.of("submissions").withDetail("engine", () -> "endive").withDetail("nativeProvider", () -> null),
-            DatumCapability.of("forms"),
-            DatumCapability.of("submissions").withDetail("idempotency", () -> "memory"),
-            DatumCapability.of("webauthn").withEndpoint("webauthn", "/api/webauthn"));
+                DatumCapability.of("submissions")
+                        .withDetail("engine", () -> "endive")
+                        .withDetail("nativeProvider", () -> null),
+                DatumCapability.of("forms"),
+                DatumCapability.of("submissions").withDetail("idempotency", () -> "memory"),
+                DatumCapability.of("webauthn").withEndpoint("webauthn", "/api/webauthn"));
 
         assertThat(capabilities.present()).containsExactly("forms", "submissions", "webauthn");
-        assertThat(capabilities.details()).as("a null detail is left out").containsExactly(Map.entry("engine", "endive"),
-            Map.entry("idempotency", "memory"));
+        assertThat(capabilities.details())
+                .as("a null detail is left out")
+                .containsExactly(Map.entry("engine", "endive"), Map.entry("idempotency", "memory"));
         assertThat(capabilities.endpoints()).containsExactly(Map.entry("webauthn", "/api/webauthn"));
     }
 
@@ -53,26 +56,35 @@ class DatumContributionsTest {
 
     @Test
     void twoContributionsOfOneDetailOrEndpointAreRefused() {
-        assertThatIllegalStateException().isThrownBy(() -> DatumCapabilities.of(DatumCapability.of("pdf").withDetail("timestamp", () -> "site"),
-            DatumCapability.of("timestamp").withDetail("timestamp", () -> "none")).details()).withMessageContaining("timestamp");
-        assertThatIllegalStateException().isThrownBy(() -> DatumCapabilities.of(DatumCapability.of("timestamp").withEndpoint("tsa", "/tsa"),
-            DatumCapability.of("other").withEndpoint("tsa", "/elsewhere")).endpoints()).withMessageContaining("tsa");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DatumCapabilities.of(
+                                DatumCapability.of("pdf").withDetail("timestamp", () -> "site"),
+                                DatumCapability.of("timestamp").withDetail("timestamp", () -> "none"))
+                        .details())
+                .withMessageContaining("timestamp");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DatumCapabilities.of(
+                                DatumCapability.of("timestamp").withEndpoint("tsa", "/tsa"),
+                                DatumCapability.of("other").withEndpoint("tsa", "/elsewhere"))
+                        .endpoints())
+                .withMessageContaining("tsa");
     }
 
     @Test
     void aCapabilityHasAName() {
         assertThatIllegalArgumentException().isThrownBy(() -> DatumCapability.of(" "));
-        assertThatIllegalArgumentException().isThrownBy(() -> DatumHealthCheck.of("", () -> DatumHealthContributors.Status.up(Map.of())));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> DatumHealthCheck.of("", () -> DatumHealthContributors.Status.up(Map.of())));
     }
 
     @Test
     void theHealthChecksAreTheContributionsByName() {
         DatumHealthContributors health = DatumHealthContributors.of(
-            DatumHealthCheck.of("timestamp", () -> DatumHealthContributors.Status.down("no key")),
-            DatumHealthCheck.of("runtime", () -> DatumHealthContributors.Status.up(Map.of("slots", 2))),
-            DatumHealthCheck.of("webauthn", () -> {
-                throw new IllegalStateException("store gone");
-            }));
+                DatumHealthCheck.of("timestamp", () -> DatumHealthContributors.Status.down("no key")),
+                DatumHealthCheck.of("runtime", () -> DatumHealthContributors.Status.up(Map.of("slots", 2))),
+                DatumHealthCheck.of("webauthn", () -> {
+                    throw new IllegalStateException("store gone");
+                }));
 
         assertThat(health.isEmpty()).isFalse();
         assertThat(health.names()).containsExactly("runtime", "timestamp", "webauthn");
@@ -80,16 +92,20 @@ class DatumContributionsTest {
         assertThat(checks.keySet()).containsExactly("runtime", "timestamp", "webauthn");
         assertThat(checks.get("runtime").up()).isTrue();
         assertThat(checks.get("timestamp").details()).containsEntry("reason", "no key");
-        assertThat(checks.get("webauthn").details()).as("a check that throws is DOWN with its exception's class name")
-            .containsEntry("reason", "IllegalStateException");
+        assertThat(checks.get("webauthn").details())
+                .as("a check that throws is DOWN with its exception's class name")
+                .containsEntry("reason", "IllegalStateException");
         assertThat(health.evaluate("runtime").details()).containsEntry("slots", 2);
         assertThat(DatumHealthContributors.of().isEmpty()).isTrue();
     }
 
     @Test
     void twoChecksOfOneNameAreRefused() {
-        assertThatIllegalStateException().isThrownBy(() -> DatumHealthContributors.of(
-            DatumHealthCheck.of("runtime", () -> DatumHealthContributors.Status.up(Map.of())),
-            DatumHealthCheck.of("runtime", () -> DatumHealthContributors.Status.down("again"))).evaluate()).withMessageContaining("runtime");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DatumHealthContributors.of(
+                                DatumHealthCheck.of("runtime", () -> DatumHealthContributors.Status.up(Map.of())),
+                                DatumHealthCheck.of("runtime", () -> DatumHealthContributors.Status.down("again")))
+                        .evaluate())
+                .withMessageContaining("runtime");
     }
 }

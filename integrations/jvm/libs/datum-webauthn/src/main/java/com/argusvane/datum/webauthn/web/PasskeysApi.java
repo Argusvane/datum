@@ -2,10 +2,10 @@ package com.argusvane.datum.webauthn.web;
 
 import com.argusvane.datum.core.CountedAddress;
 import com.argusvane.datum.core.DatumEventPublisher;
+import com.argusvane.datum.forms.FormKeys;
 import com.argusvane.datum.web.error.BadRequestException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.json.JsonBodies;
-import com.argusvane.datum.forms.FormKeys;
 import com.argusvane.datum.webauthn.FormSigning;
 import com.argusvane.datum.webauthn.FormSigningSource;
 import com.argusvane.datum.webauthn.PasskeyChallenges;
@@ -23,10 +23,10 @@ import com.argusvane.datum.webauthn.WebAuthnVerdict;
 import com.argusvane.datum.webauthn.WebAuthnVerifier;
 import com.argusvane.datum.webauthn.events.PasskeyRegisteredEvent;
 import com.argusvane.datum.webauthn.events.PasskeyRevokedEvent;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.security.MessageDigest;
 import java.security.Principal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -123,10 +122,20 @@ public final class PasskeysApi {
     private final DatumEventPublisher events;
     private final Clock clock;
 
-    public PasskeysApi(WebAuthnSettings settings, Options options, RegistrationCeremony ceremony, PasskeyChallenges challenges,
-                       PasskeyRepository passkeys, PasskeyUseStore uses, WebAuthnVerifier verifier, FormSigningSource forms,
-                       PasskeySubjectResolver subjects, PasskeyThrottle throttle,
-                       DatumJsonMapper json, DatumEventPublisher events, Clock clock) {
+    public PasskeysApi(
+            WebAuthnSettings settings,
+            Options options,
+            RegistrationCeremony ceremony,
+            PasskeyChallenges challenges,
+            PasskeyRepository passkeys,
+            PasskeyUseStore uses,
+            WebAuthnVerifier verifier,
+            FormSigningSource forms,
+            PasskeySubjectResolver subjects,
+            PasskeyThrottle throttle,
+            DatumJsonMapper json,
+            DatumEventPublisher events,
+            Clock clock) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.options = Objects.requireNonNull(options, "options");
         this.ceremony = Objects.requireNonNull(ceremony, "ceremony");
@@ -154,7 +163,8 @@ public final class PasskeysApi {
         return "application/json";
     }
 
-    // ------------------------------------------------------------------------------------------------ the address limit
+    // ------------------------------------------------------------------------------------------------ the address
+    // limit
 
     /**
      * What an adapter asks before it reads the body of {@link #challenge} or {@link #register}: 415 for a body that is
@@ -185,7 +195,8 @@ public final class PasskeysApi {
         ObjectNode posted = object(body, request);
         Admitted admitted = admit(posted, request);
         RegistrationOptions made = ceremony.challenge(admitted.context(), admitted.subject(), text(posted, "label"));
-        // RegistrationOptions lists its members in wire order (the engine reads these names), so Jackson writes it as is.
+        // RegistrationOptions lists its members in wire order (the engine reads these names), so Jackson writes it as
+        // is.
         return reply(200, made);
     }
 
@@ -193,16 +204,26 @@ public final class PasskeysApi {
     public PasskeysReply register(byte[] body, PasskeysRequest request) {
         ObjectNode posted = object(body, request);
         Admitted admitted = admit(posted, request);
-        PasskeyRecord stored = ceremony.register(admitted.context(), admitted.subject(), posted, PasskeyBrowser.summary(request.header("User-Agent")));
-        publish(new PasskeyRegisteredEvent(stored.credentialId(), stored.owner(), stored.madeOn(), stored.origin(), clock.instant()));
+        PasskeyRecord stored = ceremony.register(
+                admitted.context(), admitted.subject(), posted, PasskeyBrowser.summary(request.header("User-Agent")));
+        publish(new PasskeyRegisteredEvent(
+                stored.credentialId(), stored.owner(), stored.madeOn(), stored.origin(), clock.instant()));
         if (stored.owner().isEmpty()) {
             purgeAnonymous();
         }
-        return reply(201, new Registered(stored.credentialId(), stored.transports(), stored.algorithm(), publicKey(stored),
-            stored.label(), stored.created().toString()));
+        return reply(
+                201,
+                new Registered(
+                        stored.credentialId(),
+                        stored.transports(),
+                        stored.algorithm(),
+                        publicKey(stored),
+                        stored.label(),
+                        stored.created().toString()));
     }
 
-    // ------------------------------------------------------------------------------------------------ the person's passkeys
+    // ------------------------------------------------------------------------------------------------ the person's
+    // passkeys
 
     /**
      * {@code GET /passkeys[?form=]}: the caller's passkeys. With a form: the ones the page offers the browser
@@ -219,7 +240,8 @@ public final class PasskeysApi {
             FormSigning signing = formFor(form, request, false);
             List<Reference> offered = new ArrayList<>();
             if (!subject.isAnonymous()) {
-                // The passkeys that may sign here: those that sign any form and, when passkeys are per form, this form's.
+                // The passkeys that may sign here: those that sign any form and, when passkeys are per form, this
+                // form's.
                 for (PasskeyRecord passkey : passkeys.ownActive(subject.uid(), settings.perForm() ? form : null)) {
                     offered.add(reference(passkey));
                 }
@@ -229,9 +251,18 @@ public final class PasskeysApi {
         List<Listed> own = new ArrayList<>();
         if (!subject.isAnonymous()) {
             for (PasskeyRecord passkey : passkeys.ofOwner(subject.uid())) {
-                own.add(new Listed(passkey.credentialId(), passkey.transports(), passkey.algorithm(), publicKey(passkey),
-                    passkey.label(), passkey.formId(), passkey.origin(), passkey.browser(), passkey.created().toString(),
-                    passkey.lastUsed() == null ? null : passkey.lastUsed().toString(), passkey.isRevoked()));
+                own.add(new Listed(
+                        passkey.credentialId(),
+                        passkey.transports(),
+                        passkey.algorithm(),
+                        publicKey(passkey),
+                        passkey.label(),
+                        passkey.formId(),
+                        passkey.origin(),
+                        passkey.browser(),
+                        passkey.created().toString(),
+                        passkey.lastUsed() == null ? null : passkey.lastUsed().toString(),
+                        passkey.isRevoked()));
             }
         }
         return reply(200, new Mine(own));
@@ -271,9 +302,17 @@ public final class PasskeysApi {
             throw revokedRefusal();
         }
         throttled(request, null, subject);
-        PasskeyChallenges.IssuedChallenge issued = challenges.issue("check", "passkey:" + passkey.id(), subject.uid(), passkey.credentialId());
-        return reply(200, new CheckChallenge(issued.challenge(), issued.token(), issued.expires(), settings.rpId(),
-            List.of(new Allowed(passkey.credentialId(), passkey.transports())), "preferred"));
+        PasskeyChallenges.IssuedChallenge issued =
+                challenges.issue("check", "passkey:" + passkey.id(), subject.uid(), passkey.credentialId());
+        return reply(
+                200,
+                new CheckChallenge(
+                        issued.challenge(),
+                        issued.token(),
+                        issued.expires(),
+                        settings.rpId(),
+                        List.of(new Allowed(passkey.credentialId(), passkey.transports())),
+                        "preferred"));
     }
 
     /**
@@ -292,37 +331,61 @@ public final class PasskeysApi {
         if (token == null || !token.isString() || assertion == null || !assertion.isObject()) {
             throw new PasskeyException("passkey.bad_request", 400, READ_FAILED, null);
         }
-        Optional<PasskeyChallenges.ClaimedChallenge> claimed = challenges.claim(token.asString(), "check", "passkey:" + passkey.id(), subject.uid());
-        if (claimed.isEmpty() || !MessageDigest.isEqual(bytes(passkey.credentialId()), bytes(claimed.get().userHandle()))) {
-            throw new PasskeyException("passkey.challenge", 400, "The passkey request has expired or was used. Try again.", null);
+        Optional<PasskeyChallenges.ClaimedChallenge> claimed =
+                challenges.claim(token.asString(), "check", "passkey:" + passkey.id(), subject.uid());
+        if (claimed.isEmpty()
+                || !MessageDigest.isEqual(
+                        bytes(passkey.credentialId()), bytes(claimed.get().userHandle()))) {
+            throw new PasskeyException(
+                    "passkey.challenge", 400, "The passkey request has expired or was used. Try again.", null);
         }
         String named = text(assertion, "credentialId");
         if (!named.isEmpty() && !MessageDigest.isEqual(bytes(passkey.credentialId()), bytes(named))) {
-            throw new SigningRefusedException("passkey.check", 422, "Your device answered with another passkey. Choose this one when it asks.");
+            throw new SigningRefusedException(
+                    "passkey.check", 422, "Your device answered with another passkey. Choose this one when it asks.");
         }
         PasskeyRecord fresh = passkeys.findById(passkey.id()).orElse(passkey);
         if (fresh.isRevoked()) {
             throw revokedRefusal();
         }
-        WebAuthnVerdict verdict = verifier.verifyAssertion(assertion, claimed.get().challenge(), settings.origins(), settings.rpId(),
-            fresh.publicKey(), fresh.algorithm(), false);
+        WebAuthnVerdict verdict = verifier.verifyAssertion(
+                assertion,
+                claimed.get().challenge(),
+                settings.origins(),
+                settings.rpId(),
+                fresh.publicKey(),
+                fresh.algorithm(),
+                false);
         if (!verdict.valid()) {
-            LOG.atInfo().addKeyValue("key", fresh.credentialId())
-                .log("passkey.check_failed key={} detail={}", fresh.credentialId(), verdict.reason() == null ? "unknown" : verdict.reason());
-            throw new SigningRefusedException("passkey.check", 422,
-                "The test did not verify: this passkey may not be on this device. Try again, or choose it when your device asks.");
+            LOG.atInfo()
+                    .addKeyValue("key", fresh.credentialId())
+                    .log(
+                            "passkey.check_failed key={} detail={}",
+                            fresh.credentialId(),
+                            verdict.reason() == null ? "unknown" : verdict.reason());
+            throw new SigningRefusedException(
+                    "passkey.check",
+                    422,
+                    "The test did not verify: this passkey may not be on this device. Try again, or choose it when your device asks.");
         }
         long count = verdict.signCount();
         long stored = fresh.signCount();
         if ((count > 0 || stored > 0) && count <= stored) {
-            LOG.atInfo().addKeyValue("key", fresh.credentialId())
-                .log("passkey.check_failed key={} detail=the signature counter did not go up: the passkey may have been copied", fresh.credentialId());
-            throw new SigningRefusedException("passkey.counter", 422,
-                "Your passkey reported a signature count that did not go up, which happens when a passkey is copied. Contact us.");
+            LOG.atInfo()
+                    .addKeyValue("key", fresh.credentialId())
+                    .log(
+                            "passkey.check_failed key={} detail=the signature counter did not go up: the passkey may have been copied",
+                            fresh.credentialId());
+            throw new SigningRefusedException(
+                    "passkey.counter",
+                    422,
+                    "Your passkey reported a signature count that did not go up, which happens when a passkey is copied. Contact us.");
         }
         Instant now = clock.instant();
         passkeys.touch(fresh.id(), Math.max(count, stored), now);
-        LOG.atInfo().addKeyValue("key", fresh.credentialId()).log("passkey.checked key={} detail=Tested by its owner: the device holds it", fresh.credentialId());
+        LOG.atInfo()
+                .addKeyValue("key", fresh.credentialId())
+                .log("passkey.checked key={} detail=Tested by its owner: the device holds it", fresh.credentialId());
         return reply(200, new Checked(true, now.getEpochSecond()));
     }
 
@@ -343,8 +406,7 @@ public final class PasskeysApi {
     }
 
     /** The caller, the context and the form's signing settings of a challenge or a registration. */
-    private record Admitted(PasskeyContext context, PasskeySubject subject, FormSigning signing) {
-    }
+    private record Admitted(PasskeyContext context, PasskeySubject subject, FormSigning signing) {}
 
     private Admitted admit(ObjectNode posted, PasskeysRequest request) {
         PasskeySubject subject = subjects.resolve(request.principal());
@@ -357,14 +419,18 @@ public final class PasskeysApi {
         if (contextNode != null && !contextNode.isNull() && !contextNode.isString()) {
             throw new PasskeyException("passkey.bad_request", 400, READ_FAILED, null);
         }
-        String named = contextNode == null || contextNode.isNull() ? (form == null ? "account" : "submit") : contextNode.asString();
+        String named = contextNode == null || contextNode.isNull()
+                ? (form == null ? "account" : "submit")
+                : contextNode.asString();
         if (form == null) {
             return admitAccount(named, subject, request);
         }
         FormSigning signing = formFor(form, request, true);
         if (!settings.maySign(subject)) {
-            throw new SigningRefusedException("signing.sign_in", 403,
-                "Sign in to make a passkey: only people who are signed in can sign on this site.");
+            throw new SigningRefusedException(
+                    "signing.sign_in",
+                    403,
+                    "Sign in to make a passkey: only people who are signed in can sign on this site.");
         }
         // Who may reach the route is the application's security; the context is Datum's: submit and
         // amend for anyone it admits, test only for the testers the application named, nothing else.
@@ -377,12 +443,15 @@ public final class PasskeysApi {
             throw new SigningRefusedException("signing.context", 403, "A passkey cannot be made here.");
         }
         if (!named.equals("test") && !options.registerAtSubmit()) {
-            throw new SigningRefusedException("signing.register_off", 403,
-                "This site does not make passkeys at its forms: sign with a passkey registered with this site ahead of time.");
+            throw new SigningRefusedException(
+                    "signing.register_off",
+                    403,
+                    "This site does not make passkeys at its forms: sign with a passkey registered with this site ahead of time.");
         }
         throttled(request, form, subject);
         String label = subject.isAnonymous() ? siteName() + " signer" : "Passkey for " + siteName();
-        return new Admitted(PasskeyContext.forForm(form, subject, named, settings.perForm(), signing, label), subject, signing);
+        return new Admitted(
+                PasskeyContext.forForm(form, subject, named, settings.perForm(), signing, label), subject, signing);
     }
 
     /** A passkey made ahead of time on a signed-in person's account ({@code context: "account"}). */
@@ -391,8 +460,10 @@ public final class PasskeysApi {
             throw new PasskeyException("passkey.bad_request", 400, READ_FAILED, null);
         }
         if (subject.isAnonymous()) {
-            throw new SigningRefusedException("signing.sign_in", 403,
-                "Sign in to make a passkey: only people who are signed in can sign on this site.");
+            throw new SigningRefusedException(
+                    "signing.sign_in",
+                    403,
+                    "Sign in to make a passkey: only people who are signed in can sign on this site.");
         }
         requireReady();
         throttled(request, null, subject);
@@ -435,20 +506,26 @@ public final class PasskeysApi {
     }
 
     private void throttled(PasskeysRequest request, String form, PasskeySubject subject) {
-        String principal = request.principal() == null ? null : request.principal().getName();
+        String principal =
+                request.principal() == null ? null : request.principal().getName();
         // Counted as the submission routes count an address: an IPv6 client by its /64.
-        PasskeyThrottle.Decision decision = throttle.check(CountedAddress.of(request.remoteAddress()), form, subject.isAnonymous() ? null : principal);
+        PasskeyThrottle.Decision decision = throttle.check(
+                CountedAddress.of(request.remoteAddress()), form, subject.isAnonymous() ? null : principal);
         if (decision instanceof PasskeyThrottle.Decision.Deny deny) {
             throw new PasskeyThrottledException(deny.retryAfter());
         }
     }
 
     private PasskeyRecord ownPasskey(PasskeySubject subject, String credentialId) {
-        return passkeys.find(credentialId).filter(found -> !found.isRemoved() && owns(subject, found)).orElseThrow(PasskeysApi::notFound);
+        return passkeys.find(credentialId)
+                .filter(found -> !found.isRemoved() && owns(subject, found))
+                .orElseThrow(PasskeysApi::notFound);
     }
 
     private static boolean owns(PasskeySubject subject, PasskeyRecord passkey) {
-        return !subject.isAnonymous() && !passkey.owner().isEmpty() && passkey.owner().equals(subject.uid());
+        return !subject.isAnonymous()
+                && !passkey.owner().isEmpty()
+                && passkey.owner().equals(subject.uid());
     }
 
     private static SigningRefusedException notFound() {
@@ -456,7 +533,8 @@ public final class PasskeysApi {
     }
 
     private static SigningRefusedException revokedRefusal() {
-        return new SigningRefusedException("passkey.revoked", 409, "This passkey was revoked: it signs nothing on this site.");
+        return new SigningRefusedException(
+                "passkey.revoked", 409, "This passkey was revoked: it signs nothing on this site.");
     }
 
     private String siteName() {
@@ -481,43 +559,58 @@ public final class PasskeysApi {
     // never holds a null member needs no inclusion rule; the two optional members say theirs.
 
     /** A passkey the page offers the browser (endpoint catalog {@code listPasskeys} with a form): {id, transports, algorithm, publicKey}. */
-    private record Reference(String id, List<String> transports, int algorithm, String publicKey) {
-    }
+    private record Reference(String id, List<String> transports, int algorithm, String publicKey) {}
 
     /** {@code POST /register}: the reference plus what the person sees. */
-    private record Registered(String id, List<String> transports, int algorithm, String publicKey, String label, String createdAt) {
-    }
+    private record Registered(
+            String id, List<String> transports, int algorithm, String publicKey, String label, String createdAt) {}
 
     /** One entry of the caller's own list. {@code lastUsed} is written as null when never used. */
-    private record Listed(String id, List<String> transports, int algorithm, String publicKey, String label, String formId,
-                          String origin, String browser, String createdAt, String lastUsed, boolean revoked) {
-    }
+    private record Listed(
+            String id,
+            List<String> transports,
+            int algorithm,
+            String publicKey,
+            String label,
+            String formId,
+            String origin,
+            String browser,
+            String createdAt,
+            String lastUsed,
+            boolean revoked) {}
 
-    private record Mine(List<Listed> passkeys) {
-    }
+    private record Mine(List<Listed> passkeys) {}
 
-    private record ForForm(List<Reference> passkeys, SigningBlock signing) {
-    }
+    private record ForForm(List<Reference> passkeys, SigningBlock signing) {}
 
-    private record Revoked(String id, String status) {
-    }
+    private record Revoked(String id, String status) {}
 
-    private record Allowed(String id, List<String> transports) {
-    }
+    private record Allowed(String id, List<String> transports) {}
 
-    private record CheckChallenge(String challenge, String token, long expires, String rpId, List<Allowed> allowCredentials,
-                                  String userVerification) {
-    }
+    private record CheckChallenge(
+            String challenge,
+            String token,
+            long expires,
+            String rpId,
+            List<Allowed> allowCredentials,
+            String userVerification) {}
 
-    private record Checked(boolean ok, long lastUsed) {
-    }
+    private record Checked(boolean ok, long lastUsed) {}
 
     /** What the page needs to sign a form: the challenge answer's signing block, which the page glue reads. */
-    private record SigningBlock(String mode, String scope, String placement, String userVerification,
-                                @JsonInclude(JsonInclude.Include.NON_EMPTY) String statement, String unavailable, String rpId,
-                                boolean ready, boolean register, boolean signIn, boolean signedIn,
-                                @JsonInclude(JsonInclude.Include.NON_EMPTY) String labelPath) {
-    }
+    private record SigningBlock(
+            String mode,
+            String scope,
+            String placement,
+            String userVerification,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) String statement,
+            String unavailable,
+            String rpId,
+            boolean ready,
+            boolean register,
+            boolean signIn,
+            boolean signedIn,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) String labelPath) {}
 
     private Reference reference(PasskeyRecord passkey) {
         return new Reference(passkey.credentialId(), passkey.transports(), passkey.algorithm(), publicKey(passkey));
@@ -528,9 +621,19 @@ public final class PasskeysApi {
     }
 
     private SigningBlock signingBlock(FormSigning signing, PasskeySubject subject) {
-        return new SigningBlock(signing.mode().name().toLowerCase(java.util.Locale.ROOT), signing.scope(), signing.placement(),
-            signing.userVerification(), signing.statement(), signing.unavailable(), settings.rpId(), settings.ready(),
-            options.registerAtSubmit(), !settings.maySign(subject), !subject.isAnonymous(), options.labelPath());
+        return new SigningBlock(
+                signing.mode().name().toLowerCase(java.util.Locale.ROOT),
+                signing.scope(),
+                signing.placement(),
+                signing.userVerification(),
+                signing.statement(),
+                signing.unavailable(),
+                settings.rpId(),
+                settings.ready(),
+                options.registerAtSubmit(),
+                !settings.maySign(subject),
+                !subject.isAnonymous(),
+                options.labelPath());
     }
 
     private PasskeysReply reply(int status, Object body) {

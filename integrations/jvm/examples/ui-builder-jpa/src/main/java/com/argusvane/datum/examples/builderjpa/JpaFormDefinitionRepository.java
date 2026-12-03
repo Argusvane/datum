@@ -72,7 +72,9 @@ public class JpaFormDefinitionRepository implements FormDefinitionRepository {
         try {
             return transactions.execute(status -> write(definition, expectedSha256, true));
         } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException raced) {
-            throw new FormOutdatedException(forms.findById(definition.get("id").asString()).map(FormEntity::getSha256).orElse(""));
+            throw new FormOutdatedException(forms.findById(definition.get("id").asString())
+                    .map(FormEntity::getSha256)
+                    .orElse(""));
         }
     }
 
@@ -80,7 +82,10 @@ public class JpaFormDefinitionRepository implements FormDefinitionRepository {
         String key = definition.get("id").asString();
         String sha256 = DefinitionService.hash(definition);
         FormEntity existing = forms.findById(key).orElse(null);
-        if (conditional && (existing == null ? expectedSha256 != null : !existing.getSha256().equals(expectedSha256))) {
+        if (conditional
+                && (existing == null
+                        ? expectedSha256 != null
+                        : !existing.getSha256().equals(expectedSha256))) {
             throw new FormOutdatedException(existing == null ? "" : existing.getSha256());
         }
         FormEntity form = existing != null ? existing : new FormEntity(key);
@@ -97,7 +102,9 @@ public class JpaFormDefinitionRepository implements FormDefinitionRepository {
     static String titleOf(JsonNode definition) {
         JsonNode configuration = definition.path("root").path("configuration");
         JsonNode title = configuration.has("title") ? configuration.get("title") : configuration.path("label");
-        String text = title.isString() ? title.asString() : title.path("default").isString() ? title.path("default").asString() : null;
+        String text = title.isString()
+                ? title.asString()
+                : title.path("default").isString() ? title.path("default").asString() : null;
         return text == null ? null : text.length() > 255 ? text.substring(0, 255) : text;
     }
 }

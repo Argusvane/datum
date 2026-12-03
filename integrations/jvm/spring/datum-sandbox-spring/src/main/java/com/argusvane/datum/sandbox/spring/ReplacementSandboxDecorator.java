@@ -9,8 +9,8 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.beans.factory.support.RootBeanDefinition;
 
 /**
  * The decorator chain on a {@link Sandbox} bean the application replaced the default with: Spring Boot applies its customizers and decorators to the bean that is there, default or replacement, and so
@@ -60,7 +60,8 @@ final class ReplacementSandboxDecorator implements BeanPostProcessor, BeanFactor
             return false;
         }
         Method factory = definition.getResolvedFactoryMethod();
-        return factory != null && factory.getDeclaringClass() == DatumSandboxAutoConfiguration.class
-            && factory.getName().equals("datumSandbox");
+        return factory != null
+                && factory.getDeclaringClass() == DatumSandboxAutoConfiguration.class
+                && factory.getName().equals("datumSandbox");
     }
 }

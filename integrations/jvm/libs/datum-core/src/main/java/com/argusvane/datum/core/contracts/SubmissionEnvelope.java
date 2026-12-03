@@ -16,11 +16,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SubmissionEnvelope(
-    SubmissionVersionContext versionContext,
-    SubmissionBody submission,
-    List<SignatureResult> signatures,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        SubmissionVersionContext versionContext,
+        SubmissionBody submission,
+        List<SignatureResult> signatures,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public SubmissionEnvelope {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

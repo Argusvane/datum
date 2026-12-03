@@ -35,12 +35,15 @@ public final class EndiveRuntimeProvider implements GuestRuntimeProvider {
         try {
             ProviderSelector.Selection chosen = selection();
             long initial = EndiveGuestRuntime.minimumMemoryBytes();
-            return Availability.available(chosen.runner().isNative()
-                ? "QuickJS on the " + chosen.runner().id() + " runner (" + chosen.reason() + "); initial memory " + initial + " bytes."
-                : "QuickJS as JVM bytecode (" + chosen.reason() + "): validation is several times slower and the PDF program "
-                    + "is unavailable.");
+            return Availability.available(
+                    chosen.runner().isNative()
+                            ? "QuickJS on the " + chosen.runner().id() + " runner (" + chosen.reason()
+                                    + "); initial memory " + initial + " bytes."
+                            : "QuickJS as JVM bytecode (" + chosen.reason()
+                                    + "): validation is several times slower and the PDF program " + "is unavailable.");
         } catch (RuntimeException | LinkageError e) {
-            return Availability.unavailable("the precompiled QuickJS module cannot be loaded on " + ProviderSelector.platform() + ": " + e);
+            return Availability.unavailable(
+                    "the precompiled QuickJS module cannot be loaded on " + ProviderSelector.platform() + ": " + e);
         }
     }
 

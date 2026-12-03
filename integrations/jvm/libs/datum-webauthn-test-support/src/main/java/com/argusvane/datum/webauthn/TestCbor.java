@@ -19,8 +19,7 @@ import java.util.Map;
  */
 final class TestCbor {
 
-    private TestCbor() {
-    }
+    private TestCbor() {}
 
     /** A CBOR byte string, kept apart from text (major type 2 against 3). */
     record Bytes(byte[] bytes) {
@@ -55,8 +54,7 @@ final class TestCbor {
     }
 
     /** Bytes written as they are: a deliberately malformed item (a repeated key, say) where an item belongs. */
-    record Raw(byte[] bytes) {
-    }
+    record Raw(byte[] bytes) {}
 
     static byte[] encode(Object value) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();

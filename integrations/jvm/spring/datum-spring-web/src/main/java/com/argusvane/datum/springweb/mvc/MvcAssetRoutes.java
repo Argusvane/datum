@@ -14,16 +14,15 @@ import org.springframework.web.servlet.function.ServerResponse;
  */
 public final class MvcAssetRoutes {
 
-    private MvcAssetRoutes() {
-    }
+    private MvcAssetRoutes() {}
 
     public static RouterFunction<ServerResponse> routes(AssetService service) {
         // Context-free: router predicates match the path within the application.
         String root = service.routePath();
         return RouterFunctions.route()
-            .GET(root + "/host.json", request -> write(service.hostJsonReply()))
-            .GET(root + "/datum-host.js", request -> write(service.glueReply()))
-            .build();
+                .GET(root + "/host.json", request -> write(service.hostJsonReply()))
+                .GET(root + "/datum-host.js", request -> write(service.glueReply()))
+                .build();
     }
 
     private static ServerResponse write(AssetReply reply) {

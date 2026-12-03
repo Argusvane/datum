@@ -30,5 +30,4 @@ import org.springframework.beans.factory.annotation.Qualifier;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @Qualifier(DatumDataSources.QUALIFIER)
-public @interface DatumDataSource {
-}
+public @interface DatumDataSource {}

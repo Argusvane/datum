@@ -11,8 +11,7 @@ public sealed interface PreCheckDecision permits PreCheckDecision.Allow, PreChec
     Allow ALLOW = new Allow();
 
     /** Go on. */
-    record Allow() implements PreCheckDecision {
-    }
+    record Allow() implements PreCheckDecision {}
 
     /**
      * Refused before anything is judged: a machine code and the words for the person, with no transport in it. The HTTP receiver answers {@code {errors: [{field: null, code, message?}]}} with
@@ -32,7 +31,9 @@ public sealed interface PreCheckDecision permits PreCheckDecision.Allow, PreChec
         public Reject {
             Objects.requireNonNull(code, "code");
             if (!CODE.matcher(code).matches()) {
-                throw new IllegalArgumentException("A refusal's code is a letter, then letters, digits, '.', '_', ':' or '-', at most 128: \"" + code + "\".");
+                throw new IllegalArgumentException(
+                        "A refusal's code is a letter, then letters, digits, '.', '_', ':' or '-', at most 128: \""
+                                + code + "\".");
             }
         }
 

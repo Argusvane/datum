@@ -38,7 +38,7 @@ public class DatumWebFluxExceptionHandler implements WebExceptionHandler {
     public Mono<Void> handle(ServerWebExchange exchange, Throwable failure) {
         ServerHttpResponse response = exchange.getResponse();
         if (response.isCommitted()
-            || !routes.matches(exchange.getRequest().getPath().pathWithinApplication())) {
+                || !routes.matches(exchange.getRequest().getPath().pathWithinApplication())) {
             return Mono.error(failure);
         }
         return write(exchange, errors.map(failure), json);

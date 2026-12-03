@@ -64,7 +64,8 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
 
     /** What an application that set nothing runs with. */
     public static WebSettings defaults() {
-        return new WebSettings(true, Api.defaults(), Assets.defaults(), Csrf.defaults(), Throttle.defaults(), OpenApi.defaults());
+        return new WebSettings(
+                true, Api.defaults(), Assets.defaults(), Csrf.defaults(), Throttle.defaults(), OpenApi.defaults());
     }
 
     /**
@@ -76,35 +77,41 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
      * @param endpoints      per-endpoint switches ({@code submissions}, {@code validate}, {@code definition}, ...); a name that is not set is off
      * @param busyRetryAfter the {@code Retry-After} a {@code server.busy} 503 carries (whole seconds, 1 s to 1 h; null: 5 s)
      */
-    public record Api(String path, long maxBodyBytes, boolean problemDetails, Map<String, Boolean> endpoints, Duration busyRetryAfter) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+    public record Api(
+            String path,
+            long maxBodyBytes,
+            boolean problemDetails,
+            Map<String, Boolean> endpoints,
+            Duration busyRetryAfter) {
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code path} replaced and every other component kept. */
-    public Api withPath(String value) {
-        return new Api(value, maxBodyBytes, problemDetails, endpoints, busyRetryAfter);
-    }
+        /** A copy with {@code path} replaced and every other component kept. */
+        public Api withPath(String value) {
+            return new Api(value, maxBodyBytes, problemDetails, endpoints, busyRetryAfter);
+        }
 
-    /** A copy with {@code maxBodyBytes} replaced and every other component kept. */
-    public Api withMaxBodyBytes(long value) {
-        return new Api(path, value, problemDetails, endpoints, busyRetryAfter);
-    }
+        /** A copy with {@code maxBodyBytes} replaced and every other component kept. */
+        public Api withMaxBodyBytes(long value) {
+            return new Api(path, value, problemDetails, endpoints, busyRetryAfter);
+        }
 
-    /** A copy with {@code problemDetails} replaced and every other component kept. */
-    public Api withProblemDetails(boolean value) {
-        return new Api(path, maxBodyBytes, value, endpoints, busyRetryAfter);
-    }
+        /** A copy with {@code problemDetails} replaced and every other component kept. */
+        public Api withProblemDetails(boolean value) {
+            return new Api(path, maxBodyBytes, value, endpoints, busyRetryAfter);
+        }
 
-    /** A copy with {@code endpoints} replaced and every other component kept. */
-    public Api withEndpoints(Map<String, Boolean> value) {
-        return new Api(path, maxBodyBytes, problemDetails, value, busyRetryAfter);
-    }
+        /** A copy with {@code endpoints} replaced and every other component kept. */
+        public Api withEndpoints(Map<String, Boolean> value) {
+            return new Api(path, maxBodyBytes, problemDetails, value, busyRetryAfter);
+        }
 
-    /** A copy with {@code busyRetryAfter} replaced and every other component kept. */
-    public Api withBusyRetryAfter(Duration value) {
-        return new Api(path, maxBodyBytes, problemDetails, endpoints, value);
-    }
+        /** A copy with {@code busyRetryAfter} replaced and every other component kept. */
+        public Api withBusyRetryAfter(Duration value) {
+            return new Api(path, maxBodyBytes, problemDetails, endpoints, value);
+        }
 
         /** {@code /api}. */
         public static final String DEFAULT_PATH = "/api";
@@ -128,16 +135,24 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
         /** @throws IllegalArgumentException for a body cap below one byte (the start fails, naming the property) */
         public Api {
             if (maxBodyBytes < 1) {
-                throw new DatumConfigurationException("datum.web.api.max-body-size", "datum.web.api.max-body-size is " + maxBodyBytes + "B; it must be at least 1B.");
+                throw new DatumConfigurationException(
+                        "datum.web.api.max-body-size",
+                        "datum.web.api.max-body-size is " + maxBodyBytes + "B; it must be at least 1B.");
             }
             path = normalise(path, DEFAULT_PATH);
-            endpoints = endpoints == null ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(endpoints));
+            endpoints = endpoints == null
+                    ? Map.of()
+                    : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(endpoints));
             busyRetryAfter = busyRetryAfter == null ? DEFAULT_BUSY_RETRY_AFTER : busyRetryAfter;
-            if (busyRetryAfter.toNanosPart() != 0 || busyRetryAfter.compareTo(Duration.ofSeconds(1)) < 0
-                || busyRetryAfter.compareTo(MAX_BUSY_RETRY_AFTER) > 0) {
-                // A header of whole seconds: a fraction or a value outside 1 s to 1 h is a typo, not something to round quietly.
-                throw new DatumConfigurationException("datum.web.api.busy-retry-after", "datum.web.api.busy-retry-after is " + busyRetryAfter
-                    + "; it must be whole seconds from 1 s to 1 h.");
+            if (busyRetryAfter.toNanosPart() != 0
+                    || busyRetryAfter.compareTo(Duration.ofSeconds(1)) < 0
+                    || busyRetryAfter.compareTo(MAX_BUSY_RETRY_AFTER) > 0) {
+                // A header of whole seconds: a fraction or a value outside 1 s to 1 h is a typo, not something to round
+                // quietly.
+                throw new DatumConfigurationException(
+                        "datum.web.api.busy-retry-after",
+                        "datum.web.api.busy-retry-after is " + busyRetryAfter
+                                + "; it must be whole seconds from 1 s to 1 h.");
             }
         }
 
@@ -163,29 +178,30 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
      * @param omitFeatures feature tokens whose files answer 404, added to what the build left out
      */
     public record Assets(boolean enabled, String path, Duration cachePeriod, List<String> omitFeatures) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public Assets withEnabled(boolean value) {
-        return new Assets(value, path, cachePeriod, omitFeatures);
-    }
+        /** A copy with {@code enabled} replaced and every other component kept. */
+        public Assets withEnabled(boolean value) {
+            return new Assets(value, path, cachePeriod, omitFeatures);
+        }
 
-    /** A copy with {@code path} replaced and every other component kept. */
-    public Assets withPath(String value) {
-        return new Assets(enabled, value, cachePeriod, omitFeatures);
-    }
+        /** A copy with {@code path} replaced and every other component kept. */
+        public Assets withPath(String value) {
+            return new Assets(enabled, value, cachePeriod, omitFeatures);
+        }
 
-    /** A copy with {@code cachePeriod} replaced and every other component kept. */
-    public Assets withCachePeriod(Duration value) {
-        return new Assets(enabled, path, value, omitFeatures);
-    }
+        /** A copy with {@code cachePeriod} replaced and every other component kept. */
+        public Assets withCachePeriod(Duration value) {
+            return new Assets(enabled, path, value, omitFeatures);
+        }
 
-    /** A copy with {@code omitFeatures} replaced and every other component kept. */
-    public Assets withOmitFeatures(List<String> value) {
-        return new Assets(enabled, path, cachePeriod, value);
-    }
+        /** A copy with {@code omitFeatures} replaced and every other component kept. */
+        public Assets withOmitFeatures(List<String> value) {
+            return new Assets(enabled, path, cachePeriod, value);
+        }
 
         public static final String DEFAULT_PATH = "/datum/assets";
 
@@ -196,7 +212,9 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
             path = normalise(path, DEFAULT_PATH);
             cachePeriod = cachePeriod == null ? DEFAULT_CACHE_PERIOD : cachePeriod;
             if (cachePeriod.isNegative()) {
-                throw new DatumConfigurationException("datum.web.assets.cache-period", "datum.web.assets.cache-period is " + cachePeriod + "; it must not be negative.");
+                throw new DatumConfigurationException(
+                        "datum.web.assets.cache-period",
+                        "datum.web.assets.cache-period is " + cachePeriod + "; it must not be negative.");
             }
             omitFeatures = omitFeatures == null ? List.of() : List.copyOf(omitFeatures);
         }
@@ -208,24 +226,25 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
 
     /** {@code datum.web.csrf.*}: the header, cookie and meta names the page glue reads. */
     public record Csrf(String headerName, String cookieName, String metaName) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code headerName} replaced and every other component kept. */
-    public Csrf withHeaderName(String value) {
-        return new Csrf(value, cookieName, metaName);
-    }
+        /** A copy with {@code headerName} replaced and every other component kept. */
+        public Csrf withHeaderName(String value) {
+            return new Csrf(value, cookieName, metaName);
+        }
 
-    /** A copy with {@code cookieName} replaced and every other component kept. */
-    public Csrf withCookieName(String value) {
-        return new Csrf(headerName, value, metaName);
-    }
+        /** A copy with {@code cookieName} replaced and every other component kept. */
+        public Csrf withCookieName(String value) {
+            return new Csrf(headerName, value, metaName);
+        }
 
-    /** A copy with {@code metaName} replaced and every other component kept. */
-    public Csrf withMetaName(String value) {
-        return new Csrf(headerName, cookieName, value);
-    }
+        /** A copy with {@code metaName} replaced and every other component kept. */
+        public Csrf withMetaName(String value) {
+            return new Csrf(headerName, cookieName, value);
+        }
 
         public static final String DEFAULT_HEADER = "X-XSRF-TOKEN";
         public static final String DEFAULT_COOKIE = "XSRF-TOKEN";
@@ -241,29 +260,30 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
      * limit below 1, a window that is not positive and an unknown {@code by} word each stop the start there).
      */
     public record Throttle(boolean enabled, int limit, Duration window, List<String> by) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public Throttle withEnabled(boolean value) {
-        return new Throttle(value, limit, window, by);
-    }
+        /** A copy with {@code enabled} replaced and every other component kept. */
+        public Throttle withEnabled(boolean value) {
+            return new Throttle(value, limit, window, by);
+        }
 
-    /** A copy with {@code limit} replaced and every other component kept. */
-    public Throttle withLimit(int value) {
-        return new Throttle(enabled, value, window, by);
-    }
+        /** A copy with {@code limit} replaced and every other component kept. */
+        public Throttle withLimit(int value) {
+            return new Throttle(enabled, value, window, by);
+        }
 
-    /** A copy with {@code window} replaced and every other component kept. */
-    public Throttle withWindow(Duration value) {
-        return new Throttle(enabled, limit, value, by);
-    }
+        /** A copy with {@code window} replaced and every other component kept. */
+        public Throttle withWindow(Duration value) {
+            return new Throttle(enabled, limit, value, by);
+        }
 
-    /** A copy with {@code by} replaced and every other component kept. */
-    public Throttle withBy(List<String> value) {
-        return new Throttle(enabled, limit, window, value);
-    }
+        /** A copy with {@code by} replaced and every other component kept. */
+        public Throttle withBy(List<String> value) {
+            return new Throttle(enabled, limit, window, value);
+        }
 
         public static final int DEFAULT_LIMIT = 60;
         public static final Duration DEFAULT_WINDOW = Duration.ofMinutes(1);
@@ -280,19 +300,20 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
 
     /** {@code datum.web.openapi.*}: whether Datum's OpenAPI groups exist, and the prefix of their names. */
     public record OpenApi(boolean enabled, String groupPrefix) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
+        // Copies: one component changed, the rest kept; the canonical constructor
+        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
+        // that
+        // breaks whenever a component is added.
 
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public OpenApi withEnabled(boolean value) {
-        return new OpenApi(value, groupPrefix);
-    }
+        /** A copy with {@code enabled} replaced and every other component kept. */
+        public OpenApi withEnabled(boolean value) {
+            return new OpenApi(value, groupPrefix);
+        }
 
-    /** A copy with {@code groupPrefix} replaced and every other component kept. */
-    public OpenApi withGroupPrefix(String value) {
-        return new OpenApi(enabled, value);
-    }
+        /** A copy with {@code groupPrefix} replaced and every other component kept. */
+        public OpenApi withGroupPrefix(String value) {
+            return new OpenApi(enabled, value);
+        }
 
         public static final String DEFAULT_GROUP_PREFIX = "datum-";
 

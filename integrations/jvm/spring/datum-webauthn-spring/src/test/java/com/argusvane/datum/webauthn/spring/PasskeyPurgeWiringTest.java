@@ -13,8 +13,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.TestPropertySource;
 
 /** An application that has a TaskScheduler gets the purge on it. */
-@SpringBootTest(classes = {PasskeysMvcTestApp.class, PasskeyPurgeWiringTest.Scheduling.class}, properties = "spring.main.web-application-type=servlet")
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = "datum.webauthn.allow-memory-stores=true")
+@SpringBootTest(
+        classes = {PasskeysMvcTestApp.class, PasskeyPurgeWiringTest.Scheduling.class},
+        properties = "spring.main.web-application-type=servlet")
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = "datum.webauthn.allow-memory-stores=true")
 class PasskeyPurgeWiringTest {
 
     @Configuration(proxyBeanMethods = false)

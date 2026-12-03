@@ -15,7 +15,8 @@ package com.argusvane.datum.pdf;
  * @param signed whether it carries the server's seal (or, for {@code complete}, a completed signature)
  * @param timestamped whether that signature carries an RFC 3161 token
  */
-public record PdfRenderedEvent(String formKey, String op, byte[] bytes, String layoutId, boolean signed, boolean timestamped) {
+public record PdfRenderedEvent(
+        String formKey, String op, byte[] bytes, String layoutId, boolean signed, boolean timestamped) {
 
     public PdfRenderedEvent {
         bytes = bytes.clone();

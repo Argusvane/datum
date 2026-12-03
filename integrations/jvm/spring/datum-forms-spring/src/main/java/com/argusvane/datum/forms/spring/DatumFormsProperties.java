@@ -63,8 +63,15 @@ public class DatumFormsProperties {
 
     /** These properties as the library's settings. */
     public FormsSettings toSettings() {
-        return new FormsSettings(locations, snapshots.getMaxEntries(), snapshots.getPublicCopyCacheSize(), dataSources.getTimeout(),
-            dataSources.getMaxThreads(), tooCostlyMemory, cache.getDefinition(), cache.getSnapshot());
+        return new FormsSettings(
+                locations,
+                snapshots.getMaxEntries(),
+                snapshots.getPublicCopyCacheSize(),
+                dataSources.getTimeout(),
+                dataSources.getMaxThreads(),
+                tooCostlyMemory,
+                cache.getDefinition(),
+                cache.getSnapshot());
     }
 
     /** {@code datum.forms.cache.*}: the caching headers of the definition endpoint. */

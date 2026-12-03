@@ -21,7 +21,8 @@ class RunSlotsTest {
             assertThat(e.reason()).isEqualTo(Reason.BUSY);
             assertThat(e.getMessage()).isEqualTo("Every PDF render slot (1) is taken.");
         });
-        CompletableFuture<RunSlots.Permit> patient = CompletableFuture.supplyAsync(() -> slots.acquire(Duration.ofSeconds(10)));
+        CompletableFuture<RunSlots.Permit> patient =
+                CompletableFuture.supplyAsync(() -> slots.acquire(Duration.ofSeconds(10)));
         Thread.sleep(200);
         assertThat(patient).isNotDone();
         held.close();
@@ -41,8 +42,11 @@ class RunSlotsTest {
                 assertThat(e.getMessage()).isEqualTo("Every PDF render slot (1) is taken (waited 1 s).");
             });
             assertThat(System.nanoTime() - started).isGreaterThanOrEqualTo(TimeUnit.MILLISECONDS.toNanos(900));
-            assertThatThrownBy(() -> slots.acquire(Duration.ofSeconds(2))).isInstanceOfSatisfying(SandboxException.class,
-                e -> assertThat(e.getMessage()).isEqualTo("Every PDF render slot (1) is taken (waited 2 s)."));
+            assertThatThrownBy(() -> slots.acquire(Duration.ofSeconds(2)))
+                    .isInstanceOfSatisfying(
+                            SandboxException.class,
+                            e -> assertThat(e.getMessage())
+                                    .isEqualTo("Every PDF render slot (1) is taken (waited 2 s)."));
         }
     }
 
@@ -75,8 +79,10 @@ class RunSlotsTest {
                 throw new IllegalStateException("meter registry down");
             });
             try (RunSlots.Permit one = none.acquire()) {
-                assertThatThrownBy(none::acquire).isInstanceOfSatisfying(SandboxException.class,
-                    e -> assertThat(e.reason()).isEqualTo(Reason.BUSY));
+                assertThatThrownBy(none::acquire)
+                        .isInstanceOfSatisfying(
+                                SandboxException.class,
+                                e -> assertThat(e.reason()).isEqualTo(Reason.BUSY));
             }
         } finally {
             held.forEach(RunSlots.Permit::close);
@@ -92,20 +98,25 @@ class RunSlotsTest {
         RunSlots slots = new RunSlots(1, Duration.ZERO, "validation", null, true);
         java.util.List<String> seen = new java.util.ArrayList<>();
         try (RunSlots.Permit ignored = slots.acquire()) {
-            slots.afterRelease(() -> seen.add("after:" + slots.available() + ":" + Thread.currentThread().getName()));
+            slots.afterRelease(() -> seen.add(
+                    "after:" + slots.available() + ":" + Thread.currentThread().getName()));
             slots.afterRelease(() -> {
                 throw new AssertionError("an observer's bug");
             });
             slots.afterRelease(() -> seen.add("second"));
             seen.add("held:" + slots.available());
         }
-        assertThat(seen).containsExactly("held:0", "after:1:" + Thread.currentThread().getName(), "second");
+        assertThat(seen)
+                .containsExactly("held:0", "after:1:" + Thread.currentThread().getName(), "second");
         slots.afterRelease(() -> seen.add("now"));
         assertThat(seen).last().isEqualTo("now");
         RunSlots unmeasured = new RunSlots(1, Duration.ZERO, "validation");
         try (RunSlots.Permit ignored = unmeasured.acquire()) {
             unmeasured.afterRelease(() -> seen.add("unmeasured"));
-            assertThat(seen).as("unmeasured slots keep nothing per thread: at once").last().isEqualTo("unmeasured");
+            assertThat(seen)
+                    .as("unmeasured slots keep nothing per thread: at once")
+                    .last()
+                    .isEqualTo("unmeasured");
         }
     }
 }

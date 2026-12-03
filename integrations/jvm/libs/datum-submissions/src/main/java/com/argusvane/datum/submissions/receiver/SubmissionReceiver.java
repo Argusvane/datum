@@ -3,11 +3,12 @@ package com.argusvane.datum.submissions.receiver;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
-import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.RunSettings;
+import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.submissions.service.FormRef;
 import com.argusvane.datum.submissions.service.JourneyCheck;
 import com.argusvane.datum.submissions.service.SubmissionOutcome;
@@ -15,7 +16,6 @@ import com.argusvane.datum.submissions.service.SubmissionService;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostOptionsCustomizer;
 import com.argusvane.datum.submissions.spi.PreCheckDecision;
-import com.argusvane.datum.sandbox.protocol.RunSettings;
 import com.argusvane.datum.submissions.spi.SandboxContextContributor;
 import com.argusvane.datum.submissions.spi.SandboxRulesProvider;
 import com.argusvane.datum.submissions.spi.SubmissionContext;
@@ -121,12 +121,14 @@ public final class SubmissionReceiver {
     private int statusOf(String code) {
         int status = preCheckStatuses.statusOf(code);
         if (status < 400 || status > 599) {
-            throw new IllegalStateException("PreCheckStatuses answered " + status + " for " + code + "; a refusal is 400 to 599.");
+            throw new IllegalStateException(
+                    "PreCheckStatuses answered " + status + " for " + code + "; a refusal is 400 to 599.");
         }
         return status;
     }
 
-    private SubmissionReceiver(SubmissionService service, DatumJsonMapper json, long maxBodyBytes, PreCheckStatuses preCheckStatuses) {
+    private SubmissionReceiver(
+            SubmissionService service, DatumJsonMapper json, long maxBodyBytes, PreCheckStatuses preCheckStatuses) {
         this.preCheckStatuses = preCheckStatuses == null ? PreCheckStatuses.standard() : preCheckStatuses;
         this.service = Objects.requireNonNull(service, "service");
         this.json = Objects.requireNonNull(json, "json");
@@ -161,7 +163,8 @@ public final class SubmissionReceiver {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(mode, "mode");
         JsonBodies.requireJson(request.contentType());
-        SubmissionOutcome.Throttled refused = service.admitAddress(request.remoteAddress(), mode, SubmissionContext.HTTP);
+        SubmissionOutcome.Throttled refused =
+                service.admitAddress(request.remoteAddress(), mode, SubmissionContext.HTTP);
         if (refused != null) {
             throw new ThrottledException(refused.retryAfter());
         }
@@ -215,7 +218,8 @@ public final class SubmissionReceiver {
         FormRef form = FormRef.fromDocument();
         SubmissionOutcome outcome = switch (mode) {
             case SUBMIT -> service.submit(form, read.document(), context);
-            case VALIDATE -> service.validate(form, read.document(), new JourneyCheck(read.scope(), read.pageId()), context);
+            case VALIDATE ->
+                service.validate(form, read.document(), new JourneyCheck(read.scope(), read.pageId()), context);
             case TEST -> service.test(form, read.document(), read.logLevel(), context);
             case PDF -> service.pdfCheck(form, read.document(), context);
         };
@@ -225,13 +229,14 @@ public final class SubmissionReceiver {
     // ------------------------------------------------------------------------------------------ the body
 
     /** The body read around the document: the document, a check's scope and page, a dry run's log level. */
-    private record Body(JsonNode document, String scope, String pageId, String logLevel, String submissionKey) {
-    }
+    private record Body(JsonNode document, String scope, String pageId, String logLevel, String submissionKey) {}
 
     private static Body body(JsonNode parsed, SubmissionMode mode) {
         if (!parsed.isObject()) {
-            throw new BadRequestException(mode == SubmissionMode.VALIDATE
-                ? "A check is a JSON object: {document, scope, pageId?}." : "The submission is not a JSON object.");
+            throw new BadRequestException(
+                    mode == SubmissionMode.VALIDATE
+                            ? "A check is a JSON object: {document, scope, pageId?}."
+                            : "The submission is not a JSON object.");
         }
         ObjectNode body = (ObjectNode) parsed;
         boolean wrapped = body.has("document");
@@ -243,10 +248,15 @@ public final class SubmissionReceiver {
         String submissionKey = null;
         if (mode == SubmissionMode.SUBMIT) {
             JsonNode key = wrapped ? body.get("submissionKey") : null;
-            if (key == null || !key.isString() || !SubmissionContext.SUBMISSION_KEY.matcher(key.stringValue()).matches()) {
-                throw new BadRequestException(key == null
-                    ? "A delivery carries the submission key of its submit attempt: {document, submissionKey}."
-                    : "The submission key is 1 to 128 letters, digits, '.', '_', ':' or '-', starting with a letter or digit.");
+            if (key == null
+                    || !key.isString()
+                    || !SubmissionContext.SUBMISSION_KEY
+                            .matcher(key.stringValue())
+                            .matches()) {
+                throw new BadRequestException(
+                        key == null
+                                ? "A delivery carries the submission key of its submit attempt: {document, submissionKey}."
+                                : "The submission key is 1 to 128 letters, digits, '.', '_', ':' or '-', starting with a letter or digit.");
             }
             submissionKey = key.stringValue();
         }
@@ -270,8 +280,10 @@ public final class SubmissionReceiver {
         String level = null;
         if (mode == SubmissionMode.VALIDATE) {
             JsonNode scoped = body.get("scope");
-            if (scoped == null || !scoped.isString() || !(JourneyCheck.PAGE.equals(scoped.stringValue())
-                || JourneyCheck.JOURNEY.equals(scoped.stringValue()))) {
+            if (scoped == null
+                    || !scoped.isString()
+                    || !(JourneyCheck.PAGE.equals(scoped.stringValue())
+                            || JourneyCheck.JOURNEY.equals(scoped.stringValue()))) {
                 throw new BadRequestException("A check's scope is \"page\" or \"journey\".");
             }
             scope = scoped.stringValue();
@@ -280,16 +292,21 @@ public final class SubmissionReceiver {
             pageId = page != null && page.isString() ? page.stringValue() : null;
             // A page names a page check: beside a whole-journey check it would be silently ignored, so it is refused.
             if (JourneyCheck.JOURNEY.equals(scope) && page != null && !page.isNull()) {
-                throw new BadRequestException("A check of the whole journey names no page: leave pageId out, or ask for scope \"page\".");
+                throw new BadRequestException(
+                        "A check of the whole journey names no page: leave pageId out, or ask for scope \"page\".");
             }
         } else {
             // A journey's check sent here by mistake: checks go to /validate, which keeps nothing.
-            if (isSet(doc, "scope") || isSet(doc, "pageId") || (wrapped && (isSet(body, "scope") || isSet(body, "pageId")))) {
+            if (isSet(doc, "scope")
+                    || isSet(doc, "pageId")
+                    || (wrapped && (isSet(body, "scope") || isSet(body, "pageId")))) {
                 throw new BadRequestException("This is a check, not a submission.");
             }
             if (mode == SubmissionMode.TEST && wrapped) {
                 JsonNode asked = body.get("logLevel");
-                level = asked != null && asked.isString() && RunSettings.LOG_LEVELS.contains(asked.stringValue()) ? asked.stringValue() : null;
+                level = asked != null && asked.isString() && RunSettings.LOG_LEVELS.contains(asked.stringValue())
+                        ? asked.stringValue()
+                        : null;
             }
         }
         return new Body(document, scope, pageId, level, submissionKey);
@@ -315,7 +332,8 @@ public final class SubmissionReceiver {
     private ReceiverAnswer answer(SubmissionOutcome outcome) {
         // Java 17: no pattern switch, so one instanceof per record of the sealed interface.
         if (outcome instanceof SubmissionOutcome.Accepted accepted) {
-            return ReceiverAnswer.ok(receiptBody(accepted.receipt(), accepted.submission().digest(), accepted.warnings(), false));
+            return ReceiverAnswer.ok(
+                    receiptBody(accepted.receipt(), accepted.submission().digest(), accepted.warnings(), false));
         }
         if (outcome instanceof SubmissionOutcome.Redelivered again) {
             return ReceiverAnswer.ok(receiptBody(again.receipt(), again.digest(), List.of(), true));
@@ -351,10 +369,14 @@ public final class SubmissionReceiver {
             return new BadRequestException(malformed.reason());
         }
         if (outcome instanceof SubmissionOutcome.KeyConflict) {
-            return new DatumException(KEY_CONFLICT, 409, "This submission key was already used for a different submission: a new submit attempt carries a new key.");
+            return new DatumException(
+                    KEY_CONFLICT,
+                    409,
+                    "This submission key was already used for a different submission: a new submit attempt carries a new key.");
         }
         if (outcome instanceof SubmissionOutcome.TooLarge tooLarge) {
-            // Only when the service's cap is below this receiver's (an application's own service bean): the binding gives
+            // Only when the service's cap is below this receiver's (an application's own service bean): the binding
+            // gives
             // both the same cap, and a body under it always measures under it as a tree.
             return JsonBodies.tooLarge(tooLarge.maxBytes());
         }
@@ -367,22 +389,25 @@ public final class SubmissionReceiver {
         }
         if (outcome instanceof SubmissionOutcome.Unavailable unavailable) {
             if (SubmissionService.VALIDATOR_UNAVAILABLE.equals(unavailable.code())) {
-                return unavailable.cause() == null ? new ValidatorUnavailableException(unavailable.reason())
-                    : new ValidatorUnavailableException(unavailable.reason(), unavailable.cause());
+                return unavailable.cause() == null
+                        ? new ValidatorUnavailableException(unavailable.reason())
+                        : new ValidatorUnavailableException(unavailable.reason(), unavailable.cause());
             }
             if (unavailable.cause() instanceof DatumException own && own.code().equals(unavailable.code())) {
                 return own;
             }
             return new ProgramUnavailableException(unavailable.reason(), unavailable.cause());
         }
-        throw new IllegalStateException("An outcome the receiver does not answer: " + outcome.getClass().getName());
+        throw new IllegalStateException(
+                "An outcome the receiver does not answer: " + outcome.getClass().getName());
     }
 
     /**
      * The 200 body of a delivery: the receipt body plus {@code handled} as packages/submissions {@code http-mapping.ts}
      * shapes it (false on a first delivery, true when the first receipt is answered again).
      */
-    private static ObjectNode receiptBody(SubmissionReceipt receipt, String digest, List<SubmissionError> warnings, boolean handled) {
+    private static ObjectNode receiptBody(
+            SubmissionReceipt receipt, String digest, List<SubmissionError> warnings, boolean handled) {
         ObjectNode answer = NODES.objectNode();
         answer.put("id", receipt.id());
         answer.put("reference", receipt.reference());
@@ -433,7 +458,8 @@ public final class SubmissionReceiver {
 
     private static String sha256(byte[] body) {
         try {
-            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
+            return java.util.HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(body));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required of every Java platform", e);
         }
@@ -452,47 +478,118 @@ public final class SubmissionReceiver {
         private long maxBodyBytes;
         private PreCheckStatuses preCheckStatuses;
 
-        private Builder() {
-        }
+        private Builder() {}
 
         /** The status of each pre-check refusal's code ({@link PreCheckStatuses#standard()} unless given). */
-        public Builder preCheckStatuses(PreCheckStatuses preCheckStatuses) { this.preCheckStatuses = preCheckStatuses; return this; }
+        public Builder preCheckStatuses(PreCheckStatuses preCheckStatuses) {
+            this.preCheckStatuses = preCheckStatuses;
+            return this;
+        }
 
         /** The service the receiver hands every request to (the binding's bean, shared with other callers). */
-        public Builder service(SubmissionService service) { this.service = service; return this; }
-        public Builder json(DatumJsonMapper json) { this.json = json; return this; }
+        public Builder service(SubmissionService service) {
+            this.service = service;
+            return this;
+        }
+
+        public Builder json(DatumJsonMapper json) {
+            this.json = json;
+            return this;
+        }
         /** The body cap in bytes, already clamped ({@code ProgramLimits.maxBodyBytes()}). */
-        public Builder maxBodyBytes(long maxBodyBytes) { this.maxBodyBytes = maxBodyBytes; return this; }
+        public Builder maxBodyBytes(long maxBodyBytes) {
+            this.maxBodyBytes = maxBodyBytes;
+            return this;
+        }
 
         /** The sandbox service, asked once per request (it throws 503 while the runtime is down). */
-        public Builder sandbox(Supplier<? extends Sandbox> sandbox) { parts.sandbox(sandbox); return part(); }
+        public Builder sandbox(Supplier<? extends Sandbox> sandbox) {
+            parts.sandbox(sandbox);
+            return part();
+        }
         /**
          * Where the current definition comes from: datum-forms' service, never the repository itself, so every
          * version a record names is snapshotted when first seen.
          */
-        public Builder definitions(DefinitionService definitions) { parts.definitions(definitions); return part(); }
-        public Builder dataSources(DataSourceOptions dataSources) { parts.dataSources(dataSources); return part(); }
+        public Builder definitions(DefinitionService definitions) {
+            parts.definitions(definitions);
+            return part();
+        }
+
+        public Builder dataSources(DataSourceOptions dataSources) {
+            parts.dataSources(dataSources);
+            return part();
+        }
         /** The host's translation catalogs, so a run carries them beside the definition's map (null: the host keeps none). */
-        public Builder catalogs(TranslationCatalogStore catalogs) { parts.catalogs(catalogs); return part(); }
+        public Builder catalogs(TranslationCatalogStore catalogs) {
+            parts.catalogs(catalogs);
+            return part();
+        }
         /** {@code datum.host.unknown-fields}. */
-        public Builder unknownFields(String unknownFields) { parts.unknownFields(unknownFields); return part(); }
+        public Builder unknownFields(String unknownFields) {
+            parts.unknownFields(unknownFields);
+            return part();
+        }
         /** {@code datum.host.log-level}. */
-        public Builder logLevel(String logLevel) { parts.logLevel(logLevel); return part(); }
-        public Builder handler(SubmissionHandler handler) { parts.handler(handler); return part(); }
+        public Builder logLevel(String logLevel) {
+            parts.logLevel(logLevel);
+            return part();
+        }
+
+        public Builder handler(SubmissionHandler handler) {
+            parts.handler(handler);
+            return part();
+        }
         /** The throttle, or null for none. */
-        public Builder throttle(SubmissionThrottle throttle) { parts.throttle(throttle); return part(); }
-        public Builder preChecks(List<SubmissionPreCheck> preChecks) { parts.preChecks(preChecks); return part(); }
-        public Builder validators(List<SubmissionValidator> validators) { parts.validators(validators); return part(); }
-        public Builder rulesProviders(List<SandboxRulesProvider> rulesProviders) { parts.rulesProviders(rulesProviders); return part(); }
-        public Builder contributors(List<SandboxContextContributor> contributors) { parts.contributors(contributors); return part(); }
-        public Builder customizers(List<HostOptionsCustomizer> customizers) { parts.customizers(customizers); return part(); }
+        public Builder throttle(SubmissionThrottle throttle) {
+            parts.throttle(throttle);
+            return part();
+        }
+
+        public Builder preChecks(List<SubmissionPreCheck> preChecks) {
+            parts.preChecks(preChecks);
+            return part();
+        }
+
+        public Builder validators(List<SubmissionValidator> validators) {
+            parts.validators(validators);
+            return part();
+        }
+
+        public Builder rulesProviders(List<SandboxRulesProvider> rulesProviders) {
+            parts.rulesProviders(rulesProviders);
+            return part();
+        }
+
+        public Builder contributors(List<SandboxContextContributor> contributors) {
+            parts.contributors(contributors);
+            return part();
+        }
+
+        public Builder customizers(List<HostOptionsCustomizer> customizers) {
+            parts.customizers(customizers);
+            return part();
+        }
         /** Where each run's {@code hostContext} comes from, or null (the default) for none. */
-        public Builder hostContext(HostContextProvider hostContext) { parts.hostContext(hostContext); return part(); }
+        public Builder hostContext(HostContextProvider hostContext) {
+            parts.hostContext(hostContext);
+            return part();
+        }
         /** The signature check, or null for none. */
-        public Builder signatureCheck(SubmissionSignatureCheck signatureCheck) { parts.signatureCheck(signatureCheck); return part(); }
+        public Builder signatureCheck(SubmissionSignatureCheck signatureCheck) {
+            parts.signatureCheck(signatureCheck);
+            return part();
+        }
         /** The store of accepted documents; null (the default here) answers every delivery as a first one. */
-        public Builder idempotency(SubmissionIdempotencyStore idempotency) { parts.idempotency(idempotency); return part(); }
-        public Builder events(DatumEventPublisher events) { parts.events(events); return part(); }
+        public Builder idempotency(SubmissionIdempotencyStore idempotency) {
+            parts.idempotency(idempotency);
+            return part();
+        }
+
+        public Builder events(DatumEventPublisher events) {
+            parts.events(events);
+            return part();
+        }
 
         private Builder part() {
             partsSet = true;
@@ -508,7 +605,8 @@ public final class SubmissionReceiver {
                 // A service built of the parts holds a caller with no bytes to the same cap as the route's bytes.
                 parts.maxDocumentBytes(maxBodyBytes);
             }
-            return new SubmissionReceiver(service != null ? service : parts.build(), json, maxBodyBytes, preCheckStatuses);
+            return new SubmissionReceiver(
+                    service != null ? service : parts.build(), json, maxBodyBytes, preCheckStatuses);
         }
     }
 }

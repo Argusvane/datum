@@ -3,7 +3,6 @@ package com.argusvane.datum.forms.spring;
 import com.argusvane.datum.core.DatumEventPublisher;
 import com.argusvane.datum.core.DatumStartupCheck;
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.forms.DefinitionCustomizer;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormDefinitionRepository;
@@ -16,6 +15,7 @@ import com.argusvane.datum.forms.snapshot.DefinitionSnapshotStore;
 import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
 import com.argusvane.datum.forms.translation.InMemoryTranslationCatalogStore;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
+import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.springweb.spring.ConditionalOnDatumDataSource;
 import com.argusvane.datum.springweb.spring.DatumDataSource;
 import com.argusvane.datum.springweb.spring.DatumDataSources;
@@ -60,10 +60,11 @@ import org.springframework.transaction.PlatformTransactionManager;
  * one and a JDBC manager of the data source, see {@link DatumStoreJdbc}), and the class path half of
  * {@code datum.forms.locations} is {@link SpringFormSources}.
  */
-@AutoConfiguration(afterName = {
-    "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
-    "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration"
-})
+@AutoConfiguration(
+        afterName = {
+            "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+            "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration"
+        })
 @ConditionalOnProperty(prefix = "datum", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(DatumFormsProperties.class)
 public final class DatumFormsAutoConfiguration {
@@ -81,20 +82,26 @@ public final class DatumFormsAutoConfiguration {
     static class JdbcSnapshotStoreConfiguration {
 
         @Bean
-        // With two DataSources, no primary and none marked @DatumDataSource there is no one to take: fall back to memory (with its
+        // With two DataSources, no primary and none marked @DatumDataSource there is no one to take: fall back to
+        // memory (with its
         // warning) rather than stop the context (mark one, or define a DefinitionSnapshotStore bean).
         @ConditionalOnDatumDataSource
         @ConditionalOnMissingBean(DefinitionSnapshotStore.class)
         @DependsOnDatabaseInitialization
-        DefinitionSnapshotStore datumJdbcDefinitionSnapshotStore(@DatumDataSource ObjectProvider<DataSource> datumDataSource,
-                                                                 ObjectProvider<DataSource> dataSource,
-                                                                 ObjectProvider<JdbcSchemaInitializer> schema,
-                                                                 ObjectProvider<PlatformTransactionManager> transactions, ObjectProvider<Clock> clock) {
-            // The data source marked @DatumDataSource, else the single or primary one, with this module's table made when
+        DefinitionSnapshotStore datumJdbcDefinitionSnapshotStore(
+                @DatumDataSource ObjectProvider<DataSource> datumDataSource,
+                ObjectProvider<DataSource> dataSource,
+                ObjectProvider<JdbcSchemaInitializer> schema,
+                ObjectProvider<PlatformTransactionManager> transactions,
+                ObjectProvider<Clock> clock) {
+            // The data source marked @DatumDataSource, else the single or primary one, with this module's table made
+            // when
             // datum.jdbc.initialize-schema asks and it is missing.
-            DataSource chosen = DatumDataSources.prepare(datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.FORMS);
+            DataSource chosen =
+                    DatumDataSources.prepare(datumDataSource, dataSource, schema, JdbcSchemaInitializer.Schema.FORMS);
             // The application's Clock bean when it has one: the time every snapshot row is stamped with.
-            return new JdbcDefinitionSnapshotStore(DatumStoreJdbc.forApplication(chosen, transactions), clock.getIfAvailable(Clock::systemUTC));
+            return new JdbcDefinitionSnapshotStore(
+                    DatumStoreJdbc.forApplication(chosen, transactions), clock.getIfAvailable(Clock::systemUTC));
         }
     }
 
@@ -115,9 +122,14 @@ public final class DatumFormsAutoConfiguration {
      */
     @Bean
     DatumStartupCheck datumSnapshotStoreStartupCheck(ObjectProvider<DefinitionSnapshotStore> store) {
-        // Any in-memory store in the context is reported, not only a unique one, so a second non-primary store does not hide it.
-        return () -> store.orderedStream().filter(InMemoryDefinitionSnapshotStore.class::isInstance).findFirst()
-            .map(memory -> InMemoryDefinitionSnapshotStore.startupCheck(memory).check()).orElse(java.util.List.of());
+        // Any in-memory store in the context is reported, not only a unique one, so a second non-primary store does not
+        // hide it.
+        return () -> store.orderedStream()
+                .filter(InMemoryDefinitionSnapshotStore.class::isInstance)
+                .findFirst()
+                .map(memory ->
+                        InMemoryDefinitionSnapshotStore.startupCheck(memory).check())
+                .orElse(java.util.List.of());
     }
 
     /**
@@ -128,28 +140,33 @@ public final class DatumFormsAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    DefinitionService datumDefinitionService(FormDefinitionRepository repository, DefinitionSnapshotStore snapshots,
-                                             ObjectProvider<Sandbox> sandbox, ObjectProvider<DatumEventPublisher> publisher,
-                                             ApplicationEventPublisher events,
-                                             FormsSettings settings, ObjectProvider<Clock> clock,
-                                             ObjectProvider<DefinitionCustomizer> customizers) {
+    DefinitionService datumDefinitionService(
+            FormDefinitionRepository repository,
+            DefinitionSnapshotStore snapshots,
+            ObjectProvider<Sandbox> sandbox,
+            ObjectProvider<DatumEventPublisher> publisher,
+            ApplicationEventPublisher events,
+            FormsSettings settings,
+            ObjectProvider<Clock> clock,
+            ObjectProvider<DefinitionCustomizer> customizers) {
         return DefinitionService.builder()
-            .repository(repository)
-            .snapshots(snapshots)
-            .sandbox(() -> {
-                Sandbox service = sandbox.getIfAvailable();
-                if (service == null) {
-                    throw new ProgramUnavailableException("The Datum sandbox runtime is not configured, so this definition cannot be checked or made public.");
-                }
-                return service;
-            })
-            .events(SpringEventPublisher.of(publisher, events))
-            .publicCacheSize(settings.publicCopyCacheSize())
-            .clock(clock.getIfAvailable(Clock::systemUTC))
-            .tooCostlyMemory(settings.tooCostlyMemory())
-            // Every DefinitionCustomizer bean, in the framework's order.
-            .customizers(customizers.orderedStream().toList())
-            .build();
+                .repository(repository)
+                .snapshots(snapshots)
+                .sandbox(() -> {
+                    Sandbox service = sandbox.getIfAvailable();
+                    if (service == null) {
+                        throw new ProgramUnavailableException(
+                                "The Datum sandbox runtime is not configured, so this definition cannot be checked or made public.");
+                    }
+                    return service;
+                })
+                .events(SpringEventPublisher.of(publisher, events))
+                .publicCacheSize(settings.publicCopyCacheSize())
+                .clock(clock.getIfAvailable(Clock::systemUTC))
+                .tooCostlyMemory(settings.tooCostlyMemory())
+                // Every DefinitionCustomizer bean, in the framework's order.
+                .customizers(customizers.orderedStream().toList())
+                .build();
     }
 
     @Bean
@@ -181,33 +198,37 @@ public final class DatumFormsAutoConfiguration {
      */
     @Bean(name = DATA_SOURCE_EXECUTOR)
     @ConditionalOnMissingBean(name = DATA_SOURCE_EXECUTOR)
-    DataSourceExecutor datumDataSourceExecutor(ObjectProvider<ThreadPoolTaskExecutorBuilder> builder, FormsSettings settings) {
+    DataSourceExecutor datumDataSourceExecutor(
+            ObjectProvider<ThreadPoolTaskExecutorBuilder> builder, FormsSettings settings) {
         int maxThreads = settings.dataSourceMaxThreads();
         return new DataSourceExecutor(builder.getIfAvailable(ThreadPoolTaskExecutorBuilder::new)
-            .corePoolSize(0)
-            .maxPoolSize(maxThreads)
-            .queueCapacity(0)
-            .keepAlive(Duration.ofSeconds(30))
-            .allowCoreThreadTimeOut(true)
-            .threadNamePrefix("datum-data-source-")
-            // Added after the application's customizers (additionalCustomizers keeps them; customizers(..) would drop them),
-            // so this runs last and the bound holds whatever they set.
-            .additionalCustomizers(executor -> {
-                executor.setCorePoolSize(0);
-                executor.setMaxPoolSize(maxThreads);
-                executor.setQueueCapacity(0);
-                executor.setKeepAliveSeconds(30);
-                executor.setAllowCoreThreadTimeOut(true);
-                executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
-                executor.setDaemon(true);
-            })
-            .build());
+                .corePoolSize(0)
+                .maxPoolSize(maxThreads)
+                .queueCapacity(0)
+                .keepAlive(Duration.ofSeconds(30))
+                .allowCoreThreadTimeOut(true)
+                .threadNamePrefix("datum-data-source-")
+                // Added after the application's customizers (additionalCustomizers keeps them; customizers(..) would
+                // drop them),
+                // so this runs last and the bound holds whatever they set.
+                .additionalCustomizers(executor -> {
+                    executor.setCorePoolSize(0);
+                    executor.setMaxPoolSize(maxThreads);
+                    executor.setQueueCapacity(0);
+                    executor.setKeepAliveSeconds(30);
+                    executor.setAllowCoreThreadTimeOut(true);
+                    executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+                    executor.setDaemon(true);
+                })
+                .build());
     }
 
     @Bean
     @ConditionalOnMissingBean
-    DataSourceOptions datumDataSourceOptions(ObjectProvider<DataSourceProvider> provider, FormsSettings settings,
-                                             @Qualifier(DATA_SOURCE_EXECUTOR) Object pool) {
+    DataSourceOptions datumDataSourceOptions(
+            ObjectProvider<DataSourceProvider> provider,
+            FormsSettings settings,
+            @Qualifier(DATA_SOURCE_EXECUTOR) Object pool) {
         Executor executor = pool instanceof DataSourceExecutor holder ? holder.executor() : (Executor) pool;
         return new DataSourceOptions(chosen(provider), settings.dataSourceTimeout(), executor);
     }
@@ -220,6 +241,8 @@ public final class DatumFormsAutoConfiguration {
      */
     static DataSourceProvider chosen(ObjectProvider<DataSourceProvider> provider) {
         DataSourceProvider unique = provider.getIfUnique();
-        return unique != null ? unique : CompositeDataSourceProvider.of(provider.orderedStream().toList());
+        return unique != null
+                ? unique
+                : CompositeDataSourceProvider.of(provider.orderedStream().toList());
     }
 }

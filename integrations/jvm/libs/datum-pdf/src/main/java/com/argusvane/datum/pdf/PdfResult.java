@@ -20,8 +20,17 @@ import tools.jackson.databind.node.ObjectNode;
  * @param seal how the PDF was sealed (the server's key, or a throwaway test certificate), or null
  * @param answer the program's whole reply except its {@code bytes} (fields, areas, pdfa, attachments, ...)
  */
-public record PdfResult(byte[] bytes, int pageCount, String layoutId, String layoutKind, JsonNode layoutChoice,
-                        List<ObjectNode> warnings, double elapsedMs, PdfSigningHandoff signing, PdfSeal seal, ObjectNode answer) {
+public record PdfResult(
+        byte[] bytes,
+        int pageCount,
+        String layoutId,
+        String layoutKind,
+        JsonNode layoutChoice,
+        List<ObjectNode> warnings,
+        double elapsedMs,
+        PdfSigningHandoff signing,
+        PdfSeal seal,
+        ObjectNode answer) {
 
     public PdfResult {
         bytes = bytes.clone();
@@ -44,10 +53,12 @@ public record PdfResult(byte[] bytes, int pageCount, String layoutId, String lay
     }
 
     PdfResult withSeal(byte[] sealed, List<ObjectNode> allWarnings, double elapsed, PdfSeal sealedWith) {
-        return new PdfResult(sealed, pageCount, layoutId, layoutKind, layoutChoice, allWarnings, elapsed, null, sealedWith, answer);
+        return new PdfResult(
+                sealed, pageCount, layoutId, layoutKind, layoutChoice, allWarnings, elapsed, null, sealedWith, answer);
     }
 
     PdfResult withWarnings(List<ObjectNode> allWarnings) {
-        return new PdfResult(bytes, pageCount, layoutId, layoutKind, layoutChoice, allWarnings, elapsedMs, signing, seal, answer);
+        return new PdfResult(
+                bytes, pageCount, layoutId, layoutKind, layoutChoice, allWarnings, elapsedMs, signing, seal, answer);
     }
 }

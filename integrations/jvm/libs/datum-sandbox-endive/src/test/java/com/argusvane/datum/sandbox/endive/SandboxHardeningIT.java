@@ -1,7 +1,7 @@
 package com.argusvane.datum.sandbox.endive;
 
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import com.argusvane.datum.sandbox.tck.SandboxHardeningContract;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;

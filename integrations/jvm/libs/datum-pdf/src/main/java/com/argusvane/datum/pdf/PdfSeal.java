@@ -12,5 +12,5 @@ package com.argusvane.datum.pdf;
  * @param test whether the certificate is a throwaway {@link TestSeal} one and not the server's: such a PDF says
  *     nothing about what this server issued
  */
-public record PdfSeal(String fingerprint, String subject, boolean timestamped, String field, String sha256, boolean test) {
-}
+public record PdfSeal(
+        String fingerprint, String subject, boolean timestamped, String field, String sha256, boolean test) {}

@@ -15,16 +15,15 @@ import reactor.core.publisher.Mono;
  */
 public final class WebFluxAssetRoutes {
 
-    private WebFluxAssetRoutes() {
-    }
+    private WebFluxAssetRoutes() {}
 
     public static RouterFunction<ServerResponse> routes(AssetService service) {
         // Context-free: router predicates match the path within the application.
         String root = service.routePath();
         return RouterFunctions.route()
-            .GET(root + "/host.json", request -> write(service.hostJsonReply()))
-            .GET(root + "/datum-host.js", request -> write(service.glueReply()))
-            .build();
+                .GET(root + "/host.json", request -> write(service.hostJsonReply()))
+                .GET(root + "/datum-host.js", request -> write(service.glueReply()))
+                .build();
     }
 
     private static Mono<ServerResponse> write(AssetReply reply) {

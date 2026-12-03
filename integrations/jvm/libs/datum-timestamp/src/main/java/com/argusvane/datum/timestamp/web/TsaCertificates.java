@@ -28,7 +28,8 @@ import java.util.Set;
  */
 public final class TsaCertificates {
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
     private final TsaKeyMaterial keys;
     private final List<List<X509Certificate>> retired;
@@ -39,7 +40,10 @@ public final class TsaCertificates {
      */
     public TsaCertificates(TsaKeyMaterial keys, List<List<X509Certificate>> retired) {
         this.keys = Objects.requireNonNull(keys, "keys");
-        this.retired = retired.stream().filter(chain -> !chain.isEmpty()).map(List::copyOf).toList();
+        this.retired = retired.stream()
+                .filter(chain -> !chain.isEmpty())
+                .map(List::copyOf)
+                .toList();
     }
 
     /**
@@ -73,7 +77,10 @@ public final class TsaCertificates {
                 throw new IllegalStateException("The certificate cannot be encoded", e);
             }
         }
-        return file(key.get().chainPem().getBytes(StandardCharsets.US_ASCII), "application/pem-certificate-chain", "timestamp-server.pem");
+        return file(
+                key.get().chainPem().getBytes(StandardCharsets.US_ASCII),
+                "application/pem-certificate-chain",
+                "timestamp-server.pem");
     }
 
     /**
@@ -82,8 +89,7 @@ public final class TsaCertificates {
      * -CAfile} reads the lines outside the PEM blocks as comments.
      */
     public TsaHttpReply certificates() {
-        record Listed(List<X509Certificate> chain, String state) {
-        }
+        record Listed(List<X509Certificate> chain, String state) {}
         List<Listed> chains = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         current().ifPresent(key -> {
@@ -101,15 +107,27 @@ public final class TsaCertificates {
         StringBuilder text = new StringBuilder();
         for (Listed listed : chains) {
             X509Certificate leaf = listed.chain().get(0);
-            text.append("# ").append(TsaCertificateRules.subjectText(leaf).replaceAll("[\\r\\n]+", " ")).append('\n')
-                .append("# SHA-256 ").append(fingerprintText(leaf)).append('\n')
-                .append("# Valid ").append(TIME.format(leaf.getNotBefore().toInstant())).append(" to ")
-                .append(TIME.format(leaf.getNotAfter().toInstant())).append(" UTC\n")
-                .append("# ").append(listed.state()).append('\n');
+            text.append("# ")
+                    .append(TsaCertificateRules.subjectText(leaf).replaceAll("[\\r\\n]+", " "))
+                    .append('\n')
+                    .append("# SHA-256 ")
+                    .append(fingerprintText(leaf))
+                    .append('\n')
+                    .append("# Valid ")
+                    .append(TIME.format(leaf.getNotBefore().toInstant()))
+                    .append(" to ")
+                    .append(TIME.format(leaf.getNotAfter().toInstant()))
+                    .append(" UTC\n")
+                    .append("# ")
+                    .append(listed.state())
+                    .append('\n');
             listed.chain().forEach(certificate -> text.append(TsaKey.pem(certificate)));
             text.append('\n');
         }
-        return file(text.toString().getBytes(StandardCharsets.US_ASCII), "application/x-pem-file", "timestamp-server-certificates.pem");
+        return file(
+                text.toString().getBytes(StandardCharsets.US_ASCII),
+                "application/x-pem-file",
+                "timestamp-server-certificates.pem");
     }
 
     /** The fingerprint as people read it: colon-separated uppercase pairs. */
@@ -144,10 +162,14 @@ public final class TsaCertificates {
     }
 
     private static TsaHttpReply file(byte[] body, String type, String name) {
-        return new TsaHttpReply(200, type, Map.of(
-            "Content-Disposition", "inline; filename=\"" + name + "\"",
-            // Replaced keys show at once.
-            "Cache-Control", "no-cache",
-            "X-Content-Type-Options", "nosniff"), body);
+        return new TsaHttpReply(
+                200,
+                type,
+                Map.of(
+                        "Content-Disposition", "inline; filename=\"" + name + "\"",
+                        // Replaced keys show at once.
+                        "Cache-Control", "no-cache",
+                        "X-Content-Type-Options", "nosniff"),
+                body);
     }
 }

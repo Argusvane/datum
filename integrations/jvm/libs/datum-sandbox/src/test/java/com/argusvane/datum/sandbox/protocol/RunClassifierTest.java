@@ -38,31 +38,40 @@ class RunClassifierTest {
     void guestWordsOnStderrDoNotMakeTheRuntimeUnavailable() {
         String startedLine = started() + "\n";
         // The guest ran (started) and threw a message holding the old tripwires.
-        for (String stderr : new String[] {"Error: No such file attacker", "Error: failed deserialization", "No such file"}) {
+        for (String stderr :
+                new String[] {"Error: No such file attacker", "Error: failed deserialization", "No such file"}) {
             SandboxException e = sandboxFailure(RunOutput.exited(1, utf8(startedLine), utf8(stderr)));
             assertThat(e.reason()).as(stderr).isEqualTo(Reason.THREW);
             assertThat(e.code()).isEqualTo("wasm.execution_error");
         }
         // Before the guest's first line stderr is the runtime's own.
         assertThatThrownBy(() -> RunClassifier.sandboxAnswer(
-            RunOutput.exited(1, utf8(""), utf8("Error: failed to read input file: No such file or directory")), NONCE, BUDGET))
-            .isInstanceOf(ProgramUnavailableException.class);
+                        RunOutput.exited(
+                                1, utf8(""), utf8("Error: failed to read input file: No such file or directory")),
+                        NONCE,
+                        BUDGET))
+                .isInstanceOf(ProgramUnavailableException.class);
         assertThatThrownBy(() -> RunClassifier.sandboxAnswer(RunOutput.exited(127, utf8(""), utf8("")), NONCE, BUDGET))
-            .isInstanceOf(ProgramUnavailableException.class);
+                .isInstanceOf(ProgramUnavailableException.class);
         // Exit 127 after the guest started is the guest's exit, not a missing runtime.
-        assertThat(sandboxFailure(RunOutput.exited(127, utf8(startedLine), utf8(""))).reason()).isEqualTo(Reason.THREW);
+        assertThat(sandboxFailure(RunOutput.exited(127, utf8(startedLine), utf8("")))
+                        .reason())
+                .isEqualTo(Reason.THREW);
         // No precompiled module here: "failed deserialization" is nothing to retry, and not a start failure.
-        assertThat(sandboxFailure(RunOutput.exited(1, utf8(""), utf8("failed deserialization of the module"))).reason())
-            .isEqualTo(Reason.THREW);
+        assertThat(sandboxFailure(RunOutput.exited(1, utf8(""), utf8("failed deserialization of the module")))
+                        .reason())
+                .isEqualTo(Reason.THREW);
     }
 
     /** The budget words stay as labels, and a stop is the guest's own only after it started. */
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-        "134 | Caused by: wasm trap: interrupt | BUDGET",
-        "1   | InternalError: out of memory    | MEMORY",
-        "134 | memory size exceeded            | MEMORY",
-    })
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "134 | Caused by: wasm trap: interrupt | BUDGET",
+                "1   | InternalError: out of memory    | MEMORY",
+                "134 | memory size exceeded            | MEMORY",
+            })
     void budgetLabels(int exit, String stderr, Reason reason) {
         SandboxException after = sandboxFailure(RunOutput.exited(exit, utf8(started() + "\n"), utf8(stderr)));
         assertThat(after.reason()).isEqualTo(reason);
@@ -86,19 +95,28 @@ class RunClassifierTest {
     void terminationTable() {
         byte[] startedOut = utf8(started() + "\n");
         // The output cap: never the guest's stop, whatever stdout holds.
-        SandboxException cap = sandboxFailure(new RunOutput(Termination.OUTPUT_CAP, 0, utf8(Fixtures.frame(NONCE, "{\"errors\":[]}")), null, null));
+        SandboxException cap = sandboxFailure(
+                new RunOutput(Termination.OUTPUT_CAP, 0, utf8(Fixtures.frame(NONCE, "{\"errors\":[]}")), null, null));
         assertThat(cap.reason()).isEqualTo(Reason.OUTPUT_CAP);
         assertThat(cap.guestStopped()).isFalse();
         assertThat(cap.getMessage()).contains("output limit");
         // The time budget: the guest's own once it had started.
-        assertThat(sandboxFailure(new RunOutput(Termination.BUDGET, 0, startedOut, null, null)).guestStopped()).isTrue();
-        assertThat(sandboxFailure(new RunOutput(Termination.BUDGET, 0, null, null, null)).guestStopped()).isFalse();
-        assertThat(sandboxFailure(new RunOutput(Termination.BUDGET, 0, null, null, null)).getMessage()).contains("5 s budget");
+        assertThat(sandboxFailure(new RunOutput(Termination.BUDGET, 0, startedOut, null, null))
+                        .guestStopped())
+                .isTrue();
+        assertThat(sandboxFailure(new RunOutput(Termination.BUDGET, 0, null, null, null))
+                        .guestStopped())
+                .isFalse();
+        assertThat(sandboxFailure(new RunOutput(Termination.BUDGET, 0, null, null, null))
+                        .getMessage())
+                .contains("5 s budget");
         // Memory likewise.
         SandboxException memory = sandboxFailure(new RunOutput(Termination.MEMORY, 0, startedOut, null, null));
         assertThat(memory.reason()).isEqualTo(Reason.MEMORY);
         assertThat(memory.guestStopped()).isTrue();
-        assertThat(sandboxFailure(new RunOutput(Termination.MEMORY, 0, null, null, null)).guestStopped()).isFalse();
+        assertThat(sandboxFailure(new RunOutput(Termination.MEMORY, 0, null, null, null))
+                        .guestStopped())
+                .isFalse();
         // A trap, the guest's or the program's: a failed run, never a limit.
         SandboxException trap = sandboxFailure(new RunOutput(Termination.TRAP, 0, startedOut, null, "unreachable"));
         assertThat(trap.reason()).isEqualTo(Reason.TRAP);
@@ -111,16 +129,20 @@ class RunClassifierTest {
         assertThat(stuck.httpStatus()).isEqualTo(503);
         assertThat(stuck.guestStopped()).isFalse();
         assertThat(stuck.getMessage()).isEqualTo("The sandbox run passed its 5 s budget and did not stop.");
-        assertThat(sandboxFailure(new RunOutput(Termination.STUCK, -1, utf8(Fixtures.frame(NONCE, "{\"errors\":[]}")), null, null))
-            .reason()).as("never an answer").isEqualTo(Reason.BUDGET);
+        assertThat(sandboxFailure(new RunOutput(
+                                Termination.STUCK, -1, utf8(Fixtures.frame(NONCE, "{\"errors\":[]}")), null, null))
+                        .reason())
+                .as("never an answer")
+                .isEqualTo(Reason.BUDGET);
         // Cancelled by the host: nothing was judged.
         SandboxException cancelled = sandboxFailure(new RunOutput(Termination.INTERRUPTED, 0, startedOut, null, null));
         assertThat(cancelled.reason()).isEqualTo(Reason.INTERRUPTED);
         assertThat(cancelled.code()).isEqualTo("server.unavailable");
         assertThat(cancelled.httpStatus()).isEqualTo(503);
         // A trap whose stderr reads like a budget is still a trap: the termination decides.
-        assertThat(sandboxFailure(new RunOutput(Termination.TRAP, 0, startedOut, utf8("wasm trap: interrupt"), null)).reason())
-            .isEqualTo(Reason.TRAP);
+        assertThat(sandboxFailure(new RunOutput(Termination.TRAP, 0, startedOut, utf8("wasm trap: interrupt"), null))
+                        .reason())
+                .isEqualTo(Reason.TRAP);
     }
 
     /** The byte counts are checked again after the run: a runtime that did not stop at the cap is refused. */
@@ -130,11 +152,15 @@ class RunClassifierTest {
         String frame = Fixtures.frame(NONCE, "{\"errors\":[]}");
         assertThat(frame.length()).isGreaterThan(64);
         assertThatThrownBy(() -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(frame), null), NONCE, small))
-            .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.OUTPUT_CAP));
+                .isInstanceOfSatisfying(
+                        SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.OUTPUT_CAP));
         Budget roomy = new Budget(5, 32L * 1024 * 1024, frame.length(), 8);
-        assertThat(RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(frame), utf8("12345678")), NONCE, roomy)).isNotEmpty();
-        assertThatThrownBy(() -> RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(frame), utf8("123456789")), NONCE, roomy))
-            .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.OUTPUT_CAP));
+        assertThat(RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(frame), utf8("12345678")), NONCE, roomy))
+                .isNotEmpty();
+        assertThatThrownBy(() ->
+                        RunClassifier.sandboxAnswer(RunOutput.exited(0, utf8(frame), utf8("123456789")), NONCE, roomy))
+                .isInstanceOfSatisfying(
+                        SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.OUTPUT_CAP));
     }
 
     @Test
@@ -149,33 +175,47 @@ class RunClassifierTest {
     @Test
     void pdfTable() {
         Budget pdf = ProgramLimits.defaults().pdfBudget();
-        assertThat(new String(RunClassifier.pdfAnswer(RunOutput.exited(0, utf8("{\"ok\":true}\n"), utf8("warn")), pdf), StandardCharsets.UTF_8))
-            .isEqualTo("{\"ok\":true}\n");
-        assertThatThrownBy(() -> RunClassifier.pdfAnswer(RunOutput.exited(134, null, utf8("wasm trap: interrupt")), pdf))
-            .isInstanceOfSatisfying(SandboxException.class, e -> {
-                assertThat(e.reason()).isEqualTo(Reason.BUDGET);
-                assertThat(e.guestStopped()).isFalse();
-            });
-        assertThatThrownBy(() -> RunClassifier.pdfAnswer(RunOutput.exited(1, null, utf8("InternalError: out of memory")), pdf))
-            .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.MEMORY));
+        assertThat(new String(
+                        RunClassifier.pdfAnswer(RunOutput.exited(0, utf8("{\"ok\":true}\n"), utf8("warn")), pdf),
+                        StandardCharsets.UTF_8))
+                .isEqualTo("{\"ok\":true}\n");
+        assertThatThrownBy(
+                        () -> RunClassifier.pdfAnswer(RunOutput.exited(134, null, utf8("wasm trap: interrupt")), pdf))
+                .isInstanceOfSatisfying(SandboxException.class, e -> {
+                    assertThat(e.reason()).isEqualTo(Reason.BUDGET);
+                    assertThat(e.guestStopped()).isFalse();
+                });
+        assertThatThrownBy(() ->
+                        RunClassifier.pdfAnswer(RunOutput.exited(1, null, utf8("InternalError: out of memory")), pdf))
+                .isInstanceOfSatisfying(
+                        SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.MEMORY));
         assertThatThrownBy(() -> RunClassifier.pdfAnswer(RunOutput.exited(127, null, null), pdf))
-            .isInstanceOf(ProgramUnavailableException.class);
+                .isInstanceOf(ProgramUnavailableException.class);
         assertThatThrownBy(() -> RunClassifier.pdfAnswer(RunOutput.exited(1, null, utf8("Error: No such file x")), pdf))
-            .isInstanceOf(ProgramUnavailableException.class);
+                .isInstanceOf(ProgramUnavailableException.class);
         assertThatThrownBy(() -> RunClassifier.pdfAnswer(RunOutput.exited(1, null, utf8("TypeError: x")), pdf))
-            .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.THREW));
-        for (Termination stop : new Termination[] {Termination.BUDGET, Termination.MEMORY, Termination.TRAP, Termination.OUTPUT_CAP, Termination.INTERRUPTED}) {
-            assertThatThrownBy(() -> RunClassifier.pdfAnswer(new RunOutput(stop, 0, utf8("{\"ok\":true}"), null, null), pdf))
-                .as(stop.name())
-                .isInstanceOfSatisfying(SandboxException.class, e -> assertThat(e.reason().name()).isEqualTo(stop == Termination.TRAP ? "TRAP" : stop.name()));
+                .isInstanceOfSatisfying(
+                        SandboxException.class, e -> assertThat(e.reason()).isEqualTo(Reason.THREW));
+        for (Termination stop : new Termination[] {
+            Termination.BUDGET, Termination.MEMORY, Termination.TRAP, Termination.OUTPUT_CAP, Termination.INTERRUPTED
+        }) {
+            assertThatThrownBy(() ->
+                            RunClassifier.pdfAnswer(new RunOutput(stop, 0, utf8("{\"ok\":true}"), null, null), pdf))
+                    .as(stop.name())
+                    .isInstanceOfSatisfying(
+                            SandboxException.class,
+                            e -> assertThat(e.reason().name())
+                                    .isEqualTo(stop == Termination.TRAP ? "TRAP" : stop.name()));
         }
         // A render past the backstop that would not stop: the budget answer, in the PDF's words.
-        assertThatThrownBy(() -> RunClassifier.pdfAnswer(new RunOutput(Termination.STUCK, -1, utf8("{\"ok\":true}"), null, null), pdf))
-            .isInstanceOfSatisfying(SandboxException.class, e -> {
-                assertThat(e.reason()).isEqualTo(Reason.BUDGET);
-                assertThat(e.code()).isEqualTo("wasm.execution_error");
-                assertThat(e.guestStopped()).isFalse();
-                assertThat(e.getMessage()).isEqualTo("The PDF render passed its " + pdf.seconds() + " s budget and did not stop.");
-            });
+        assertThatThrownBy(() -> RunClassifier.pdfAnswer(
+                        new RunOutput(Termination.STUCK, -1, utf8("{\"ok\":true}"), null, null), pdf))
+                .isInstanceOfSatisfying(SandboxException.class, e -> {
+                    assertThat(e.reason()).isEqualTo(Reason.BUDGET);
+                    assertThat(e.code()).isEqualTo("wasm.execution_error");
+                    assertThat(e.guestStopped()).isFalse();
+                    assertThat(e.getMessage())
+                            .isEqualTo("The PDF render passed its " + pdf.seconds() + " s budget and did not stop.");
+                });
     }
 }

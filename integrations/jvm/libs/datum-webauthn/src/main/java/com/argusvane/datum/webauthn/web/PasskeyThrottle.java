@@ -51,8 +51,7 @@ public interface PasskeyThrottle {
         Allow ALLOW = new Allow();
 
         /** Go on. */
-        record Allow() implements Decision {
-        }
+        record Allow() implements Decision {}
 
         /**
          * Refused: 429 {@code flood} with {@code Retry-After} in whole seconds (at least one).

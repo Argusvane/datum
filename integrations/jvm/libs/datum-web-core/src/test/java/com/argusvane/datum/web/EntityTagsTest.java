@@ -41,7 +41,9 @@ class EntityTagsTest {
         assertThat(EntityTags.preconditionHolds("\"" + HASH + "\"", HASH)).isTrue();
         assertThat(EntityTags.preconditionHolds("W/\"" + HASH + "\"", HASH)).isTrue();
         assertThat(EntityTags.preconditionHolds("  " + HASH + "  ", HASH)).isTrue();
-        assertThat(EntityTags.preconditionHolds("\"stale\", \"" + HASH + "\"", HASH)).as("a list naming the current tag").isTrue();
+        assertThat(EntityTags.preconditionHolds("\"stale\", \"" + HASH + "\"", HASH))
+                .as("a list naming the current tag")
+                .isTrue();
         assertThat(EntityTags.preconditionHolds("\"stale\"", HASH)).isFalse();
         assertThat(EntityTags.preconditionHolds("\"stale\", \"other\"", HASH)).isFalse();
     }

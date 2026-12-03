@@ -18,8 +18,7 @@ import org.springframework.core.io.support.ResourcePatternResolver;
  */
 public final class SpringFormSources {
 
-    private SpringFormSources() {
-    }
+    private SpringFormSources() {}
 
     /** The resolver the default repository reads through. */
     public static FormSources.Resolver resolver(ResourcePatternResolver resources) {

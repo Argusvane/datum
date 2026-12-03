@@ -16,28 +16,27 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfTimestampReport(
-    String time,
-    String tsa,
-    Boolean coversSignature,
-    String token,
-    String imprintAlgorithm,
-    String imprint,
-    String serial,
-    String nonce,
-    PdfTimestampAccuracy accuracy,
-    String digestAlgorithm,
-    String toBeVerified,
-    String signatureAlgorithm,
-    String signature,
-    String signatureP1363,
-    JsonNode signer,
-    String signerSource,
-    List<String> certificates,
-    Boolean messageDigestMatches,
-    Boolean contentTypeMatches,
-    Boolean certificateMatches,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String time,
+        String tsa,
+        Boolean coversSignature,
+        String token,
+        String imprintAlgorithm,
+        String imprint,
+        String serial,
+        String nonce,
+        PdfTimestampAccuracy accuracy,
+        String digestAlgorithm,
+        String toBeVerified,
+        String signatureAlgorithm,
+        String signature,
+        String signatureP1363,
+        JsonNode signer,
+        String signerSource,
+        List<String> certificates,
+        Boolean messageDigestMatches,
+        Boolean contentTypeMatches,
+        Boolean certificateMatches,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfTimestampReport {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -6,11 +6,11 @@ import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
 import com.argusvane.datum.forms.spring.DatumFormsWebAutoConfiguration;
 import com.argusvane.datum.pdf.PdfService;
 import com.argusvane.datum.pdf.spring.DatumPdfAutoConfiguration;
-import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
-import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.sandbox.runtime.DatumSandbox;
 import com.argusvane.datum.sandbox.runtime.SandboxStatus;
 import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
+import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
+import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.spring.DatumSubmissionsAutoConfiguration;
 import com.argusvane.datum.timestamp.TimestampAuthority;
 import com.argusvane.datum.timestamp.spring.DatumTimestampAutoConfiguration;
@@ -44,34 +44,47 @@ import org.springframework.context.ConfigurableApplicationContext;
  */
 class StarterSmokeTest {
 
-    private static final Class<?>[] SUBMISSIONS = {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class,
-        DatumFormsWebAutoConfiguration.class, DatumSandboxAutoConfiguration.class, DatumSubmissionsAutoConfiguration.class};
+    private static final Class<?>[] SUBMISSIONS = {
+        DatumWebAutoConfiguration.class,
+        DatumFormsAutoConfiguration.class,
+        DatumFormsWebAutoConfiguration.class,
+        DatumSandboxAutoConfiguration.class,
+        DatumSubmissionsAutoConfiguration.class
+    };
 
     enum Stack {
-        SERVLET, REACTIVE
+        SERVLET,
+        REACTIVE
     }
 
     /** What the context offers a check: assertions and beans, whichever stack made it. */
-    private interface Check extends Consumer<ApplicationContextAssertProvider<?, ? extends ConfigurableApplicationContext>> {
-    }
+    private interface Check
+            extends Consumer<ApplicationContextAssertProvider<?, ? extends ConfigurableApplicationContext>> {}
 
     private static void start(Stack stack, Class<?>[] configurations, String[] properties, Check check) {
         if (stack == Stack.SERVLET) {
-            configure(new WebApplicationContextRunner(), configurations, properties).run(context -> verify(context, check));
+            configure(new WebApplicationContextRunner(), configurations, properties)
+                    .run(context -> verify(context, check));
         } else {
-            configure(new ReactiveWebApplicationContextRunner(), configurations, properties).run(context -> verify(context, check));
+            configure(new ReactiveWebApplicationContextRunner(), configurations, properties)
+                    .run(context -> verify(context, check));
         }
     }
 
-    private static <R extends AbstractApplicationContextRunner<R, C, A>, C extends ConfigurableApplicationContext,
-        A extends ApplicationContextAssertProvider<A, C>> R configure(R runner, Class<?>[] configurations, String[] properties) {
-        return runner.withConfiguration(AutoConfigurations.of(DatumTestAutoConfiguration.class, DatumTestFormsAutoConfiguration.class))
-            .withPropertyValues("datum.test.forms=true")
-            .withConfiguration(AutoConfigurations.of(configurations))
-            .withPropertyValues(properties);
+    private static <
+                    R extends AbstractApplicationContextRunner<R, C, A>,
+                    C extends ConfigurableApplicationContext,
+                    A extends ApplicationContextAssertProvider<A, C>>
+            R configure(R runner, Class<?>[] configurations, String[] properties) {
+        return runner.withConfiguration(
+                        AutoConfigurations.of(DatumTestAutoConfiguration.class, DatumTestFormsAutoConfiguration.class))
+                .withPropertyValues("datum.test.forms=true")
+                .withConfiguration(AutoConfigurations.of(configurations))
+                .withPropertyValues(properties);
     }
 
-    private static void verify(ApplicationContextAssertProvider<?, ? extends ConfigurableApplicationContext> context, Check check) {
+    private static void verify(
+            ApplicationContextAssertProvider<?, ? extends ConfigurableApplicationContext> context, Check check) {
         assertThat(context).hasNotFailed();
         check.accept(context);
     }
@@ -94,9 +107,17 @@ class StarterSmokeTest {
     @ParameterizedTest
     @EnumSource(Stack.class)
     void theUiStarterStartsWithAndWithoutTheBuilder(Stack stack) {
-        Class<?>[] ui = plus(SUBMISSIONS, DatumUiAutoConfiguration.class, DatumBuilderServiceAutoConfiguration.class, DatumBuilderAutoConfiguration.class);
+        Class<?>[] ui = plus(
+                SUBMISSIONS,
+                DatumUiAutoConfiguration.class,
+                DatumBuilderServiceAutoConfiguration.class,
+                DatumBuilderAutoConfiguration.class);
         start(stack, ui, new String[0], context -> assertThat(context).doesNotHaveBean("datumBuilderApi"));
-        start(stack, ui, new String[] {"datum.builder.enabled=true"}, context -> assertThat(context).hasBean("datumBuilderApi"));
+        start(
+                stack,
+                ui,
+                new String[] {"datum.builder.enabled=true"},
+                context -> assertThat(context).hasBean("datumBuilderApi"));
     }
 
     @ParameterizedTest
@@ -111,37 +132,52 @@ class StarterSmokeTest {
     @ParameterizedTest
     @EnumSource(Stack.class)
     void theTimestampStarterStartsWithoutTheSubmissionsModules(Stack stack) {
-        start(stack, new Class<?>[] {DatumWebAutoConfiguration.class, DatumTimestampAutoConfiguration.class},
-            new String[] {"datum.tsa.enabled=true", "datum.tsa.allow-memory-stores=true", "datum.tsa.signer.self-signed=true"},
-            context -> assertThat(context).hasSingleBean(TimestampAuthority.class));
+        start(
+                stack,
+                new Class<?>[] {DatumWebAutoConfiguration.class, DatumTimestampAutoConfiguration.class},
+                new String[] {
+                    "datum.tsa.enabled=true", "datum.tsa.allow-memory-stores=true", "datum.tsa.signer.self-signed=true"
+                },
+                context -> assertThat(context).hasSingleBean(TimestampAuthority.class));
     }
 
     @ParameterizedTest
     @EnumSource(Stack.class)
     void theWebauthnStarterStartsOnceTheMemoryStoresAreAcknowledged(Stack stack) {
-        Class<?>[] passkeys = plus(SUBMISSIONS, DatumWebAuthnAutoConfiguration.class, DatumWebAuthnWebAutoConfiguration.class);
-        String[] properties = {"datum.webauthn.enabled=true", "datum.webauthn.allow-memory-stores=true", "datum.webauthn.rp-id=localhost",
-            "datum.webauthn.origins=http://localhost:8080", "datum.webauthn.secret=an-example-secret-that-is-at-least-32-bytes-long"};
+        Class<?>[] passkeys =
+                plus(SUBMISSIONS, DatumWebAuthnAutoConfiguration.class, DatumWebAuthnWebAutoConfiguration.class);
+        String[] properties = {
+            "datum.webauthn.enabled=true",
+            "datum.webauthn.allow-memory-stores=true",
+            "datum.webauthn.rp-id=localhost",
+            "datum.webauthn.origins=http://localhost:8080",
+            "datum.webauthn.secret=an-example-secret-that-is-at-least-32-bytes-long"
+        };
         start(stack, passkeys, properties, context -> assertThat(context).hasSingleBean(RegistrationCeremony.class));
     }
 
     @Test
     void webauthnRefusesToStartWithoutAStoreOrTheAcknowledgement() {
         Supplier<ApplicationContextRunner> runner = ApplicationContextRunner::new;
-        runner.get().withConfiguration(AutoConfigurations.of(DatumTestAutoConfiguration.class, DatumTestFormsAutoConfiguration.class))
-            .withPropertyValues("datum.test.forms=true")
-            .withConfiguration(AutoConfigurations.of(plus(SUBMISSIONS, DatumWebAuthnAutoConfiguration.class)))
-            .withPropertyValues("datum.webauthn.enabled=true", "datum.webauthn.rp-id=localhost",
-                "datum.webauthn.origins=http://localhost:8080", "datum.webauthn.secret=an-example-secret-that-is-at-least-32-bytes-long")
-            .run(context -> {
-                assertThat(context).hasFailed();
-                // The reason matters: any other failure (a missing bean in this setup) must not pass for the guard.
-                Throwable root = context.getStartupFailure();
-                while (root.getCause() != null) {
-                    root = root.getCause();
-                }
-                assertThat(root.getMessage()).contains("datum.webauthn.allow-memory-stores=true");
-            });
+        runner.get()
+                .withConfiguration(
+                        AutoConfigurations.of(DatumTestAutoConfiguration.class, DatumTestFormsAutoConfiguration.class))
+                .withPropertyValues("datum.test.forms=true")
+                .withConfiguration(AutoConfigurations.of(plus(SUBMISSIONS, DatumWebAuthnAutoConfiguration.class)))
+                .withPropertyValues(
+                        "datum.webauthn.enabled=true",
+                        "datum.webauthn.rp-id=localhost",
+                        "datum.webauthn.origins=http://localhost:8080",
+                        "datum.webauthn.secret=an-example-secret-that-is-at-least-32-bytes-long")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    // The reason matters: any other failure (a missing bean in this setup) must not pass for the guard.
+                    Throwable root = context.getStartupFailure();
+                    while (root.getCause() != null) {
+                        root = root.getCause();
+                    }
+                    assertThat(root.getMessage()).contains("datum.webauthn.allow-memory-stores=true");
+                });
     }
 
     /**
@@ -155,26 +191,37 @@ class StarterSmokeTest {
      */
     @Test
     void theAutoConfigurationsAreFinalWithPackagePrivateNestedConfigurationsAndHaveFilterMetadata() throws Exception {
-        java.util.List<String> datum = ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()).getCandidates().stream()
-            .filter(name -> name.startsWith("com.argusvane.datum.")).toList();
+        java.util.List<String> datum =
+                ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()).getCandidates().stream()
+                        .filter(name -> name.startsWith("com.argusvane.datum."))
+                        .toList();
         assertThat(datum).hasSizeGreaterThanOrEqualTo(20);
         for (String name : datum) {
             Class<?> type = Class.forName(name);
-            assertThat(java.lang.reflect.Modifier.isPublic(type.getModifiers())).as(name + " is public").isTrue();
-            assertThat(java.lang.reflect.Modifier.isFinal(type.getModifiers())).as(name + " is final").isTrue();
+            assertThat(java.lang.reflect.Modifier.isPublic(type.getModifiers()))
+                    .as(name + " is public")
+                    .isTrue();
+            assertThat(java.lang.reflect.Modifier.isFinal(type.getModifiers()))
+                    .as(name + " is final")
+                    .isTrue();
             for (Class<?> nested : type.getDeclaredClasses()) {
-                assertThat(java.lang.reflect.Modifier.isPublic(nested.getModifiers())).as(nested.getName() + " is not public").isFalse();
+                assertThat(java.lang.reflect.Modifier.isPublic(nested.getModifiers()))
+                        .as(nested.getName() + " is not public")
+                        .isFalse();
             }
         }
         java.util.Set<String> keys = new java.util.HashSet<>();
-        for (java.net.URL url : java.util.Collections.list(getClass().getClassLoader().getResources("META-INF/spring-autoconfigure-metadata.properties"))) {
+        for (java.net.URL url : java.util.Collections.list(
+                getClass().getClassLoader().getResources("META-INF/spring-autoconfigure-metadata.properties"))) {
             java.util.Properties metadata = new java.util.Properties();
             try (java.io.InputStream in = url.openStream()) {
                 metadata.load(in);
             }
             keys.addAll(metadata.stringPropertyNames());
         }
-        assertThat(keys).as("autoconfigure metadata").anyMatch(key -> key.startsWith("com.argusvane.datum.") && key.endsWith(".ConditionalOnClass"));
+        assertThat(keys)
+                .as("autoconfigure metadata")
+                .anyMatch(key -> key.startsWith("com.argusvane.datum.") && key.endsWith(".ConditionalOnClass"));
         for (String name : datum) {
             assertThat(keys).as("metadata lists " + name).contains(name);
         }
@@ -182,12 +229,25 @@ class StarterSmokeTest {
 
     @Test
     void everyAutoConfigurationTheStartersBringIsListedInAnImportsFile() {
-        java.util.List<String> listed = ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()).getCandidates();
-        for (Class<?> expected : new Class<?>[] {DatumWebAutoConfiguration.class, DatumFormsAutoConfiguration.class,
-            DatumFormsWebAutoConfiguration.class, DatumSandboxAutoConfiguration.class, DatumSubmissionsAutoConfiguration.class, DatumUiAutoConfiguration.class,
-            DatumBuilderAutoConfiguration.class, DatumPdfAutoConfiguration.class, DatumTimestampAutoConfiguration.class,
-            DatumWebAuthnAutoConfiguration.class, DatumWebAuthnWebAutoConfiguration.class}) {
-            assertThat(listed).as("AutoConfiguration.imports lists %s", expected.getName()).contains(expected.getName());
+        java.util.List<String> listed = ImportCandidates.load(
+                        AutoConfiguration.class, getClass().getClassLoader())
+                .getCandidates();
+        for (Class<?> expected : new Class<?>[] {
+            DatumWebAutoConfiguration.class,
+            DatumFormsAutoConfiguration.class,
+            DatumFormsWebAutoConfiguration.class,
+            DatumSandboxAutoConfiguration.class,
+            DatumSubmissionsAutoConfiguration.class,
+            DatumUiAutoConfiguration.class,
+            DatumBuilderAutoConfiguration.class,
+            DatumPdfAutoConfiguration.class,
+            DatumTimestampAutoConfiguration.class,
+            DatumWebAuthnAutoConfiguration.class,
+            DatumWebAuthnWebAutoConfiguration.class
+        }) {
+            assertThat(listed)
+                    .as("AutoConfiguration.imports lists %s", expected.getName())
+                    .contains(expected.getName());
         }
     }
 
@@ -201,13 +261,17 @@ class StarterSmokeTest {
         "ui,'datum-spring-boot-starter-submissions,datum-ui-spring'",
         "pdf,'datum-pdf-spring,datum-sandbox-spring,datum-timestamp-spring,datum-spring-boot-starter-submissions'",
         "timestamp,'datum-timestamp-spring'",
-        "webauthn,'datum-webauthn-spring,datum-spring-boot-starter-submissions'"})
+        "webauthn,'datum-webauthn-spring,datum-spring-boot-starter-submissions'"
+    })
     void eachStarterPomNamesWhatItBrings(String starter, String artifacts) throws java.io.IOException {
         java.nio.file.Path pom = java.nio.file.Path.of("..", "datum-spring-boot-starter-" + starter, "pom.xml");
-        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.exists(pom), "the reactor checkout is not beside this module");
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                java.nio.file.Files.exists(pom), "the reactor checkout is not beside this module");
         String text = java.nio.file.Files.readString(pom);
         for (String artifact : artifacts.split(",")) {
-            assertThat(text).as("starter-%s depends on %s", starter, artifact).contains("<artifactId>" + artifact + "</artifactId>");
+            assertThat(text)
+                    .as("starter-%s depends on %s", starter, artifact)
+                    .contains("<artifactId>" + artifact + "</artifactId>");
         }
     }
 
@@ -223,13 +287,17 @@ class StarterSmokeTest {
         "ui,'datum-ui,datum-spring-web,datum-forms-spring'",
         "pdf,'datum-pdf,datum-spring-web,datum-forms-spring,datum-sandbox-spring,datum-submissions-spring'",
         "timestamp,'datum-timestamp,datum-spring-web'",
-        "webauthn,'datum-webauthn,datum-spring-web,datum-forms-spring,datum-submissions-spring'"})
+        "webauthn,'datum-webauthn,datum-spring-web,datum-forms-spring,datum-submissions-spring'"
+    })
     void eachBindingPomNamesItsLibrary(String capability, String artifacts) throws java.io.IOException {
         java.nio.file.Path pom = java.nio.file.Path.of("..", "datum-" + capability + "-spring", "pom.xml");
-        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.exists(pom), "the reactor checkout is not beside this module");
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                java.nio.file.Files.exists(pom), "the reactor checkout is not beside this module");
         String text = java.nio.file.Files.readString(pom);
         for (String artifact : artifacts.split(",")) {
-            assertThat(text).as("datum-%s-spring depends on %s", capability, artifact).contains("<artifactId>" + artifact + "</artifactId>");
+            assertThat(text)
+                    .as("datum-%s-spring depends on %s", capability, artifact)
+                    .contains("<artifactId>" + artifact + "</artifactId>");
         }
     }
 }

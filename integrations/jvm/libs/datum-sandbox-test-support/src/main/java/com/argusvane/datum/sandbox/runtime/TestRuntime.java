@@ -1,19 +1,19 @@
 package com.argusvane.datum.sandbox.runtime;
 
 import com.argusvane.datum.core.canonical.CanonicalJson;
-import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.Frame;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.Program;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
-import com.argusvane.datum.sandbox.wasi.GuestRun;
-import com.argusvane.datum.sandbox.wasi.GuestRuntime;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.protocol.RunScript;
 import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.sandbox.protocol.StrictJson;
+import com.argusvane.datum.sandbox.wasi.Budget;
+import com.argusvane.datum.sandbox.wasi.EngineInfo;
+import com.argusvane.datum.sandbox.wasi.GuestRun;
+import com.argusvane.datum.sandbox.wasi.GuestRuntime;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.wasi.Termination;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -64,6 +64,7 @@ public final class TestRuntime implements GuestRuntime {
     public volatile boolean pdfProbeFails;
     /** The ABI the PDF program's capabilities answer names: an older one is a stale program the gate refuses. */
     public volatile String pdfAbi = "1.0.0";
+
     public volatile boolean smokeWrong;
     public volatile String mode = "jffi";
     /** When set, validation runs (not probes or smokes) end with this termination instead of an answer. */
@@ -78,14 +79,21 @@ public final class TestRuntime implements GuestRuntime {
     @Override
     public EngineInfo engineInfo() {
         boolean bytecode = EngineInfo.BYTECODE.equals(mode);
-        return new EngineInfo(TestRuntime.class.getName(), "test", mode,
-            bytecode ? "QuickJS runs as JVM bytecode in this test runtime." : "A scripted test runtime.");
+        return new EngineInfo(
+                TestRuntime.class.getName(),
+                "test",
+                mode,
+                bytecode ? "QuickJS runs as JVM bytecode in this test runtime." : "A scripted test runtime.");
     }
 
     /** A sandbox service over this runtime, with default limits and host options. */
     public SandboxService service() {
-        return SandboxService.create(ProgramRunner.on(this), Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8)),
-            new RunScript("/* freeze */"), ProgramLimits.defaults(), HostOptions.defaults());
+        return SandboxService.create(
+                ProgramRunner.on(this),
+                Program.of(Program.Kind.SANDBOX, "/* program */".getBytes(StandardCharsets.UTF_8)),
+                new RunScript("/* freeze */"),
+                ProgramLimits.defaults(),
+                HostOptions.defaults());
     }
 
     /** The validation contexts so far (smokes excluded), as the program read them. */
@@ -146,8 +154,9 @@ public final class TestRuntime implements GuestRuntime {
         String text = new String(stdin, StandardCharsets.UTF_8);
         if (Program.Kind.of(run) == Program.Kind.PDF) {
             pdfProbes.incrementAndGet();
-            String answer = pdfProbeFails ? "{\"ok\":false,\"error\":{\"code\":\"abi_mismatch\",\"message\":\"old\"}}"
-                : "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"" + pdfAbi + "\",\"kernelVersion\":\"0.1.0\"}";
+            String answer = pdfProbeFails
+                    ? "{\"ok\":false,\"error\":{\"code\":\"abi_mismatch\",\"message\":\"old\"}}"
+                    : "{\"ok\":true,\"op\":\"capabilities\",\"abi\":\"" + pdfAbi + "\",\"kernelVersion\":\"0.1.0\"}";
             return RunOutput.exited(0, answer.getBytes(StandardCharsets.UTF_8), null);
         }
         String nonce = text.substring(0, 32);
@@ -160,13 +169,15 @@ public final class TestRuntime implements GuestRuntime {
         String answer;
         if ("datum-abi-probe".equals(body.path("definition").path("id").asString(""))) {
             sandboxProbes.incrementAndGet();
-            answer = sandboxProbeFails ? "{\"ok\":false,\"error\":{\"code\":\"abi_mismatch\",\"message\":\"old\"}}"
-                : "{\"ok\":true,\"op\":\"inspect\",\"rules\":[],\"functionsUsed\":[],\"pluginsNeeded\":[],\"paths\":[]}";
+            answer = sandboxProbeFails
+                    ? "{\"ok\":false,\"error\":{\"code\":\"abi_mismatch\",\"message\":\"old\"}}"
+                    : "{\"ok\":true,\"op\":\"inspect\",\"rules\":[],\"functionsUsed\":[],\"pluginsNeeded\":[],\"paths\":[]}";
         } else if ("datum-smoke".equals(body.path("formId").asString(""))) {
             smokes.incrementAndGet();
             answer = smokeWrong ? "{\"errors\":[]}" : "{\"errors\":[{\"componentId\":\"name\",\"code\":\"required\"}]}";
         } else if (body.has("op")) {
-            throw new AssertionError("The test runtime has no answer for op " + body.path("op").asString(""));
+            throw new AssertionError(
+                    "The test runtime has no answer for op " + body.path("op").asString(""));
         } else {
             RuntimeException failure = failValidations;
             if (failure != null) {
@@ -192,7 +203,7 @@ public final class TestRuntime implements GuestRuntime {
             answer = StrictJson.encode(outcome.apply(body));
         }
         String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n" + answer + "\n"
-            + Frame.marker(nonce, "end") + "\n";
+                + Frame.marker(nonce, "end") + "\n";
         return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);
     }
 }

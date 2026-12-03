@@ -19,8 +19,7 @@ final class TsaCertificate {
     static final String TIME_STAMPING = "1.3.6.1.5.5.7.3.8";
 
     /** The extended key usage as written: critical, and its purposes. */
-    record ExtendedKeyUsage(boolean critical, List<String> purposes) {
-    }
+    record ExtendedKeyUsage(boolean critical, List<String> purposes) {}
 
     private final byte[] issuer;
     private final byte[] subject;

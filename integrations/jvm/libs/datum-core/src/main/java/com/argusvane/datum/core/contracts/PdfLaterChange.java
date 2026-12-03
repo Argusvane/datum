@@ -15,11 +15,10 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfLaterChange(
-    String ref,
-    String kind,
-    String detail,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String ref,
+        String kind,
+        String detail,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfLaterChange {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

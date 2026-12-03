@@ -27,13 +27,19 @@ public abstract class BuilderHooksContract {
     @Test
     void theCustomizersRunInOrderAndTheValidatorsWarningRidesInTheAnswer() {
         Http.Reply saved = put("Intake");
-        assertThat(saved.status()).as(new String(saved.body(), StandardCharsets.UTF_8)).isEqualTo(200);
+        assertThat(saved.status())
+                .as(new String(saved.body(), StandardCharsets.UTF_8))
+                .isEqualTo(200);
         assertThat(saved.json().get("warnings").toString()).contains("Remember the owner.");
 
         Http.Reply stored = send("GET", FORM + "/definition?public=false", null);
         assertThat(stored.json().get("metadata").get("order").asString()).isEqualTo("first,second");
-        assertThat(stored.json().get("metadata").get("by").asString()).as("the request's principal").isEqualTo("tester");
-        assertThat(saved.header("ETag")).as("the next If-Match names what was stored").isEqualTo(stored.header("ETag"));
+        assertThat(stored.json().get("metadata").get("by").asString())
+                .as("the request's principal")
+                .isEqualTo("tester");
+        assertThat(saved.header("ETag"))
+                .as("the next If-Match names what was stored")
+                .isEqualTo(stored.header("ETag"));
     }
 
     @Test

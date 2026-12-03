@@ -38,8 +38,7 @@ public class FormEntity {
     @Version
     private long revision;
 
-    protected FormEntity() {
-    }
+    protected FormEntity() {}
 
     public FormEntity(String key) {
         this.key = key;

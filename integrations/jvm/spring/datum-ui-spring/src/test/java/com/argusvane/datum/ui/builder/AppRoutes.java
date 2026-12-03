@@ -1,7 +1,7 @@
 package com.argusvane.datum.ui.builder;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.function.server.RouterFunction;
@@ -25,6 +25,12 @@ public class AppRoutes {
     @Bean
     @ConditionalOnWebApplication(type = Type.REACTIVE)
     RouterFunction<ServerResponse> appDeleteRoute() {
-        return RouterFunctions.route().DELETE("/api/forms/{key}", request -> ServerResponse.noContent().header("X-App", "deleted").build()).build();
+        return RouterFunctions.route()
+                .DELETE(
+                        "/api/forms/{key}",
+                        request -> ServerResponse.noContent()
+                                .header("X-App", "deleted")
+                                .build())
+                .build();
     }
 }

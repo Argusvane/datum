@@ -13,7 +13,8 @@ import java.util.List;
  * @param remote the client address (the flood limits' identifier; the endpoint counts an IPv6 client by its /64)
  * @param declaredLength the Content-Length, or -1 when not declared
  */
-public record TsaRequest(String contentType, String authorization, Collection<String> cookieNames, String remote, long declaredLength) {
+public record TsaRequest(
+        String contentType, String authorization, Collection<String> cookieNames, String remote, long declaredLength) {
 
     public TsaRequest {
         cookieNames = cookieNames == null ? List.of() : List.copyOf(cookieNames);

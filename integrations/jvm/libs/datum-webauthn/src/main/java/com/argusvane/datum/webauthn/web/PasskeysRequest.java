@@ -16,7 +16,8 @@ import java.util.TreeMap;
  * @param principal who is asking, or null when anonymous: the passkey's subject and the Test context's question
  *     (Datum's own work; who may reach the route at all is the application's security)
  */
-public record PasskeysRequest(String contentType, Map<String, List<String>> headers, String remoteAddress, Principal principal) {
+public record PasskeysRequest(
+        String contentType, Map<String, List<String>> headers, String remoteAddress, Principal principal) {
 
     public PasskeysRequest {
         Map<String, List<String>> folded = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);

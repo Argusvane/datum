@@ -68,7 +68,8 @@ public final class TimestampClient implements Timestamper {
 
         @Override
         public String header() {
-            return "Basic " + Base64.getEncoder().encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
+            return "Basic "
+                    + Base64.getEncoder().encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
         }
 
         @Override
@@ -120,16 +121,21 @@ public final class TimestampClient implements Timestamper {
     public TimestampClient(URI url, Duration timeout, Credentials credentials, TsaTransport transport, String policy) {
         this.url = Objects.requireNonNull(url, "url");
         String scheme = url.getScheme() == null ? "" : url.getScheme().toLowerCase(Locale.ROOT);
-        if (!(scheme.equals("http") || scheme.equals("https")) || url.getHost() == null || url.getHost().isEmpty()) {
-            throw new IllegalArgumentException("The timestamp server URL " + url + " is not an http or https URL with a host.");
+        if (!(scheme.equals("http") || scheme.equals("https"))
+                || url.getHost() == null
+                || url.getHost().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "The timestamp server URL " + url + " is not an http or https URL with a host.");
         }
-        Duration chosen = timeout == null || timeout.isZero() || timeout.isNegative() ? Duration.ofSeconds(10) : timeout;
+        Duration chosen =
+                timeout == null || timeout.isZero() || timeout.isNegative() ? Duration.ofSeconds(10) : timeout;
         this.timeout = chosen.compareTo(Duration.ofSeconds(1)) < 0 ? Duration.ofSeconds(1) : chosen;
         this.credentials = credentials;
         this.transport = Objects.requireNonNull(transport, "transport");
         String asked = policy == null || policy.isBlank() ? null : policy.strip();
         if (asked != null && !Der.validOid(asked)) {
-            throw new IllegalArgumentException("The requested timestamp policy " + asked + " is not an object identifier.");
+            throw new IllegalArgumentException(
+                    "The requested timestamp policy " + asked + " is not an object identifier.");
         }
         this.policy = asked;
     }
@@ -154,8 +160,10 @@ public final class TimestampClient implements Timestamper {
     public byte[] stamp(byte[] data, String channel) {
         byte[] reply = request(TimestampQuery.forData(data, TimestampQuery.SHA256, true, null, policy));
         if (policy != null) {
-            // RFC 3161 2.4.2: a server asked for a reqPolicy issues under it or rejects the request. One that grants under
-            // its own default instead would put a token under a policy nobody asked for into the seal, so it is no token.
+            // RFC 3161 2.4.2: a server asked for a reqPolicy issues under it or rejects the request. One that grants
+            // under
+            // its own default instead would put a token under a policy nobody asked for into the seal, so it is no
+            // token.
             // The token is read here only when a policy was asked: otherwise what it holds is checked by
             // whoever reads it, as before.
             String issued;
@@ -165,9 +173,16 @@ public final class TimestampClient implements Timestamper {
                 issued = null;
             }
             if (!policy.equals(issued)) {
-                throw new TimestampClientException(200, String.format("No timestamp from %s: %s.", url, issued == null
-                    ? "it granted a timestamp whose policy cannot be read, and the policy " + policy + " was asked for"
-                    : "it granted a timestamp under the policy " + issued + ", not the policy " + policy + " asked for"));
+                throw new TimestampClientException(
+                        200,
+                        String.format(
+                                "No timestamp from %s: %s.",
+                                url,
+                                issued == null
+                                        ? "it granted a timestamp whose policy cannot be read, and the policy " + policy
+                                                + " was asked for"
+                                        : "it granted a timestamp under the policy " + issued + ", not the policy "
+                                                + policy + " asked for"));
             }
         }
         return reply;
@@ -203,7 +218,8 @@ public final class TimestampClient implements Timestamper {
             status = e.status();
             problem = e.getMessage() == null ? "the request failed" : e.getMessage();
         }
-        throw new TimestampClientException(status, String.format("No timestamp from %s: %s.", url, problem.replaceAll("\\.+$", "")));
+        throw new TimestampClientException(
+                status, String.format("No timestamp from %s: %s.", url, problem.replaceAll("\\.+$", "")));
     }
 
     /** The longest statusString carried into a message: the server's words, for a log. */
@@ -229,15 +245,16 @@ public final class TimestampClient implements Timestamper {
         }
         List<String> parts = new ArrayList<>();
         int code = info.getStatus().intValue();
-        parts.add(switch (code) {
-            case 0 -> "granted";
-            case 1 -> "grantedWithMods";
-            case 2 -> "rejection";
-            case 3 -> "waiting";
-            case 4 -> "revocationWarning";
-            case 5 -> "revocationNotification";
-            default -> "status " + info.getStatus();
-        });
+        parts.add(
+                switch (code) {
+                    case 0 -> "granted";
+                    case 1 -> "grantedWithMods";
+                    case 2 -> "rejection";
+                    case 3 -> "waiting";
+                    case 4 -> "revocationWarning";
+                    case 5 -> "revocationNotification";
+                    default -> "status " + info.getStatus();
+                });
         ASN1BitString failInfo = info.getFailInfo();
         if (failInfo != null) {
             byte[] bits = failInfo.getBytes();

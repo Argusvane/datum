@@ -15,9 +15,7 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfCapabilitiesRequest(
-    String abi,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) implements PdfRequest {
+        String abi, @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) implements PdfRequest {
 
     public PdfCapabilitiesRequest {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

@@ -22,7 +22,8 @@ public class BuilderHookBeans {
     @Bean
     @Order(2)
     BuilderSaveCustomizer stampsSecond() {
-        return draft -> metadata(draft.definition()).put("order", metadata(draft.definition()).path("order").asString("") + ",second");
+        return draft -> metadata(draft.definition())
+                .put("order", metadata(draft.definition()).path("order").asString("") + ",second");
     }
 
     @Bean
@@ -31,19 +32,24 @@ public class BuilderHookBeans {
         return draft -> {
             String title = draft.definition().path("title").asString("");
             if (title.equals("refuse")) {
-                throw HookRefusedException.invalid(java.util.List.of(HookProblem.at("title", "naming.title", "Titles start with ACME.")));
+                throw HookRefusedException.invalid(
+                        java.util.List.of(HookProblem.at("title", "naming.title", "Titles start with ACME.")));
             }
             if (title.equals("fail")) {
                 throw new IllegalStateException("the naming service is down");
             }
-            metadata(draft.definition()).put("order", "first").put("by", draft.principal() == null ? "" : draft.principal().getName());
+            metadata(draft.definition())
+                    .put("order", "first")
+                    .put(
+                            "by",
+                            draft.principal() == null ? "" : draft.principal().getName());
         };
     }
 
     @Bean
     BuilderSaveValidator vetoes() {
         return candidate -> candidate.definition().path("title").asString("").equals("veto")
-            ? HookFindings.errors(HookProblem.at("name", "policy.label", "Every field needs a label."))
-            : HookFindings.warnings(HookProblem.of("policy.note", "Remember the owner."));
+                ? HookFindings.errors(HookProblem.at("name", "policy.label", "Every field needs a label."))
+                : HookFindings.warnings(HookProblem.of("policy.note", "Remember the owner."));
     }
 }

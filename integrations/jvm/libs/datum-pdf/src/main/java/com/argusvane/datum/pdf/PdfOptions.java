@@ -26,10 +26,20 @@ import tools.jackson.databind.node.ObjectNode;
  *     the same its answers were judged under (the PDF routes ask the {@code HostContextProvider}), never the browser's;
  *     null for none. A request customizer may still adjust it ({@link PdfRequestDraft#hostContext})
  */
-public record PdfOptions(PdfFonts.Pack fonts, Boolean compact, Boolean tagged, JsonNode pdfa, String formKey,
-                         JsonNode translations, ObjectNode optionSnapshot, String documentId, Instant createdAt, ObjectNode hostContext) {
+public record PdfOptions(
+        PdfFonts.Pack fonts,
+        Boolean compact,
+        Boolean tagged,
+        JsonNode pdfa,
+        String formKey,
+        JsonNode translations,
+        ObjectNode optionSnapshot,
+        String documentId,
+        Instant createdAt,
+        ObjectNode hostContext) {
 
-    private static final PdfOptions DEFAULTS = new PdfOptions(null, null, null, null, null, null, null, null, null, null);
+    private static final PdfOptions DEFAULTS =
+            new PdfOptions(null, null, null, null, null, null, null, null, null, null);
 
     /** Nothing set. */
     public static PdfOptions defaults() {
@@ -42,33 +52,57 @@ public record PdfOptions(PdfFonts.Pack fonts, Boolean compact, Boolean tagged, J
     }
 
     public PdfOptions withFonts(PdfFonts.Pack pack) {
-        return new PdfOptions(pack, compact, tagged, pdfa, formKey, translations, optionSnapshot, documentId, createdAt, hostContext);
+        return new PdfOptions(
+                pack, compact, tagged, pdfa, formKey, translations, optionSnapshot, documentId, createdAt, hostContext);
     }
 
     public PdfOptions withRenderOptions(Boolean compact, Boolean tagged, JsonNode pdfa) {
-        return new PdfOptions(fonts, compact, tagged, pdfa, formKey, translations, optionSnapshot, documentId, createdAt, hostContext);
+        return new PdfOptions(
+                fonts,
+                compact,
+                tagged,
+                pdfa,
+                formKey,
+                translations,
+                optionSnapshot,
+                documentId,
+                createdAt,
+                hostContext);
     }
 
     public PdfOptions withFormKey(String key) {
-        return new PdfOptions(fonts, compact, tagged, pdfa, key, translations, optionSnapshot, documentId, createdAt, hostContext);
+        return new PdfOptions(
+                fonts, compact, tagged, pdfa, key, translations, optionSnapshot, documentId, createdAt, hostContext);
     }
 
     public PdfOptions withTranslations(JsonNode catalog) {
-        return new PdfOptions(fonts, compact, tagged, pdfa, formKey, catalog, optionSnapshot, documentId, createdAt, hostContext);
+        return new PdfOptions(
+                fonts, compact, tagged, pdfa, formKey, catalog, optionSnapshot, documentId, createdAt, hostContext);
     }
 
     public PdfOptions withOptionSnapshot(ObjectNode snapshot) {
-        return new PdfOptions(fonts, compact, tagged, pdfa, formKey, translations, snapshot, documentId, createdAt, hostContext);
+        return new PdfOptions(
+                fonts, compact, tagged, pdfa, formKey, translations, snapshot, documentId, createdAt, hostContext);
     }
 
     public PdfOptions withDocument(String id, Instant created) {
-        return new PdfOptions(fonts, compact, tagged, pdfa, formKey, translations, optionSnapshot, id, created, hostContext);
+        return new PdfOptions(
+                fonts, compact, tagged, pdfa, formKey, translations, optionSnapshot, id, created, hostContext);
     }
 
     /** The same options with this host context (null: none). */
     public PdfOptions withHostContext(ObjectNode context) {
-        return new PdfOptions(fonts, compact, tagged, pdfa, formKey, translations, optionSnapshot, documentId, createdAt,
-            context == null ? null : context.deepCopy());
+        return new PdfOptions(
+                fonts,
+                compact,
+                tagged,
+                pdfa,
+                formKey,
+                translations,
+                optionSnapshot,
+                documentId,
+                createdAt,
+                context == null ? null : context.deepCopy());
     }
 
     /** Whether any render option is set (the request then carries {@code options}). */

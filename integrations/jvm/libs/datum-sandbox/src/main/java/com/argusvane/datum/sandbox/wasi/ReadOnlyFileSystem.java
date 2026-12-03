@@ -57,9 +57,13 @@ import org.jspecify.annotations.Nullable;
  */
 final class ReadOnlyFileSystem extends FileSystem {
 
-    private static final Set<OpenOption> WRITING = Set.of(StandardOpenOption.WRITE, StandardOpenOption.APPEND,
-        StandardOpenOption.CREATE, StandardOpenOption.CREATE_NEW, StandardOpenOption.TRUNCATE_EXISTING,
-        StandardOpenOption.DELETE_ON_CLOSE);
+    private static final Set<OpenOption> WRITING = Set.of(
+            StandardOpenOption.WRITE,
+            StandardOpenOption.APPEND,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.CREATE_NEW,
+            StandardOpenOption.TRUNCATE_EXISTING,
+            StandardOpenOption.DELETE_ON_CLOSE);
 
     private final FileSystem delegate;
     private final Provider provider;
@@ -74,7 +78,8 @@ final class ReadOnlyFileSystem extends FileSystem {
         return new ReadOnlyFileSystem(delegate);
     }
 
-    @Nullable Path wrap(@Nullable Path path) {
+    @Nullable
+    Path wrap(@Nullable Path path) {
         return path == null ? null : new ReadOnlyPath(this, path);
     }
 
@@ -309,13 +314,14 @@ final class ReadOnlyFileSystem extends FileSystem {
         }
 
         @Override
-        public SeekableByteChannel newByteChannel(Path path, Set<? extends OpenOption> options, FileAttribute<?>... attrs)
-            throws IOException {
+        public SeekableByteChannel newByteChannel(
+                Path path, Set<? extends OpenOption> options, FileAttribute<?>... attrs) throws IOException {
             return newFileChannel(path, options, attrs);
         }
 
         @Override
-        public FileChannel newFileChannel(Path path, Set<? extends OpenOption> options, FileAttribute<?>... attrs) throws IOException {
+        public FileChannel newFileChannel(Path path, Set<? extends OpenOption> options, FileAttribute<?>... attrs)
+                throws IOException {
             Path own = fs.unwrap(path);
             for (OpenOption option : options) {
                 if (WRITING.contains(option)) {
@@ -326,8 +332,10 @@ final class ReadOnlyFileSystem extends FileSystem {
         }
 
         @Override
-        public DirectoryStream<Path> newDirectoryStream(Path dir, DirectoryStream.Filter<? super Path> filter) throws IOException {
-            DirectoryStream<Path> entries = delegate.newDirectoryStream(fs.unwrap(dir), entry -> filter.accept(fs.wrap(entry)));
+        public DirectoryStream<Path> newDirectoryStream(Path dir, DirectoryStream.Filter<? super Path> filter)
+                throws IOException {
+            DirectoryStream<Path> entries =
+                    delegate.newDirectoryStream(fs.unwrap(dir), entry -> filter.accept(fs.wrap(entry)));
             return new DirectoryStream<>() {
                 @Override
                 public Iterator<Path> iterator() {
@@ -422,7 +430,8 @@ final class ReadOnlyFileSystem extends FileSystem {
 
         @Override
         @SuppressWarnings("unchecked")
-        public <V extends FileAttributeView> @Nullable V getFileAttributeView(Path path, Class<V> type, LinkOption... options) {
+        public <V extends FileAttributeView> @Nullable V getFileAttributeView(
+                Path path, Class<V> type, LinkOption... options) {
             Path own = fs.unwrap(path);
             if (type != BasicFileAttributeView.class) {
                 // Only the basic view is offered, read-only; Endive asks for no other.
@@ -444,19 +453,22 @@ final class ReadOnlyFileSystem extends FileSystem {
                 }
 
                 @Override
-                public void setTimes(FileTime lastModifiedTime, FileTime lastAccessTime, FileTime createTime) throws IOException {
+                public void setTimes(FileTime lastModifiedTime, FileTime lastAccessTime, FileTime createTime)
+                        throws IOException {
                     throw denied(path);
                 }
             };
         }
 
         @Override
-        public <A extends BasicFileAttributes> A readAttributes(Path path, Class<A> type, LinkOption... options) throws IOException {
+        public <A extends BasicFileAttributes> A readAttributes(Path path, Class<A> type, LinkOption... options)
+                throws IOException {
             return delegate.readAttributes(fs.unwrap(path), type, options);
         }
 
         @Override
-        public Map<String, Object> readAttributes(Path path, String attributes, LinkOption... options) throws IOException {
+        public Map<String, Object> readAttributes(Path path, String attributes, LinkOption... options)
+                throws IOException {
             return delegate.readAttributes(fs.unwrap(path), attributes, options);
         }
 

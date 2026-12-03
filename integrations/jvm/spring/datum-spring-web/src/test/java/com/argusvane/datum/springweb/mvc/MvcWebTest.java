@@ -13,11 +13,14 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-@SpringBootTest(classes = MvcTestApp.class, properties = {
-    "datum.web.assets.enabled=true",
-    "datum.web.api.max-body-size=1KB",
-    "datum.web.assets.omit-features=journeys",
-    "spring.main.web-application-type=servlet"})
+@SpringBootTest(
+        classes = MvcTestApp.class,
+        properties = {
+            "datum.web.assets.enabled=true",
+            "datum.web.api.max-body-size=1KB",
+            "datum.web.assets.omit-features=journeys",
+            "spring.main.web-application-type=servlet"
+        })
 @AutoConfigureMockMvc
 class MvcWebTest extends AbstractWebContract {
 
@@ -27,7 +30,9 @@ class MvcWebTest extends AbstractWebContract {
     @Override
     protected Reply get(String path) {
         try {
-            return reply(mvc.perform(MockMvcRequestBuilders.get(URI.create(path))).andReturn().getResponse());
+            return reply(mvc.perform(MockMvcRequestBuilders.get(URI.create(path)))
+                    .andReturn()
+                    .getResponse());
         } catch (Exception e) {
             throw new AssertionError(e);
         }
@@ -36,7 +41,11 @@ class MvcWebTest extends AbstractWebContract {
     @Override
     protected Reply post(String path, String contentType, byte[] body) {
         try {
-            return reply(mvc.perform(MockMvcRequestBuilders.post(URI.create(path)).contentType(contentType).content(body)).andReturn().getResponse());
+            return reply(mvc.perform(MockMvcRequestBuilders.post(URI.create(path))
+                            .contentType(contentType)
+                            .content(body))
+                    .andReturn()
+                    .getResponse());
         } catch (Exception e) {
             throw new AssertionError(e);
         }

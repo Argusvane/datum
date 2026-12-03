@@ -15,16 +15,15 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record FormulaProblem(
-    String where,
-    String code,
-    String severity,
-    String message,
-    JsonNode params,
-    Integer start,
-    Integer end,
-    String text,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        String where,
+        String code,
+        String severity,
+        String message,
+        JsonNode params,
+        Integer start,
+        Integer end,
+        String text,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public FormulaProblem {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

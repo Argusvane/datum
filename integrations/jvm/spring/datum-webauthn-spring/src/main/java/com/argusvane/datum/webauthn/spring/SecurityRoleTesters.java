@@ -45,8 +45,9 @@ public final class SecurityRoleTesters implements Predicate<Principal> {
 
     @Override
     public boolean test(Principal principal) {
-        if (!(principal instanceof Authentication authentication) || authentication instanceof AnonymousAuthenticationToken
-            || !authentication.isAuthenticated()) {
+        if (!(principal instanceof Authentication authentication)
+                || authentication instanceof AnonymousAuthenticationToken
+                || !authentication.isAuthenticated()) {
             return false;
         }
         for (GrantedAuthority authority : authentication.getAuthorities()) {

@@ -61,7 +61,8 @@ public class DatumConfigurationException extends IllegalArgumentException {
         if (action != null) {
             return action;
         }
-        return property == null ? "Correct the configuration named above, then start again."
-            : "Correct " + property + " in your configuration, then start again.";
+        return property == null
+                ? "Correct the configuration named above, then start again."
+                : "Correct " + property + " in your configuration, then start again.";
     }
 }

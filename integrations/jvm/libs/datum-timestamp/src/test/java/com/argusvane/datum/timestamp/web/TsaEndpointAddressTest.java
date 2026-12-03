@@ -40,14 +40,16 @@ class TsaEndpointAddressTest {
     }
 
     private static int status(TsaEndpoint endpoint, String authorization, String address) {
-        TsaEndpoint.Admission admission = endpoint.admit(new TsaRequest("application/timestamp-query", authorization, List.of(), address, 10));
+        TsaEndpoint.Admission admission =
+                endpoint.admit(new TsaRequest("application/timestamp-query", authorization, List.of(), address, 10));
         return admission.admitted() ? 200 : admission.refusal().status();
     }
 
     @Test
     void theFloodRuleHoldsAcrossTheAddressesOfOne64AndAMappedAddressIsItsIpv4() {
         Counting flood = new Counting();
-        TsaEndpoint endpoint = endpoint(TsaSettings.defaults().withAccess(TsaSettings.Access.OPEN).withFloodLimit(2), flood);
+        TsaEndpoint endpoint = endpoint(
+                TsaSettings.defaults().withAccess(TsaSettings.Access.OPEN).withFloodLimit(2), flood);
         assertThat(status(endpoint, null, "2001:db8:1:2::1")).isEqualTo(200);
         assertThat(status(endpoint, null, "2001:db8:1:2::2")).isEqualTo(200);
         assertThat(status(endpoint, null, "2001:db8:1:2::3")).isEqualTo(429);
@@ -55,17 +57,20 @@ class TsaEndpointAddressTest {
         assertThat(status(endpoint, null, "198.51.100.9")).isEqualTo(200);
         assertThat(status(endpoint, null, "::ffff:198.51.100.9")).isEqualTo(200);
         assertThat(status(endpoint, null, "198.51.100.9")).isEqualTo(429);
-        assertThat(flood.identifiers).contains("2001:db8:1:2::/64", "2001:db8:1:3::/64", "198.51.100.9")
-            .doesNotContain("2001:db8:1:2::1", "::ffff:198.51.100.9");
+        assertThat(flood.identifiers)
+                .contains("2001:db8:1:2::/64", "2001:db8:1:3::/64", "198.51.100.9")
+                .doesNotContain("2001:db8:1:2::1", "::ffff:198.51.100.9");
     }
 
     @Test
     void theWrongKeyLockoutHoldsAcrossTheAddressesOfOne64() {
-        TsaEndpoint endpoint = endpoint(TsaSettings.defaults().withAccess(TsaSettings.Access.CLIENTS).withFailedKeysPerHour(2), new Counting());
+        TsaEndpoint endpoint = endpoint(
+                TsaSettings.defaults().withAccess(TsaSettings.Access.CLIENTS).withFailedKeysPerHour(2), new Counting());
         assertThat(List.of(
-            status(endpoint, "Bearer dtsa_wrong0", "2001:db8:1:2::1"),
-            status(endpoint, "Bearer dtsa_wrong1", "2001:db8:1:2::2"),
-            status(endpoint, "Bearer dtsa_wrong2", "2001:db8:1:2::3"))).containsExactly(401, 401, 429);
+                        status(endpoint, "Bearer dtsa_wrong0", "2001:db8:1:2::1"),
+                        status(endpoint, "Bearer dtsa_wrong1", "2001:db8:1:2::2"),
+                        status(endpoint, "Bearer dtsa_wrong2", "2001:db8:1:2::3")))
+                .containsExactly(401, 401, 429);
         assertThat(status(endpoint, "Bearer dtsa_wrong3", "2001:db8:1:3::1")).isEqualTo(401);
     }
 
@@ -74,6 +79,13 @@ class TsaEndpointAddressTest {
         Clock clock = Clock.systemUTC();
         TimestampAuthority authority = new TimestampAuthority(keys, null, null, clock, new InMemoryTsaLog(clock));
         // No key is known, so every key presented is a wrong one.
-        return new TsaEndpoint(authority, key -> Optional.empty(), flood, new TsaCertificates(keys, List.of()), settings, event -> { }, Set.of());
+        return new TsaEndpoint(
+                authority,
+                key -> Optional.empty(),
+                flood,
+                new TsaCertificates(keys, List.of()),
+                settings,
+                event -> {},
+                Set.of());
     }
 }

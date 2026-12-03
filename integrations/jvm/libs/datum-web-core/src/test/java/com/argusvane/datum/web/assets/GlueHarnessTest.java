@@ -21,7 +21,9 @@ class GlueHarnessTest {
 
     private static int nodeMajor() {
         try {
-            Process process = new ProcessBuilder("node", "--version").redirectErrorStream(true).start();
+            Process process = new ProcessBuilder("node", "--version")
+                    .redirectErrorStream(true)
+                    .start();
             String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
             if (!process.waitFor(10, TimeUnit.SECONDS) || process.exitValue() != 0 || !out.startsWith("v")) {
                 return 0;
@@ -39,12 +41,18 @@ class GlueHarnessTest {
     void theGlueHarnessPasses() throws Exception {
         int node = nodeMajor();
         // CI must not go green with the glue cases unrun: where the CI variable is set, a missing node fails.
-        if (System.getenv("CI") != null && !System.getenv("CI").isBlank() && !"false".equalsIgnoreCase(System.getenv("CI"))) {
-            assertThat(node).as("CI needs node 20+ on the PATH to run the page glue harness").isGreaterThanOrEqualTo(20);
+        if (System.getenv("CI") != null
+                && !System.getenv("CI").isBlank()
+                && !"false".equalsIgnoreCase(System.getenv("CI"))) {
+            assertThat(node)
+                    .as("CI needs node 20+ on the PATH to run the page glue harness")
+                    .isGreaterThanOrEqualTo(20);
         }
         assumeTrue(node >= 20, "No node 20+ on the PATH: the page glue harness is skipped.");
         assumeTrue(Files.exists(HARNESS), "Run from libs/datum-web-core: " + HARNESS + " was not found.");
-        Process process = new ProcessBuilder("node", "--test", HARNESS.toString()).redirectErrorStream(true).start();
+        Process process = new ProcessBuilder("node", "--test", HARNESS.toString())
+                .redirectErrorStream(true)
+                .start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertThat(process.waitFor(120, TimeUnit.SECONDS)).as("node finished").isTrue();
         assertThat(process.exitValue()).as(output).isZero();

@@ -13,20 +13,26 @@ import org.springframework.context.annotation.Configuration;
 /** {@code datum.jdbc.initialize-schema} reaches the one initializer the stores ask. */
 class DatumJdbcAutoConfigurationTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumJdbcAutoConfiguration.class));
+    private final ApplicationContextRunner runner =
+            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DatumJdbcAutoConfiguration.class));
 
     @Test
     void theDefaultIsEmbedded() {
-        runner.run(context -> assertThat(context.getBean(JdbcSchemaInitializer.class).mode()).isEqualTo(DatabaseInitializationMode.EMBEDDED));
+        runner.run(context -> assertThat(
+                        context.getBean(JdbcSchemaInitializer.class).mode())
+                .isEqualTo(DatabaseInitializationMode.EMBEDDED));
     }
 
     @Test
     void theModeBindsRelaxed() {
         runner.withPropertyValues("datum.jdbc.initialize-schema=never")
-            .run(context -> assertThat(context.getBean(JdbcSchemaInitializer.class).mode()).isEqualTo(DatabaseInitializationMode.NEVER));
+                .run(context -> assertThat(
+                                context.getBean(JdbcSchemaInitializer.class).mode())
+                        .isEqualTo(DatabaseInitializationMode.NEVER));
         runner.withPropertyValues("datum.jdbc.initialize-schema=ALWAYS")
-            .run(context -> assertThat(context.getBean(JdbcSchemaInitializer.class).mode()).isEqualTo(DatabaseInitializationMode.ALWAYS));
+                .run(context -> assertThat(
+                                context.getBean(JdbcSchemaInitializer.class).mode())
+                        .isEqualTo(DatabaseInitializationMode.ALWAYS));
     }
 
     @Test
@@ -39,13 +45,16 @@ class DatumJdbcAutoConfigurationTest {
 
     @Test
     void theSwitchTurnsItOff() {
-        runner.withPropertyValues("datum.enabled=false").run(context -> assertThat(context).doesNotHaveBean(JdbcSchemaInitializer.class));
+        runner.withPropertyValues("datum.enabled=false")
+                .run(context -> assertThat(context).doesNotHaveBean(JdbcSchemaInitializer.class));
     }
 
     @Test
     void anApplicationsOwnInitializerReplacesIt() {
         runner.withUserConfiguration(Own.class)
-            .run(context -> assertThat(context.getBean(JdbcSchemaInitializer.class).mode()).isEqualTo(DatabaseInitializationMode.ALWAYS));
+                .run(context -> assertThat(
+                                context.getBean(JdbcSchemaInitializer.class).mode())
+                        .isEqualTo(DatabaseInitializationMode.ALWAYS));
     }
 
     @Configuration(proxyBeanMethods = false)

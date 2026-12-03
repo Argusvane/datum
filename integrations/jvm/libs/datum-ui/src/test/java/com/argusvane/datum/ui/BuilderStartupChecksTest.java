@@ -19,13 +19,17 @@ class BuilderStartupChecksTest {
     void theNoticeFollowsTheSwitchAndNamesTheApplicationsSecurity() {
         assertThat(BuilderStartupChecks.notice(new UiSettings(false, 1024))).isEmpty();
         assertThat(BuilderStartupChecks.notice(new UiSettings(true, 1024)).orElseThrow())
-            .contains("The Datum builder is enabled").contains("the application's security").doesNotContain("policy");
+                .contains("The Datum builder is enabled")
+                .contains("the application's security")
+                .doesNotContain("policy");
     }
 
     @Test
     void theCheckWritesUnderDatumUiAndOnlyWithTheBuilderOn() {
-        assertThat(BuilderStartupChecks.check(new UiSettings(false, 1024)).check()).isEmpty();
-        List<DatumStartupCheck.Notice> on = BuilderStartupChecks.check(new UiSettings(true, 1024)).check();
+        assertThat(BuilderStartupChecks.check(new UiSettings(false, 1024)).check())
+                .isEmpty();
+        List<DatumStartupCheck.Notice> on =
+                BuilderStartupChecks.check(new UiSettings(true, 1024)).check();
         assertThat(on).extracting(DatumStartupCheck.Notice::level).containsExactly(Level.INFO);
         assertThat(on).extracting(DatumStartupCheck.Notice::logger).containsOnly("datum.ui");
     }

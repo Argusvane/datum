@@ -40,8 +40,7 @@ public final class SelfSignedTsaCertificate {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private SelfSignedTsaCertificate() {
-    }
+    private SelfSignedTsaCertificate() {}
 
     /** A certificate valid for a year from now. */
     public static TsaKey create(String commonName) {
@@ -62,21 +61,31 @@ public final class SelfSignedTsaCertificate {
             generator.initialize(new ECGenParameterSpec("secp256r1"), RANDOM);
             KeyPair pair = generator.generateKeyPair();
             String cn = commonName.codePointCount(0, commonName.length()) > 64
-                ? commonName.substring(0, commonName.offsetByCodePoints(0, 64))
-                : commonName;
-            var subject = new X500NameBuilder(BCStyle.INSTANCE).addRDN(BCStyle.CN, cn).build();
+                    ? commonName.substring(0, commonName.offsetByCodePoints(0, 64))
+                    : commonName;
+            var subject =
+                    new X500NameBuilder(BCStyle.INSTANCE).addRDN(BCStyle.CN, cn).build();
             Instant now = Instant.ofEpochSecond(clock.instant().getEpochSecond());
             BigInteger serial = BigInteger.valueOf(1 + (RANDOM.nextLong() & Long.MAX_VALUE) % (Long.MAX_VALUE - 1));
             JcaX509ExtensionUtils extensions = new JcaX509ExtensionUtils();
-            JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(subject, serial, Date.from(now),
-                Date.from(now.plus(Duration.ofDays(days))), subject, pair.getPublic());
+            JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                    subject,
+                    serial,
+                    Date.from(now),
+                    Date.from(now.plus(Duration.ofDays(days))),
+                    subject,
+                    pair.getPublic());
             builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
-            builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature | KeyUsage.nonRepudiation));
-            builder.addExtension(Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
-            builder.addExtension(Extension.subjectKeyIdentifier, false, extensions.createSubjectKeyIdentifier(pair.getPublic()));
-            X509CertificateHolder holder = builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(pair.getPrivate()));
+            builder.addExtension(
+                    Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature | KeyUsage.nonRepudiation));
+            builder.addExtension(
+                    Extension.extendedKeyUsage, true, new ExtendedKeyUsage(KeyPurposeId.id_kp_timeStamping));
+            builder.addExtension(
+                    Extension.subjectKeyIdentifier, false, extensions.createSubjectKeyIdentifier(pair.getPublic()));
+            X509CertificateHolder holder =
+                    builder.build(new JcaContentSignerBuilder("SHA256withECDSA").build(pair.getPrivate()));
             X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
-                .generateCertificate(new ByteArrayInputStream(holder.getEncoded()));
+                    .generateCertificate(new ByteArrayInputStream(holder.getEncoded()));
             return new TsaKey(pair.getPrivate(), List.of(certificate));
         } catch (GeneralSecurityException | OperatorCreationException | java.io.IOException e) {
             throw new TsaKeyException("A self-signed timestamp certificate could not be made: " + e.getMessage(), e);

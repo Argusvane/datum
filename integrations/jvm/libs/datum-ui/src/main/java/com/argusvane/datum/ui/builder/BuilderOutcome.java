@@ -19,9 +19,19 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Not an outcome: what the repository, the catalog store or the snapshot store throws on its own beyond the cases named
  * here, and an {@link Error}; they reach the caller unchanged, as they reached the error mapper before.
  */
-public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutcome.CatalogSaved, BuilderOutcome.Outdated,
-    BuilderOutcome.CatalogOutdated, BuilderOutcome.Refused, BuilderOutcome.ReadOnly, BuilderOutcome.Exists, BuilderOutcome.NotFound,
-    BuilderOutcome.Malformed, BuilderOutcome.TooLarge, BuilderOutcome.Unavailable, BuilderOutcome.Declined {
+public sealed interface BuilderOutcome
+        permits BuilderOutcome.Saved,
+                BuilderOutcome.CatalogSaved,
+                BuilderOutcome.Outdated,
+                BuilderOutcome.CatalogOutdated,
+                BuilderOutcome.Refused,
+                BuilderOutcome.ReadOnly,
+                BuilderOutcome.Exists,
+                BuilderOutcome.NotFound,
+                BuilderOutcome.Malformed,
+                BuilderOutcome.TooLarge,
+                BuilderOutcome.Unavailable,
+                BuilderOutcome.Declined {
 
     /**
      * The definition is stored, its snapshot recorded and {@code FormDefinitionSavedEvent} published (or a warning says why
@@ -39,8 +49,17 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      * @param created whether this was a create
      * @param savedAt when, to the second
      */
-    record Saved(String key, String sha256, String version, Set<String> removedLocales, ObjectNode catalog,
-                 List<String> warnings, List<DefinitionProblem> kernelWarnings, boolean created, Instant savedAt) implements BuilderOutcome {
+    record Saved(
+            String key,
+            String sha256,
+            String version,
+            Set<String> removedLocales,
+            ObjectNode catalog,
+            List<String> warnings,
+            List<DefinitionProblem> kernelWarnings,
+            boolean created,
+            Instant savedAt)
+            implements BuilderOutcome {
 
         public Saved {
             Objects.requireNonNull(key, "key");
@@ -73,16 +92,14 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      * @param currentSha256 the current definition's hash
      * @param currentVersion its version, or null when it is not known (a create that raced another)
      */
-    record Outdated(String currentSha256, String currentVersion) implements BuilderOutcome {
-    }
+    record Outdated(String currentSha256, String currentVersion) implements BuilderOutcome {}
 
     /**
      * The catalog changed since the write's caller read it.
      *
      * @param currentEtag the current catalog's etag
      */
-    record CatalogOutdated(String currentEtag) implements BuilderOutcome {
-    }
+    record CatalogOutdated(String currentEtag) implements BuilderOutcome {}
 
     /**
      * Refused for its content; nothing is stored.
@@ -105,8 +122,7 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      *
      * @param cause what it threw
      */
-    record ReadOnly(FormStoreReadOnlyException cause) implements BuilderOutcome {
-    }
+    record ReadOnly(FormStoreReadOnlyException cause) implements BuilderOutcome {}
 
     /**
      * A create names a form that exists already.
@@ -114,16 +130,14 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      * @param key the form
      * @param currentSha256 the existing definition's hash
      */
-    record Exists(String key, String currentSha256) implements BuilderOutcome {
-    }
+    record Exists(String key, String currentSha256) implements BuilderOutcome {}
 
     /**
      * No form has the key (a save or a catalog write), or no form could have it.
      *
      * @param key the key as named
      */
-    record NotFound(String key) implements BuilderOutcome {
-    }
+    record NotFound(String key) implements BuilderOutcome {}
 
     /**
      * Not a value this write takes: not strict JSON (an unpaired surrogate), a catalog nested too deep, language changes
@@ -131,8 +145,7 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      *
      * @param reason the host's words
      */
-    record Malformed(String reason) implements BuilderOutcome {
-    }
+    record Malformed(String reason) implements BuilderOutcome {}
 
     /**
      * The definition or the catalog takes more than the service's cap ({@code datum.builder.max-definition-size}) as JSON
@@ -140,8 +153,7 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      *
      * @param maxBytes the cap, in bytes
      */
-    record TooLarge(long maxBytes) implements BuilderOutcome {
-    }
+    record TooLarge(long maxBytes) implements BuilderOutcome {}
 
     /**
      * The kernel could not check the definition, so it was not saved (fail closed).
@@ -150,8 +162,7 @@ public sealed interface BuilderOutcome permits BuilderOutcome.Saved, BuilderOutc
      * @param reason the sentence for the author
      * @param cause what failed
      */
-    record Unavailable(String code, String reason, Throwable cause) implements BuilderOutcome {
-    }
+    record Unavailable(String code, String reason, Throwable cause) implements BuilderOutcome {}
 
     /**
      * An application's hook refused the write: a {@link BuilderSaveCustomizer} before the kernel's check, or

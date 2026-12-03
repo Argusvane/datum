@@ -12,5 +12,4 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 @Target(ElementType.TYPE)
 @SpringBootTest(classes = PasskeysMvcTestApp.class, properties = "spring.main.web-application-type=servlet")
 @AutoConfigureMockMvc
-@interface MvcApp {
-}
+@interface MvcApp {}

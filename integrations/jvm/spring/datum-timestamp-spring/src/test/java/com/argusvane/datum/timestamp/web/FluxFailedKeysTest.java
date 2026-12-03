@@ -3,12 +3,17 @@ package com.argusvane.datum.timestamp.web;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-@SpringBootTest(classes = TsaFluxTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.tsa.enabled=true", "datum.tsa.allow-memory-stores=true",
-    "datum.tsa.access=clients",
-    "datum.tsa.signer.self-signed=true",
-    "datum.tsa.clients[0]=c2931b824fd8a71cdfbdb5a24c62eaed4b9d2dde904e70cc4f1a29378bdb9102",
-    "spring.main.web-application-type=reactive"})
+@SpringBootTest(
+        classes = TsaFluxTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.tsa.enabled=true",
+            "datum.tsa.allow-memory-stores=true",
+            "datum.tsa.access=clients",
+            "datum.tsa.signer.self-signed=true",
+            "datum.tsa.clients[0]=c2931b824fd8a71cdfbdb5a24c62eaed4b9d2dde904e70cc4f1a29378bdb9102",
+            "spring.main.web-application-type=reactive"
+        })
 class FluxFailedKeysTest extends FailedKeysContract {
 
     @LocalServerPort

@@ -83,7 +83,8 @@ public interface ProgramRunner {
     }
 
     /** {@link #guestRun(Program, String, List, byte[], Budget)}, timed or not ({@link GuestRun#timed()}). */
-    static GuestRun guestRun(Program program, String runScript, List<String> argv, byte[] stdin, Budget budget, boolean timed) {
+    static GuestRun guestRun(
+            Program program, String runScript, List<String> argv, byte[] stdin, Budget budget, boolean timed) {
         Objects.requireNonNull(program, "program");
         Objects.requireNonNull(runScript, "runScript");
         Objects.requireNonNull(argv, "argv");
@@ -124,13 +125,14 @@ public interface ProgramRunner {
     private static ProgramUnavailableException pdfRefusal(GuestRuntime runtime) {
         EngineInfo engine = reportOf(runtime);
         if (engine == null) {
-            return new ProgramUnavailableException("The PDF program cannot run on the " + runtime.getClass().getName()
-                + " runtime: its engineInfo() threw or answered nothing, so it cannot be shown not to be the bytecode engine "
-                + "(a runtime that wraps another must forward engineInfo()).");
+            return new ProgramUnavailableException(
+                    "The PDF program cannot run on the " + runtime.getClass().getName()
+                            + " runtime: its engineInfo() threw or answered nothing, so it cannot be shown not to be the bytecode engine "
+                            + "(a runtime that wraps another must forward engineInfo()).");
         }
         return new ProgramUnavailableException("The PDF program needs a native runner; the " + engine.id()
-            + " engine runs QuickJS as JVM bytecode here (mode " + engine.mode() + ")."
-            + (engine.notes().isEmpty() ? "" : " " + engine.notes()));
+                + " engine runs QuickJS as JVM bytecode here (mode " + engine.mode() + ")."
+                + (engine.notes().isEmpty() ? "" : " " + engine.notes()));
     }
 
     /** What the engine reports, or null when its report throws or answers nothing. */

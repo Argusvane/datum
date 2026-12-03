@@ -42,8 +42,10 @@ public class BuilderJpaApplication {
     }
 
     @Bean
-    FormDefinitionRepository formDefinitionRepository(FormEntities forms, Clock clock,
-                                                     org.springframework.transaction.support.TransactionOperations transactions) {
+    FormDefinitionRepository formDefinitionRepository(
+            FormEntities forms,
+            Clock clock,
+            org.springframework.transaction.support.TransactionOperations transactions) {
         return new JpaFormDefinitionRepository(forms, clock, transactions);
     }
 

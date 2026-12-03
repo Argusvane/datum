@@ -21,7 +21,8 @@ import java.util.List;
  * @param remoteAddress the client address, or null (always there on the HTTP routes, optional on another channel)
  * @param channel how the document came in ({@code http} for the routes)
  */
-public record SubmissionRejectedEvent(String formKey, List<SubmissionError> errors, String stage, String remoteAddress, String channel) {
+public record SubmissionRejectedEvent(
+        String formKey, List<SubmissionError> errors, String stage, String remoteAddress, String channel) {
 
     public SubmissionRejectedEvent {
         errors = errors == null ? List.of() : List.copyOf(errors);

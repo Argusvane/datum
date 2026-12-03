@@ -15,8 +15,7 @@ public final class RepoFixtures {
 
     public static final JsonMapper MAPPER = com.argusvane.datum.core.contracts.DatumJson.mapper();
 
-    private RepoFixtures() {
-    }
+    private RepoFixtures() {}
 
     /** The monorepo root: the nearest parent holding both {@code engine} and {@code integrations/shared}. */
     public static Path root() {
@@ -27,7 +26,8 @@ public final class RepoFixtures {
             }
             dir = dir.getParent();
         }
-        throw new IllegalStateException("The Datum monorepo root was not found above " + Path.of("").toAbsolutePath());
+        throw new IllegalStateException(
+                "The Datum monorepo root was not found above " + Path.of("").toAbsolutePath());
     }
 
     public static String text(String relative) {
@@ -46,7 +46,8 @@ public final class RepoFixtures {
     public static JsonNode fixture(String name) {
         try (java.io.InputStream in = RepoFixtures.class.getResourceAsStream("/datum-fixtures/" + name)) {
             if (in == null) {
-                throw new IllegalStateException("datum-fixtures/" + name + " is missing: run ./mvnw -N generate-resources in integrations/jvm.");
+                throw new IllegalStateException("datum-fixtures/" + name
+                        + " is missing: run ./mvnw -N generate-resources in integrations/jvm.");
             }
             return MAPPER.readTree(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {

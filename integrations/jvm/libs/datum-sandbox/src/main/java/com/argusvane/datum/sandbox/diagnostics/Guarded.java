@@ -25,15 +25,16 @@ public final class Guarded {
      */
     private static final Pattern QUERY_VALUE = Pattern.compile("([?&][^=&#\\s\\])\"']+=)[^&#\\s\\])\"']*");
 
-    private Guarded() {
-    }
+    private Guarded() {}
 
     /**
      * Rethrows {@code failure} when it says the JVM is broken: a {@link VirtualMachineError} other than an
      * {@link OutOfMemoryError} or a {@link StackOverflowError}. Every other failure returns, for the caller to count.
      */
     public static void rethrowFatal(Throwable failure) {
-        if (failure instanceof VirtualMachineError fatal && !(failure instanceof OutOfMemoryError) && !(failure instanceof StackOverflowError)) {
+        if (failure instanceof VirtualMachineError fatal
+                && !(failure instanceof OutOfMemoryError)
+                && !(failure instanceof StackOverflowError)) {
             throw fatal;
         }
     }
@@ -68,7 +69,8 @@ public final class Guarded {
      * anything a host or an engine wrote (a description, a location, the engine's notes).
      */
     public static String scrub(String text) {
-        String withoutUser = USER_INFO.matcher(Objects.requireNonNull(text, "text")).replaceAll("***@");
+        String withoutUser =
+                USER_INFO.matcher(Objects.requireNonNull(text, "text")).replaceAll("***@");
         return QUERY_VALUE.matcher(withoutUser).replaceAll("$1***");
     }
 }

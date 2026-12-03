@@ -10,7 +10,9 @@ public final class Admission {
 
     /** The three write endpoints. */
     public enum Operation {
-        CREATE, UPDATE, TRANSLATIONS
+        CREATE,
+        UPDATE,
+        TRANSLATIONS
     }
 
     private final Operation operation;

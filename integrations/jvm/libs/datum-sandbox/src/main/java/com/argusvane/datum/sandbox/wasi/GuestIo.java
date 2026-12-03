@@ -35,8 +35,14 @@ import java.util.Random;
  * @param random the guest's {@code random_get}: a fresh {@link #guestRandom()} for each run, so every run reads the same bytes
  * @param clock the guest's realtime clock ({@code clock_time_get} on {@code CLOCK_REALTIME}): {@link #guestClock()}
  */
-public record GuestIo(List<String> argv, InputStream stdin, OutputStream stdout, OutputStream stderr, Path app, Random random,
-                      Clock clock) {
+public record GuestIo(
+        List<String> argv,
+        InputStream stdin,
+        OutputStream stdout,
+        OutputStream stderr,
+        Path app,
+        Random random,
+        Clock clock) {
 
     /** The guest path of {@link #app()}. */
     public static final String GUEST_APP = "/app";

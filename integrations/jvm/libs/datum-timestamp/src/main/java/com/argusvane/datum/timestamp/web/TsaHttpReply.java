@@ -30,7 +30,8 @@ public record TsaHttpReply(int status, String contentType, Map<String, String> h
     static TsaHttpReply plain(int status, String text, Map<String, String> more) {
         Map<String, String> headers = new LinkedHashMap<>(more);
         headers.put("Cache-Control", "no-store");
-        return new TsaHttpReply(status, "text/plain; charset=utf-8", headers, (text + "\n").getBytes(StandardCharsets.UTF_8));
+        return new TsaHttpReply(
+                status, "text/plain; charset=utf-8", headers, (text + "\n").getBytes(StandardCharsets.UTF_8));
     }
 
     static TsaHttpReply plain(int status, String text) {

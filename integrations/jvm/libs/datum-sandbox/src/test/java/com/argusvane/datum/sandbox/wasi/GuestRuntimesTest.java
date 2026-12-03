@@ -107,51 +107,70 @@ class GuestRuntimesTest {
         ClassLoader loader = loader(Alpha.class.getName(), Beta.class.getName());
         assertThat(GuestRuntimes.select("alpha", loader)).isInstanceOf(Alpha.class);
         assertThat(GuestRuntimes.select(" Alpha ", loader)).isInstanceOf(Alpha.class);
-        assertThat(GuestRuntimes.discover(loader)).extracting(GuestRuntimes.Found::id).containsExactly("alpha", "beta");
+        assertThat(GuestRuntimes.discover(loader))
+                .extracting(GuestRuntimes.Found::id)
+                .containsExactly("alpha", "beta");
     }
 
     @Test
     void anUnknownIdIsRefusedNamingEveryEngineFound() throws IOException {
-        EngineSelectionException e = catchThrowableOfType(EngineSelectionException.class,
-            () -> GuestRuntimes.select("nope", loader(Alpha.class.getName(), Beta.class.getName())));
+        EngineSelectionException e = catchThrowableOfType(
+                EngineSelectionException.class,
+                () -> GuestRuntimes.select("nope", loader(Alpha.class.getName(), Beta.class.getName())));
         assertThat(e).isNotNull();
-        assertThat(e.getMessage()).contains("\"nope\"").contains("alpha (available)").contains("beta (unavailable)");
+        assertThat(e.getMessage())
+                .contains("\"nope\"")
+                .contains("alpha (available)")
+                .contains("beta (unavailable)");
         assertThat(e.requested()).isEqualTo("nope");
         assertThat(e.found()).hasSize(2);
         assertThatThrownBy(() -> GuestRuntimes.select("  ", loader(Alpha.class.getName())))
-            .isInstanceOf(EngineSelectionException.class).hasMessageContaining("No engine id was given");
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("No engine id was given");
     }
 
     @Test
     void anUnavailableEngineIsRefusedWithItsReason() throws IOException {
         assertThatThrownBy(() -> GuestRuntimes.select("beta", loader(Alpha.class.getName(), Beta.class.getName())))
-            .isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("\"beta\" is not available here: no native code for this platform")
-            .hasMessageContaining("alpha (available)");
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("\"beta\" is not available here: no native code for this platform")
+                .hasMessageContaining("alpha (available)");
     }
 
     @Test
     void twoProvidersOfOneIdAreRefusedNotPickedByClassPathOrder() throws IOException {
-        assertThatThrownBy(() -> GuestRuntimes.select("alpha", loader(Alpha.class.getName(), AlphaAgain.class.getName())))
-            .isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining(Alpha.class.getName()).hasMessageContaining(AlphaAgain.class.getName());
+        assertThatThrownBy(
+                        () -> GuestRuntimes.select("alpha", loader(Alpha.class.getName(), AlphaAgain.class.getName())))
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining(Alpha.class.getName())
+                .hasMessageContaining(AlphaAgain.class.getName());
     }
 
     @Test
     void aBrokenEntryIsReportedAndNeverHidesTheOthers() throws IOException {
-        ClassLoader loader = loader("com.argusvane.datum.no.SuchProvider", Throwing.class.getName(), BadId.class.getName(),
-            Alpha.class.getName());
+        ClassLoader loader = loader(
+                "com.argusvane.datum.no.SuchProvider",
+                Throwing.class.getName(),
+                BadId.class.getName(),
+                Alpha.class.getName());
         List<GuestRuntimes.Found> found = GuestRuntimes.discover(loader);
         assertThat(found).hasSize(4);
         assertThat(found.get(0).usable()).isFalse();
         assertThat(found.get(1).id()).isEqualTo("throwing");
-        assertThat(found.get(1).availability().isAvailable()).as("an availability that throws is unavailable").isFalse();
-        assertThat(found.get(2).usable()).as("an id outside the pattern is broken").isFalse();
+        assertThat(found.get(1).availability().isAvailable())
+                .as("an availability that throws is unavailable")
+                .isFalse();
+        assertThat(found.get(2).usable())
+                .as("an id outside the pattern is broken")
+                .isFalse();
         assertThat(GuestRuntimes.select("alpha", loader)).isInstanceOf(Alpha.class);
-        assertThatThrownBy(() -> GuestRuntimes.select("throwing", loader)).isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("probe exploded");
-        assertThatThrownBy(() -> GuestRuntimes.select("nope", loader)).isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("could not be loaded").hasMessageContaining("SuchProvider");
+        assertThatThrownBy(() -> GuestRuntimes.select("throwing", loader))
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("probe exploded");
+        assertThatThrownBy(() -> GuestRuntimes.select("nope", loader))
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("could not be loaded")
+                .hasMessageContaining("SuchProvider");
     }
 
     /**
@@ -170,16 +189,21 @@ class GuestRuntimesTest {
         }
         entries.add(Beta.class.getName());
         ClassLoader loader = loader(entries.toArray(String[]::new));
-        assertThat(GuestRuntimes.discover(loader)).hasSize(82).filteredOn(GuestRuntimes.Found::usable)
-            .extracting(GuestRuntimes.Found::id).containsExactly("alpha", "beta");
-        assertThatThrownBy(() -> GuestRuntimes.select("beta", loader)).isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("\"beta\" is not available here");
+        assertThat(GuestRuntimes.discover(loader))
+                .hasSize(82)
+                .filteredOn(GuestRuntimes.Found::usable)
+                .extracting(GuestRuntimes.Found::id)
+                .containsExactly("alpha", "beta");
+        assertThatThrownBy(() -> GuestRuntimes.select("beta", loader))
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("\"beta\" is not available here");
     }
 
     @Test
     void withNoEngineAtAllTheRefusalNamesTheEngineModule() throws IOException {
         assertThatThrownBy(() -> GuestRuntimes.select("endive", loader()))
-            .isInstanceOf(EngineSelectionException.class)
-            .hasMessageContaining("engines found: none").hasMessageContaining("datum-sandbox-endive");
+                .isInstanceOf(EngineSelectionException.class)
+                .hasMessageContaining("engines found: none")
+                .hasMessageContaining("datum-sandbox-endive");
     }
 }

@@ -10,8 +10,7 @@ import org.springframework.http.ResponseEntity;
 /** The servlet side of the shared endpoints: the request view in, the neutral reply out. */
 final class PdfMvcSupport {
 
-    private PdfMvcSupport() {
-    }
+    private PdfMvcSupport() {}
 
     static SubmissionRequest view(HttpServletRequest request) {
         return SubmissionRequestResolver.view(request);
@@ -24,6 +23,7 @@ final class PdfMvcSupport {
     static ResponseEntity<byte[]> entity(PdfReply reply) {
         ResponseEntity.BodyBuilder builder = ResponseEntity.status(reply.status());
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(reply.contentType())).body(reply.body());
+        return builder.contentType(MediaType.parseMediaType(reply.contentType()))
+                .body(reply.body());
     }
 }

@@ -29,8 +29,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 class BareStarterTest {
 
     @SpringBootApplication
-    static class App {
-    }
+    static class App {}
 
     @Autowired
     MockMvc mvc;
@@ -42,11 +41,20 @@ class BareStarterTest {
     void noCataloguedRouteIsMapped(CapturedOutput output) throws Exception {
         for (DatumEndpointCatalog.Endpoint endpoint : DatumEndpointCatalog.endpoints()) {
             String path = endpoint.path(endpoint.base().defaultPath()).replaceAll("\\{[^}]+}", "x");
-            int status = mvc.perform(MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), path)).andReturn().getResponse().getStatus();
-            assertThat(status).as(endpoint.method() + " " + path + " (" + endpoint.switchKey() + ")").isEqualTo(404);
+            int status = mvc.perform(MockMvcRequestBuilders.request(HttpMethod.valueOf(endpoint.method()), path))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+            assertThat(status)
+                    .as(endpoint.method() + " " + path + " (" + endpoint.switchKey() + ")")
+                    .isEqualTo(404);
         }
         // The asset routes are endpoints too.
-        assertThat(mvc.perform(MockMvcRequestBuilders.get("/datum/assets/host.json")).andReturn().getResponse().getStatus()).isEqualTo(404);
+        assertThat(mvc.perform(MockMvcRequestBuilders.get("/datum/assets/host.json"))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus())
+                .isEqualTo(404);
         assertThat(output.getAll()).contains("no Datum route is enabled");
     }
 
@@ -61,9 +69,15 @@ class BareStarterTest {
 
     @Test
     void theNoticeNamesTheSwitchesToSet() {
-        var notices = context.getBean("datumEnabledRoutesNotice", DatumStartupCheck.class).check();
+        var notices = context.getBean("datumEnabledRoutesNotice", DatumStartupCheck.class)
+                .check();
         assertThat(notices).hasSize(1);
-        assertThat(notices.get(0).message()).contains("datum.web.api.endpoints.*", "datum.web.assets.enabled", "datum.builder.enabled",
-            "datum.tsa.enabled", "datum.webauthn.enabled");
+        assertThat(notices.get(0).message())
+                .contains(
+                        "datum.web.api.endpoints.*",
+                        "datum.web.assets.enabled",
+                        "datum.builder.enabled",
+                        "datum.tsa.enabled",
+                        "datum.webauthn.enabled");
     }
 }

@@ -44,8 +44,7 @@ public final class DatumTck {
      */
     public static final String STALE_PROGRAM_LOCATION = "classpath:/" + TckFixtures.STALE_PROGRAM;
 
-    private DatumTck() {
-    }
+    private DatumTck() {}
 
     /** The application on {@code http://localhost:<port>} with every default path. */
     public static HostTarget local(int port) {

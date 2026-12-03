@@ -6,7 +6,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /** The passkey endpoints on Spring MVC over the in-memory stores (acknowledged). */
 @MvcApp
-@TestPropertySource(locations = "classpath:passkeys-main.properties", properties = "datum.webauthn.allow-memory-stores=true")
+@TestPropertySource(
+        locations = "classpath:passkeys-main.properties",
+        properties = "datum.webauthn.allow-memory-stores=true")
 class MvcPasskeysTest extends PasskeysContract {
 
     @Autowired

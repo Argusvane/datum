@@ -15,8 +15,7 @@ package com.argusvane.datum.core.observation;
  */
 public final class DatumObservationNames {
 
-    private DatumObservationNames() {
-    }
+    private DatumObservationNames() {}
 
     /**
      * One call of the sandbox program's operations, the slot wait of a validation included (the runs the {@code datum.runs}

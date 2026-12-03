@@ -3,7 +3,6 @@ package com.argusvane.datum.sandbox.tck;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.sandbox.protocol.AbiProbe;
-import com.argusvane.datum.sandbox.wasi.Budget;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.Nonce;
 import com.argusvane.datum.sandbox.protocol.Program;
@@ -11,11 +10,12 @@ import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunClassifier;
 import com.argusvane.datum.sandbox.protocol.RunLog;
-import com.argusvane.datum.sandbox.wasi.RunOutput;
 import com.argusvane.datum.sandbox.protocol.RunScript;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
 import com.argusvane.datum.sandbox.protocol.SandboxResult;
 import com.argusvane.datum.sandbox.protocol.SandboxService;
+import com.argusvane.datum.sandbox.wasi.Budget;
+import com.argusvane.datum.sandbox.wasi.RunOutput;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -41,8 +41,16 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
     /** The real program's service over the runtime under test, with default limits and host options. */
     private SandboxService goldenService() {
         ProgramLimits limits = ProgramLimits.defaults();
-        return new SandboxService(ProgramRunner.on(runtime()), RuntimeTckAssets.sandboxProgram(), RuntimeTckAssets.scripts(), limits, HostOptions.defaults(),
-            RunSlots.validation(limits), new AbiProbe(), RunLog.slf4j(), null);
+        return new SandboxService(
+                ProgramRunner.on(runtime()),
+                RuntimeTckAssets.sandboxProgram(),
+                RuntimeTckAssets.scripts(),
+                limits,
+                HostOptions.defaults(),
+                RunSlots.validation(limits),
+                new AbiProbe(),
+                RunLog.slf4j(),
+                null);
     }
 
     /**
@@ -54,15 +62,23 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
     default void theGoldenCaseOutcomeIsByteForBytePinned() {
         JsonNode golden = RuntimeTckAssets.fixture("golden.json");
         RunScript scripts = RuntimeTckAssets.scripts();
-        String context = RuntimeTckAssets.JSON.writeValueAsString(GoldenInputs.sorted(GoldenInputs.goldenCaseContext()));
+        String context =
+                RuntimeTckAssets.JSON.writeValueAsString(GoldenInputs.sorted(GoldenInputs.goldenCaseContext()));
         String nonce = Nonce.generate();
         Budget budget = ProgramLimits.defaults().validationBudget();
-        RunOutput output = runtime().run(ProgramRunner.guestRun(RuntimeTckAssets.sandboxProgram(), scripts.sandbox(List.of(), RunScript.Entry.RUN),
-            RunScript.argv(Program.Kind.SANDBOX), Nonce.stdin(nonce, context), budget));
+        RunOutput output = runtime()
+                .run(ProgramRunner.guestRun(
+                        RuntimeTckAssets.sandboxProgram(),
+                        scripts.sandbox(List.of(), RunScript.Entry.RUN),
+                        RunScript.argv(Program.Kind.SANDBOX),
+                        Nonce.stdin(nonce, context),
+                        budget));
         byte[] answer = RunClassifier.sandboxAnswer(output, nonce, budget);
         String text = new String(answer, StandardCharsets.UTF_8);
-        assertThat(text.length()).isEqualTo(golden.path("goldenCase").path("canonicalLength").asInt());
-        assertThat(RuntimeTckAssets.sha256(answer)).isEqualTo(golden.path("goldenCase").path("canonicalSha256").asString());
+        assertThat(text.length())
+                .isEqualTo(golden.path("goldenCase").path("canonicalLength").asInt());
+        assertThat(RuntimeTckAssets.sha256(answer))
+                .isEqualTo(golden.path("goldenCase").path("canonicalSha256").asString());
     }
 
     /** CTL-01..06 through SandboxService (host options merged, as an endpoint runs them): the pinned verdicts. */
@@ -74,13 +90,19 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
         String formId = definition.path("id").asString();
         String valid = GoldenInputs.validValues();
         Map<String, String> values = Map.of(
-            "CTL-01", valid,
-            "CTL-02", valid.replace("\"name\":\"Ada Lovelace\"", "\"name\":\"\""),
-            "CTL-03", valid.replace("\"name\":\"Ada Lovelace\"", "\"name\":\"" + "x".repeat(41) + "\""),
-            "CTL-04", valid.replace("\"code\":\"AB1234\"", "\"code\":\"abc\""),
-            "CTL-05", valid.substring(0, valid.length() - 1) + ",\"stray\":\"ZZSTRAYZZ\",\"constructor\":\"ZZCTORZZ\"}",
-            "CTL-06", valid.substring(0, valid.length() - 1)
-                + ",\"__proto__\":{\"polluted\":\"ZZPOLLZZ\"},\"constructor\":{\"prototype\":{\"polluted\":\"ZZPOLLZZ\"}},\"toString\":\"ZZTOSTRINGZZ\"}");
+                "CTL-01",
+                valid,
+                "CTL-02",
+                valid.replace("\"name\":\"Ada Lovelace\"", "\"name\":\"\""),
+                "CTL-03",
+                valid.replace("\"name\":\"Ada Lovelace\"", "\"name\":\"" + "x".repeat(41) + "\""),
+                "CTL-04",
+                valid.replace("\"code\":\"AB1234\"", "\"code\":\"abc\""),
+                "CTL-05",
+                valid.substring(0, valid.length() - 1) + ",\"stray\":\"ZZSTRAYZZ\",\"constructor\":\"ZZCTORZZ\"}",
+                "CTL-06",
+                valid.substring(0, valid.length() - 1)
+                        + ",\"__proto__\":{\"polluted\":\"ZZPOLLZZ\"},\"constructor\":{\"prototype\":{\"polluted\":\"ZZPOLLZZ\"}},\"toString\":\"ZZTOSTRINGZZ\"}");
         for (String key : new TreeMap<>(values).keySet()) {
             ObjectNode context = JsonNodeFactory.instance.objectNode();
             context.put("formId", formId);
@@ -92,9 +114,13 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
             List<String> tokens = new ArrayList<>();
             boolean accepted = true;
             for (JsonNode error : result.outcome().path("errors").values()) {
-                String field = !error.path("path").asString("").isEmpty() ? error.path("path").asString()
-                    : error.path("componentId").asString("");
-                tokens.add(field.isEmpty() ? error.path("code").asString() : error.path("code").asString() + "@" + field);
+                String field = !error.path("path").asString("").isEmpty()
+                        ? error.path("path").asString()
+                        : error.path("componentId").asString("");
+                tokens.add(
+                        field.isEmpty()
+                                ? error.path("code").asString()
+                                : error.path("code").asString() + "@" + field);
                 String severity = error.path("severity").asString("error");
                 accepted &= "warning".equals(severity) || "info".equals(severity);
             }
@@ -102,7 +128,9 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
             List<String> want = new ArrayList<>();
             control.path("errors").values().forEach(token -> want.add(token.asString()));
             Collections.sort(want);
-            assertThat(accepted).as(key + " accepted").isEqualTo(control.path("accepted").asBoolean());
+            assertThat(accepted)
+                    .as(key + " accepted")
+                    .isEqualTo(control.path("accepted").asBoolean());
             assertThat(tokens).as(key + " errors").isEqualTo(want);
             if (control.has("values")) {
                 assertThat(result.outcome().path("values")).as(key + " values").isEqualTo(control.path("values"));
@@ -134,13 +162,22 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
         for (Map.Entry<String, String> locale : wanted.entrySet()) {
             ObjectNode context = JsonNodeFactory.instance.objectNode();
             context.put("formId", definition.path("id").asString());
-            context.set("values", RuntimeTckAssets.JSON.readTree(GoldenInputs.validValues().replace("\"code\":\"AB1234\"", "\"code\":\"abc\"")));
+            context.set(
+                    "values",
+                    RuntimeTckAssets.JSON.readTree(
+                            GoldenInputs.validValues().replace("\"code\":\"AB1234\"", "\"code\":\"abc\"")));
             context.put("locale", locale.getKey());
             context.set("form", form.deepCopy());
             context.set("translations", translations.deepCopy());
             SandboxResult result = service.validate(context, List.of(), false);
-            assertThat(result.outcome().path("errors").path(0).path("parameters").path("message").asString())
-                .as("the message for " + locale.getKey()).isEqualTo(locale.getValue());
+            assertThat(result.outcome()
+                            .path("errors")
+                            .path(0)
+                            .path("parameters")
+                            .path("message")
+                            .asString())
+                    .as("the message for " + locale.getKey())
+                    .isEqualTo(locale.getValue());
         }
     }
 
@@ -162,22 +199,28 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
             times.add(service.validate(context, List.of(), false).elapsedMs());
         }
         Collections.sort(times);
-        System.out.printf("[datum-sandbox-tck] validation warm (endpoint fixture, CTL-01), engine %s (%s) on Java %d: median %.0f ms, "
-            + "min %.0f ms, max %.0f ms%n", runtime().engineInfo().id(), runtime().engineInfo().mode(), Runtime.version().feature(),
-            times.get(times.size() / 2), times.get(0), times.get(times.size() - 1));
-        assertThat(times.get(times.size() / 2)).isLessThan(ProgramLimits.defaults().validationBudget().seconds() * 1000.0);
+        System.out.printf(
+                "[datum-sandbox-tck] validation warm (endpoint fixture, CTL-01), engine %s (%s) on Java %d: median %.0f ms, "
+                        + "min %.0f ms, max %.0f ms%n",
+                runtime().engineInfo().id(),
+                runtime().engineInfo().mode(),
+                Runtime.version().feature(),
+                times.get(times.size() / 2),
+                times.get(0),
+                times.get(times.size() - 1));
+        assertThat(times.get(times.size() / 2))
+                .isLessThan(ProgramLimits.defaults().validationBudget().seconds() * 1000.0);
     }
 
     /** The golden writer's inputs, ported from {@code packages/conformance-suite/src/fixtures}. */
     final class GoldenInputs {
 
-        private GoldenInputs() {
-        }
+        private GoldenInputs() {}
 
         /** {@code validValues()} of {@code packages/conformance-suite/src/fixtures/base-form.ts}, as JSON text. */
         static String validValues() {
             return "{\"name\":\"Ada Lovelace\",\"code\":\"AB1234\",\"addr\":{\"city\":\"Ottawa\",\"pick\":\"ok\"},"
-                + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}";
+                    + "\"tags\":{\"x\":true,\"y\":false},\"rows\":[{\"sku\":\"s1\",\"n\":1}]}";
         }
 
         /** {@code goldenCaseContext()}: sections, a container, a 60-row grid, several error kinds, a document, the fold report. */
@@ -213,7 +256,9 @@ public interface GoldenVerdictsContract extends RuntimeUnderTest {
             context.set("values", values);
             context.put("locale", "en");
             context.set("form", form);
-            context.set("document", RuntimeTckAssets.JSON.readTree("{\"b\":1,\"a\":[3,{\"z\":1,\"y\":2}],\"10\":1,\"2\":2}"));
+            context.set(
+                    "document",
+                    RuntimeTckAssets.JSON.readTree("{\"b\":1,\"a\":[3,{\"z\":1,\"y\":2}],\"10\":1,\"2\":2}"));
             context.put("logLevel", "debug");
             context.put("reportFold", true);
             return context;

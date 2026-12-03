@@ -28,7 +28,9 @@ abstract class SnapshotStoreContainersContract {
     void theLibrarysContractHoldsOnTheRealDatabase() throws Exception {
         DataSource source = database();
         DefinitionSnapshotStoreContract.check(new JdbcDefinitionSnapshotStore(source));
-        assertThat(new JdbcTemplate(source).queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class)).isEqualTo(2);
+        assertThat(new JdbcTemplate(source)
+                        .queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class))
+                .isEqualTo(2);
     }
 
     /** Instances racing to record one version all succeed: the loser's duplicate key is translated to "already there". */
@@ -56,6 +58,8 @@ abstract class SnapshotStoreContainersContract {
             pool.shutdown();
             assertThat(store.find("f", sha)).isPresent();
         }
-        assertThat(new JdbcTemplate(source).queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class)).isEqualTo(10);
+        assertThat(new JdbcTemplate(source)
+                        .queryForObject("SELECT COUNT(*) FROM datum_definition_snapshot", Integer.class))
+                .isEqualTo(10);
     }
 }

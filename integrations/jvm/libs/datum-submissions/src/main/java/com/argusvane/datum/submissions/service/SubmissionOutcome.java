@@ -25,10 +25,20 @@ import tools.jackson.databind.node.ObjectNode;
  * mapping answers as it is, or any other exception) and an {@link Error}. Both reach the caller unchanged, as they reached
  * the error mapper before; nothing is handled after either.
  */
-public sealed interface SubmissionOutcome permits SubmissionOutcome.Accepted, SubmissionOutcome.Redelivered,
-    SubmissionOutcome.Rejected, SubmissionOutcome.Checked, SubmissionOutcome.DryRun, SubmissionOutcome.Outdated,
-    SubmissionOutcome.NotFound, SubmissionOutcome.Malformed, SubmissionOutcome.KeyConflict, SubmissionOutcome.TooLarge, SubmissionOutcome.Refused,
-    SubmissionOutcome.Throttled, SubmissionOutcome.Unavailable {
+public sealed interface SubmissionOutcome
+        permits SubmissionOutcome.Accepted,
+                SubmissionOutcome.Redelivered,
+                SubmissionOutcome.Rejected,
+                SubmissionOutcome.Checked,
+                SubmissionOutcome.DryRun,
+                SubmissionOutcome.Outdated,
+                SubmissionOutcome.NotFound,
+                SubmissionOutcome.Malformed,
+                SubmissionOutcome.KeyConflict,
+                SubmissionOutcome.TooLarge,
+                SubmissionOutcome.Refused,
+                SubmissionOutcome.Throttled,
+                SubmissionOutcome.Unavailable {
 
     /**
      * Every check passed and the handler stored it: {@link com.argusvane.datum.submissions.events.SubmissionValidatedEvent}
@@ -38,7 +48,8 @@ public sealed interface SubmissionOutcome permits SubmissionOutcome.Accepted, Su
      * @param submission what the handler was given (its digest is the document's)
      * @param warnings the findings that did not block, the sandbox's then the validators'
      */
-    record Accepted(SubmissionReceipt receipt, AcceptedSubmission submission, List<SubmissionError> warnings) implements SubmissionOutcome {
+    record Accepted(SubmissionReceipt receipt, AcceptedSubmission submission, List<SubmissionError> warnings)
+            implements SubmissionOutcome {
 
         public Accepted {
             Objects.requireNonNull(receipt, "receipt");
@@ -88,8 +99,13 @@ public sealed interface SubmissionOutcome permits SubmissionOutcome.Accepted, Su
      * @param journeyId the journey judged by, or null when the check named an unknown one
      * @param pageId the page checked, or null for a whole-journey check
      */
-    record Checked(boolean accepted, List<SubmissionError> errors, List<SubmissionError> notes, String journeyId, String pageId)
-        implements SubmissionOutcome {
+    record Checked(
+            boolean accepted,
+            List<SubmissionError> errors,
+            List<SubmissionError> notes,
+            String journeyId,
+            String pageId)
+            implements SubmissionOutcome {
 
         public Checked {
             errors = List.copyOf(errors);
@@ -109,7 +125,7 @@ public sealed interface SubmissionOutcome permits SubmissionOutcome.Accepted, Su
      *     the run's settings and the signature verdict
      */
     record DryRun(boolean accepted, String stage, List<SubmissionError> errors, ObjectNode values, ObjectNode report)
-        implements SubmissionOutcome {
+            implements SubmissionOutcome {
 
         public DryRun {
             errors = List.copyOf(errors);
@@ -124,16 +140,14 @@ public sealed interface SubmissionOutcome permits SubmissionOutcome.Accepted, Su
      * @param currentSha256 the current FULL definition's hash (server-secret rules included: the HTTP mapping never sends
      *     it to a filler, see {@code SubmissionOutdatedException})
      */
-    record Outdated(String currentVersion, String currentSha256) implements SubmissionOutcome {
-    }
+    record Outdated(String currentVersion, String currentSha256) implements SubmissionOutcome {}
 
     /**
      * No form has the key the document (or the {@link FormRef}) names, or no form could have it.
      *
      * @param formKey the key as named (never echoed by the HTTP mapping)
      */
-    record NotFound(String formKey) implements SubmissionOutcome {
-    }
+    record NotFound(String formKey) implements SubmissionOutcome {}
 
     /**
      * The document is not one this call takes (its shape, its nesting, a number JSON cannot write back, a page check
@@ -168,8 +182,7 @@ public sealed interface SubmissionOutcome permits SubmissionOutcome.Accepted, Su
      *
      * @param maxBytes the cap, in bytes
      */
-    record TooLarge(long maxBytes) implements SubmissionOutcome {
-    }
+    record TooLarge(long maxBytes) implements SubmissionOutcome {}
 
     /**
      * A {@link com.argusvane.datum.submissions.spi.SubmissionPreCheck} refused it, before anything was judged.

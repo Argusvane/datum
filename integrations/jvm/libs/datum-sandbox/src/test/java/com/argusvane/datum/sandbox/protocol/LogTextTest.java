@@ -32,10 +32,14 @@ class LogTextTest {
 
     @Test
     void aFailedRunsStderrReachesTheLogEscaped() {
-        SandboxException e = new SandboxException(Reason.THREW, "The sandbox program threw.", "Error: one\nline two\u009b" + "q".repeat(500));
+        SandboxException e = new SandboxException(
+                Reason.THREW, "The sandbox program threw.", "Error: one\nline two\u009b" + "q".repeat(500));
         assertThat(e.stderr()).as("kept as it was, for the capture").contains("\n");
-        assertThat(e.stderrSummary()).startsWith("Error: one\\nline two\\u009b").endsWith("(" + (20 + 500 - LogText.SUMMARY_CHARS) + " more characters)");
+        assertThat(e.stderrSummary())
+                .startsWith("Error: one\\nline two\\u009b")
+                .endsWith("(" + (20 + 500 - LogText.SUMMARY_CHARS) + " more characters)");
         assertThat(e.stderrLine()).isEqualTo("Error: one\\nline two\\u009b" + "q".repeat(500));
-        assertThat(new SandboxException(Reason.TRAP, "The sandbox program trapped.").stderrSummary()).isEmpty();
+        assertThat(new SandboxException(Reason.TRAP, "The sandbox program trapped.").stderrSummary())
+                .isEmpty();
     }
 }

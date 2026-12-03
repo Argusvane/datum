@@ -18,12 +18,13 @@ public final class BuilderStartupChecks {
     /** The category the builder's start-up lines have always been written under. */
     public static final String CATEGORY = "datum.ui";
 
-    private BuilderStartupChecks() {
-    }
+    private BuilderStartupChecks() {}
 
     /** The builder's start-up check: the INFO line with the builder on, nothing with it off. */
     public static DatumStartupCheck check(UiSettings settings) {
-        return () -> notice(settings).map(text -> List.of(DatumStartupCheck.Notice.info(CATEGORY, text))).orElse(List.of());
+        return () -> notice(settings)
+                .map(text -> List.of(DatumStartupCheck.Notice.info(CATEGORY, text)))
+                .orElse(List.of());
     }
 
     /** The INFO line for the builder switch, or none with the builder off. */
@@ -32,6 +33,6 @@ public final class BuilderStartupChecks {
             return Optional.empty();
         }
         return Optional.of("The Datum builder is enabled: its bundle is served and the form write endpoints are on. "
-            + "Who may use them is the application's security (secure the builder's routes in your filter chain).");
+                + "Who may use them is the application's security (secure the builder's routes in your filter chain).");
     }
 }

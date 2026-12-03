@@ -19,6 +19,5 @@ public interface TsaClientStore {
     Optional<TsaClient> authenticate(String key);
 
     /** Notes that a client was given a token. */
-    default void used(TsaClient client) {
-    }
+    default void used(TsaClient client) {}
 }

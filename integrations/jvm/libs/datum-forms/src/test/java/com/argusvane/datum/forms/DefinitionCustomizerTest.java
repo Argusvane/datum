@@ -69,8 +69,16 @@ class DefinitionCustomizerTest {
 
     private DefinitionService service(List<DefinitionCustomizer> customizers) {
         repository.save(Fixtures.endpointFixture());
-        return DefinitionService.builder().repository(repository).snapshots(new InMemoryDefinitionSnapshotStore(50)).sandbox(runtime::service).events(event -> { }).publicCacheSize(8)
-            .clock(Clock.systemUTC()).tooCostlyMemory(Duration.ofMinutes(5)).customizers(customizers).build();
+        return DefinitionService.builder()
+                .repository(repository)
+                .snapshots(new InMemoryDefinitionSnapshotStore(50))
+                .sandbox(runtime::service)
+                .events(event -> {})
+                .publicCacheSize(8)
+                .clock(Clock.systemUTC())
+                .tooCostlyMemory(Duration.ofMinutes(5))
+                .customizers(customizers)
+                .build();
     }
 
     private static FormsApi api(DefinitionService service) {
@@ -78,7 +86,15 @@ class DefinitionCustomizerTest {
     }
 
     private static FormsApi api(DefinitionService service, AuthorCopy authorCopy) {
-        return new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store", "public, max-age=60", authorCopy);
+        return new FormsApi(
+                service,
+                null,
+                null,
+                null,
+                DatumJsonMapper.create(1 << 20),
+                "no-store",
+                "public, max-age=60",
+                authorCopy);
     }
 
     private static ObjectNode body(FormsReply reply) {
@@ -94,7 +110,8 @@ class DefinitionCustomizerTest {
             // A server-secret rule a customizer adds is the kernel's to take out, like any other.
             draft.definition().putObject("rules").putObject("added").put("run", "server-secret");
         };
-        DefinitionCustomizer second = draft -> draft.definition().put("stamp", draft.definition().path("stamp").asString() + ",second");
+        DefinitionCustomizer second = draft ->
+                draft.definition().put("stamp", draft.definition().path("stamp").asString() + ",second");
         DefinitionService service = service(List.of(first, second));
 
         FormsReply reply = api(service).definition(KEY, null, null, null, ADA, Locale.CANADA_FRENCH);
@@ -102,8 +119,12 @@ class DefinitionCustomizerTest {
         ObjectNode served = body(reply);
         assertThat(served.path("stamp").asString()).isEqualTo("first,second");
         assertThat(CanonicalJson.serialize(served)).doesNotContain("server-secret");
-        assertThat(reply.headers().get("ETag")).as("the tag names what was served").isEqualTo(EntityTags.of(CanonicalJson.digest(served)));
-        assertThat(repository.find(KEY).orElseThrow().has("stamp")).as("the stored definition is not touched").isFalse();
+        assertThat(reply.headers().get("ETag"))
+                .as("the tag names what was served")
+                .isEqualTo(EntityTags.of(CanonicalJson.digest(served)));
+        assertThat(repository.find(KEY).orElseThrow().has("stamp"))
+                .as("the stored definition is not touched")
+                .isFalse();
         assertThat(seen).singleElement().satisfies(request -> {
             assertThat(request.formKey()).isEqualTo(KEY);
             assertThat(request.principal()).isSameAs(ADA);
@@ -116,32 +137,44 @@ class DefinitionCustomizerTest {
     @Test
     void aRefusalAnswersItsKindWithTheErrorsBodyAndStopsTheLaterCustomizers() {
         List<String> ran = new ArrayList<>();
-        DefinitionService forbidding = service(List.of(draft -> {
-            ran.add("first");
-            throw HookRefusedException.forbidden("tenant.closed", "This form is closed for your organization.");
-        }, draft -> ran.add("second")));
+        DefinitionService forbidding = service(List.of(
+                draft -> {
+                    ran.add("first");
+                    throw HookRefusedException.forbidden("tenant.closed", "This form is closed for your organization.");
+                },
+                draft -> ran.add("second")));
 
-        assertThatThrownBy(() -> api(forbidding).definition(KEY, null, null, null, ADA, null)).isInstanceOfSatisfying(HookRefusedException.class, e -> {
-            ErrorResponse answer = errors.map(e);
-            assertThat(answer.status()).isEqualTo(403);
-            assertThat(answer.body().get("errors")).isEqualTo(List.of(new ErrorItem(null, "tenant.closed", "This form is closed for your organization.")));
-        });
+        assertThatThrownBy(() -> api(forbidding).definition(KEY, null, null, null, ADA, null))
+                .isInstanceOfSatisfying(HookRefusedException.class, e -> {
+                    ErrorResponse answer = errors.map(e);
+                    assertThat(answer.status()).isEqualTo(403);
+                    assertThat(answer.body().get("errors"))
+                            .isEqualTo(List.of(new ErrorItem(
+                                    null, "tenant.closed", "This form is closed for your organization.")));
+                });
         assertThat(ran).containsExactly("first");
 
         DefinitionService invalid = service(List.of(draft -> {
-            throw HookRefusedException.invalid(List.of(HookProblem.at("name", "tenant.field", "Not for this tenant."), HookProblem.of("tenant.other", null)));
+            throw HookRefusedException.invalid(List.of(
+                    HookProblem.at("name", "tenant.field", "Not for this tenant."),
+                    HookProblem.of("tenant.other", null)));
         }));
-        assertThatThrownBy(() -> api(invalid).definition(KEY, null, null, null, null, null)).isInstanceOfSatisfying(HookRefusedException.class, e -> {
-            ErrorResponse answer = errors.map(e);
-            assertThat(answer.status()).isEqualTo(422);
-            assertThat(answer.body().get("errors")).isEqualTo(List.of(new ErrorItem("name", "tenant.field", "Not for this tenant."),
-                new ErrorItem(null, "tenant.other", null)));
-        });
+        assertThatThrownBy(() -> api(invalid).definition(KEY, null, null, null, null, null))
+                .isInstanceOfSatisfying(HookRefusedException.class, e -> {
+                    ErrorResponse answer = errors.map(e);
+                    assertThat(answer.status()).isEqualTo(422);
+                    assertThat(answer.body().get("errors"))
+                            .isEqualTo(List.of(
+                                    new ErrorItem("name", "tenant.field", "Not for this tenant."),
+                                    new ErrorItem(null, "tenant.other", null)));
+                });
         DefinitionService conflict = service(List.of(draft -> {
             throw HookRefusedException.conflict("tenant.moved", null);
         }));
         assertThatThrownBy(() -> api(conflict).definition(KEY, null, null, null, null, null))
-            .isInstanceOfSatisfying(HookRefusedException.class, e -> assertThat(errors.map(e).status()).isEqualTo(409));
+                .isInstanceOfSatisfying(
+                        HookRefusedException.class,
+                        e -> assertThat(errors.map(e).status()).isEqualTo(409));
     }
 
     @Test
@@ -151,16 +184,20 @@ class DefinitionCustomizerTest {
         }));
 
         assertThatThrownBy(() -> api(broken).definition(KEY, null, null, null, ADA, null))
-            .isInstanceOfSatisfying(IllegalStateException.class, e -> assertThat(errors.map(e).status()).isEqualTo(500));
+                .isInstanceOfSatisfying(
+                        IllegalStateException.class,
+                        e -> assertThat(errors.map(e).status()).isEqualTo(500));
         assertThat(runtime.count("public")).as("no copy was made").isZero();
     }
 
     @Test
     void theIdAndTheVersionAreNeverACustomizersToChange() {
         for (String member : List.of("id", "version")) {
-            DefinitionService changing = service(List.of(draft -> draft.definition().put(member, "other")));
+            DefinitionService changing =
+                    service(List.of(draft -> draft.definition().put(member, "other")));
             assertThatThrownBy(() -> api(changing).definition(KEY, null, null, null, null, null))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining(member);
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(member);
         }
     }
 
@@ -175,7 +212,8 @@ class DefinitionCustomizerTest {
         FormsReply reply = api(service).definition(KEY, "false", null, null, ADA, null);
 
         assertThat(body(reply).has("stamp")).isFalse();
-        assertThat(reply.headers().get("ETag")).isEqualTo(EntityTags.of(CanonicalJson.digest(Fixtures.endpointFixture())));
+        assertThat(reply.headers().get("ETag"))
+                .isEqualTo(EntityTags.of(CanonicalJson.digest(Fixtures.endpointFixture())));
         assertThat(ran).isEmpty();
     }
 
@@ -194,19 +232,27 @@ class DefinitionCustomizerTest {
             assertThat(reply.body()).as(key).isNull();
             assertThat(reply.headers()).as(key).doesNotContainKey("ETag").containsEntry("Cache-Control", "no-store");
         }
-        assertThat(withheld.definition(KEY, "false", CanonicalJson.digest(Fixtures.endpointFixture()), null, ADA, null).status())
-            .as("by hash too").isEqualTo(404);
+        assertThat(withheld.definition(KEY, "false", CanonicalJson.digest(Fixtures.endpointFixture()), null, ADA, null)
+                        .status())
+                .as("by hash too")
+                .isEqualTo(404);
         assertThat(runtime.count("public")).isEqualTo(reads);
         // A bad value is still the caller's 400, whatever the builder.
         assertThatThrownBy(() -> withheld.definition(KEY, "maybe", null, null, ADA, null))
-            .isInstanceOf(com.argusvane.datum.web.error.BadRequestException.class);
+                .isInstanceOf(com.argusvane.datum.web.error.BadRequestException.class);
         FormsReply publicCopy = withheld.definition(KEY, null, null, null, ADA, null);
         assertThat(publicCopy.status()).isEqualTo(200);
-        assertThat(new String(publicCopy.body(), java.nio.charset.StandardCharsets.UTF_8)).doesNotContain("server-secret");
+        assertThat(new String(publicCopy.body(), java.nio.charset.StandardCharsets.UTF_8))
+                .doesNotContain("server-secret");
         // The constructors without the switch withhold it: a facade nobody told about the builder fails closed.
-        FormsApi plain = new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store", "no-store");
-        assertThat(plain.definition(KEY, "false", null, null, ADA, null).status()).isEqualTo(404);
-        assertThat(api(service, AuthorCopy.SERVED).definition(KEY, "false", null, null, ADA, null).status()).isEqualTo(200);
+        FormsApi plain =
+                new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store", "no-store");
+        assertThat(plain.definition(KEY, "false", null, null, ADA, null).status())
+                .isEqualTo(404);
+        assertThat(api(service, AuthorCopy.SERVED)
+                        .definition(KEY, "false", null, null, ADA, null)
+                        .status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -226,7 +272,11 @@ class DefinitionCustomizerTest {
         cached.currentPublic(KEY, ADA, null);
         cached.currentPublic(KEY, ADA, null);
         assertThat(runtime.count("public")).as("one run for one variant").isEqualTo(1);
-        assertThat(cached.currentPublic(KEY, () -> "grace", null).definition().path("tenant").asString()).isEqualTo("grace");
+        assertThat(cached.currentPublic(KEY, () -> "grace", null)
+                        .definition()
+                        .path("tenant")
+                        .asString())
+                .isEqualTo("grace");
         assertThat(runtime.count("public")).as("one more for another variant").isEqualTo(2);
 
         FakeGuestRuntime counted = runtime;
@@ -234,7 +284,9 @@ class DefinitionCustomizerTest {
         DefinitionService uncached = service(List.of(draft -> draft.definition().put("tenant", "any")));
         uncached.currentPublic(KEY, ADA, null);
         uncached.currentPublic(KEY, ADA, null);
-        assertThat(counted.count("public") - before).as("a customizer with no key is never cached").isEqualTo(2);
+        assertThat(counted.count("public") - before)
+                .as("a customizer with no key is never cached")
+                .isEqualTo(2);
     }
 
     @Test
@@ -252,18 +304,32 @@ class DefinitionCustomizerTest {
         };
         DefinitionService service = service(List.of(lying));
 
-        assertThat(service.currentPublic(KEY, ADA, null).definition().path("tenant").asString()).isEqualTo("ada");
-        assertThat(service.currentPublic(KEY, () -> "grace", null).definition().path("tenant").asString()).isEqualTo("grace");
-        assertThat(service.currentPublic(KEY, ADA, null).definition().path("tenant").asString()).isEqualTo("ada");
+        assertThat(service.currentPublic(KEY, ADA, null)
+                        .definition()
+                        .path("tenant")
+                        .asString())
+                .isEqualTo("ada");
+        assertThat(service.currentPublic(KEY, () -> "grace", null)
+                        .definition()
+                        .path("tenant")
+                        .asString())
+                .isEqualTo("grace");
+        assertThat(service.currentPublic(KEY, ADA, null)
+                        .definition()
+                        .path("tenant")
+                        .asString())
+                .isEqualTo("ada");
     }
 
     @Test
     void withCustomizersAVersionByHashNeverGetsTheShareableHeader() {
         String sha = CanonicalJson.digest(Fixtures.endpointFixture());
         DefinitionService plain = service(List.of());
-        assertThat(api(plain).definition(KEY, null, sha, null).headers().get("Cache-Control")).isEqualTo("public, max-age=60");
+        assertThat(api(plain).definition(KEY, null, sha, null).headers().get("Cache-Control"))
+                .isEqualTo("public, max-age=60");
 
-        DefinitionService customized = service(List.of(draft -> draft.definition().put("tenant", "x")));
+        DefinitionService customized =
+                service(List.of(draft -> draft.definition().put("tenant", "x")));
         FormsReply reply = api(customized).definition(KEY, null, sha, null, ADA, null);
         assertThat(reply.headers().get("Cache-Control")).isEqualTo("no-store");
         assertThat(body(reply).path("tenant").asString()).isEqualTo("x");

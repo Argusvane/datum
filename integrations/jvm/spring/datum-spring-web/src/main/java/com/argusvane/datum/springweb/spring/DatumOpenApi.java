@@ -17,10 +17,9 @@ public final class DatumOpenApi {
     public static final String GROUPED_OPEN_API = "org.springdoc.core.models.GroupedOpenApi";
     public static final String SPRINGDOC_CONFIGURATION = "org.springdoc.core.configuration.SpringDocConfiguration";
     public static final String SPRINGDOC_WEBMVC_MULTIPLE =
-        "org.springdoc.webmvc.core.configuration.MultipleOpenApiSupportConfiguration";
+            "org.springdoc.webmvc.core.configuration.MultipleOpenApiSupportConfiguration";
     public static final String SPRINGDOC_WEBFLUX_MULTIPLE =
-        "org.springdoc.webflux.core.configuration.MultipleOpenApiSupportConfiguration";
+            "org.springdoc.webflux.core.configuration.MultipleOpenApiSupportConfiguration";
 
-    private DatumOpenApi() {
-    }
+    private DatumOpenApi() {}
 }

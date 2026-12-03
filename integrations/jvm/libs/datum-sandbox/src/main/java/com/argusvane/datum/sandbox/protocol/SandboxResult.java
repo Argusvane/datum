@@ -11,5 +11,4 @@ import tools.jackson.databind.node.ObjectNode;
  *     {@link com.argusvane.datum.core.contracts.SandboxOutcome}
  * @param elapsedMs wall time of the run, process start included
  */
-public record SandboxResult(ObjectNode outcome, double elapsedMs) {
-}
+public record SandboxResult(ObjectNode outcome, double elapsedMs) {}

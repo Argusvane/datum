@@ -13,12 +13,11 @@ import java.util.List;
  * never refuse and ride back to the author.
  */
 public record DefinitionVerdict(
-    String verdict,
-    List<DefinitionProblem> structure,
-    List<DefinitionProblem> structureWarnings,
-    List<FormulaProblem> problems,
-    List<FormulaProblem> warnings
-) {
+        String verdict,
+        List<DefinitionProblem> structure,
+        List<DefinitionProblem> structureWarnings,
+        List<FormulaProblem> problems,
+        List<FormulaProblem> warnings) {
 
     public DefinitionVerdict {
         verdict = verdict == null ? "fail" : verdict;
@@ -29,7 +28,8 @@ public record DefinitionVerdict(
     }
 
     static DefinitionVerdict of(InspectCheckAnswer answer) {
-        return new DefinitionVerdict(answer.verdict(), answer.structure(), answer.structureWarnings(), answer.problems(), answer.warnings());
+        return new DefinitionVerdict(
+                answer.verdict(), answer.structure(), answer.structureWarnings(), answer.problems(), answer.warnings());
     }
 
     /**
@@ -44,13 +44,28 @@ public record DefinitionVerdict(
     public List<DefinitionRefusedException.Refusal> refusals() {
         List<DefinitionRefusedException.Refusal> out = new ArrayList<>();
         for (DefinitionProblem problem : structure) {
-            out.add(new DefinitionRefusedException.Refusal(problem.code(), nullToEmpty(problem.where()), problem.limit(), problem.message(), DefinitionRefusedException.Kind.STRUCTURE));
+            out.add(new DefinitionRefusedException.Refusal(
+                    problem.code(),
+                    nullToEmpty(problem.where()),
+                    problem.limit(),
+                    problem.message(),
+                    DefinitionRefusedException.Kind.STRUCTURE));
         }
         for (FormulaProblem problem : problems) {
-            out.add(new DefinitionRefusedException.Refusal(problem.code(), nullToEmpty(problem.where()), null, problem.message(), DefinitionRefusedException.Kind.FORMULA));
+            out.add(new DefinitionRefusedException.Refusal(
+                    problem.code(),
+                    nullToEmpty(problem.where()),
+                    null,
+                    problem.message(),
+                    DefinitionRefusedException.Kind.FORMULA));
         }
         if (out.isEmpty() && "fail".equals(verdict)) {
-            out.add(new DefinitionRefusedException.Refusal("definition.verdict.fail", "definition", null, "The definition failed its check.", DefinitionRefusedException.Kind.FORMULA));
+            out.add(new DefinitionRefusedException.Refusal(
+                    "definition.verdict.fail",
+                    "definition",
+                    null,
+                    "The definition failed its check.",
+                    DefinitionRefusedException.Kind.FORMULA));
         }
         return out;
     }

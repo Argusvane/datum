@@ -5,10 +5,15 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
 /** The builder's writes on WebFlux, over a real Netty server so the body is read from the wire. */
-@SpringBootTest(classes = BuilderTestApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "spring.main.web-application-type=reactive",
-    "datum.builder.enabled=true", "datum.web.api.endpoints.definition=true",
-    "datum.builder.max-definition-size=256KB"})
+@SpringBootTest(
+        classes = BuilderTestApp.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.main.web-application-type=reactive",
+            "datum.builder.enabled=true",
+            "datum.web.api.endpoints.definition=true",
+            "datum.builder.max-definition-size=256KB"
+        })
 @Import(AppRoutes.class)
 class FluxBuilderTest extends BuilderWebContract {
 

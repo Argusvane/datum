@@ -14,8 +14,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
  */
 class FailFastConfigurationTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class));
+    private final ApplicationContextRunner runner =
+            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DatumWebAutoConfiguration.class));
 
     @Test
     void aValueThatCannotWorkStopsTheStartNamingTheProperty() {
@@ -24,7 +24,8 @@ class FailFastConfigurationTest {
             {"datum.web.api.max-body-size=-1B", "datum.web.api.max-body-size"},
             {"datum.web.assets.cache-period=-1d", "datum.web.assets.cache-period"},
             {"datum.web.api.max-body-size=lots", "datum.web.api.max-body-size"},
-            {"datum.web.assets.cache-period=forever", "datum.web.assets.cache-period"}}) {
+            {"datum.web.assets.cache-period=forever", "datum.web.assets.cache-period"}
+        }) {
             runner.withPropertyValues(bad[0]).run(context -> {
                 assertThat(context).as(bad[0]).hasFailed();
                 assertThat(context.getStartupFailure()).as(bad[0]).hasStackTraceContaining(bad[1]);
@@ -34,6 +35,7 @@ class FailFastConfigurationTest {
 
     @Test
     void goodValuesStart() {
-        runner.withPropertyValues("datum.web.api.max-body-size=2MB", "datum.web.assets.cache-period=0s").run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues("datum.web.api.max-body-size=2MB", "datum.web.assets.cache-period=0s")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 }

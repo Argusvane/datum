@@ -50,8 +50,7 @@ public final class MemoryBudget {
      */
     public static final long SETUP_HEAP = 16 * MIB;
 
-    private MemoryBudget() {
-    }
+    private MemoryBudget() {}
 
     /**
      * What the slots may hold at once.
@@ -113,13 +112,17 @@ public final class MemoryBudget {
         if (use.nativeBytes() <= left) {
             return Optional.empty();
         }
-        return Optional.of("Datum: the sandbox slots may use up to " + use.bytes() / MIB + " MiB of native memory at once ("
-            + use.validationSlots() + " validation slots x " + use.validationMemory() / MIB + " MiB + " + use.pdfSlots()
-            + " PDF slots x " + use.pdfMemory() / MIB + " MiB), more than the " + limit / MIB + " MiB available to this JVM"
-            + " (the container's memory limit, or the host's RAM when no container limit applies) leaves beside the heap's maximum of "
-            + heapMax / MIB + " MiB (" + left / MIB + " MiB). When every slot fills, the kernel may stop the process without a"
-            + " Java error. Lower datum.runtime.validation.concurrency, datum.runtime.pdf.concurrency or their memory budgets,"
-            + " lower -Xmx, or give the container more memory.");
+        return Optional.of(
+                "Datum: the sandbox slots may use up to " + use.bytes() / MIB + " MiB of native memory at once ("
+                        + use.validationSlots() + " validation slots x " + use.validationMemory() / MIB + " MiB + "
+                        + use.pdfSlots()
+                        + " PDF slots x " + use.pdfMemory() / MIB + " MiB), more than the " + limit / MIB
+                        + " MiB available to this JVM"
+                        + " (the container's memory limit, or the host's RAM when no container limit applies) leaves beside the heap's maximum of "
+                        + heapMax / MIB + " MiB (" + left / MIB
+                        + " MiB). When every slot fills, the kernel may stop the process without a"
+                        + " Java error. Lower datum.runtime.validation.concurrency, datum.runtime.pdf.concurrency or their memory budgets,"
+                        + " lower -Xmx, or give the container more memory.");
     }
 
     /**
@@ -133,13 +136,15 @@ public final class MemoryBudget {
         }
         int slots = use.validationSlots() + use.pdfSlots();
         String memory = use.memoryOnHeap()
-            ? " plus their linear memory, which this engine keeps on the heap (" + use.bytes() / MIB + " MiB)"
-            : "";
+                ? " plus their linear memory, which this engine keeps on the heap (" + use.bytes() / MIB + " MiB)"
+                : "";
         return Optional.of("Datum: the sandbox slots may take up to " + use.heapBytes() / MIB + " MiB of heap at once ("
-            + slots + " slots x " + SETUP_HEAP / MIB + " MiB to set up and run an instance" + memory + "), more than the heap's"
-            + " maximum of " + heapMax / MIB + " MiB, before the application's own heap. When every slot fills, the heap may run"
-            + " out and every run in flight fails (503). Raise -Xmx, or lower datum.runtime.validation.concurrency or"
-            + " datum.runtime.pdf.concurrency.");
+                + slots + " slots x " + SETUP_HEAP / MIB + " MiB to set up and run an instance" + memory
+                + "), more than the heap's"
+                + " maximum of " + heapMax / MIB
+                + " MiB, before the application's own heap. When every slot fills, the heap may run"
+                + " out and every run in flight fails (503). Raise -Xmx, or lower datum.runtime.validation.concurrency or"
+                + " datum.runtime.pdf.concurrency.");
     }
 
     /**
@@ -164,19 +169,28 @@ public final class MemoryBudget {
     }
 
     /** As above with the available memory supplied (tests fake the JDK's figure). */
-    public static DatumStartupCheck startupCheck(DatumSandbox runtime, ProgramLimits limits, Supplier<OptionalLong> availableMemory) {
-        return startupCheck(runtime, limits, availableMemory, () -> Runtime.getRuntime().maxMemory());
+    public static DatumStartupCheck startupCheck(
+            DatumSandbox runtime, ProgramLimits limits, Supplier<OptionalLong> availableMemory) {
+        return startupCheck(
+                runtime, limits, availableMemory, () -> Runtime.getRuntime().maxMemory());
     }
 
     /** As above with the heap's maximum supplied too (tests fake both figures). */
-    static DatumStartupCheck startupCheck(DatumSandbox runtime, ProgramLimits limits, Supplier<OptionalLong> availableMemory,
-                                          Supplier<Long> heapMax) {
+    static DatumStartupCheck startupCheck(
+            DatumSandbox runtime,
+            ProgramLimits limits,
+            Supplier<OptionalLong> availableMemory,
+            Supplier<Long> heapMax) {
         return () -> {
-            Use use = new Use(runtime.validationSlots().size(), limits.validationMemory(), runtime.pdfSlots().size(), limits.pdfMemory(),
-                runtime.engineInfo().isBytecode());
+            Use use = new Use(
+                    runtime.validationSlots().size(),
+                    limits.validationMemory(),
+                    runtime.pdfSlots().size(),
+                    limits.pdfMemory(),
+                    runtime.engineInfo().isBytecode());
             return warnings(use, heapMax.get(), availableMemory.get()).stream()
-                .map(message -> DatumStartupCheck.Notice.warn(MemoryBudget.class, message))
-                .toList();
+                    .map(message -> DatumStartupCheck.Notice.warn(MemoryBudget.class, message))
+                    .toList();
         };
     }
 }

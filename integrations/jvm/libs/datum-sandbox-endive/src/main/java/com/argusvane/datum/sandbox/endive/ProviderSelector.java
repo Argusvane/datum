@@ -45,10 +45,10 @@ public final class ProviderSelector {
      * another class-path library before this class loads enables it first and the WARN stays silent (a missed WARN,
      * never a false one); the JVM's own "restricted method" warning is the authoritative signal.
      */
-    private static final Boolean NATIVE_ACCESS_BEFORE_SELECTION = nativeAccessEnabled(ProviderSelector.class.getModule());
+    private static final Boolean NATIVE_ACCESS_BEFORE_SELECTION =
+            nativeAccessEnabled(ProviderSelector.class.getModule());
 
-    private ProviderSelector() {
-    }
+    private ProviderSelector() {}
 
     /** Whether this module had native access before the first runner was probed; null before JDK 21 (no such method). */
     static Boolean nativeAccessBeforeSelection() {
@@ -96,8 +96,12 @@ public final class ProviderSelector {
 
     /** The selection for this JVM: its feature version, this library's class loader and the generated class's natives. */
     public static Selection select() {
-        return select(Runtime.version().feature(), Qjs.loadNativeCode() != null, ProviderSelector.class.getClassLoader(),
-            Runner.PANAMA.providerClass(), Runner.JFFI.providerClass());
+        return select(
+                Runtime.version().feature(),
+                Qjs.loadNativeCode() != null,
+                ProviderSelector.class.getClassLoader(),
+                Runner.PANAMA.providerClass(),
+                Runner.JFFI.providerClass());
     }
 
     /**
@@ -117,7 +121,8 @@ public final class ProviderSelector {
         if (feature >= 25) {
             NativeMachineFactoryProvider panama = load(panamaClass, loader, passed);
             if (panama != null) {
-                return new Selection(Runner.PANAMA, panama, "Java " + feature + " with the Panama runner" + passedOver(passed));
+                return new Selection(
+                        Runner.PANAMA, panama, "Java " + feature + " with the Panama runner" + passedOver(passed));
             }
         } else {
             // Not even a Class.forName: on Java 17-24 the Panama runner cannot load, and saying why is noise.
@@ -156,7 +161,9 @@ public final class ProviderSelector {
         }
         NativeMachineFactoryProvider provider;
         try {
-            provider = type.asSubclass(NativeMachineFactoryProvider.class).getDeclaredConstructor().newInstance();
+            provider = type.asSubclass(NativeMachineFactoryProvider.class)
+                    .getDeclaredConstructor()
+                    .newInstance();
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             // RuntimeException includes the ClassCastException of a class that is not a provider.
             return passOver(className, "cannot be constructed: " + e, passed, e);
@@ -181,9 +188,14 @@ public final class ProviderSelector {
         }
     }
 
-    private static NativeMachineFactoryProvider passOver(String className, String why, List<String> passed, Throwable cause) {
+    private static NativeMachineFactoryProvider passOver(
+            String className, String why, List<String> passed, Throwable cause) {
         passed.add(simpleName(className) + " (" + why + ")");
-        LOG.warn("Datum Endive runtime: the runner {} is on the class path but {}; trying the next one.", simpleName(className), why, cause);
+        LOG.warn(
+                "Datum Endive runtime: the runner {} is on the class path but {}; trying the next one.",
+                simpleName(className),
+                why,
+                cause);
         return null;
     }
 

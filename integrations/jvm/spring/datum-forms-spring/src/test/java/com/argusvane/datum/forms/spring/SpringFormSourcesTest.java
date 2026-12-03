@@ -30,13 +30,16 @@ class SpringFormSourcesTest {
     @Test
     void classpathAndFilePatternsAreSpringsAlike() throws IOException {
         Path classes = Files.createDirectories(dir.resolve("classes/datum/forms"));
-        Files.writeString(classes.resolve("intake.json"), "{\"id\":\"intake\",\"root\":{\"configuration\":{\"label\":\"Intake\"}}}");
+        Files.writeString(
+                classes.resolve("intake.json"),
+                "{\"id\":\"intake\",\"root\":{\"configuration\":{\"label\":\"Intake\"}}}");
         Path files = Files.createDirectories(dir.resolve("files"));
         Files.writeString(files.resolve("survey.json"), "{\"id\":\"survey\",\"root\":{}}");
-        try (URLClassLoader loader = new URLClassLoader(new URL[] {dir.resolve("classes").toUri().toURL()}, null)) {
+        try (URLClassLoader loader =
+                new URLClassLoader(new URL[] {dir.resolve("classes").toUri().toURL()}, null)) {
             ResourceFormDefinitionRepository repository = new ResourceFormDefinitionRepository(
-                SpringFormSources.resolver(new PathMatchingResourcePatternResolver(loader)),
-                List.of("classpath:/datum/forms/*.json", "file:" + files + "/*.json"));
+                    SpringFormSources.resolver(new PathMatchingResourcePatternResolver(loader)),
+                    List.of("classpath:/datum/forms/*.json", "file:" + files + "/*.json"));
             assertThat(repository.size()).isEqualTo(2);
             assertThat(repository.find("intake")).isPresent();
             assertThat(repository.find("survey")).isPresent();
@@ -49,11 +52,15 @@ class SpringFormSourcesTest {
         Files.writeString(classes.resolve("a.json"), "{\"id\":\"same\",\"root\":{}}");
         Path files = Files.createDirectories(dir.resolve("files"));
         Files.writeString(files.resolve("b.json"), "{\"id\":\"same\",\"root\":{}}");
-        try (URLClassLoader loader = new URLClassLoader(new URL[] {dir.resolve("classes").toUri().toURL()}, null)) {
-            assertThatThrownBy(() -> new ResourceFormDefinitionRepository(SpringFormSources.resolver(new PathMatchingResourcePatternResolver(loader)),
-                List.of("classpath:/datum/forms/*.json", "file:" + files + "/*.json")))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Two form definitions have the key \"same\"")
-                .hasMessageContaining("a.json").hasMessageContaining("b.json");
+        try (URLClassLoader loader =
+                new URLClassLoader(new URL[] {dir.resolve("classes").toUri().toURL()}, null)) {
+            assertThatThrownBy(() -> new ResourceFormDefinitionRepository(
+                            SpringFormSources.resolver(new PathMatchingResourcePatternResolver(loader)),
+                            List.of("classpath:/datum/forms/*.json", "file:" + files + "/*.json")))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Two form definitions have the key \"same\"")
+                    .hasMessageContaining("a.json")
+                    .hasMessageContaining("b.json");
         }
     }
 
@@ -65,7 +72,8 @@ class SpringFormSourcesTest {
 
     private List<String> names(String location) throws IOException {
         return SpringFormSources.resolver(new PathMatchingResourcePatternResolver()).resolve(location).stream()
-            .map(FormSources.Source::fileName).toList();
+                .map(FormSources.Source::fileName)
+                .toList();
     }
 
     @Test
@@ -82,10 +90,16 @@ class SpringFormSourcesTest {
         assertThat(names("file:" + dir + "/?.json")).containsExactly("a.json", "b.json");
         assertThat(names("file:" + dir + "/a.json")).containsExactly("a.json");
         assertThat(names("file:" + dir + "/missing.json")).isEmpty();
-        assertThat(names("file:" + dir + "/missing/*.json")).as("a base directory that does not exist finds nothing").isEmpty();
-        assertThat(names("file:" + dir + "/nested")).as("a directory is not a definition").isEmpty();
+        assertThat(names("file:" + dir + "/missing/*.json"))
+                .as("a base directory that does not exist finds nothing")
+                .isEmpty();
+        assertThat(names("file:" + dir + "/nested"))
+                .as("a directory is not a definition")
+                .isEmpty();
 
-        FormSources.Source a = SpringFormSources.resolver(new PathMatchingResourcePatternResolver()).resolve("file:" + dir + "/a.json").get(0);
+        FormSources.Source a = SpringFormSources.resolver(new PathMatchingResourcePatternResolver())
+                .resolve("file:" + dir + "/a.json")
+                .get(0);
         assertThat(a.where()).startsWith("file:").endsWith("/a.json");
         assertThat(new String(a.bytes().read(), StandardCharsets.UTF_8)).isEqualTo("{}");
     }
@@ -106,9 +120,11 @@ class SpringFormSourcesTest {
         try {
             assumeFalse(Files.isReadable(locked), "the test user reads every directory (root)");
             ResourceFormDefinitionRepository repository = new ResourceFormDefinitionRepository(
-                SpringFormSources.resolver(new PathMatchingResourcePatternResolver()),
-                List.of("file:" + dir + "/**/*.json", "file:" + dir + "/*.json"));
-            assertThat(repository.size()).as("nothing is read below a base Spring could not search").isZero();
+                    SpringFormSources.resolver(new PathMatchingResourcePatternResolver()),
+                    List.of("file:" + dir + "/**/*.json", "file:" + dir + "/*.json"));
+            assertThat(repository.size())
+                    .as("nothing is read below a base Spring could not search")
+                    .isZero();
         } finally {
             Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
         }

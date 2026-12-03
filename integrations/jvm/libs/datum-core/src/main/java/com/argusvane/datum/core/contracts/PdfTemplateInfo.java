@@ -16,18 +16,17 @@ import tools.jackson.databind.JsonNode;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PdfTemplateInfo(
-    Integer pageCount,
-    List<PdfPageSize> pages,
-    List<PdfTemplateFieldInfo> fields,
-    Boolean hasXfa,
-    Boolean encrypted,
-    JsonNode permissions,
-    JsonNode pdfa,
-    JsonNode attachments,
-    List<PdfWarning> warnings,
-    Integer signatures,
-    @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra
-) {
+        Integer pageCount,
+        List<PdfPageSize> pages,
+        List<PdfTemplateFieldInfo> fields,
+        Boolean hasXfa,
+        Boolean encrypted,
+        JsonNode permissions,
+        JsonNode pdfa,
+        JsonNode attachments,
+        List<PdfWarning> warnings,
+        Integer signatures,
+        @JsonAnySetter @JsonAnyGetter Map<String, JsonNode> extra) {
 
     public PdfTemplateInfo {
         extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra);

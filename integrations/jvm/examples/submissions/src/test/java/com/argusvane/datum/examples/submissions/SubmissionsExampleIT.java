@@ -27,12 +27,16 @@ import tools.jackson.databind.JsonNode;
  * example's own (its handler's references, the actuator) is tested here.
  */
 @Tag("real-runtime")
-// The flood cases' settings: a per-form limit FLD-01 reaches within 120 posts, and an address limit above the rest of the
+// The flood cases' settings: a per-form limit FLD-01 reaches within 120 posts, and an address limit above the rest of
+// the
 // run (about 60 counted requests) that FLD-02 reaches within 400 bodies that do not parse.
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "datum.web.api.endpoints.test=true",
-    "datum.web.throttle.limit=30",
-    "datum.web.throttle.address-limit=200"})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "datum.web.api.endpoints.test=true",
+            "datum.web.throttle.limit=30",
+            "datum.web.throttle.address-limit=200"
+        })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SubmissionsExampleIT implements SubmissionsContract, SubmissionsDryRunContract, FormsContract, FloodContract {
 
@@ -47,7 +51,8 @@ class SubmissionsExampleIT implements SubmissionsContract, SubmissionsDryRunCont
     @Test
     @Order(1)
     void theGoldenValidDocumentIsAnsweredWithTheHandlersReference() {
-        Reply reply = http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
+        Reply reply =
+                http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode body = reply.json();
         assertThat(body.path("status").asString()).isEqualTo("accepted");

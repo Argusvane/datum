@@ -13,14 +13,20 @@ class DatumRouteScopeTest {
 
     @Test
     void theRegistryScopesTheHandlerToRegisteredPatterns() {
-        DatumRouteRegistry routes = new DatumRouteRegistry().register("/api/forms/**", "/datum/assets/**", "/api/forms/{key}/definition");
+        DatumRouteRegistry routes =
+                new DatumRouteRegistry().register("/api/forms/**", "/datum/assets/**", "/api/forms/{key}/definition");
         assertThat(routes.matches("/api/forms/x/definition")).isTrue();
         assertThat(routes.matches("/datum/assets/abc/datum-form.js")).isTrue();
-        assertThat(routes.matches("/datum/assets")).as("** also matches the base itself").isTrue();
+        assertThat(routes.matches("/datum/assets"))
+                .as("** also matches the base itself")
+                .isTrue();
         assertThat(routes.matches("/api/other")).isFalse();
         assertThat(routes.matches("/api/formsx/a")).isFalse();
-        assertThat(routes.matches("/app/boom")).as("the application's own routes are not Datum's").isFalse();
-        assertThat(routes.patterns()).containsExactly("/api/forms/**", "/datum/assets/**", "/api/forms/{key}/definition");
+        assertThat(routes.matches("/app/boom"))
+                .as("the application's own routes are not Datum's")
+                .isFalse();
+        assertThat(routes.patterns())
+                .containsExactly("/api/forms/**", "/datum/assets/**", "/api/forms/{key}/definition");
     }
 
     @Test
@@ -33,12 +39,15 @@ class DatumRouteScopeTest {
 
     @Test
     void anUnsupportedPatternIsRefusedWhenRegistered() {
-        assertThatThrownBy(() -> new DatumRouteRegistry().register("/api/**/x")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new DatumRouteRegistry().register("/api/**/x"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void theRulesGiveTheUnionOfMethodsInAFixedOrder() {
-        DatumMethodRules rules = new DatumMethodRules().allow("/api/forms/{key}", "PUT").allow("/api/forms/{key}", "GET", "HEAD", "OPTIONS");
+        DatumMethodRules rules = new DatumMethodRules()
+                .allow("/api/forms/{key}", "PUT")
+                .allow("/api/forms/{key}", "GET", "HEAD", "OPTIONS");
         assertThat(rules.knows("/api/forms/intake")).isTrue();
         assertThat(rules.allowed("/api/forms/intake")).containsExactly("GET", "HEAD", "PUT", "OPTIONS");
         assertThat(rules.allowed("/api/forms/")).isEmpty();

@@ -1,7 +1,5 @@
 package com.argusvane.datum.web;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import com.argusvane.datum.core.LibraryBoundaryRules;
 
 /**

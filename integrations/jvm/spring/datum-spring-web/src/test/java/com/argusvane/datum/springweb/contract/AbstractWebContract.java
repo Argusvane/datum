@@ -125,14 +125,18 @@ public abstract class AbstractWebContract {
         Reply form = get("/datum/assets/testbuild1/datum-form.js");
         assertThat(form.status()).isEqualTo(200);
         // Spring's resource handler writes the directives in its own order; the set is what matters.
-        assertThat(form.headers().getFirst("Cache-Control")).contains("max-age=31536000").contains("public").contains("immutable");
+        assertThat(form.headers().getFirst("Cache-Control"))
+                .contains("max-age=31536000")
+                .contains("public")
+                .contains("immutable");
         assertThat(form.headers().getContentType().toString()).startsWith("text/javascript");
         assertThat(form.text()).contains("export const form");
         Reply nested = get("/datum/assets/testbuild1/sub/data.json");
         assertThat(nested.status()).isEqualTo(200);
         assertThat(nested.headers().getContentType().toString()).startsWith("application/json");
         // A chunk of a feature that was not omitted still serves.
-        assertThat(get("/datum/assets/testbuild1/datum-webauthn-chunk.js").status()).isEqualTo(200);
+        assertThat(get("/datum/assets/testbuild1/datum-webauthn-chunk.js").status())
+                .isEqualTo(200);
     }
 
     @Test
@@ -140,9 +144,14 @@ public abstract class AbstractWebContract {
         assertThat(get("/datum/assets/otherbuild/datum-form.js").status()).isEqualTo(404);
         assertThat(get("/datum/assets/testbuild1/nope.js").status()).isEqualTo(404);
         assertThat(get("/datum/assets/testbuild1/sub").status()).isEqualTo(404);
-        assertThat(get("/datum/assets/testbuild1/datum-journey-chunk.js").status()).as("omitted feature").isEqualTo(404);
-        assertThat(get("/datum/assets/testbuild1/datum-builder.js").status()).as("withheld").isEqualTo(404);
-        assertThat(get("/datum/assets/testbuild1/%2e%2e/manifest.json").status()).isEqualTo(404);
+        assertThat(get("/datum/assets/testbuild1/datum-journey-chunk.js").status())
+                .as("omitted feature")
+                .isEqualTo(404);
+        assertThat(get("/datum/assets/testbuild1/datum-builder.js").status())
+                .as("withheld")
+                .isEqualTo(404);
+        assertThat(get("/datum/assets/testbuild1/%2e%2e/manifest.json").status())
+                .isEqualTo(404);
         assertThat(get("/datum/assets/testbuild1/..%2fmanifest.json").status()).isEqualTo(404);
     }
 

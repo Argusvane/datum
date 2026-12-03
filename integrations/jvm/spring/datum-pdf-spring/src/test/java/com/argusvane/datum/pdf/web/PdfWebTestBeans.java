@@ -1,7 +1,6 @@
 package com.argusvane.datum.pdf.web;
 
 import com.argusvane.datum.core.ProgramUnavailableException;
-import com.argusvane.datum.sandbox.protocol.RunSlots;
 import com.argusvane.datum.pdf.PdfRuntime;
 import com.argusvane.datum.pdf.PdfService;
 import com.argusvane.datum.pdf.ScriptedPdfRuntime;
@@ -10,22 +9,22 @@ import com.argusvane.datum.pdf.TestAssets;
 import com.argusvane.datum.pdf.api.AnswerCheck;
 import com.argusvane.datum.pdf.api.CheckedAnswers;
 import com.argusvane.datum.pdf.api.PdfApi;
-import com.argusvane.datum.springweb.spring.DatumProperties;
+import com.argusvane.datum.sandbox.protocol.RunSlots;
+import com.argusvane.datum.springweb.mvc.DatumRequestMatchers;
+import com.argusvane.datum.springweb.mvc.DatumSecurityResponses;
+import com.argusvane.datum.springweb.webflux.DatumExchangeMatchers;
+import com.argusvane.datum.springweb.webflux.DatumServerSecurityResponses;
 import com.argusvane.datum.submissions.spi.SubmissionError;
 import com.argusvane.datum.submissions.spi.SubmissionThrottle;
 import com.argusvane.datum.submissions.spi.ThrottleDecision;
 import com.argusvane.datum.submissions.spi.ThrottleKey;
 import com.argusvane.datum.web.json.DatumJsonMapper;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import com.argusvane.datum.springweb.mvc.DatumRequestMatchers;
-import com.argusvane.datum.springweb.mvc.DatumSecurityResponses;
-import com.argusvane.datum.springweb.webflux.DatumExchangeMatchers;
-import com.argusvane.datum.springweb.webflux.DatumServerSecurityResponses;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
@@ -58,11 +57,13 @@ import tools.jackson.databind.node.ObjectNode;
 @Configuration(proxyBeanMethods = false)
 public class PdfWebTestBeans {
 
-    static final String DEFINITION = "{\"id\":\"intake\",\"version\":\"3\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
-        + "\"children\":{\"content\":[]}},\"pdf\":{\"layouts\":[{\"id\":\"copy\",\"kind\":\"generated\"},{\"id\":\"form-a\",\"kind\":\"template\"}]}}";
+    static final String DEFINITION =
+            "{\"id\":\"intake\",\"version\":\"3\",\"root\":{\"id\":\"root\",\"type\":\"form\",\"configuration\":{},"
+                    + "\"children\":{\"content\":[]}},\"pdf\":{\"layouts\":[{\"id\":\"copy\",\"kind\":\"generated\"},{\"id\":\"form-a\",\"kind\":\"template\"}]}}";
 
-    static final String ENVELOPE = "{\"versionContext\":{\"form\":{\"id\":\"intake\",\"version\":\"3\"}},\"submission\":{\"values\":{\"name\":\"<b>x</b>\"},"
-        + "\"locale\":\"fr\"}}";
+    static final String ENVELOPE =
+            "{\"versionContext\":{\"form\":{\"id\":\"intake\",\"version\":\"3\"}},\"submission\":{\"values\":{\"name\":\"<b>x</b>\"},"
+                    + "\"locale\":\"fr\"}}";
 
     /** The state a test reads and sets. */
     public static final class Probe {
@@ -72,6 +73,7 @@ public class PdfWebTestBeans {
         public volatile boolean down;
         /** The PDF program starts and then fails the run (the module traps): a run that gave no answer. */
         public volatile boolean runFails;
+
         public volatile Duration throttled;
         /** The address limit closed for this long, or null while it is open. */
         public volatile Duration addressThrottled;
@@ -81,6 +83,7 @@ public class PdfWebTestBeans {
         public volatile String verdict;
         /** The PdfRenderedEvents the service published since the last reset. */
         public final List<Object> events = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
         private volatile int baseline;
 
         public void reset() {
@@ -103,9 +106,11 @@ public class PdfWebTestBeans {
         }
 
         public List<ObjectNode> requests(String op) {
-            return requests().stream().filter(r -> r.op().equals(op)).map(ScriptedPdfRuntime.Request::body).toList();
+            return requests().stream()
+                    .filter(r -> r.op().equals(op))
+                    .map(ScriptedPdfRuntime.Request::body)
+                    .toList();
         }
-
     }
 
     @Bean
@@ -145,7 +150,9 @@ public class PdfWebTestBeans {
                     @Override
                     public ObjectNode call(ObjectNode request) {
                         throw new com.argusvane.datum.sandbox.protocol.SandboxException(
-                            com.argusvane.datum.sandbox.protocol.SandboxException.Reason.TRAP, "the module trapped", "SECRET GUEST STDERR");
+                                com.argusvane.datum.sandbox.protocol.SandboxException.Reason.TRAP,
+                                "the module trapped",
+                                "SECRET GUEST STDERR");
                     }
                 };
             }
@@ -177,22 +184,34 @@ public class PdfWebTestBeans {
                 return com.argusvane.datum.core.hooks.HookFindings.NONE;
             }
             return switch (verdict) {
-                case "refuse" -> com.argusvane.datum.core.hooks.HookFindings.errors(
-                    com.argusvane.datum.core.hooks.HookProblem.at("pages", "pdf.tooManyPages", "This PDF has more pages than the policy allows."),
-                    com.argusvane.datum.core.hooks.HookProblem.of("pdf.tooLarge", "This PDF is larger than the policy allows."));
-                case "forbid" -> throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden("pdf.tenant", "Printing is closed for your organization.");
+                case "refuse" ->
+                    com.argusvane.datum.core.hooks.HookFindings.errors(
+                            com.argusvane.datum.core.hooks.HookProblem.at(
+                                    "pages", "pdf.tooManyPages", "This PDF has more pages than the policy allows."),
+                            com.argusvane.datum.core.hooks.HookProblem.of(
+                                    "pdf.tooLarge", "This PDF is larger than the policy allows."));
+                case "forbid" ->
+                    throw com.argusvane.datum.core.hooks.HookRefusedException.forbidden(
+                            "pdf.tenant", "Printing is closed for your organization.");
                 default -> throw new IllegalStateException("the page policy service is down /secret/path");
             };
         };
-        return PdfService.builder().runtime(switchable).signer(TestAssets.signer("chain-leaf")).seal(SealPreset.on()).verifyMaxBytes(2048)
-            .validators(List.of(validator)).events(probe.events::add).build();
+        return PdfService.builder()
+                .runtime(switchable)
+                .signer(TestAssets.signer("chain-leaf"))
+                .seal(SealPreset.on())
+                .verifyMaxBytes(2048)
+                .validators(List.of(validator))
+                .events(probe.events::add)
+                .build();
     }
 
     @Bean
     PdfApi pdfApi(PdfService pdf, Probe probe, DatumJsonMapper json) {
         AnswerCheck check = (request, body) -> {
             if (probe.refuse) {
-                return new CheckedAnswers(false, "sandbox", List.of(SubmissionError.error("name", "required", null)), null);
+                return new CheckedAnswers(
+                        false, "sandbox", List.of(SubmissionError.error("name", "required", null)), null);
             }
             return new CheckedAnswers(true, null, List.of(), (ObjectNode) TestAssets.JSON.readTree("{\"name\":\"x\"}"));
         };
@@ -204,8 +223,7 @@ public class PdfWebTestBeans {
             }
 
             @Override
-            public void record(ThrottleKey key) {
-            }
+            public void record(ThrottleKey key) {}
 
             @Override
             public ThrottleDecision checkAddress(String address) {
@@ -218,8 +236,14 @@ public class PdfWebTestBeans {
                 probe.addressesCounted.add(address);
             }
         };
-        return PdfApi.builder().pdf(pdf).check(check).definitions(key -> (ObjectNode) TestAssets.JSON.readTree(DEFINITION))
-            .throttle(throttle).json(json).maxBodyBytes(16 * 1024).build();
+        return PdfApi.builder()
+                .pdf(pdf)
+                .check(check)
+                .definitions(key -> (ObjectNode) TestAssets.JSON.readTree(DEFINITION))
+                .throttle(throttle)
+                .json(json)
+                .maxBodyBytes(16 * 1024)
+                .build();
     }
 
     /** The caller of a request: may print unless {@code X-Deny} names submit or read. */
@@ -235,22 +259,27 @@ public class PdfWebTestBeans {
     static class ServletSecurity {
 
         @Bean
-        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses) throws Exception {
-            return http
-                .authorizeHttpRequests(requests -> requests
-                    .requestMatchers(datum.pdf()).hasAuthority("print")
-                    .anyRequest().permitAll())
-                .csrf(csrf -> csrf.disable())
-                .addFilterBefore(new OncePerRequestFilter() {
-                    @Override
-                    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                        throws jakarta.servlet.ServletException, java.io.IOException {
-                        SecurityContextHolder.setContext(new SecurityContextImpl(caller(request.getHeader("X-Deny"))));
-                        chain.doFilter(request, response);
-                    }
-                }, AuthorizationFilter.class)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+        SecurityFilterChain testChain(HttpSecurity http, DatumRequestMatchers datum, DatumSecurityResponses responses)
+                throws Exception {
+            return http.authorizeHttpRequests(requests -> requests.requestMatchers(datum.pdf())
+                            .hasAuthority("print")
+                            .anyRequest()
+                            .permitAll())
+                    .csrf(csrf -> csrf.disable())
+                    .addFilterBefore(
+                            new OncePerRequestFilter() {
+                                @Override
+                                protected void doFilterInternal(
+                                        HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                                        throws jakarta.servlet.ServletException, java.io.IOException {
+                                    SecurityContextHolder.setContext(
+                                            new SecurityContextImpl(caller(request.getHeader("X-Deny"))));
+                                    chain.doFilter(request, response);
+                                }
+                            },
+                            AuthorizationFilter.class)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 
@@ -260,17 +289,20 @@ public class PdfWebTestBeans {
     static class ReactiveSecurity {
 
         @Bean
-        SecurityWebFilterChain testChain(ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
+        SecurityWebFilterChain testChain(
+                ServerHttpSecurity http, DatumExchangeMatchers datum, DatumServerSecurityResponses responses) {
             WebFilter caller = (exchange, chain) -> chain.filter(exchange)
-                .contextWrite(ReactiveSecurityContextHolder.withAuthentication(caller(exchange.getRequest().getHeaders().getFirst("X-Deny"))));
-            return http
-                .authorizeExchange(exchanges -> exchanges
-                    .matchers(datum.pdf()).hasAuthority("print")
-                    .anyExchange().permitAll())
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
-                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
-                .build();
+                    .contextWrite(ReactiveSecurityContextHolder.withAuthentication(
+                            caller(exchange.getRequest().getHeaders().getFirst("X-Deny"))));
+            return http.authorizeExchange(exchanges -> exchanges
+                            .matchers(datum.pdf())
+                            .hasAuthority("print")
+                            .anyExchange()
+                            .permitAll())
+                    .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                    .addFilterAt(caller, SecurityWebFiltersOrder.AUTHENTICATION)
+                    .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(responses.accessDeniedHandler()))
+                    .build();
         }
     }
 }

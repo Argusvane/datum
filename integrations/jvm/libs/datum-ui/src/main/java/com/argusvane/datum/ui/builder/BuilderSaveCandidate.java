@@ -15,7 +15,8 @@ import tools.jackson.databind.node.ObjectNode;
  * @param definition a copy of the definition as it will be stored (after the customizers)
  * @param verdict the kernel's verdict: accepted, with its structure warnings
  */
-public record BuilderSaveCandidate(String key, boolean creating, Principal principal, ObjectNode definition, DefinitionVerdict verdict) {
+public record BuilderSaveCandidate(
+        String key, boolean creating, Principal principal, ObjectNode definition, DefinitionVerdict verdict) {
 
     public BuilderSaveCandidate {
         Objects.requireNonNull(key, "key");

@@ -14,8 +14,11 @@ public abstract class RestrictedContract extends PasskeysSupport {
 
         assertThat(reply.status()).isEqualTo(403);
         assertThat(reply.code()).isEqualTo("signing.sign_in");
-        assertThat(reply.message()).isEqualTo("Sign in to make a passkey: only people who are signed in can sign on this site.");
-        assertThat(post("/register", body("petition", "submit"), null).code()).as("the same for a registration").isEqualTo("signing.sign_in");
+        assertThat(reply.message())
+                .isEqualTo("Sign in to make a passkey: only people who are signed in can sign on this site.");
+        assertThat(post("/register", body("petition", "submit"), null).code())
+                .as("the same for a registration")
+                .isEqualTo("signing.sign_in");
     }
 
     @Test
@@ -52,6 +55,11 @@ public abstract class RestrictedContract extends PasskeysSupport {
 
         assertThat(signing.get("signIn").asBoolean()).isTrue();
         assertThat(signing.get("register").asBoolean()).isFalse();
-        assertThat(get("/passkeys?form=petition", "ada").json().get("signing").get("signIn").asBoolean()).isFalse();
+        assertThat(get("/passkeys?form=petition", "ada")
+                        .json()
+                        .get("signing")
+                        .get("signIn")
+                        .asBoolean())
+                .isFalse();
     }
 }

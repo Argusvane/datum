@@ -16,8 +16,10 @@ public interface PasskeySubjectResolver {
 
     /** The principal's name as its id, name and display name; anonymous without one. */
     static PasskeySubjectResolver byPrincipalName() {
-        return principal -> principal == null || principal.getName() == null || principal.getName().isEmpty()
-            ? PasskeySubject.anonymous()
-            : new PasskeySubject(principal.getName(), principal.getName(), principal.getName());
+        return principal -> principal == null
+                        || principal.getName() == null
+                        || principal.getName().isEmpty()
+                ? PasskeySubject.anonymous()
+                : new PasskeySubject(principal.getName(), principal.getName(), principal.getName());
     }
 }

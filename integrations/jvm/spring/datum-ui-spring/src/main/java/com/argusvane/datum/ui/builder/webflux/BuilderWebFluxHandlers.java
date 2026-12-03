@@ -45,23 +45,29 @@ public final class BuilderWebFluxHandlers {
 
     public Mono<ServerResponse> create(ServerRequest request) {
         String changes = BuilderApi.header(request.headers().header(LocaleChanges.HEADER));
-        return write(request, api::admitCreate,
-            (admission, body, principal) -> api.create(admission, body, changes, principal));
+        return write(
+                request,
+                api::admitCreate,
+                (admission, body, principal) -> api.create(admission, body, changes, principal));
     }
 
     public Mono<ServerResponse> update(ServerRequest request) {
         String key = request.pathVariable("key");
         String ifMatch = BuilderApi.header(request.headers().header("If-Match"));
         String changes = BuilderApi.header(request.headers().header(LocaleChanges.HEADER));
-        return write(request, () -> api.admitUpdate(key),
-            (admission, body, principal) -> api.update(admission, body, ifMatch, changes, principal));
+        return write(
+                request,
+                () -> api.admitUpdate(key),
+                (admission, body, principal) -> api.update(admission, body, ifMatch, changes, principal));
     }
 
     public Mono<ServerResponse> translations(ServerRequest request) {
         String key = request.pathVariable("key");
         String ifMatch = BuilderApi.header(request.headers().header("If-Match"));
-        return write(request, () -> api.admitTranslations(key),
-            (admission, body, principal) -> api.translations(admission, body, ifMatch, principal));
+        return write(
+                request,
+                () -> api.admitTranslations(key),
+                (admission, body, principal) -> api.translations(admission, body, ifMatch, principal));
     }
 
     /** One write: the admission, the body, then the write with the exchange's principal (who saves). */
@@ -71,16 +77,23 @@ public final class BuilderWebFluxHandlers {
     }
 
     private Mono<ServerResponse> write(ServerRequest request, Supplier<Admission> admit, Write work) {
-        return Mono.fromCallable(admit::get).subscribeOn(scheduler)
-            .flatMap(admission -> WebFluxBodies.readJsonBytes(request.exchange().getRequest(), api.maxDefinitionBytes())
-                .flatMap(body -> request.principal().map(Optional::<Principal>of).defaultIfEmpty(Optional.empty())
-                    .flatMap(principal -> Mono.fromCallable(() -> work.apply(admission, body, principal.orElse(null))).subscribeOn(scheduler))))
-            .flatMap(BuilderWebFluxHandlers::response);
+        return Mono.fromCallable(admit::get)
+                .subscribeOn(scheduler)
+                .flatMap(admission -> WebFluxBodies.readJsonBytes(
+                                request.exchange().getRequest(), api.maxDefinitionBytes())
+                        .flatMap(body -> request.principal()
+                                .map(Optional::<Principal>of)
+                                .defaultIfEmpty(Optional.empty())
+                                .flatMap(principal -> Mono.fromCallable(
+                                                () -> work.apply(admission, body, principal.orElse(null)))
+                                        .subscribeOn(scheduler))))
+                .flatMap(BuilderWebFluxHandlers::response);
     }
 
     private static Mono<ServerResponse> response(FormsReply reply) {
         ServerResponse.BodyBuilder builder = ServerResponse.status(HttpStatusCode.valueOf(reply.status()));
         reply.headers().forEach(builder::header);
-        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType())).bodyValue(reply.body());
+        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType()))
+                .bodyValue(reply.body());
     }
 }

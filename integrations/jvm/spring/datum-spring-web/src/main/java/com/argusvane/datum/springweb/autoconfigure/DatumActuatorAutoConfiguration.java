@@ -35,9 +35,11 @@ import org.springframework.context.annotation.Configuration;
 public final class DatumActuatorAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = {
-        "org.springframework.boot.health.contributor.CompositeHealthContributor",
-        "org.springframework.boot.health.autoconfigure.contributor.ConditionalOnEnabledHealthIndicator"})
+    @ConditionalOnClass(
+            name = {
+                "org.springframework.boot.health.contributor.CompositeHealthContributor",
+                "org.springframework.boot.health.autoconfigure.contributor.ConditionalOnEnabledHealthIndicator"
+            })
     static class HealthConfiguration {
 
         /**
@@ -57,9 +59,11 @@ public final class DatumActuatorAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = {
-        "org.springframework.boot.actuate.info.InfoContributor",
-        "org.springframework.boot.actuate.autoconfigure.info.ConditionalOnEnabledInfoContributor"})
+    @ConditionalOnClass(
+            name = {
+                "org.springframework.boot.actuate.info.InfoContributor",
+                "org.springframework.boot.actuate.autoconfigure.info.ConditionalOnEnabledInfoContributor"
+            })
     static class InfoConfiguration {
 
         @Bean
