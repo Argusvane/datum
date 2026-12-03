@@ -168,6 +168,16 @@ describe(".github/workflows/pages.yml", () => {
   });
 });
 
+describe(".github/workflows/fuzz.yml", () => {
+  it("starts only on its schedule or by hand, never on a push or a pull request, and ci.yml waits on none of it", () => {
+    const fuzz = workflowFile("fuzz.yml");
+    expect(Object.keys(fuzz.on).sort()).toEqual(["schedule", "workflow_dispatch"]);
+    expect(Object.keys(fuzz.jobs)).toEqual(["fuzz"]);
+    expect(Object.keys(workflowFile("ci.yml").jobs)).not.toContain("fuzz");
+    expect(runsOf(fuzz.jobs["fuzz"]!)).toContain("npm run test:fuzz");
+  });
+});
+
 describe("the release workflows", () => {
   const publishing: Array<[string, string[]]> = [
     ["release-npm.yml", ["publish", "release-assets"]],
