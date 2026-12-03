@@ -207,6 +207,10 @@ on a finding the file does not record, and on a recorded one that is gone: when 
 `npm run lint:prune` to drop it from the file. Do not add to the file by hand or with `--suppress-all`; fix the new
 finding, or disable the rule for that line with a comment that says why.
 
+`.git-blame-ignore-revs` lists the commits made of reformatting. Run `git config blame.ignoreRevsFile
+.git-blame-ignore-revs` once in your clone to leave them out of `git blame`; GitHub's blame view reads the file by
+itself.
+
 A test that reads source text should not depend on how a statement is wrapped: Prettier may break a long call or
 import over several lines. A `@ts-expect-error` goes on the line just above the one TypeScript reports, which for a
 wrapped import is its `} from "…"` line.
