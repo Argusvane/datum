@@ -112,7 +112,9 @@ export function packProblems(folder, files) {
     const text = readFileSync(join(folder, path), "utf8");
     if (text.includes(here)) fail(`${path} names the checkout's path`);
     const machine = MACHINE_PATH.find((pattern) => pattern.test(text));
-    if (machine) fail(`${path} names a build machine's path (${machine.exec(text)?.[0]})`);
+    // The usual cause outside CI: a git worktree whose node_modules links into another checkout, so the bundler
+    // reaches the third-party files through that checkout's absolute path. scripts/worktree.mjs prepares one without.
+    if (machine) fail(`${path} names a build machine's path (${machine.exec(text)?.[0]}); in a git worktree, prepare it with \`node scripts/worktree.mjs <path>\` rather than linking another checkout's node_modules`);
     if (/\.(?:m?js|cjs|d\.ts|d\.mts)$/.test(path)) {
       const named = [...text.matchAll(PRIVATE_IMPORT)].find((match) => !ALLOWED_PRIVATE_IMPORTS.includes(match[1]));
       if (named) fail(`${path} imports a package that is not published (${named[0]})`);

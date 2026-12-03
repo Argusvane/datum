@@ -21,10 +21,10 @@ import { fileURLToPath } from "node:url";
 
 export const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const subfolders = (parent) =>
-  existsSync(join(repo, parent))
-    ? readdirSync(join(repo, parent), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory() && existsSync(join(repo, parent, entry.name, "package.json")))
+const subfolders = (parent, root) =>
+  existsSync(join(root, parent))
+    ? readdirSync(join(root, parent), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && existsSync(join(root, parent, entry.name, "package.json")))
         .map((entry) => `${parent}/${entry.name}`)
         .sort()
     : [];
@@ -32,9 +32,10 @@ const subfolders = (parent) =>
 /**
  * The units in dependency order: everything imports the engine; the PDF kernel, the submissions package and
  * the conformance suite import the ones before them; the web components import all of those; the plugins
- * build from the web components; the bindings and the site import the engine and nothing built.
+ * build from the web components; the bindings and the site import the engine and nothing built. `root` is
+ * the checkout to list the plugins and bindings of (scripts/worktree.mjs passes a worktree's).
  */
-export const units = () => [
+export const units = (root = repo) => [
   "engine",
   "packages/quickjs-wasm-host",
   "packages/pdf-kernel",
@@ -42,13 +43,13 @@ export const units = () => [
   "packages/conformance-suite",
   "packages/form-test",
   "packages/datum",
-  ...subfolders("plugins"),
-  ...subfolders("bindings"),
+  ...subfolders("plugins", root),
+  ...subfolders("bindings", root),
   "site"
 ];
 
 /** Commands run after a unit's install. */
-const AFTER_INSTALL = { "packages/pdf-kernel": ["run", "build:program"] };
+export const AFTER_INSTALL = { "packages/pdf-kernel": ["run", "build:program"] };
 
 /** True when the unit's node_modules was written after its lockfile last changed. */
 export const isInstalled = (unit) => {
@@ -57,8 +58,9 @@ export const isInstalled = (unit) => {
   return existsSync(installed) && existsSync(lock) && statSync(installed).mtimeMs >= statSync(lock).mtimeMs;
 };
 
-const npm = (unit, args) => {
-  const result = spawnSync("npm", args, { cwd: join(repo, unit), stdio: "inherit" });
+/** Runs npm in `unit` of `root` (this checkout by default) and exits the process when it fails. */
+export const npm = (unit, args, root = repo) => {
+  const result = spawnSync("npm", args, { cwd: join(root, unit), stdio: "inherit" });
   if (result.error || result.status !== 0) {
     console.error(`setup: \`npm ${args.join(" ")}\` failed in ${unit}${result.error ? `: ${result.error.message}` : ` (exit ${result.status})`}.`);
     process.exit(result.status ?? 1);

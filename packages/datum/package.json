@@ -130,6 +130,7 @@
     "axe-core": "^4.14.1",
     "dejavu-fonts-ttf": "2.37.3",
     "esbuild": "^0.28.2",
+    "fflate": "0.8.3",
     "jsdom": "^31.0.1",
     "pdfjs-dist": "6.5.438",
     "playwright": "^1.65.1",

@@ -25,6 +25,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "worktree": "node scripts/worktree.mjs",
     "engine:build": "npm --prefix ./engine run build",
     "engine:typecheck": "npm --prefix ./engine run typecheck",
     "engine:test": "npm --prefix ./engine run test",

@@ -71,6 +71,16 @@ The bindings install order matters because a binding is checked by the binding k
 Playwright from the conformance suite. A binding is standalone: nothing else installs it, and the core packages do not
 depend on it.
 
+### A git worktree
+
+A new worktree has no `node_modules`. Prepare it from an installed checkout with
+`node scripts/worktree.mjs <path> [<branch> [<base>]]` (or `npm run worktree -- ...`), run from any checkout of the
+repository: it adds the worktree when `<path>` does not exist, copies each installed unit's `node_modules` from the
+main worktree (`--from <checkout>` names another), as copy-on-write clones where the file system has them, runs
+`npm ci` in a unit whose lockfile differs, builds the PDF program, and fails unless every `@argusvane/*` link resolves
+inside the worktree. Do not symlink another checkout's `node_modules` into a worktree: the `file:` links then resolve to
+that checkout's engine and packages, so the tests run the wrong code, and the bundles name its absolute paths.
+
 ## Running what CI runs
 
 `.github/workflows/ci.yml` has one job per unit, and a push or pull request starts only the jobs for the paths it

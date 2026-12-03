@@ -25,7 +25,7 @@
 // map's module paths (an entry's: the pair's), and `chunksOf` never lists a core chunk as a lazy
 // one. `read("datum-form.js")` is still the entry file alone.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { gzipSync } from "fflate";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { CORE_CHUNK, bundleReaders, effectiveBudgets, loadGuards, runGuards } from "./guards/lib/loader.mjs";
@@ -142,14 +142,13 @@ for (const prefix of ["datum-binding"]) {
 const guards = await loadGuards(join(dist, "..", "scripts", "guards"));
 const BASE_BUDGETS_KB = {
   // The two entries (datum-form.js, datum-builder.js) are held to the gzip gates below, not to a size here.
-  // datum-wasm.js: measured 984.4 KB, plus 3 KB, rounded up. It carries the sandbox's security code
-  // (the regex reader, the structural `check` pass, the output limits), the grid normalizer mirror,
-  // the row-count check, the formula bounds, the form-test parser, judge and kernel driver for the
-  // `test` op, the bind-time ABI probe, the per-request size term, the prepared-definition cache,
-  // the host context read, the bounded journey walks and the freeze's guard on the global object.
-  // Raised to 990 for the third builder audit: a section read as the list of its entries, the tab id check and
-  // the own-key slot reads in the sandbox program (CI measured 989.2 KB).
-  "datum-wasm.js": 990,
+  // datum-wasm.js: the module's bytes on disk (minified, uncompressed), so no compressor and no machine
+  // enters the number: the same commit builds the same file under any Node and on any platform, and the
+  // size here is the size CI reads. It carries the sandbox's security code, the validation kernel and
+  // the form-test driver for the `test` op. The budget is the measurement plus 3 KB, rounded up:
+  // measured 1,013,567 B (989.8 KB), so 993 KB: 3 KB more than the 990 it replaces, which left 193 B,
+  // so the next small fix to the sandbox would have tripped it, not an import that crept in.
+  "datum-wasm.js": 993,
   // The two PDF modules are one file each (vite.config.ts), so pdf-integrity and pdf-pages-integrity
   // can import the bytes they checked from a blob: URL. Measured with the integrity check inlined
   // (src/integrity.ts: the font, worker and data checks against the manifest): datum-pdf.js
@@ -171,57 +170,25 @@ for (const [name, budget] of Object.entries(BUDGETS_KB)) {
   const kb = statSync(join(dist, name)).size / 1024;
   expect(kb <= budget, `${name} is ${kb.toFixed(1)} KB, over its ${budget} KB budget; a component library, an icon library or another eager import has crept in`);
 }
-// Each entry's initial payload, the entry plus its core chunk, gzipped at level 9 file by file
-// (Node's zlib, as here; a page fetches them as two files), is at most the recorded base pair plus
-// 4 KB. The base pairs are what CI measures on its runner, whose build comes out slightly larger
-// than a developer machine's. A gate is raised only deliberately, never to fit a measurement.
-// Raised by what the renderer's checks add to the initial payload, as measured against the previous
-// build on one machine: the token value scan, the stored-answer shapes, the file writes' guard and
-// row keys, the stylesheet scanner, the submission lock's focus rules and the print answer rules
-// (datum-form.js +3,417 B, datum-builder.js +4,256 B). Both were raised by 512 B more for the origin
-// rule's own code in the elements: an attribute's URL resolved once and checked again before its
-// module is imported, and the wasm-integrity attribute (its check is a lazy chunk). The builder's
-// was raised by 768 B more for the fixes to its drafts, renames, mode switches, panels and Logic
-// editor, which add about 760 B gzip to its eager code. The form's was raised by 512 B more for
-// pdf-integrity, pdf-manifest and pdf-manifest-integrity and the loader's branch for them (measured
-// 370 B more; the checks are the lazy integrity chunk). The builder's took its five integrity
-// attributes with no raise: its pair measured 264 B smaller gzipped, the entry and its core chunk
-// having traded modules. Both were raised by 768 B more for the renderer follow-ups: the attachment
-// budget over the real bytes, the date entry checks, row-scoped steps and the page's own print
-// (measured against main on one machine: datum-form.js +690 B, datum-builder.js +719 B).
-// The builder's was raised by 2 KB more for the fixes of a second audit of the builder: held
-// switches that re-check their mode and workspace, the canvas's delete prompt kept to its form,
-// input-method keys, draft rules that follow Undo, the data-path checks on Save and on host
-// writes, list-restoring Undo, drags kept to their builder, the Logic sentences' typed values and
-// plugin functions, and the journey designer's ids, caps and route findings (measured against
-// main on one machine with all of them merged: datum-builder.js +1,798 B, datum-form.js +29 B).
-// It was raised by 2 KB more for the review of those fixes: held document actions, the
-// workspace check on every way into a designer, input-method keys in the palette and the New
-// boxes, the deep scratch trees and Scope data check on Save, draft rules that follow Undo, the
-// list path check, the journey page count over unwritten trees, and the registry-content keys
-// (the last fourteen fixes with these, against main on one machine: datum-builder.js +3,306 B,
-// datum-form.js +151 B).
-// Both were raised for the third builder audit's fixes, measured against main on one machine with
-// all of them in: the form's by 768 B (datum-form.js +695 B: a section read as the list of its
-// entries, the dependency graph's section reads, the row bounds the browser works out from text,
-// the tab id check and the own-key slot reads), the builder's by 6 KB (datum-builder.js +6,053 B:
-// its panels' constructed stylesheets for a strict style-src, the print slot rename follow, the
-// one-pass move check, the pluck key follow and the translation, schema and Try it fixes).
-// Splitting the builder's three largest files into modules costs no budget: each module's
-// functions take the element or controller itself, through an internals type, rather than helper
-// objects or hand-on methods whose member names the minifier keeps (datum-builder.js 2,846 B
-// smaller than before the split, on one machine).
-// The builder's was raised by 2,561 B when renames and deletes were made to agree across every
-// reference kind, measured against main on one machine (datum-builder.js +2,561 B: the delete
-// prompt's new lines and notes, the expression, Check answers, print slot and test readers on the
-// delete path, the translated PDF text follow and the print slots' missing-answer check).
-const GZIP_BASE = { "datum-form.js": 209_445, "datum-builder.js": 535_872 };
-const GZIP_ALLOWANCE = 4 * 1024;
-const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9 }).length, 0);
-for (const [name, base] of Object.entries(GZIP_BASE)) {
+// Each entry's initial payload, the entry plus its core chunk, gzipped file by file (a page fetches
+// them as two files), is held to a gate in bytes. The compressor is fflate at level 9, a JavaScript
+// deflate pinned in package.json, not node:zlib: Node's zlib is whatever zlib the Node binary carries.
+// The official builds (CI's, and nvm's or the installer's) carry Chromium's fork; a distribution's
+// build may link the system's instead (Homebrew's on macOS links Apple's 1.2.12), which compresses the
+// same bytes to a different size (here 1,584 B smaller for the builder's pair, 703 B for the form's),
+// so one gate passed on a laptop and failed on CI. The bundles themselves are the same everywhere
+// (same chunk hashes); fflate makes their measure the same too, on any platform and any Node. Its
+// level 9 compresses about 4% less than zlib's, so these numbers run higher than a server's gzip; the
+// gate is about growth, which it tracks the same.
+// Each gate is the pair as fflate measured it when the compressor was pinned (datum-form.js 221,473 B,
+// datum-builder.js 557,564 B), plus the headroom the zlib gate had left on CI then (369 B and
+// 2,599 B), so the pin neither tightened nor loosened either gate. A gate is raised only deliberately,
+// with the measurement and the reason, never to fit a measurement.
+const GZIP_GATE = { "datum-form.js": 221_842, "datum-builder.js": 560_163 };
+const pairGzip = (name) => [name, ...coreOf(name.replace(/\.js$/, ""))].reduce((total, part) => total + gzipSync(readFileSync(join(dist, part)), { level: 9, mtime: 0 }).length, 0);
+for (const [name, gate] of Object.entries(GZIP_GATE)) {
   const gzip = pairGzip(name);
-  const gate = base + GZIP_ALLOWANCE;
-  expect(gzip <= gate, `${name} (with its core chunk) is ${gzip} B gzip, ${gzip - gate} B over its gate of ${gate} B (base ${base} B plus 4 KB); an eager import has crept in, or the gate needs a deliberate raise`);
+  expect(gzip <= gate, `${name} (with its core chunk) is ${gzip} B gzip (fflate), ${gzip - gate} B over its gate of ${gate} B; an eager import has crept in, or the gate needs a deliberate raise`);
 }
 // The renderer's lazy PDF pipeline has a budget of its own: the chunk a form's Preview PDF loads,
 // which the engine's side-effect-free marking keeps to what it uses. It holds the theme and layout
@@ -556,7 +523,7 @@ for (const name of files.sort()) {
   console.log(`check-bundles: ${name.padEnd(44)} ${String(Math.round(statSync(join(dist, name)).size / 1024)).padStart(6)} KB`);
 }
 for (const name of ["datum-form.js", "datum-builder.js"]) {
-  console.log(`check-bundles: ${`${name} + core`.padEnd(44)} ${String(Math.round(entryKb(name))).padStart(6)} KB, ${pairGzip(name)} B gzip (gated at ${GZIP_BASE[name] + GZIP_ALLOWANCE} B)`);
+  console.log(`check-bundles: ${`${name} + core`.padEnd(44)} ${String(Math.round(entryKb(name))).padStart(6)} KB, ${pairGzip(name)} B gzip (fflate; gated at ${GZIP_GATE[name]} B)`);
 }
 if (problems.length > 0) {
   console.error(`check-bundles: ${problems.join("; ")}`);
