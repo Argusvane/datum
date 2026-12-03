@@ -42,3 +42,47 @@ describe("the data model file import checks the size before reading", () => {
     expect(reads).toHaveLength(2);
   });
 });
+
+describe("two files chosen one after the other", () => {
+  it("reads the newer one into the box, and drops the older one that is read more slowly", () => {
+    // Each reader finishes when the test says, with the text of the file it was given.
+    const readers: Array<{ file: { name: string; text: string }; finish(): void }> = [];
+    vi.stubGlobal(
+      "FileReader",
+      class {
+        public result: unknown;
+        public onload: (() => void) | null = null;
+        public onerror: (() => void) | null = null;
+        public readAsText(file: { name: string; text: string }): void {
+          readers.push({
+            file,
+            finish: () => {
+              this.result = file.text;
+              this.onload?.();
+            }
+          });
+        }
+      }
+    );
+    const controller = new BuilderController({ initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } }, componentDefinitions: [form] });
+    // The importer's box, as the surface draws it: what a read file puts in it is what it reads.
+    const box = { value: "" };
+    const scope = { querySelector: (selector: string) => (selector === "[data-model-input]" ? box : null) } as unknown as ParentNode;
+    const importer = new DataModelImporter({
+      controller: () => controller,
+      canBuild: () => true,
+      selectsRows: () => false,
+      scope: () => scope,
+      paint: () => undefined,
+      announce: () => undefined,
+      built: () => undefined
+    });
+    const chosen = (name: string, text: string): HTMLInputElement =>
+      ({ hasAttribute: (attribute: string) => attribute === "data-model-file", files: [{ name, size: text.length, text }], value: "x" }) as unknown as HTMLInputElement;
+    importer.change(chosen("older.json", '{"older": 1}'));
+    importer.change(chosen("newer.json", '{"newer": 2}'));
+    readers[1]!.finish();
+    readers[0]!.finish();
+    expect(box.value).toBe('{"newer": 2}');
+  });
+});

@@ -453,6 +453,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
   and a file picked into an inspector's file control no longer lands over a newer pick into the same control.
 - PDF builder: of two PDFs uploaded one after the other in the Add popover, the newer one wins. The older one, still
   being read, is dropped and no longer replaces the newer one's name prompt with its own.
+- Builder: of two files chosen one after the other in Data import, the newer one wins. The older one, still being
+  read, is dropped and no longer replaces the newer one's text in the box and what was read from it.
 
 ## [0.1.0] - 2026-11-26
 
