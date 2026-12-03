@@ -132,6 +132,8 @@ release across npm, Maven Central and PyPI. 0.1.0 is published to npm only. What
 
 ### Fixed
 
+- PDF: an answer of spaces alone, or a number that is not finite, prints the theme's empty word, as print and Check
+  answers read it, instead of blank space or `NaN`.
 - PDF: a collection row with no answer at a key no longer prints the top-level answer at that key; hidden and
   excluded row fields are left out of tables; the browser PDF reads the definition's `kinds`; choice answers no
   option lists are kept; grid fields are tagged content; page breaks keep the document's margins and bands.
