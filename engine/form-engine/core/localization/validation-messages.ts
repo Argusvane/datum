@@ -24,7 +24,7 @@ export interface ValidationCodeDescription {
 
 /**
  * The codes the engine's own field-constraints stage raises (`validation/core/field-constraints.ts`,
- * mirrored by `validation/wasm/portable-kernel.ts`), with the `{parameter}` tokens a message for
+ * mirrored by `validation/wasm/kernel/field-constraints.ts`), with the `{parameter}` tokens a message for
  * each may use. The builder offers these as suggestions; a catalog may name any other code too
  * — a server's, a sandboxed rule's — since a code is just the key an error carries.
  */

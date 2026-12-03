@@ -29,7 +29,11 @@ const dist = join(root, "dist");
 // Raised from 3,500,000 when the builder's three largest files were split into modules: the bundle
 // keeps each module's opening comment and the functions the moved code goes through (+15,746 bytes
 // against main on one machine).
-const SIZE_BUDGET_BYTES = 3_525_000;
+// Raised from 3,525,000 when the portable kernel was written across nine modules under
+// validation/wasm/kernel/: the functions are byte-for-byte the ones before, and the bundle adds each
+// module's lazy-init wrapper (the path comment, the __esm shell, an init call per import) and its
+// *_FUNCTIONS list (+4,143 bytes against main on one machine).
+const SIZE_BUDGET_BYTES = 3_530_000;
 
 // Built beside the final files and renamed over them (a rename replaces atomically), so a test or a
 // pack running at the same moment never finds dist/index.mjs missing.

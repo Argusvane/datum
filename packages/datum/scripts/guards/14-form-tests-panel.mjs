@@ -17,7 +17,7 @@
 
 const TESTS_PANEL = "data-tests-run-all"; // builder-tests-panel.ts: the Run all button
 const JUDGE = "expect.withheld"; // core/form-tests/form-test-run.ts: the judge's withheld miss (the panel's words use it only as a key suffix)
-const TEST_OP = "The tests are text"; // validation/wasm/portable-kernel.ts kernelFormTestOp: tests that are not text
+const TEST_OP = "The tests are text"; // validation/wasm/kernel/form-test-op.ts kernelFormTestOp: tests that are not text
 const CODE_EDITOR = "cm-lineNumbers"; // CodeMirror (check-bundles.mjs spells it the same way)
 
 // Chunk budgets, in KB: the measure plus about 6%, rounded up, as guard 06 does.
@@ -69,7 +69,7 @@ export default function guard({ entryText, files, read, chunksOf, expect, sizeKb
     );
     // The judge is held out of the entry FILE, and out of the renderer's pair. The builder's core chunk (Vite 8 / Rolldown)
     // carries it with the parser (form-test-run.ts about 10 KB and form-test-parse.ts about 20 KB by the core map's
-    // mappings): portable-kernel.ts, which the entry reaches, imports both for its test op, and Rolldown puts a module the entry's
+    // mappings): the kernel's test op (kernel/form-test-op.ts, imported by portable-kernel.ts, which the entry reaches) imports both, and Rolldown puts a module the entry's
     // load set reaches and a lazy chunk (the Tests runner) shares into the shared chunk, with every statement either needs. So
     // "not in the initial payload" does not hold for the builder, and the pair's budget is what bounds it; the entry file
     // alone must still not spell it, which keeps the op and the judge from coming back as entry statements.

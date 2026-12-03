@@ -6,7 +6,7 @@ import type { Journey } from "../form-engine/core/schema/journey.js";
 import { JOURNEY_PATH_FUNCTIONS, journeyOwnership, journeyPath, journeyPlacements } from "../form-engine/core/journey/journey-path.js";
 import * as journeyShared from "../form-engine/core/journey/journey-shared.js";
 import type { JourneyPathInput, JourneyPlacement, JourneyTrace } from "../form-engine/core/journey/journey-types.js";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   SUBMITTABLE_FOLD_FUNCTIONS,
@@ -1401,7 +1401,16 @@ describe("the fold and the kernel's browser-reachable code import no path engine
 
   it("the kernel reads the path engine only in the server's fold and the splice list", () => {
     const source = sourceOf("../form-engine/validation/wasm/portable-kernel.ts");
-    expect(valueImportsFrom(source, "/journey/journey-path.js")).toEqual(["JOURNEY_PATH_FUNCTIONS", "journeyOwnership", "journeyPath", "journeyPlacements", "journeyReachable", "journeyRuleTree"]);
+    expect(valueImportsFrom(source, "/journey/journey-path.js")).toEqual(["JOURNEY_PATH_FUNCTIONS"]);
+    const kernelModule = (name: string): string => sourceOf(`../form-engine/validation/wasm/kernel/${name}`);
+    expect(valueImportsFrom(kernelModule("fold.ts"), "/journey/journey-path.js")).toEqual(["journeyOwnership", "journeyPath", "journeyPlacements", "journeyRuleTree"]);
+    expect(valueImportsFrom(kernelModule("form-test-server.ts"), "/journey/journey-path.js")).toEqual(["journeyReachable"]);
+    expect(valueImportsFrom(kernelModule("form-test-op.ts"), "/journey/journey-path.js")).toEqual(["journeyReachable"]);
+    for (const name of readdirSync(fileURLToPath(new URL("../form-engine/validation/wasm/kernel/", import.meta.url)))) {
+      if (!["fold.ts", "form-test-server.ts", "form-test-op.ts"].includes(name)) {
+        expect(valueImportsFrom(kernelModule(name), "/journey/journey-path.js"), name).toEqual([]);
+      }
+    }
     // The kernel's own functions, the spliced modules' too: only kernelFoldSubmission,
     // kernelJourneyClockPages (run by runKernel and the in-process host, never by a browser form)
     // kernelFormTestOpPerform (the `test` op, reached through `__datum_inspect` only; its `go to`
