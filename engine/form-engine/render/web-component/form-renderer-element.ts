@@ -15,7 +15,6 @@ import type { FileStorageResolver } from "../core/file-storage.js";
 // Print: the print model from the presentation fold, a print theme, the print frame.
 import type { PrintTheme } from "../print/theme.js";
 import type { PreparedPrint } from "../print/document.js";
-import { readPrintConfiguration } from "../../core/schema/print.js";
 import { findPdfLayout, readPdfConfiguration, readPdfLayoutCondition } from "../../core/schema/pdf-layout.js";
 import type {
   PdfFontProvider,
@@ -49,6 +48,7 @@ import {
 } from "../live/renderer.js";
 import { hold, holds, newest, type Ticket } from "../../core/util/held.js";
 import { lazyChunk } from "../core/lazy-chunk.js";
+import { printRenditionsOf } from "../../core/schema/print.js";
 import type { DatumPrintDetail, FormRendererBinding, FormRendererMode, PdfLayoutOption, PdfSignatureOptions, PrintCallOptions, PrintRenditionsOffered, RenderHostRuntime } from "./form-renderer-types.js";
 
 // The element's options, event details and the runtime it draws are types of their own module.
@@ -1622,14 +1622,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * runtime's form as it stands; with no runtime, the defaults.
    */
   public get printRenditions(): PrintRenditionsOffered {
-    let configuration: unknown;
-    try {
-      configuration = this.runtimeRef?.formRoot()?.configuration;
-    } catch {
-      configuration = undefined;
-    }
-    const print = readPrintConfiguration(configuration);
-    return { offered: [...print.renditions], default: print.defaultRendition };
+    return printRenditionsOf(this.runtimeRef);
   }
 
   /**

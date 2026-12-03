@@ -27,8 +27,8 @@ import type { PdfSignatureOptions } from "./form-renderer-element.js";
 import type { PdfThemeDefinition, PdfThemeSource } from "../pdf/pdf-theme.js";
 import { resolveJourneySelection, type JourneyConfiguration, type JourneyHostChoice } from "../../core/schema/journey.js";
 import { parseFormFeatures, type FormFeature } from "./form-features.js";
-import { readPrintConfiguration } from "../../core/schema/print.js";
 import { escapeHtml } from "../core/escape-html.js";
+import { printRenditionsOf } from "../../core/schema/print.js";
 
 export const DATUM_FORM_HOST_TAG = "datum-form-host";
 
@@ -537,14 +537,7 @@ export class DatumFormHostElement extends HTMLElementBase {
       return this.rendererEl.printRenditions;
     }
     // Not yet on the page (no renderer drawn): read off the runtime's form the same way.
-    let configuration: unknown;
-    try {
-      configuration = this.runtimeRef?.formRoot()?.configuration;
-    } catch {
-      configuration = undefined;
-    }
-    const print = readPrintConfiguration(configuration);
-    return { offered: [...print.renditions], default: print.defaultRendition };
+    return printRenditionsOf(this.runtimeRef);
   }
 
   private forwardFeatures(): void {
