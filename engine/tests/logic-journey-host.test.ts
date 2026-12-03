@@ -406,6 +406,15 @@ describe("requests from the map", () => {
     expect(host.takePending()).toBeUndefined();
   });
 
+  it("drops a held request when the journeys are reseeded: it named a rule of the journeys replaced", async () => {
+    const { mode, host } = await setup();
+    const about = mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!;
+    ask(mode, "openRuleFromMap", about.children![JOURNEY_ROUTES_SLOT]![0]!.id);
+    // The host loads another form, whose journeys happen to share the ids.
+    mode.reseed(seed());
+    expect(host.takePending()).toBeUndefined();
+  });
+
   it("lets a request go stale: one older than a few seconds is not taken", async () => {
     const { mode, host } = await setup();
     const about = mode.controller.snapshot().children![JOURNEY_PAGES_SLOT]![0]!;

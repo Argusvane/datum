@@ -1124,6 +1124,9 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       entry.unsubscribe();
     }
     this.entries.clear();
+    // A rule the map asked Logic to open is a rule of the journeys replaced: Logic must not open
+    // whatever now sits at that journey, step and route.
+    this.logicPending = undefined;
     // Another definition: Try it ends, its journey dropped first, so none of the answers given to
     // the form it replaced are handed back to the canvas.
     if (this.trying) {
