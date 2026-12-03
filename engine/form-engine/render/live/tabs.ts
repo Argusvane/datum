@@ -21,7 +21,8 @@
  * nor the Datum binding has a tabs adapter.
  */
 import type { PresentationReveal, PresentationTabs } from "../core/presentation-tree.js";
-import { behaviourOf, usedContainerCapabilities, type TabsAdapter, type TabsState, type TabState } from "./contract.js";
+import { behaviourOf, type TabsAdapter, type TabsState, type TabState } from "./contract.js";
+import { drawContainer } from "./container-draw.js";
 import { componentTextOf } from "./component-text.js";
 import { datumTabsAdapter } from "./datum/tabs.js";
 import { html, nothing, type TemplateResult } from "./lit.js";
@@ -161,30 +162,11 @@ function drawTabs(node: PresentationTabs, draw: DrawContext): ReturnType<DrawCon
   };
 
   const resolved = live.resolve<TabsAdapter>("tabs", node.type, node.base, state);
-  let adapter: TabsAdapter = resolved?.adapter ?? defaultTabsAdapter;
-  let from: "binding" | "binding-base" | "datum" | "datum-base" | "renderer" = resolved?.from ?? "renderer";
-  let via = resolved?.via ?? node.type;
-  if (resolved === undefined || resolved.from === "datum" || resolved.from === "datum-base") {
-    live.report(`${node.id}: component "${node.type}"`);
-    live.warnOnce(`type:${node.type}`, `No adapter of this binding draws "${node.type}" (component "${node.id}"): Datum's draws it.`);
-  }
-  let drawn = live.call("template", node.key, () => adapter.template(state));
-  if (drawn === undefined && adapter !== defaultTabsAdapter) {
-    // The binding's template threw: Datum's draws the container, never nothing.
-    adapter = defaultTabsAdapter;
-    from = "renderer";
-    via = node.type;
-    drawn = live.call("template", node.key, () => adapter.template(state));
-  }
-  live.recordAdapter(node.id, { from, via, ...(adapter.name !== undefined ? { name: adapter.name } : {}) });
-  live.reportCapabilities(node.id, adapter, usedContainerCapabilities("group", state));
-
-  let inner: TemplateResult = drawn ?? html`${tabs.map((tab) => tab.content)}`;
-  const canvas = live.options.canvasHooks?.renderContainer;
-  if (canvas) {
-    const base = inner;
-    inner = live.call("renderContainer", node.key, () => canvas({ model: node.model, kind: "tabs", label: node.legend, slots: new Map(tabs.map((tab) => [tab.slotId, tab.content])) }, base)) ?? base;
-  }
+  const { adapter, from, inner } = drawContainer(live, node, resolved, defaultTabsAdapter, state, "group", () => html`${tabs.map((tab) => tab.content)}`, {
+    kind: "tabs",
+    label: node.legend,
+    slots: () => new Map(tabs.map((tab) => [tab.slotId, tab.content]))
+  });
 
   // Whoever draws the strip, the tab is the element carrying the tab's id. A component that runs
   // its own keys (`goa-tabs`) is left alone, as are the narrow and flat views, which have no strip.
