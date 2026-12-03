@@ -170,7 +170,7 @@ UNGUARDABLE = '(module (memory (export "memory") 1) (func (export "_start")))'
 
 
 def test_a_module_the_guard_cannot_read_refuses_the_start(tmp_path: Path) -> None:
-    path, digest = _own_module(tmp_path, wasmtime.wat2wasm(UNGUARDABLE))
+    path, digest = _own_module(tmp_path, bytes(wasmtime.wat2wasm(UNGUARDABLE)))
     with pytest.raises(EngineConfigurationError) as caught:
         WasmtimeGuestRuntime(datum_limits(1, 1, tmp_path / "work", qjs_path=path, qjs_sha256=digest))
     assert "datum.runtime.allow_unguarded_stack" in caught.value.hint
@@ -180,7 +180,7 @@ def test_a_module_the_guard_cannot_read_refuses_the_start(tmp_path: Path) -> Non
 def test_a_module_the_guard_cannot_read_runs_when_allowed_and_says_so_at_warning(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    path, digest = _own_module(tmp_path, wasmtime.wat2wasm(UNGUARDABLE))
+    path, digest = _own_module(tmp_path, bytes(wasmtime.wat2wasm(UNGUARDABLE)))
     limits = datum_limits(1, 1, tmp_path / "work", qjs_path=path, qjs_sha256=digest, allow_unguarded_stack=True)
     with caplog.at_level(logging.WARNING, logger="datum.runtime"):
         own = WasmtimeGuestRuntime(limits)
