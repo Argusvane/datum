@@ -6,7 +6,7 @@
 //
 // - pdf-theme-defaults.ts (DEFAULT_PDF_THEME, PLAIN_PDF_THEME: the theme registry registers them
 //   when the bundle loads, and `themes.pdfLookup` answers from it synchronously) stays in the
-//   entry; pdf-theme.ts (resolvePdfTheme, selectPdfTheme) loads with the PDF service.
+//   entry; pdf-theme.ts (resolvePdfTheme) and pdf-theme-select.ts (selectPdfTheme) load with the PDF service.
 // - pdf-layout-read.ts (the reader and validator `pdfLayouts()` lists layouts with) and
 //   pdf-layout-table.ts (the slots the generic tree walk names) stay in the entry; the page-setup,
 //   conformance, signature and area resolvers in pdf-layout.ts load with the PDF service.
@@ -18,7 +18,7 @@
 // (datum-form.iife.js) cannot split chunks (Vite inlines a dynamic import in an IIFE) and stays out
 // of the must-not-contain checks; it does not shrink, which is no regression.
 const THEME_LOGIC = "theme.notFound";
-const THEME_LOGIC_MODULE = "engine/form-engine/render/pdf/pdf-theme.ts";
+const THEME_LOGIC_MODULE = "engine/form-engine/render/pdf/pdf-theme-select.ts";
 const LAYOUT_RESOLVERS_MODULE = "engine/form-engine/core/schema/pdf-layout.ts";
 // The signature block's reader is the PDF service's alone: it has its own module, so that the
 // table-slot helpers the renderer's shells import from pdf-layout.ts do not drag it into the core chunk.
@@ -40,9 +40,9 @@ export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourc
   expect(!entry.includes(THEME_LOGIC), `datum-form.js (with its core chunk) carries the PDF theme selection logic (${THEME_LOGIC}); it belongs in the PDF service chunk`);
   expect(!initial.includes(THEME_LOGIC_MODULE), `datum-form.js (with its core chunk) names ${THEME_LOGIC_MODULE} in its source maps; the theme selection logic belongs in the PDF service chunk`);
   const carriers = chunksOf("datum-form").filter((name) => name.endsWith(".js") && read(name).includes(THEME_LOGIC));
-  expect(carriers.length === 1, `exactly one datum-form-*.js chunk should carry the PDF theme selection logic (pdf-theme.ts); found ${carriers.length}`);
+  expect(carriers.length === 1, `exactly one datum-form-*.js chunk should carry the PDF theme selection logic (pdf-theme-select.ts); found ${carriers.length}`);
   for (const name of carriers) {
-    expect(/^datum-form-pdf-service-.+\.js$/.test(name), `${name} carries the PDF theme selection logic (pdf-theme.ts); it belongs in the PDF service chunk`);
+    expect(/^datum-form-pdf-service-.+\.js$/.test(name), `${name} carries the PDF theme selection logic (pdf-theme-select.ts); it belongs in the PDF service chunk`);
     expect(sourcesOf(name).includes(THEME_LOGIC_MODULE), `${name}.map should name ${THEME_LOGIC_MODULE}`);
     expect(sizeKb(name) <= PDF_SERVICE_CHUNK_BUDGET_KB, `${name} is ${sizeKb(name).toFixed(1)} KB, over its ${PDF_SERVICE_CHUNK_BUDGET_KB} KB budget`);
   }

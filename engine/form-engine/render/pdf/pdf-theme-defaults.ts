@@ -23,7 +23,8 @@
  *
  * Split out of pdf-theme.ts: the defaults and the two shipped themes are what the theme
  * registry registers when the bundle loads, so they stay eager; the merge, scale and selection
- * logic that resolves a theme for a document lives in pdf-theme.ts and loads with the PDF service.
+ * logic that resolves a theme for a document lives in pdf-theme.ts and the modules it re-exports,
+ * and loads with the PDF service.
  */
 import { PDF_BLOCK_KINDS, type PdfBlock, type PdfWarning } from "./pdf-document.js";
 import type {
