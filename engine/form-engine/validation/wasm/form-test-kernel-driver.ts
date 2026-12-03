@@ -99,7 +99,7 @@ import {
  * The logic is split the way the kernel's own modules are: the `kernelFormTestServer*`
  * functions are kernel-shaped (top-level declarations, records without a prototype, own reads
  * only, no clock, no locale, no throws: a refusal is a return value), live in
- * `portable-kernel.ts` and are spliced into the sandbox program, where the `test` op
+ * `kernel/form-test-server.ts` and are spliced into the sandbox program, where the `test` op
  * (`kernelFormTestOp`) walks a scenario with them exactly as this driver
  * does. {@link createFormTestKernelDriver} is ordinary engine code around them: it awaits the
  * host, words messages from the form's catalogs and picks the PDF layout through the renderer's
@@ -173,7 +173,7 @@ export interface FormTestKernelDriverOptions {
 }
 
 // The kernel-shaped half of this driver (the `kernelFormTestServer*` functions) lives in
-// `portable-kernel.ts`: the sandbox's `test` op runs it there.
+// `kernel/form-test-server.ts`: the sandbox's `test` op runs it there.
 
 /** One run's outcome with the answers it was over, so a snapshot after it reads the same run. */
 interface FormTestServerRun {

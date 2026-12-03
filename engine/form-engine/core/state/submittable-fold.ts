@@ -149,7 +149,7 @@ export interface KernelFoldInput {
   journey?: KernelFoldJourney;
   /**
    * Whether the schema defines a value key — the sandbox's allowlist
-   * (`kernelDefinesKey` over `kernelKnownKeyShapes`, `validation/wasm/portable-kernel.ts`). The
+   * (`kernelDefinesKey` over `kernelKnownKeyShapes`, `validation/wasm/kernel/data-scope.ts`). The
    * rules and the journey read only such keys; every other key still passes through to the
    * submittable answers, for the caller's unknown-field policy to decide. Absent: every key.
    * The browser runtime and the kernel both pass it, so neither reads a key the other lacks.
@@ -636,7 +636,7 @@ export function kernelFoldRuleUnreplayable(
  * clock, is otherwise one the server cannot replay ({@link kernelFoldRuleUnreplayable}: a
  * `browser`-only rule, a clock-reading rule on a side with no day). The one static fact that decides how a form
  * field a journey places on no page is folded. The server has no host context, so it cannot
- * replay such a visibility (`kernelResolveSemanticState`, `validation/wasm/portable-kernel.ts`,
+ * replay such a visibility (`kernelResolveSemanticState`, `validation/wasm/kernel/rules.ts`,
  * leaves the rule unevaluated), while the browser follows the host; a field on no page is on no
  * screen, so a browser that judged it by the host would refuse or accept what a server judges
  * the other way. Both sides therefore keep the lenient fold for such a field

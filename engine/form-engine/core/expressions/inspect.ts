@@ -20,7 +20,7 @@
  *   ({@link InspectedPath}).
  * - `test`: the form's tests run on the kernel's reading, the
  *   definition's own or a sidecar text, answered as a report. The walk lives with the kernel
- *   (`kernelFormTestOp` in `validation/wasm/portable-kernel.ts`), handed in as an argument as the
+ *   (`kernelFormTestOp` in `validation/wasm/kernel/form-test-op.ts`), handed in as an argument as the
  *   path builder is.
  *
  * Kernel-shaped (see `validation/wasm/portable-kernel.ts`): top-level `kernel*` function

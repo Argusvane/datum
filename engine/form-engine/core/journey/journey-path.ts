@@ -105,7 +105,7 @@ export function journeyPagesOfKey(ownership: JourneyOwnership, key: string): str
 
 /**
  * The value keys the form under `root` defines that carry no entry index: the kernel's
- * allowlist (`kernelKnownKeyShapes`, `validation/wasm/portable-kernel.ts`) without the shapes
+ * allowlist (`kernelKnownKeyShapes`, `validation/wasm/kernel/data-scope.ts`) without the shapes
  * holding `[` or `]` — a field's value path, a data-scoping container's, a repeating section's
  * collection path (a data grid's among them). A copy, kept here because this
  * module calls nothing outside its own list; `engine/tests/journey-path.test.ts` holds the two
@@ -293,7 +293,7 @@ export function journeyMaxDepth(): number {
  * ({@link journeyHoldsOwnAnswer}: no group, section, grid, container or valueless type), it
  * sits in no repeating section and no data grid, and it is not calculated (`rules.value`: the
  * form works it out itself). `nodeById` and `parentOf` index the form's tree, as
- * `kernelTreeIndex` builds them (`validation/wasm/portable-kernel.ts`). With an unusable
+ * `kernelTreeIndex` builds them (`validation/wasm/kernel/data-scope.ts`). With an unusable
  * target an alias is a plain own field and a worked-out value is ignored.
  */
 export function journeyTargetUsable(

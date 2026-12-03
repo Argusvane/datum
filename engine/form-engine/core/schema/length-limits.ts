@@ -4,7 +4,7 @@
  * One reader for both the validation stage (which enforces them) and the render model (which
  * hints them to the browser as `minlength` / `maxlength`), so the hint and the check can never
  * disagree about what was authored. The WASM kernel mirrors this by hand
- * (`validation/wasm/portable-kernel.ts`), as it does every other constraint.
+ * (`validation/wasm/kernel/field-constraints.ts`), as it does every other constraint.
  */
 
 export interface LengthLimits {
