@@ -15,7 +15,6 @@ import type { FileStorageResolver } from "../core/file-storage.js";
 // Print: the print model from the presentation fold, a print theme, the print frame.
 import type { PrintTheme } from "../print/theme.js";
 import type { PreparedPrint } from "../print/document.js";
-import { readPrintConfiguration } from "../../core/schema/print.js";
 import { findPdfLayout, readPdfConfiguration, readPdfLayoutCondition } from "../../core/schema/pdf-layout.js";
 import type {
   PdfFontProvider,
@@ -48,6 +47,8 @@ import {
   type LiveMountOptions
 } from "../live/renderer.js";
 import { hold, holds, newest, type Ticket } from "../../core/util/held.js";
+import { lazyChunk, type ChunkSlot } from "../core/lazy-chunk.js";
+import { printRenditionsOf } from "../../core/schema/print.js";
 import type { DatumPrintDetail, FormRendererBinding, FormRendererMode, PdfLayoutOption, PdfSignatureOptions, PrintCallOptions, PrintRenditionsOffered, RenderHostRuntime } from "./form-renderer-types.js";
 
 // The element's options, event details and the runtime it draws are types of their own module.
@@ -111,55 +112,19 @@ function withoutJourneyReadings<R extends object>(runtime: R): R {
 
 /**
  * The PDF pipeline, loaded on the first PDF and never before: an HTML renderer that
- * produces no PDF carries none of it, and a bundler splits it into its own chunk. One promise,
- * shared by every renderer element on the page.
+ * produces no PDF carries none of it, and a bundler splits it into its own chunk.
  */
-let pdfPipeline: Promise<typeof import("../pdf/pdf-service.js")> | undefined;
+const pdfPipeline: ChunkSlot<typeof import("../pdf/pdf-service.js")> = {};
 
 function loadPdfPipeline(): Promise<typeof import("../pdf/pdf-service.js")> {
-  if (!pdfPipeline) {
-    // A chunk that is not there (deleted from the server, blocked, a 404) rejects with a message
-    // that names it, `name` "ChunkLoadError" for a host element to recognise, and is forgotten, so the next PDF asks the browser again instead of
-    // replaying the cached failure.
-    const load = import("../pdf/pdf-service.js").catch((error: unknown): never => {
-      throw Object.assign(
-        new Error(`The PDF service (datum-form-pdf-service-*.js) could not be loaded: ${error instanceof Error ? error.message : String(error)}`),
-        { name: "ChunkLoadError", cause: error }
-      );
-    });
-    load.catch(() => {
-      if (pdfPipeline === load) {
-        pdfPipeline = undefined;
-      }
-    });
-    pdfPipeline = load;
-  }
-  return pdfPipeline;
+  return lazyChunk(pdfPipeline, "The PDF service (datum-form-pdf-service-*.js)", () => import("../pdf/pdf-service.js"));
 }
 
-/**
- * The print pipeline, loaded on the first `print()` and never before, as the PDF pipeline is: one
- * promise per page. A chunk that cannot be had rejects with a `ChunkLoadError` naming it and is
- * forgotten, so the next print asks the browser again.
- */
-let printPipeline: Promise<typeof import("./print-pipeline.js")> | undefined;
+/** The print pipeline, loaded on the first `print()` and never before, as the PDF pipeline is. */
+const printPipeline: ChunkSlot<typeof import("./print-pipeline.js")> = {};
 
 function loadPrintPipeline(): Promise<typeof import("./print-pipeline.js")> {
-  if (!printPipeline) {
-    const load = import("./print-pipeline.js").catch((error: unknown): never => {
-      throw Object.assign(
-        new Error(`The print pipeline (datum-form-print-pipeline-*.js) could not be loaded: ${error instanceof Error ? error.message : String(error)}`),
-        { name: "ChunkLoadError", cause: error }
-      );
-    });
-    load.catch(() => {
-      if (printPipeline === load) {
-        printPipeline = undefined;
-      }
-    });
-    printPipeline = load;
-  }
-  return printPipeline;
+  return lazyChunk(printPipeline, "The print pipeline (datum-form-print-pipeline-*.js)", () => import("./print-pipeline.js"));
 }
 
 /** The Datum binding every element draws with when it names no other, and the fallback behind every other: one per page. */
@@ -1665,14 +1630,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * runtime's form as it stands; with no runtime, the defaults.
    */
   public get printRenditions(): PrintRenditionsOffered {
-    let configuration: unknown;
-    try {
-      configuration = this.runtimeRef?.formRoot()?.configuration;
-    } catch {
-      configuration = undefined;
-    }
-    const print = readPrintConfiguration(configuration);
-    return { offered: [...print.renditions], default: print.defaultRendition };
+    return printRenditionsOf(this.runtimeRef);
   }
 
   /**

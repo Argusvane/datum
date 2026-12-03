@@ -156,3 +156,19 @@ function readScale(value: unknown): number {
   }
   return Math.min(PRINT_SCALE_MAX, Math.max(PRINT_SCALE_MIN, value));
 }
+
+/**
+ * The renditions a runtime's form offers a person (`configuration.print.renditions`, `["answers"]`
+ * when it says nothing) and the one a print without a rendition asks for, read from the form as
+ * it stands. With no runtime, or one whose form cannot be read, the defaults.
+ */
+export function printRenditionsOf(runtime: { formRoot(): { configuration?: unknown } | undefined } | undefined): { offered: PrintRendition[]; default: PrintRendition } {
+  let configuration: unknown;
+  try {
+    configuration = runtime?.formRoot()?.configuration;
+  } catch {
+    configuration = undefined;
+  }
+  const print = readPrintConfiguration(configuration);
+  return { offered: [...print.renditions], default: print.defaultRendition };
+}
