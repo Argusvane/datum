@@ -13,6 +13,7 @@ import { buildRowKeys, collectionPathOf } from "../../core/tree/data-scope.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { scalarText } from "../core/scalar-text.js";
 import { isRecord } from "../../core/util/values.js";
+import { isMaskedAnswerType } from "../core/answer-mask.js";
 
 export interface PdfChoiceItem {
   value: string;
@@ -46,7 +47,7 @@ export interface PdfValueTexts {
  * placeholder alike print the mask in its place.
  */
 export function isMaskedPdfAnswer(model: Pick<RenderComponentModel, "type">): boolean {
-  return model.type === "password";
+  return isMaskedAnswerType(model.type);
 }
 
 /** Component types whose value is a yes or a no: the checkbox, and the `boolean` field a host registers. */
