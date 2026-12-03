@@ -23,6 +23,7 @@ import { kernelStructureGridRowsCap } from "../form-engine/core/expressions/defi
 import { kernelMaxComponentDepth } from "../form-engine/core/expressions/compile.js";
 import { collectionPathOf, findDataKeyProblems, holdsData } from "../form-engine/core/tree/data-scope.js";
 import { collectionEntryCount } from "../form-engine/render/core/component-model.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 // A data grid is a container whose children are the row template, bound through
 // `collection.collectionPath`, else bound at its id by the normalizer.
@@ -35,6 +36,8 @@ const grid = (configuration: Record<string, unknown> = {}, extra: Partial<Compon
 });
 const field = (id: string, type = "text", configuration: Record<string, unknown> = {}): ComponentNode => ({ id, type, configuration });
 const form = (...children: ComponentNode[]): ComponentNode => ({ id: "form", type: "form", configuration: {}, children: { content: children } });
+
+reportSeedOnFailure(import.meta.url);
 
 describe("dataGridSettingsOf: defaults and clamps", () => {
   it("applies every default to an empty configuration", () => {
@@ -243,10 +246,10 @@ describe("the kernel's mirror of the normalizer (kernelNormalizeDataGrids)", () 
     return pairs;
   }
 
-  it("binds every generated tree exactly as the browser's normalizer does, and keeps an untouched tree by identity", () => {
-    const next = random(20261023);
+  it(seeded("binds every generated tree exactly as the browser's normalizer does, and keeps an untouched tree by identity"), () => {
+    const next = random(seedFor(20261023) % 2147483648);
     let rewritten = 0;
-    for (let round = 0; round < 300; round += 1) {
+    for (let round = 0; round < runsOf(300); round += 1) {
       const built = generate(next);
       // Every other round as a host posts it: through JSON, `__proto__` an own key from JSON.parse.
       const root = round % 2 === 0 ? (JSON.parse(JSON.stringify(built)) as ComponentNode) : built;
@@ -260,7 +263,7 @@ describe("the kernel's mirror of the normalizer (kernelNormalizeDataGrids)", () 
     }
     // The generator reaches both outcomes.
     expect(rewritten).toBeGreaterThan(30);
-    expect(rewritten).toBeLessThan(300);
+    expect(rewritten).toBeLessThan(runsOf(300));
   });
 
   it("keeps a __proto__ key from JSON as a key, never a prototype, on both sides", () => {

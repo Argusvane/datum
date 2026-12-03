@@ -9,7 +9,8 @@ import { moveValuePathsInTests, renameInTests, renameLocaleInTests, testsNamingL
 import { buildRowCollections } from "../../form-engine/core/tree/data-scope.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { generatedDefinition, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
+import { generatedDefinitions, idsOf, repositoryDefinitions, rng } from "./fixtures.js";
+import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import { renameEntry as legacyRenameEntry, renameJourneyReferences as legacyRenameJourneyReferences, renameReferencesInConfiguration as legacyRenameReferencesInConfiguration } from "./legacy/journey-rename-legacy.js";
 import { renamePdfLayoutConditions as legacyRenamePdfLayoutConditions } from "./legacy/pdf-rename-legacy.js";
 import { moveRowKeysInRules as legacyMoveRowKeysInRules, renameRules as legacyRenameRules } from "./legacy/rules-rename-legacy.js";
@@ -34,10 +35,12 @@ const GENERATED = 300;
 const STEPS = 12;
 
 function definitions(): Array<{ name: string; definition: FormDefinition }> {
-  return [...repositoryDefinitions(), ...Array.from({ length: GENERATED }, (_, seed) => ({ name: `generated #${seed}`, definition: generatedDefinition(seed + 1) }))];
+  return [...repositoryDefinitions(), ...generatedDefinitions(GENERATED)];
 }
 
-describe("the rewriters on the reference index rewrite as before", () => {
+reportSeedOnFailure(import.meta.url);
+
+describe(seeded("the rewriters on the reference index rewrite as before"), () => {
   const all = definitions();
 
   it(`renamePdfLayoutConditions: ${STEPS} renames and moves of data per definition`, () => {
@@ -46,7 +49,7 @@ describe("the rewriters on the reference index rewrite as before", () => {
       if (!definition.pdf) {
         return;
       }
-      const r = rng(at + 1);
+      const r = rng(seedFor(at + 1));
       const root = structuredClone(definition.root);
       let current = definition.pdf;
       let legacy = definition.pdf;
@@ -74,7 +77,7 @@ describe("the rewriters on the reference index rewrite as before", () => {
       if (!definition.journey) {
         return;
       }
-      const r = rng(at + 7);
+      const r = rng(seedFor(at + 7));
       const root = structuredClone(definition.root);
       // A condition's scoped read is no longer followed in a formula, and a journey the reader refuses is now
       // followed (fixed-kinds.ts): both out of the comparison.
@@ -124,7 +127,7 @@ describe("the rewriters on the reference index rewrite as before", () => {
   it(`renameRules and the rules' row-key and pluck moves: ${STEPS} renames and moves of data per definition`, () => {
     let operations = 0;
     all.forEach(({ name, definition }, at) => {
-      const r = rng(at + 13);
+      const r = rng(seedFor(at + 13));
       const root = structuredClone(definition.root);
       for (let step = 0; step < STEPS; step += 1) {
         const op = nextOp(root, r);
@@ -170,7 +173,7 @@ describe("the rewriters on the reference index rewrite as before", () => {
       if (!definition.translations) {
         return;
       }
-      const r = rng(at + 19);
+      const r = rng(seedFor(at + 19));
       let current = definition.translations;
       let legacy = definition.translations;
       for (const id of idsOf(definition.root)) {
@@ -194,7 +197,7 @@ describe("the rewriters on the reference index rewrite as before", () => {
       if (!definition.tests) {
         return;
       }
-      const r = rng(at + 23);
+      const r = rng(seedFor(at + 23));
       const root = structuredClone(definition.root);
       const pages = ((definition.journey as { journeys?: Array<{ id: string; pages: Array<{ id: string }> }> } | undefined)?.journeys ?? []).flatMap((journey) => journey.pages.map((page) => [journey.id, page.id] as const));
       let current = definition.tests;

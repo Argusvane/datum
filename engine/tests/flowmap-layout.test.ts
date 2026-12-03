@@ -19,6 +19,7 @@ import { mapSource, mapWords } from "./flowmap-words.js";
 import { applyJourney, presentationRoot, publicVariant } from "./fixtures/presentation-form.js";
 import type { Journey, JourneyPage } from "../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../form-engine/core/schema/types.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 /**
  * The flow map's layered layout: deterministic, never overlapping, monotone along the
@@ -340,9 +341,11 @@ function checkLayout(input: FlowLayoutInput, layout: FlowLayout, withPaths: bool
   expect(layoutProblems(input, layout, withPaths)).toEqual([]);
 }
 
+reportSeedOnFailure(import.meta.url);
+
 describe("layoutFlow", () => {
-  it("gives byte-identical output for the same graph, however its input is ordered", () => {
-    for (const seed of [3, 17, 42]) {
+  it(seeded("gives byte-identical output for the same graph, however its input is ordered"), () => {
+    for (const seed of [3, 17, 42].map(seedFor)) {
       const graph = randomGraph(seed);
       for (const direction of DIRECTIONS) {
         const first = JSON.stringify(layoutFlow({ ...graph, direction }));
@@ -356,11 +359,12 @@ describe("layoutFlow", () => {
   });
 
   for (const direction of DIRECTIONS) {
-    it(`never overlaps boxes or chips, runs every line forward, and keeps lanes clear, over 200 random graphs, ${direction}`, () => {
+    it(seeded(`never overlaps boxes or chips, runs every line forward, and keeps lanes clear, over ${runsOf(200)} random graphs, ${direction}`), () => {
       const problems: string[] = [];
-      for (let seed = 1; seed <= 200 && problems.length === 0; seed += 1) {
+      for (let at = 1; at <= runsOf(200) && problems.length === 0; at += 1) {
+        const seed = seedFor(at);
         const input: FlowLayoutInput = { ...randomGraph(seed), direction };
-        problems.push(...layoutProblems(input, layoutFlow(input), seed <= 25).map((problem) => `seed ${seed} ${problem}`));
+        problems.push(...layoutProblems(input, layoutFlow(input), at <= 25).map((problem) => `seed ${seed} ${problem}`));
       }
       expect(problems).toEqual([]);
     }, 60_000);
@@ -648,7 +652,7 @@ describe("the main line stays straight", () => {
     }
   });
 
-  it("over 150 random journeys", () => {
+  it(seeded(`over ${runsOf(150)} random journeys`), () => {
     const form: ComponentNode = {
       id: "root",
       type: "form",
@@ -662,7 +666,8 @@ describe("the main line stays straight", () => {
       }
     };
     const problems: string[] = [];
-    for (let seed = 1; seed <= 150; seed += 1) {
+    for (let at = 1; at <= runsOf(150); at += 1) {
+      const seed = seedFor(at);
       const next = random(seed);
       const count = 3 + Math.floor(next() * 25);
       const pages: JourneyPage[] = [];
@@ -819,9 +824,9 @@ describe("lines keep apart", () => {
     expect(problems).toEqual([]);
   });
 
-  it("over random graphs", () => {
+  it(seeded("over random graphs"), () => {
     const problems: string[] = [];
-    for (let seed = 1; seed <= 30; seed += 1) {
+    for (const seed of Array.from({ length: runsOf(30) }, (_value, at) => seedFor(at + 1))) {
       for (const direction of DIRECTIONS) {
         const input: FlowLayoutInput = { ...randomGraph(seed, 24), direction };
         problems.push(...runTogether(input.edges, layoutFlow(input), 16).map((problem) => `seed ${seed} ${problem}`));
@@ -830,7 +835,7 @@ describe("lines keep apart", () => {
     expect(problems).toEqual([]);
   }, 60_000);
 
-  it("leaves a card by ports at least 8 apart, neighbours sharing one where its side is too short", () => {
+  it(seeded("leaves a card by ports at least 8 apart, neighbours sharing one where its side is too short"), () => {
     const outPorts = (input: FlowLayoutInput, layout: FlowLayout): string[] => {
       const problems: string[] = [];
       for (const node of input.nodes) {
@@ -857,7 +862,7 @@ describe("lines keep apart", () => {
         problems.push(...outPorts(input, layoutFlow(input)).map((problem) => `${journey.id} ${problem}`));
       }
     }
-    for (let seed = 1; seed <= 40; seed += 1) {
+    for (const seed of Array.from({ length: runsOf(40) }, (_value, at) => seedFor(at + 1))) {
       for (const direction of DIRECTIONS) {
         const input: FlowLayoutInput = { ...randomGraph(seed, 30), direction };
         problems.push(...outPorts(input, layoutFlow(input)).map((problem) => `seed ${seed} ${problem}`));

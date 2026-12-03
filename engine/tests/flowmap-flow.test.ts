@@ -10,6 +10,7 @@ import type { Journey, JourneyPage, JourneyRoute } from "../form-engine/core/sch
 import { diagnoseJourney } from "../form-engine/core/journey/journey-diagnostics.js";
 import { journeyFlow, type JourneyFlow } from "../form-engine/core/journey/journey-flow.js";
 import { journeyOwnership, journeyPath, journeyStaticGraph } from "../form-engine/core/journey/journey-path.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 /**
  * The flow map's graph facts: `journeyFlow` against `diagnoseJourney` (the same walk,
@@ -177,6 +178,8 @@ function randomJourney(seed: number, repeatIds = false): Journey {
   }
 }
 
+reportSeedOnFailure(import.meta.url);
+
 describe("journeyFlow", () => {
   it("draws a linear journey as next edges to the end", () => {
     const flow = journeyFlow(journeyOf({ id: "one", components: ["a"] }, { id: "two", components: ["b"] }));
@@ -341,8 +344,8 @@ describe("journeyFlow", () => {
     expect(diagnoseJourney(FORM, journey)).toEqual(diagnosed);
   });
 
-  describe("agrees over a corpus of 160 journeys", () => {
-    const corpus = Array.from({ length: 160 }, (_value, seed) => randomJourney(seed + 1));
+  describe(seeded(`agrees over a corpus of ${runsOf(160)} journeys`), () => {
+    const corpus = Array.from({ length: runsOf(160) }, (_value, seed) => randomJourney(seedFor(seed + 1)));
 
     it("with diagnoseJourney: page.unreachable and journey.no-end", () => {
       let unreachable = 0;
@@ -364,8 +367,8 @@ describe("journeyFlow", () => {
 
     it("with diagnoseJourney where pages share ids too: page.unreachable, page by page, and journey.no-end", () => {
       let repeated = 0;
-      for (let seed = 1; seed <= 200; seed += 1) {
-        const journey = randomJourney(seed, true);
+      for (let seed = 1; seed <= runsOf(200); seed += 1) {
+        const journey = randomJourney(seedFor(seed), true);
         const flow = journeyFlow(journey);
         const diagnostics = diagnoseJourney(CORPUS_FORM, journey);
         const context = JSON.stringify(journey);

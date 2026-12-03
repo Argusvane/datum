@@ -5,7 +5,8 @@
  * every shape the readers know — data keys, scoping containers, repeating sections and grids,
  * rules with row keys, `pluck`, backticks and unparsed formulas, journeys with nodes of their
  * own, PDF layouts of both kinds, translations, print slots and test scenarios. A failing run
- * reproduces from its seed.
+ * reproduces from its seed (`DATUM_FUZZ_SEED` moves the generated ones off their fixed seeds:
+ * see `../fuzz-seed.ts`).
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -18,6 +19,7 @@ import * as coverageOtherForms from "../fixtures/coverage-other-forms.js";
 import * as featureCoverageForms from "../fixtures/feature-coverage-forms.js";
 import * as presentationForm from "../fixtures/presentation-form.js";
 import { fixtureWithTests } from "../form-tests/fixtures/form-tests-fixture.js";
+import { FRESH_SEED, runsOf, seedFor } from "../fuzz-seed.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 
 /** A small LCG: the same seed gives the same numbers. */
@@ -517,6 +519,17 @@ export function generatedDefinition(seed: number): FormDefinition {
   definition.translations = makeTranslations(r, made, definition) as never;
   definition.tests = makeTests(r, made) as never;
   return definition;
+}
+
+/**
+ * `count` generated definitions (times `DATUM_FUZZ_RUNS`), on seeds 1, 2, 3 and on, each moved by
+ * `DATUM_FUZZ_SEED` when it is set; a fresh one's name says the seed that makes it again.
+ */
+export function generatedDefinitions(count: number): Array<{ name: string; definition: FormDefinition }> {
+  return Array.from({ length: runsOf(count) }, (_, at) => {
+    const seed = seedFor(at + 1);
+    return { name: FRESH_SEED ? `generated #${at} (generatedDefinition(${seed}))` : `generated #${at}`, definition: generatedDefinition(seed) };
+  });
 }
 
 /** Every component id under `root`, the root first, in tree order. */

@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { exportCsv, exportJson, exportXliff, previewImport } from "../form-engine/builder/languages/exchange.js";
 import type { ExchangeText } from "../form-engine/builder/languages/exchange.js";
 import { addressOf, sourceHash } from "../form-engine/core/localization/translations.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
-let seed = 99;
+let seed = seedFor(99) & 0x7fffffff;
 const rnd = (n: number): number => {
   seed = (seed * 1103515245 + 12345) & 0x7fffffff;
   return seed % n;
@@ -25,10 +26,12 @@ function exported(format: Format, text: ExchangeText): string {
 // The words an import hands back: without the space around them, and in a CSV cell a line end is one `\n`.
 const wording = (format: Format, translation: string): string => (format === "csv" ? translation.replace(/\r\n?/g, "\n") : translation).trim();
 
+reportSeedOnFailure(import.meta.url);
+
 describe("every format gives a translation and its fingerprint back", () => {
-  it("a seeded run of odd texts, new and unchanged", () => {
+  it(seeded("a seeded run of odd texts, new and unchanged"), () => {
     const bad: string[] = [];
-    for (let round = 0; round < 300; round += 1) {
+    for (let round = 0; round < runsOf(300); round += 1) {
       const def = word();
       const owner = `c${rnd(5)}`;
       const translation = word();

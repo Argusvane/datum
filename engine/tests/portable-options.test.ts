@@ -24,6 +24,7 @@ import {
   kernelOptionSourceId,
   type KernelOptionSnapshot
 } from "../form-engine/validation/wasm/portable-options.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 function leaf(id: string, type: string, configuration: Record<string, unknown> = {}, extra: Partial<ComponentNode> = {}): ComponentNode {
   return { id, type, configuration: { label: id, ...configuration }, ...extra };
@@ -58,6 +59,8 @@ function eq(path: string, value: string): string {
 }
 
 const check = kernelCheckOptions;
+
+reportSeedOnFailure(import.meta.url);
 
 describe("kernelCheckOptions: inline select and radio", () => {
   const root = form(select("province", ["ON", "QC"]), leaf("topic", "radio", { options: options("roads", "parks") }));
@@ -696,8 +699,8 @@ describe("the options module's copies of the kernel's readings", () => {
     }
   });
 
-  it("walks to the same key shapes as kernelKnownKeyShapes over generated trees", () => {
-    let seed = 20261007;
+  it(seeded("walks to the same key shapes as kernelKnownKeyShapes over generated trees"), () => {
+    let seed = seedFor(20261007) % 2147483648;
     function random(): number {
       seed = (seed * 1103515245 + 12345) % 2147483648;
       return seed / 2147483648;
@@ -743,7 +746,7 @@ describe("the options module's copies of the kernel's readings", () => {
       }
       return built as unknown as ComponentNode;
     }
-    for (let tree = 0; tree < 400; tree += 1) {
+    for (let tree = 0; tree < runsOf(400); tree += 1) {
       const root = kernelNormalizeDataGrids(form(...Array.from({ length: 1 + Math.floor(random() * 5) }, () => node(0))));
       expect(Object.keys(kernelOptionQuestions(root).knownShapes).sort(), JSON.stringify(root)).toEqual(Object.keys(kernelKnownKeyShapes(root)).sort());
     }

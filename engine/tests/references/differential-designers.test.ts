@@ -7,7 +7,8 @@ import { followRenameInLayoutTree } from "../../form-engine/builder/pdf-designer
 import { followRenameInTemplateTree } from "../../form-engine/builder/pdf-designer/pdf-template-designer.js";
 import { validateJourneyShape, type Journey } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { generatedDefinition, idsOf, repositoryDefinitions, rng, type Rng } from "./fixtures.js";
+import { generatedDefinitions, idsOf, repositoryDefinitions, rng, type Rng } from "./fixtures.js";
+import { reportSeedOnFailure, seeded, seedFor } from "../fuzz-seed.js";
 import {
   followRenameInLayoutTree as legacyFollowRenameInLayoutTree,
   followRenameInTemplateTree as legacyFollowRenameInTemplateTree,
@@ -33,7 +34,7 @@ const GENERATED = 300;
 const STEPS = 10;
 
 function definitions(): Array<{ name: string; definition: FormDefinition }> {
-  return [...repositoryDefinitions(), ...Array.from({ length: GENERATED }, (_, seed) => ({ name: `generated #${seed}`, definition: generatedDefinition(seed + 1) }))];
+  return [...repositoryDefinitions(), ...generatedDefinitions(GENERATED)];
 }
 
 type Opened = { tree: ComponentNode; kind: "generated" | "template" };
@@ -132,7 +133,9 @@ function state(controller: BuilderController): string {
   return JSON.stringify({ tree: controller.snapshot(), drafts: [...drafts], undo: controller.canUndo(), redo: controller.canRedo() });
 }
 
-describe("the open designers' followers on the reference index follow as before", () => {
+reportSeedOnFailure(import.meta.url);
+
+describe(seeded("the open designers' followers on the reference index follow as before"), () => {
   const all = definitions();
 
   it(`followRenameInLayoutTree and followRenameInTemplateTree: every layout opened with drafts, ${STEPS} renames and moves of data`, () => {
@@ -144,7 +147,7 @@ describe("the open designers' followers on the reference index follow as before"
         return;
       }
       layouts.forEach((layout: Record<string, unknown>, index) => {
-        const r = rng(at * 31 + index + 1);
+        const r = rng(seedFor(at * 31 + index + 1));
         const open = opened(layout, r);
         if (!open) {
           return;
@@ -208,7 +211,7 @@ describe("the open designers' followers on the reference index follow as before"
         if (validateJourneyShape(journey).length > 0) {
           return;
         }
-        const r = rng(at * 37 + index + 3);
+        const r = rng(seedFor(at * 37 + index + 3));
         const root = structuredClone(definition.root);
         // A condition's scoped read is no longer followed in a formula (fixed-kinds.ts): out of the comparison.
         const tree = treeFromJourney(withoutScopedJourneyConditions(journey), { formIds: idsOf(root) });

@@ -4,6 +4,7 @@ import type { Expression, ExpressionFunctionName } from "../form-engine/core/exp
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
 import type { FormulaFunctionSignature, FormulaParseResult } from "../form-engine/core/expressions/formula-types.js";
 import { FORMULA_FUNCTIONS, kernelParseFormula } from "../form-engine/core/expressions/formula.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 const SIGNATURES = formulaFunctionSignatures();
 
@@ -40,6 +41,8 @@ const arith = (operator: "add" | "subtract" | "multiply" | "divide", left: Expre
 const call = (name: ExpressionFunctionName, ...args: Expression[]): Expression => ({ kind: "call", name, args });
 const ifNode = (cases: Array<{ when: Expression; then: Expression }>, otherwise?: Expression): Expression =>
   otherwise === undefined ? { kind: "if", cases } : { kind: "if", cases, else: otherwise };
+
+reportSeedOnFailure(import.meta.url);
 
 describe("kernelParseFormula: literals and names", () => {
   it("blank text is a formula with no expression", () => {
@@ -503,9 +506,9 @@ describe("kernelParseFormula: fuzz", () => {
     }
   }
 
-  it("never throws on 2000 random token strings", () => {
-    const random = lcg(20261007);
-    for (let round = 0; round < 2000; round += 1) {
+  it(seeded(`never throws on ${runsOf(2000)} random token strings`), () => {
+    const random = lcg(seedFor(20261007));
+    for (let round = 0; round < runsOf(2000); round += 1) {
       const count = 1 + Math.floor(random() * 12);
       const parts: string[] = [];
       for (let index = 0; index < count; index += 1) {
@@ -515,12 +518,12 @@ describe("kernelParseFormula: fuzz", () => {
     }
   });
 
-  it("never throws on 500 mutations of valid formulas", () => {
-    const random = lcg(42);
+  it(seeded(`never throws on ${runsOf(500)} mutations of valid formulas`), () => {
+    const random = lcg(seedFor(42));
     for (const text of VALID) {
       expect(parse(text).ok, text).toBe(true);
     }
-    for (let round = 0; round < 500; round += 1) {
+    for (let round = 0; round < runsOf(500); round += 1) {
       const tokens = (VALID[Math.floor(random() * VALID.length)] as string).split(" ");
       const at = Math.floor(random() * tokens.length);
       const kind = Math.floor(random() * 3);

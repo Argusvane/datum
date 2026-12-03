@@ -113,6 +113,11 @@ unless a directory is named, and assumes the installs above are done.
 | `fastapi` | the lockfile, the members' tests and the host-check kit against the examples | `npm run fastapi:prepare` on a fresh clone (installs, builds the assets, syncs the workspace), then `npm run fastapi:test`; the host-check steps are in `ci.yml` |
 | `site` | the marketing site and docs build, and the site's tests | `cd site && npm run demo-assets && npm run build && npm test` |
 | `dco` (pull requests) | every commit is signed off | `git log --format='%an <%ae>%n%B' main..HEAD \| grep Signed-off-by` |
+| `fuzz` (nightly: `fuzz.yml`) | the engine's seeded fuzz and differential suites on a fresh seed, several times as many cases; nightly and by hand (`gh workflow run fuzz.yml -f seed=<n>`), never on a push | `cd engine && DATUM_FUZZ_SEED=<n> DATUM_FUZZ_RUNS=6 npm run test:fuzz` |
+
+A failed `fuzz` run names its seed in the log, beside the command that reproduces it locally:
+`cd engine && DATUM_FUZZ_SEED=<n> DATUM_FUZZ_RUNS=<runs> npm run test:fuzz`, or the one test file the failure names. Left
+unset, every seeded suite keeps its fixed seeds, as in the `engine` job; `engine/tests/fuzz-seed.ts` says how one takes the seed.
 
 The root `npm run ci` runs `npm run setup` first, then chains most of the JavaScript jobs. It is slow; run the packages you touched. To check one
 page of the docs while you write it, `cd site && npm run docs:dev` (or `npm run site:docs-dev` from the root). The live

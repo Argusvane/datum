@@ -4,7 +4,8 @@ import { dependentsOf, withoutDependents } from "../../form-engine/builder/contr
 import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { withoutJourneyConditionsDeleteReadsNow, withoutPdfExpressions, withoutPdfFieldBindings, withoutPdfFieldBindingsIdAndPath, withoutPrintSlots } from "./fixed-kinds.js";
-import { generatedDefinition, idsOf, repositoryDefinitions } from "./fixtures.js";
+import { generatedDefinitions, idsOf, repositoryDefinitions } from "./fixtures.js";
+import { reportSeedOnFailure, seeded } from "../fuzz-seed.js";
 import { dependentsOf as legacyDependentsOf, withoutDependents as legacyWithoutDependents } from "./legacy/dependents-legacy.js";
 import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/layout-bindings-legacy.js";
 
@@ -18,7 +19,7 @@ import { missingLayoutBindings as legacyMissingLayoutBindings } from "./legacy/l
 const GENERATED = 400;
 
 function definitions(): Array<{ name: string; definition: FormDefinition }> {
-  return [...repositoryDefinitions(), ...Array.from({ length: GENERATED }, (_, seed) => ({ name: `generated #${seed}`, definition: generatedDefinition(seed + 1) }))];
+  return [...repositoryDefinitions(), ...generatedDefinitions(GENERATED)];
 }
 
 /** `root` without the component `id`. */
@@ -36,7 +37,9 @@ function without(root: ComponentNode, id: string): ComponentNode {
   return copy;
 }
 
-describe("the readers on the reference index read as before", () => {
+reportSeedOnFailure(import.meta.url);
+
+describe(seeded("the readers on the reference index read as before"), () => {
   const all = definitions();
   let operations = 0;
 

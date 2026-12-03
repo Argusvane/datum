@@ -32,6 +32,7 @@ import { isValidComponentId } from "../form-engine/core/tree/component-id.js";
 import { evaluateExpression } from "../form-engine/rules/evaluator/evaluator.js";
 import { kernelIsDataScopeContainer, kernelKnownKeyShapes, kernelTreeIndex } from "../form-engine/validation/wasm/portable-kernel.js";
 import { applyJourney, presentationRoot, publicVariant } from "./fixtures/presentation-form.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 function field(id: string, type = "text"): ComponentNode {
   return { id, type, configuration: { label: id } };
@@ -71,6 +72,8 @@ function walk(journey: Journey, values: Record<string, unknown> = {}): JourneyTr
   const ownership = journeyOwnership(flat, journey);
   return journeyPath(journey, { values, ownership, evaluate });
 }
+
+reportSeedOnFailure(import.meta.url);
 
 describe("journeyOwnership", () => {
   const tree = group("form", "form", [
@@ -339,15 +342,15 @@ describe("journeyPath", () => {
     expect(trace.end).toBe("exit");
   });
 
-  it("always ends, only ever moving forward, whatever the routes and answers", () => {
+  it(seeded("always ends, only ever moving forward, whatever the routes and answers"), () => {
     // A small deterministic generator: journeys whose routes go anywhere, conditions that hold
     // at random, and a walk that must still visit strictly later pages and stop.
-    let seed = 7;
+    let seed = seedFor(7) % 2147483648;
     const random = (): number => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
       return seed / 2147483648;
     };
-    for (let run = 0; run < 200; run += 1) {
+    for (let run = 0; run < runsOf(200); run += 1) {
       const count = 1 + Math.floor(random() * 8);
       const ids = Array.from({ length: count }, (_, n) => `p${n + 1}`);
       const journey: Journey = {

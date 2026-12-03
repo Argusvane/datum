@@ -43,6 +43,7 @@ import {
   kernelProblemRunsOnServer,
   kernelTreeReadsRow
 } from "../form-engine/core/expressions/compile.js";
+import { FUZZ_RUNS, reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 /**
  * A stub parser with three readings: blank → no expression; `!!` anywhere → a failure whose span
@@ -84,6 +85,8 @@ function field(id: string, extra: Partial<ComponentNode> = {}): ComponentNode {
 function snapshot(value: unknown): string {
   return JSON.stringify(value);
 }
+
+reportSeedOnFailure(import.meta.url);
 
 describe("kernelRuleExpression", () => {
   it("reads a string, a tree and the object form to the same tree", () => {
@@ -1280,23 +1283,23 @@ describe("kernelRegexRisky", () => {
   });
 
   // The parse advances on every source (fuzz of tokens that could hang the reader, bounded).
-  it("answers every random source made of pattern tokens", () => {
+  it(seeded("answers every random source made of pattern tokens"), () => {
     const tokens = ["\\u{41", "\\u{", "\\u0041", "[", "]", "[^", "(", ")", "(?:", "(?i:", "(?<n>", "(?=", "?", "+", "*", "{", "}", "{2,3}", "{1,", "\\p{L}", "\\p{", "\\k<n>", "\\k<", "|", "a", "b", "\\d", "\\w", ",", "1", "\\", "^", "$", ".", "-", "\\1"];
-    let state = 12345;
+    let state = seedFor(12345);
     const next = (): number => {
       state = (state * 1664525 + 1013904223) % 4294967296;
       return state / 4294967296;
     };
     const started = Date.now();
-    for (let n = 0; n < 12_000; n += 1) {
+    for (let n = 0; n < runsOf(12_000); n += 1) {
       let source = "";
       const size = 1 + Math.floor(next() * 12);
       for (let t = 0; t < size; t += 1) {
         source += tokens[Math.floor(next() * tokens.length)] as string;
       }
-      expect(typeof kernelRegexRisky(source)).toBe("boolean");
+      expect(typeof kernelRegexRisky(source), JSON.stringify(source)).toBe("boolean");
     }
-    expect(Date.now() - started).toBeLessThan(8000);
+    expect(Date.now() - started).toBeLessThan(8000 * FUZZ_RUNS);
   });
 
   // Regexp modifiers parse as groups; a source the reader cannot follow is risky when the engine reads it.

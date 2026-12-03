@@ -5,6 +5,7 @@ import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import type { FormulaFunctionSignature } from "../form-engine/core/expressions/formula-types.js";
 import { FORMULA_FUNCTION_TABLE, formulaFunctionSignatures, type FormulaFunctionRow } from "../form-engine/core/expressions/function-table.js";
 import { printFormula, printFormulaTokens, sameExpression, spellFormulaNumber, spellFormulaString } from "../form-engine/builder/formula/feel-print.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 const PLUGIN_SIGNATURES: FormulaFunctionSignature[] = [
   { name: "pluginFn", min: 2, max: 2 },
@@ -39,6 +40,8 @@ const arith = (operator: "add" | "subtract" | "multiply" | "divide", left: Expre
 });
 const not = (operand: Expression): Expression => ({ kind: "unary", operator: "not", operand });
 const call = (name: string, ...args: Expression[]): Expression => ({ kind: "call", name, args });
+
+reportSeedOnFailure(import.meta.url);
 
 describe("printFormula: canonical spelling", () => {
   const table: Array<[string, Expression, string]> = [
@@ -273,10 +276,10 @@ function generate(random: () => number, depth: number): Expression {
 }
 
 describe("printFormula: lossless by structure", () => {
-  it("parses back to the same tree for 300 seeded random trees", () => {
-    const random = mulberry32(20261007);
+  it(seeded(`parses back to the same tree for ${runsOf(300)} seeded random trees`), () => {
+    const random = mulberry32(seedFor(20261007));
     const kinds = new Set<string>();
-    for (let at = 0; at < 300; at += 1) {
+    for (let at = 0; at < runsOf(300); at += 1) {
       const tree = generate(random, 1 + (at % 5));
       const text = printFormula(tree);
       const back = parse(text);
@@ -303,9 +306,9 @@ describe("printFormula: lossless by structure", () => {
     expect([...kinds].sort()).toEqual(["arithmetic", "binary", "call", "if", "literal", "logical", "path", "unary"]);
   });
 
-  it("round-trips every tree twice: printing the parsed tree gives the same text", () => {
-    const random = mulberry32(7);
-    for (let at = 0; at < 60; at += 1) {
+  it(seeded("round-trips every tree twice: printing the parsed tree gives the same text"), () => {
+    const random = mulberry32(seedFor(7));
+    for (let at = 0; at < runsOf(60); at += 1) {
       const tree = generate(random, 3);
       const text = printFormula(tree);
       expect(printFormula(parse(text) as Expression)).toBe(text);

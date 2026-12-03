@@ -55,6 +55,7 @@ import { kernelCompileDefinition } from "../form-engine/core/expressions/compile
 import { dataGridSettingsOf, resolveDataGridRowBounds } from "../form-engine/core/schema/data-grid.js";
 import { kernelParseFormula } from "../form-engine/core/expressions/formula.js";
 import { formulaFunctionSignatures } from "../form-engine/core/expressions/function-table.js";
+import { reportSeedOnFailure, runsOf, seeded, seedFor } from "./fuzz-seed.js";
 
 /** The compiled copy of an authored form and journey: the trees the fold, the resolver and the recompute read. */
 const compiledOf = (root: ComponentNode, journey?: Journey): { root: ComponentNode; journey: Journey | undefined } => {
@@ -104,6 +105,8 @@ const tree: ComponentNode = {
 
 const attachment = (name: string, type: string, size: number) => ({ storage: "base64", name, type, size, data: "" });
 const okDoc = attachment("scan.pdf", "application/pdf", 10);
+
+reportSeedOnFailure(import.meta.url);
 
 describe("portable kernel: known value paths", () => {
   it("matches buildValuePaths for every non-root node that holds data (data-scope semantics)", () => {
@@ -3422,7 +3425,7 @@ describe("kernelStableStringify as one writer", () => {
   };
   const oldStringify = (input: unknown): string => JSON.stringify(oldSort(input));
 
-  let seed = 12345;
+  let seed = seedFor(12345);
   const random = (): number => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
@@ -3447,8 +3450,8 @@ describe("kernelStableStringify as one writer", () => {
     return out;
   };
 
-  it("writes the same bytes as JSON.stringify of the sorted copy for 500 random values", () => {
-    for (let run = 0; run < 500; run += 1) {
+  it(seeded(`writes the same bytes as JSON.stringify of the sorted copy for ${runsOf(500)} random values`), () => {
+    for (let run = 0; run < runsOf(500); run += 1) {
       const value = make(5);
       expect(kernelStableStringify(value), `run ${run}`).toBe(oldStringify(value));
     }
